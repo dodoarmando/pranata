@@ -62,6 +62,8 @@ cargo install sqlx-cli --locked --no-default-features --features rustls,postgres
 
 5. Open the Access Link in a browser and set a password (10 to 128 characters). Then sign in at `/masuk`. Edit the overview and the hero photo at **Desa → Profil desa**. After you save, `http://localhost:3000/` shows the change.
 
+6. Try the access screens under **Sistem**: **Pengguna** (Users, with Access Links for new Users), **Peran** (Roles built from the Permission catalogue) and **Log audit** (Audit Log). Sensitive actions ask for your password again when you have not confirmed it in the last 10 minutes. Add a passkey under **Keamanan akun** in the account menu; browsers allow passkeys on `http://localhost`.
+
 To start over with an empty database, remove the container and the uploaded files, then repeat from step 1:
 
 ```sh
