@@ -14,8 +14,7 @@ all:
           pranata_domain: village.example
           pranata_version: 0.1.0
           pranata_tls: acme
-          # Used only while the Installation has no Village yet.
-          pranata_village_code: "00.00.00.0000"
+          # Used only while the Installation has no User yet.
           pranata_admin_username: admin
           pranata_admin_name: Example Administrator
           # Secrets: use letters, digits, "-" and "_" in pranata_purge_token.

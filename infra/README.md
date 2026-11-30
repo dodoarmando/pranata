@@ -120,7 +120,6 @@ the village (this is the `<host>` you pass to `just`).
 | `pranata_domain`            | Your domain, for example `<your-domain>`. Required.                                      |
 | `pranata_version`           | The release to install, for example `0.1.0`. It is the tag of the published images. Required. |
 | `pranata_tls`               | `acme` (Let's Encrypt through Caddy). `internal` is for tests only.                       |
-| `pranata_village_code`      | The village's official region code. Used once, on the first run.                          |
 | `pranata_admin_username`    | The first Administrator's sign-in name: 3 to 64 characters of `a-z`, `0-9`, `.`, `_`, `-`, starting with a letter or digit. |
 | `pranata_admin_name`        | The first Administrator's display name.                                                  |
 | `pranata_db_owner_password` | Password of the database owner role. Secret.                                             |
@@ -215,8 +214,8 @@ takes several minutes. It:
   and publishes the API and the web server for it on `127.0.0.1:8080` and
   `127.0.0.1:3000` only (ADR 0009, see [Security notes](#security-notes));
 - starts the services and waits until they answer;
-- on the first run only, initialises the Village with `pranata_village_code` and
-  creates the first Administrator;
+- on the first run only (no User exists yet), creates the first Administrator;
+  the Village is set up afterwards in the Setup Wizard;
 - installs the encrypted backup, the monthly restore check and the disk check,
   creates the restic repository in the bucket if it is empty, and starts the
   timers.
@@ -238,7 +237,12 @@ Copy it immediately. It is not stored on the server and not shown again.
 
 1. Open the link in a browser. It opens `/akses#...`.
 2. Set a password for the Administrator.
-3. Sign in at `https://<your-domain>/masuk`.
+3. Sign in at `https://<your-domain>/masuk`. The site sends you to "Siapkan
+   desa".
+4. Complete "Siapkan desa" with the Village Code (the 10-digit Kemendagri code,
+   with or without dots), the name for the areas below the village and whether
+   the village uses RW. Until then the public site answers "Situs desa belum
+   disiapkan."
 
 The link works once and expires after 24 hours. Treat it like a password: send
 it only to the Administrator. If it is lost, expired or already used, see the
@@ -467,8 +471,8 @@ is not rehearsed by CI, so practice it once on a spare VPS before you need it.
    `pranata_restic_repository`, `pranata_restic_password` and
    `pranata_restic_env`, and the database passwords.
 2. Run `just provision <host>`. It installs everything and starts an empty
-   Installation. Because there is no Village yet, it also creates a new Village
-   and an Administrator and prints an Access Link. Ignore that link: the restore
+   Installation. Because there is no User yet, it also creates a new
+   Administrator and prints an Access Link. Ignore that link: the restore
    replaces that data. The run finds the existing restic repository in the
    bucket and keeps it.
 3. On the VPS, open the `pranata` shell as in [What runs](#what-runs), then check that the snapshots are visible:
@@ -617,7 +621,6 @@ reports its version), so do not use it for uptime.
 | `A pranata_restic_* value is empty, contains a quote, ...` | The env-value rule. Replace the value as described under [Generate and encrypt the secrets](#generate-and-encrypt-the-secrets). `no_log` hides which value it is; check the repository, password and bucket key in turn. |
 | `A pranata_monitor_ping_urls value contains a quote, ...` | The same rule for the ping URLs. |
 | `pranata_admin_username must be 3 to 64 characters ...` | Fix the username. Nothing was changed on the first run yet. |
-| `pranata_village_code`                                 | Set it for the first run.                                                                              |
 
 The SSH guard exists because disabling passwords for a user without a key would
 lock you out. Do not skip it with `--skip-tags ssh` unless you know another way
