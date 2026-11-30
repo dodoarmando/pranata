@@ -1,5 +1,56 @@
 # Changelog
 
+## [0.2.0](https://github.com/dodoarmando/pranata/compare/v0.1.0...v0.2.0) (2026-11-30)
+
+
+### Features
+
+* **api:** check permissions on village and media endpoints ([2d18430](https://github.com/dodoarmando/pranata/commit/2d18430470afb4dac01e6d10c0af101fc9b5e6e3))
+* **api:** define the permission catalogue and roles ([1885470](https://github.com/dodoarmando/pranata/commit/1885470c23db1de61177aad88a4fba061f1416c0))
+* **api:** let villages define roles from the permission catalogue ([916849c](https://github.com/dodoarmando/pranata/commit/916849c6e1c0aa62c57e35875ee321db54d9b381))
+* **api:** manage users and issue access links from the admin ([af7cd52](https://github.com/dodoarmando/pranata/commit/af7cd529ff93dae3cc7035ece705008e8973512d))
+* **api:** rate-limit unauthenticated auth requests per client ip ([502f4aa](https://github.com/dodoarmando/pranata/commit/502f4aa27e6a7501da2c7231939b57f1d6916bc2))
+* **api:** read and export the audit log ([891b1b9](https://github.com/dodoarmando/pranata/commit/891b1b9bdc1f261f9d150a685d098b5f258db161))
+* **api:** register passkeys and sign in with them ([767d5c2](https://github.com/dodoarmando/pranata/commit/767d5c23a0a007a7ec74afff6bf3f58d4ce0a119))
+* **api:** reopen sudo mode with a passkey ([f7dea51](https://github.com/dodoarmando/pranata/commit/f7dea519b50923ab3bf1771e11daffc7d57fb091))
+* **api:** require a recent re-authentication for sensitive actions ([6c393e5](https://github.com/dodoarmando/pranata/commit/6c393e50ed49c68fa289bac829097a9e522fd480))
+* **api:** throttle failed sign-ins per account ([0933e41](https://github.com/dodoarmando/pranata/commit/0933e41e0c425c0d6a52b734b7a4e31485e293d9))
+* **infra:** add dev recipes to initialise the village and create an admin ([629c65e](https://github.com/dodoarmando/pranata/commit/629c65ef9bf07b076a22c93e02a684b4a58f45c2))
+* **tools:** read roadmap rows named after their release ([5bb0018](https://github.com/dodoarmando/pranata/commit/5bb00188e68ad0fd5c563b06fb064eaab2c1a9ce))
+* **web:** browse the audit log ([70d33fc](https://github.com/dodoarmando/pranata/commit/70d33fc41f9ff10b0c6530090d48630567abf180))
+* **web:** define roles from the permission catalogue ([3762df6](https://github.com/dodoarmando/pranata/commit/3762df6e1f0767a591e75ffe9f7cd89e8769b71d))
+* **web:** manage users and hand over access links ([96f60d4](https://github.com/dodoarmando/pranata/commit/96f60d4ded00ddd27d96f02c7d441e72b9ce2439))
+* **web:** show a sign-in carousel ([dcb8610](https://github.com/dodoarmando/pranata/commit/dcb8610e3b6ccec08fead5b85f43e8eb40f4ce13))
+* **web:** show the admin menu by permission and confirm sensitive actions ([a0752df](https://github.com/dodoarmando/pranata/commit/a0752df70e7a339e2918af2f567eddb23350d8db))
+* **web:** sign in with a passkey and manage passkeys ([b97d57b](https://github.com/dodoarmando/pranata/commit/b97d57b6773c9d958b26546712708ebec27a9daa))
+
+
+### Bug Fixes
+
+* **api:** answer malformed json with a problem document ([86ed131](https://github.com/dodoarmando/pranata/commit/86ed1312d94c071f7eb62c6ccacfdc04816e7c7b))
+* **api:** answer role_not_found when the role vanishes under a user write ([d65a170](https://github.com/dodoarmando/pranata/commit/d65a17011577c5670f307540f8c6f5f9d92c0930))
+* **api:** check permissions before reading the request body ([9ee71d4](https://github.com/dodoarmando/pranata/commit/9ee71d4230f24420c58ef09746df86827a05650b))
+* **api:** check the permission before parsing a media id ([f7bad3a](https://github.com/dodoarmando/pranata/commit/f7bad3a591d0ecefad0e31eda58d5295287aae79))
+* **api:** decide a user edit by role id, not role name ([3d05751](https://github.com/dodoarmando/pranata/commit/3d057510ce4b45756423ffd45daf553b616618f1))
+* **api:** end sessions when removing all passkeys of a user ([fd13b17](https://github.com/dodoarmando/pranata/commit/fd13b17585b9fc54dda3a4ec76c43091278acff9))
+* **api:** end the previous session when signing in again ([ca5344c](https://github.com/dodoarmando/pranata/commit/ca5344cac905f95fd5974ebb32e75f19d0a13470))
+* **api:** expire Access Links when they are revoked ([5ce1cbc](https://github.com/dodoarmando/pranata/commit/5ce1cbc5737767d824700903a876a45a6061850b))
+* **api:** keep non-object values in audit diffs ([398d757](https://github.com/dodoarmando/pranata/commit/398d757d49a1f31fcc9a525c2efb4dd270d8e29e))
+* **api:** lock the user before the access link when redeeming ([ef6e23c](https://github.com/dodoarmando/pranata/commit/ef6e23c44a51317f429a3fb0d7ff773064f81872))
+* **api:** name the refusal to act on a stronger user ([f1c570c](https://github.com/dodoarmando/pranata/commit/f1c570c7135e7d6f91d80d9be946d8bd52eadce4))
+* **api:** never answer the per-IP 429 with Retry-After: 0 ([90584d8](https://github.com/dodoarmando/pranata/commit/90584d8dda2f09120f8491e430ef9bbaecdd0307))
+* **api:** reject audit cursors outside the timestamp range ([613b350](https://github.com/dodoarmando/pranata/commit/613b3508bdcc3bfeb95bb83ee407f41f3d9af585))
+* **api:** reject unknown fields when creating users and roles ([9b6fc98](https://github.com/dodoarmando/pranata/commit/9b6fc984a8825d357a97b0cb5de4be0345e16548))
+* **api:** revoke access links of inactive users and superseded links ([9627285](https://github.com/dodoarmando/pranata/commit/9627285c02495e6d71a634d73628578e249842c3))
+* **api:** verify overlong passwords on a fixed placeholder ([3724e72](https://github.com/dodoarmando/pranata/commit/3724e726f6ede2d049a15ca63b1f7e187b9d2890))
+* **api:** version the openapi document by contract, not by release ([8734896](https://github.com/dodoarmando/pranata/commit/8734896018ec4602cb3d39b5578516e5b6708367))
+* **infra:** preserve client addresses through caddy ([4886219](https://github.com/dodoarmando/pranata/commit/48862196550b4dadbce921f62b59ced259f111b7))
+* **infra:** reach the web dev server over localhost for cache purges ([8e955b0](https://github.com/dodoarmando/pranata/commit/8e955b087d9cb911fc3a35c7492443c333fa9a3f))
+* **web:** drop Access Link URLs from the mutation cache ([aedcf82](https://github.com/dodoarmando/pranata/commit/aedcf82164d4d65344c2bcb2c36986f780e5b3d2))
+* **web:** keep the access link token when strict mode reruns the effect ([8ffc7af](https://github.com/dodoarmando/pranata/commit/8ffc7af43d000e5649b87bc0222fc5c3d9176e2b))
+* **web:** make the destructive variants pass AA contrast ([76fe1b6](https://github.com/dodoarmando/pranata/commit/76fe1b6073860ddfb9aa4c8fbacd94e126d32543))
+* **web:** serve media variants from the dev server ([3649e0e](https://github.com/dodoarmando/pranata/commit/3649e0eb06bc0713e2a1342d78e21ea8f46d7fe1))
+
 ## [0.1.0](https://github.com/dodoarmando/pranata/compare/v0.1.0...v0.1.0) (2026-11-24)
 
 
