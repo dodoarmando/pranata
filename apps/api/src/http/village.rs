@@ -10,6 +10,7 @@ use crate::{
     village::{
         self,
         profile::{self, Profile, ProfileUpdate},
+        settings::{self, VillageSettings, VillageSettingsUpdate},
     },
 };
 
@@ -98,8 +99,69 @@ pub async fn put_village_profile(
     Ok(Json(saved))
 }
 
+/// The Village's own choices, as the editor sees them.
+///
+/// # Errors
+/// 404 `village_not_initialized` before the Village exists.
+#[utoipa::path(
+    get,
+    path = "/admin/village/settings",
+    operation_id = "getVillageSettings",
+    tag = "village",
+    security(("session" = [])),
+    responses(
+        (status = 200, description = "The Village settings", body = VillageSettings),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "The Village is not initialised yet (code village_not_initialized)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn get_village_settings(
+    State(state): State<AppState>,
+    user: CurrentUser,
+) -> Result<Json<VillageSettings>, ApiError> {
+    user.require(Permission::VillageManage)?;
+    settings::get(&state.db).await.map(Json)
+}
+
+/// Replace the Village settings, then purge the public cache.
+///
+/// # Errors
+/// 409 `stale_write`; 422 `validation_failed` (with field errors) or
+/// `logo_not_ready`; 404 `village_not_initialized`.
+#[utoipa::path(
+    put,
+    path = "/admin/village/settings",
+    operation_id = "putVillageSettings",
+    tag = "village",
+    security(("session" = [])),
+    request_body = VillageSettingsUpdate,
+    responses(
+        (status = 200, description = "The saved settings", body = VillageSettings),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "The Village is not initialised yet (code village_not_initialized)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The settings changed since they were read (code stale_write)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid fields (code validation_failed, with field errors) or a logo that is not a ready image (code logo_not_ready)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn put_village_settings(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    body: Result<ApiJson<VillageSettingsUpdate>, ApiError>,
+) -> Result<Json<VillageSettings>, ApiError> {
+    user.require(Permission::VillageManage)?;
+    let ApiJson(input) = body?;
+    let (saved, purge_job) = settings::update(&state.db, user.id, input).await?;
+    purge_now(&state, purge_job).await;
+    Ok(Json(saved))
+}
+
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(get_public_village))
         .routes(routes!(get_village_profile, put_village_profile))
+        .routes(routes!(get_village_settings, put_village_settings))
 }

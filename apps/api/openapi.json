@@ -1704,6 +1704,164 @@
 				]
 			}
 		},
+		"/api/admin/village/settings": {
+			"get": {
+				"tags": ["village"],
+				"summary": "The Village's own choices, as the editor sees them.",
+				"description": "# Errors\n404 `village_not_initialized` before the Village exists.",
+				"operationId": "getVillageSettings",
+				"responses": {
+					"200": {
+						"description": "The Village settings",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/VillageSettings"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"put": {
+				"tags": ["village"],
+				"summary": "Replace the Village settings, then purge the public cache.",
+				"description": "# Errors\n409 `stale_write`; 422 `validation_failed` (with field errors) or\n`logo_not_ready`; 404 `village_not_initialized`.",
+				"operationId": "putVillageSettings",
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/VillageSettingsUpdate"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The saved settings",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/VillageSettings"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The settings changed since they were read (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed, with field errors) or a logo that is not a ready image (code logo_not_ready)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/auth/access-links/redeem": {
 			"post": {
 				"tags": ["auth"],
@@ -2982,6 +3140,49 @@
 					}
 				}
 			},
+			"OfficeContact": {
+				"type": "object",
+				"description": "Where the office can be reached. Every part is optional.",
+				"properties": {
+					"address": {
+						"type": ["string", "null"]
+					},
+					"email": {
+						"type": ["string", "null"]
+					},
+					"phone": {
+						"type": ["string", "null"]
+					},
+					"postal_code": {
+						"type": ["string", "null"],
+						"description": "Five digits."
+					},
+					"whatsapp": {
+						"type": ["string", "null"]
+					}
+				}
+			},
+			"OfficeHours": {
+				"type": "object",
+				"description": "One day's opening interval. A day that is not listed is closed.",
+				"required": ["day", "opens", "closes"],
+				"properties": {
+					"closes": {
+						"type": "string",
+						"description": "`HH:MM`, later than `opens`."
+					},
+					"day": {
+						"type": "integer",
+						"format": "int32",
+						"description": "ISO weekday: 1 is Monday, 7 is Sunday.",
+						"minimum": 0
+					},
+					"opens": {
+						"type": "string",
+						"description": "`HH:MM`."
+					}
+				}
+			},
 			"PasskeyChallenge": {
 				"type": "object",
 				"description": "The start of a ceremony: what to send back with the finish, and the\noptions to hand to the browser's WebAuthn API.",
@@ -3106,6 +3307,65 @@
 						"type": "string",
 						"format": "date-time",
 						"description": "Opaque value; send back exactly as received."
+					}
+				}
+			},
+			"PublicVillageSettings": {
+				"type": "object",
+				"description": "The settings the public site reads.",
+				"required": [
+					"hamlet_term",
+					"region_has_rw",
+					"office",
+					"office_hours",
+					"social_links",
+					"tile_source"
+				],
+				"properties": {
+					"hamlet_term": {
+						"type": "string",
+						"description": "What this Village calls its sub-village areas."
+					},
+					"logo": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/MediaRef"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"office": {
+						"$ref": "#/components/schemas/OfficeContact"
+					},
+					"office_hours": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/OfficeHours"
+						},
+						"description": "Ordered by day."
+					},
+					"primary_colour": {
+						"type": ["string", "null"],
+						"description": "`#rrggbb` in lower case; `null` means the product colour `#006d4b`."
+					},
+					"region_has_rw": {
+						"type": "boolean",
+						"description": "Whether the areas have an RW level above RT."
+					},
+					"service_url": {
+						"type": ["string", "null"]
+					},
+					"social_links": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/SocialLink"
+						},
+						"description": "Ordered as the networks are listed in `SocialKind`."
+					},
+					"tile_source": {
+						"$ref": "#/components/schemas/TileSource"
 					}
 				}
 			},
@@ -3243,6 +3503,24 @@
 					}
 				}
 			},
+			"SocialKind": {
+				"type": "string",
+				"description": "A social network the Village can link to.",
+				"enum": ["facebook", "instagram", "youtube", "tiktok", "x"]
+			},
+			"SocialLink": {
+				"type": "object",
+				"required": ["kind", "url"],
+				"properties": {
+					"kind": {
+						"$ref": "#/components/schemas/SocialKind"
+					},
+					"url": {
+						"type": "string",
+						"description": "An `https` address on the network's own host."
+					}
+				}
+			},
 			"SudoRequest": {
 				"type": "object",
 				"required": ["password"],
@@ -3251,6 +3529,11 @@
 						"type": "string"
 					}
 				}
+			},
+			"TileSource": {
+				"type": "string",
+				"description": "Where the public map takes its tiles from.",
+				"enum": ["openstreetmap", "esri_world_imagery"]
 			},
 			"UpdateUserRequest": {
 				"type": "object",
@@ -3370,7 +3653,8 @@
 					"district",
 					"regency",
 					"province",
-					"time_zone"
+					"time_zone",
+					"settings"
 				],
 				"properties": {
 					"code": {
@@ -3404,9 +3688,92 @@
 					"regency": {
 						"type": "string"
 					},
+					"settings": {
+						"$ref": "#/components/schemas/PublicVillageSettings",
+						"description": "The Village's own choices: logo, colour, contacts and the rest."
+					},
 					"time_zone": {
 						"type": "string",
 						"description": "IANA time zone name."
+					}
+				}
+			},
+			"VillageSettings": {
+				"allOf": [
+					{
+						"$ref": "#/components/schemas/PublicVillageSettings"
+					},
+					{
+						"type": "object",
+						"required": ["updated_at"],
+						"properties": {
+							"updated_at": {
+								"type": "string",
+								"format": "date-time",
+								"description": "Opaque value; send back exactly as received."
+							}
+						}
+					}
+				],
+				"description": "What an Administrator edits."
+			},
+			"VillageSettingsUpdate": {
+				"type": "object",
+				"description": "The edit an Administrator submits.",
+				"required": [
+					"hamlet_term",
+					"region_has_rw",
+					"office",
+					"office_hours",
+					"social_links",
+					"tile_source",
+					"updated_at"
+				],
+				"properties": {
+					"hamlet_term": {
+						"type": "string",
+						"description": "1 to 20 characters."
+					},
+					"logo_asset_id": {
+						"type": ["string", "null"],
+						"format": "uuid",
+						"description": "A ready image asset, or `null` for no logo."
+					},
+					"office": {
+						"$ref": "#/components/schemas/OfficeContact"
+					},
+					"office_hours": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/OfficeHours"
+						},
+						"description": "One interval per day, `opens` before `closes`."
+					},
+					"primary_colour": {
+						"type": ["string", "null"],
+						"description": "`#rrggbb`; dark enough for white text (contrast 4.5 or more)."
+					},
+					"region_has_rw": {
+						"type": "boolean"
+					},
+					"service_url": {
+						"type": ["string", "null"],
+						"description": "An `https` address of at most 500 characters."
+					},
+					"social_links": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/SocialLink"
+						},
+						"description": "At most one link per network, on that network's host."
+					},
+					"tile_source": {
+						"$ref": "#/components/schemas/TileSource"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
 					}
 				}
 			}

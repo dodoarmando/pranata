@@ -139,6 +139,23 @@ mod api {
                 "time_zone": "Asia/Jakarta",
                 "overview_html": null,
                 "hero": null,
+                "settings": {
+                    "hamlet_term": "Dusun",
+                    "region_has_rw": true,
+                    "logo": null,
+                    "primary_colour": null,
+                    "office": {
+                        "address": null,
+                        "postal_code": null,
+                        "phone": null,
+                        "email": null,
+                        "whatsapp": null,
+                    },
+                    "office_hours": [],
+                    "social_links": [],
+                    "tile_source": "openstreetmap",
+                    "service_url": null,
+                },
             })
         );
     }

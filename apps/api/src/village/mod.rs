@@ -1,7 +1,9 @@
 //! The Installation's single Village: identity taken from the bundled region
 //! dataset (D-02).
 
+pub mod colour;
 pub mod profile;
+pub mod settings;
 pub mod setup;
 
 use std::collections::{HashMap, HashSet};
@@ -18,6 +20,7 @@ use crate::ids::UserId;
 use crate::media::{self, MediaRef};
 use crate::region_codes::{self, TimeZone, VillageCode};
 use crate::rich_text;
+use settings::PublicVillageSettings;
 
 /// What the public site shows about the Village.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
@@ -35,6 +38,8 @@ pub struct VillageProfile {
     pub overview_html: Option<String>,
     /// Hero photo; `null` until an Administrator picks one.
     pub hero: Option<MediaRef>,
+    /// The Village's own choices: logo, colour, contacts and the rest.
+    pub settings: PublicVillageSettings,
 }
 
 /// Why `init` failed.
@@ -137,6 +142,7 @@ pub(crate) async fn insert(
         },
         None,
         None,
+        PublicVillageSettings::initial(choices),
     ))
 }
 
@@ -168,6 +174,7 @@ fn profile_from(
     identity: Identity,
     overview_html: Option<String>,
     hero: Option<MediaRef>,
+    settings: PublicVillageSettings,
 ) -> VillageProfile {
     VillageProfile {
         code: identity.code,
@@ -178,6 +185,7 @@ fn profile_from(
         time_zone: identity.time_zone,
         overview_html,
         hero,
+        settings,
     }
 }
 
@@ -236,6 +244,9 @@ pub async fn get(pool: &PgPool) -> anyhow::Result<Option<VillageProfile>> {
     let Some(row) = row else {
         return Ok(None);
     };
+    let settings = settings::public(pool)
+        .await?
+        .context("the village row vanished while reading it")?;
     let zone = TimeZone::from_iana_name(&row.time_zone)
         .with_context(|| format!("unknown stored time zone {}", row.time_zone))?;
     let images = load_images(pool, row.overview.as_ref(), row.hero_asset_id).await?;
@@ -261,6 +272,7 @@ pub async fn get(pool: &PgPool) -> anyhow::Result<Option<VillageProfile>> {
         },
         overview_html,
         hero,
+        settings,
     )))
 }
 

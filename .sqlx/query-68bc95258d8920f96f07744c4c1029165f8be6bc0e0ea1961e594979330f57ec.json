@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE village\n         SET hamlet_term = $1, region_has_rw = $2, logo_asset_id = $3,\n             primary_colour = $4, office_address = $5, office_postal_code = $6,\n             office_phone = $7, office_email = $8, office_whatsapp = $9,\n             office_hours = $10, social_links = $11, tile_source = $12,\n             service_url = $13, settings_updated_at = clock_timestamp()\n         WHERE id = 1 AND settings_updated_at = $14\n         RETURNING settings_updated_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "settings_updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "settings_updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bool",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Jsonb",
+        "Jsonb",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "68bc95258d8920f96f07744c4c1029165f8be6bc0e0ea1961e594979330f57ec"
+}

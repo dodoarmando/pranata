@@ -49,6 +49,16 @@ fn field(field: &str, code: &str) -> FieldError {
     }
 }
 
+/// The trimmed hamlet term, or a `hamlet_term_length` field error when it is
+/// empty or longer than 20 characters.
+pub(crate) fn hamlet_term(input: &str) -> Result<String, FieldError> {
+    let term = input.trim();
+    if term.is_empty() || term.chars().count() > HAMLET_TERM_MAX {
+        return Err(field("hamlet_term", "hamlet_term_length"));
+    }
+    Ok(term.to_owned())
+}
+
 fn parse_code(input: &str) -> Result<VillageCode, FieldError> {
     VillageCode::parse(input).map_err(|_| field("code", "village_code_format"))
 }
@@ -85,15 +95,14 @@ pub async fn complete(
     let code = parse_code(&request.code)
         .map_err(|error| errors.push(error))
         .ok();
-    let hamlet_term = request.hamlet_term.trim();
-    if hamlet_term.is_empty() || hamlet_term.chars().count() > HAMLET_TERM_MAX {
-        errors.push(field("hamlet_term", "hamlet_term_length"));
-    }
+    let hamlet_term = hamlet_term(&request.hamlet_term)
+        .map_err(|error| errors.push(error))
+        .unwrap_or_default();
     let Some(code) = code.filter(|_| errors.is_empty()) else {
         return Err(ApiError::Validation(errors));
     };
     let choices = SetupChoices {
-        hamlet_term: hamlet_term.to_owned(),
+        hamlet_term,
         region_has_rw: request.region_has_rw,
     };
 
