@@ -18,6 +18,7 @@ describe("visibleNav", () => {
 		expect(groups.map((g) => g.label)).toEqual(["Desa", "Sistem"]);
 		expect(groups[0]?.items).toEqual([
 			{ label: "Profil desa", to: "/admin/desa/profil" },
+			{ label: "Pengaturan desa", to: "/admin/desa/pengaturan" },
 		]);
 		expect(groups[1]?.items).toEqual([
 			{ label: "Pengguna", to: "/admin/sistem/pengguna" },

@@ -16,6 +16,7 @@ import { Route as MasukRouteImport } from './routes/masuk'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminAkunRouteImport } from './routes/admin/akun'
 import { Route as AdminSiapkanRouteImport } from './routes/admin/siapkan'
+import { Route as AdminDesaPengaturanRouteImport } from './routes/admin/desa/pengaturan'
 import { Route as AdminDesaProfilRouteImport } from './routes/admin/desa/profil'
 import { Route as AdminSistemLogAuditRouteImport } from './routes/admin/sistem/log-audit'
 import { Route as AdminSistemPenggunaRouteImport } from './routes/admin/sistem/pengguna'
@@ -56,6 +57,11 @@ const AdminSiapkanRoute = AdminSiapkanRouteImport.update({
   path: '/siapkan',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminDesaPengaturanRoute = AdminDesaPengaturanRouteImport.update({
+  id: '/desa/pengaturan',
+  path: '/desa/pengaturan',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const AdminDesaProfilRoute = AdminDesaProfilRouteImport.update({
   id: '/desa/profil',
   path: '/desa/profil',
@@ -85,6 +91,7 @@ export interface FileRoutesByFullPath {
   '/admin/akun': typeof AdminAkunRoute
   '/admin/siapkan': typeof AdminSiapkanRoute
   '/admin/': typeof AdminIndexRoute
+  '/admin/desa/pengaturan': typeof AdminDesaPengaturanRoute
   '/admin/desa/profil': typeof AdminDesaProfilRoute
   '/admin/sistem/log-audit': typeof AdminSistemLogAuditRoute
   '/admin/sistem/pengguna': typeof AdminSistemPenggunaRoute
@@ -97,6 +104,7 @@ export interface FileRoutesByTo {
   '/admin/akun': typeof AdminAkunRoute
   '/admin/siapkan': typeof AdminSiapkanRoute
   '/admin': typeof AdminIndexRoute
+  '/admin/desa/pengaturan': typeof AdminDesaPengaturanRoute
   '/admin/desa/profil': typeof AdminDesaProfilRoute
   '/admin/sistem/log-audit': typeof AdminSistemLogAuditRoute
   '/admin/sistem/pengguna': typeof AdminSistemPenggunaRoute
@@ -111,6 +119,7 @@ export interface FileRoutesById {
   '/admin/akun': typeof AdminAkunRoute
   '/admin/siapkan': typeof AdminSiapkanRoute
   '/admin/': typeof AdminIndexRoute
+  '/admin/desa/pengaturan': typeof AdminDesaPengaturanRoute
   '/admin/desa/profil': typeof AdminDesaProfilRoute
   '/admin/sistem/log-audit': typeof AdminSistemLogAuditRoute
   '/admin/sistem/pengguna': typeof AdminSistemPenggunaRoute
@@ -126,6 +135,7 @@ export interface FileRouteTypes {
     | '/admin/akun'
     | '/admin/siapkan'
     | '/admin/'
+    | '/admin/desa/pengaturan'
     | '/admin/desa/profil'
     | '/admin/sistem/log-audit'
     | '/admin/sistem/pengguna'
@@ -138,6 +148,7 @@ export interface FileRouteTypes {
     | '/admin/akun'
     | '/admin/siapkan'
     | '/admin'
+    | '/admin/desa/pengaturan'
     | '/admin/desa/profil'
     | '/admin/sistem/log-audit'
     | '/admin/sistem/pengguna'
@@ -151,6 +162,7 @@ export interface FileRouteTypes {
     | '/admin/akun'
     | '/admin/siapkan'
     | '/admin/'
+    | '/admin/desa/pengaturan'
     | '/admin/desa/profil'
     | '/admin/sistem/log-audit'
     | '/admin/sistem/pengguna'
@@ -215,6 +227,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSiapkanRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/desa/pengaturan': {
+      id: '/admin/desa/pengaturan'
+      path: '/desa/pengaturan'
+      fullPath: '/admin/desa/pengaturan'
+      preLoaderRoute: typeof AdminDesaPengaturanRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/admin/desa/profil': {
       id: '/admin/desa/profil'
       path: '/desa/profil'
@@ -250,6 +269,7 @@ interface AdminRouteRouteChildren {
   AdminAkunRoute: typeof AdminAkunRoute
   AdminSiapkanRoute: typeof AdminSiapkanRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  AdminDesaPengaturanRoute: typeof AdminDesaPengaturanRoute
   AdminDesaProfilRoute: typeof AdminDesaProfilRoute
   AdminSistemLogAuditRoute: typeof AdminSistemLogAuditRoute
   AdminSistemPenggunaRoute: typeof AdminSistemPenggunaRoute
@@ -260,6 +280,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminAkunRoute: AdminAkunRoute,
   AdminSiapkanRoute: AdminSiapkanRoute,
   AdminIndexRoute: AdminIndexRoute,
+  AdminDesaPengaturanRoute: AdminDesaPengaturanRoute,
   AdminDesaProfilRoute: AdminDesaProfilRoute,
   AdminSistemLogAuditRoute: AdminSistemLogAuditRoute,
   AdminSistemPenggunaRoute: AdminSistemPenggunaRoute,
