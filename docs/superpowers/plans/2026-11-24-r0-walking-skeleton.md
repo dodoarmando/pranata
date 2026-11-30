@@ -657,6 +657,12 @@ The final whole-branch review of R0 deferred these items, and each later plan ad
 - Session expiry loses edits; keep a local draft (final review).
 - D-31: deleting published content must require Sudo Mode through `AuthSession::require_sudo`, with a test per delete route (R1-A plan, Task 4).
 - The sign-in carousel shows built-in slides; switch it to photos from published Albums (R1-A plan, Task 15).
+- Cancelling the Sudo dialog shows the `sudo_required` copy as an error toast, and on Keamanan akun it reopens the add dialog; give a user-cancelled Sudo a quiet path in `withSudo` (R1-A Task 14 review).
+- The Sudo dialog keeps the title "Konfirmasi kata sandi" on the passkey path, and "Gunakan passkey" comes after the footer buttons in tab order (R1-A Task 14 review).
+- "Hapus semua passkey" shows on the signed-in User's own row and ends their own session; hide it there, since their own passkeys live on Keamanan akun (R1-A final review).
+- Refusing to narrow or delete a Role stronger than the actor answers `permission_not_held`, whose copy speaks of granting; add a `stronger_role` code with copy parallel to `stronger_user` (R1-A Task 8 review).
+- A `from` date after `to` on the Audit Log screen shows the generic list error instead of the `range_invalid` copy (R1-A Task 12 review).
+- Untested UI rules: `canManage` on the Users screen, the disabled Role picker on your own row, a non-Administrator with `role.manage` on the Roles screen, and the carousel's arrow keys (R1-A Task 10, 11 and 15 reviews).
 
 ### Carry-over to the Public site plan (R1-D)
 
@@ -673,6 +679,8 @@ The final whole-branch review of R0 deferred these items, and each later plan ad
 - SSR cookie forwarding is needed once SSR is authenticated (final review).
 - The modulepreload count is not captured (final review).
 - The e2e tests depend on execution order (final review).
+- `analyzeAxe` (`apps/web/e2e/axe.ts`) waits for running animations with no timeout of its own, so an endless animation would hang until the test timeout (R1-A Task 14 review).
+- All e2e specs share one client IP against the per-IP sign-in burst of 20; keep sign-ins per spec low as specs grow (R1-A final review).
 
 ### Carry-over to the Operations and release plan (R1-E)
 
@@ -710,3 +718,12 @@ The final whole-branch review of R0 deferred these items, and each later plan ad
 - Rolling back to 0.1.0 breaks only `pranata user create-admin`, because `users.role_id` is NOT NULL; the N/N-1 compatibility test must list this as its one accepted exception (R1-A plan, Task 3).
 - On a rollback to 0.1.0 every active User, whatever their Role, gets 0.1.0's full admin surface (village profile and media) (R1-A final review).
 - On a rollback to 0.1.0 Passkeys and the per-account sign-in throttle stop working (R1-A final review).
+- Sudo Mode shares the per-account sign-in failure counter, so anyone who knows an Administrator's username can keep a password-only Administrator from every admin write, not only from signing in; give Sudo failures their own counter (or stop sign-in failures from locking Sudo) and update `infra/README.md` (R1-A final review).
+- A passkey registration that took its challenge before "Hapus semua passkey" committed can still insert its passkey, because `finish_registration` re-checks `is_active` but not the session; check that the session still exists after locking the User (R1-A final review).
+- Password-free Sudo checks the signature counter against the copy taken when the ceremony started, not the locked row (documented in `auth/passkey.rs` as an accepted limit) (R1-A Task 13 review).
+- Untested paths: the lock-order fixes (redeem against deactivation, issuing a link against deactivation), passkey sign-in past the per-IP limit, registration finish after a mid-ceremony deactivation, and Sudo finish after its passkey was deleted (R1-A Task 7 and 13 reviews).
+- `infra/test/run.sh` sends no forged `X-Forwarded-For`; add one, so Caddy overwriting the header is tested as behaviour and not only by the `trusted_proxies` grep (R1-A Task 6 review).
+- ADR 0009 should name the web cache purge hook, now reachable on 127.0.0.1:3000 by local VPS users (it still needs the purge token) (R1-A Task 6 review).
+- `sqlx::migrate!` has no `build.rs` with `rerun-if-changed=migrations`, so a local build can keep an old migration set after a migration file changes or is renamed (R1-A final review).
+- An oversized request body answers 400 `invalid_json`; map the length-limit rejection to 413 `file_too_large` (R1-A Task 1 review).
+- Tidy-ups: Role and Permission loading is written in four places (`access::load_for_user`, `access::load_role`, `session::find`, `roles::details`); `lock_active_user` repeats `lock_target`'s query; `http/auth.rs` and `http/passkeys.rs` import each other; `ListQuery` and `ExportQuery` in `http/audit.rs` duplicate their fields, which types `limit` as a string in the contract (R1-A reviews).
