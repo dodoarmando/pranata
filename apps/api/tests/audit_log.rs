@@ -12,7 +12,7 @@ use pranata::{
     auth,
     ids::{RoleId, UserId},
     region_codes::VillageCode,
-    village,
+    village::{self, SetupChoices},
 };
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -46,9 +46,14 @@ struct Session {
 impl Harness {
     async fn new(pool: PgPool) -> Self {
         // Riau lies in WIB (+07:00).
-        village::init(&pool, &VillageCode::parse("14.05.03.2002").unwrap())
-            .await
-            .unwrap();
+        village::init(
+            &pool,
+            &VillageCode::parse("14.05.03.2002").unwrap(),
+            &SetupChoices::default(),
+            None,
+        )
+        .await
+        .unwrap();
         let app = pranata::app(common::test_state(pool.clone()));
         Self {
             pool,

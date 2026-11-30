@@ -7,7 +7,11 @@ use axum::{
 };
 use common::{test_state, test_state_with_web};
 use http_body_util::BodyExt;
-use pranata::{AppState, auth, jobs, region_codes::VillageCode, village};
+use pranata::{
+    AppState, auth, jobs,
+    region_codes::VillageCode,
+    village::{self, SetupChoices},
+};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tokio::{io::AsyncReadExt, io::AsyncWriteExt, net::TcpListener};
@@ -36,9 +40,14 @@ impl Harness {
     }
 
     async fn with_state(pool: PgPool, state: AppState) -> Self {
-        village::init(&pool, &VillageCode::parse("14.05.03.2002").unwrap())
-            .await
-            .unwrap();
+        village::init(
+            &pool,
+            &VillageCode::parse("14.05.03.2002").unwrap(),
+            &SetupChoices::default(),
+            None,
+        )
+        .await
+        .unwrap();
         let app = pranata::app(state.clone());
         let hash = auth::password::hash_password(PASSWORD).unwrap();
         let role = common::administrator_role(&pool).await;

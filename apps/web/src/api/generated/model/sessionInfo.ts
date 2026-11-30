@@ -13,6 +13,11 @@ import type { CurrentUser } from './currentUser';
 export interface SessionInfo {
   csrf_token: string;
   /**
+     * True while no Village exists yet, so the web app sends the first
+     * Administrator to the Setup Wizard.
+     */
+  setup_required: boolean;
+  /**
      * When Sudo Mode closes (RFC 3339); null when the window is closed or was
      * never opened.
      * @nullable

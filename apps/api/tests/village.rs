@@ -86,7 +86,7 @@ mod api {
         http::{Request, StatusCode},
     };
     use http_body_util::BodyExt;
-    use pranata::village::{self, InitError};
+    use pranata::village::{self, InitError, SetupChoices};
     use serde_json::{Value, json};
     use sqlx::PgPool;
     use tower::ServiceExt;
@@ -118,7 +118,14 @@ mod api {
 
     #[sqlx::test]
     async fn init_then_public_village_returns_profile(pool: PgPool) {
-        village::init(&pool, &code("14.05.03.2002")).await.unwrap();
+        village::init(
+            &pool,
+            &code("14.05.03.2002"),
+            &SetupChoices::default(),
+            None,
+        )
+        .await
+        .unwrap();
         let (status, body) = get_village(pool).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(
@@ -138,21 +145,48 @@ mod api {
 
     #[sqlx::test]
     async fn init_and_get_return_the_same_profile(pool: PgPool) {
-        let created = village::init(&pool, &code("14.05.03.2002")).await.unwrap();
+        let created = village::init(
+            &pool,
+            &code("14.05.03.2002"),
+            &SetupChoices::default(),
+            None,
+        )
+        .await
+        .unwrap();
         let read = village::get(&pool).await.unwrap().unwrap();
         assert_eq!(created, read);
     }
 
     #[sqlx::test]
     async fn init_uses_the_province_time_zone(pool: PgPool) {
-        let profile = village::init(&pool, &code("91.03.01.1001")).await.unwrap();
+        let profile = village::init(
+            &pool,
+            &code("91.03.01.1001"),
+            &SetupChoices::default(),
+            None,
+        )
+        .await
+        .unwrap();
         assert_eq!(profile.time_zone, "Asia/Jayapura");
     }
 
     #[sqlx::test]
     async fn init_twice_fails(pool: PgPool) {
-        village::init(&pool, &code("14.05.03.2002")).await.unwrap();
-        let second = village::init(&pool, &code("14.05.03.2003")).await;
+        village::init(
+            &pool,
+            &code("14.05.03.2002"),
+            &SetupChoices::default(),
+            None,
+        )
+        .await
+        .unwrap();
+        let second = village::init(
+            &pool,
+            &code("14.05.03.2003"),
+            &SetupChoices::default(),
+            None,
+        )
+        .await;
         assert!(matches!(second, Err(InitError::AlreadyInitialised)));
         let (_, body) = get_village(pool).await;
         assert_eq!(body["code"], "14.05.03.2002");
@@ -161,7 +195,11 @@ mod api {
     #[sqlx::test]
     async fn concurrent_inits_yield_exactly_one_winner(pool: PgPool) {
         let (a, b) = (code("14.05.03.2002"), code("14.05.03.2003"));
-        let (first, second) = tokio::join!(village::init(&pool, &a), village::init(&pool, &b));
+        let choices = SetupChoices::default();
+        let (first, second) = tokio::join!(
+            village::init(&pool, &a, &choices, None),
+            village::init(&pool, &b, &choices, None)
+        );
         let results = [first, second];
         let ok = results.iter().filter(|r| r.is_ok()).count();
         let already = results
@@ -173,13 +211,26 @@ mod api {
 
     #[sqlx::test]
     async fn init_rejects_a_code_missing_from_the_dataset(pool: PgPool) {
-        let result = village::init(&pool, &code("99.99.99.9999")).await;
+        let result = village::init(
+            &pool,
+            &code("99.99.99.9999"),
+            &SetupChoices::default(),
+            None,
+        )
+        .await;
         assert!(matches!(result, Err(InitError::UnknownCode)));
     }
 
     #[sqlx::test]
     async fn init_writes_an_audit_entry(pool: PgPool) {
-        village::init(&pool, &code("14.05.03.2002")).await.unwrap();
+        village::init(
+            &pool,
+            &code("14.05.03.2002"),
+            &SetupChoices::default(),
+            None,
+        )
+        .await
+        .unwrap();
         let row = sqlx::query!(
             "SELECT action, object_type, object_id, summary, actor FROM audit_entries"
         )

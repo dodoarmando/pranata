@@ -5,5 +5,6 @@ export * from './ops/ops';
 export * from './passkeys/passkeys';
 export * from './public/public';
 export * from './roles/roles';
+export * from './setup/setup';
 export * from './users/users';
 export * from './village/village';
