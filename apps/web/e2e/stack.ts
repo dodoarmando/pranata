@@ -45,6 +45,17 @@ export function passkeyAdminAccessLink(): string {
 	).trim();
 }
 
+// A fourth Administrator, for the Village spec.
+export const VILLAGE_ADMIN_USERNAME = "desa";
+export const VILLAGE_ADMIN_PASSWORD = "desa-password-123";
+
+export function villageAdminAccessLink(): string {
+	return readFileSync(
+		resolve(repoRoot, "target/e2e/access-link-village.txt"),
+		"utf8",
+	).trim();
+}
+
 // The first Administrator of the --no-init pod, which has no Village yet.
 export const SETUP_ADMIN_USERNAME = "siap";
 export const SETUP_ADMIN_PASSWORD = "siap-password-123";

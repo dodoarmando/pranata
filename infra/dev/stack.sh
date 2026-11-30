@@ -135,8 +135,14 @@ up() {
     check_no_foreign
     down >/dev/null
     mkdir -p "$out_dir"
-    rm -f "$out_dir/access-link.txt" "$out_dir/access-link-users.txt" "$out_dir/access-link-passkey.txt" \
-        "$out_dir/access-link-setup.txt"
+    # Each pod owns its links: the --no-init pod starts mid-run and must not
+    # delete the ones the main pod's specs still need.
+    if [ "$variant" = "main" ]; then
+        rm -f "$out_dir/access-link.txt" "$out_dir/access-link-users.txt" "$out_dir/access-link-passkey.txt" \
+            "$out_dir/access-link-village.txt"
+    else
+        rm -f "$out_dir/access-link-setup.txt"
+    fi
 
     podman pod create --name "$pod" --label "$owner_label" --cpus=2 --memory=2g \
         -p "127.0.0.1:$port:443" >/dev/null
@@ -164,6 +170,8 @@ up() {
         api_cli user create-admin akses --name "Admin Akses" >"$out_dir/access-link-users.txt"
         # A third one for the Passkey spec, for the same reason.
         api_cli user create-admin sandi --name "Admin Sandi" >"$out_dir/access-link-passkey.txt"
+        # A fourth one for the Village spec, which every later R1-B task extends.
+        api_cli user create-admin desa --name "Admin Desa" >"$out_dir/access-link-village.txt"
     else
         # The Setup Wizard spec signs in as this Administrator and creates the Village.
         api_cli user create-admin siap --name "Admin Siap" >"$out_dir/access-link-setup.txt"

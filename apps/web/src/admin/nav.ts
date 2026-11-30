@@ -12,6 +12,7 @@ import type { Permission } from "@/api/generated/model";
 // rendered, so the menu never links to a dead page.
 export type AdminPath =
 	| "/admin/desa/profil"
+	| "/admin/desa/pengaturan"
 	| "/admin/sistem/pengguna"
 	| "/admin/sistem/peran"
 	| "/admin/sistem/log-audit";
@@ -43,6 +44,11 @@ export const NAV: NavGroup[] = [
 			{ label: "Perangkat desa", to: null, permission: null },
 			{ label: "Lembaga desa", to: null, permission: null },
 			{ label: "Indeks Desa", to: null, permission: null },
+			{
+				label: "Pengaturan desa",
+				to: "/admin/desa/pengaturan",
+				permission: "village.manage",
+			},
 		],
 	},
 	{
