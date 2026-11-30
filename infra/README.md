@@ -257,7 +257,11 @@ just create-admin <host> <username> "<Display Name>"
 For example `just create-admin <host> admin "Village Administrator"`. It prints
 a new Access Link in the same way. Username rules are the same as above. If the
 username already exists, the command fails with the reason; pick another
-username. There is no screen for issuing a link to an existing user yet.
+username.
+
+While an Administrator can still sign in, this command is not needed: they
+issue a new link to an existing User on the Users screen (Pengguna, row menu,
+"Buat tautan akses"), after confirming their own password.
 
 ## A locked account
 
