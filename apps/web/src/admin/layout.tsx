@@ -36,7 +36,6 @@ import {
 	SidebarProvider,
 	SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { Toaster } from "@/components/ui/sonner";
 import { setCsrfToken } from "@/lib/csrf";
 import { messageFor } from "@/lib/errors";
 
@@ -206,7 +205,6 @@ export function AdminLayout({
 						{children}
 					</div>
 				</SidebarInset>
-				<Toaster position="top-center" />
 			</SidebarProvider>
 		</SudoProvider>
 	);
