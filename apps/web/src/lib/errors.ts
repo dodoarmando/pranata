@@ -44,6 +44,11 @@ const MESSAGES: Record<string, string> = {
 	overview_too_large: "Ringkasan desa terlalu besar.",
 	validation_failed: "Isian belum benar. Periksa kembali.",
 	village_not_initialized: "Data desa belum disiapkan.",
+	village_code_format: "Kode desa terdiri dari 10 angka, mis. 14.05.03.2002.",
+	village_code_unknown:
+		"Kode desa tidak ditemukan dalam data wilayah Kemendagri.",
+	setup_completed: "Desa sudah disiapkan.",
+	hamlet_term_length: "Sebutan wilayah 1–20 karakter.",
 	not_found: "Data tidak ditemukan.",
 	unauthenticated: "Sesi berakhir. Silakan masuk kembali.",
 	csrf_mismatch: "Sesi tidak valid. Muat ulang halaman lalu coba lagi.",

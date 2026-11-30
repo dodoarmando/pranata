@@ -760,6 +760,187 @@
 				]
 			}
 		},
+		"/api/admin/setup": {
+			"post": {
+				"tags": ["setup"],
+				"summary": "Create the Installation's Village, then purge the public cache.",
+				"description": "# Errors\n422 `validation_failed` (`village_code_format`, `hamlet_term_length`); 404\n`village_code_unknown`; 409 `setup_completed`.",
+				"operationId": "completeSetup",
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/SetupRequest"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"description": "The new Village",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/VillageProfile"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The code is not in the region dataset (code village_code_unknown)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Village already exists (code setup_completed)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid code (village_code_format) or hamlet term (hamlet_term_length), as field errors under validation_failed",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/setup/village-codes/{code}": {
+			"get": {
+				"tags": ["setup"],
+				"summary": "Preview the Village a Kepmendagri code names.",
+				"description": "# Errors\n422 `village_code_format`; 404 `village_code_unknown`.",
+				"operationId": "lookupVillageCode",
+				"parameters": [
+					{
+						"name": "code",
+						"in": "path",
+						"description": "Village code, dotted or plain",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The Village the code names",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/VillageCodeLookup"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The code is not in the region dataset (code village_code_unknown)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Not a village code (code validation_failed, field code, code village_code_format)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/users": {
 			"get": {
 				"tags": ["users"],
@@ -3024,10 +3205,14 @@
 			"SessionInfo": {
 				"type": "object",
 				"description": "The signed-in User and the CSRF token to send as `x-csrf-token`.",
-				"required": ["user", "csrf_token"],
+				"required": ["user", "csrf_token", "setup_required"],
 				"properties": {
 					"csrf_token": {
 						"type": "string"
+					},
+					"setup_required": {
+						"type": "boolean",
+						"description": "True while no Village exists yet, so the web app sends the first\nAdministrator to the Setup Wizard."
 					},
 					"sudo_until": {
 						"type": ["string", "null"],
@@ -3036,6 +3221,25 @@
 					},
 					"user": {
 						"$ref": "#/components/schemas/CurrentUser"
+					}
+				}
+			},
+			"SetupRequest": {
+				"type": "object",
+				"description": "What the wizard submits.",
+				"required": ["code", "hamlet_term", "region_has_rw"],
+				"properties": {
+					"code": {
+						"type": "string",
+						"description": "Village code, dotted or plain."
+					},
+					"hamlet_term": {
+						"type": "string",
+						"description": "What this Village calls its sub-village areas, 1 to 20 characters."
+					},
+					"region_has_rw": {
+						"type": "boolean",
+						"description": "Whether the areas have an RW level above RT."
 					}
 				}
 			},
@@ -3119,6 +3323,40 @@
 						"$ref": "#/components/schemas/RoleRef"
 					},
 					"username": {
+						"type": "string"
+					}
+				}
+			},
+			"VillageCodeLookup": {
+				"type": "object",
+				"description": "What the wizard previews once a code is typed.",
+				"required": [
+					"code",
+					"village",
+					"district",
+					"regency",
+					"province",
+					"time_zone"
+				],
+				"properties": {
+					"code": {
+						"type": "string",
+						"description": "Dotted 10-digit village code."
+					},
+					"district": {
+						"type": "string"
+					},
+					"province": {
+						"type": "string"
+					},
+					"regency": {
+						"type": "string"
+					},
+					"time_zone": {
+						"type": "string",
+						"description": "IANA time zone name."
+					},
+					"village": {
 						"type": "string"
 					}
 				}

@@ -8,6 +8,7 @@ pub mod purge;
 pub mod request_id;
 pub mod roles;
 pub mod security_headers;
+pub mod setup;
 pub mod users;
 pub mod village;
 
@@ -34,6 +35,7 @@ pub fn api_router(limiter: &client_ip::AuthLimiter) -> OpenApiRouter<AppState> {
         "/api",
         health::router()
             .merge(village::router())
+            .merge(setup::router())
             .merge(audit::router())
             .merge(users::router())
             .merge(roles::router())

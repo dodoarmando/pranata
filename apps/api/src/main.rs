@@ -4,7 +4,7 @@ use pranata::auth::session::{SessionClock, SystemClock};
 use pranata::http::client_ip;
 use pranata::media::LocalStorage;
 use pranata::region_codes::VillageCode;
-use pranata::village::{self, InitError};
+use pranata::village::{self, InitError, SetupChoices};
 use pranata::{AppState, Config, HashLimiter, access, auth, db, jobs, openapi};
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 use tokio_util::sync::CancellationToken;
@@ -95,7 +95,7 @@ async fn village_init(code: &str) -> Result<()> {
     let config = Config::from_env().context("loading configuration")?;
     // The app role cannot insert into `village`; initialisation is an owner task.
     let pool = db::connect(&config.migration_database_url).await?;
-    match village::init(&pool, &code).await {
+    match village::init(&pool, &code, &SetupChoices::default(), None).await {
         Ok(profile) => {
             println!(
                 "Village initialised: {} ({}, {}, {})",

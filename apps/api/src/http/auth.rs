@@ -22,6 +22,7 @@ use crate::{
     error::Problem,
     http::{json::ApiJson, passkeys},
     ids::UserId,
+    village,
 };
 
 /// What sign-in verifies for `password`. A password longer than
@@ -54,6 +55,9 @@ pub struct SessionInfo {
     #[serde(with = "time::serde::rfc3339::option")]
     #[schema(value_type = Option<String>, format = DateTime)]
     pub sudo_until: Option<OffsetDateTime>,
+    /// True while no Village exists yet, so the web app sends the first
+    /// Administrator to the Setup Wizard.
+    pub setup_required: bool,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -102,6 +106,7 @@ impl std::fmt::Debug for SessionInfo {
             .field("user", &self.user)
             .field("csrf_token", &"[redacted]")
             .field("sudo_until", &self.sudo_until)
+            .field("setup_required", &self.setup_required)
             .finish()
     }
 }
@@ -243,6 +248,7 @@ pub(crate) async fn begin_session(
         },
         csrf_token: new.csrf_token,
         sudo_until: Some(now + SUDO_WINDOW),
+        setup_required: village::setup_required(conn).await?,
     };
     Ok(SignedIn {
         token: new.token,
@@ -308,16 +314,21 @@ pub async fn logout(
         (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn get_me(State(state): State<AppState>, session: AuthSession) -> impl IntoResponse {
+pub async fn get_me(
+    State(state): State<AppState>,
+    session: AuthSession,
+) -> Result<impl IntoResponse, ApiError> {
     let sudo_until = session.sudo_until(state.clock.now());
-    (
+    let setup_required = village::setup_required(&mut *state.db.acquire().await?).await?;
+    Ok((
         no_store(),
         Json(SessionInfo {
             user: session.user,
             csrf_token: session.csrf_token,
             sudo_until,
+            setup_required,
         }),
-    )
+    ))
 }
 
 /// Confirm the password to open Sudo Mode for this session.

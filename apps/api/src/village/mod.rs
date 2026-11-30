@@ -2,17 +2,19 @@
 //! dataset (D-02).
 
 pub mod profile;
+pub mod setup;
 
 use std::collections::{HashMap, HashSet};
 
 use anyhow::Context;
 use serde::Serialize;
 use serde_json::Value;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::audit::{self, AuditAction, NewAuditEntry};
+use crate::ids::UserId;
 use crate::media::{self, MediaRef};
 use crate::region_codes::{self, TimeZone, VillageCode};
 use crate::rich_text;
@@ -46,18 +48,55 @@ pub enum InitError {
     Internal(#[from] anyhow::Error),
 }
 
+/// The choices the Setup Wizard asks for besides the code.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SetupChoices {
+    /// What this Village calls its sub-village areas ("Dusun", "Banjar").
+    pub hamlet_term: String,
+    /// Whether the Village's areas have an RW level above RT.
+    pub region_has_rw: bool,
+}
+
+impl Default for SetupChoices {
+    fn default() -> Self {
+        Self {
+            hamlet_term: "Dusun".to_owned(),
+            region_has_rw: true,
+        }
+    }
+}
+
 /// Create the single Village from its code, with an audit entry in the same
 /// transaction.
 ///
 /// # Errors
 /// `UnknownCode` when the dataset has no such village, `AlreadyInitialised`
 /// when the row exists, `Internal` on database failures.
-pub async fn init(pool: &PgPool, code: &VillageCode) -> Result<VillageProfile, InitError> {
-    let record = region_codes::lookup(code).ok_or(InitError::UnknownCode)?;
+pub async fn init(
+    pool: &PgPool,
+    code: &VillageCode,
+    choices: &SetupChoices,
+    actor: Option<UserId>,
+) -> Result<VillageProfile, InitError> {
     let mut tx = pool.begin().await.context("starting transaction")?;
+    let profile = insert(&mut tx, code, choices, actor).await?;
+    tx.commit().await.context("committing village init")?;
+    Ok(profile)
+}
+
+/// `init` inside the caller's transaction, so the Setup Wizard can add its
+/// purge job to the same commit.
+pub(crate) async fn insert(
+    conn: &mut PgConnection,
+    code: &VillageCode,
+    choices: &SetupChoices,
+    actor: Option<UserId>,
+) -> Result<VillageProfile, InitError> {
+    let record = region_codes::lookup(code).ok_or(InitError::UnknownCode)?;
     let inserted = sqlx::query_scalar!(
-        r#"INSERT INTO village (id, code, name, district, regency, province, time_zone)
-           VALUES (1, $1, $2, $3, $4, $5, $6)
+        r#"INSERT INTO village
+               (id, code, name, district, regency, province, time_zone, hamlet_term, region_has_rw)
+           VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8)
            ON CONFLICT (id) DO NOTHING
            RETURNING id"#,
         code.as_str(),
@@ -66,17 +105,19 @@ pub async fn init(pool: &PgPool, code: &VillageCode) -> Result<VillageProfile, I
         record.regency,
         record.province,
         record.time_zone.iana_name(),
+        choices.hamlet_term,
+        choices.region_has_rw,
     )
-    .fetch_optional(&mut *tx)
+    .fetch_optional(&mut *conn)
     .await
     .context("inserting village")?;
     if inserted.is_none() {
         return Err(InitError::AlreadyInitialised);
     }
     audit::record(
-        &mut tx,
+        conn,
         NewAuditEntry {
-            actor: None,
+            actor,
             action: AuditAction::Create,
             object_type: "village",
             object_id: code.to_string(),
@@ -85,7 +126,6 @@ pub async fn init(pool: &PgPool, code: &VillageCode) -> Result<VillageProfile, I
         },
     )
     .await?;
-    tx.commit().await.context("committing village init")?;
     Ok(profile_from(
         Identity {
             code: code.to_string(),
@@ -98,6 +138,18 @@ pub async fn init(pool: &PgPool, code: &VillageCode) -> Result<VillageProfile, I
         None,
         None,
     ))
+}
+
+/// Whether the Village still has to be created (no `village` row yet).
+///
+/// # Errors
+/// Fails when the query fails.
+pub async fn setup_required(conn: &mut PgConnection) -> anyhow::Result<bool> {
+    let exists = sqlx::query_scalar!(r#"SELECT EXISTS (SELECT 1 FROM village) AS "exists!""#)
+        .fetch_one(conn)
+        .await
+        .context("checking whether the village exists")?;
+    Ok(!exists)
 }
 
 /// The identity columns of the `village` row.
