@@ -137,6 +137,13 @@ mod api {
     }
 
     #[sqlx::test]
+    async fn init_and_get_return_the_same_profile(pool: PgPool) {
+        let created = village::init(&pool, &code("14.05.03.2002")).await.unwrap();
+        let read = village::get(&pool).await.unwrap().unwrap();
+        assert_eq!(created, read);
+    }
+
+    #[sqlx::test]
     async fn init_uses_the_province_time_zone(pool: PgPool) {
         let profile = village::init(&pool, &code("91.03.01.1001")).await.unwrap();
         assert_eq!(profile.time_zone, "Asia/Jayapura");

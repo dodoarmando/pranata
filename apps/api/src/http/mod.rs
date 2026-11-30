@@ -4,6 +4,7 @@ pub mod client_ip;
 pub mod health;
 pub mod json;
 pub mod passkeys;
+pub mod purge;
 pub mod request_id;
 pub mod roles;
 pub mod security_headers;

@@ -86,16 +86,47 @@ pub async fn init(pool: &PgPool, code: &VillageCode) -> Result<VillageProfile, I
     )
     .await?;
     tx.commit().await.context("committing village init")?;
-    Ok(VillageProfile {
-        code: code.to_string(),
-        name: record.village,
-        district: record.district,
-        regency: record.regency,
-        province: record.province,
-        time_zone: record.time_zone.iana_name().to_owned(),
-        overview_html: None,
-        hero: None,
-    })
+    Ok(profile_from(
+        Identity {
+            code: code.to_string(),
+            name: record.village,
+            district: record.district,
+            regency: record.regency,
+            province: record.province,
+            time_zone: record.time_zone.iana_name().to_owned(),
+        },
+        None,
+        None,
+    ))
+}
+
+/// The identity columns of the `village` row.
+struct Identity {
+    code: String,
+    name: String,
+    district: String,
+    regency: String,
+    province: String,
+    time_zone: String,
+}
+
+/// The one place a `VillageProfile` is assembled, so `init` and `get` cannot
+/// drift apart.
+fn profile_from(
+    identity: Identity,
+    overview_html: Option<String>,
+    hero: Option<MediaRef>,
+) -> VillageProfile {
+    VillageProfile {
+        code: identity.code,
+        name: identity.name,
+        district: identity.district,
+        regency: identity.regency,
+        province: identity.province,
+        time_zone: identity.time_zone,
+        overview_html,
+        hero,
+    }
 }
 
 /// Ids of the images a rich text document embeds.
@@ -166,16 +197,19 @@ pub async fn get(pool: &PgPool) -> anyhow::Result<Option<VillageProfile>> {
             Ok::<_, anyhow::Error>(rich_text::to_html(&doc, &|id| images.get(&id).cloned()))
         })
         .transpose()?;
-    Ok(Some(VillageProfile {
-        code: row.code,
-        name: row.name,
-        district: row.district,
-        regency: row.regency,
-        province: row.province,
-        time_zone: zone.iana_name().to_owned(),
+    let hero = row.hero_asset_id.and_then(|id| images.get(&id).cloned());
+    Ok(Some(profile_from(
+        Identity {
+            code: row.code,
+            name: row.name,
+            district: row.district,
+            regency: row.regency,
+            province: row.province,
+            time_zone: zone.iana_name().to_owned(),
+        },
         overview_html,
-        hero: row.hero_asset_id.and_then(|id| images.get(&id).cloned()),
-    }))
+        hero,
+    )))
 }
 
 /// The Village's time zone, WIB before `init`.
