@@ -45,6 +45,17 @@ export function passkeyAdminAccessLink(): string {
 	).trim();
 }
 
+// The first Administrator of the --no-init pod, which has no Village yet.
+export const SETUP_ADMIN_USERNAME = "siap";
+export const SETUP_ADMIN_PASSWORD = "siap-password-123";
+
+export function setupAdminAccessLink(): string {
+	return readFileSync(
+		resolve(repoRoot, "target/e2e/access-link-setup.txt"),
+		"utf8",
+	).trim();
+}
+
 export function stackScript(action: "up" | "down", noInit = false): void {
 	const args = [resolve(repoRoot, "infra/dev/stack.sh"), action];
 	if (noInit) args.push("--no-init");

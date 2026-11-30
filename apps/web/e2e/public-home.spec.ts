@@ -1,13 +1,7 @@
 import https from "node:https";
 import { expect, test } from "@playwright/test";
 import { analyzeAxe } from "./axe";
-import {
-	NOINIT_ORIGIN,
-	ORIGIN,
-	OVERVIEW_TEXT,
-	stackScript,
-	VILLAGE_HEADING,
-} from "./stack";
+import { ORIGIN, OVERVIEW_TEXT, VILLAGE_HEADING } from "./stack";
 
 // D-06: the public site is built for a phone first, so every test here runs
 // at 390x844.
@@ -117,20 +111,4 @@ test("public js budget", async ({ page }) => {
 	for (const url of scripts) total += await gzipBytes(url);
 	console.log(`public js: ${total} bytes gzip in ${scripts.size} files`);
 	expect(total).toBeLessThanOrEqual(JS_BUDGET_BYTES);
-});
-
-test.describe("before the village exists", () => {
-	test.beforeAll(() => {
-		test.setTimeout(240_000);
-		stackScript("up", true);
-	});
-	test.afterAll(() => {
-		stackScript("down", true);
-	});
-
-	test("shows unprepared message before init", async ({ request }) => {
-		const res = await request.get(NOINIT_ORIGIN);
-		expect(res.status()).toBe(503);
-		expect(await res.text()).toContain("Situs desa belum disiapkan.");
-	});
 });
