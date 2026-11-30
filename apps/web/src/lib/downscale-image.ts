@@ -15,9 +15,25 @@ export function fitWithin(
 	};
 }
 
-export function jpegName(name: string): string {
+// PNG and WebP sources may carry transparency, which JPEG would flatten to
+// black; everything else becomes JPEG.
+export function outputType(sourceType: string): "image/jpeg" | "image/webp" {
+	return sourceType === "image/png" || sourceType === "image/webp"
+		? "image/webp"
+		: "image/jpeg";
+}
+
+const EXTENSIONS: Record<string, string> = {
+	"image/jpeg": "jpg",
+	"image/webp": "webp",
+	"image/png": "png",
+};
+
+// Swaps the extension of `name` to match `type`.
+export function renamedFor(name: string, type: string): string {
 	const dot = name.lastIndexOf(".");
-	return `${dot > 0 ? name.slice(0, dot) : name}.jpg`;
+	const stem = dot > 0 ? name.slice(0, dot) : name;
+	return `${stem}.${EXTENSIONS[type] ?? "jpg"}`;
 }
 
 // Shrinks big phone photos before upload so weak signal does not stall them.
@@ -51,11 +67,15 @@ export async function downscaleImage(
 		const context = canvas.getContext("2d");
 		if (!context) return file;
 		context.drawImage(bitmap, 0, 0, width, height);
-		const blob = await canvas.convertToBlob({ type: "image/jpeg", quality });
+		const blob = await canvas.convertToBlob({
+			type: outputType(file.type),
+			quality,
+		});
 		// Re-encoding without shrinking must not make the upload larger.
 		if (!resized && blob.size >= file.size) return file;
-		return new File([blob], jpegName(file.name), {
-			type: "image/jpeg",
+		// Safari answers a WebP request with PNG, so trust `blob.type`.
+		return new File([blob], renamedFor(file.name, blob.type), {
+			type: blob.type,
 			lastModified: file.lastModified,
 		});
 	} catch {

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "@rstest/core";
-import { downscaleImage, fitWithin, jpegName } from "./downscale-image";
+import {
+	downscaleImage,
+	fitWithin,
+	outputType,
+	renamedFor,
+} from "./downscale-image";
 
 describe("fitWithin", () => {
 	it("keeps images that already fit", () => {
@@ -12,11 +17,23 @@ describe("fitWithin", () => {
 	});
 });
 
-describe("jpegName", () => {
-	it("swaps the extension", () => {
-		expect(jpegName("IMG_0001.HEIC")).toBe("IMG_0001.jpg");
-		expect(jpegName("photo")).toBe("photo.jpg");
-		expect(jpegName("a.b.png")).toBe("a.b.jpg");
+describe("outputType", () => {
+	it("keeps transparency for png and webp", () => {
+		expect(outputType("image/png")).toBe("image/webp");
+		expect(outputType("image/webp")).toBe("image/webp");
+	});
+
+	it("uses jpeg for everything else", () => {
+		expect(outputType("image/jpeg")).toBe("image/jpeg");
+		expect(outputType("image/heic")).toBe("image/jpeg");
+	});
+});
+
+describe("renamedFor", () => {
+	it("swaps the extension to match the type", () => {
+		expect(renamedFor("logo.png", "image/webp")).toBe("logo.webp");
+		expect(renamedFor("foto", "image/jpeg")).toBe("foto.jpg");
+		expect(renamedFor("a.b.png", "image/png")).toBe("a.b.png");
 	});
 });
 
