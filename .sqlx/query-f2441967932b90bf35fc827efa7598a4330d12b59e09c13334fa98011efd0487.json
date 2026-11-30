@@ -1,0 +1,182 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT hamlet_term, region_has_rw, logo_asset_id, primary_colour,\n                office_address, office_postal_code, office_phone, office_email,\n                office_whatsapp, office_hours, social_links, tile_source,\n                service_url, settings_updated_at\n         FROM village WHERE id = 1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "hamlet_term",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "hamlet_term"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "region_has_rw",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "region_has_rw"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "logo_asset_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "logo_asset_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "primary_colour",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "primary_colour"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "office_address",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "office_address"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "office_postal_code",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "office_postal_code"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "office_phone",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "office_phone"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "office_email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "office_email"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "office_whatsapp",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "office_whatsapp"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "office_hours",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "office_hours"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "social_links",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "social_links"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "tile_source",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "tile_source"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "service_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "service_url"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "settings_updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "settings_updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "f2441967932b90bf35fc827efa7598a4330d12b59e09c13334fa98011efd0487"
+}

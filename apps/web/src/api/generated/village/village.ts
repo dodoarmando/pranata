@@ -27,7 +27,9 @@ import type {
 import type {
   Problem,
   Profile,
-  ProfileUpdate
+  ProfileUpdate,
+  VillageSettings,
+  VillageSettingsUpdate
 } from '../model';
 
 import { apiFetch } from '../../fetcher';
@@ -269,4 +271,201 @@ export const usePutVillageProfile = <TError = ErrorType<Problem>,
         TContext
       > => {
       return useMutation(getPutVillageProfileMutationOptions(options), queryClient);
+    }
+    export const getGetVillageSettingsUrl = () => {
+
+
+
+
+  return `/api/admin/village/settings`
+}
+
+/**
+ * # Errors
+ * 404 `village_not_initialized` before the Village exists.
+ * @summary The Village's own choices, as the editor sees them.
+ */
+export const getVillageSettings = async ( options?: Parameters<typeof apiFetch>[1]): Promise<VillageSettings> => {
+
+  return apiFetch<VillageSettings>(getGetVillageSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetVillageSettingsQueryKey = () => {
+    return [
+    `/api/admin/village/settings`
+    ] as const;
+    }
+
+
+export const getGetVillageSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getVillageSettings>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVillageSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetVillageSettingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getVillageSettings>>> = ({ signal }) => getVillageSettings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getVillageSettings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetVillageSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getVillageSettings>>>
+export type GetVillageSettingsQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 404 `village_not_initialized` before the Village exists.
+ * @summary The Village's own choices, as the editor sees them.
+ */
+export function useGetVillageSettings<TData = Awaited<ReturnType<typeof getVillageSettings>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVillageSettings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVillageSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getVillageSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` before the Village exists.
+ * @summary The Village's own choices, as the editor sees them.
+ */
+export function useGetVillageSettings<TData = Awaited<ReturnType<typeof getVillageSettings>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVillageSettings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVillageSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getVillageSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` before the Village exists.
+ * @summary The Village's own choices, as the editor sees them.
+ */
+export function useGetVillageSettings<TData = Awaited<ReturnType<typeof getVillageSettings>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVillageSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` before the Village exists.
+ * @summary The Village's own choices, as the editor sees them.
+ */
+export function useGetVillageSettings<TData = Awaited<ReturnType<typeof getVillageSettings>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVillageSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetVillageSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getPutVillageSettingsUrl = () => {
+
+
+
+
+  return `/api/admin/village/settings`
+}
+
+/**
+ * # Errors
+ * 409 `stale_write`; 422 `validation_failed` (with field errors) or
+ * `logo_not_ready`; 404 `village_not_initialized`.
+ * @summary Replace the Village settings, then purge the public cache.
+ */
+export const putVillageSettings = async (villageSettingsUpdate: VillageSettingsUpdate, options?: Parameters<typeof apiFetch>[1]): Promise<VillageSettings> => {
+
+  return apiFetch<VillageSettings>(getPutVillageSettingsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(villageSettingsUpdate)
+  }
+);}
+
+
+
+
+
+export const getPutVillageSettingsMutationKey = () => ['putVillageSettings'] as const;
+
+export const getPutVillageSettingsMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putVillageSettings>>, TError,PutVillageSettingsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putVillageSettings>>, TError,PutVillageSettingsMutationVariables, TContext> => {
+
+const mutationKey = getPutVillageSettingsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putVillageSettings>>, PutVillageSettingsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  putVillageSettings(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutVillageSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof putVillageSettings>>>
+    export type PutVillageSettingsMutationBody = BodyType<VillageSettingsUpdate>
+    export type PutVillageSettingsMutationError = ErrorType<Problem>
+    export type PutVillageSettingsMutationVariables = {data: BodyType<VillageSettingsUpdate>}
+
+    /**
+ * # Errors
+ * 409 `stale_write`; 422 `validation_failed` (with field errors) or
+ * `logo_not_ready`; 404 `village_not_initialized`.
+ * @summary Replace the Village settings, then purge the public cache.
+ */
+export const usePutVillageSettings = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putVillageSettings>>, TError,PutVillageSettingsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putVillageSettings>>,
+        TError,
+        PutVillageSettingsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutVillageSettingsMutationOptions(options), queryClient);
     }

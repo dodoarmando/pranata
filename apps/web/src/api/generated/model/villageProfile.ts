@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1
  */
 import type { MediaRef } from './mediaRef';
+import type { PublicVillageSettings } from './publicVillageSettings';
 
 /**
  * What the public site shows about the Village.
@@ -24,6 +25,8 @@ export interface VillageProfile {
   overview_html?: string | null;
   province: string;
   regency: string;
+  /** The Village's own choices: logo, colour, contacts and the rest. */
+  settings: PublicVillageSettings;
   /** IANA time zone name. */
   time_zone: string;
 }
