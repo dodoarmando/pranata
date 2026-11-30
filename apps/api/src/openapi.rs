@@ -23,7 +23,11 @@ impl Modify for SessionCookie {
     info(
         title = "Pranata API",
         description = "Village website and administration API.",
-        version = env!("CARGO_PKG_VERSION"),
+        // The contract's own version, not the release version: a release
+        // bumps the crate version, and tying the document to it would change
+        // the committed contract and every generated client file on each
+        // release. `/api/healthz` reports the release version.
+        version = "1",
     ),
     components(schemas(crate::error::Problem, crate::error::FieldError)),
     modifiers(&SessionCookie)

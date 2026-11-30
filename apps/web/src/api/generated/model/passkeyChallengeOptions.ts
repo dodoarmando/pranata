@@ -3,7 +3,7 @@
  * Do not edit manually.
  * Pranata API
  * Village website and administration API.
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 1
  */
 
 /**
