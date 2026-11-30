@@ -134,7 +134,6 @@ all:
       pranata_user_uid: 65536
       pranata_pull_images: false
       pranata_images_archive: "$work/images.tar"
-      pranata_village_code: "14.05.03.2002"
       pranata_admin_username: infra-test
       pranata_admin_name: Infra Test
       pranata_db_owner_password: "test owner/password+1"
@@ -163,6 +162,17 @@ if ! grep -q 'Access Link for infra-test' "$work/provision.log"; then
     echo "infra-test: the first run did not print the Access Link" >&2
     exit 1
 fi
+
+# The Setup Wizard creates the Village, so provisioning leaves none behind.
+answer="$(in_container curl -sk -w '\n%{http_code}' https://localhost/api/public/village)"
+status="$(echo "$answer" | tail -n 1)"
+if [ "$status" != "404" ] || ! echo "$answer" | grep -q village_not_initialized; then
+    echo "infra-test: provisioning left a Village behind (GET /api/public/village answered $status)" >&2
+    exit 1
+fi
+echo "infra-test: no Village after provisioning (404 village_not_initialized)"
+# The CLI stays for operators and tests; the backup steps below need a village row.
+as_pranata "podman run --rm --network pranata --env-file /home/pranata/.config/pranata/api.env localhost/pranata-api:$version village init --code 14.05.03.2002"
 
 echo "infra-test: provision again (nothing to bootstrap)"
 play infra/provision.yml --skip-tags firewall,ssh | tee "$work/provision-2.log"

@@ -3,7 +3,7 @@
 # with the VPS budget (2 CPUs, 2 GiB), for the end-to-end, Lighthouse and k6
 # gates. Everything it creates is named pranata-e2e*; it touches nothing else.
 #
-#   infra/dev/stack.sh up [--no-init]    start (--no-init: no Village, no Admin)
+#   infra/dev/stack.sh up [--no-init]    start (--no-init: no Village, one Admin, "siap")
 #   infra/dev/stack.sh down [--no-init]  remove the pod and its media directory
 #
 # Env: PRANATA_IMAGE_TAG (default local), PRANATA_E2E_PORT (default 8443;
@@ -135,7 +135,8 @@ up() {
     check_no_foreign
     down >/dev/null
     mkdir -p "$out_dir"
-    rm -f "$out_dir/access-link.txt" "$out_dir/access-link-users.txt" "$out_dir/access-link-passkey.txt"
+    rm -f "$out_dir/access-link.txt" "$out_dir/access-link-users.txt" "$out_dir/access-link-passkey.txt" \
+        "$out_dir/access-link-setup.txt"
 
     podman pod create --name "$pod" --label "$owner_label" --cpus=2 --memory=2g \
         -p "127.0.0.1:$port:443" >/dev/null
@@ -163,6 +164,9 @@ up() {
         api_cli user create-admin akses --name "Admin Akses" >"$out_dir/access-link-users.txt"
         # A third one for the Passkey spec, for the same reason.
         api_cli user create-admin sandi --name "Admin Sandi" >"$out_dir/access-link-passkey.txt"
+    else
+        # The Setup Wizard spec signs in as this Administrator and creates the Village.
+        api_cli user create-admin siap --name "Admin Siap" >"$out_dir/access-link-setup.txt"
     fi
 
     podman run -d --pod "$pod" --label "$owner_label" --name "$pod-api" "${api_env[@]}" \

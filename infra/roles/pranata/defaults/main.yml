@@ -6,10 +6,10 @@ pranata_version: ""
 # acme: Let's Encrypt through Caddy. internal: Caddy's own CA (tests only).
 pranata_tls: acme
 
-# First Administrator and the Village, used only while no Village exists.
+# First Administrator, used only while no User exists. The Village is set up
+# afterwards in the Setup Wizard.
 pranata_admin_username: ""
 pranata_admin_name: ""
-pranata_village_code: ""
 
 # Secrets. Keep them in an ansible-vault file outside this repository.
 pranata_db_owner_password: ""

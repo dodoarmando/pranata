@@ -17,65 +17,47 @@
   delay: 2
   until: pranata_ready.rc == 0
 
-# Reads state: the api answers 404 village_not_initialized until `village init` ran.
-- name: Ask whether a Village exists
+# The Village is created later, by the Setup Wizard, so it cannot tell a first
+# run apart. The first run is the one where no User exists yet.
+- name: Count the Users
   ansible.builtin.command:
     argv:
-      - curl
-      - --silent
-      - --insecure
-      - --max-time
-      - "5"
-      - --write-out
-      - "\n%{http_code}"
-      - --resolve
-      - "{{ pranata_domain }}:{{ pranata_https_port }}:127.0.0.1"
-      - "https://{{ pranata_domain }}:{{ pranata_https_port }}/api/public/village"
-  register: pranata_village
+      - podman
+      - exec
+      - pranata-postgres
+      - psql
+      - --username
+      - postgres
+      - --dbname
+      - pranata
+      - --no-psqlrc
+      - --tuples-only
+      - --no-align
+      - --set
+      - ON_ERROR_STOP=1
+      - --command
+      - SELECT count(*) FROM users
+  register: pranata_user_count
   changed_when: false
+  become: true
+  become_user: "{{ pranata_user }}"
+  environment: "{{ pranata_user_env }}"
 
 - name: Understand the answer
   ansible.builtin.set_fact:
-    pranata_village_missing: "{{ pranata_village.stdout_lines[-1] == '404' and 'village_not_initialized' in pranata_village.stdout }}"
-    pranata_village_present: "{{ pranata_village.stdout_lines[-1] == '200' }}"
+    pranata_first_run: "{{ pranata_user_count.stdout | trim == '0' }}"
 
-- name: Refuse an answer that is neither a Village nor a missing one
+- name: Refuse an answer that is not a number
   ansible.builtin.fail:
-    msg: "GET /api/public/village returned an unexpected answer: {{ pranata_village.stdout_lines[-1] }}"
-  when: not (pranata_village_missing | bool or pranata_village_present | bool)
+    msg: "SELECT count(*) FROM users returned an unexpected answer: {{ pranata_user_count.stdout | trim }}"
+  when: not (pranata_user_count.stdout | trim is regex('^[0-9]+$'))
 
 - name: Bootstrap the first run
-  when: pranata_village_missing | bool
+  when: pranata_first_run | bool
   block:
-    - name: Check the first-run variables
-      ansible.builtin.assert:
-        that: pranata_village_code | length > 0
-        fail_msg: Set pranata_village_code, pranata_admin_username and pranata_admin_name in your inventory for the first run.
-        quiet: true
-
-    # Before the Village exists, so a bad username cannot leave a half-done bootstrap.
+    # Before the Administrator exists, so a bad username cannot leave a half-done bootstrap.
     - name: Check the first Administrator
       ansible.builtin.import_tasks: check_admin.yml
-
-    - name: Initialise the Village
-      ansible.builtin.command:
-        argv:
-          - podman
-          - run
-          - --rm
-          - --network
-          - pranata
-          - --env-file
-          - "{{ pranata_home }}/.config/pranata/api.env"
-          - "{{ pranata_image_registry }}/pranata-api:{{ pranata_release }}"
-          - village
-          - init
-          - --code
-          - "{{ pranata_village_code }}"
-      changed_when: true
-      become: true
-      become_user: "{{ pranata_user }}"
-      environment: "{{ pranata_user_env }}"
 
     - name: Create the first Administrator
       ansible.builtin.import_tasks: create_admin.yml
