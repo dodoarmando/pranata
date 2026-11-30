@@ -609,7 +609,7 @@ Plans are named after their release. This plan is R0 (the walking skeleton). The
 | Plan | Scope | Decisions |
 |---|---|---|
 | R1-A Access | Roles and the fixed Permission catalogue (including `budget.manage`), passkeys, sudo mode, login throttling, Users screen, Roles screen, Audit Log screen, Access Link issuing from the admin, login carousel | D-30, D-31, D-32, D-33, D-34, D-35, D-21, D-38, D-39 |
-| R1-B Village | Setup Wizard, Village Settings (logo, colour, Hamlet naming, office hours, contacts, social links, tile source, external service URL), region tree, Positions/Tenures/Officials, Institutions, Indeks Desa Editions, map with Landmarks and boundary | D-02, D-21, D-22, D-24, D-29, D-57, D-39, D-06 |
+| R1-B Village | Setup Wizard, Village Settings (logo, colour, Hamlet naming, office hours, contacts, social links, tile source, external service URL), Vision and Mission, region tree, Positions/Tenures/Officials, linking Users to Officials, Institutions, Indeks Desa Editions, map with Landmarks, boundary and village facts | D-02, D-21, D-22, D-24, D-29, D-57, D-39, D-06 |
 | R1-C Website content | Publication workflow, News Posts, Announcements, Events, Pages, Albums, Important Contacts and Contact Categories, Partners, Transparency Documents, APBDes Summaries, Quick Links, Categories, Home Hero, Head's Welcome, search API, slugs and redirects, dashboard | D-23, D-25, D-26, D-27, D-28, D-17, D-18, D-24, D-12, D-14, D-39 |
 | R1-D Public site | Every public page of D-03, home sections in order, hidden sections and the external service button, accessibility panel, SEO (sitemap, RSS, structured data, Open Graph), 404, mobile-first layouts, extended k6 scenario | D-03, D-04, D-06, D-07, D-08, D-09, D-19, D-20, D-58, D-57, D-11 |
 | R1-E Operations and release | N/N-1 migration compatibility test, multi-Installation deploy, monitoring docs, demo seed, the stranger install test, R1 release checklist with strict trace | D-50, D-51, D-52, D-53, D-54, D-56, D-01, D-46, D-55, D-10, D-15, D-16, D-36, D-37, D-40, D-41, D-42, D-43, D-44, D-45, D-47, D-48, D-49, D-59, D-60, D-13 |
@@ -657,6 +657,8 @@ The final whole-branch review of R0 deferred these items, and each later plan ad
 - Session expiry loses edits; keep a local draft (final review).
 - D-31: deleting published content must require Sudo Mode through `AuthSession::require_sudo`, with a test per delete route (R1-A plan, Task 4).
 - The sign-in carousel shows built-in slides; switch it to photos from published Albums (R1-A plan, Task 15).
+- Head's Welcome signs with `government::village_head().current` and warns in the admin when only `last` exists (D-24; R1-B plan, Task 10).
+- The admin prototype's dashboard card "Data desa perlu dilengkapi" (no logo, no missions, Hamlets without a recorded head) can be built from the R1-B endpoints (R1-B plan).
 - Cancelling the Sudo dialog shows the `sudo_required` copy as an error toast, and on Keamanan akun it reopens the add dialog; give a user-cancelled Sudo a quiet path in `withSudo` (R1-A Task 14 review).
 - The Sudo dialog keeps the title "Konfirmasi kata sandi" on the passkey path, and "Gunakan passkey" comes after the footer buttons in tab order (R1-A Task 14 review).
 - "Hapus semua passkey" shows on the signed-in User's own row and ends their own session; hide it there, since their own passkeys live on Keamanan akun (R1-A final review).
@@ -681,6 +683,7 @@ The final whole-branch review of R0 deferred these items, and each later plan ad
 - The e2e tests depend on execution order (final review).
 - `analyzeAxe` (`apps/web/e2e/axe.ts`) waits for running animations with no timeout of its own, so an endless animation would hang until the test timeout (R1-A Task 14 review).
 - All e2e specs share one client IP against the per-IP sign-in burst of 20; keep sign-ins per spec low as specs grow (R1-A final review).
+- Public pages read `getPublicVillage` (settings, Vision and Mission), `getPublicVillageMap`, `getPublicGovernment` and `getPublicIndeksDesa`; the primary colour sets `--primary`, `groupOfficeHours` formats the hours, `service_url` drives the "Layanan Desa" button (D-04), and `VillageMap` renders the map behind its placeholder (R1-B plan).
 
 ### Carry-over to the Operations and release plan (R1-E)
 
@@ -726,4 +729,6 @@ The final whole-branch review of R0 deferred these items, and each later plan ad
 - ADR 0009 should name the web cache purge hook, now reachable on 127.0.0.1:3000 by local VPS users (it still needs the purge token) (R1-A Task 6 review).
 - `sqlx::migrate!` has no `build.rs` with `rerun-if-changed=migrations`, so a local build can keep an old migration set after a migration file changes or is renamed (R1-A final review).
 - An oversized request body answers 400 `invalid_json`; map the length-limit rejection to 413 `file_too_large` (R1-A Task 1 review).
+- The demo seed (D-56) fills the R1-B data: settings, Vision and Mission, region tree, Positions, Officials and Tenures (including past village heads), Institutions, Indeks Desa Editions on both scales, map, boundary and Landmarks (R1-B plan).
+- The stranger install test follows the new first run: Ansible creates only the first Administrator, and the Setup Wizard creates the Village (R1-B plan, Task 4).
 - Tidy-ups: Role and Permission loading is written in four places (`access::load_for_user`, `access::load_role`, `session::find`, `roles::details`); `lock_active_user` repeats `lock_target`'s query; `http/auth.rs` and `http/passkeys.rs` import each other; `ListQuery` and `ExportQuery` in `http/audit.rs` duplicate their fields, which types `limit` as a string in the contract (R1-A reviews).
