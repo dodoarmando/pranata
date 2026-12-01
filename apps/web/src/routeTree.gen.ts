@@ -17,6 +17,7 @@ import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminAkunRouteImport } from './routes/admin/akun'
 import { Route as AdminSiapkanRouteImport } from './routes/admin/siapkan'
 import { Route as AdminDesaPengaturanRouteImport } from './routes/admin/desa/pengaturan'
+import { Route as AdminDesaPerangkatRouteImport } from './routes/admin/desa/perangkat'
 import { Route as AdminDesaProfilRouteImport } from './routes/admin/desa/profil'
 import { Route as AdminDesaWilayahRouteImport } from './routes/admin/desa/wilayah'
 import { Route as AdminSistemLogAuditRouteImport } from './routes/admin/sistem/log-audit'
@@ -63,6 +64,11 @@ const AdminDesaPengaturanRoute = AdminDesaPengaturanRouteImport.update({
   path: '/desa/pengaturan',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminDesaPerangkatRoute = AdminDesaPerangkatRouteImport.update({
+  id: '/desa/perangkat',
+  path: '/desa/perangkat',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const AdminDesaProfilRoute = AdminDesaProfilRouteImport.update({
   id: '/desa/profil',
   path: '/desa/profil',
@@ -98,6 +104,7 @@ export interface FileRoutesByFullPath {
   '/admin/siapkan': typeof AdminSiapkanRoute
   '/admin/': typeof AdminIndexRoute
   '/admin/desa/pengaturan': typeof AdminDesaPengaturanRoute
+  '/admin/desa/perangkat': typeof AdminDesaPerangkatRoute
   '/admin/desa/profil': typeof AdminDesaProfilRoute
   '/admin/desa/wilayah': typeof AdminDesaWilayahRoute
   '/admin/sistem/log-audit': typeof AdminSistemLogAuditRoute
@@ -112,6 +119,7 @@ export interface FileRoutesByTo {
   '/admin/siapkan': typeof AdminSiapkanRoute
   '/admin': typeof AdminIndexRoute
   '/admin/desa/pengaturan': typeof AdminDesaPengaturanRoute
+  '/admin/desa/perangkat': typeof AdminDesaPerangkatRoute
   '/admin/desa/profil': typeof AdminDesaProfilRoute
   '/admin/desa/wilayah': typeof AdminDesaWilayahRoute
   '/admin/sistem/log-audit': typeof AdminSistemLogAuditRoute
@@ -128,6 +136,7 @@ export interface FileRoutesById {
   '/admin/siapkan': typeof AdminSiapkanRoute
   '/admin/': typeof AdminIndexRoute
   '/admin/desa/pengaturan': typeof AdminDesaPengaturanRoute
+  '/admin/desa/perangkat': typeof AdminDesaPerangkatRoute
   '/admin/desa/profil': typeof AdminDesaProfilRoute
   '/admin/desa/wilayah': typeof AdminDesaWilayahRoute
   '/admin/sistem/log-audit': typeof AdminSistemLogAuditRoute
@@ -145,6 +154,7 @@ export interface FileRouteTypes {
     | '/admin/siapkan'
     | '/admin/'
     | '/admin/desa/pengaturan'
+    | '/admin/desa/perangkat'
     | '/admin/desa/profil'
     | '/admin/desa/wilayah'
     | '/admin/sistem/log-audit'
@@ -159,6 +169,7 @@ export interface FileRouteTypes {
     | '/admin/siapkan'
     | '/admin'
     | '/admin/desa/pengaturan'
+    | '/admin/desa/perangkat'
     | '/admin/desa/profil'
     | '/admin/desa/wilayah'
     | '/admin/sistem/log-audit'
@@ -174,6 +185,7 @@ export interface FileRouteTypes {
     | '/admin/siapkan'
     | '/admin/'
     | '/admin/desa/pengaturan'
+    | '/admin/desa/perangkat'
     | '/admin/desa/profil'
     | '/admin/desa/wilayah'
     | '/admin/sistem/log-audit'
@@ -246,6 +258,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminDesaPengaturanRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/desa/perangkat': {
+      id: '/admin/desa/perangkat'
+      path: '/desa/perangkat'
+      fullPath: '/admin/desa/perangkat'
+      preLoaderRoute: typeof AdminDesaPerangkatRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/admin/desa/profil': {
       id: '/admin/desa/profil'
       path: '/desa/profil'
@@ -289,6 +308,7 @@ interface AdminRouteRouteChildren {
   AdminSiapkanRoute: typeof AdminSiapkanRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminDesaPengaturanRoute: typeof AdminDesaPengaturanRoute
+  AdminDesaPerangkatRoute: typeof AdminDesaPerangkatRoute
   AdminDesaProfilRoute: typeof AdminDesaProfilRoute
   AdminDesaWilayahRoute: typeof AdminDesaWilayahRoute
   AdminSistemLogAuditRoute: typeof AdminSistemLogAuditRoute
@@ -301,6 +321,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminSiapkanRoute: AdminSiapkanRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminDesaPengaturanRoute: AdminDesaPengaturanRoute,
+  AdminDesaPerangkatRoute: AdminDesaPerangkatRoute,
   AdminDesaProfilRoute: AdminDesaProfilRoute,
   AdminDesaWilayahRoute: AdminDesaWilayahRoute,
   AdminSistemLogAuditRoute: AdminSistemLogAuditRoute,

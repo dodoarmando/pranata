@@ -13,6 +13,7 @@ import type { Permission } from "@/api/generated/model";
 export type AdminPath =
 	| "/admin/desa/profil"
 	| "/admin/desa/wilayah"
+	| "/admin/desa/perangkat"
 	| "/admin/desa/pengaturan"
 	| "/admin/sistem/pengguna"
 	| "/admin/sistem/peran"
@@ -46,7 +47,11 @@ export const NAV: NavGroup[] = [
 				to: "/admin/desa/wilayah",
 				permission: "village.manage",
 			},
-			{ label: "Perangkat desa", to: null, permission: null },
+			{
+				label: "Perangkat desa",
+				to: "/admin/desa/perangkat",
+				permission: "village.manage",
+			},
 			{ label: "Lembaga desa", to: null, permission: null },
 			{ label: "Indeks Desa", to: null, permission: null },
 			{
