@@ -4,7 +4,7 @@ import { PlusIcon, TrashIcon } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 import { errorMessage } from "@/admin/government/error-message";
-import { Empty } from "@/admin/government/shared";
+import { Empty, RefreshFailed } from "@/admin/government/shared";
 import { OrderButtons } from "@/admin/order-buttons";
 import { RequirePermission } from "@/admin/require-permission";
 import {
@@ -66,7 +66,7 @@ function InstitutionsPage() {
 	const reorder = useReorderInstitutions();
 	const [selected, setSelected] = useState<string | null>(null);
 
-	if (institutions.isError) {
+	if (institutions.isError && !institutions.data) {
 		return (
 			<p role="alert" className="text-destructive">
 				{errorMessage(institutions.error)}
@@ -119,6 +119,10 @@ function InstitutionsPage() {
 					Tambah lembaga
 				</Button>
 			</div>
+
+			{institutions.isRefetchError ? (
+				<RefreshFailed onRetry={() => void institutions.refetch()} />
+			) : null}
 
 			<div className="grid items-start gap-4 md:grid-cols-[300px_1fr]">
 				<Card size="sm">

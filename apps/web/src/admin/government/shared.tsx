@@ -88,6 +88,24 @@ export function Empty({ children }: Readonly<{ children: React.ReactNode }>) {
 	);
 }
 
+/**
+ * A save went through but reloading the list failed: the list on screen is
+ * what it was before the save, so say so and offer another try.
+ */
+export function RefreshFailed({ onRetry }: Readonly<{ onRetry: () => void }>) {
+	return (
+		<div
+			role="alert"
+			className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/40 p-3 text-sm"
+		>
+			<span className="text-destructive">Daftar gagal dimuat ulang.</span>
+			<Button type="button" variant="outline" size="sm" onClick={onRetry}>
+				Muat ulang
+			</Button>
+		</div>
+	);
+}
+
 /** Runs a mutation, toasts the outcome, then refreshes whatever it changed. */
 export function useRunAction(onChanged: () => Promise<unknown>) {
 	return async (action: () => Promise<unknown>, done: string) => {

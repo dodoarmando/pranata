@@ -14,7 +14,12 @@ import {
 	type PositionTarget,
 } from "@/admin/government/position-dialog";
 import { PositionTable } from "@/admin/government/position-table";
-import { Empty, OfficialCell, RowMenu } from "@/admin/government/shared";
+import {
+	Empty,
+	OfficialCell,
+	RefreshFailed,
+	RowMenu,
+} from "@/admin/government/shared";
 import {
 	TenureDialog,
 	type TenureTarget,
@@ -81,9 +86,10 @@ function GovernmentPage() {
 	const [position, setPosition] = useState<PositionTarget | null>(null);
 	const [official, setOfficial] = useState<OfficialTarget | null>(null);
 
-	const failed = [active, ended, positions, officials, tree, village].find(
-		(q) => q.isError,
-	);
+	const queries = [active, ended, positions, officials, tree, village];
+	// A refetch that fails keeps the old lists on screen; only a first load fails the page.
+	const failed = queries.find((q) => q.isError && !q.data);
+	const refreshFailed = queries.filter((q) => q.isRefetchError);
 	if (failed) {
 		return (
 			<p role="alert" className="text-destructive">
@@ -167,6 +173,14 @@ function GovernmentPage() {
 					</Button>
 				</div>
 			</div>
+
+			{refreshFailed.length > 0 ? (
+				<RefreshFailed
+					onRetry={() => {
+						for (const q of refreshFailed) void q.refetch();
+					}}
+				/>
+			) : null}
 
 			<Tabs defaultValue="menjabat">
 				<TabsList>

@@ -114,6 +114,8 @@ function TenureForm({
 	const [kind, setKind] = useState<TenureKind>(tenure?.kind ?? "definitive");
 	const [startsOn, setStartsOn] = useState(tenure?.starts_on ?? today);
 	const [endsOn, setEndsOn] = useState(tenure?.ends_on ?? "");
+	// Set by "Kosongkan tanggal selesai": the saved Tenure runs again.
+	const [reopen, setReopen] = useState(false);
 	const [decree, setDecree] = useState(tenure?.decree_number ?? "");
 	const [addingOfficial, setAddingOfficial] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -146,7 +148,11 @@ function TenureForm({
 					data: {
 						kind,
 						starts_on: startsOn,
-						...(endEditable && endsOn !== "" ? { ends_on: endsOn } : {}),
+						...(reopen
+							? { ends_on: null }
+							: endEditable && endsOn !== ""
+								? { ends_on: endsOn }
+								: {}),
 						decree_number: decreeNumber,
 					},
 				});
@@ -274,8 +280,30 @@ function TenureForm({
 								min={startsOn}
 								max={today}
 								value={endsOn}
-								onChange={(e) => setEndsOn(e.target.value)}
+								onChange={(e) => {
+									setEndsOn(e.target.value);
+									setReopen(false);
+								}}
 							/>
+							{tenure && endsOn !== "" ? (
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									className="justify-self-start"
+									onClick={() => {
+										setEndsOn("");
+										setReopen(true);
+									}}
+								>
+									Kosongkan tanggal selesai
+								</Button>
+							) : null}
+							{reopen ? (
+								<FieldDescription>
+									Masa jabatan ini akan berjalan lagi setelah disimpan.
+								</FieldDescription>
+							) : null}
 						</Field>
 					) : null}
 				</div>
