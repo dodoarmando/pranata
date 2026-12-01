@@ -120,6 +120,8 @@ const MESSAGES: Record<string, string> = {
 		"Anda hanya dapat memberikan hak akses yang Anda miliki.",
 	stronger_user:
 		"Anda tidak dapat mengubah pengguna yang hak aksesnya lebih luas dari Anda.",
+	stronger_role:
+		"Peran ini memiliki hak akses yang tidak Anda miliki, jadi tidak dapat Anda ubah atau hapus.",
 	user_not_found: "Pengguna tidak ditemukan.",
 	role_not_found: "Peran tidak ditemukan.",
 	role_in_use: "Peran masih dipakai pengguna, jadi tidak dapat dihapus.",

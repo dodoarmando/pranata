@@ -281,8 +281,9 @@ export const useCreateRole = <TError = ErrorType<Problem>,
 /**
  * # Errors
  * 403 `permission_denied`, `sudo_required`, `own_role`,
- * `administrator_only` or `permission_not_held`; 422 `validation_failed`;
- * 404 `role_not_found`; 409 `role_builtin` or `role_name_taken`.
+ * `administrator_only`, `stronger_role` or `permission_not_held`; 422
+ * `validation_failed`; 404 `role_not_found`; 409 `role_builtin` or
+ * `role_name_taken`.
  * @summary Rename a Role or replace its Permissions. Its holders get the new
 Permissions on their next request.
  */
@@ -339,8 +340,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     /**
  * # Errors
  * 403 `permission_denied`, `sudo_required`, `own_role`,
- * `administrator_only` or `permission_not_held`; 422 `validation_failed`;
- * 404 `role_not_found`; 409 `role_builtin` or `role_name_taken`.
+ * `administrator_only`, `stronger_role` or `permission_not_held`; 422
+ * `validation_failed`; 404 `role_not_found`; 409 `role_builtin` or
+ * `role_name_taken`.
  * @summary Rename a Role or replace its Permissions. Its holders get the new
 Permissions on their next request.
  */
@@ -365,7 +367,7 @@ export const useUpdateRole = <TError = ErrorType<Problem>,
 /**
  * # Errors
  * 403 `permission_denied`, `sudo_required`, `own_role`,
- * `administrator_only` or `permission_not_held`; 404 `role_not_found`; 409
+ * `administrator_only` or `stronger_role`; 404 `role_not_found`; 409
  * `role_builtin` or `role_in_use`.
  * @summary Delete a Role that no User holds, active or not.
  */
@@ -421,7 +423,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     /**
  * # Errors
  * 403 `permission_denied`, `sudo_required`, `own_role`,
- * `administrator_only` or `permission_not_held`; 404 `role_not_found`; 409
+ * `administrator_only` or `stronger_role`; 404 `role_not_found`; 409
  * `role_builtin` or `role_in_use`.
  * @summary Delete a Role that no User holds, active or not.
  */

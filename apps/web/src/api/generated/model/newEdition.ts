@@ -5,18 +5,21 @@
  * Village website and administration API.
  * OpenAPI spec version: 1
  */
-import type { DimensionScore } from './dimensionScore';
-import type { EditionStatus } from './editionStatus';
+import type { DimensionScoreInput } from './dimensionScoreInput';
 
 /**
  * A new Edition.
  */
 export interface NewEdition {
   /** Optional, one by one; each must belong to the year's scale and appear once. */
-  dimensions: DimensionScore[];
+  dimensions: DimensionScoreInput[];
   /** 0 to 10 000. */
   score_units: number;
-  status: EditionStatus;
+  /**
+     * `very_underdeveloped`, `underdeveloped`, `developing`, `advanced` or
+     * `independent`.
+     */
+  status: string;
   /** 2015 to 2100, unique. Before 2024 the scale is IDM, from 2024 Indeks Desa. */
   year: number;
 }

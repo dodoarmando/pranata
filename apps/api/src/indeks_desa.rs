@@ -129,11 +129,14 @@ impl Dimension {
         }
     }
 
-    fn from_db(value: &str) -> anyhow::Result<Self> {
+    fn parse(value: &str) -> Option<Self> {
         Self::ALL
             .into_iter()
             .find(|dimension| dimension.as_str() == value)
-            .with_context(|| format!("unknown stored dimension {value}"))
+    }
+
+    fn from_db(value: &str) -> anyhow::Result<Self> {
+        Self::parse(value).with_context(|| format!("unknown stored dimension {value}"))
     }
 }
 
@@ -173,11 +176,14 @@ impl EditionStatus {
         }
     }
 
-    fn from_db(value: &str) -> anyhow::Result<Self> {
+    fn parse(value: &str) -> Option<Self> {
         Self::ALL
             .into_iter()
             .find(|status| status.as_str() == value)
-            .with_context(|| format!("unknown stored status {value}"))
+    }
+
+    fn from_db(value: &str) -> anyhow::Result<Self> {
+        Self::parse(value).with_context(|| format!("unknown stored status {value}"))
     }
 }
 
@@ -186,6 +192,20 @@ impl EditionStatus {
 #[serde(deny_unknown_fields)]
 pub struct DimensionScore {
     pub dimension: Dimension,
+    /// 0 to 10 000.
+    pub score_units: i32,
+}
+
+/// A dimension score as an Administrator submits it. The dimension is text so
+/// that an unknown name is a field error, not a malformed body.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DimensionScoreInput {
+    /// One of the scale's dimensions: `social_resilience`,
+    /// `economic_resilience` or `environmental_resilience` (IDM); `basic_services`,
+    /// `social`, `economy`, `environment`, `accessibility` or `governance`
+    /// (Indeks Desa).
+    pub dimension: String,
     /// 0 to 10 000.
     pub score_units: i32,
 }
@@ -217,9 +237,11 @@ pub struct NewEdition {
     pub year: i32,
     /// 0 to 10 000.
     pub score_units: i32,
-    pub status: EditionStatus,
+    /// `very_underdeveloped`, `underdeveloped`, `developing`, `advanced` or
+    /// `independent`.
+    pub status: String,
     /// Optional, one by one; each must belong to the year's scale and appear once.
-    pub dimensions: Vec<DimensionScore>,
+    pub dimensions: Vec<DimensionScoreInput>,
 }
 
 /// The whole Edition as an Administrator edited it.
@@ -228,9 +250,11 @@ pub struct NewEdition {
 pub struct EditionUpdate {
     pub year: i32,
     pub score_units: i32,
-    pub status: EditionStatus,
+    /// `very_underdeveloped`, `underdeveloped`, `developing`, `advanced` or
+    /// `independent`.
+    pub status: String,
     /// Replaces the whole set of dimension scores.
-    pub dimensions: Vec<DimensionScore>,
+    pub dimensions: Vec<DimensionScoreInput>,
     /// Opaque value; send back exactly as received.
     #[serde(with = "time::serde::rfc3339")]
     #[schema(value_type = String, format = DateTime)]
@@ -282,8 +306,8 @@ fn push_once(errors: &mut Vec<FieldError>, field: &str, code: &str) {
 fn validated(
     year: i32,
     score_units: i32,
-    status: EditionStatus,
-    dimensions: &[DimensionScore],
+    status: &str,
+    dimensions: &[DimensionScoreInput],
 ) -> Result<Fields, ApiError> {
     let mut errors = Vec::new();
     let year = i16::try_from(year).ok().filter(|_| YEARS.contains(&year));
@@ -293,30 +317,46 @@ fn validated(
     if !SCORES.contains(&score_units) {
         errors.push(invalid("score_units", "score_invalid"));
     }
+    let status = EditionStatus::parse(status);
+    if status.is_none() {
+        errors.push(invalid("status", "invalid"));
+    }
     let scale = Scale::for_year(year.unwrap_or(FIRST_INDEKS_DESA_YEAR));
-    let mut seen = Vec::new();
+    let mut scores = Vec::new();
     for entry in dimensions {
-        if year.is_some() && !scale.dimensions().contains(&entry.dimension) {
+        let known = Dimension::parse(&entry.dimension);
+        // An unknown name, or one off the scale, whether it never existed or
+        // was left over when the year moved to the other scale.
+        if known.is_none()
+            || (year.is_some() && known.is_some_and(|d| !scale.dimensions().contains(&d)))
+        {
             push_once(&mut errors, "dimensions", "dimension_invalid");
         }
-        if seen.contains(&entry.dimension) {
-            push_once(&mut errors, "dimensions", "duplicate");
+        if let Some(dimension) = known {
+            if scores
+                .iter()
+                .any(|seen: &DimensionScore| seen.dimension == dimension)
+            {
+                push_once(&mut errors, "dimensions", "duplicate");
+            }
+            scores.push(DimensionScore {
+                dimension,
+                score_units: entry.score_units,
+            });
         }
-        seen.push(entry.dimension);
         if !SCORES.contains(&entry.score_units) {
             push_once(&mut errors, "dimensions", "score_invalid");
         }
     }
-    let Some(year) = year.filter(|_| errors.is_empty()) else {
+    let (Some(year), Some(status), true) = (year, status, errors.is_empty()) else {
         return Err(ApiError::Validation(errors));
     };
-    let dimensions = ordered(scale, dimensions.to_vec());
     Ok(Fields {
         year,
         scale,
         score_units,
         status,
-        dimensions,
+        dimensions: ordered(scale, scores),
     })
 }
 
@@ -513,7 +553,7 @@ pub async fn create(
     let fields = validated(
         input.year,
         input.score_units,
-        input.status,
+        &input.status,
         &input.dimensions,
     )?;
     let mut tx = db.begin().await.context("starting transaction")?;
@@ -562,7 +602,7 @@ pub async fn update(
     let fields = validated(
         input.year,
         input.score_units,
-        input.status,
+        &input.status,
         &input.dimensions,
     )?;
     let mut tx = db.begin().await.context("starting transaction")?;

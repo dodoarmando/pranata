@@ -98,8 +98,9 @@ pub async fn create_role(
 ///
 /// # Errors
 /// 403 `permission_denied`, `sudo_required`, `own_role`,
-/// `administrator_only` or `permission_not_held`; 422 `validation_failed`;
-/// 404 `role_not_found`; 409 `role_builtin` or `role_name_taken`.
+/// `administrator_only`, `stronger_role` or `permission_not_held`; 422
+/// `validation_failed`; 404 `role_not_found`; 409 `role_builtin` or
+/// `role_name_taken`.
 #[utoipa::path(
     put,
     path = "/admin/roles/{id}",
@@ -115,7 +116,7 @@ pub async fn create_role(
         (status = 200, description = "The edited Role", body = RoleDetail),
         (status = 400, description = "Body is not valid JSON or names a Permission outside the catalogue (code invalid_json)", body = Problem, content_type = "application/problem+json"),
         (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "The Role lacks role.manage (code permission_denied), Sudo Mode is closed (code sudo_required), it is the Role this User holds (code own_role), or the Role grants or would grant a Permission this User lacks (codes administrator_only, permission_not_held)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Role lacks role.manage (code permission_denied), Sudo Mode is closed (code sudo_required), it is the Role this User holds (code own_role), or the Role grants a Permission this User lacks (codes administrator_only, stronger_role), or the new Permissions include one this User lacks (code permission_not_held)", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Role (code role_not_found)", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The Administrator Role cannot change (code role_builtin), or another Role has the name, ignoring case (code role_name_taken)", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
@@ -140,7 +141,7 @@ pub async fn update_role(
 ///
 /// # Errors
 /// 403 `permission_denied`, `sudo_required`, `own_role`,
-/// `administrator_only` or `permission_not_held`; 404 `role_not_found`; 409
+/// `administrator_only` or `stronger_role`; 404 `role_not_found`; 409
 /// `role_builtin` or `role_in_use`.
 #[utoipa::path(
     delete,
@@ -155,7 +156,7 @@ pub async fn update_role(
     responses(
         (status = 204, description = "The Role is deleted"),
         (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "The Role lacks role.manage (code permission_denied), Sudo Mode is closed (code sudo_required), it is the Role this User holds (code own_role), or the Role grants a Permission this User lacks (codes administrator_only, permission_not_held)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Role lacks role.manage (code permission_denied), Sudo Mode is closed (code sudo_required), it is the Role this User holds (code own_role), or the Role grants a Permission this User lacks (codes administrator_only, stronger_role)", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Role (code role_not_found)", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The Administrator Role cannot be deleted (code role_builtin), or a User holds the Role, active or not (code role_in_use)", body = Problem, content_type = "application/problem+json"),
     )

@@ -5,17 +5,20 @@
  * Village website and administration API.
  * OpenAPI spec version: 1
  */
-import type { DimensionScore } from './dimensionScore';
-import type { EditionStatus } from './editionStatus';
+import type { DimensionScoreInput } from './dimensionScoreInput';
 
 /**
  * The whole Edition as an Administrator edited it.
  */
 export interface EditionUpdate {
   /** Replaces the whole set of dimension scores. */
-  dimensions: DimensionScore[];
+  dimensions: DimensionScoreInput[];
   score_units: number;
-  status: EditionStatus;
+  /**
+     * `very_underdeveloped`, `underdeveloped`, `developing`, `advanced` or
+     * `independent`.
+     */
+  status: string;
   /** Opaque value; send back exactly as received. */
   updated_at: string;
   year: number;
