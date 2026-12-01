@@ -130,18 +130,9 @@ pub struct UpdateUserRequest {
     #[schema(value_type = Option<uuid::Uuid>)]
     pub role_id: Option<RoleId>,
     /// The Official to link: absent keeps the link, `null` removes it.
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, deserialize_with = "crate::writes::present")]
     #[schema(value_type = Option<uuid::Uuid>, nullable)]
     pub official_id: Option<Option<OfficialId>>,
-}
-
-/// Tell an absent key (`None`, by `default`) from a `null` (`Some(None)`).
-fn present<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-    T: Deserialize<'de>,
-{
-    T::deserialize(deserializer).map(Some)
 }
 
 /// The token of a new Access Link and when it expires.

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT o.is_active FROM officials o\n         JOIN tenures t ON t.official_id = o.id\n         WHERE t.id = $1 FOR SHARE OF o",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "is_active",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "officials",
+            "name": "is_active"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7914ec9247fb236b2fbae86b38916eb3b13cfcba61bf4b7d619230dcbfa0d0e7"
+}

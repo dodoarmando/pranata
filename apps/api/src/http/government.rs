@@ -538,9 +538,8 @@ pub async fn update_tenure(
     let ApiJson(input) = body?;
     let id = tenure_id(id)?;
     let today = today(&state).await?;
-    let (tenure, job) = tenures::update(&state.db, user.id, today, id, input).await?;
-    purge_now(&state, job).await;
-    Ok(Json(tenure))
+    let outcome = tenures::update(&state.db, user.id, today, id, input).await?;
+    Ok(Json(settle(&state, outcome).await))
 }
 
 /// End an active Tenure, then purge the public cache.

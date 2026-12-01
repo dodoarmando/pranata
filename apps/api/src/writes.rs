@@ -60,6 +60,19 @@ pub async fn record_reorder(
     Ok(())
 }
 
+/// Tell an absent key (`None`, with `#[serde(default)]`) from a `null`
+/// (`Some(None)`) in a field of type `Option<Option<T>>`.
+///
+/// # Errors
+/// Fails when the value is neither `null` nor a `T`.
+pub fn present<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::Deserialize<'de>,
+{
+    T::deserialize(deserializer).map(Some)
+}
+
 /// A single field error, as the 422 problem lists it.
 #[must_use]
 pub fn invalid(field: &str, code: &str) -> FieldError {

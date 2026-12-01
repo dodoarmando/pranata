@@ -8753,7 +8753,7 @@
 					},
 					"ends_on": {
 						"type": ["string", "null"],
-						"description": "A date, and only on a Tenure that has already ended."
+						"description": "A date, and only on a Tenure that has already ended; `null` reopens an\nended Tenure, under the checks of a new one."
 					},
 					"kind": {
 						"oneOf": [
