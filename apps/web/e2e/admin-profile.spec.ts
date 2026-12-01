@@ -379,6 +379,40 @@ test.describe("admin profile", () => {
 		await fresh.close();
 	});
 
+	test("expired session keeps the draft", async ({ browser }) => {
+		const DRAFT_TEXT = " Catatan yang belum tersimpan.";
+		const fresh = await browser.newContext({
+			viewport: { width: 390, height: 844 },
+		});
+		const other = await fresh.newPage();
+		await signIn(other);
+		await other.goto("/admin/desa/profil");
+		await overviewEditor(other);
+		await other.keyboard.press("ControlOrMeta+End");
+		await other.keyboard.type(DRAFT_TEXT);
+		// The draft is written at most once a second.
+		await other.waitForTimeout(1500);
+		await fresh.clearCookies();
+		await other.reload();
+		await expect(other).toHaveURL(/\/masuk\?ke=/);
+
+		await other.getByLabel("Nama pengguna").fill(ADMIN_USERNAME);
+		await other.getByLabel("Kata sandi", { exact: true }).fill(ADMIN_PASSWORD);
+		await other.getByRole("button", { name: "Masuk", exact: true }).click();
+		await expect(other).toHaveURL(/\/admin\/desa\/profil$/);
+		await expect(
+			other.getByText("Ada perubahan yang belum tersimpan dari"),
+		).toBeVisible();
+		await other.getByRole("button", { name: "Pulihkan" }).click();
+		await expect(
+			other.getByRole("textbox", { name: "Gambaran umum" }),
+		).toContainText(DRAFT_TEXT.trim());
+		await expect(
+			other.getByText("Ada perubahan yang belum tersimpan dari"),
+		).toHaveCount(0);
+		await fresh.close();
+	});
+
 	test("admin pages have no axe violations", async () => {
 		for (const path of ["/admin", "/admin/desa/profil"]) {
 			await page.goto(path);
