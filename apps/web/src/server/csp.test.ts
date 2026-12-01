@@ -11,6 +11,14 @@ describe("csp", () => {
 		expect(header).toContain("base-uri 'none'");
 	});
 
+	it("allows images from the two map tile hosts and nothing else new", () => {
+		const header = cspHeader("abc123==");
+		expect(header).toContain(
+			"img-src 'self' data: https://tile.openstreetmap.org https://server.arcgisonline.com;",
+		);
+		expect(header).toContain("connect-src 'self';");
+	});
+
 	it("generates 16 random bytes as base64", () => {
 		const a = nonce();
 		expect(Buffer.from(a, "base64")).toHaveLength(16);
