@@ -1,7 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { Trash2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { OrderButtons } from "@/admin/order-buttons";
 import { RequirePermission } from "@/admin/require-permission";
 import { ApiError } from "@/api/fetcher";
 import type { MediaRef, Profile } from "@/api/generated/model";
@@ -21,9 +23,33 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
 import { messageFor } from "@/lib/errors";
+import { move } from "@/lib/reorder";
 import { asDoc, isEmptyDoc, type RichTextDoc } from "@/lib/rich-text";
+
+const MISSIONS_MAX = 20;
+
+interface MissionDraft {
+	key: number;
+	text: string;
+}
+
+/** The years as typed, or `null` when both are blank; `undefined` when they are not a valid pair of years. */
+function periodFrom(
+	start: string,
+	end: string,
+): { start: number; end: number } | null | undefined {
+	const from = start.trim();
+	const to = end.trim();
+	if (from === "" && to === "") return null;
+	const year = /^\d{4}$/;
+	if (!year.test(from) || !year.test(to)) return undefined;
+	return { start: Number(from), end: Number(to) };
+}
 
 export const Route = createFileRoute("/admin/desa/profil")({
 	head: () => ({ meta: [{ title: "Profil desa · Admin Pranata" }] }),
@@ -61,6 +87,20 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 		asDoc(profile.overview),
 	);
 	const [hero, setHero] = useState<MediaRef | null>(profile.hero ?? null);
+	const nextKey = useRef(0);
+	const draftsFrom = (texts: readonly string[]): MissionDraft[] =>
+		texts.map((text) => ({ key: nextKey.current++, text }));
+	const [vision, setVision] = useState(profile.vision ?? "");
+	const [missions, setMissions] = useState<MissionDraft[]>(() =>
+		draftsFrom(profile.missions),
+	);
+	const [periodStart, setPeriodStart] = useState(
+		profile.rpjmdes ? String(profile.rpjmdes.start) : "",
+	);
+	const [periodEnd, setPeriodEnd] = useState(
+		profile.rpjmdes ? String(profile.rpjmdes.end) : "",
+	);
+	const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 	const [stale, setStale] = useState(false);
 	const [reloading, setReloading] = useState(false);
 	// Bumped to remount the editor when local edits are discarded.
@@ -72,25 +112,41 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 			onSuccess: (saved) => {
 				setUpdatedAt(saved.updated_at);
 				setStale(false);
+				setFieldErrors({});
 				queryClient.setQueryData(getGetVillageProfileQueryKey(), saved);
 				toast.success("Profil desa disimpan.");
 			},
 			onError: (error) => {
 				if (error.code === "stale_write") setStale(true);
+				const next: Record<string, string> = {};
+				for (const item of error.problem?.errors ?? []) {
+					next[item.field] ??= messageFor(item.code);
+				}
+				setFieldErrors(next);
 				toast.error(messageFor(error.messageCode));
 			},
 		},
 	});
 
+	const period = periodFrom(periodStart, periodEnd);
+	const periodError =
+		period === undefined
+			? messageFor("period_invalid")
+			: (fieldErrors.rpjmdes ?? null);
+
 	const submit = useCallback(() => {
+		if (period === undefined) return;
 		save.mutate({
 			data: {
 				overview: overview && !isEmptyDoc(overview) ? { ...overview } : null,
 				hero_asset_id: hero?.id ?? null,
+				vision: vision.trim() === "" ? null : vision,
+				missions: missions.map((mission) => mission.text),
+				rpjmdes: period,
 				updated_at: updatedAt,
 			},
 		});
-	}, [save.mutate, overview, hero, updatedAt]);
+	}, [save.mutate, overview, hero, vision, missions, period, updatedAt]);
 
 	// Ctrl/Cmd+S saves, like most editors.
 	useEffect(() => {
@@ -115,6 +171,11 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 			if (!keepEdits) {
 				setOverview(asDoc(latest.overview));
 				setHero(latest.hero ?? null);
+				setVision(latest.vision ?? "");
+				setMissions(draftsFrom(latest.missions));
+				setPeriodStart(latest.rpjmdes ? String(latest.rpjmdes.start) : "");
+				setPeriodEnd(latest.rpjmdes ? String(latest.rpjmdes.end) : "");
+				setFieldErrors({});
 				setEditorKey((k) => k + 1);
 			}
 			setStale(false);
@@ -159,6 +220,151 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 						onChange={setOverview}
 						label="Gambaran umum"
 					/>
+				</CardContent>
+			</Card>
+
+			<Card>
+				<CardHeader>
+					<CardTitle>Visi &amp; misi</CardTitle>
+					<CardDescription>
+						Tampil di halaman profil desa. Urutan misi mengikuti daftar di
+						bawah.
+					</CardDescription>
+				</CardHeader>
+				<CardContent className="flex flex-col gap-6">
+					<div className="flex flex-col gap-2">
+						<Label htmlFor="visi">Visi</Label>
+						<Textarea
+							id="visi"
+							name="vision"
+							value={vision}
+							aria-invalid={fieldErrors.vision ? true : undefined}
+							aria-describedby="visi-error"
+							onChange={(event) => setVision(event.target.value)}
+						/>
+						<p
+							id="visi-error"
+							role={fieldErrors.vision ? "alert" : undefined}
+							className="text-sm text-destructive empty:hidden"
+						>
+							{fieldErrors.vision}
+						</p>
+					</div>
+
+					<fieldset className="flex flex-col gap-2">
+						<legend className="mb-2 text-sm font-medium">Misi</legend>
+						{missions.length === 0 ? (
+							<p className="text-sm text-muted-foreground">Belum ada misi.</p>
+						) : (
+							<ol className="flex flex-col gap-2">
+								{missions.map((mission, index) => (
+									<li key={mission.key} className="flex items-center gap-1">
+										<span
+											aria-hidden="true"
+											className="w-6 shrink-0 text-right text-sm text-muted-foreground"
+										>
+											{index + 1}.
+										</span>
+										<Input
+											aria-label={`Misi ${index + 1}`}
+											value={mission.text}
+											onChange={(event) =>
+												setMissions((all) =>
+													all.map((item) =>
+														item.key === mission.key
+															? { ...item, text: event.target.value }
+															: item,
+													),
+												)
+											}
+										/>
+										<OrderButtons
+											index={index}
+											count={missions.length}
+											label={`misi ${index + 1}`}
+											onMove={(to) =>
+												setMissions((all) => move(all, index, to))
+											}
+										/>
+										<Button
+											type="button"
+											variant="ghost"
+											size="icon"
+											aria-label={`Hapus misi ${index + 1}`}
+											onClick={() =>
+												setMissions((all) =>
+													all.filter((item) => item.key !== mission.key),
+												)
+											}
+										>
+											<Trash2 aria-hidden="true" />
+										</Button>
+									</li>
+								))}
+							</ol>
+						)}
+						{fieldErrors.missions ? (
+							<p role="alert" className="text-sm text-destructive">
+								{fieldErrors.missions}
+							</p>
+						) : null}
+						<div>
+							<Button
+								type="button"
+								variant="outline"
+								disabled={missions.length >= MISSIONS_MAX}
+								onClick={() =>
+									setMissions((all) => [
+										...all,
+										{ key: nextKey.current++, text: "" },
+									])
+								}
+							>
+								Tambah misi
+							</Button>
+						</div>
+					</fieldset>
+
+					<fieldset className="flex flex-col gap-2">
+						<legend className="mb-2 text-sm font-medium">
+							Periode RPJMDes
+						</legend>
+						<div className="flex flex-wrap items-center gap-3">
+							<Label htmlFor="rpjmdes-mulai">Mulai</Label>
+							<Input
+								id="rpjmdes-mulai"
+								name="rpjmdes_start"
+								inputMode="numeric"
+								autoComplete="off"
+								placeholder="2025"
+								className="w-28"
+								value={periodStart}
+								aria-invalid={periodError ? true : undefined}
+								aria-describedby="rpjmdes-error"
+								onChange={(event) => setPeriodStart(event.target.value)}
+							/>
+							<Label htmlFor="rpjmdes-selesai">Selesai</Label>
+							<Input
+								id="rpjmdes-selesai"
+								name="rpjmdes_end"
+								inputMode="numeric"
+								autoComplete="off"
+								placeholder="2030"
+								className="w-28"
+								value={periodEnd}
+								aria-invalid={periodError ? true : undefined}
+								aria-describedby="rpjmdes-error"
+								onChange={(event) => setPeriodEnd(event.target.value)}
+							/>
+						</div>
+						<p
+							id="rpjmdes-error"
+							role={periodError ? "alert" : undefined}
+							className="text-sm text-destructive empty:hidden"
+						>
+							{periodError}
+						</p>
+					</fieldset>
 				</CardContent>
 			</Card>
 
@@ -237,7 +443,7 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 				<Button
 					type="button"
 					size="lg"
-					disabled={save.isPending || stale}
+					disabled={save.isPending || stale || period === undefined}
 					onClick={submit}
 				>
 					{save.isPending ? "Menyimpan…" : "Simpan"}

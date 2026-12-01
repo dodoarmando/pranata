@@ -240,6 +240,9 @@ test.describe("admin profile", () => {
 			data: {
 				overview: current.overview ?? null,
 				hero_asset_id: current.hero?.id ?? null,
+				vision: null,
+				missions: [],
+				rpjmdes: null,
 				updated_at: current.updated_at,
 			},
 		});

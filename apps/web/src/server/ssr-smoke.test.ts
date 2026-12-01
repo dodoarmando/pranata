@@ -18,6 +18,9 @@ const village = {
 	time_zone: "Asia/Jakarta",
 	overview_html: "<p>Selamat datang.</p>",
 	hero: null,
+	vision: null,
+	missions: [],
+	rpjmdes: null,
 };
 
 // Runs the real built Start handler (through our entry) in a Bun child process.

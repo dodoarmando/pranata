@@ -56,6 +56,8 @@ const MESSAGES: Record<string, string> = {
 	phone_invalid: "Nomor telepon tidak valid.",
 	email_invalid: "Alamat email tidak valid.",
 	text_too_long: "Isian terlalu panjang.",
+	too_many_items: "Jumlah butir melebihi batas.",
+	period_invalid: "Periode RPJMDes tidak valid.",
 	hours_invalid: "Jam pelayanan tidak valid. Periksa jam buka dan tutup.",
 	social_url_invalid: "Tautan tidak sesuai dengan media sosialnya.",
 	url_invalid: "Alamat tautan harus diawali https://.",

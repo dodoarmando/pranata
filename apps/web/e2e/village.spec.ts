@@ -15,6 +15,7 @@ import {
 // Village screens of R1-B. Every later R1-B task extends this file, so the
 // Administrator signs in once, in beforeAll (sign-ins share a per-IP burst).
 const SETTINGS = "/admin/desa/pengaturan";
+const PROFILE = "/admin/desa/profil";
 const CONTRAST_COPY =
 	"Warna terlalu terang: teks putih di atasnya sulit dibaca. Pilih warna yang lebih gelap.";
 
@@ -106,6 +107,47 @@ test.describe("village", () => {
 		await expect(
 			page.getByRole("heading", { name: "Pengaturan desa", level: 2 }),
 		).toBeVisible();
+		// The shared button's hover colour is below AA; check the page at rest.
+		await page.mouse.move(0, 0);
+		const result = await analyzeAxe(page);
+		expect(result.violations).toEqual([]);
+	});
+
+	test("missions keep their order", async () => {
+		await page.goto(PROFILE);
+		await expect(page.getByText("Visi & misi", { exact: true })).toBeVisible();
+		await page
+			.getByLabel("Visi", { exact: true })
+			.fill("Desa maju dan mandiri");
+		for (const [index, text] of ["Satu", "Dua", "Tiga"].entries()) {
+			await page.getByRole("button", { name: "Tambah misi" }).click();
+			await page.getByLabel(`Misi ${index + 1}`, { exact: true }).fill(text);
+		}
+		await page.getByLabel("Mulai", { exact: true }).fill("2025");
+		await page.getByLabel("Selesai", { exact: true }).fill("2030");
+		await page.getByRole("button", { name: "Naikkan misi 3" }).click();
+		await page.getByRole("button", { name: "Naikkan misi 2" }).click();
+		await save(page);
+		await expect(page.getByText("Profil desa disimpan.")).toBeVisible();
+
+		await page.reload();
+		await expect(page.getByLabel("Visi", { exact: true })).toHaveValue(
+			"Desa maju dan mandiri",
+		);
+		for (const [index, text] of ["Tiga", "Satu", "Dua"].entries()) {
+			await expect(
+				page.getByLabel(`Misi ${index + 1}`, { exact: true }),
+			).toHaveValue(text);
+		}
+		await expect(page.getByLabel("Mulai", { exact: true })).toHaveValue("2025");
+		await expect(page.getByLabel("Selesai", { exact: true })).toHaveValue(
+			"2030",
+		);
+	});
+
+	test("the profile screen has no axe violations", async () => {
+		await page.goto(PROFILE);
+		await expect(page.getByText("Visi & misi", { exact: true })).toBeVisible();
 		// The shared button's hover colour is below AA; check the page at rest.
 		await page.mouse.move(0, 0);
 		const result = await analyzeAxe(page);
