@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO positions (kind, name, hamlet_id, position)\n         VALUES ($1, $2, $3,\n                 (SELECT COALESCE(MAX(position), 0) + 1 FROM positions))\n         RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "positions",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5cef3a314d90efa043ac789e613b8a6a76d92b16cd5e73e7f31136f7f74cb43d"
+}

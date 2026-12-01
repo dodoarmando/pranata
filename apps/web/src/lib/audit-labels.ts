@@ -23,6 +23,8 @@ export const OBJECT_LABELS: Record<string, string> = {
 	media_asset: "Media",
 	passkey: "Passkey",
 	region_unit: "Wilayah",
+	position: "Jabatan",
+	official: "Perangkat desa",
 };
 
 function labelFrom(table: Record<string, string>, key: string): string {

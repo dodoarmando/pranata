@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n               SELECT 1 FROM positions p\n               JOIN tenures t ON t.position_id = p.id AND t.ends_on IS NULL\n               WHERE p.hamlet_id = $1 AND p.is_active\n           ) AS \"held!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "held!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f37b5ec88d8ff0fcc1088b8f46df4e2d44653b602a44fed8e36a206665e58587"
+}

@@ -405,6 +405,975 @@
 				]
 			}
 		},
+		"/api/admin/officials": {
+			"get": {
+				"tags": ["government"],
+				"summary": "Every Official: active first, then by name.",
+				"description": "# Errors\n403 `permission_denied` without `village.manage` or `user.manage`.",
+				"operationId": "listOfficials",
+				"responses": {
+					"200": {
+						"description": "Every Official",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"$ref": "#/components/schemas/OfficialSummary"
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks both village.manage and user.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"post": {
+				"tags": ["government"],
+				"summary": "Add an Official, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `name`, code `name_length`; field `nipd`, code `text_too_long`) or `photo_not_ready`.",
+				"operationId": "createOfficial",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/OfficialInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"description": "The new Official",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/OfficialSummary"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes name_length, text_too_long) or a photo that is not a ready image (code photo_not_ready)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/officials/{id}": {
+			"patch": {
+				"tags": ["government"],
+				"summary": "Replace an Official's name, NIPD and photo, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` or `photo_not_ready`; 404 `official_not_found`.",
+				"operationId": "updateOfficial",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Official id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/OfficialInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The edited Official",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/OfficialSummary"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Official (code official_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes name_length, text_too_long) or a photo that is not a ready image (code photo_not_ready)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/officials/{id}/deactivate": {
+			"post": {
+				"tags": ["government"],
+				"summary": "Deactivate an Official who holds no Position, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 404 `official_not_found`; 409 `official_has_active_tenure`.",
+				"operationId": "deactivateOfficial",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Official id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The deactivated Official",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/OfficialSummary"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Official (code official_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Official still holds a Position (code official_has_active_tenure)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/officials/{id}/reactivate": {
+			"post": {
+				"tags": ["government"],
+				"summary": "Reactivate an Official, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 404 `official_not_found`.",
+				"operationId": "reactivateOfficial",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Official id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The reactivated Official",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/OfficialSummary"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Official (code official_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/positions": {
+			"get": {
+				"tags": ["government"],
+				"summary": "Every Position in the order the Village lists them.",
+				"description": "# Errors\n403 `permission_denied`; 404 `village_not_initialized`.",
+				"operationId": "listPositions",
+				"responses": {
+					"200": {
+						"description": "Every Position",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"$ref": "#/components/schemas/PositionDetail"
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"post": {
+				"tags": ["government"],
+				"summary": "Add a Hamlet head or another post after the others, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `kind`, code `position_kind_invalid`; field `hamlet_id`, codes `hamlet_not_found`, `invalid`; field `name`, codes `name_length`, `position_name_derived`); 409 `position_name_taken` or `hamlet_has_head_position`.",
+				"operationId": "createPosition",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/NewPosition"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"description": "The new Position",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PositionDetail"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The name is taken ignoring case (code position_name_taken) or the Hamlet already has a head Position (code hamlet_has_head_position)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes position_kind_invalid, hamlet_not_found, name_length, position_name_derived, invalid)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/positions/order": {
+			"put": {
+				"tags": ["government"],
+				"summary": "Put the Positions in the submitted order, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `order_mismatch` unless `ids` is exactly the current Positions.",
+				"operationId": "reorderPositions",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/PositionOrder"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"204": {
+						"description": "The new order is saved"
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The list is not exactly the current Positions (code order_mismatch)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/positions/{id}": {
+			"patch": {
+				"tags": ["government"],
+				"summary": "Rename a Position, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `name`, codes `name_length`, `position_name_derived`); 404 `position_not_found`; 409 `position_name_taken`.",
+				"operationId": "updatePosition",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Position id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/PositionUpdate"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The edited Position",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PositionDetail"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Position (code position_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Another Position has the name, ignoring case (code position_name_taken)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid name (code validation_failed; field codes name_length, position_name_derived)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/positions/{id}/deactivate": {
+			"post": {
+				"tags": ["government"],
+				"summary": "Deactivate a Position nobody holds, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 404 `position_not_found`; 409 `position_builtin` or `position_has_active_tenure`.",
+				"operationId": "deactivatePosition",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Position id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The deactivated Position",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PositionDetail"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Position (code position_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "It is the village head (code position_builtin) or an Official still holds it (code position_has_active_tenure)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/positions/{id}/reactivate": {
+			"post": {
+				"tags": ["government"],
+				"summary": "Reactivate a Position, then purge the public cache. A Hamlet head needs its Hamlet active.",
+				"description": "# Errors\n403 `permission_denied`; 404 `position_not_found`; 409 `region_parent_inactive`.",
+				"operationId": "reactivatePosition",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Position id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The reactivated Position",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PositionDetail"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Position (code position_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Hamlet is inactive (code region_parent_inactive)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/region": {
 			"get": {
 				"tags": ["region"],
@@ -988,7 +1957,7 @@
 			"post": {
 				"tags": ["region"],
 				"summary": "Deactivate a unit whose RWs and RTs are all inactive, then purge the public\ncache.",
-				"description": "# Errors\n403 `permission_denied`; 404 `region_unit_not_found`; 409\n`region_unit_has_active_children`.",
+				"description": "# Errors\n403 `permission_denied`; 404 `region_unit_not_found`; 409\n`region_unit_has_active_children` or `position_has_active_tenure`.",
 				"operationId": "deactivateRegionUnit",
 				"parameters": [
 					{
@@ -1053,7 +2022,7 @@
 						}
 					},
 					"409": {
-						"description": "An RW or RT under it is still active (code region_unit_has_active_children)",
+						"description": "An RW or RT under it is still active (code region_unit_has_active_children), or a Hamlet's head Position is held (code position_has_active_tenure)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -3851,6 +4820,21 @@
 				},
 				"additionalProperties": false
 			},
+			"HamletRef": {
+				"type": "object",
+				"description": "The Hamlet a head Position belongs to.",
+				"required": ["id", "name"],
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"name": {
+						"type": "string",
+						"description": "Without the Hamlet term."
+					}
+				}
+			},
 			"Health": {
 				"type": "object",
 				"required": ["status", "version"],
@@ -3961,6 +4945,32 @@
 				},
 				"additionalProperties": false
 			},
+			"NewPosition": {
+				"type": "object",
+				"description": "A new Position.",
+				"required": ["kind"],
+				"properties": {
+					"hamlet_id": {
+						"type": ["string", "null"],
+						"format": "uuid",
+						"description": "`hamlet_head` only: an active Hamlet without a head Position."
+					},
+					"kind": {
+						"$ref": "#/components/schemas/NewPositionKind",
+						"description": "`hamlet_head` or `other`; `village_head` is built in."
+					},
+					"name": {
+						"type": ["string", "null"],
+						"description": "`other` only: trimmed, 1 to 100 characters, unique ignoring case."
+					}
+				},
+				"additionalProperties": false
+			},
+			"NewPositionKind": {
+				"type": "string",
+				"description": "The kind a new Position is submitted as. The village head is built in, so\nit is accepted only to answer with a field error.",
+				"enum": ["village_head", "hamlet_head", "other"]
+			},
 			"NewRegionChild": {
 				"type": "object",
 				"description": "A new RW or RT.",
@@ -4017,14 +5027,39 @@
 					}
 				}
 			},
+			"OfficialId": {
+				"type": "string",
+				"format": "uuid",
+				"description": "Identifier of an Official."
+			},
+			"OfficialInput": {
+				"type": "object",
+				"description": "The fields of an Official an Administrator submits.",
+				"required": ["name"],
+				"properties": {
+					"name": {
+						"type": "string",
+						"description": "Trimmed, 1 to 100 characters."
+					},
+					"nipd": {
+						"type": ["string", "null"],
+						"description": "Trimmed, at most 30 characters; empty or `null` for none."
+					},
+					"photo_asset_id": {
+						"type": ["string", "null"],
+						"format": "uuid",
+						"description": "A ready image asset, or `null` for no photo."
+					}
+				},
+				"additionalProperties": false
+			},
 			"OfficialRef": {
 				"type": "object",
-				"description": "An Official as other screens refer to them.\n\nA placeholder shape the Official work extends (Task 9).",
+				"description": "An Official as other screens refer to them.",
 				"required": ["id", "name"],
 				"properties": {
 					"id": {
-						"type": "string",
-						"format": "uuid"
+						"$ref": "#/components/schemas/OfficialId"
 					},
 					"name": {
 						"type": "string"
@@ -4041,6 +5076,42 @@
 								"type": "null"
 							}
 						]
+					}
+				}
+			},
+			"OfficialSummary": {
+				"type": "object",
+				"description": "An Official as the Government screen lists them.",
+				"required": ["id", "name", "is_active", "positions"],
+				"properties": {
+					"id": {
+						"$ref": "#/components/schemas/OfficialId"
+					},
+					"is_active": {
+						"type": "boolean"
+					},
+					"name": {
+						"type": "string"
+					},
+					"nipd": {
+						"type": ["string", "null"]
+					},
+					"photo": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/MediaRef"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"positions": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Titles of the Positions the Official holds now."
 					}
 				}
 			},
@@ -4095,6 +5166,88 @@
 					"user.manage",
 					"role.manage"
 				]
+			},
+			"PositionDetail": {
+				"type": "object",
+				"description": "A Position as the Government screen shows it.",
+				"required": ["id", "kind", "title", "is_active"],
+				"properties": {
+					"current": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/TenureSummary",
+								"description": "Who holds it now."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"hamlet": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/HamletRef"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"id": {
+						"$ref": "#/components/schemas/PositionId"
+					},
+					"is_active": {
+						"type": "boolean"
+					},
+					"kind": {
+						"$ref": "#/components/schemas/PositionKind"
+					},
+					"name": {
+						"type": ["string", "null"],
+						"description": "The stored name; null for a Hamlet head."
+					},
+					"title": {
+						"type": "string",
+						"description": "The name, or \"Kepala {term} {Hamlet}\" for a Hamlet head."
+					}
+				}
+			},
+			"PositionId": {
+				"type": "string",
+				"format": "uuid",
+				"description": "Identifier of a Position."
+			},
+			"PositionKind": {
+				"type": "string",
+				"description": "What a Position is.",
+				"enum": ["village_head", "hamlet_head", "other"]
+			},
+			"PositionOrder": {
+				"type": "object",
+				"description": "The complete list of Position ids, in the new order.",
+				"required": ["ids"],
+				"properties": {
+					"ids": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				},
+				"additionalProperties": false
+			},
+			"PositionUpdate": {
+				"type": "object",
+				"description": "A Position's new name.",
+				"required": ["name"],
+				"properties": {
+					"name": {
+						"type": "string",
+						"description": "Trimmed, 1 to 100 characters, unique ignoring case. Not for a Hamlet\nhead, whose title follows its Hamlet."
+					}
+				},
+				"additionalProperties": false
 			},
 			"Problem": {
 				"type": "object",
@@ -4582,6 +5735,36 @@
 				"properties": {
 					"password": {
 						"type": "string"
+					}
+				}
+			},
+			"TenureId": {
+				"type": "string",
+				"format": "uuid",
+				"description": "Identifier of a Tenure."
+			},
+			"TenureKind": {
+				"type": "string",
+				"description": "How an Official holds a Position.",
+				"enum": ["definitive", "appointee", "acting"]
+			},
+			"TenureSummary": {
+				"type": "object",
+				"description": "The active Tenure of a Position.",
+				"required": ["id", "official", "kind", "starts_on"],
+				"properties": {
+					"id": {
+						"$ref": "#/components/schemas/TenureId"
+					},
+					"kind": {
+						"$ref": "#/components/schemas/TenureKind"
+					},
+					"official": {
+						"$ref": "#/components/schemas/OfficialRef"
+					},
+					"starts_on": {
+						"type": "string",
+						"format": "date"
 					}
 				}
 			},
