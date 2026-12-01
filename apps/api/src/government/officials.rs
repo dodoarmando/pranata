@@ -10,7 +10,8 @@ use sqlx::{PgConnection, PgPool};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::{enqueue_purge, invalid, tenures};
+use super::{invalid, tenures};
+use crate::writes::enqueue_purge;
 use crate::{
     ApiError,
     audit::{self, AuditAction, NewAuditEntry},

@@ -12,11 +12,11 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::{colour, setup};
+use crate::writes::{self, invalid};
 use crate::{
     ApiError, FieldError,
     audit::{self, AuditAction, NewAuditEntry},
     ids::UserId,
-    jobs::{self, Job},
     media::{self, MediaRef},
 };
 
@@ -309,13 +309,6 @@ pub(crate) async fn public(db: &PgPool) -> anyhow::Result<Option<PublicVillageSe
     Ok(Some(stored.into_public(logo)))
 }
 
-fn invalid(field: &str, code: &str) -> FieldError {
-    FieldError {
-        field: field.to_owned(),
-        code: code.to_owned(),
-    }
-}
-
 /// Trimmed text, `None` when nothing is left.
 fn text(value: Option<&str>) -> Option<String> {
     value
@@ -591,8 +584,7 @@ pub async fn update(
         },
     )
     .await?;
-    let purge_job =
-        jobs::enqueue(&mut tx, Job::PurgePublicCache, OffsetDateTime::now_utc()).await?;
+    let purge_job = writes::enqueue_purge(&mut tx).await?;
     tx.commit()
         .await
         .context("committing the settings update")?;

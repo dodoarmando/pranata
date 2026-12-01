@@ -10,11 +10,11 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use crate::writes::{enqueue_purge, invalid, lock_village};
 use crate::{
-    ApiError, FieldError,
+    ApiError,
     audit::{self, AuditAction, NewAuditEntry},
     ids::{InstitutionId, UserId},
-    jobs::{self, Job},
     ordering,
 };
 
@@ -116,13 +116,6 @@ fn not_found() -> ApiError {
     ApiError::NotFound("institution_not_found")
 }
 
-fn invalid(field: &str, code: &str) -> FieldError {
-    FieldError {
-        field: field.to_owned(),
-        code: code.to_owned(),
-    }
-}
-
 /// Trim an optional text; blank means none.
 fn optional(text: Option<String>) -> Option<String> {
     text.map(|text| text.trim().to_owned())
@@ -198,20 +191,6 @@ fn taken(error: sqlx::Error) -> ApiError {
     } else {
         ApiError::from(error)
     }
-}
-
-async fn enqueue_purge(conn: &mut PgConnection) -> Result<i64, ApiError> {
-    Ok(jobs::enqueue(conn, Job::PurgePublicCache, OffsetDateTime::now_utc()).await?)
-}
-
-/// Serialises writes. Taken before any Institution row.
-async fn lock_village(conn: &mut PgConnection) -> Result<(), ApiError> {
-    sqlx::query_scalar!("SELECT id FROM village WHERE id = 1 FOR UPDATE")
-        .fetch_optional(conn)
-        .await
-        .context("locking the village")?
-        .ok_or(ApiError::NotFound("village_not_initialized"))?;
-    Ok(())
 }
 
 /// The members of the given Institutions, in order, keyed by Institution.

@@ -7,17 +7,15 @@ use std::collections::HashMap;
 use anyhow::Context;
 use serde::Serialize;
 use sqlx::{PgConnection, PgPool};
-use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
-    ApiError, FieldError,
+    ApiError,
     audit::{self, AuditAction, NewAuditEntry},
     government::{OfficialRef, tenures},
     ids::{RegionUnitId, UserId},
-    jobs::{self, Job},
-    ordering,
+    ordering, writes,
 };
 
 const NAME_MAX: usize = 60;
@@ -176,10 +174,7 @@ impl Row {
 }
 
 fn invalid(field: &str, code: &str) -> ApiError {
-    ApiError::Validation(vec![FieldError {
-        field: field.to_owned(),
-        code: code.to_owned(),
-    }])
+    ApiError::Validation(vec![writes::invalid(field, code)])
 }
 
 fn not_found() -> ApiError {
@@ -217,10 +212,6 @@ fn taken(error: sqlx::Error) -> ApiError {
         }
     });
     code.map_or_else(|| ApiError::from(error), ApiError::Conflict)
-}
-
-async fn enqueue_purge(conn: &mut PgConnection) -> Result<i64, ApiError> {
-    Ok(jobs::enqueue(conn, Job::PurgePublicCache, OffsetDateTime::now_utc()).await?)
 }
 
 /// The unit, locked until the transaction ends.
@@ -371,7 +362,7 @@ pub async fn create_hamlet(
         },
     )
     .await?;
-    let job = enqueue_purge(&mut tx).await?;
+    let job = writes::enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the hamlet")?;
     Ok((
         HamletNode {
@@ -434,7 +425,7 @@ pub async fn create_child(
         },
     )
     .await?;
-    let job = enqueue_purge(&mut tx).await?;
+    let job = writes::enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the region unit")?;
     Ok((RegionChild { id, level, number }, job))
 }
@@ -500,7 +491,7 @@ pub async fn update(
         },
     )
     .await?;
-    let job = enqueue_purge(&mut tx).await?;
+    let job = writes::enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the region unit")?;
     Ok((after.unit()?, job))
 }
@@ -606,7 +597,7 @@ async fn set_active(
         },
     )
     .await?;
-    let job = enqueue_purge(&mut tx).await?;
+    let job = writes::enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the region unit")?;
     let mut shown = unit.unit()?;
     shown.is_active = active;
@@ -651,7 +642,7 @@ pub async fn delete(db: &PgPool, actor: UserId, id: RegionUnitId) -> Result<i64,
         },
     )
     .await?;
-    let job = enqueue_purge(&mut tx).await?;
+    let job = writes::enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the deletion")?;
     Ok(job)
 }
@@ -693,7 +684,7 @@ pub async fn reorder_hamlets(db: &PgPool, actor: UserId, ids: &[Uuid]) -> Result
         },
     )
     .await?;
-    let job = enqueue_purge(&mut tx).await?;
+    let job = writes::enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the order")?;
     Ok(job)
 }

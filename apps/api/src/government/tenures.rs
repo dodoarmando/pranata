@@ -17,9 +17,10 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::{
-    OfficialRef, TenureKind, TenureSummary, enqueue_purge, invalid, iso_date, iso_date_opt,
+    OfficialRef, TenureKind, TenureSummary, invalid, iso_date, iso_date_opt,
     positions::{PositionKind, position_title},
 };
+use crate::writes::enqueue_purge;
 use crate::{
     ApiError,
     audit::{self, AuditAction, NewAuditEntry},

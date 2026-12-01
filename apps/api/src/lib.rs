@@ -20,6 +20,7 @@ pub mod ordering;
 pub mod region_codes;
 pub mod rich_text;
 pub mod village;
+pub mod writes;
 
 use std::sync::Arc;
 
