@@ -1,5 +1,48 @@
 # Changelog
 
+## [0.3.0](https://github.com/dodoarmando/pranata/compare/v0.2.0...v0.3.0) (2026-12-01)
+
+
+### Features
+
+* **api:** keep the indeks desa editions ([0eca620](https://github.com/dodoarmando/pranata/commit/0eca620ba10dcf2e8a32d9af0f661ff855b86c46))
+* **api:** keep the village map, facts and boundary ([de46e34](https://github.com/dodoarmando/pranata/commit/de46e34db27150445166232694504c7dad8bf707))
+* **api:** keep the village region tree ([4d0c794](https://github.com/dodoarmando/pranata/commit/4d0c794cf54b4c4bd3619adf7217619395dc3d35))
+* **api:** keep the village settings ([80a2e69](https://github.com/dodoarmando/pranata/commit/80a2e697028f454aa0c9a257eacc9223b2dd3e66))
+* **api:** keep the vision, missions and rpjmdes period ([6c4a112](https://github.com/dodoarmando/pranata/commit/6c4a11271ff1e4303f28e13b595ef300f3657ea9))
+* **api:** keep village institutions and their members ([66ef3f9](https://github.com/dodoarmando/pranata/commit/66ef3f9c9f53eb253ca96594ab1c401857d6c4d6))
+* **api:** keep village landmarks ([ede5bea](https://github.com/dodoarmando/pranata/commit/ede5bea3d8e8c7a5861e5ddb0f1cb78bc7fabae8))
+* **api:** keep village positions and officials ([85602e7](https://github.com/dodoarmando/pranata/commit/85602e72c023569aa302987d9fa740a40588f8ad))
+* **api:** link users to village officials ([7aebf40](https://github.com/dodoarmando/pranata/commit/7aebf40501ab3f799eb422adde5a5a4ac9ac279f))
+* **api:** publish the village government ([d30195e](https://github.com/dodoarmando/pranata/commit/d30195e1847d32b9155a86128d8861322115cc4c))
+* **api:** record tenures with one active holder per position ([8ae3791](https://github.com/dodoarmando/pranata/commit/8ae379129c5312865be258b7c5b85a47fcc2bc3c))
+* **api:** set up the village from its code through the admin ([1ff9d4e](https://github.com/dodoarmando/pranata/commit/1ff9d4e400127a86375d17e6bf69151fa44cf2ba))
+* **infra:** leave village setup to the setup wizard ([15956f3](https://github.com/dodoarmando/pranata/commit/15956f3292a0b83822b10e3c4845076b6a429bc1))
+* **web:** draw the village map on demand ([6ee4618](https://github.com/dodoarmando/pranata/commit/6ee46181f0f9f73de52793023ef38ecf88814a4a))
+* **web:** edit the village map, boundary and landmarks ([7ec5238](https://github.com/dodoarmando/pranata/commit/7ec5238eb08d164ae802b5cc299ec051a7fe2408))
+* **web:** edit the village settings ([afcc161](https://github.com/dodoarmando/pranata/commit/afcc161686e6c7bf5c8ab1a7d385182cf81fa31e))
+* **web:** edit the vision and missions ([b3a28ba](https://github.com/dodoarmando/pranata/commit/b3a28ba965b085503a742882bd7f33104d0139d0))
+* **web:** manage positions, officials and tenures ([e58b00b](https://github.com/dodoarmando/pranata/commit/e58b00b4bc62f3d0ff8b55fae54c31d1d7e2c3a5))
+* **web:** manage the indeks desa editions ([6094a7f](https://github.com/dodoarmando/pranata/commit/6094a7fb1a5f48c91ae5bd1598cd788f79addaa2))
+* **web:** manage the region tree ([ae343c0](https://github.com/dodoarmando/pranata/commit/ae343c0c441e5e761d22d41f5ac8ec2ca673aed7))
+* **web:** manage village institutions ([60ae57d](https://github.com/dodoarmando/pranata/commit/60ae57d571e8a21ca6702cd4875ebb519e26af15))
+* **web:** set up the village in a first-run wizard ([868757f](https://github.com/dodoarmando/pranata/commit/868757fa1e2c264d5145ff1db6617b2df966002d))
+* **web:** show and set the official a user belongs to ([42bb226](https://github.com/dodoarmando/pranata/commit/42bb22614f2a09ca73d31c65effd5dab451d815f))
+
+
+### Bug Fixes
+
+* **api:** allow same-day handovers and refuse tenures under inactive hamlets ([ea0b915](https://github.com/dodoarmando/pranata/commit/ea0b9154067984ed2109f0c8a174a30141ecf2c6))
+* **api:** audit landmark activation, check settings staleness first, refuse unknown fields ([af9e955](https://github.com/dodoarmando/pranata/commit/af9e955ab8e3ee3d81f41eba16bc76637f0ca552))
+* **api:** hide head positions of inactive hamlets ([3b6435c](https://github.com/dodoarmando/pranata/commit/3b6435c454e9d31d69d7ddde5a7e20f037276281))
+* **api:** lock the village before region rows ([70b90ce](https://github.com/dodoarmando/pranata/commit/70b90ce2231fef32eef119e15d999e9de5d6d615))
+* **tools:** send the full profile body when seeding the load test ([414483e](https://github.com/dodoarmando/pranata/commit/414483e20ed049637fdde57e94072e0da3256105))
+* **web:** darken buttons on hover so white text keeps AA contrast ([49fcb81](https://github.com/dodoarmando/pranata/commit/49fcb81298a9f99d8e46d63ba804e0851e15f9e6))
+* **web:** keep the map form's stale-write token from when it was loaded ([e18b10a](https://github.com/dodoarmando/pranata/commit/e18b10a695c37d184bf5577ab017abd4ece51cef))
+* **web:** keep the map form's token when a boundary write hides a newer edit ([3b90d6e](https://github.com/dodoarmando/pranata/commit/3b90d6ea3260ed52a42f493d97869b8b76ba0f6c))
+* **web:** keep transparency when downscaling png and webp uploads ([63d3e5c](https://github.com/dodoarmando/pranata/commit/63d3e5c6cd406a8049b514821a365a5165195e92))
+* **web:** small fixes across the village screens ([2192b5e](https://github.com/dodoarmando/pranata/commit/2192b5eac655e535e6fa864597f9e9e9cfcbca3d))
+
 ## [0.2.0](https://github.com/dodoarmando/pranata/compare/v0.1.0...v0.2.0) (2026-11-30)
 
 
