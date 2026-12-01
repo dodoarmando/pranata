@@ -701,6 +701,11 @@ The final whole-branch review of R0 deferred these items, and each later plan ad
 - `VillageMap` markers use hard-coded colours and are not interactive; make them follow `--primary` and open a Landmark's details before the public map reuses them (R1-B Task 16).
 - `village.spec.ts` runs serially, so a retry starts mid-state and fails at 0 ms, and strict-mode locators broke twice on CI (an admin header h1 repeating the page title, a menu still closing); make the village specs independent or drop their retries (R1-B merges, #41 and #46).
 
+- Public pages read the R1-C endpoints (`listPublicNews`, `getPublicNews`, `listPublicAnnouncements`, `getPublicAnnouncement`, `listPublicEvents`, `getPublicEvent`, `listPublicPages`, `getPublicPage`, `listPublicAlbums`, `getPublicAlbum`, `getPublicContacts`, `listPublicDocuments`, `getPublicApbdes`, `getPublicPartners`, `getPublicQuickLinks`, `getPublicCategories`, `getPublicWelcome`, `searchPublic`, `VillageProfile.home_hero`); a detail lookup answering `moved` becomes a 301 to the new Slug (R1-C plan).
+- Page addresses are `/halaman/{slug}`, placed under their menu by `listPublicPages`; document links carry `download="{file.name}"` (R1-C plan, Tasks 11 and 14).
+- The home loader calls the section endpoints in parallel; add a `getPublicHome` aggregate only if the D-07 load test needs it (R1-C plan).
+- Search result pages vary by `?q=`; decide how the HTML cache treats them, together with the cache-busting item above (R1-C plan, Task 19).
+
 ### Carry-over to the Operations and release plan (R1-E)
 
 - The trace parser ignores `### Task N` without a colon, ignores fenced blocks, and reads D-1234 as D-123; fix this before `check-trace-strict` gates R1 (final review).
@@ -753,3 +758,6 @@ The final whole-branch review of R0 deferred these items, and each later plan ad
 - The stranger install test follows the new first run: Ansible creates only the first Administrator, and the Setup Wizard creates the Village (R1-B plan, Task 4).
 - Tidy-ups: Role and Permission loading is written in four places (`access::load_for_user`, `access::load_role`, `session::find`, `roles::details`); `lock_active_user` repeats `lock_target`'s query; `http/auth.rs` and `http/passkeys.rs` import each other; `ListQuery` and `ExportQuery` in `http/audit.rs` duplicate their fields, which types `limit` as a string in the contract (R1-A reviews).
 - Tidy-ups from R1-B: the User–Official link helpers in `users.rs` could move to their own module, and `government::current()` and `held_titles()` reuse the full list query (R1-B Tasks 10 and 12).
+- The demo seed (D-56) fills the R1-C content: Categories, News Posts in several states, current and ended Announcements, upcoming, past and cancelled Events, Pages under each menu, Albums with photos, Important Contacts by category, Transparency Documents with PDFs, two APBDes years with an amendment and realisations, Partners, Quick Links, the Home Hero and the Head's Welcome (R1-C plan).
+- The install guide notes that migrations create the trusted extensions `unaccent` and `pg_trgm` as the database owner (R1-C plan, Task 19).
+- The N/N-1 test covers that 0.3.0 still reads `village.hero_asset_id` and ignores the R1-C tables (R1-C plan, Task 18).
