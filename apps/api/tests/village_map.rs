@@ -402,6 +402,22 @@ async fn oversized_boundary_is_rejected(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_three_megabyte_boundary_is_accepted(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    // Between the default 2 MB body limit and the boundary route's 5 MB one.
+    let padding = " ".repeat(3 * 1024 * 1024);
+    let polygon = String::from_utf8(fixture("boundary-polygon.geojson")).unwrap();
+    let body = polygon
+        .replacen('{', &format!("{{{padding}"), 1)
+        .into_bytes();
+    assert!(body.len() > 3 * 1024 * 1024);
+    let reply = h.put_boundary(body).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.body["boundary"]["type"], "Polygon");
+    assert_eq!(h.map().await.body["boundary"], reply.body["boundary"]);
+}
+
+#[sqlx::test]
 async fn boundary_replace_and_remove(pool: PgPool) {
     let h = Harness::new(pool).await;
     let polygon = h.put_boundary(fixture("boundary-polygon.geojson")).await;
