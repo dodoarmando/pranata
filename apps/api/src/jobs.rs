@@ -6,6 +6,10 @@
 //! crashes its worker is already counted and is offered again once the lease
 //! ends. A failing job is retried with exponential backoff and ends as
 //! `failed` after [`MAX_ATTEMPTS`] attempts.
+//!
+//! The lease depends on the job kind ([`Job::lease_secs`]). A job that runs
+//! longer than its lease may be started a second time, so handlers must be
+//! idempotent.
 
 use std::time::Duration;
 
@@ -43,6 +47,18 @@ pub enum Job {
 }
 
 impl Job {
+    /// How long a claimed job of this `kind` stays reserved for its worker.
+    /// A job that runs longer may be started a second time, so handlers must
+    /// be idempotent.
+    #[must_use]
+    pub fn lease_secs(kind: &str) -> f64 {
+        match kind {
+            "process_image" | "sweep_orphan_files" => 600.0,
+            "purge_public_cache" => 30.0,
+            _ => 300.0,
+        }
+    }
+
     fn to_parts(&self) -> Result<(String, Value)> {
         let Value::Object(mut object) =
             serde_json::to_value(self).context("serializing the job")?
@@ -92,10 +108,6 @@ pub fn backoff_secs(attempts: i32) -> i64 {
     let exponent = attempts.clamp(0, 30).unsigned_abs();
     (1_i64 << exponent).min(MAX_BACKOFF_SECS)
 }
-
-/// How long a claimed job stays reserved for its worker. A job that runs
-/// longer may be started a second time, so handlers must be idempotent.
-pub const LEASE_SECS: f64 = 300.0;
 
 /// A job this worker has claimed and counted.
 #[derive(Debug)]
@@ -165,7 +177,7 @@ pub async fn claim(conn: &mut PgConnection) -> Result<Option<Claimed>> {
              WHERE id = $1
              RETURNING attempts",
             row.id,
-            LEASE_SECS,
+            Job::lease_secs(&row.kind),
         )
         .fetch_one(&mut *conn)
         .await
