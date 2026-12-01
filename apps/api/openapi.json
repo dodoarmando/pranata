@@ -405,6 +405,757 @@
 				]
 			}
 		},
+		"/api/admin/region": {
+			"get": {
+				"tags": ["region"],
+				"summary": "The region tree: Hamlets with their RWs and RTs.",
+				"description": "# Errors\n403 `permission_denied`; 404 `village_not_initialized`.",
+				"operationId": "getRegionTree",
+				"responses": {
+					"200": {
+						"description": "The region tree",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/RegionTree"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/region/hamlets": {
+			"post": {
+				"tags": ["region"],
+				"summary": "Add a Hamlet after the others, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `name`, code\n`name_length`); 409 `region_name_taken`.",
+				"operationId": "createHamlet",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/NewHamlet"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"description": "The new Hamlet",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/HamletNode"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Another Hamlet has the name, ignoring case (code region_name_taken)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid name (code validation_failed; field code name_length)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/region/hamlets/order": {
+			"put": {
+				"tags": ["region"],
+				"summary": "Put the Hamlets in the submitted order, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `order_mismatch` unless `ids` is exactly the\ncurrent Hamlets.",
+				"operationId": "reorderHamlets",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/HamletOrder"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"204": {
+						"description": "The new order is saved"
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The list is not exactly the current Hamlets (code order_mismatch)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/region/units/{id}": {
+			"delete": {
+				"tags": ["region"],
+				"summary": "Delete a unit nothing uses, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 404 `region_unit_not_found`; 409\n`region_unit_in_use`.",
+				"operationId": "deleteRegionUnit",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Region Unit id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "The unit is deleted"
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Region Unit (code region_unit_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The unit has children or is otherwise in use (code region_unit_in_use)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"patch": {
+				"tags": ["region"],
+				"summary": "Rename a Hamlet or renumber an RW or RT, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (fields `name`, `number`;\ncodes `name_length`, `number_invalid`, `invalid`); 404\n`region_unit_not_found`; 409 `region_name_taken` or `region_number_taken`.",
+				"operationId": "updateRegionUnit",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Region Unit id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/RegionUnitUpdate"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The edited unit",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/RegionUnit"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Region Unit (code region_unit_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The name or number is taken (codes region_name_taken, region_number_taken)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes name_length, number_invalid, invalid)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/region/units/{id}/children": {
+			"post": {
+				"tags": ["region"],
+				"summary": "Add an RW or RT under a unit, then purge the public cache. The parent\ndecides the level: under a Hamlet an RW when the Village has an RW level,\notherwise an RT; under an RW an RT.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `number`, code\n`number_invalid`; field `parent_id`, code `region_parent_invalid`); 404\n`region_unit_not_found`; 409 `region_parent_inactive` or\n`region_number_taken`.",
+				"operationId": "createRegionChild",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Parent Region Unit id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/NewRegionChild"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"description": "The new RW or RT",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/RegionChild"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Region Unit (code region_unit_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The parent is inactive (code region_parent_inactive) or the number is taken (code region_number_taken)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid number (code validation_failed; field code number_invalid) or a parent that cannot have children (field parent_id, code region_parent_invalid)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/region/units/{id}/deactivate": {
+			"post": {
+				"tags": ["region"],
+				"summary": "Deactivate a unit whose RWs and RTs are all inactive, then purge the public\ncache.",
+				"description": "# Errors\n403 `permission_denied`; 404 `region_unit_not_found`; 409\n`region_unit_has_active_children`.",
+				"operationId": "deactivateRegionUnit",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Region Unit id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The deactivated unit",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/RegionUnit"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Region Unit (code region_unit_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "An RW or RT under it is still active (code region_unit_has_active_children)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/region/units/{id}/reactivate": {
+			"post": {
+				"tags": ["region"],
+				"summary": "Reactivate a unit whose parent is active, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 404 `region_unit_not_found`; 409\n`region_parent_inactive`.",
+				"operationId": "reactivateRegionUnit",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Region Unit id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The reactivated unit",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/RegionUnit"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Region Unit (code region_unit_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The parent is inactive (code region_parent_inactive)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/roles": {
 			"get": {
 				"tags": ["roles"],
@@ -1761,7 +2512,7 @@
 			"put": {
 				"tags": ["village"],
 				"summary": "Replace the Village settings, then purge the public cache.",
-				"description": "# Errors\n409 `stale_write`; 422 `validation_failed` (with field errors) or\n`logo_not_ready`; 404 `village_not_initialized`.",
+				"description": "# Errors\n409 `stale_write` or `region_levels_in_use`; 422 `validation_failed` (with\nfield errors) or `logo_not_ready`; 404 `village_not_initialized`.",
 				"operationId": "putVillageSettings",
 				"requestBody": {
 					"content": {
@@ -1825,7 +2576,7 @@
 						}
 					},
 					"409": {
-						"description": "The settings changed since they were read (code stale_write)",
+						"description": "The settings changed since they were read (code stale_write), or the RW level changed while RWs or RTs exist (code region_levels_in_use)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -3042,6 +3793,64 @@
 					}
 				}
 			},
+			"HamletNode": {
+				"type": "object",
+				"description": "A Hamlet with what hangs under it.",
+				"required": ["id", "name", "is_active", "rws", "rts"],
+				"properties": {
+					"head": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/OfficialRef",
+								"description": "The Official heading the Hamlet."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"is_active": {
+						"type": "boolean"
+					},
+					"name": {
+						"type": "string",
+						"description": "Without the Hamlet term."
+					},
+					"rts": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/RtNode"
+						},
+						"description": "By number; the RTs directly under the Hamlet when the Village has no\nRW level."
+					},
+					"rws": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/RwNode"
+						},
+						"description": "By number; empty when the Village has no RW level."
+					}
+				}
+			},
+			"HamletOrder": {
+				"type": "object",
+				"description": "The complete list of Hamlet ids, in the new order.",
+				"required": ["ids"],
+				"properties": {
+					"ids": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				},
+				"additionalProperties": false
+			},
 			"Health": {
 				"type": "object",
 				"required": ["status", "version"],
@@ -3140,6 +3949,31 @@
 					}
 				}
 			},
+			"NewHamlet": {
+				"type": "object",
+				"description": "A new Hamlet.",
+				"required": ["name"],
+				"properties": {
+					"name": {
+						"type": "string",
+						"description": "Without the Hamlet term; trimmed, 1 to 60 characters, unique ignoring\ncase."
+					}
+				},
+				"additionalProperties": false
+			},
+			"NewRegionChild": {
+				"type": "object",
+				"description": "A new RW or RT.",
+				"required": ["number"],
+				"properties": {
+					"number": {
+						"type": "integer",
+						"format": "int32",
+						"description": "1 to 999. An RW's number is unique across the Village, an RT's within\nits parent."
+					}
+				},
+				"additionalProperties": false
+			},
 			"OfficeContact": {
 				"type": "object",
 				"description": "Where the office can be reached. Every part is optional.",
@@ -3180,6 +4014,33 @@
 					"opens": {
 						"type": "string",
 						"description": "`HH:MM`."
+					}
+				}
+			},
+			"OfficialRef": {
+				"type": "object",
+				"description": "An Official as other screens refer to them.\n\nA placeholder shape the Official work extends (Task 9).",
+				"required": ["id", "name"],
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"name": {
+						"type": "string"
+					},
+					"nipd": {
+						"type": ["string", "null"]
+					},
+					"photo": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/MediaRef"
+							},
+							{
+								"type": "null"
+							}
+						]
 					}
 				}
 			},
@@ -3440,6 +4301,91 @@
 					}
 				}
 			},
+			"RegionChild": {
+				"type": "object",
+				"description": "The unit a child was added to the tree as.",
+				"required": ["id", "level", "number"],
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"level": {
+						"$ref": "#/components/schemas/RegionLevel",
+						"description": "`rw` or `rt`."
+					},
+					"number": {
+						"type": "integer",
+						"format": "int32"
+					}
+				}
+			},
+			"RegionLevel": {
+				"type": "string",
+				"description": "Which level of the tree a Region Unit sits on.",
+				"enum": ["hamlet", "rw", "rt"]
+			},
+			"RegionTree": {
+				"type": "object",
+				"description": "The whole tree, Hamlets in the order the Village lists them.",
+				"required": ["hamlet_term", "has_rw", "hamlets"],
+				"properties": {
+					"hamlet_term": {
+						"type": "string"
+					},
+					"hamlets": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/HamletNode"
+						}
+					},
+					"has_rw": {
+						"type": "boolean"
+					}
+				}
+			},
+			"RegionUnit": {
+				"type": "object",
+				"description": "A Region Unit after an edit, deactivation or reactivation.",
+				"required": ["id", "level", "is_active"],
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"is_active": {
+						"type": "boolean"
+					},
+					"level": {
+						"$ref": "#/components/schemas/RegionLevel"
+					},
+					"name": {
+						"type": ["string", "null"],
+						"description": "Hamlets only."
+					},
+					"number": {
+						"type": ["integer", "null"],
+						"format": "int32",
+						"description": "RWs and RTs only."
+					}
+				}
+			},
+			"RegionUnitUpdate": {
+				"type": "object",
+				"description": "The edit an Administrator submits.",
+				"properties": {
+					"name": {
+						"type": ["string", "null"],
+						"description": "A Hamlet's new name, 1 to 60 characters."
+					},
+					"number": {
+						"type": ["integer", "null"],
+						"format": "int32",
+						"description": "An RW's or RT's new number, 1 to 999."
+					}
+				},
+				"additionalProperties": false
+			},
 			"RoleDetail": {
 				"type": "object",
 				"description": "A Role as the Roles screen lists it.",
@@ -3525,6 +4471,49 @@
 						"type": "integer",
 						"format": "int32",
 						"description": "First year, 2000 to 2100."
+					}
+				}
+			},
+			"RtNode": {
+				"type": "object",
+				"description": "An RT, under an RW or directly under a Hamlet.",
+				"required": ["id", "number", "is_active"],
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"is_active": {
+						"type": "boolean"
+					},
+					"number": {
+						"type": "integer",
+						"format": "int32"
+					}
+				}
+			},
+			"RwNode": {
+				"type": "object",
+				"description": "An RW with its RTs.",
+				"required": ["id", "number", "is_active", "rts"],
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"is_active": {
+						"type": "boolean"
+					},
+					"number": {
+						"type": "integer",
+						"format": "int32"
+					},
+					"rts": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/RtNode"
+						},
+						"description": "By number."
 					}
 				}
 			},

@@ -47,6 +47,18 @@ const MESSAGES: Record<string, string> = {
 	village_code_format: "Kode desa terdiri dari 10 angka, mis. 14.05.03.2002.",
 	village_code_unknown:
 		"Kode desa tidak ditemukan dalam data wilayah Kemendagri.",
+	region_parent_invalid: "Wilayah ini tidak dapat memiliki bagian di bawahnya.",
+	region_parent_inactive: "Wilayah induknya nonaktif. Aktifkan dulu.",
+	region_unit_has_active_children: "Nonaktifkan dulu RW atau RT di bawahnya.",
+	region_unit_in_use:
+		"Wilayah ini sudah dipakai, jadi hanya dapat dinonaktifkan.",
+	region_unit_not_found: "Wilayah tidak ditemukan.",
+	region_name_taken: "Nama ini sudah dipakai.",
+	region_number_taken: "Nomor ini sudah dipakai.",
+	number_invalid: "Nomor harus 1–999.",
+	region_levels_in_use:
+		"Tingkat RW tidak dapat diubah karena RW atau RT sudah tercatat.",
+	order_mismatch: "Urutan tidak lengkap. Muat ulang halaman.",
 	setup_completed: "Desa sudah disiapkan.",
 	hamlet_term_length: "Sebutan wilayah 1–20 karakter.",
 	colour_invalid: "Warna harus berupa kode heksadesimal, mis. #006D4B.",

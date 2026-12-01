@@ -472,13 +472,30 @@ fn validate(input: &VillageSettingsUpdate) -> Result<Stored, Vec<FieldError>> {
     })
 }
 
+/// The RW level may change only while no RW or RT exists, active or not.
+async fn ensure_no_region_levels(conn: &mut sqlx::PgConnection) -> Result<(), ApiError> {
+    let in_use = sqlx::query_scalar!(
+        r#"SELECT EXISTS (
+               SELECT 1 FROM region_units WHERE level IN ('rw', 'rt')
+           ) AS "in_use!""#
+    )
+    .fetch_one(conn)
+    .await
+    .context("checking the region levels")?;
+    if in_use {
+        return Err(ApiError::Conflict("region_levels_in_use"));
+    }
+    Ok(())
+}
+
 /// Replace the settings. One transaction holds the update, its Audit Entry
 /// and the cache purge job; the job's id is returned with the settings.
 ///
 /// # Errors
 /// 422 `validation_failed` with every field error, or `logo_not_ready` when
 /// the logo is not a ready image; 409 `stale_write` when `updated_at` is not
-/// the stored one; 404 `village_not_initialized`.
+/// the stored one, or `region_levels_in_use` when `region_has_rw` changes while
+/// an RW or RT exists; 404 `village_not_initialized`.
 pub async fn update(
     db: &PgPool,
     actor: UserId,
@@ -504,6 +521,10 @@ pub async fn update(
     .ok_or(ApiError::NotFound("village_not_initialized"))?
     .stored()?
     .0;
+
+    if before.region_has_rw != after.region_has_rw {
+        ensure_no_region_levels(&mut tx).await?;
+    }
 
     if let Some(logo) = after.logo_asset_id {
         let ready = sqlx::query_scalar!(

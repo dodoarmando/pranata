@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT region_has_rw FROM village WHERE id = 1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "region_has_rw",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "region_has_rw"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e00ad5185d99bf41796663c684f228fbfb2a420bd2d2aa785fd115b989d47936"
+}
