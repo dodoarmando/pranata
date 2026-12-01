@@ -18,6 +18,7 @@ import type {
 } from "@/api/generated/model";
 import {
 	getGetVillageMapQueryKey,
+	getVillageMap,
 	useGetVillageMap,
 	usePutVillageMap,
 	useReorderLandmarks,
@@ -145,6 +146,10 @@ function MapForm({ map }: Readonly<{ map: MapData }>) {
 	const [draft, setDraft] = useState<LandmarkDraft | null>(null);
 	const [picking, setPicking] = useState(false);
 	const [boundaryBusy, setBoundaryBusy] = useState(false);
+	// The stale-write token for the fields above: taken when they were loaded
+	// and moved on only by this form's own map and boundary writes, so a
+	// refetch never lets an old form overwrite another Administrator's change.
+	const [updatedAt, setUpdatedAt] = useState(map.updated_at);
 
 	const refresh = () =>
 		queryClient.invalidateQueries({ queryKey: getGetVillageMapQueryKey() });
@@ -153,6 +158,7 @@ function MapForm({ map }: Readonly<{ map: MapData }>) {
 		mutation: {
 			onSuccess: (saved) => {
 				setErrors({});
+				setUpdatedAt(saved.updated_at);
 				queryClient.setQueryData(getGetVillageMapQueryKey(), saved);
 				toast.success("Peta desa disimpan.");
 			},
@@ -224,7 +230,7 @@ function MapForm({ map }: Readonly<{ map: MapData }>) {
 						west: border(borders.west),
 					},
 				},
-				updated_at: map.updated_at,
+				updated_at: updatedAt,
 			},
 		});
 	}
@@ -404,10 +410,19 @@ function MapForm({ map }: Readonly<{ map: MapData }>) {
 			<BoundaryCard
 				hasBoundary={map.boundary !== null && map.boundary !== undefined}
 				onBusy={setBoundaryBusy}
-				onSaved={(saved) =>
-					queryClient.setQueryData(getGetVillageMapQueryKey(), saved)
-				}
-				onDeleted={refresh}
+				onSaved={(saved) => {
+					setUpdatedAt(saved.updated_at);
+					queryClient.setQueryData(getGetVillageMapQueryKey(), saved);
+				}}
+				onDeleted={async () => {
+					// The delete answers 204, so the new token comes from a fresh read.
+					const fresh = await queryClient.fetchQuery({
+						queryKey: getGetVillageMapQueryKey(),
+						queryFn: ({ signal }) => getVillageMap({ signal }),
+						staleTime: 0,
+					});
+					setUpdatedAt(fresh.updated_at);
+				}}
 			/>
 
 			<LandmarksCard
