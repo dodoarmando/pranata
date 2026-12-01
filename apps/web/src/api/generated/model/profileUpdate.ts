@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1
  */
 import type { ProfileUpdateOverview } from './profileUpdateOverview';
+import type { RpjmdesPeriod } from './rpjmdesPeriod';
 
 /**
  * The edit an Administrator submits.
@@ -16,11 +17,19 @@ export interface ProfileUpdate {
      * @nullable
      */
   hero_asset_id: string | null;
+  /** At most 20 missions of 1 to 300 characters each, in display order. */
+  missions: string[];
   /**
      * New overview, or `null` to clear it.
      * @nullable
      */
   overview: ProfileUpdateOverview;
+  rpjmdes: RpjmdesPeriod | null;
   /** Opaque value; send back exactly as received. */
   updated_at: string;
+  /**
+     * At most 500 characters, or `null` for none.
+     * @nullable
+     */
+  vision: string | null;
 }

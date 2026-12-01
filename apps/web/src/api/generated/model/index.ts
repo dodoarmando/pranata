@@ -45,6 +45,7 @@ export * from './redeemAccessLinkRequest';
 export * from './roleDetail';
 export * from './roleRef';
 export * from './roleRequest';
+export * from './rpjmdesPeriod';
 export * from './sessionInfo';
 export * from './setupRequest';
 export * from './socialKind';

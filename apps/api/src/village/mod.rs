@@ -20,6 +20,7 @@ use crate::ids::UserId;
 use crate::media::{self, MediaRef};
 use crate::region_codes::{self, TimeZone, VillageCode};
 use crate::rich_text;
+use profile::RpjmdesPeriod;
 use settings::PublicVillageSettings;
 
 /// What the public site shows about the Village.
@@ -38,6 +39,12 @@ pub struct VillageProfile {
     pub overview_html: Option<String>,
     /// Hero photo; `null` until an Administrator picks one.
     pub hero: Option<MediaRef>,
+    /// `null` until an Administrator writes one.
+    pub vision: Option<String>,
+    /// In the order the Village lists them.
+    pub missions: Vec<String>,
+    /// The medium-term plan (`RPJMDes`) years; `null` until set.
+    pub rpjmdes: Option<RpjmdesPeriod>,
     /// The Village's own choices: logo, colour, contacts and the rest.
     pub settings: PublicVillageSettings,
 }
@@ -142,6 +149,7 @@ pub(crate) async fn insert(
         },
         None,
         None,
+        Statements::default(),
         PublicVillageSettings::initial(choices),
     ))
 }
@@ -156,6 +164,14 @@ pub async fn setup_required(conn: &mut PgConnection) -> anyhow::Result<bool> {
         .await
         .context("checking whether the village exists")?;
     Ok(!exists)
+}
+
+/// The vision, missions and `RPJMDes` period columns of the `village` row.
+#[derive(Default)]
+struct Statements {
+    vision: Option<String>,
+    missions: Vec<String>,
+    rpjmdes: Option<RpjmdesPeriod>,
 }
 
 /// The identity columns of the `village` row.
@@ -174,6 +190,7 @@ fn profile_from(
     identity: Identity,
     overview_html: Option<String>,
     hero: Option<MediaRef>,
+    statements: Statements,
     settings: PublicVillageSettings,
 ) -> VillageProfile {
     VillageProfile {
@@ -185,6 +202,9 @@ fn profile_from(
         time_zone: identity.time_zone,
         overview_html,
         hero,
+        vision: statements.vision,
+        missions: statements.missions,
+        rpjmdes: statements.rpjmdes,
         settings,
     }
 }
@@ -235,7 +255,8 @@ async fn load_images(
 /// Fails when the query fails or the stored time zone is unknown.
 pub async fn get(pool: &PgPool) -> anyhow::Result<Option<VillageProfile>> {
     let row = sqlx::query!(
-        "SELECT code, name, district, regency, province, time_zone, overview, hero_asset_id
+        "SELECT code, name, district, regency, province, time_zone, overview, hero_asset_id,
+                vision, missions, rpjmdes_start, rpjmdes_end
          FROM village WHERE id = 1"
     )
     .fetch_optional(pool)
@@ -272,6 +293,11 @@ pub async fn get(pool: &PgPool) -> anyhow::Result<Option<VillageProfile>> {
         },
         overview_html,
         hero,
+        Statements {
+            vision: row.vision,
+            missions: profile::missions_from_column(row.missions)?,
+            rpjmdes: RpjmdesPeriod::from_columns(row.rpjmdes_start, row.rpjmdes_end),
+        },
         settings,
     )))
 }

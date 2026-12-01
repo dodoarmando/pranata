@@ -1,0 +1,98 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT overview, hero_asset_id, vision, missions, rpjmdes_start, rpjmdes_end, updated_at\n         FROM village WHERE id = 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "overview",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "overview"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "hero_asset_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "hero_asset_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "vision",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "vision"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "missions",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "missions"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "rpjmdes_start",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "rpjmdes_start"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "rpjmdes_end",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "rpjmdes_end"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "93bdb8cf9ebc303f0393cb2f14cecb1b34c7bb79c0c9db7a59e433119c409259"
+}
