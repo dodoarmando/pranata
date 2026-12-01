@@ -1,0 +1,18 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {"name": "Desa Contoh"},
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [101.600001, -0.500001, 35.0],
+          [101.700002, -0.500001, 36.0],
+          [101.700002, -0.400002, 37.0],
+          [101.600001, -0.500001, 35.0]
+        ]]
+      }
+    }
+  ]
+}

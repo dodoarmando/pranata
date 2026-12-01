@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE village SET boundary = $1, map_updated_at = clock_timestamp() WHERE id = 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9f038115e7c0b25d3490d966d41212acb0b3e19e9894167d5257805bc8ca3c62"
+}

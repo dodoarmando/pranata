@@ -1,7 +1,10 @@
 //! The Installation's single Village: identity taken from the bundled region
 //! dataset (D-02).
 
+pub mod boundary;
 pub mod colour;
+pub mod landmarks;
+pub mod map;
 pub mod profile;
 pub mod region;
 pub mod settings;

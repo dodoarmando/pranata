@@ -97,7 +97,11 @@ impl TileSource {
         }
     }
 
-    fn from_db(value: &str) -> anyhow::Result<Self> {
+    /// The tile source a row stores.
+    ///
+    /// # Errors
+    /// Fails when the stored value is not a known source.
+    pub fn from_db(value: &str) -> anyhow::Result<Self> {
         match value {
             "openstreetmap" => Ok(Self::Openstreetmap),
             "esri_world_imagery" => Ok(Self::EsriWorldImagery),

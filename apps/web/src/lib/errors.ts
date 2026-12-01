@@ -102,6 +102,11 @@ const MESSAGES: Record<string, string> = {
 	hours_invalid: "Jam pelayanan tidak valid. Periksa jam buka dan tutup.",
 	social_url_invalid: "Tautan tidak sesuai dengan media sosialnya.",
 	url_invalid: "Alamat tautan harus diawali https://.",
+	outside_indonesia: "Koordinat berada di luar wilayah Indonesia.",
+	boundary_invalid:
+		"Berkas batas wilayah harus GeoJSON berisi satu Polygon atau MultiPolygon dengan koordinat bujur dan lintang (WGS 84).",
+	boundary_too_complex:
+		"Batas wilayah terlalu rinci. Sederhanakan dulu, maksimal 50.000 titik.",
 	logo_not_ready: "Logo masih diproses. Tunggu sebentar.",
 	not_found: "Data tidak ditemukan.",
 	unauthenticated: "Sesi berakhir. Silakan masuk kembali.",

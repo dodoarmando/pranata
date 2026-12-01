@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE village\n         SET office_latitude = $1, office_longitude = $2, area_m2 = $3,\n             elevation_m = $4, district_office_distance_m = $5,\n             border_north = $6, border_east = $7, border_south = $8,\n             border_west = $9, map_updated_at = clock_timestamp()\n         WHERE id = 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Float8",
+        "Float8",
+        "Int8",
+        "Int4",
+        "Int4",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e7900351e318c03819a9600182934a99463b01b08e8ebe1316c50e1586968dc2"
+}

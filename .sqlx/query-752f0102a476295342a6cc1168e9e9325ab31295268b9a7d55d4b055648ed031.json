@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE village SET tile_source = 'esri_world_imagery' WHERE id = 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "752f0102a476295342a6cc1168e9e9325ab31295268b9a7d55d4b055648ed031"
+}

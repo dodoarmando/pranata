@@ -24,6 +24,7 @@ import type {
   Problem,
   PublicEdition,
   PublicGovernment,
+  PublicVillageMap,
   VillageProfile
 } from '../model';
 
@@ -403,6 +404,129 @@ export function useGetPublicVillage<TData = Awaited<ReturnType<typeof getPublicV
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetPublicVillageQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetPublicVillageMapUrl = () => {
+
+
+
+
+  return `/api/public/village/map`
+}
+
+/**
+ * # Errors
+ * 404 `village_not_initialized` before `pranata village init` has run.
+ * @summary The map for the public site: office, directions link, facts, boundary, tile
+source, active Landmarks and the region summary.
+ */
+export const getPublicVillageMap = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PublicVillageMap> => {
+
+  return apiFetch<PublicVillageMap>(getGetPublicVillageMapUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicVillageMapQueryKey = () => {
+    return [
+    `/api/public/village/map`
+    ] as const;
+    }
+
+
+export const getGetPublicVillageMapQueryOptions = <TData = Awaited<ReturnType<typeof getPublicVillageMap>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicVillageMap>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicVillageMapQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicVillageMap>>> = ({ signal }) => getPublicVillageMap({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicVillageMap>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicVillageMapQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicVillageMap>>>
+export type GetPublicVillageMapQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 404 `village_not_initialized` before `pranata village init` has run.
+ * @summary The map for the public site: office, directions link, facts, boundary, tile
+source, active Landmarks and the region summary.
+ */
+export function useGetPublicVillageMap<TData = Awaited<ReturnType<typeof getPublicVillageMap>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicVillageMap>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicVillageMap>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicVillageMap>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` before `pranata village init` has run.
+ * @summary The map for the public site: office, directions link, facts, boundary, tile
+source, active Landmarks and the region summary.
+ */
+export function useGetPublicVillageMap<TData = Awaited<ReturnType<typeof getPublicVillageMap>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicVillageMap>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicVillageMap>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicVillageMap>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` before `pranata village init` has run.
+ * @summary The map for the public site: office, directions link, facts, boundary, tile
+source, active Landmarks and the region summary.
+ */
+export function useGetPublicVillageMap<TData = Awaited<ReturnType<typeof getPublicVillageMap>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicVillageMap>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` before `pranata village init` has run.
+ * @summary The map for the public site: office, directions link, facts, boundary, tile
+source, active Landmarks and the region summary.
+ */
+export function useGetPublicVillageMap<TData = Awaited<ReturnType<typeof getPublicVillageMap>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicVillageMap>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicVillageMapQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
