@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 use utoipa::ToSchema;
 
-use super::{Permission, RoleRef, can_grant, can_manage, granted};
+use super::{Permission, RoleRef, can_change_role, can_grant, granted};
 use crate::{
     ApiError, FieldError,
     audit::{self, AuditAction, NewAuditEntry},
@@ -134,7 +134,7 @@ impl Target {
         if !actor.role.is_administrator && actor.role.id == self.role.id {
             return Err(ApiError::Forbidden("own_role"));
         }
-        can_manage(actor, &self.role, &self.permissions)
+        can_change_role(actor, &self.role, &self.permissions)
     }
 
     /// D-33: the Administrator Role is built in.
@@ -271,7 +271,7 @@ struct Audited<'a> {
 /// get the new Permissions on their next request.
 ///
 /// # Errors
-/// 403 `own_role`, `administrator_only` or `permission_not_held`; 422
+/// 403 `own_role`, `administrator_only`, `stronger_role` or `permission_not_held`; 422
 /// `validation_failed` (field `name`, code `name_length`); 404
 /// `role_not_found`; 409 `role_builtin` or `role_name_taken`.
 pub async fn update(
@@ -330,7 +330,7 @@ pub async fn update(
 /// Delete a Role that no User holds.
 ///
 /// # Errors
-/// 403 `own_role`, `administrator_only` or `permission_not_held`; 404
+/// 403 `own_role`, `administrator_only` or `stronger_role`; 404
 /// `role_not_found`; 409 `role_builtin` or `role_in_use`.
 pub async fn delete(db: &PgPool, actor: &CurrentUser, id: RoleId) -> Result<(), ApiError> {
     let mut tx = db.begin().await?;

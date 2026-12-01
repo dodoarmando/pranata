@@ -232,6 +232,25 @@ pub fn can_manage(
     }
 }
 
+/// The escalation rules (D-33) for narrowing or deleting a Role, which would
+/// strip its holders of what it grants.
+///
+/// # Errors
+/// 403 `administrator_only` when the Role is the Administrator Role and the
+/// actor is not an Administrator; 403 `stronger_role` when the Role grants a
+/// Permission the actor lacks.
+pub fn can_change_role(
+    actor: &CurrentUser,
+    target_role: &RoleRef,
+    target_permissions: &[Permission],
+) -> Result<(), ApiError> {
+    match shortfall(actor, target_role.is_administrator, target_permissions) {
+        None => Ok(()),
+        Some(Shortfall::Administrator) => Err(ApiError::Forbidden("administrator_only")),
+        Some(Shortfall::Permission) => Err(ApiError::Forbidden("stronger_role")),
+    }
+}
+
 /// The escalation rules (D-33) for putting `permissions` into a Role (never
 /// the Administrator Role, which nobody edits).
 ///

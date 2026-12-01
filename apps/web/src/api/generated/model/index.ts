@@ -16,6 +16,7 @@ export * from './createUserRequest';
 export * from './currentUser';
 export * from './dimension';
 export * from './dimensionScore';
+export * from './dimensionScoreInput';
 export * from './edition';
 export * from './editionId';
 export * from './editionStatus';

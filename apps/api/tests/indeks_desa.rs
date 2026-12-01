@@ -356,6 +356,126 @@ async fn an_update_replaces_the_dimensions_and_guards_stale_writes(pool: PgPool)
     assert_eq!(missing.code(), "edition_not_found");
 }
 
+fn field_errors(reply: &Reply) -> Value {
+    reply.body["errors"].clone()
+}
+
+#[sqlx::test]
+async fn leftover_score_after_scale_swap_is_dimension_invalid(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let created = h
+        .edition(2025, 7248, json!([dimension("economy", 6100)]))
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    let uri = format!(
+        "/api/admin/indeks-desa/{}",
+        created.body["id"].as_str().unwrap()
+    );
+    // 2023 is on the IDM scale, which has no `economy`.
+    let moved = h
+        .send(
+            Method::PUT,
+            &uri,
+            Some(update_body(
+                &created.body,
+                2023,
+                7248,
+                json!([dimension("economy", 6100)]),
+            )),
+        )
+        .await;
+    assert_eq!(
+        moved.status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "{}",
+        moved.body
+    );
+    assert_eq!(
+        field_errors(&moved),
+        json!([{"field": "dimensions", "code": "dimension_invalid"}])
+    );
+    let stored = &h.editions().await[0];
+    assert_eq!(stored["year"], 2025);
+    assert_eq!(stored["dimensions"], json!([dimension("economy", 6100)]));
+}
+
+#[sqlx::test]
+async fn unknown_status_is_a_field_error(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let mut body = edition_body(2025, 7248, json!([]));
+    body["status"] = json!("legendary");
+    let create = h
+        .send(Method::POST, "/api/admin/indeks-desa", Some(body))
+        .await;
+    assert_eq!(
+        create.status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "{}",
+        create.body
+    );
+    assert_eq!(create.code(), "validation_failed");
+    assert_eq!(
+        field_errors(&create),
+        json!([{"field": "status", "code": "invalid"}])
+    );
+
+    let created = h.created(2025, 7248).await;
+    let mut body = update_body(&created, 2025, 7248, json!([]));
+    body["status"] = json!("legendary");
+    let update = h
+        .send(
+            Method::PUT,
+            &format!("/api/admin/indeks-desa/{}", created["id"].as_str().unwrap()),
+            Some(body),
+        )
+        .await;
+    assert_eq!(update.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        field_errors(&update),
+        json!([{"field": "status", "code": "invalid"}])
+    );
+    assert_eq!(h.editions().await[0]["status"], "developing");
+}
+
+#[sqlx::test]
+async fn unknown_dimension_is_dimension_invalid(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let create = h
+        .edition(2025, 7248, json!([dimension("charisma", 5000)]))
+        .await;
+    assert_eq!(
+        create.status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "{}",
+        create.body
+    );
+    assert_eq!(create.code(), "validation_failed");
+    assert_eq!(
+        field_errors(&create),
+        json!([{"field": "dimensions", "code": "dimension_invalid"}])
+    );
+
+    let created = h.created(2025, 7248).await;
+    let update = h
+        .send(
+            Method::PUT,
+            &format!("/api/admin/indeks-desa/{}", created["id"].as_str().unwrap()),
+            Some(update_body(
+                &created,
+                2025,
+                7248,
+                json!([dimension("charisma", 5000)]),
+            )),
+        )
+        .await;
+    assert_eq!(update.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        field_errors(&update),
+        json!([{"field": "dimensions", "code": "dimension_invalid"}])
+    );
+    assert_eq!(h.editions().await[0]["dimensions"], json!([]));
+}
+
 #[sqlx::test]
 async fn public_change_compares_same_scale_only(pool: PgPool) {
     let h = Harness::new(pool).await;

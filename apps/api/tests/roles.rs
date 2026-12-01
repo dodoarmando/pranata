@@ -631,7 +631,7 @@ async fn role_manager_cannot_grant_self_user_manage(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn non_admin_cannot_edit_or_delete_a_stronger_role(pool: PgPool) {
+async fn narrowing_a_stronger_role_is_403_stronger_role(pool: PgPool) {
     let h = Harness::new(pool).await;
     let managers = h.role("Pengelola", &["role.manage", "content.write"]).await;
     let manager = h.signed_in("manajer", managers).await;
@@ -644,14 +644,38 @@ async fn non_admin_cannot_edit_or_delete_a_stronger_role(pool: PgPool) {
     let narrowed = h
         .update(&manager, secretaries, "Sekretaris", &["content.write"])
         .await;
-    assert_problem(&narrowed, StatusCode::FORBIDDEN, "permission_not_held");
+    assert_problem(&narrowed, StatusCode::FORBIDDEN, "stronger_role");
+    assert_eq!(h.role_changes().await, 0);
+
+    // Handing out a Permission the manager lacks stays permission_not_held.
+    let writers = h.role("Penulis", &["content.write"]).await;
+    let widened = h
+        .update(
+            &manager,
+            writers,
+            "Penulis",
+            &["content.write", "village.manage"],
+        )
+        .await;
+    assert_problem(&widened, StatusCode::FORBIDDEN, "permission_not_held");
+
+    let narrowed = h.update(&manager, writers, "Penulis Lepas", &[]).await;
+    assert_eq!(narrowed.status, StatusCode::OK, "{}", narrowed.body);
+}
+
+#[sqlx::test]
+async fn deleting_a_stronger_role_is_403_stronger_role(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let managers = h.role("Pengelola", &["role.manage", "content.write"]).await;
+    let manager = h.signed_in("manajer", managers).await;
+    let secretaries = h
+        .role("Sekretaris", &["village.manage", "content.write"])
+        .await;
     let deleted = h.delete(&manager, secretaries).await;
-    assert_problem(&deleted, StatusCode::FORBIDDEN, "permission_not_held");
+    assert_problem(&deleted, StatusCode::FORBIDDEN, "stronger_role");
     assert_eq!(h.role_changes().await, 0);
 
     let writers = h.role("Penulis", &["content.write"]).await;
-    let narrowed = h.update(&manager, writers, "Penulis Lepas", &[]).await;
-    assert_eq!(narrowed.status, StatusCode::OK, "{}", narrowed.body);
     let deleted = h.delete(&manager, writers).await;
     assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.body);
 }
