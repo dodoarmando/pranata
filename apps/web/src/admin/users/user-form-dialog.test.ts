@@ -1,6 +1,15 @@
 import { describe, expect, it } from "@rstest/core";
-import type { CurrentUser, RoleDetail } from "@/api/generated/model";
-import { assignableRoles } from "./user-form-dialog";
+import type {
+	CurrentUser,
+	OfficialSummary,
+	RoleDetail,
+	UserSummary,
+} from "@/api/generated/model";
+import {
+	assignableRoles,
+	buildUpdateBody,
+	linkableOfficials,
+} from "./user-form-dialog";
 
 const ROLES: RoleDetail[] = [
 	{
@@ -52,5 +61,90 @@ describe("assignableRoles", () => {
 			(r) => r.name,
 		);
 		expect(names).toEqual(["Pengelola Pengguna"]);
+	});
+});
+
+const EDITED: UserSummary = {
+	id: "u1",
+	username: "neng",
+	display_name: "Neng Sari",
+	role: { id: "writer", name: "Kontributor Web", is_administrator: false },
+	is_active: true,
+	has_password: true,
+	passkey_count: 0,
+	created_at: "2026-01-01T00:00:00Z",
+	official: { id: "o1", name: "Siti Aminah", positions: ["Kasi Pemerintahan"] },
+};
+
+describe("buildUpdateBody", () => {
+	const same = {
+		displayName: " Neng Sari ",
+		roleId: "writer",
+		officialId: "o1",
+		isSelf: false,
+	};
+
+	it("omits official_id and role_id when unchanged", () => {
+		expect(buildUpdateBody(EDITED, same)).toEqual({
+			display_name: "Neng Sari",
+		});
+	});
+
+	it("sends null when the link is cleared", () => {
+		expect(buildUpdateBody(EDITED, { ...same, officialId: null })).toEqual({
+			display_name: "Neng Sari",
+			official_id: null,
+		});
+	});
+
+	it("sends the new id when another Official is chosen", () => {
+		expect(buildUpdateBody(EDITED, { ...same, officialId: "o2" })).toEqual({
+			display_name: "Neng Sari",
+			official_id: "o2",
+		});
+	});
+
+	it("omits official_id for a User with no link who still has none", () => {
+		const unlinked = { ...EDITED, official: null };
+		expect(buildUpdateBody(unlinked, { ...same, officialId: null })).toEqual({
+			display_name: "Neng Sari",
+		});
+	});
+
+	it("leaves the Role out for yourself", () => {
+		expect(
+			buildUpdateBody(EDITED, { ...same, roleId: "admin", isSelf: true }),
+		).toEqual({ display_name: "Neng Sari" });
+	});
+});
+
+describe("linkableOfficials", () => {
+	const official = (
+		id: string,
+		is_active: boolean,
+		user: OfficialSummary["user"] = null,
+	): OfficialSummary => ({
+		id,
+		name: id,
+		nipd: null,
+		photo: null,
+		is_active,
+		positions: [],
+		user,
+	});
+	const taken = { id: "u9", username: "x", display_name: "X" };
+
+	it("offers active free Officials and the one the User already is", () => {
+		const list = [
+			official("free", true),
+			official("inactive", false),
+			official("taken", true, taken),
+			official("o1", false, { ...taken, id: "u1" }),
+		];
+		expect(linkableOfficials(list, EDITED).map((o) => o.id)).toEqual([
+			"free",
+			"o1",
+		]);
+		expect(linkableOfficials(list, null).map((o) => o.id)).toEqual(["free"]);
 	});
 });

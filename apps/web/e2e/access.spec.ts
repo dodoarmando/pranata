@@ -137,7 +137,7 @@ test.describe("users and access links", () => {
 		await adminPage.getByRole("button", { name: "Tambah pengguna" }).click();
 		await adminPage.getByLabel("Nama lengkap").fill("Neng Sari");
 		await adminPage.getByLabel("Nama pengguna").fill("neng");
-		await adminPage.getByLabel("Peran").click();
+		await adminPage.getByLabel("Peran", { exact: true }).click();
 		await adminPage.getByRole("option", { name: "Kontributor Web" }).click();
 		await adminPage
 			.getByRole("button", { name: "Simpan", exact: true })
@@ -157,6 +157,38 @@ test.describe("users and access links", () => {
 		await expect(nengPage.getByText("Sistem", { exact: true })).toHaveCount(0);
 		await nengPage.goto("/admin/desa/profil");
 		await expect(nengPage.getByText(NO_ACCESS)).toBeVisible();
+	});
+
+	test("an administrator links a user to an official", async () => {
+		// The Administrator's browser session prepares an Official; no further
+		// sign-in is needed. Sudo Mode is not needed for this route.
+		const me = (await (await adminPage.request.get("/api/auth/me")).json()) as {
+			csrf_token: string;
+		};
+		const headers = { "x-csrf-token": me.csrf_token };
+		const create = async (path: string, data: unknown) => {
+			const response = await adminPage.request.post(path, { headers, data });
+			expect(response.ok(), path).toBeTruthy();
+			return (await response.json()) as { id: string };
+		};
+		// No Tenure: the village spec counts the active and ended Tenures of
+		// the shared Installation, so this one must not add any.
+		await create("/api/admin/officials", { name: "Siti Akses" });
+
+		await adminPage.goto("/admin/sistem/pengguna");
+		const row = adminPage.getByRole("row", { name: /Neng Sari/ });
+		await expect(row).toContainText("Tidak terhubung");
+		await adminPage
+			.getByRole("button", { name: "Menu untuk Neng Sari" })
+			.click();
+		await adminPage.getByRole("menuitem", { name: "Ubah" }).click();
+		await adminPage.getByLabel("Perangkat desa (opsional)").click();
+		await adminPage.getByRole("option", { name: "Siti Akses" }).click();
+		await adminPage
+			.getByRole("button", { name: "Simpan", exact: true })
+			.click();
+		await expect(row).toContainText("Siti Akses");
+		await expect(row).not.toContainText("Tidak terhubung");
 	});
 
 	test("deactivation signs the user out", async () => {
@@ -227,7 +259,7 @@ test.describe("users and access links", () => {
 		await redeemAndSignIn(page, created.access_link.url, "pengelola", PASSWORD);
 		await page.goto("/admin/sistem/pengguna");
 		await page.getByRole("button", { name: "Tambah pengguna" }).click();
-		await page.getByLabel("Peran").click();
+		await page.getByLabel("Peran", { exact: true }).click();
 		await expect(
 			page.getByRole("option", { name: "Pengelola Pengguna" }),
 		).toBeVisible();
