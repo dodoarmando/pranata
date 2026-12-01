@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO region_units (level, name, position)\n           VALUES ('hamlet', $1,\n                   (SELECT COALESCE(MAX(position), 0) + 1\n                    FROM region_units WHERE level = 'hamlet'))\n           RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "region_units",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0d586cc7f0ba8375e6c4765a3b450c757c29a82a986717dd5c724bac7de80c79"
+}

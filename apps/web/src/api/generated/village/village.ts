@@ -404,8 +404,8 @@ export const getPutVillageSettingsUrl = () => {
 
 /**
  * # Errors
- * 409 `stale_write`; 422 `validation_failed` (with field errors) or
- * `logo_not_ready`; 404 `village_not_initialized`.
+ * 409 `stale_write` or `region_levels_in_use`; 422 `validation_failed` (with
+ * field errors) or `logo_not_ready`; 404 `village_not_initialized`.
  * @summary Replace the Village settings, then purge the public cache.
  */
 export const putVillageSettings = async (villageSettingsUpdate: VillageSettingsUpdate, options?: Parameters<typeof apiFetch>[1]): Promise<VillageSettings> => {
@@ -459,8 +459,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * # Errors
- * 409 `stale_write`; 422 `validation_failed` (with field errors) or
- * `logo_not_ready`; 404 `village_not_initialized`.
+ * 409 `stale_write` or `region_levels_in_use`; 422 `validation_failed` (with
+ * field errors) or `logo_not_ready`; 404 `village_not_initialized`.
  * @summary Replace the Village settings, then purge the public cache.
  */
 export const usePutVillageSettings = <TError = ErrorType<Problem>,

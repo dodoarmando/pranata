@@ -26,3 +26,9 @@ pub struct RoleId(pub Uuid);
 #[serde(transparent)]
 #[sqlx(transparent)]
 pub struct PasskeyId(pub Uuid);
+
+/// Identifier of a Region Unit (a Hamlet, an RW or an RT).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type)]
+#[serde(transparent)]
+#[sqlx(transparent)]
+pub struct RegionUnitId(pub Uuid);

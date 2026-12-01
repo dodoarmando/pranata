@@ -4,6 +4,7 @@ export * from './media/media';
 export * from './ops/ops';
 export * from './passkeys/passkeys';
 export * from './public/public';
+export * from './region/region';
 export * from './roles/roles';
 export * from './setup/setup';
 export * from './users/users';

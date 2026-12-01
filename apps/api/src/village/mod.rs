@@ -3,6 +3,7 @@
 
 pub mod colour;
 pub mod profile;
+pub mod region;
 pub mod settings;
 pub mod setup;
 

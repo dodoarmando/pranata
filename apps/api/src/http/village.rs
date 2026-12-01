@@ -129,8 +129,8 @@ pub async fn get_village_settings(
 /// Replace the Village settings, then purge the public cache.
 ///
 /// # Errors
-/// 409 `stale_write`; 422 `validation_failed` (with field errors) or
-/// `logo_not_ready`; 404 `village_not_initialized`.
+/// 409 `stale_write` or `region_levels_in_use`; 422 `validation_failed` (with
+/// field errors) or `logo_not_ready`; 404 `village_not_initialized`.
 #[utoipa::path(
     put,
     path = "/admin/village/settings",
@@ -144,7 +144,7 @@ pub async fn get_village_settings(
         (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "The Village is not initialised yet (code village_not_initialized)", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The settings changed since they were read (code stale_write)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The settings changed since they were read (code stale_write), or the RW level changed while RWs or RTs exist (code region_levels_in_use)", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Invalid fields (code validation_failed, with field errors) or a logo that is not a ready image (code logo_not_ready)", body = Problem, content_type = "application/problem+json"),
     )
