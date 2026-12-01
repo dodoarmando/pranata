@@ -2,6 +2,7 @@ import {
 	type Browser,
 	type BrowserContext,
 	expect,
+	type Locator,
 	type Page,
 	test,
 } from "@playwright/test";
@@ -17,6 +18,7 @@ import {
 const SETTINGS = "/admin/desa/pengaturan";
 const PROFILE = "/admin/desa/profil";
 const REGION = "/admin/desa/wilayah";
+const GOVERNMENT = "/admin/desa/perangkat";
 const CONTRAST_COPY =
 	"Warna terlalu terang: teks putih di atasnya sulit dibaca. Pilih warna yang lebih gelap.";
 
@@ -29,6 +31,37 @@ async function save(page: Page) {
 	);
 	await page.getByRole("button", { name: "Simpan", exact: true }).click();
 	await saved;
+}
+
+async function choose(scope: Locator, label: string, option: string | RegExp) {
+	await scope.getByLabel(label, { exact: true }).click();
+	await scope.page().getByRole("option", { name: option }).click();
+}
+
+// Opens "Catat masa jabatan", picks a Position and either a listed Official or
+// a new one, then saves. The dialog is left open when the API refuses.
+async function recordTenure(
+	page: Page,
+	position: string | RegExp,
+	official: { newName: string } | { existing: string },
+) {
+	await page.getByRole("button", { name: "Catat masa jabatan" }).click();
+	const dialog = page.getByRole("dialog", { name: "Catat masa jabatan" });
+	await choose(dialog, "Jabatan", position);
+	if ("newName" in official) {
+		await choose(dialog, "Perangkat desa", "Tambah perangkat desa baru…");
+		const nested = page.getByRole("dialog", { name: "Tambah perangkat desa" });
+		await nested.getByLabel("Nama lengkap").fill(official.newName);
+		await nested.getByRole("button", { name: "Simpan", exact: true }).click();
+		await expect(nested).toBeHidden();
+		await expect(dialog.getByLabel("Perangkat desa")).toContainText(
+			official.newName,
+		);
+	} else {
+		await choose(dialog, "Perangkat desa", official.existing);
+	}
+	await dialog.getByRole("button", { name: "Simpan", exact: true }).click();
+	return dialog;
 }
 
 test.describe("village", () => {
@@ -205,6 +238,134 @@ test.describe("village", () => {
 		await page.getByRole("button", { name: /^Tambah (?!RW|RT)/ }).click();
 		await expect(page.getByRole("dialog")).toBeVisible();
 		// The shared button's hover colour is below AA; check the page at rest.
+		await page.mouse.move(0, 0);
+		const result = await analyzeAxe(page);
+		expect(result.violations).toEqual([]);
+	});
+	test("record and end a tenure", async () => {
+		await page.goto(GOVERNMENT);
+		await expect(
+			page.getByRole("heading", { name: "Perangkat desa", level: 2 }),
+		).toBeVisible();
+
+		const recorded = await recordTenure(page, /^Kepala Desa/, {
+			newName: "Budi Santoso",
+		});
+		await expect(recorded).toBeHidden();
+		await expect(page.getByRole("tab", { name: "Menjabat (1)" })).toBeVisible();
+		const row = page.getByRole("row", { name: /Budi Santoso/ });
+		await expect(row).toContainText("Kepala Desa");
+		await expect(row).toContainText("Tanpa NIPD");
+		await expect(row).toContainText("Definitif");
+
+		// The Position is held, so a second Official cannot take it.
+		await page.getByRole("button", { name: "Catat masa jabatan" }).click();
+		const second = page.getByRole("dialog", { name: "Catat masa jabatan" });
+		await choose(second, "Jabatan", /^Kepala Desa · dipegang Budi Santoso/);
+		await choose(second, "Perangkat desa", "Tambah perangkat desa baru…");
+		const nested = page.getByRole("dialog", { name: "Tambah perangkat desa" });
+		await nested.getByLabel("Nama lengkap").fill("Siti Aminah");
+		await nested.getByRole("button", { name: "Simpan", exact: true }).click();
+		await expect(nested).toBeHidden();
+		await second.getByRole("button", { name: "Simpan", exact: true }).click();
+		await expect(second.getByRole("alert")).toHaveText(
+			"Jabatan ini masih dipegang. Akhiri dulu masa jabatannya.",
+		);
+		await second.getByRole("button", { name: "Batal" }).click();
+		await expect(second).toBeHidden();
+
+		await page
+			.getByRole("button", { name: "Menu Budi Santoso, Kepala Desa" })
+			.click();
+		await page.getByRole("menuitem", { name: "Akhiri masa jabatan" }).click();
+		const end = page.getByRole("dialog", { name: "Akhiri masa jabatan" });
+		await end.getByRole("button", { name: "Akhiri", exact: true }).click();
+		await expect(end).toBeHidden();
+
+		await expect(page.getByRole("tab", { name: "Riwayat (1)" })).toBeVisible();
+		await page.getByRole("tab", { name: /^Riwayat/ }).click();
+		await expect(page.getByRole("row", { name: /Budi Santoso/ })).toBeVisible();
+		await page.getByRole("tab", { name: /^Menjabat/ }).click();
+		await expect(page.getByText("Budi Santoso")).toHaveCount(0);
+	});
+
+	test("hamlet head follows the region", async () => {
+		// Read the Hamlet that the region test left without a head.
+		await page.goto(REGION);
+		const card = page
+			.getByRole("region")
+			.filter({ hasText: "Perlu dilengkapi" })
+			.first();
+		await expect(card).toBeVisible();
+		const label = (await card.getAttribute("aria-label")) ?? "";
+		const [term = "", ...rest] = label.split(" ");
+		const hamlet = rest.join(" ");
+		await expect(card.getByText(`Kepala ${term} belum tercatat`)).toBeVisible();
+
+		await page.goto(GOVERNMENT);
+		await page.getByRole("button", { name: "Tambah jabatan" }).click();
+		const dialog = page.getByRole("dialog", { name: "Tambah jabatan" });
+		await choose(dialog, "Jenis jabatan", `Kepala ${term}`);
+		await choose(dialog, term, label);
+		await dialog.getByRole("button", { name: "Simpan", exact: true }).click();
+		await expect(dialog).toBeHidden();
+		await page.getByRole("tab", { name: "Jabatan" }).click();
+		const position = page
+			.getByRole("row")
+			.filter({ hasText: `Kepala ${term} ${hamlet}` });
+		await expect(position).toContainText("Belum terisi");
+		await expect(position.getByText(`Kepala ${term} ${hamlet}`)).toBeVisible();
+		await position
+			.getByRole("button", { name: `Menu Kepala ${term} ${hamlet}` })
+			.click();
+		await expect(page.getByRole("menuitem", { name: "Ubah nama" })).toHaveCount(
+			0,
+		);
+		await page.keyboard.press("Escape");
+
+		// Still no holder on the Wilayah screen until a Tenure is recorded.
+		await page.goto(REGION);
+		await expect(
+			page
+				.getByRole("region", { name: label })
+				.getByText(`Kepala ${term} belum tercatat`),
+		).toBeVisible();
+
+		await page.goto(GOVERNMENT);
+		const recorded = await recordTenure(page, `Kepala ${term} ${hamlet}`, {
+			newName: "Wayan Sudiarta",
+		});
+		await expect(recorded).toBeHidden();
+		await page.goto(REGION);
+		await expect(
+			page
+				.getByRole("region", { name: label })
+				.getByText(`Kepala ${term}: Wayan Sudiarta`),
+		).toBeVisible();
+	});
+
+	test("the government screen has no axe violations", async () => {
+		await page.goto(GOVERNMENT);
+		await expect(
+			page.getByRole("heading", { name: "Perangkat desa", level: 2 }),
+		).toBeVisible();
+		for (const tab of [
+			/^Menjabat/,
+			/^Riwayat/,
+			"Jabatan",
+			"Daftar perangkat",
+		]) {
+			await page.getByRole("tab", { name: tab }).click();
+			// The shared button's hover colour is below AA; check at rest.
+			await page.mouse.move(0, 0);
+			const result = await analyzeAxe(page);
+			expect(result.violations).toEqual([]);
+		}
+
+		await page.getByRole("button", { name: "Catat masa jabatan" }).click();
+		await expect(
+			page.getByRole("dialog", { name: "Catat masa jabatan" }),
+		).toBeVisible();
 		await page.mouse.move(0, 0);
 		const result = await analyzeAxe(page);
 		expect(result.violations).toEqual([]);
