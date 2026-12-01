@@ -275,7 +275,7 @@ pub async fn process_asset(state: &AppState, asset_id: Uuid) -> Result<()> {
             // original and ends `failed` after its attempts.
             state.storage.delete(&original_key).await?;
             sqlx::query!(
-                "UPDATE media_assets SET status = 'failed' WHERE id = $1",
+                "UPDATE media_assets SET status = 'failed' WHERE id = $1 AND status = 'pending'",
                 asset_id
             )
             .execute(&state.db)
@@ -297,7 +297,25 @@ pub async fn process_asset(state: &AppState, asset_id: Uuid) -> Result<()> {
         stored.push((i32::try_from(variant.width)?, path, size));
     }
 
+    // The status moves first, and only from `pending`: an asset that failed
+    // or changed while this ran is left alone. The files written above stay,
+    // since they are named by the content and a later run writes the same
+    // bytes again.
     let mut tx = state.db.begin().await.context("starting a transaction")?;
+    let ready = sqlx::query!(
+        "UPDATE media_assets SET status = 'ready', width = $2, height = $3
+         WHERE id = $1 AND status = 'pending'",
+        asset_id,
+        i32::try_from(processed.width)?,
+        i32::try_from(processed.height)?,
+    )
+    .execute(&mut *tx)
+    .await
+    .context("marking the asset ready")?;
+    if ready.rows_affected() == 0 {
+        tracing::warn!(%asset_id, "asset was no longer pending, keeping its status");
+        return Ok(());
+    }
     for (width, path, size) in stored {
         sqlx::query!(
             "INSERT INTO media_variants (asset_id, width, path, bytes) VALUES ($1, $2, $3, $4)
@@ -311,15 +329,6 @@ pub async fn process_asset(state: &AppState, asset_id: Uuid) -> Result<()> {
         .await
         .context("recording a variant")?;
     }
-    sqlx::query!(
-        "UPDATE media_assets SET status = 'ready', width = $2, height = $3 WHERE id = $1",
-        asset_id,
-        i32::try_from(processed.width)?,
-        i32::try_from(processed.height)?,
-    )
-    .execute(&mut *tx)
-    .await
-    .context("marking the asset ready")?;
     tx.commit()
         .await
         .context("committing the processed asset")?;

@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE media_assets SET status = 'failed'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "df2ec1939f3cf3647167ae2094bbb67ed6dab33fb88c5d1999da35a9b90de836"
+}
