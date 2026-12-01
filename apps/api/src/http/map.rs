@@ -3,11 +3,12 @@
 
 use axum::{
     Json,
-    extract::{DefaultBodyLimit, State},
+    extract::{DefaultBodyLimit, Path, State, rejection::PathRejection},
     http::StatusCode,
 };
 use serde_json::Value;
 use utoipa_axum::{router::OpenApiRouter, routes};
+use uuid::Uuid;
 
 use crate::{
     ApiError, AppState,
@@ -15,8 +16,18 @@ use crate::{
     auth::CurrentUser,
     error::Problem,
     http::{json::ApiJson, purge::purge_now},
-    village::map::{self, MapUpdate, PublicVillageMap, VillageMap},
+    ids::LandmarkId,
+    village::{
+        landmarks::{self, Landmark, LandmarkOrder, LandmarkUpdate, NewLandmark},
+        map::{self, MapUpdate, PublicVillageMap, VillageMap},
+    },
 };
+
+/// A malformed id names no Landmark.
+fn landmark_id(path: Result<Path<Uuid>, PathRejection>) -> Result<LandmarkId, ApiError> {
+    path.map(|Path(id)| LandmarkId(id))
+        .map_err(|_| ApiError::NotFound("landmark_not_found"))
+}
 
 /// The boundary upload may be this large.
 const BOUNDARY_BODY_LIMIT: usize = 5 * 1024 * 1024;
@@ -169,6 +180,177 @@ pub async fn get_public_village_map(
     map::public(&state.db).await.map(Json)
 }
 
+/// Add a Landmark after the others, then purge the public cache.
+///
+/// # Errors
+/// 403 `permission_denied`; 422 `validation_failed` (field `name`, code `name_length`) or `outside_indonesia`.
+#[utoipa::path(
+    post,
+    path = "/admin/landmarks",
+    operation_id = "createLandmark",
+    tag = "village-map",
+    params(("x-csrf-token" = String, Header, description = "The CSRF token from sign-in")),
+    security(("session" = [])),
+    request_body = NewLandmark,
+    responses(
+        (status = 201, description = "The new Landmark", body = Landmark),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid name (code validation_failed, field code name_length) or coordinates outside Indonesia (code outside_indonesia)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn create_landmark(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    body: Result<ApiJson<NewLandmark>, ApiError>,
+) -> Result<(StatusCode, Json<Landmark>), ApiError> {
+    user.require(Permission::VillageManage)?;
+    let ApiJson(input) = body?;
+    let (landmark, job) = landmarks::create(&state.db, user.id, input).await?;
+    purge_now(&state, job).await;
+    Ok((StatusCode::CREATED, Json(landmark)))
+}
+
+/// Change a Landmark's name, category or coordinates, then purge the public cache.
+///
+/// # Errors
+/// 403 `permission_denied`; 422 as for creating; 404 `landmark_not_found`.
+#[utoipa::path(
+    patch,
+    path = "/admin/landmarks/{id}",
+    operation_id = "updateLandmark",
+    tag = "village-map",
+    params(
+        ("id" = Uuid, Path, description = "Landmark id"),
+        ("x-csrf-token" = String, Header, description = "The CSRF token from sign-in"),
+    ),
+    security(("session" = [])),
+    request_body = LandmarkUpdate,
+    responses(
+        (status = 200, description = "The changed Landmark", body = Landmark),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Landmark (code landmark_not_found)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid name (code validation_failed, field code name_length) or coordinates outside Indonesia (code outside_indonesia)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn update_landmark(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    id: Result<Path<Uuid>, PathRejection>,
+    body: Result<ApiJson<LandmarkUpdate>, ApiError>,
+) -> Result<Json<Landmark>, ApiError> {
+    user.require(Permission::VillageManage)?;
+    let ApiJson(input) = body?;
+    let id = landmark_id(id)?;
+    let (landmark, job) = landmarks::update(&state.db, user.id, id, input).await?;
+    purge_now(&state, job).await;
+    Ok(Json(landmark))
+}
+
+/// Hide a Landmark from the public map, then purge the public cache. Landmarks are never deleted.
+///
+/// # Errors
+/// 403 `permission_denied`; 404 `landmark_not_found`.
+#[utoipa::path(
+    post,
+    path = "/admin/landmarks/{id}/deactivate",
+    operation_id = "deactivateLandmark",
+    tag = "village-map",
+    params(
+        ("id" = Uuid, Path, description = "Landmark id"),
+        ("x-csrf-token" = String, Header, description = "The CSRF token from sign-in"),
+    ),
+    security(("session" = [])),
+    responses(
+        (status = 200, description = "The deactivated Landmark", body = Landmark),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Landmark (code landmark_not_found)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn deactivate_landmark(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    id: Result<Path<Uuid>, PathRejection>,
+) -> Result<Json<Landmark>, ApiError> {
+    user.require(Permission::VillageManage)?;
+    let id = landmark_id(id)?;
+    let (landmark, job) = landmarks::set_active(&state.db, user.id, id, false).await?;
+    purge_now(&state, job).await;
+    Ok(Json(landmark))
+}
+
+/// Show a Landmark on the public map again, then purge the public cache.
+///
+/// # Errors
+/// 403 `permission_denied`; 404 `landmark_not_found`.
+#[utoipa::path(
+    post,
+    path = "/admin/landmarks/{id}/reactivate",
+    operation_id = "reactivateLandmark",
+    tag = "village-map",
+    params(
+        ("id" = Uuid, Path, description = "Landmark id"),
+        ("x-csrf-token" = String, Header, description = "The CSRF token from sign-in"),
+    ),
+    security(("session" = [])),
+    responses(
+        (status = 200, description = "The reactivated Landmark", body = Landmark),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Landmark (code landmark_not_found)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn reactivate_landmark(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    id: Result<Path<Uuid>, PathRejection>,
+) -> Result<Json<Landmark>, ApiError> {
+    user.require(Permission::VillageManage)?;
+    let id = landmark_id(id)?;
+    let (landmark, job) = landmarks::set_active(&state.db, user.id, id, true).await?;
+    purge_now(&state, job).await;
+    Ok(Json(landmark))
+}
+
+/// Put the Landmarks in the submitted order, then purge the public cache.
+///
+/// # Errors
+/// 403 `permission_denied`; 422 `order_mismatch` unless `ids` is exactly the current Landmarks.
+#[utoipa::path(
+    put,
+    path = "/admin/landmarks/order",
+    operation_id = "reorderLandmarks",
+    tag = "village-map",
+    params(("x-csrf-token" = String, Header, description = "The CSRF token from sign-in")),
+    security(("session" = [])),
+    request_body = LandmarkOrder,
+    responses(
+        (status = 204, description = "The new order is saved"),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The list is not exactly the current Landmarks (code order_mismatch)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn reorder_landmarks(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    body: Result<ApiJson<LandmarkOrder>, ApiError>,
+) -> Result<StatusCode, ApiError> {
+    user.require(Permission::VillageManage)?;
+    let ApiJson(input) = body?;
+    let job = landmarks::reorder(&state.db, user.id, &input.ids).await?;
+    purge_now(&state, job).await;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(get_village_map, put_village_map))
@@ -177,5 +359,10 @@ pub fn router() -> OpenApiRouter<AppState> {
                 .routes(routes!(put_village_boundary, delete_village_boundary))
                 .layer(DefaultBodyLimit::max(BOUNDARY_BODY_LIMIT)),
         )
+        .routes(routes!(create_landmark))
+        .routes(routes!(reorder_landmarks))
+        .routes(routes!(update_landmark))
+        .routes(routes!(deactivate_landmark))
+        .routes(routes!(reactivate_landmark))
         .routes(routes!(get_public_village_map))
 }

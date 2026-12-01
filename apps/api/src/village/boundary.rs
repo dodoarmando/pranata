@@ -21,7 +21,19 @@ pub const MAX_POSITIONS: usize = 50_000;
 /// to 7, longitude 94 to 142).
 #[must_use]
 pub fn inside_indonesia(latitude: f64, longitude: f64) -> bool {
-    (-12.0..=7.0).contains(&latitude) && (94.0..=142.0).contains(&longitude)
+    latitude_in_box(latitude) && longitude_in_box(longitude)
+}
+
+/// Whether a latitude lies within the box (-12 to 7).
+#[must_use]
+pub fn latitude_in_box(latitude: f64) -> bool {
+    (-12.0..=7.0).contains(&latitude)
+}
+
+/// Whether a longitude lies within the box (94 to 142).
+#[must_use]
+pub fn longitude_in_box(longitude: f64) -> bool {
+    (94.0..=142.0).contains(&longitude)
 }
 
 type Ring = Vec<[f64; 2]>;

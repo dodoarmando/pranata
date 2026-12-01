@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE landmarks\n         SET name = $2, category = $3, latitude = $4, longitude = $5, is_active = $6\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Float8",
+        "Float8",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5a5b4c844b07a23c68c6b349d81f210a358867a639b91d32735c3992e343bfcd"
+}

@@ -1011,6 +1011,459 @@
 				]
 			}
 		},
+		"/api/admin/landmarks": {
+			"post": {
+				"tags": ["village-map"],
+				"summary": "Add a Landmark after the others, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `name`, code `name_length`) or `outside_indonesia`.",
+				"operationId": "createLandmark",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/NewLandmark"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"description": "The new Landmark",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Landmark"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid name (code validation_failed, field code name_length) or coordinates outside Indonesia (code outside_indonesia)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/landmarks/order": {
+			"put": {
+				"tags": ["village-map"],
+				"summary": "Put the Landmarks in the submitted order, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `order_mismatch` unless `ids` is exactly the current Landmarks.",
+				"operationId": "reorderLandmarks",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/LandmarkOrder"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"204": {
+						"description": "The new order is saved"
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The list is not exactly the current Landmarks (code order_mismatch)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/landmarks/{id}": {
+			"patch": {
+				"tags": ["village-map"],
+				"summary": "Change a Landmark's name, category or coordinates, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 as for creating; 404 `landmark_not_found`.",
+				"operationId": "updateLandmark",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Landmark id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/LandmarkUpdate"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The changed Landmark",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Landmark"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Landmark (code landmark_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid name (code validation_failed, field code name_length) or coordinates outside Indonesia (code outside_indonesia)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/landmarks/{id}/deactivate": {
+			"post": {
+				"tags": ["village-map"],
+				"summary": "Hide a Landmark from the public map, then purge the public cache. Landmarks are never deleted.",
+				"description": "# Errors\n403 `permission_denied`; 404 `landmark_not_found`.",
+				"operationId": "deactivateLandmark",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Landmark id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The deactivated Landmark",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Landmark"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Landmark (code landmark_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/landmarks/{id}/reactivate": {
+			"post": {
+				"tags": ["village-map"],
+				"summary": "Show a Landmark on the public map again, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 404 `landmark_not_found`.",
+				"operationId": "reactivateLandmark",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Landmark id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The reactivated Landmark",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Landmark"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Landmark (code landmark_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/media": {
 			"post": {
 				"tags": ["media"],
@@ -6784,6 +7237,49 @@
 				"format": "uuid",
 				"description": "Identifier of a Landmark."
 			},
+			"LandmarkOrder": {
+				"type": "object",
+				"description": "The complete list of Landmark ids, in the new order.",
+				"required": ["ids"],
+				"properties": {
+					"ids": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				},
+				"additionalProperties": false
+			},
+			"LandmarkUpdate": {
+				"type": "object",
+				"description": "The fields of a Landmark an Administrator changes; absent ones stay.",
+				"properties": {
+					"category": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/LandmarkCategory"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"latitude": {
+						"type": ["number", "null"],
+						"format": "double"
+					},
+					"longitude": {
+						"type": ["number", "null"],
+						"format": "double"
+					},
+					"name": {
+						"type": ["string", "null"]
+					}
+				},
+				"additionalProperties": false
+			},
 			"LatLng": {
 				"type": "object",
 				"description": "A WGS 84 point in decimal degrees.",
@@ -7011,6 +7507,31 @@
 					"name": {
 						"type": "string",
 						"description": "Trimmed, 1 to 150 characters, unique ignoring case."
+					}
+				},
+				"additionalProperties": false
+			},
+			"NewLandmark": {
+				"type": "object",
+				"description": "A new Landmark, placed after the others.",
+				"required": ["name", "category", "latitude", "longitude"],
+				"properties": {
+					"category": {
+						"$ref": "#/components/schemas/LandmarkCategory"
+					},
+					"latitude": {
+						"type": "number",
+						"format": "double",
+						"description": "-12 to 7."
+					},
+					"longitude": {
+						"type": "number",
+						"format": "double",
+						"description": "94 to 142."
+					},
+					"name": {
+						"type": "string",
+						"description": "Trimmed, 1 to 100 characters."
 					}
 				},
 				"additionalProperties": false
