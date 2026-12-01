@@ -1053,3 +1053,58 @@ async fn display_p3_photo_is_converted_to_srgb(pool: PgPool) {
         "the pixels were left unconverted: {got:?} vs {unconverted:?}"
     );
 }
+
+/// Storage that marks every asset `failed` the first time an original is
+/// read, as if an admin action or a lease takeover landed while the job ran.
+struct FailsOnRead {
+    inner: LocalStorage,
+    pool: PgPool,
+}
+
+#[async_trait::async_trait]
+impl pranata::media::Storage for FailsOnRead {
+    async fn put(&self, rel: &str, bytes: bytes::Bytes) -> anyhow::Result<()> {
+        self.inner.put(rel, bytes).await
+    }
+
+    async fn get(&self, rel: &str) -> anyhow::Result<bytes::Bytes> {
+        let read = self.inner.get(rel).await;
+        sqlx::query!("UPDATE media_assets SET status = 'failed'")
+            .execute(&self.pool)
+            .await?;
+        read
+    }
+
+    async fn delete(&self, rel: &str) -> anyhow::Result<()> {
+        self.inner.delete(rel).await
+    }
+
+    async fn list(&self, prefix: &str) -> anyhow::Result<Vec<pranata::media::StoredFile>> {
+        self.inner.list(prefix).await
+    }
+}
+
+#[sqlx::test]
+async fn ready_update_needs_pending(pool: PgPool) {
+    let h = Harness::with_state(pool.clone(), |mut state| {
+        state.storage = std::sync::Arc::new(FailsOnRead {
+            inner: LocalStorage::new(state.config.media_dir.clone()),
+            pool,
+        });
+        state
+    })
+    .await;
+    let created = h.upload("race.jpg", &jpeg(300, 200), None).await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    let id: uuid::Uuid = created.body["id"].as_str().unwrap().parse().unwrap();
+
+    pranata::media::process_asset(&h.state, id).await.unwrap();
+
+    let asset = h.get(&id.to_string()).await;
+    assert_eq!(asset.body["status"], "failed");
+    assert_eq!(
+        asset.body["variants"],
+        json!([]),
+        "a failed asset has no variants"
+    );
+}
