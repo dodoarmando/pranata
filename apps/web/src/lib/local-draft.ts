@@ -107,7 +107,11 @@ export function useLocalDraft<T>(
 	useEffect(() => {
 		if (!dirty) {
 			cancel();
-			if (wasDirty.current) clearLocalDraft(key);
+			if (wasDirty.current) {
+				// Saved (or reloaded): any draft, found or kept, is out of date.
+				clearLocalDraft(key);
+				setPending(null);
+			}
 			wasDirty.current = false;
 			return;
 		}

@@ -36,15 +36,6 @@ interface Variant {
 	url: string;
 	width: number;
 }
-interface Hero {
-	id: string;
-	variants: Variant[];
-}
-interface Profile {
-	hero?: Hero | null;
-	overview?: unknown;
-	updated_at: string;
-}
 
 test.use({ viewport: { width: 390, height: 844 } });
 test.describe.configure({ mode: "serial" });
@@ -225,60 +216,78 @@ test.describe("admin profile", () => {
 		await visitor.close();
 	});
 
-	test("a stale save offers to reload", async () => {
-		await page.goto("/admin/desa/profil");
-		await overviewEditor(page);
-		await page.keyboard.type(" Tambahan lokal.");
+	test("stale profile offers keep or discard", async () => {
+		const FIRST = " Tambahan pertama.";
+		const SECOND = " Tambahan kedua.";
+		const appendOverview = async (view: Page, text: string) => {
+			await overviewEditor(view);
+			await view.keyboard.press("ControlOrMeta+End");
+			await view.keyboard.type(text);
+		};
+		const firstPage = page;
+		const secondPage = await context.newPage();
+		await firstPage.goto("/admin/desa/profil");
+		await secondPage.goto("/admin/desa/profil");
+		await overviewEditor(secondPage);
 
-		// Someone else saves in the meantime (second session over the API).
-		const { api, csrf } = await apiSession();
-		const current = (await (
-			await api.get("/api/admin/village/profile")
-		).json()) as Profile;
-		const bump = await api.put("/api/admin/village/profile", {
-			headers: { "x-csrf-token": csrf },
-			data: {
-				overview: current.overview ?? null,
-				hero_asset_id: current.hero?.id ?? null,
-				// A real change: a save that changes nothing leaves updated_at alone.
-				vision: "Visi dari sesi lain.",
-				missions: [],
-				rpjmdes: null,
-				updated_at: current.updated_at,
-			},
-		});
-		expect(bump.ok()).toBeTruthy();
-		await api.dispose();
-
-		await page.getByRole("button", { name: "Simpan", exact: true }).click();
-		const alert = page.getByRole("alert").filter({ hasText: "sudah diubah" });
-		await expect(alert).toBeVisible();
-		await expect(
-			page.getByRole("button", {
-				name: "Muat ulang data terbaru dan pertahankan perubahan saya",
-			}),
-		).toBeVisible();
-		await expect(
-			page.getByRole("button", {
-				name: "Muat ulang data terbaru dan buang perubahan saya",
-			}),
-		).toBeVisible();
-		await expect(
-			page.getByRole("button", { name: "Simpan", exact: true }),
-		).toBeDisabled();
-
-		// Keeping the edits adopts the new token, so saving works again.
-		await page
-			.getByRole("button", {
-				name: "Muat ulang data terbaru dan pertahankan perubahan saya",
-			})
-			.click();
-		await expect(alert).toHaveCount(0);
-		const saved = page.waitForResponse(
+		// Somebody saves first: a real change, so updated_at moves.
+		await appendOverview(firstPage, FIRST);
+		const firstSaved = firstPage.waitForResponse(
 			(res) => res.request().method() === "PUT" && res.status() === 200,
 		);
-		await page.getByRole("button", { name: "Simpan", exact: true }).click();
-		await saved;
+		await firstPage
+			.getByRole("button", { name: "Simpan", exact: true })
+			.click();
+		await firstSaved;
+
+		await appendOverview(secondPage, SECOND);
+		await secondPage
+			.getByRole("button", { name: "Simpan", exact: true })
+			.click();
+		const dialog = secondPage.getByRole("dialog", {
+			name: "Data sudah diubah orang lain",
+		});
+		await expect(dialog).toBeVisible();
+		await expect(
+			dialog.getByText(
+				"Sejak Anda membuka halaman ini, pengguna lain sudah menyimpan perubahan.",
+			),
+		).toBeVisible();
+		await expect(
+			dialog.getByRole("button", { name: "Muat versi terbaru" }),
+		).toBeVisible();
+
+		// Keeping my changes refetches the token and saves them.
+		const secondSaved = secondPage.waitForResponse(
+			(res) => res.request().method() === "PUT" && res.status() === 200,
+		);
+		await dialog.getByRole("button", { name: "Simpan perubahan saya" }).click();
+		await secondSaved;
+		await expect(dialog).toHaveCount(0);
+		const visitor = await context.browser()?.newContext({
+			ignoreHTTPSErrors: true,
+		});
+		if (!visitor) throw new Error("no browser");
+		await expectHomeToContain(visitor.request, SECOND.trim());
+
+		// The first page is now stale: discarding loads what is live instead.
+		await appendOverview(firstPage, " Hanya lokal.");
+		await firstPage
+			.getByRole("button", { name: "Simpan", exact: true })
+			.click();
+		const staleDialog = firstPage.getByRole("dialog", {
+			name: "Data sudah diubah orang lain",
+		});
+		await expect(staleDialog).toBeVisible();
+		await staleDialog
+			.getByRole("button", { name: "Muat versi terbaru" })
+			.click();
+		await expect(staleDialog).toHaveCount(0);
+		const editor = firstPage.getByRole("textbox", { name: "Gambaran umum" });
+		await expect(editor).toContainText(SECOND.trim());
+		await expect(editor).not.toContainText("Hanya lokal.");
+		await visitor.close();
+		await secondPage.close();
 	});
 
 	test("upload phone photo", async ({ browser }) => {
