@@ -120,6 +120,21 @@ function FieldRow({
 const text = (value: number | null | undefined, show: (n: number) => string) =>
 	value === null || value === undefined ? "" : show(value);
 
+type TokenBase = Readonly<{ updatedAt: string; fields: string }>;
+
+// The stored values a stale-write token stands for: the ones this form edits.
+const tokenBase = (map: MapData): TokenBase => ({
+	updatedAt: map.updated_at,
+	fields: JSON.stringify({ office: map.office ?? null, facts: map.facts }),
+});
+
+// After a boundary write, which bumps the token without touching the office
+// or facts, keep the old token when those changed in the meantime.
+const adoptToken = (current: TokenBase, fresh: MapData): TokenBase => {
+	const next = tokenBase(fresh);
+	return next.fields === current.fields ? next : current;
+};
+
 function MapForm({ map }: Readonly<{ map: MapData }>) {
 	const queryClient = useQueryClient();
 	const reorder = useReorderLandmarks();
@@ -146,10 +161,13 @@ function MapForm({ map }: Readonly<{ map: MapData }>) {
 	const [draft, setDraft] = useState<LandmarkDraft | null>(null);
 	const [picking, setPicking] = useState(false);
 	const [boundaryBusy, setBoundaryBusy] = useState(false);
-	// The stale-write token for the fields above: taken when they were loaded
-	// and moved on only by this form's own map and boundary writes, so a
-	// refetch never lets an old form overwrite another Administrator's change.
-	const [updatedAt, setUpdatedAt] = useState(map.updated_at);
+	// The stale-write token for the fields above, with the stored office and
+	// facts it belongs to. It moves on with this form's own map saves. A
+	// boundary write also bumps the token, so the form adopts the new one only
+	// when the stored office and facts are still the ones it loaded; otherwise
+	// another Administrator changed them, and the old token makes the next
+	// save a stale write instead of a silent overwrite.
+	const [base, setBase] = useState(() => tokenBase(map));
 
 	const refresh = () =>
 		queryClient.invalidateQueries({ queryKey: getGetVillageMapQueryKey() });
@@ -158,7 +176,7 @@ function MapForm({ map }: Readonly<{ map: MapData }>) {
 		mutation: {
 			onSuccess: (saved) => {
 				setErrors({});
-				setUpdatedAt(saved.updated_at);
+				setBase(tokenBase(saved));
 				queryClient.setQueryData(getGetVillageMapQueryKey(), saved);
 				toast.success("Peta desa disimpan.");
 			},
@@ -230,7 +248,7 @@ function MapForm({ map }: Readonly<{ map: MapData }>) {
 						west: border(borders.west),
 					},
 				},
-				updated_at: updatedAt,
+				updated_at: base.updatedAt,
 			},
 		});
 	}
@@ -411,7 +429,7 @@ function MapForm({ map }: Readonly<{ map: MapData }>) {
 				hasBoundary={map.boundary !== null && map.boundary !== undefined}
 				onBusy={setBoundaryBusy}
 				onSaved={(saved) => {
-					setUpdatedAt(saved.updated_at);
+					setBase((current) => adoptToken(current, saved));
 					queryClient.setQueryData(getGetVillageMapQueryKey(), saved);
 				}}
 				onDeleted={async () => {
@@ -421,7 +439,7 @@ function MapForm({ map }: Readonly<{ map: MapData }>) {
 						queryFn: ({ signal }) => getVillageMap({ signal }),
 						staleTime: 0,
 					});
-					setUpdatedAt(fresh.updated_at);
+					setBase((current) => adoptToken(current, fresh));
 				}}
 			/>
 
