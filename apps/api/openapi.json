@@ -1602,8 +1602,8 @@
 			},
 			"put": {
 				"tags": ["village"],
-				"summary": "Replace the overview and hero photo, then purge the public cache.",
-				"description": "# Errors\n409 `stale_write`; 422 `validation_failed` (field `overview`) or\n`hero_not_ready`; 404 `village_not_initialized`.",
+				"summary": "Replace the overview, hero photo, vision, missions and `RPJMDes` period, then\npurge the public cache.",
+				"description": "# Errors\n409 `stale_write`; 422 `validation_failed` (fields `overview`, `vision`,\n`missions`, `rpjmdes`) or\n`hero_not_ready`; 404 `village_not_initialized`.",
 				"operationId": "putVillageProfile",
 				"requestBody": {
 					"content": {
@@ -3266,7 +3266,7 @@
 			"Profile": {
 				"type": "object",
 				"description": "What an Administrator edits.",
-				"required": ["updated_at"],
+				"required": ["missions", "updated_at"],
 				"properties": {
 					"hero": {
 						"oneOf": [
@@ -3278,35 +3278,84 @@
 							}
 						]
 					},
+					"missions": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "In the order the Village lists them."
+					},
 					"overview": {
 						"type": ["object", "null"],
 						"description": "`ProseMirror` document; `null` when there is no overview."
+					},
+					"rpjmdes": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/RpjmdesPeriod"
+							},
+							{
+								"type": "null"
+							}
+						]
 					},
 					"updated_at": {
 						"type": "string",
 						"format": "date-time",
 						"description": "Opaque value; send back exactly as received."
+					},
+					"vision": {
+						"type": ["string", "null"]
 					}
 				}
 			},
 			"ProfileUpdate": {
 				"type": "object",
 				"description": "The edit an Administrator submits.",
-				"required": ["overview", "hero_asset_id", "updated_at"],
+				"required": [
+					"overview",
+					"hero_asset_id",
+					"vision",
+					"missions",
+					"rpjmdes",
+					"updated_at"
+				],
 				"properties": {
 					"hero_asset_id": {
 						"type": ["string", "null"],
 						"format": "uuid",
 						"description": "A ready image asset, or `null` for no hero photo."
 					},
+					"missions": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "At most 20 missions of 1 to 300 characters each, in display order."
+					},
 					"overview": {
 						"type": ["object", "null"],
 						"description": "New overview, or `null` to clear it."
+					},
+					"rpjmdes": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/RpjmdesPeriod",
+								"description": "The `RPJMDes` years, or `null` for none."
+							},
+							{
+								"type": "null"
+							}
+						]
 					},
 					"updated_at": {
 						"type": "string",
 						"format": "date-time",
 						"description": "Opaque value; send back exactly as received."
+					},
+					"vision": {
+						"type": ["string", "null"],
+						"description": "At most 500 characters, or `null` for none."
 					}
 				}
 			},
@@ -3461,6 +3510,23 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"RpjmdesPeriod": {
+				"type": "object",
+				"description": "The years the Village's medium-term plan (`RPJMDes`) covers.",
+				"required": ["start", "end"],
+				"properties": {
+					"end": {
+						"type": "integer",
+						"format": "int32",
+						"description": "Last year, not before `start`, at most 2100."
+					},
+					"start": {
+						"type": "integer",
+						"format": "int32",
+						"description": "First year, 2000 to 2100."
+					}
+				}
 			},
 			"SessionInfo": {
 				"type": "object",
@@ -3654,6 +3720,7 @@
 					"regency",
 					"province",
 					"time_zone",
+					"missions",
 					"settings"
 				],
 				"properties": {
@@ -3675,6 +3742,13 @@
 							}
 						]
 					},
+					"missions": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "In the order the Village lists them."
+					},
 					"name": {
 						"type": "string"
 					},
@@ -3688,6 +3762,17 @@
 					"regency": {
 						"type": "string"
 					},
+					"rpjmdes": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/RpjmdesPeriod",
+								"description": "The medium-term plan (`RPJMDes`) years; `null` until set."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
 					"settings": {
 						"$ref": "#/components/schemas/PublicVillageSettings",
 						"description": "The Village's own choices: logo, colour, contacts and the rest."
@@ -3695,6 +3780,10 @@
 					"time_zone": {
 						"type": "string",
 						"description": "IANA time zone name."
+					},
+					"vision": {
+						"type": ["string", "null"],
+						"description": "`null` until an Administrator writes one."
 					}
 				}
 			},

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT code, name, district, regency, province, time_zone, overview, hero_asset_id\n         FROM village WHERE id = 1",
+  "query": "SELECT code, name, district, regency, province, time_zone, overview, hero_asset_id,\n                vision, missions, rpjmdes_start, rpjmdes_end\n         FROM village WHERE id = 1",
   "describe": {
     "columns": [
       {
@@ -90,6 +90,50 @@
             "name": "hero_asset_id"
           }
         }
+      },
+      {
+        "ordinal": 8,
+        "name": "vision",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "vision"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "missions",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "missions"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "rpjmdes_start",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "rpjmdes_start"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "rpjmdes_end",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "rpjmdes_end"
+          }
+        }
       }
     ],
     "parameters": {
@@ -103,8 +147,12 @@
       false,
       false,
       true,
+      true,
+      true,
+      false,
+      true,
       true
     ]
   },
-  "hash": "84df0fde2f1f5b8fe6c84896d293dbe3ddb4d34645e935d2baac791acda9defa"
+  "hash": "cafbc6078ef8158d9b680fe44f5c9f6ea20ee9ecaf192a70a796075e43c0da3b"
 }

@@ -62,10 +62,12 @@ pub async fn get_village_profile(
     profile::get(&state.db).await.map(Json)
 }
 
-/// Replace the overview and hero photo, then purge the public cache.
+/// Replace the overview, hero photo, vision, missions and `RPJMDes` period, then
+/// purge the public cache.
 ///
 /// # Errors
-/// 409 `stale_write`; 422 `validation_failed` (field `overview`) or
+/// 409 `stale_write`; 422 `validation_failed` (fields `overview`, `vision`,
+/// `missions`, `rpjmdes`) or
 /// `hero_not_ready`; 404 `village_not_initialized`.
 #[utoipa::path(
     put,

@@ -203,9 +203,11 @@ export const getPutVillageProfileUrl = () => {
 
 /**
  * # Errors
- * 409 `stale_write`; 422 `validation_failed` (field `overview`) or
+ * 409 `stale_write`; 422 `validation_failed` (fields `overview`, `vision`,
+ * `missions`, `rpjmdes`) or
  * `hero_not_ready`; 404 `village_not_initialized`.
- * @summary Replace the overview and hero photo, then purge the public cache.
+ * @summary Replace the overview, hero photo, vision, missions and `RPJMDes` period, then
+purge the public cache.
  */
 export const putVillageProfile = async (profileUpdate: ProfileUpdate, options?: Parameters<typeof apiFetch>[1]): Promise<Profile> => {
 
@@ -258,9 +260,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * # Errors
- * 409 `stale_write`; 422 `validation_failed` (field `overview`) or
+ * 409 `stale_write`; 422 `validation_failed` (fields `overview`, `vision`,
+ * `missions`, `rpjmdes`) or
  * `hero_not_ready`; 404 `village_not_initialized`.
- * @summary Replace the overview and hero photo, then purge the public cache.
+ * @summary Replace the overview, hero photo, vision, missions and `RPJMDes` period, then
+purge the public cache.
  */
 export const usePutVillageProfile = <TError = ErrorType<Problem>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putVillageProfile>>, TError,PutVillageProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}

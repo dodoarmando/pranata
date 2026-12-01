@@ -7,6 +7,7 @@
  */
 import type { MediaRef } from './mediaRef';
 import type { PublicVillageSettings } from './publicVillageSettings';
+import type { RpjmdesPeriod } from './rpjmdesPeriod';
 
 /**
  * What the public site shows about the Village.
@@ -16,6 +17,8 @@ export interface VillageProfile {
   code: string;
   district: string;
   hero?: MediaRef | null;
+  /** In the order the Village lists them. */
+  missions: string[];
   name: string;
   /**
      * The overview as sanitized HTML; `null` until an Administrator writes
@@ -25,8 +28,14 @@ export interface VillageProfile {
   overview_html?: string | null;
   province: string;
   regency: string;
+  rpjmdes?: RpjmdesPeriod | null;
   /** The Village's own choices: logo, colour, contacts and the rest. */
   settings: PublicVillageSettings;
   /** IANA time zone name. */
   time_zone: string;
+  /**
+     * `null` until an Administrator writes one.
+     * @nullable
+     */
+  vision?: string | null;
 }

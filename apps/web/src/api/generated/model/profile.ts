@@ -7,17 +7,23 @@
  */
 import type { MediaRef } from './mediaRef';
 import type { ProfileOverview } from './profileOverview';
+import type { RpjmdesPeriod } from './rpjmdesPeriod';
 
 /**
  * What an Administrator edits.
  */
 export interface Profile {
   hero?: MediaRef | null;
+  /** In the order the Village lists them. */
+  missions: string[];
   /**
      * `ProseMirror` document; `null` when there is no overview.
      * @nullable
      */
   overview?: ProfileOverview;
+  rpjmdes?: RpjmdesPeriod | null;
   /** Opaque value; send back exactly as received. */
   updated_at: string;
+  /** @nullable */
+  vision?: string | null;
 }

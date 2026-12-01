@@ -138,6 +138,9 @@ mod api {
                 "province": "Riau",
                 "time_zone": "Asia/Jakarta",
                 "overview_html": null,
+                "vision": null,
+                "missions": [],
+                "rpjmdes": null,
                 "hero": null,
                 "settings": {
                     "hamlet_term": "Dusun",
