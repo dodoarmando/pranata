@@ -77,21 +77,24 @@ export function PositionTable({
 										Ubah nama
 									</DropdownMenuItem>
 								)}
-								<ActiveToggleItem
-									isActive={row.is_active}
-									onDeactivate={() =>
-										void run(
-											() => deactivate.mutateAsync({ id: row.id }),
-											`${row.title} dinonaktifkan.`,
-										)
-									}
-									onReactivate={() =>
-										void run(
-											() => reactivate.mutateAsync({ id: row.id }),
-											`${row.title} diaktifkan kembali.`,
-										)
-									}
-								/>
+								{/* The village head is built in and always active. */}
+								{row.kind === "village_head" ? null : (
+									<ActiveToggleItem
+										isActive={row.is_active}
+										onDeactivate={() =>
+											void run(
+												() => deactivate.mutateAsync({ id: row.id }),
+												`${row.title} dinonaktifkan.`,
+											)
+										}
+										onReactivate={() =>
+											void run(
+												() => reactivate.mutateAsync({ id: row.id }),
+												`${row.title} diaktifkan kembali.`,
+											)
+										}
+									/>
+								)}
 							</RowMenu>
 						</TableCell>
 					</TableRow>

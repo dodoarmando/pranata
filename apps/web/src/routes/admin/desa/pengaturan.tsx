@@ -21,7 +21,6 @@ import {
 	usePutVillageSettings,
 } from "@/api/generated/village/village";
 import { ImageUpload } from "@/components/image-upload";
-import { pickVariant } from "@/components/rich-text-editor";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -43,6 +42,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { contrastWithWhite, isHexColour, MIN_CONTRAST } from "@/lib/colour";
 import { messageFor } from "@/lib/errors";
+import { pickVariant } from "@/lib/media";
 import { DAY_LABELS, groupOfficeHours } from "@/lib/office-hours";
 
 export const Route = createFileRoute("/admin/desa/pengaturan")({

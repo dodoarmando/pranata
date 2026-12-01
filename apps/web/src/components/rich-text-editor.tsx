@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useGetMedia } from "@/api/generated/media/media";
-import type { MediaAsset, MediaVariant } from "@/api/generated/model";
+import type { MediaAsset } from "@/api/generated/model";
 import { ImageUpload } from "@/components/image-upload";
 import { Button } from "@/components/ui/button";
 import {
@@ -44,18 +44,10 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { pickVariant } from "@/lib/media";
 import { type RichTextDoc, sanitizeDoc } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
 import { parseYoutubeId } from "@/lib/youtube-id";
-
-// Picks the variant closest to what the editor column shows.
-export function pickVariant(
-	variants: MediaVariant[],
-): MediaVariant | undefined {
-	return [...variants].sort(
-		(a, b) => Math.abs(a.width - 720) - Math.abs(b.width - 720),
-	)[0];
-}
 
 function AssetImageView({
 	node,

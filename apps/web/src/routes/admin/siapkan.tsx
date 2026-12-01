@@ -96,7 +96,12 @@ function Wizard() {
 						setCode(value);
 						setChecked(null);
 					}}
-					onCheck={() => setChecked(code.trim())}
+					onCheck={() => {
+						const next = code.trim();
+						// The same code again: the query key does not change, so ask anew.
+						if (checked === next) void lookup.refetch();
+						else setChecked(next);
+					}}
 					pending={checked !== null && lookup.isFetching}
 					error={
 						checked !== null && lookup.isError

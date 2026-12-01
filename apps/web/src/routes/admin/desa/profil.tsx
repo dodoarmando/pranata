@@ -14,7 +14,7 @@ import {
 	usePutVillageProfile,
 } from "@/api/generated/village/village";
 import { ImageUpload } from "@/components/image-upload";
-import { pickVariant, RichTextEditor } from "@/components/rich-text-editor";
+import { RichTextEditor } from "@/components/rich-text-editor";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -28,6 +28,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { messageFor } from "@/lib/errors";
+import { pickVariant } from "@/lib/media";
 import { move } from "@/lib/reorder";
 import { asDoc, isEmptyDoc, type RichTextDoc } from "@/lib/rich-text";
 
@@ -141,7 +142,10 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 				overview: overview && !isEmptyDoc(overview) ? { ...overview } : null,
 				hero_asset_id: hero?.id ?? null,
 				vision: vision.trim() === "" ? null : vision,
-				missions: missions.map((mission) => mission.text),
+				// A row added but left blank is dropped rather than refused.
+				missions: missions
+					.map((mission) => mission.text)
+					.filter((text) => text.trim() !== ""),
 				rpjmdes: period,
 				updated_at: updatedAt,
 			},
