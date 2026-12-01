@@ -803,6 +803,39 @@ async fn reorder_needs_the_full_list(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn unchanged_position_and_official_updates_are_quiet(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let post = h.other_position("Bendahara").await;
+    let official = h.official("Siti").await;
+    let (position_audits, official_audits, jobs) = (
+        h.audit_count("position", "update").await,
+        h.audit_count("official", "update").await,
+        h.purge_jobs().await,
+    );
+    let renamed = h
+        .send(
+            Method::PATCH,
+            &format!("/api/admin/positions/{post}"),
+            Some(json!({"name": " Bendahara "})),
+        )
+        .await;
+    assert_eq!(renamed.status, StatusCode::OK, "{}", renamed.body);
+    assert_eq!(renamed.body["title"], "Bendahara");
+    let same = h
+        .send(
+            Method::PATCH,
+            &format!("/api/admin/officials/{official}"),
+            Some(json!({"name": "Siti", "nipd": null, "photo_asset_id": null})),
+        )
+        .await;
+    assert_eq!(same.status, StatusCode::OK, "{}", same.body);
+    assert_eq!(same.body["name"], "Siti");
+    assert_eq!(h.audit_count("position", "update").await, position_audits);
+    assert_eq!(h.audit_count("official", "update").await, official_audits);
+    assert_eq!(h.purge_jobs().await, jobs);
+}
+
+#[sqlx::test]
 async fn reorder_is_audited_on_the_list(pool: PgPool) {
     let h = Harness::new(pool).await;
     let head = h.positions().await[0]["id"].as_str().unwrap().to_owned();

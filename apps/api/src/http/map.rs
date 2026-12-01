@@ -91,9 +91,8 @@ pub async fn put_village_map(
 ) -> Result<Json<VillageMap>, ApiError> {
     user.require(Permission::VillageManage)?;
     let ApiJson(input) = body?;
-    let (saved, job) = map::update(&state.db, user.id, input).await?;
-    purge_now(&state, job).await;
-    Ok(Json(saved))
+    let outcome = map::update(&state.db, user.id, input).await?;
+    Ok(Json(settle(&state, outcome).await))
 }
 
 /// Replace the village boundary with the uploaded `GeoJSON` (a Polygon or

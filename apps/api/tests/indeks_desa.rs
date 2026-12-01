@@ -477,6 +477,35 @@ async fn unknown_dimension_is_dimension_invalid(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn unchanged_edition_update_is_quiet(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let created = h
+        .edition(2025, 7248, json!([dimension("economy", 6100)]))
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    let (audits, jobs) = (h.audit_count("update").await, h.purge_jobs().await);
+    let same = h
+        .send(
+            Method::PUT,
+            &format!(
+                "/api/admin/indeks-desa/{}",
+                created.body["id"].as_str().unwrap()
+            ),
+            Some(update_body(
+                &created.body,
+                2025,
+                7248,
+                json!([dimension("economy", 6100)]),
+            )),
+        )
+        .await;
+    assert_eq!(same.status, StatusCode::OK, "{}", same.body);
+    assert_eq!(same.body, created.body);
+    assert_eq!(h.audit_count("update").await, audits);
+    assert_eq!(h.purge_jobs().await, jobs);
+}
+
+#[sqlx::test]
 async fn public_change_compares_same_scale_only(pool: PgPool) {
     let h = Harness::new(pool).await;
     h.created(2023, 7142).await;
