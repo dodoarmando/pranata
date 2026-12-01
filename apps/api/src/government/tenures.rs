@@ -24,7 +24,7 @@ use crate::{
     ApiError,
     audit::{self, AuditAction, NewAuditEntry},
     ids::{OfficialId, PositionId, TenureId, UserId},
-    media,
+    media::{self, MediaRef},
 };
 
 const OBJECT_TYPE: &str = "tenure";
@@ -697,4 +697,162 @@ async fn holder(conn: &mut PgConnection, tenure: Uuid) -> Result<String, ApiErro
     .fetch_one(conn)
     .await
     .context("reading the Official")?)
+}
+
+/// The village head Position's active Tenure and, without one, its latest.
+#[derive(Debug, Clone, Serialize)]
+pub struct VillageHead {
+    pub current: Option<TenureDetail>,
+    pub last: Option<TenureDetail>,
+}
+
+/// The village head now, or else the most recent one (D-24: the Head's
+/// Welcome is signed by them).
+///
+/// # Errors
+/// Fails when a query fails.
+pub async fn village_head(db: &PgPool) -> anyhow::Result<VillageHead> {
+    let mut conn = db.acquire().await.context("acquiring a connection")?;
+    let found = rows(&mut conn, None, None, Some("village_head")).await?;
+    drop(conn);
+    // Active first, then the latest ended one.
+    let first = details(db, found).await?.into_iter().next();
+    Ok(match first {
+        Some(tenure) if tenure.ends_on.is_none() => VillageHead {
+            current: Some(tenure),
+            last: None,
+        },
+        last => VillageHead {
+            current: None,
+            last,
+        },
+    })
+}
+
+/// Who holds a Position, as the public site shows them.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct PublicOfficial {
+    pub name: String,
+    pub photo: Option<MediaRef>,
+}
+
+/// A Position and its holder; a vacant Position has no `official`.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct PublicHolder {
+    pub title: String,
+    pub kind: Option<TenureKind>,
+    pub official: Option<PublicOfficial>,
+    #[serde(serialize_with = "iso_date_opt")]
+    #[schema(value_type = Option<String>, format = Date)]
+    pub since: Option<Date>,
+}
+
+/// A former village head.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct PastHead {
+    pub name: String,
+    pub kind: TenureKind,
+    #[serde(serialize_with = "iso_date")]
+    #[schema(value_type = String, format = Date)]
+    pub starts_on: Date,
+    #[serde(serialize_with = "iso_date")]
+    #[schema(value_type = String, format = Date)]
+    pub ends_on: Date,
+}
+
+/// The government page of the public site.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct PublicGovernment {
+    /// The village head Position.
+    pub head: Option<PublicHolder>,
+    /// Every other active Position, in Position order.
+    pub officials: Vec<PublicHolder>,
+    /// Ended Tenures of the village head Position, newest first.
+    pub past_village_heads: Vec<PastHead>,
+}
+
+/// The public government: holders and vacancies, and the past village heads.
+///
+/// # Errors
+/// 404 `village_not_initialized` before the Village exists.
+pub async fn public(db: &PgPool) -> Result<PublicGovernment, ApiError> {
+    let term = sqlx::query_scalar!("SELECT hamlet_term FROM village WHERE id = 1")
+        .fetch_optional(db)
+        .await
+        .context("reading the Hamlet term")?
+        .ok_or(ApiError::NotFound("village_not_initialized"))?;
+    let holders = sqlx::query!(
+        r#"SELECT p.kind AS position_kind, p.name AS position_name, h.name AS "hamlet_name?",
+                  t.kind AS "tenure_kind?", t.starts_on AS "since?",
+                  o.name AS "official_name?", o.photo_asset_id
+           FROM positions p
+           LEFT JOIN region_units h ON h.id = p.hamlet_id
+           LEFT JOIN tenures t ON t.position_id = p.id AND t.ends_on IS NULL
+           LEFT JOIN officials o ON o.id = t.official_id
+           WHERE p.is_active
+           ORDER BY p.position, p.id"#
+    )
+    .fetch_all(db)
+    .await
+    .context("reading the Positions")?;
+    let past = sqlx::query!(
+        r#"SELECT o.name, t.kind, t.starts_on, t.ends_on AS "ends_on!"
+           FROM tenures t
+           JOIN positions p ON p.id = t.position_id AND p.kind = 'village_head'
+           JOIN officials o ON o.id = t.official_id
+           WHERE t.ends_on IS NOT NULL
+           ORDER BY t.ends_on DESC, t.starts_on DESC, t.id"#
+    )
+    .fetch_all(db)
+    .await
+    .context("reading the past village heads")?;
+    let photos: Vec<Uuid> = holders
+        .iter()
+        .filter_map(|row| row.photo_asset_id)
+        .collect();
+    let refs = media::refs(db, &photos).await?;
+
+    let mut head = None;
+    let mut officials = Vec::new();
+    for row in holders {
+        let kind = PositionKind::from_db(&row.position_kind)?;
+        let holder = PublicHolder {
+            title: position_title(
+                kind,
+                row.position_name.as_deref(),
+                row.hamlet_name.as_deref(),
+                &term,
+            ),
+            kind: row
+                .tenure_kind
+                .as_deref()
+                .map(TenureKind::from_db)
+                .transpose()?,
+            official: row.official_name.map(|name| PublicOfficial {
+                name,
+                photo: row.photo_asset_id.and_then(|id| refs.get(&id).cloned()),
+            }),
+            since: row.since,
+        };
+        if kind == PositionKind::VillageHead {
+            head = Some(holder);
+        } else {
+            officials.push(holder);
+        }
+    }
+    Ok(PublicGovernment {
+        head,
+        officials,
+        past_village_heads: past
+            .into_iter()
+            .map(|row| {
+                Ok(PastHead {
+                    name: row.name,
+                    kind: TenureKind::from_db(&row.kind)?,
+                    starts_on: row.starts_on,
+                    ends_on: row.ends_on,
+                })
+            })
+            .collect::<anyhow::Result<_>>()?,
+    })
 }

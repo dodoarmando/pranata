@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT o.name, t.kind, t.starts_on, t.ends_on AS \"ends_on!\"\n           FROM tenures t\n           JOIN positions p ON p.id = t.position_id AND p.kind = 'village_head'\n           JOIN officials o ON o.id = t.official_id\n           WHERE t.ends_on IS NOT NULL\n           ORDER BY t.ends_on DESC, t.starts_on DESC, t.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "officials",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tenures",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "starts_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "tenures",
+            "name": "starts_on"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "ends_on!",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "tenures",
+            "name": "ends_on"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "48d0b18d56d681fb3e92b97a34d5a00adcb55bc19a13df8bfbb541efb5c6223d"
+}

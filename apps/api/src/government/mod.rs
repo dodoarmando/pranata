@@ -4,6 +4,8 @@ pub mod officials;
 pub mod positions;
 pub mod tenures;
 
+pub use tenures::{VillageHead, village_head};
+
 use serde::{Deserialize, Serialize, Serializer};
 use time::{Date, format_description::well_known::Iso8601};
 use utoipa::ToSchema;

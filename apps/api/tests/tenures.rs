@@ -139,6 +139,17 @@ impl Harness {
         }
     }
 
+    async fn public(&self, uri: &str) -> Reply {
+        let request = Request::builder().uri(uri).body(Body::empty()).unwrap();
+        let response = self.app.clone().oneshot(request).await.unwrap();
+        let (parts, body) = response.into_parts();
+        let bytes = body.collect().await.unwrap().to_bytes();
+        Reply {
+            status: parts.status,
+            body: serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+        }
+    }
+
     async fn village_head(&self) -> String {
         sqlx::query_scalar!("SELECT id FROM positions WHERE kind = 'village_head'")
             .fetch_one(&self.pool)
@@ -453,6 +464,30 @@ async fn tenures_are_never_deleted(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn village_head_reports_current_then_last(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let head = h.village_head().await;
+    let budi = h.official("Budi").await;
+    let empty = pranata::government::village_head(&h.pool).await.unwrap();
+    assert!(empty.current.is_none() && empty.last.is_none());
+
+    let id = h
+        .created(&head, &budi, "definitive", "2021-06-01", None)
+        .await;
+    let held = pranata::government::village_head(&h.pool).await.unwrap();
+    assert_eq!(held.current.unwrap().official.name, "Budi");
+    assert!(held.last.is_none());
+
+    assert_eq!(h.end(&id, "2026-06-30").await.status, StatusCode::OK);
+    let after = pranata::government::village_head(&h.pool).await.unwrap();
+    assert!(after.current.is_none());
+    let last = serde_json::to_value(after.last.unwrap()).unwrap();
+    assert_eq!(last["official"]["name"], "Budi");
+    assert_eq!(last["starts_on"], "2021-06-01");
+    assert_eq!(last["ends_on"], "2026-06-30");
+}
+
+#[sqlx::test]
 async fn tenure_writes_are_audited_and_purge_the_cache(pool: PgPool) {
     let h = Harness::new(pool).await;
     let head = h.village_head().await;
@@ -579,6 +614,56 @@ async fn listing_orders_active_by_position_and_ended_by_end_date(pool: PgPool) {
         .send(Method::GET, "/api/admin/tenures?status=old", None)
         .await;
     assert_eq!(bad.status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[sqlx::test]
+async fn public_government_lists_holders_vacancies_and_past_heads(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let head = h.village_head().await;
+    let held = h.other_position("Sekretaris Desa").await;
+    let _vacant = h.other_position("Bendahara").await;
+    let budi = h.official("Budi").await;
+    let sari = h.official("Sari").await;
+    let tono = h.official("Tono").await;
+    h.created(&head, &budi, "definitive", "2010-01-01", Some("2015-12-31"))
+        .await;
+    h.created(&head, &sari, "appointee", "2016-01-01", Some("2021-05-31"))
+        .await;
+    h.created(&head, &tono, "definitive", "2021-06-01", None)
+        .await;
+    h.created(&held, &budi, "acting", "2024-03-01", None).await;
+
+    let reply = h.public("/api/public/government").await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.body["head"]["title"], "Kepala Desa");
+    assert_eq!(reply.body["head"]["official"]["name"], "Tono");
+    assert_eq!(reply.body["head"]["since"], "2021-06-01");
+    let officials = reply.body["officials"].as_array().unwrap();
+    assert_eq!(officials.len(), 2);
+    assert_eq!(officials[0]["title"], "Sekretaris Desa");
+    assert_eq!(officials[0]["kind"], "acting");
+    assert_eq!(officials[0]["official"]["name"], "Budi");
+    assert_eq!(officials[1]["title"], "Bendahara");
+    assert!(officials[1]["official"].is_null());
+    assert!(officials[1]["kind"].is_null());
+    assert!(officials[1]["since"].is_null());
+    let past = reply.body["past_village_heads"].as_array().unwrap();
+    assert_eq!(past.len(), 2);
+    assert_eq!(past[0]["name"], "Sari");
+    assert_eq!(past[0]["kind"], "appointee");
+    assert_eq!(past[0]["ends_on"], "2021-05-31");
+    assert_eq!(past[1]["name"], "Budi");
+}
+
+#[sqlx::test]
+async fn public_government_needs_an_initialised_village(pool: PgPool) {
+    let app = pranata::app(test_state_with_clock(pool, FixedClock::new()));
+    let request = Request::builder()
+        .uri("/api/public/government")
+        .body(Body::empty())
+        .unwrap();
+    let response = app.oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
 }
 
 #[sqlx::test]

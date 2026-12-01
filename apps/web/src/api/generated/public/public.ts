@@ -22,6 +22,7 @@ import type {
 
 import type {
   Problem,
+  PublicGovernment,
   VillageProfile
 } from '../model';
 
@@ -47,6 +48,129 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetPublicGovernmentUrl = () => {
+
+
+
+
+  return `/api/public/government`
+}
+
+/**
+ * # Errors
+ * 404 `village_not_initialized` before the Village exists.
+ * @summary The village government: the head, every other active Position with its
+holder or a vacancy, and the past village heads.
+ */
+export const getPublicGovernment = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PublicGovernment> => {
+
+  return apiFetch<PublicGovernment>(getGetPublicGovernmentUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicGovernmentQueryKey = () => {
+    return [
+    `/api/public/government`
+    ] as const;
+    }
+
+
+export const getGetPublicGovernmentQueryOptions = <TData = Awaited<ReturnType<typeof getPublicGovernment>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicGovernment>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicGovernmentQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicGovernment>>> = ({ signal }) => getPublicGovernment({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicGovernment>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicGovernmentQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicGovernment>>>
+export type GetPublicGovernmentQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 404 `village_not_initialized` before the Village exists.
+ * @summary The village government: the head, every other active Position with its
+holder or a vacancy, and the past village heads.
+ */
+export function useGetPublicGovernment<TData = Awaited<ReturnType<typeof getPublicGovernment>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicGovernment>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicGovernment>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicGovernment>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` before the Village exists.
+ * @summary The village government: the head, every other active Position with its
+holder or a vacancy, and the past village heads.
+ */
+export function useGetPublicGovernment<TData = Awaited<ReturnType<typeof getPublicGovernment>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicGovernment>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicGovernment>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicGovernment>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` before the Village exists.
+ * @summary The village government: the head, every other active Position with its
+holder or a vacancy, and the past village heads.
+ */
+export function useGetPublicGovernment<TData = Awaited<ReturnType<typeof getPublicGovernment>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicGovernment>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` before the Village exists.
+ * @summary The village government: the head, every other active Position with its
+holder or a vacancy, and the past village heads.
+ */
+export function useGetPublicGovernment<TData = Awaited<ReturnType<typeof getPublicGovernment>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicGovernment>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicGovernmentQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export const getGetPublicVillageUrl = () => {
 
