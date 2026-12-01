@@ -24,7 +24,9 @@ use crate::{
     government::{
         officials::{self, OfficialInput, OfficialSummary},
         positions::{self, NewPosition, PositionDetail, PositionOrder, PositionUpdate},
-        tenures::{self, NewTenure, TenureDetail, TenureEnd, TenureStatus, TenureUpdate},
+        tenures::{
+            self, NewTenure, PublicGovernment, TenureDetail, TenureEnd, TenureStatus, TenureUpdate,
+        },
     },
     http::{json::ApiJson, purge::purge_now},
     ids::{OfficialId, PositionId, TenureId},
@@ -583,6 +585,27 @@ pub async fn end_tenure(
     Ok(Json(tenure))
 }
 
+/// The village government: the head, every other active Position with its
+/// holder or a vacancy, and the past village heads.
+///
+/// # Errors
+/// 404 `village_not_initialized` before the Village exists.
+#[utoipa::path(
+    get,
+    path = "/public/government",
+    operation_id = "getPublicGovernment",
+    tag = "public",
+    responses(
+        (status = 200, description = "The village government", body = PublicGovernment),
+        (status = 404, description = "The Village is not initialised yet (code village_not_initialized)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn get_public_government(
+    State(state): State<AppState>,
+) -> Result<Json<PublicGovernment>, ApiError> {
+    tenures::public(&state.db).await.map(Json)
+}
+
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(list_positions, create_position))
@@ -597,4 +620,5 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(list_tenures, create_tenure))
         .routes(routes!(update_tenure))
         .routes(routes!(end_tenure))
+        .routes(routes!(get_public_government))
 }

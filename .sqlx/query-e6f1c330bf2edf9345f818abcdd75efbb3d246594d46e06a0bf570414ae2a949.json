@@ -1,0 +1,98 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.kind AS position_kind, p.name AS position_name, h.name AS \"hamlet_name?\",\n                  t.kind AS \"tenure_kind?\", t.starts_on AS \"since?\",\n                  o.name AS \"official_name?\", o.photo_asset_id\n           FROM positions p\n           LEFT JOIN region_units h ON h.id = p.hamlet_id\n           LEFT JOIN tenures t ON t.position_id = p.id AND t.ends_on IS NULL\n           LEFT JOIN officials o ON o.id = t.official_id\n           WHERE p.is_active\n           ORDER BY p.position, p.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "position_kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "positions",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "position_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "positions",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "hamlet_name?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "region_units",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "tenure_kind?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tenures",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "since?",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "tenures",
+            "name": "starts_on"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "official_name?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "officials",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "photo_asset_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "officials",
+            "name": "photo_asset_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "e6f1c330bf2edf9345f818abcdd75efbb3d246594d46e06a0bf570414ae2a949"
+}

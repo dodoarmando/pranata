@@ -4898,6 +4898,36 @@
 				}
 			}
 		},
+		"/api/public/government": {
+			"get": {
+				"tags": ["public"],
+				"summary": "The village government: the head, every other active Position with its\nholder or a vacancy, and the past village heads.",
+				"description": "# Errors\n404 `village_not_initialized` before the Village exists.",
+				"operationId": "getPublicGovernment",
+				"responses": {
+					"200": {
+						"description": "The village government",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PublicGovernment"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
 		"/api/public/village": {
 			"get": {
 				"tags": ["public"],
@@ -5622,6 +5652,27 @@
 					}
 				}
 			},
+			"PastHead": {
+				"type": "object",
+				"description": "A former village head.",
+				"required": ["name", "kind", "starts_on", "ends_on"],
+				"properties": {
+					"ends_on": {
+						"type": "string",
+						"format": "date"
+					},
+					"kind": {
+						"$ref": "#/components/schemas/TenureKind"
+					},
+					"name": {
+						"type": "string"
+					},
+					"starts_on": {
+						"type": "string",
+						"format": "date"
+					}
+				}
+			},
 			"Permission": {
 				"type": "string",
 				"description": "One thing a User may be allowed to do.",
@@ -5854,6 +5905,92 @@
 					"vision": {
 						"type": ["string", "null"],
 						"description": "At most 500 characters, or `null` for none."
+					}
+				}
+			},
+			"PublicGovernment": {
+				"type": "object",
+				"description": "The government page of the public site.",
+				"required": ["officials", "past_village_heads"],
+				"properties": {
+					"head": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/PublicHolder",
+								"description": "The village head Position."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"officials": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/PublicHolder"
+						},
+						"description": "Every other active Position, in Position order."
+					},
+					"past_village_heads": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/PastHead"
+						},
+						"description": "Ended Tenures of the village head Position, newest first."
+					}
+				}
+			},
+			"PublicHolder": {
+				"type": "object",
+				"description": "A Position and its holder; a vacant Position has no `official`.",
+				"required": ["title"],
+				"properties": {
+					"kind": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/TenureKind"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"official": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/PublicOfficial"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"since": {
+						"type": ["string", "null"],
+						"format": "date"
+					},
+					"title": {
+						"type": "string"
+					}
+				}
+			},
+			"PublicOfficial": {
+				"type": "object",
+				"description": "Who holds a Position, as the public site shows them.",
+				"required": ["name"],
+				"properties": {
+					"name": {
+						"type": "string"
+					},
+					"photo": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/MediaRef"
+							},
+							{
+								"type": "null"
+							}
+						]
 					}
 				}
 			},
