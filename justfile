@@ -222,7 +222,7 @@ scan-images tag="local":
             -v "$dir/images:/images:ro,z" \
             -v "$root/.trivyignore:/work/.trivyignore:ro,z" \
             -w /work \
-            docker.io/aquasec/trivy:0.76.2 image --input "/images/$name.tar" \
+            docker.io/aquasec/trivy:0.77.0 image --input "/images/$name.tar" \
             --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress \
             --ignorefile /work/.trivyignore || status=1
     done
