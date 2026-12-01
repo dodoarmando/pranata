@@ -9,7 +9,7 @@ const buttonVariants = cva(
 			variant: {
 				// Hover darkens: any lighter blend drops white text below AA.
 				default:
-					"bg-primary text-primary-foreground hover:bg-[color-mix(in_oklch,var(--primary),black_15%)]",
+					"bg-primary text-primary-foreground hover:bg-[var(--primary-hover,color-mix(in_oklch,var(--primary),black_15%))]",
 				outline:
 					"border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
 				secondary:
