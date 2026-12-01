@@ -47,14 +47,6 @@ async function reachSummary(page: Page, term: string, hasRw: boolean) {
 	await expect(page.getByRole("heading", { name: "Selesai" })).toBeVisible();
 }
 
-// The pointer rests on the button that was just pressed, and the shared
-// button's hover colour (primary at 80%) is below AA; the screens are checked
-// at rest, so move the pointer away first.
-async function axeAtRest(page: Page, label: string) {
-	await page.mouse.move(0, 0);
-	expect((await analyzeAxe(page)).violations, label).toEqual([]);
-}
-
 test.describe("setup wizard", () => {
 	let context: BrowserContext;
 	let page: Page;
@@ -110,20 +102,20 @@ test.describe("setup wizard", () => {
 
 	test("every wizard step has no axe violations", async () => {
 		await page.goto("/admin/siapkan");
-		await axeAtRest(page, "step 1");
+		expect((await analyzeAxe(page)).violations, "step 1").toEqual([]);
 		await checkCode(page, FIXTURE_CODE);
 		await expect(
 			page.getByText(`Desa ${VILLAGE_HEADING.slice(5)}`),
 		).toBeVisible();
-		await axeAtRest(page, "step 1 card");
+		expect((await analyzeAxe(page)).violations, "step 1 card").toEqual([]);
 		await page.getByRole("button", { name: "Lanjut" }).click();
 		await expect(page.getByLabel("Sebutan wilayah di bawah desa")).toHaveValue(
 			"Dusun",
 		);
-		await axeAtRest(page, "step 2");
+		expect((await analyzeAxe(page)).violations, "step 2").toEqual([]);
 		await page.getByRole("button", { name: "Lanjut" }).click();
 		await expect(page.getByRole("heading", { name: "Selesai" })).toBeVisible();
-		await axeAtRest(page, "step 3");
+		expect((await analyzeAxe(page)).violations, "step 3").toEqual([]);
 	});
 
 	test("setup creates the village", async ({ request }) => {
