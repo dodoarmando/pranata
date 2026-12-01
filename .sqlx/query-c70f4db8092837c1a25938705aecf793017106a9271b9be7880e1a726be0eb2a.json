@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT p.id, p.kind, p.name, p.is_active, p.hamlet_id, h.name AS \"hamlet_name?\"\n         FROM positions p LEFT JOIN region_units h ON h.id = p.hamlet_id\n         ORDER BY p.position, p.id",
+  "query": "SELECT p.id, p.kind, p.name,\n                p.is_active AND COALESCE(h.is_active, true) AS \"is_active!\",\n                p.hamlet_id, h.name AS \"hamlet_name?\"\n         FROM positions p LEFT JOIN region_units h ON h.id = p.hamlet_id\n         ORDER BY p.position, p.id",
   "describe": {
     "columns": [
       {
@@ -38,14 +38,9 @@
       },
       {
         "ordinal": 3,
-        "name": "is_active",
+        "name": "is_active!",
         "type_info": "Bool",
-        "origin": {
-          "Table": {
-            "table": "positions",
-            "name": "is_active"
-          }
-        }
+        "origin": "Expression"
       },
       {
         "ordinal": 4,
@@ -77,10 +72,10 @@
       false,
       false,
       true,
-      false,
+      null,
       true,
       true
     ]
   },
-  "hash": "3c54ea6f1eec53b4f0898f758c88d75c2490c414c37accd6a4f016ce4f8e9d42"
+  "hash": "c70f4db8092837c1a25938705aecf793017106a9271b9be7880e1a726be0eb2a"
 }

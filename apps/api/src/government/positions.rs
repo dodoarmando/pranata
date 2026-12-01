@@ -98,6 +98,7 @@ pub struct PositionDetail {
     /// The stored name; null for a Hamlet head.
     pub name: Option<String>,
     pub hamlet: Option<HamletRef>,
+    /// False while the Position or its Hamlet is inactive.
     pub is_active: bool,
     /// Who holds it now.
     pub current: Option<TenureSummary>,
@@ -223,7 +224,9 @@ async fn detail(conn: &mut PgConnection, id: Uuid) -> Result<PositionDetail, Api
     let term = hamlet_term(conn).await?;
     let row = sqlx::query_as!(
         Row,
-        r#"SELECT p.id, p.kind, p.name, p.is_active, p.hamlet_id, h.name AS "hamlet_name?"
+        r#"SELECT p.id, p.kind, p.name,
+                p.is_active AND COALESCE(h.is_active, true) AS "is_active!",
+                p.hamlet_id, h.name AS "hamlet_name?"
          FROM positions p LEFT JOIN region_units h ON h.id = p.hamlet_id
          WHERE p.id = $1"#,
         id
@@ -262,7 +265,9 @@ pub async fn list(db: &PgPool) -> Result<Vec<PositionDetail>, ApiError> {
     let term = hamlet_term(&mut conn).await?;
     let rows = sqlx::query_as!(
         Row,
-        r#"SELECT p.id, p.kind, p.name, p.is_active, p.hamlet_id, h.name AS "hamlet_name?"
+        r#"SELECT p.id, p.kind, p.name,
+                p.is_active AND COALESCE(h.is_active, true) AS "is_active!",
+                p.hamlet_id, h.name AS "hamlet_name?"
          FROM positions p LEFT JOIN region_units h ON h.id = p.hamlet_id
          ORDER BY p.position, p.id"#
     )

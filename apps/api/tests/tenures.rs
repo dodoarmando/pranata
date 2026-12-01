@@ -741,3 +741,57 @@ async fn hamlet_head_of_inactive_hamlet_cannot_get_a_tenure(pool: PgPool) {
     assert_eq!(reply.code(), "position_inactive");
     assert_eq!(h.active_rows(&position).await, 0);
 }
+
+#[sqlx::test]
+async fn head_position_of_inactive_hamlet_is_neither_public_nor_active(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let hamlet = h
+        .send(
+            Method::POST,
+            "/api/admin/region/hamlets",
+            Some(json!({"name": "I Cikadu"})),
+        )
+        .await
+        .id();
+    let position = h
+        .send(
+            Method::POST,
+            "/api/admin/positions",
+            Some(json!({"kind": "hamlet_head", "hamlet_id": hamlet})),
+        )
+        .await
+        .id();
+    let before = h.public("/api/public/government").await;
+    let titles = |reply: &Reply| -> Vec<String> {
+        reply.body["officials"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|official| official["title"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(titles(&before), ["Kepala Dusun I Cikadu"]);
+
+    let off = h
+        .send(
+            Method::POST,
+            &format!("/api/admin/region/units/{hamlet}/deactivate"),
+            None,
+        )
+        .await;
+    assert_eq!(off.status, StatusCode::OK, "{}", off.body);
+
+    let after = h.public("/api/public/government").await;
+    assert_eq!(after.status, StatusCode::OK, "{}", after.body);
+    assert!(titles(&after).is_empty(), "{}", after.body);
+    let positions = h.send(Method::GET, "/api/admin/positions", None).await;
+    let listed = positions
+        .body
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == position.as_str())
+        .unwrap()
+        .clone();
+    assert_eq!(listed["is_active"], false, "{listed}");
+}

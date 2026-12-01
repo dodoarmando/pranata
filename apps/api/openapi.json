@@ -7871,7 +7871,8 @@
 						"$ref": "#/components/schemas/PositionId"
 					},
 					"is_active": {
-						"type": "boolean"
+						"type": "boolean",
+						"description": "False while the Position or its Hamlet is inactive."
 					},
 					"kind": {
 						"$ref": "#/components/schemas/PositionKind"

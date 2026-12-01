@@ -799,7 +799,7 @@ pub async fn public(db: &PgPool) -> Result<PublicGovernment, ApiError> {
            LEFT JOIN region_units h ON h.id = p.hamlet_id
            LEFT JOIN tenures t ON t.position_id = p.id AND t.ends_on IS NULL
            LEFT JOIN officials o ON o.id = t.official_id
-           WHERE p.is_active
+           WHERE p.is_active AND (h.id IS NULL OR h.is_active)
            ORDER BY p.position, p.id"#
     )
     .fetch_all(db)
