@@ -9,7 +9,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::{TenureSummary, invalid, tenures};
-use crate::writes::{enqueue_purge, lock_village};
+use crate::writes::{Outcome, enqueue_purge, lock_village};
 use crate::{
     ApiError,
     audit::{self, AuditAction, NewAuditEntry},
@@ -402,9 +402,12 @@ pub async fn deactivate(
     db: &PgPool,
     actor: UserId,
     id: PositionId,
-) -> Result<(PositionDetail, i64), ApiError> {
+) -> Result<Outcome<PositionDetail>, ApiError> {
     let mut tx = db.begin().await.context("starting transaction")?;
     let position = lock(&mut tx, id).await?;
+    if !position.is_active {
+        return unchanged(db, tx, id).await;
+    }
     if PositionKind::from_db(&position.kind)? == PositionKind::VillageHead {
         return Err(ApiError::Conflict("position_builtin"));
     }
@@ -422,7 +425,7 @@ pub async fn reactivate(
     db: &PgPool,
     actor: UserId,
     id: PositionId,
-) -> Result<(PositionDetail, i64), ApiError> {
+) -> Result<Outcome<PositionDetail>, ApiError> {
     let mut tx = db.begin().await.context("starting transaction")?;
     // Region rows before Position rows, as Region writers lock them.
     let hamlet = sqlx::query_scalar!("SELECT hamlet_id FROM positions WHERE id = $1", id.0)
@@ -442,8 +445,23 @@ pub async fn reactivate(
             return Err(ApiError::Conflict("region_parent_inactive"));
         }
     }
-    lock(&mut tx, id).await?;
+    if lock(&mut tx, id).await?.is_active {
+        return unchanged(db, tx, id).await;
+    }
     set_active(db, tx, actor, id, true).await
+}
+
+/// The Position as it stands, for a write that changed nothing.
+async fn unchanged(
+    db: &PgPool,
+    mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
+    id: PositionId,
+) -> Result<Outcome<PositionDetail>, ApiError> {
+    let shown = detail(&mut tx, id.0).await?;
+    tx.commit()
+        .await
+        .context("ending the position transaction")?;
+    Ok(Outcome::Unchanged(with_current(db, shown).await?))
 }
 
 async fn set_active(
@@ -452,7 +470,7 @@ async fn set_active(
     actor: UserId,
     id: PositionId,
     active: bool,
-) -> Result<(PositionDetail, i64), ApiError> {
+) -> Result<Outcome<PositionDetail>, ApiError> {
     sqlx::query!(
         "UPDATE positions SET is_active = $2 WHERE id = $1",
         id.0,
@@ -481,7 +499,10 @@ async fn set_active(
     .await?;
     let job = enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the position")?;
-    Ok((with_current(db, shown).await?, job))
+    Ok(Outcome::Changed {
+        value: with_current(db, shown).await?,
+        purge_job: Some(job),
+    })
 }
 
 /// Put the Positions in the submitted order.

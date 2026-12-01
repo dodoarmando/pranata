@@ -264,6 +264,48 @@ async fn put_profile_enqueues_purge_in_same_tx(pool: PgPool) {
     assert_eq!(audits, 1);
 }
 
+async fn profile_audits(pool: &PgPool) -> i64 {
+    sqlx::query_scalar!(
+        r#"SELECT count(*) AS "n!" FROM audit_entries
+           WHERE object_type = 'village' AND action = 'update'"#
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+#[sqlx::test]
+async fn unchanged_profile_writes_nothing(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let updated_at = h.get_profile().await.body["updated_at"].clone();
+    let saved = h
+        .put_profile(&json!({
+            "overview": doc("Selamat datang"), "hero_asset_id": null,
+            "vision": "Maju", "missions": ["Satu"], "rpjmdes": null,
+            "updated_at": updated_at,
+        }))
+        .await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.body);
+    let (audits, jobs) = (profile_audits(&h.pool).await, job_count(&h.pool).await);
+
+    let current = h.get_profile().await.body;
+    let same = h
+        .put_profile(&json!({
+            "overview": current["overview"], "hero_asset_id": null,
+            "vision": current["vision"], "missions": current["missions"],
+            "rpjmdes": current["rpjmdes"], "updated_at": current["updated_at"],
+        }))
+        .await;
+    assert_eq!(same.status, StatusCode::OK, "{}", same.body);
+    assert_eq!(same.body, current);
+    assert_eq!(profile_audits(&h.pool).await, audits);
+    assert_eq!(job_count(&h.pool).await, jobs);
+    assert_eq!(
+        h.get_profile().await.body["updated_at"],
+        current["updated_at"]
+    );
+}
+
 #[sqlx::test]
 async fn stale_update_is_409(pool: PgPool) {
     let h = Harness::new(pool).await;

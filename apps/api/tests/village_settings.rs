@@ -194,6 +194,16 @@ async fn job_count(pool: &PgPool) -> i64 {
         .unwrap()
 }
 
+async fn settings_audits(pool: &PgPool) -> i64 {
+    sqlx::query_scalar!(
+        r#"SELECT count(*) AS "n!" FROM audit_entries
+           WHERE object_type = 'village' AND action = 'update'"#
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
 fn with(body: &Value, key: &str, value: Value) -> Value {
     let mut body = body.clone();
     body[key] = value;
@@ -267,6 +277,39 @@ async fn settings_round_trip_with_audit(pool: PgPool) {
     assert_eq!(entry.summary, "Village settings updated");
     assert_eq!(entry.object_id, "1");
     assert_eq!(job_count(&h.pool).await, 1);
+}
+
+#[sqlx::test]
+async fn unchanged_settings_write_nothing(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let logo = h.asset("image", "ready").await;
+    let first = h.get_settings().await.body["updated_at"].clone();
+    let saved = h.put_settings(&valid(&first, Some(logo))).await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.body);
+    let (entries, jobs) = (settings_audits(&h.pool).await, job_count(&h.pool).await);
+
+    let current = h.get_settings().await.body;
+    let body = json!({
+        "hamlet_term": current["hamlet_term"],
+        "region_has_rw": current["region_has_rw"],
+        "logo_asset_id": current["logo"]["id"],
+        "primary_colour": current["primary_colour"],
+        "office": current["office"],
+        "office_hours": current["office_hours"],
+        "social_links": current["social_links"],
+        "tile_source": current["tile_source"],
+        "service_url": current["service_url"],
+        "updated_at": current["updated_at"],
+    });
+    let same = h.put_settings(&body).await;
+    assert_eq!(same.status, StatusCode::OK, "{}", same.body);
+    assert_eq!(same.body, current);
+    assert_eq!(settings_audits(&h.pool).await, entries);
+    assert_eq!(job_count(&h.pool).await, jobs);
+    assert_eq!(
+        h.get_settings().await.body["updated_at"],
+        current["updated_at"]
+    );
 }
 
 #[sqlx::test]

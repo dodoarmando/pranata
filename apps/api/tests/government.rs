@@ -803,6 +803,78 @@ async fn reorder_needs_the_full_list(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn reactivating_an_active_official_is_quiet(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let official = h.official("Siti").await;
+    let (audits, jobs) = (
+        h.audit_count("official", "reactivate").await,
+        h.purge_jobs().await,
+    );
+    let again = h.official_action(&official, "reactivate").await;
+    assert_eq!(again.status, StatusCode::OK, "{}", again.body);
+    assert_eq!(again.body["is_active"], true);
+    assert_eq!(h.audit_count("official", "reactivate").await, audits);
+    assert_eq!(h.purge_jobs().await, jobs);
+
+    let off = h.official_action(&official, "deactivate").await;
+    assert_eq!(off.status, StatusCode::OK, "{}", off.body);
+    let (audits, jobs) = (
+        h.audit_count("official", "deactivate").await,
+        h.purge_jobs().await,
+    );
+    let again = h.official_action(&official, "deactivate").await;
+    assert_eq!(again.status, StatusCode::OK, "{}", again.body);
+    assert_eq!(again.body["is_active"], false);
+    assert_eq!(h.audit_count("official", "deactivate").await, audits);
+    assert_eq!(h.purge_jobs().await, jobs);
+}
+
+#[sqlx::test]
+async fn already_inactive_position_deactivates_quietly(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let post = h.other_position("Bendahara").await;
+    assert_eq!(
+        h.position_action(&post, "deactivate").await.status,
+        StatusCode::OK
+    );
+    let (audits, jobs) = (
+        h.audit_count("position", "deactivate").await,
+        h.purge_jobs().await,
+    );
+    let again = h.position_action(&post, "deactivate").await;
+    assert_eq!(again.status, StatusCode::OK, "{}", again.body);
+    assert_eq!(again.body["is_active"], false);
+    assert_eq!(h.audit_count("position", "deactivate").await, audits);
+    assert_eq!(h.purge_jobs().await, jobs);
+}
+
+#[sqlx::test]
+async fn concurrent_official_renames_both_succeed_with_one_final_name(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let official = h.official("Siti").await;
+    let uri = format!("/api/admin/officials/{official}");
+    let rename = |name: &str| {
+        h.send(
+            Method::PATCH,
+            &uri,
+            Some(json!({"name": name, "nipd": null, "photo_asset_id": null})),
+        )
+    };
+    let (first, second) = tokio::join!(rename("Siti A"), rename("Siti B"));
+    assert_eq!(first.status, StatusCode::OK, "{}", first.body);
+    assert_eq!(second.status, StatusCode::OK, "{}", second.body);
+    let name = sqlx::query_scalar!(
+        "SELECT name FROM officials WHERE id = $1::text::uuid",
+        official
+    )
+    .fetch_one(&h.pool)
+    .await
+    .unwrap();
+    assert!(name == "Siti A" || name == "Siti B", "{name}");
+    assert_eq!(h.audit_count("official", "update").await, 2);
+}
+
+#[sqlx::test]
 async fn government_writes_are_audited_and_purge(pool: PgPool) {
     let h = Harness::new(pool).await;
     let hamlet = h.hamlet("A").await;

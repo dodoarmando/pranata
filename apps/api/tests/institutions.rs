@@ -376,6 +376,58 @@ async fn reorder_needs_the_full_list(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn institution_writes_enqueue_a_purge_job(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let purge_jobs = || async {
+        sqlx::query_scalar!(
+            r#"SELECT count(*) AS "n!" FROM jobs WHERE kind = 'purge_public_cache'"#
+        )
+        .fetch_one(&h.pool)
+        .await
+        .unwrap()
+    };
+    let before = purge_jobs().await;
+    let bpd = h.created("BPD").await;
+    assert_eq!(purge_jobs().await, before + 1);
+    let id = bpd["id"].as_str().unwrap().to_owned();
+    let other = h.created("LPM").await["id"].as_str().unwrap().to_owned();
+    assert_eq!(purge_jobs().await, before + 2);
+
+    let put = h
+        .send(
+            Method::PUT,
+            &format!("/api/admin/institutions/{id}"),
+            Some(update_body(&bpd, json!([member("Budi", "Ketua")]))),
+        )
+        .await;
+    assert_eq!(put.status, StatusCode::OK, "{}", put.body);
+    assert_eq!(purge_jobs().await, before + 3);
+    let order = h
+        .send(
+            Method::PUT,
+            "/api/admin/institutions/order",
+            Some(json!({"ids": [other, id]})),
+        )
+        .await;
+    assert_eq!(order.status, StatusCode::NO_CONTENT);
+    assert_eq!(purge_jobs().await, before + 4);
+    let delete = h
+        .send(
+            Method::DELETE,
+            &format!("/api/admin/institutions/{id}"),
+            None,
+        )
+        .await;
+    assert_eq!(delete.status, StatusCode::NO_CONTENT);
+    assert_eq!(purge_jobs().await, before + 5);
+
+    // A refused write enqueues nothing.
+    let refused = h.institution("LPM", json!([])).await;
+    assert_eq!(refused.status, StatusCode::CONFLICT);
+    assert_eq!(purge_jobs().await, before + 5);
+}
+
+#[sqlx::test]
 async fn public_government_lists_institutions_in_order(pool: PgPool) {
     let h = Harness::new(pool).await;
     h.institution(

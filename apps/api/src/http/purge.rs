@@ -31,3 +31,12 @@ pub async fn purge_now(state: &AppState, job_id: i64) {
         Err(_) => tracing::warn!("inline cache purge timed out; the queued job will retry"),
     }
 }
+
+/// Finish an admin write: purge for a change that queued a job, and hand back
+/// the value to answer with. A write that changed nothing purges nothing.
+pub async fn settle<T>(state: &AppState, outcome: crate::writes::Outcome<T>) -> T {
+    if let Some(job_id) = outcome.purge_job() {
+        purge_now(state, job_id).await;
+    }
+    outcome.into_value()
+}

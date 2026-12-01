@@ -28,7 +28,10 @@ use crate::{
             self, NewTenure, PublicGovernment, TenureDetail, TenureEnd, TenureStatus, TenureUpdate,
         },
     },
-    http::{json::ApiJson, purge::purge_now},
+    http::{
+        json::ApiJson,
+        purge::{purge_now, settle},
+    },
     ids::{OfficialId, PositionId, TenureId},
     village,
 };
@@ -186,9 +189,8 @@ pub async fn deactivate_position(
 ) -> Result<Json<PositionDetail>, ApiError> {
     user.require(Permission::VillageManage)?;
     let id = position_id(id)?;
-    let (position, job) = positions::deactivate(&state.db, user.id, id).await?;
-    purge_now(&state, job).await;
-    Ok(Json(position))
+    let outcome = positions::deactivate(&state.db, user.id, id).await?;
+    Ok(Json(settle(&state, outcome).await))
 }
 
 /// Reactivate a Position, then purge the public cache. A Hamlet head needs its Hamlet active.
@@ -220,9 +222,8 @@ pub async fn reactivate_position(
 ) -> Result<Json<PositionDetail>, ApiError> {
     user.require(Permission::VillageManage)?;
     let id = position_id(id)?;
-    let (position, job) = positions::reactivate(&state.db, user.id, id).await?;
-    purge_now(&state, job).await;
-    Ok(Json(position))
+    let outcome = positions::reactivate(&state.db, user.id, id).await?;
+    Ok(Json(settle(&state, outcome).await))
 }
 
 /// Put the Positions in the submitted order, then purge the public cache.
@@ -384,9 +385,8 @@ pub async fn deactivate_official(
 ) -> Result<Json<OfficialSummary>, ApiError> {
     user.require(Permission::VillageManage)?;
     let id = official_id(id)?;
-    let (official, job) = officials::deactivate(&state.db, user.id, id).await?;
-    purge_now(&state, job).await;
-    Ok(Json(official))
+    let outcome = officials::deactivate(&state.db, user.id, id).await?;
+    Ok(Json(settle(&state, outcome).await))
 }
 
 /// Reactivate an Official, then purge the public cache.
@@ -417,9 +417,8 @@ pub async fn reactivate_official(
 ) -> Result<Json<OfficialSummary>, ApiError> {
     user.require(Permission::VillageManage)?;
     let id = official_id(id)?;
-    let (official, job) = officials::reactivate(&state.db, user.id, id).await?;
-    purge_now(&state, job).await;
-    Ok(Json(official))
+    let outcome = officials::reactivate(&state.db, user.id, id).await?;
+    Ok(Json(settle(&state, outcome).await))
 }
 
 /// Which Tenures `listTenures` returns.

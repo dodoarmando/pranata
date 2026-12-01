@@ -15,7 +15,10 @@ use crate::{
     access::Permission,
     auth::CurrentUser,
     error::Problem,
-    http::{json::ApiJson, purge::purge_now},
+    http::{
+        json::ApiJson,
+        purge::{purge_now, settle},
+    },
     ids::LandmarkId,
     village::{
         landmarks::{self, Landmark, LandmarkOrder, LandmarkUpdate, NewLandmark},
@@ -247,9 +250,8 @@ pub async fn update_landmark(
     user.require(Permission::VillageManage)?;
     let ApiJson(input) = body?;
     let id = landmark_id(id)?;
-    let (landmark, job) = landmarks::update(&state.db, user.id, id, input).await?;
-    purge_now(&state, job).await;
-    Ok(Json(landmark))
+    let outcome = landmarks::update(&state.db, user.id, id, input).await?;
+    Ok(Json(settle(&state, outcome).await))
 }
 
 /// Hide a Landmark from the public map, then purge the public cache. Landmarks are never deleted.
@@ -280,9 +282,8 @@ pub async fn deactivate_landmark(
 ) -> Result<Json<Landmark>, ApiError> {
     user.require(Permission::VillageManage)?;
     let id = landmark_id(id)?;
-    let (landmark, job) = landmarks::set_active(&state.db, user.id, id, false).await?;
-    purge_now(&state, job).await;
-    Ok(Json(landmark))
+    let outcome = landmarks::set_active(&state.db, user.id, id, false).await?;
+    Ok(Json(settle(&state, outcome).await))
 }
 
 /// Show a Landmark on the public map again, then purge the public cache.
@@ -313,9 +314,8 @@ pub async fn reactivate_landmark(
 ) -> Result<Json<Landmark>, ApiError> {
     user.require(Permission::VillageManage)?;
     let id = landmark_id(id)?;
-    let (landmark, job) = landmarks::set_active(&state.db, user.id, id, true).await?;
-    purge_now(&state, job).await;
-    Ok(Json(landmark))
+    let outcome = landmarks::set_active(&state.db, user.id, id, true).await?;
+    Ok(Json(settle(&state, outcome).await))
 }
 
 /// Put the Landmarks in the submitted order, then purge the public cache.

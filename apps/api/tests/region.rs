@@ -559,6 +559,66 @@ async fn reorder_needs_the_full_list(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn deactivating_twice_is_quiet(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let hamlet = h.hamlet("A").await;
+    let first = h.action(Method::POST, &hamlet, "deactivate").await;
+    assert_eq!(first.status, StatusCode::OK, "{}", first.body);
+    let (audits, jobs) = (h.audit_count("deactivate").await, h.purge_jobs().await);
+
+    let again = h.action(Method::POST, &hamlet, "deactivate").await;
+    assert_eq!(again.status, StatusCode::OK, "{}", again.body);
+    assert_eq!(again.body["is_active"], false);
+    assert_eq!(h.audit_count("deactivate").await, audits);
+    assert_eq!(h.purge_jobs().await, jobs);
+
+    let back = h.action(Method::POST, &hamlet, "reactivate").await;
+    assert_eq!(back.status, StatusCode::OK, "{}", back.body);
+    let (audits, jobs) = (h.audit_count("reactivate").await, h.purge_jobs().await);
+    let again = h.action(Method::POST, &hamlet, "reactivate").await;
+    assert_eq!(again.status, StatusCode::OK, "{}", again.body);
+    assert_eq!(again.body["is_active"], true);
+    assert_eq!(h.audit_count("reactivate").await, audits);
+    assert_eq!(h.purge_jobs().await, jobs);
+}
+
+#[sqlx::test]
+async fn hamlet_without_rws_accepts_rts_when_the_level_is_off(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let hamlet = h.hamlet("A").await;
+    assert_eq!(h.set_has_rw(false).await.status, StatusCode::OK);
+    let rt = h.child_reply(&hamlet, 1).await;
+    assert_eq!(rt.status, StatusCode::CREATED, "{}", rt.body);
+    assert_eq!(rt.body["level"], "rt");
+    let taken = h.child_reply(&hamlet, 1).await;
+    assert_eq!(taken.status, StatusCode::CONFLICT);
+    assert_eq!(taken.code(), "region_number_taken");
+    let tree = h.tree().await;
+    assert_eq!(tree["hamlets"][0]["rws"], json!([]));
+    assert_eq!(
+        tree["hamlets"][0]["rts"],
+        json!([{"id": rt.id(), "number": 1, "is_active": true}])
+    );
+}
+
+#[sqlx::test]
+async fn concurrent_rw_creates_keep_numbers_unique(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let (a, b) = (h.hamlet("A").await, h.hamlet("B").await);
+    let (first, second) = tokio::join!(h.child_reply(&a, 7), h.child_reply(&b, 7));
+    let mut statuses = [first.status.as_u16(), second.status.as_u16()];
+    statuses.sort_unstable();
+    assert_eq!(statuses, [201, 409]);
+    let rws = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "n!" FROM region_units WHERE level = 'rw' AND number = 7"#
+    )
+    .fetch_one(&h.pool)
+    .await
+    .unwrap();
+    assert_eq!(rws, 1);
+}
+
+#[sqlx::test]
 async fn region_writes_purge_the_cache(pool: PgPool) {
     let h = Harness::new(pool).await;
     let mut expected = h.purge_jobs().await;

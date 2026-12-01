@@ -6,7 +6,7 @@ use crate::{
     access::Permission,
     auth::CurrentUser,
     error::Problem,
-    http::{json::ApiJson, purge::purge_now},
+    http::{json::ApiJson, purge::settle},
     village::{
         self,
         profile::{self, Profile, ProfileUpdate},
@@ -96,9 +96,8 @@ pub async fn put_village_profile(
     // whether the request was well formed.
     user.require(Permission::VillageManage)?;
     let ApiJson(input) = body?;
-    let (saved, purge_job) = profile::update(&state.db, user.id, input).await?;
-    purge_now(&state, purge_job).await;
-    Ok(Json(saved))
+    let outcome = profile::update(&state.db, user.id, input).await?;
+    Ok(Json(settle(&state, outcome).await))
 }
 
 /// The Village's own choices, as the editor sees them.
@@ -156,9 +155,8 @@ pub async fn put_village_settings(
 ) -> Result<Json<VillageSettings>, ApiError> {
     user.require(Permission::VillageManage)?;
     let ApiJson(input) = body?;
-    let (saved, purge_job) = settings::update(&state.db, user.id, input).await?;
-    purge_now(&state, purge_job).await;
-    Ok(Json(saved))
+    let outcome = settings::update(&state.db, user.id, input).await?;
+    Ok(Json(settle(&state, outcome).await))
 }
 
 pub fn router() -> OpenApiRouter<AppState> {

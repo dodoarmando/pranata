@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT overview, hero_asset_id, vision, missions, rpjmdes_start, rpjmdes_end\n         FROM village WHERE id = 1 FOR UPDATE",
+  "query": "SELECT overview, hero_asset_id, vision, missions, rpjmdes_start, rpjmdes_end,\n                updated_at\n         FROM village WHERE id = 1 FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -68,6 +68,17 @@
             "name": "rpjmdes_end"
           }
         }
+      },
+      {
+        "ordinal": 6,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "updated_at"
+          }
+        }
       }
     ],
     "parameters": {
@@ -79,8 +90,9 @@
       true,
       false,
       true,
-      true
+      true,
+      false
     ]
   },
-  "hash": "4582ee3c224a73a3757d415bcd31cdfd6e5138f4f3d0e2d63e71246826880e9b"
+  "hash": "102664cdcea57ef11243685fef87ee001c40f9df6c16341ab0efb1b42f04647e"
 }
