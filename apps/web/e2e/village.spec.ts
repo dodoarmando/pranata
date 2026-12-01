@@ -565,6 +565,64 @@ test.describe("village", () => {
 		await expect(page.getByText("Peta desa disimpan.")).toBeVisible();
 	});
 
+	test("a stale map form does not overwrite a newer change", async () => {
+		await page.goto(MAP);
+		const north = page.getByLabel("Batas utara");
+		await expect(north).toHaveValue("Desa Tetangga");
+
+		// Another Administrator changes a fact while this form is open.
+		const me = (await (await page.request.get("/api/auth/me")).json()) as {
+			csrf_token: string;
+		};
+		type MapBody = {
+			office: unknown;
+			facts: { borders: Record<string, string | null> } & object;
+			updated_at: string;
+		};
+		const current = (await (
+			await page.request.get("/api/admin/village/map")
+		).json()) as MapBody;
+		const newer = await page.request.put("/api/admin/village/map", {
+			headers: { "x-csrf-token": me.csrf_token },
+			data: {
+				office: current.office,
+				facts: {
+					...current.facts,
+					borders: { ...current.facts.borders, north: "Desa Lain" },
+				},
+				updated_at: current.updated_at,
+			},
+		});
+		expect(newer.ok()).toBeTruthy();
+
+		// A focus refetch brings the newer map into the cache, not the form.
+		const refetched = page.waitForResponse(
+			(res) =>
+				res.request().method() === "GET" &&
+				res.url().endsWith("/api/admin/village/map") &&
+				res.ok(),
+		);
+		await page.evaluate(() =>
+			document.dispatchEvent(new Event("visibilitychange", { bubbles: true })),
+		);
+		await refetched;
+		await expect(north).toHaveValue("Desa Tetangga");
+
+		await north.fill("Desa Lama");
+		const refused = page.waitForResponse(
+			(res) => res.request().method() === "PUT" && res.status() === 409,
+		);
+		await page.getByRole("button", { name: "Simpan", exact: true }).click();
+		await refused;
+		await expect(
+			page.getByText("Data sudah diubah orang lain. Muat ulang halaman."),
+		).toBeVisible();
+		const stored = (await (
+			await page.request.get("/api/admin/village/map")
+		).json()) as MapBody;
+		expect(stored.facts.borders.north).toBe("Desa Lain");
+	});
+
 	test("landmark added from the map", async () => {
 		await page.goto(MAP);
 		await expect(page.locator(".leaflet-overlay-pane path")).toHaveCount(1);
