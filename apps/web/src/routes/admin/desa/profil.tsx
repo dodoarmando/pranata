@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Trash2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { OrderButtons } from "@/admin/order-buttons";
 import { RequirePermission } from "@/admin/require-permission";
@@ -28,6 +28,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { messageFor } from "@/lib/errors";
+import { useLocalDraft } from "@/lib/local-draft";
 import { pickVariant } from "@/lib/media";
 import { move } from "@/lib/reorder";
 import { asDoc, isEmptyDoc, type RichTextDoc } from "@/lib/rich-text";
@@ -50,6 +51,36 @@ function periodFrom(
 	const year = /^\d{4}$/;
 	if (!year.test(from) || !year.test(to)) return undefined;
 	return { start: Number(from), end: Number(to) };
+}
+
+// Everything the form edits, in the shape kept as a local draft.
+interface ProfileFields {
+	overview: RichTextDoc | null;
+	hero: MediaRef | null;
+	vision: string;
+	missions: string[];
+	periodStart: string;
+	periodEnd: string;
+}
+
+function fieldsOf(profile: Profile): ProfileFields {
+	return {
+		overview: asDoc(profile.overview),
+		hero: profile.hero ?? null,
+		vision: profile.vision ?? "",
+		missions: [...profile.missions],
+		periodStart: profile.rpjmdes ? String(profile.rpjmdes.start) : "",
+		periodEnd: profile.rpjmdes ? String(profile.rpjmdes.end) : "",
+	};
+}
+
+const DRAFT_KEY = "pranata:draft:profil:desa";
+
+function formatSavedAt(iso: string): string {
+	return new Intl.DateTimeFormat("id-ID", {
+		dateStyle: "medium",
+		timeStyle: "short",
+	}).format(new Date(iso));
 }
 
 export const Route = createFileRoute("/admin/desa/profil")({
@@ -108,9 +139,26 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 	const [editorKey, setEditorKey] = useState(0);
 	// Opaque concurrency token: sent back exactly as received, never parsed.
 	const [updatedAt, setUpdatedAt] = useState(profile.updated_at);
+	const fields = useMemo<ProfileFields>(
+		() => ({
+			overview,
+			hero,
+			vision,
+			missions: missions.map((mission) => mission.text),
+			periodStart,
+			periodEnd,
+		}),
+		[overview, hero, vision, missions, periodStart, periodEnd],
+	);
+	// What the server holds, to tell whether there is anything unsaved.
+	const [saved, setSaved] = useState(() => JSON.stringify(fieldsOf(profile)));
+	const submitted = useRef(saved);
+	const dirty = JSON.stringify(fields) !== saved;
+	const draft = useLocalDraft(DRAFT_KEY, fields, updatedAt, dirty);
 	const save = usePutVillageProfile({
 		mutation: {
 			onSuccess: (saved) => {
+				setSaved(submitted.current);
 				setUpdatedAt(saved.updated_at);
 				setStale(false);
 				setFieldErrors({});
@@ -137,6 +185,7 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 
 	const submit = useCallback(() => {
 		if (period === undefined) return;
+		submitted.current = JSON.stringify(fields);
 		save.mutate({
 			data: {
 				overview: overview && !isEmptyDoc(overview) ? { ...overview } : null,
@@ -150,7 +199,16 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 				updated_at: updatedAt,
 			},
 		});
-	}, [save.mutate, overview, hero, vision, missions, period, updatedAt]);
+	}, [
+		save.mutate,
+		fields,
+		overview,
+		hero,
+		vision,
+		missions,
+		period,
+		updatedAt,
+	]);
 
 	// Ctrl/Cmd+S saves, like most editors.
 	useEffect(() => {
@@ -172,6 +230,7 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 			const latest = await getVillageProfile();
 			queryClient.setQueryData(getGetVillageProfileQueryKey(), latest);
 			setUpdatedAt(latest.updated_at);
+			setSaved(JSON.stringify(fieldsOf(latest)));
 			if (!keepEdits) {
 				setOverview(asDoc(latest.overview));
 				setHero(latest.hero ?? null);
@@ -195,6 +254,18 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 		}
 	}
 
+	function restoreDraft() {
+		const restored = draft.restore();
+		setOverview(restored.overview);
+		setHero(restored.hero);
+		setVision(restored.vision);
+		setMissions(draftsFrom(restored.missions));
+		setPeriodStart(restored.periodStart);
+		setPeriodEnd(restored.periodEnd);
+		setFieldErrors({});
+		setEditorKey((k) => k + 1);
+	}
+
 	const heroVariant = hero ? pickVariant(hero.variants) : undefined;
 
 	return (
@@ -205,6 +276,31 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 					Perubahan langsung tampil di beranda situs saat disimpan.
 				</p>
 			</div>
+
+			{draft.pending ? (
+				<div
+					role="status"
+					className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-3 text-sm sm:flex-row sm:items-center sm:justify-between"
+				>
+					<p>
+						Ada perubahan yang belum tersimpan dari{" "}
+						{formatSavedAt(draft.pending.savedAt)}.
+					</p>
+					<div className="flex gap-2">
+						<Button type="button" size="sm" onClick={restoreDraft}>
+							Pulihkan
+						</Button>
+						<Button
+							type="button"
+							size="sm"
+							variant="outline"
+							onClick={draft.discard}
+						>
+							Buang
+						</Button>
+					</div>
+				</div>
+			) : null}
 
 			<Card>
 				<CardHeader>
