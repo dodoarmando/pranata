@@ -16,6 +16,7 @@ import { Route as MasukRouteImport } from './routes/masuk'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminAkunRouteImport } from './routes/admin/akun'
 import { Route as AdminSiapkanRouteImport } from './routes/admin/siapkan'
+import { Route as AdminDesaLembagaRouteImport } from './routes/admin/desa/lembaga'
 import { Route as AdminDesaPengaturanRouteImport } from './routes/admin/desa/pengaturan'
 import { Route as AdminDesaPerangkatRouteImport } from './routes/admin/desa/perangkat'
 import { Route as AdminDesaProfilRouteImport } from './routes/admin/desa/profil'
@@ -57,6 +58,11 @@ const AdminAkunRoute = AdminAkunRouteImport.update({
 const AdminSiapkanRoute = AdminSiapkanRouteImport.update({
   id: '/siapkan',
   path: '/siapkan',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminDesaLembagaRoute = AdminDesaLembagaRouteImport.update({
+  id: '/desa/lembaga',
+  path: '/desa/lembaga',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminDesaPengaturanRoute = AdminDesaPengaturanRouteImport.update({
@@ -103,6 +109,7 @@ export interface FileRoutesByFullPath {
   '/admin/akun': typeof AdminAkunRoute
   '/admin/siapkan': typeof AdminSiapkanRoute
   '/admin/': typeof AdminIndexRoute
+  '/admin/desa/lembaga': typeof AdminDesaLembagaRoute
   '/admin/desa/pengaturan': typeof AdminDesaPengaturanRoute
   '/admin/desa/perangkat': typeof AdminDesaPerangkatRoute
   '/admin/desa/profil': typeof AdminDesaProfilRoute
@@ -118,6 +125,7 @@ export interface FileRoutesByTo {
   '/admin/akun': typeof AdminAkunRoute
   '/admin/siapkan': typeof AdminSiapkanRoute
   '/admin': typeof AdminIndexRoute
+  '/admin/desa/lembaga': typeof AdminDesaLembagaRoute
   '/admin/desa/pengaturan': typeof AdminDesaPengaturanRoute
   '/admin/desa/perangkat': typeof AdminDesaPerangkatRoute
   '/admin/desa/profil': typeof AdminDesaProfilRoute
@@ -135,6 +143,7 @@ export interface FileRoutesById {
   '/admin/akun': typeof AdminAkunRoute
   '/admin/siapkan': typeof AdminSiapkanRoute
   '/admin/': typeof AdminIndexRoute
+  '/admin/desa/lembaga': typeof AdminDesaLembagaRoute
   '/admin/desa/pengaturan': typeof AdminDesaPengaturanRoute
   '/admin/desa/perangkat': typeof AdminDesaPerangkatRoute
   '/admin/desa/profil': typeof AdminDesaProfilRoute
@@ -153,6 +162,7 @@ export interface FileRouteTypes {
     | '/admin/akun'
     | '/admin/siapkan'
     | '/admin/'
+    | '/admin/desa/lembaga'
     | '/admin/desa/pengaturan'
     | '/admin/desa/perangkat'
     | '/admin/desa/profil'
@@ -168,6 +178,7 @@ export interface FileRouteTypes {
     | '/admin/akun'
     | '/admin/siapkan'
     | '/admin'
+    | '/admin/desa/lembaga'
     | '/admin/desa/pengaturan'
     | '/admin/desa/perangkat'
     | '/admin/desa/profil'
@@ -184,6 +195,7 @@ export interface FileRouteTypes {
     | '/admin/akun'
     | '/admin/siapkan'
     | '/admin/'
+    | '/admin/desa/lembaga'
     | '/admin/desa/pengaturan'
     | '/admin/desa/perangkat'
     | '/admin/desa/profil'
@@ -251,6 +263,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSiapkanRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/desa/lembaga': {
+      id: '/admin/desa/lembaga'
+      path: '/desa/lembaga'
+      fullPath: '/admin/desa/lembaga'
+      preLoaderRoute: typeof AdminDesaLembagaRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/admin/desa/pengaturan': {
       id: '/admin/desa/pengaturan'
       path: '/desa/pengaturan'
@@ -307,6 +326,7 @@ interface AdminRouteRouteChildren {
   AdminAkunRoute: typeof AdminAkunRoute
   AdminSiapkanRoute: typeof AdminSiapkanRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  AdminDesaLembagaRoute: typeof AdminDesaLembagaRoute
   AdminDesaPengaturanRoute: typeof AdminDesaPengaturanRoute
   AdminDesaPerangkatRoute: typeof AdminDesaPerangkatRoute
   AdminDesaProfilRoute: typeof AdminDesaProfilRoute
@@ -320,6 +340,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminAkunRoute: AdminAkunRoute,
   AdminSiapkanRoute: AdminSiapkanRoute,
   AdminIndexRoute: AdminIndexRoute,
+  AdminDesaLembagaRoute: AdminDesaLembagaRoute,
   AdminDesaPengaturanRoute: AdminDesaPengaturanRoute,
   AdminDesaPerangkatRoute: AdminDesaPerangkatRoute,
   AdminDesaProfilRoute: AdminDesaProfilRoute,

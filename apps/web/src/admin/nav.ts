@@ -14,6 +14,7 @@ export type AdminPath =
 	| "/admin/desa/profil"
 	| "/admin/desa/wilayah"
 	| "/admin/desa/perangkat"
+	| "/admin/desa/lembaga"
 	| "/admin/desa/pengaturan"
 	| "/admin/sistem/pengguna"
 	| "/admin/sistem/peran"
@@ -52,7 +53,11 @@ export const NAV: NavGroup[] = [
 				to: "/admin/desa/perangkat",
 				permission: "village.manage",
 			},
-			{ label: "Lembaga desa", to: null, permission: null },
+			{
+				label: "Lembaga desa",
+				to: "/admin/desa/lembaga",
+				permission: "village.manage",
+			},
 			{ label: "Indeks Desa", to: null, permission: null },
 			{
 				label: "Pengaturan desa",

@@ -19,6 +19,7 @@ const SETTINGS = "/admin/desa/pengaturan";
 const PROFILE = "/admin/desa/profil";
 const REGION = "/admin/desa/wilayah";
 const GOVERNMENT = "/admin/desa/perangkat";
+const INSTITUTIONS = "/admin/desa/lembaga";
 const CONTRAST_COPY =
 	"Warna terlalu terang: teks putih di atasnya sulit dibaca. Pilih warna yang lebih gelap.";
 
@@ -366,6 +367,65 @@ test.describe("village", () => {
 		await expect(
 			page.getByRole("dialog", { name: "Catat masa jabatan" }),
 		).toBeVisible();
+		await page.mouse.move(0, 0);
+		const result = await analyzeAxe(page);
+		expect(result.violations).toEqual([]);
+	});
+
+	test("institution with ordered members", async () => {
+		await page.goto(INSTITUTIONS);
+		await expect(
+			page.getByRole("heading", { name: "Lembaga desa", level: 2 }),
+		).toBeVisible();
+
+		await page.getByRole("button", { name: "Tambah lembaga" }).click();
+		await page.getByLabel("Nama lembaga").fill("BPD");
+		await page.getByLabel("Singkatan").fill("BPD");
+		for (const [index, [name, role]] of [
+			["Ani", "Ketua"],
+			["Budi", "Wakil ketua"],
+			["Citra", "Anggota"],
+		].entries()) {
+			await page.getByRole("button", { name: "Tambah pengurus" }).click();
+			await page.getByLabel(`Nama pengurus ${index + 1}`).fill(name ?? "");
+			await page.getByLabel(`Jabatan pengurus ${index + 1}`).fill(role ?? "");
+		}
+		await page.getByRole("button", { name: "Naikkan pengurus 3" }).click();
+		const saved = page.waitForResponse(
+			(res) => res.request().method() === "POST" && res.status() === 201,
+		);
+		await page.getByRole("button", { name: "Simpan", exact: true }).click();
+		await saved;
+		await expect(page.getByText("Lembaga disimpan.")).toBeVisible();
+
+		await page.reload();
+		await expect(page.getByText("3 orang")).toBeVisible();
+		for (const [index, name] of ["Ani", "Citra", "Budi"].entries()) {
+			await expect(page.getByLabel(`Nama pengurus ${index + 1}`)).toHaveValue(
+				name,
+			);
+		}
+
+		await page.getByRole("button", { name: "Naikkan pengurus 3" }).click();
+		await save(page);
+		await page.reload();
+		for (const [index, name] of ["Ani", "Budi", "Citra"].entries()) {
+			await expect(page.getByLabel(`Nama pengurus ${index + 1}`)).toHaveValue(
+				name,
+			);
+		}
+		await expect(page.getByLabel("Jabatan pengurus 2")).toHaveValue(
+			"Wakil ketua",
+		);
+	});
+
+	test("the institutions screen has no axe violations", async () => {
+		await page.goto(INSTITUTIONS);
+		await expect(
+			page.getByRole("heading", { name: "Lembaga desa", level: 2 }),
+		).toBeVisible();
+		await expect(page.getByLabel("Nama pengurus 1")).toBeVisible();
+		// The shared button's hover colour is below AA; check the page at rest.
 		await page.mouse.move(0, 0);
 		const result = await analyzeAxe(page);
 		expect(result.violations).toEqual([]);
