@@ -160,8 +160,6 @@ test.describe("village", () => {
 		await expect(
 			page.getByRole("heading", { name: "Pengaturan desa", level: 2 }),
 		).toBeVisible();
-		// The shared button's hover colour is below AA; check the page at rest.
-		await page.mouse.move(0, 0);
 		const result = await analyzeAxe(page);
 		expect(result.violations).toEqual([]);
 	});
@@ -201,8 +199,6 @@ test.describe("village", () => {
 	test("the profile screen has no axe violations", async () => {
 		await page.goto(PROFILE);
 		await expect(page.getByText("Visi & misi", { exact: true })).toBeVisible();
-		// The shared button's hover colour is below AA; check the page at rest.
-		await page.mouse.move(0, 0);
 		const result = await analyzeAxe(page);
 		expect(result.violations).toEqual([]);
 	});
@@ -256,8 +252,6 @@ test.describe("village", () => {
 		).toBeVisible();
 		await page.getByRole("button", { name: /^Tambah (?!RW|RT)/ }).click();
 		await expect(page.getByRole("dialog")).toBeVisible();
-		// The shared button's hover colour is below AA; check the page at rest.
-		await page.mouse.move(0, 0);
 		const result = await analyzeAxe(page);
 		expect(result.violations).toEqual([]);
 	});
@@ -375,8 +369,6 @@ test.describe("village", () => {
 			"Daftar perangkat",
 		]) {
 			await page.getByRole("tab", { name: tab }).click();
-			// The shared button's hover colour is below AA; check at rest.
-			await page.mouse.move(0, 0);
 			const result = await analyzeAxe(page);
 			expect(result.violations).toEqual([]);
 		}
@@ -385,7 +377,6 @@ test.describe("village", () => {
 		await expect(
 			page.getByRole("dialog", { name: "Catat masa jabatan" }),
 		).toBeVisible();
-		await page.mouse.move(0, 0);
 		const result = await analyzeAxe(page);
 		expect(result.violations).toEqual([]);
 	});
@@ -443,8 +434,6 @@ test.describe("village", () => {
 			page.getByRole("heading", { name: "Lembaga desa", level: 2 }),
 		).toBeVisible();
 		await expect(page.getByLabel("Nama pengurus 1")).toBeVisible();
-		// The shared button's hover colour is below AA; check the page at rest.
-		await page.mouse.move(0, 0);
 		const result = await analyzeAxe(page);
 		expect(result.violations).toEqual([]);
 	});
@@ -500,8 +489,6 @@ test.describe("village", () => {
 			page.getByRole("heading", { name: "Indeks Desa", level: 2 }),
 		).toBeVisible();
 		await expect(page.getByText("2023 · IDM")).toBeVisible();
-		// The shared button's hover colour is below AA; check the page at rest.
-		await page.mouse.move(0, 0);
 		const result = await analyzeAxe(page);
 		expect(result.violations).toEqual([]);
 	});
@@ -656,8 +643,6 @@ test.describe("village", () => {
 		).toBeVisible();
 		await expect(page.getByRole("row", { name: /SDN 1 Cikadu/ })).toBeVisible();
 		await expect(page.locator(".leaflet-overlay-pane path")).toHaveCount(1);
-		// The shared button's hover colour is below AA; check the page at rest.
-		await page.mouse.move(0, 0);
 		const result = await analyzeAxe(page);
 		expect(result.violations).toEqual([]);
 	});
