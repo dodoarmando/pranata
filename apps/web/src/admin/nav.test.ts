@@ -21,6 +21,7 @@ describe("visibleNav", () => {
 			{ label: "Wilayah", to: "/admin/desa/wilayah" },
 			{ label: "Perangkat desa", to: "/admin/desa/perangkat" },
 			{ label: "Lembaga desa", to: "/admin/desa/lembaga" },
+			{ label: "Indeks Desa", to: "/admin/desa/indeks-desa" },
 			{ label: "Pengaturan desa", to: "/admin/desa/pengaturan" },
 		]);
 		expect(groups[1]?.items).toEqual([
