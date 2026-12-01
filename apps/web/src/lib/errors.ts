@@ -73,6 +73,7 @@ const MESSAGES: Record<string, string> = {
 	photo_not_ready: "Foto masih diproses. Tunggu sebentar.",
 	position_not_found: "Jabatan tidak ditemukan.",
 	official_not_found: "Perangkat desa tidak ditemukan.",
+	official_linked: "Perangkat desa ini sudah terhubung dengan pengguna lain.",
 	position_inactive: "Jabatan ini nonaktif.",
 	official_inactive: "Perangkat desa ini nonaktif.",
 	date_in_future: "Tanggal tidak boleh melewati hari ini.",

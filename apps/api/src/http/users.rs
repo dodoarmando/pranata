@@ -66,7 +66,7 @@ pub async fn list_users(
 ///
 /// # Errors
 /// 403 `permission_denied`, `sudo_required`, `administrator_only` or
-/// `permission_not_held`; 422 `validation_failed`; 409 `username_taken`.
+/// `permission_not_held`; 422 `validation_failed`; 409 `username_taken` or `official_linked`.
 #[utoipa::path(
     post,
     path = "/admin/users",
@@ -80,9 +80,9 @@ pub async fn list_users(
         (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
         (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "The Role lacks user.manage (code permission_denied), Sudo Mode is closed (code sudo_required), or the Role may not be assigned by this User (codes administrator_only, permission_not_held)", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The username is taken, also by a deactivated User (code username_taken)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The username is taken, also by a deactivated User (code username_taken), or the Official is linked to another User (code official_linked)", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Invalid fields (code validation_failed; field codes username_invalid, required, role_not_found)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid fields (code validation_failed; field codes username_invalid, required, role_not_found, official_not_found)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn create_user(
@@ -100,13 +100,14 @@ pub async fn create_user(
     Ok((StatusCode::CREATED, no_store(), Json(created)))
 }
 
-/// Change a User's display name or Role. The username never changes.
+/// Change a User's display name, Role or linked Official. The username never
+/// changes. An absent `official_id` keeps the link; `null` removes it.
 ///
 /// # Errors
 /// 403 `permission_denied`, `sudo_required`, `administrator_only`,
 /// `permission_not_held`, `stronger_user` or `own_role`; 422
 /// `validation_failed`; 404
-/// `user_not_found`; 409 `last_administrator`.
+/// `user_not_found`; 409 `last_administrator` or `official_linked`.
 #[utoipa::path(
     patch,
     path = "/admin/users/{id}",
@@ -124,9 +125,9 @@ pub async fn create_user(
         (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "The Role lacks user.manage (code permission_denied), Sudo Mode is closed (code sudo_required), the new Role may not be assigned by this User (codes administrator_only, permission_not_held), the User is out of reach (codes administrator_only, stronger_user), or the User is changing their own Role (code own_role)", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such User (code user_not_found)", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "No other active Administrator who can sign in would remain (code last_administrator)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "No other active Administrator who can sign in would remain (code last_administrator), or the Official is linked to another User (code official_linked)", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Invalid fields (code validation_failed; field codes required, role_not_found)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid fields (code validation_failed; field codes required, role_not_found, official_not_found)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn update_user(

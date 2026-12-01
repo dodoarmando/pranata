@@ -11,6 +11,11 @@
  */
 export interface CreateUserRequest {
   display_name: string;
+  /**
+     * An active Official not linked to another User, or `null` for none.
+     * @nullable
+     */
+  official_id?: string | null;
   role_id: string;
   /** Lower-cased and trimmed; it can never change or be reused. */
   username: string;

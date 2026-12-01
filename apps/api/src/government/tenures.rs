@@ -305,7 +305,7 @@ pub(super) async fn current(db: &PgPool) -> Result<HashMap<Uuid, TenureSummary>,
 }
 
 /// The titles of the Positions each Official holds now, in Position order.
-pub(super) async fn held_titles(db: &PgPool) -> Result<HashMap<Uuid, Vec<String>>, ApiError> {
+pub(crate) async fn held_titles(db: &PgPool) -> Result<HashMap<Uuid, Vec<String>>, ApiError> {
     let mut titles: HashMap<Uuid, Vec<String>> = HashMap::new();
     for tenure in list(db, Some(TenureStatus::Active)).await? {
         titles

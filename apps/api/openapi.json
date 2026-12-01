@@ -3148,7 +3148,7 @@
 			"post": {
 				"tags": ["users"],
 				"summary": "Add a User without a password and return their first Access Link. The link\nis shown only in this response.",
-				"description": "# Errors\n403 `permission_denied`, `sudo_required`, `administrator_only` or\n`permission_not_held`; 422 `validation_failed`; 409 `username_taken`.",
+				"description": "# Errors\n403 `permission_denied`, `sudo_required`, `administrator_only` or\n`permission_not_held`; 422 `validation_failed`; 409 `username_taken` or `official_linked`.",
 				"operationId": "createUser",
 				"parameters": [
 					{
@@ -3213,7 +3213,7 @@
 						}
 					},
 					"409": {
-						"description": "The username is taken, also by a deactivated User (code username_taken)",
+						"description": "The username is taken, also by a deactivated User (code username_taken), or the Official is linked to another User (code official_linked)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -3233,7 +3233,7 @@
 						}
 					},
 					"422": {
-						"description": "Invalid fields (code validation_failed; field codes username_invalid, required, role_not_found)",
+						"description": "Invalid fields (code validation_failed; field codes username_invalid, required, role_not_found, official_not_found)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -3253,8 +3253,8 @@
 		"/api/admin/users/{id}": {
 			"patch": {
 				"tags": ["users"],
-				"summary": "Change a User's display name or Role. The username never changes.",
-				"description": "# Errors\n403 `permission_denied`, `sudo_required`, `administrator_only`,\n`permission_not_held`, `stronger_user` or `own_role`; 422\n`validation_failed`; 404\n`user_not_found`; 409 `last_administrator`.",
+				"summary": "Change a User's display name, Role or linked Official. The username never\nchanges. An absent `official_id` keeps the link; `null` removes it.",
+				"description": "# Errors\n403 `permission_denied`, `sudo_required`, `administrator_only`,\n`permission_not_held`, `stronger_user` or `own_role`; 422\n`validation_failed`; 404\n`user_not_found`; 409 `last_administrator` or `official_linked`.",
 				"operationId": "updateUser",
 				"parameters": [
 					{
@@ -3339,7 +3339,7 @@
 						}
 					},
 					"409": {
-						"description": "No other active Administrator who can sign in would remain (code last_administrator)",
+						"description": "No other active Administrator who can sign in would remain (code last_administrator), or the Official is linked to another User (code official_linked)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -3359,7 +3359,7 @@
 						}
 					},
 					"422": {
-						"description": "Invalid fields (code validation_failed; field codes required, role_not_found)",
+						"description": "Invalid fields (code validation_failed; field codes required, role_not_found, official_not_found)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -5100,6 +5100,11 @@
 					"display_name": {
 						"type": "string"
 					},
+					"official_id": {
+						"type": ["string", "null"],
+						"format": "uuid",
+						"description": "An active Official not linked to another User, or `null` for none."
+					},
 					"role_id": {
 						"type": "string",
 						"format": "uuid"
@@ -5310,6 +5315,23 @@
 						"type": "string"
 					},
 					"version": {
+						"type": "string"
+					}
+				}
+			},
+			"LinkedUser": {
+				"type": "object",
+				"description": "The User an Official is linked to.",
+				"required": ["id", "username", "display_name"],
+				"properties": {
+					"display_name": {
+						"type": "string"
+					},
+					"id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"username": {
 						"type": "string"
 					}
 				}
@@ -5551,6 +5573,26 @@
 				},
 				"additionalProperties": false
 			},
+			"OfficialLink": {
+				"type": "object",
+				"description": "The Official a User is linked to.",
+				"required": ["id", "name", "positions"],
+				"properties": {
+					"id": {
+						"$ref": "#/components/schemas/OfficialId"
+					},
+					"name": {
+						"type": "string"
+					},
+					"positions": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Titles of the Positions the Official holds now."
+					}
+				}
+			},
 			"OfficialRef": {
 				"type": "object",
 				"description": "An Official as other screens refer to them.",
@@ -5610,6 +5652,17 @@
 							"type": "string"
 						},
 						"description": "Titles of the Positions the Official holds now."
+					},
+					"user": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/LinkedUser",
+								"description": "The User linked to the Official, if any."
+							},
+							{
+								"type": "null"
+							}
+						]
 					}
 				}
 			},
@@ -6472,6 +6525,11 @@
 					"display_name": {
 						"type": ["string", "null"]
 					},
+					"official_id": {
+						"type": ["string", "null"],
+						"format": "uuid",
+						"description": "The Official to link: absent keeps the link, `null` removes it."
+					},
 					"role_id": {
 						"type": ["string", "null"],
 						"format": "uuid"
@@ -6526,6 +6584,17 @@
 					},
 					"is_active": {
 						"type": "boolean"
+					},
+					"official": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/OfficialLink",
+								"description": "The Official the User is, if any."
+							},
+							{
+								"type": "null"
+							}
+						]
 					},
 					"passkey_count": {
 						"type": "integer",

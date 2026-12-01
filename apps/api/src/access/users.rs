@@ -25,12 +25,17 @@ use time::OffsetDateTime;
 use url::Url;
 use utoipa::ToSchema;
 
+use std::collections::HashMap;
+
+use uuid::Uuid;
+
 use super::{Permission, RoleRef, can_manage, can_manage_user};
 use crate::{
     ApiError, FieldError,
     audit::{self, AuditAction, NewAuditEntry},
     auth::{self, CurrentUser, access_link},
-    ids::{PasskeyId, RoleId, UserId},
+    government::tenures,
+    ids::{OfficialId, PasskeyId, RoleId, UserId},
 };
 
 /// A User as the Users screen lists them.
@@ -46,9 +51,20 @@ pub struct UserSummary {
     pub has_password: bool,
     /// How many Passkeys the User registered.
     pub passkey_count: i64,
+    /// The Official the User is, if any.
+    pub official: Option<OfficialLink>,
     #[serde(with = "time::serde::rfc3339")]
     #[schema(value_type = String, format = DateTime)]
     pub created_at: OffsetDateTime,
+}
+
+/// The Official a User is linked to.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct OfficialLink {
+    pub id: OfficialId,
+    pub name: String,
+    /// Titles of the Positions the Official holds now.
+    pub positions: Vec<String>,
 }
 
 /// A new Access Link, shown once. Only the hash of its token is stored.
@@ -97,6 +113,10 @@ pub struct CreateUserRequest {
     pub display_name: String,
     #[schema(value_type = uuid::Uuid)]
     pub role_id: RoleId,
+    /// An active Official not linked to another User, or `null` for none.
+    #[serde(default)]
+    #[schema(value_type = Option<uuid::Uuid>)]
+    pub official_id: Option<OfficialId>,
 }
 
 /// An edit of a User. A missing field stays as it is. The username never
@@ -109,6 +129,19 @@ pub struct UpdateUserRequest {
     #[serde(default)]
     #[schema(value_type = Option<uuid::Uuid>)]
     pub role_id: Option<RoleId>,
+    /// The Official to link: absent keeps the link, `null` removes it.
+    #[serde(default, deserialize_with = "present")]
+    #[schema(value_type = Option<uuid::Uuid>, nullable)]
+    pub official_id: Option<Option<OfficialId>>,
+}
+
+/// Tell an absent key (`None`, by `default`) from a `null` (`Some(None)`).
+fn present<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    T::deserialize(deserializer).map(Some)
 }
 
 /// The token of a new Access Link and when it expires.
@@ -137,11 +170,22 @@ struct SummaryRow {
     role_id: RoleId,
     role_name: String,
     is_administrator: bool,
+    official_id: Option<Uuid>,
+    official_name: Option<String>,
 }
 
-impl From<SummaryRow> for UserSummary {
-    fn from(row: SummaryRow) -> Self {
-        Self {
+impl SummaryRow {
+    fn into_summary(self, titles: &HashMap<Uuid, Vec<String>>) -> UserSummary {
+        let row = self;
+        UserSummary {
+            official: row
+                .official_id
+                .zip(row.official_name)
+                .map(|(id, name)| OfficialLink {
+                    id: OfficialId(id),
+                    name,
+                    positions: titles.get(&id).cloned().unwrap_or_default(),
+                }),
             id: row.id,
             username: row.username,
             display_name: row.display_name,
@@ -159,41 +203,192 @@ impl From<SummaryRow> for UserSummary {
 }
 
 /// Every User, or only `only`: active ones first, then by name.
-async fn summaries(
-    conn: &mut PgConnection,
-    only: Option<UserId>,
-) -> anyhow::Result<Vec<UserSummary>> {
+async fn summaries(db: &PgPool, only: Option<UserId>) -> Result<Vec<UserSummary>, ApiError> {
     let rows = sqlx::query_as!(
         SummaryRow,
         r#"SELECT u.id AS "id: UserId", u.username, u.display_name, u.is_active,
                   u.password_hash IS NOT NULL AS "has_password!",
                   (SELECT count(*) FROM passkeys p WHERE p.user_id = u.id) AS "passkey_count!",
                   u.created_at,
-                  r.id AS "role_id: RoleId", r.name AS role_name, r.is_administrator
+                  r.id AS "role_id: RoleId", r.name AS role_name, r.is_administrator,
+                  o.id AS "official_id?", o.name AS "official_name?"
            FROM users u JOIN roles r ON r.id = u.role_id
+                LEFT JOIN officials o ON o.user_id = u.id
            WHERE $1::uuid IS NULL OR u.id = $1
            ORDER BY u.is_active DESC, lower(u.display_name), u.username"#,
         only.map(|id| id.0),
     )
-    .fetch_all(conn)
+    .fetch_all(db)
     .await
     .context("listing users")?;
-    Ok(rows.into_iter().map(UserSummary::from).collect())
+    let titles = if rows.iter().any(|row| row.official_id.is_some()) {
+        tenures::held_titles(db).await?
+    } else {
+        HashMap::new()
+    };
+    Ok(rows
+        .into_iter()
+        .map(|row| row.into_summary(&titles))
+        .collect())
 }
 
-async fn summary(conn: &mut PgConnection, id: UserId) -> anyhow::Result<UserSummary> {
-    summaries(conn, Some(id))
+async fn summary(db: &PgPool, id: UserId) -> Result<UserSummary, ApiError> {
+    summaries(db, Some(id))
         .await?
         .pop()
-        .context("the user just written is missing")
+        .ok_or_else(|| anyhow::anyhow!("the user just written is missing").into())
 }
 
 /// Every User, active ones first, then by display name.
 ///
 /// # Errors
 /// Fails when the query fails.
-pub async fn list(db: &PgPool) -> anyhow::Result<Vec<UserSummary>> {
-    summaries(&mut *db.acquire().await?, None).await
+pub async fn list(db: &PgPool) -> Result<Vec<UserSummary>, ApiError> {
+    summaries(db, None).await
+}
+
+/// An Official a User may be linked to, locked for the transaction.
+struct LinkTarget {
+    id: Uuid,
+    name: String,
+    is_active: bool,
+    user_id: Option<Uuid>,
+}
+
+async fn lock_official(conn: &mut PgConnection, id: Uuid) -> anyhow::Result<Option<LinkTarget>> {
+    sqlx::query_as!(
+        LinkTarget,
+        "SELECT id, name, is_active, user_id FROM officials WHERE id = $1 FOR NO KEY UPDATE",
+        id
+    )
+    .fetch_optional(conn)
+    .await
+    .context("locking the official")
+}
+
+fn official_not_found() -> FieldError {
+    FieldError {
+        field: "official_id".to_owned(),
+        code: "official_not_found".to_owned(),
+    }
+}
+
+/// The Official a request names, unless they are missing or inactive (a
+/// field error). `current` is the Official the User already is: naming them
+/// again is no change, so they pass whatever their state.
+async fn find_official(
+    conn: &mut PgConnection,
+    id: Option<OfficialId>,
+    current: Option<Uuid>,
+    errors: &mut Vec<FieldError>,
+) -> anyhow::Result<Option<LinkTarget>> {
+    let Some(id) = id else {
+        return Ok(None);
+    };
+    let found = lock_official(conn, id.0).await?;
+    match &found {
+        Some(official) if official.is_active || current == Some(official.id) => {}
+        _ => errors.push(official_not_found()),
+    }
+    Ok(found)
+}
+
+/// 409 `official_linked` when the Official is another User's.
+fn ensure_unlinked(official: Option<&LinkTarget>, user: Option<UserId>) -> Result<(), ApiError> {
+    match official {
+        Some(official)
+            if official
+                .user_id
+                .is_some_and(|linked| Some(UserId(linked)) != user) =>
+        {
+            Err(ApiError::Conflict("official_linked"))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// The Official a User is linked to now and the one a request asks for.
+#[allow(
+    clippy::option_option,
+    reason = "absent, null and an Official are three cases"
+)]
+struct LinkChange {
+    current: Option<(Uuid, String)>,
+    /// `None` when the request has no `official_id`.
+    asked: Option<Option<LinkTarget>>,
+}
+
+impl LinkChange {
+    fn requested(&self) -> Option<&LinkTarget> {
+        self.asked.as_ref().and_then(Option::as_ref)
+    }
+
+    fn before(&self) -> Option<&str> {
+        self.current.as_ref().map(|(_, name)| name.as_str())
+    }
+
+    fn after(&self) -> Option<&str> {
+        match &self.asked {
+            Some(asked) => asked.as_ref().map(|official| official.name.as_str()),
+            None => self.before(),
+        }
+    }
+
+    fn changed(&self) -> bool {
+        self.asked.is_some()
+            && self.current.as_ref().map(|(id, _)| *id) != self.requested().map(|o| o.id)
+    }
+}
+
+/// Read the User's link and lock the Official a request names.
+#[allow(
+    clippy::option_option,
+    reason = "absent, null and an Official are three cases"
+)]
+async fn read_link_request(
+    conn: &mut PgConnection,
+    user: UserId,
+    asked: Option<Option<OfficialId>>,
+    errors: &mut Vec<FieldError>,
+) -> anyhow::Result<LinkChange> {
+    let current = sqlx::query!("SELECT id, name FROM officials WHERE user_id = $1", user.0)
+        .fetch_optional(&mut *conn)
+        .await?
+        .map(|row| (row.id, row.name));
+    let asked = match asked {
+        Some(official) => {
+            let current_id = current.as_ref().map(|(id, _)| *id);
+            Some(find_official(conn, official, current_id, errors).await?)
+        }
+        None => None,
+    };
+    Ok(LinkChange { current, asked })
+}
+
+/// Link `user` to `official`, or to nobody, freeing any earlier Official.
+async fn set_link(
+    conn: &mut PgConnection,
+    user: UserId,
+    official: Option<&LinkTarget>,
+) -> anyhow::Result<()> {
+    sqlx::query!(
+        "UPDATE officials SET user_id = NULL WHERE user_id = $1",
+        user.0
+    )
+    .execute(&mut *conn)
+    .await
+    .context("unlinking the official")?;
+    if let Some(official) = official {
+        sqlx::query!(
+            "UPDATE officials SET user_id = $2 WHERE id = $1",
+            official.id,
+            user.0
+        )
+        .execute(conn)
+        .await
+        .context("linking the official")?;
+    }
+    Ok(())
 }
 
 /// The User a write acts on, locked for the rest of the transaction.
@@ -381,7 +576,7 @@ fn role_vanished(error: ApiError) -> ApiError {
 /// # Errors
 /// 403 `administrator_only` or `permission_not_held` for a Role the actor may
 /// not assign; 422 `validation_failed` (fields `username`, `display_name`,
-/// `role_id`); 409 `username_taken`.
+/// `role_id`, `official_id`); 409 `username_taken` or `official_linked`.
 pub async fn create(
     db: &PgPool,
     actor: &CurrentUser,
@@ -393,7 +588,9 @@ pub async fn create(
         can_manage(actor, role, permissions)?;
     }
 
+    let mut tx = db.begin().await?;
     let mut errors = Vec::new();
+    let official = find_official(&mut tx, request.official_id, None, &mut errors).await?;
     if auth::normalise_username(&request.username).is_err() {
         errors.push(FieldError {
             field: "username".to_owned(),
@@ -412,9 +609,10 @@ pub async fn create(
     if !errors.is_empty() {
         return Err(ApiError::Validation(errors));
     }
+    ensure_unlinked(official.as_ref(), None)?;
 
-    let created = auth::create_user_with_access_link(
-        db,
+    let created = auth::insert_user_with_access_link(
+        &mut tx,
         &request.username,
         &request.display_name,
         request.role_id,
@@ -423,7 +621,11 @@ pub async fn create(
     )
     .await
     .map_err(role_vanished)?;
-    let user = summary(&mut *db.acquire().await?, created.id).await?;
+    if official.is_some() {
+        set_link(&mut tx, created.id, official.as_ref()).await?;
+    }
+    tx.commit().await?;
+    let user = summary(db, created.id).await?;
     let link = IssuedLink {
         token: created.access_link_token,
         expires_at: now + access_link::LIFETIME,
@@ -436,6 +638,7 @@ pub async fn create(
 struct Audited<'a> {
     display_name: &'a str,
     role: &'a str,
+    official: Option<&'a str>,
 }
 
 /// Change a User's display name or Role.
@@ -443,8 +646,8 @@ struct Audited<'a> {
 /// # Errors
 /// 403 `administrator_only`, `permission_not_held` (the new Role),
 /// `stronger_user` (the User) or `own_role`; 422
-/// `validation_failed` (fields `display_name`, `role_id`); 404
-/// `user_not_found`; 409 `last_administrator`.
+/// `validation_failed` (fields `display_name`, `role_id`, `official_id`); 404
+/// `user_not_found`; 409 `last_administrator` or `official_linked`.
 pub async fn update(
     db: &PgPool,
     actor: &CurrentUser,
@@ -486,11 +689,13 @@ pub async fn update(
     if matches!(new_role, Some(None)) {
         errors.push(role_not_found());
     }
+    let link = read_link_request(&mut tx, id, request.official_id, &mut errors).await?;
     if !errors.is_empty() {
         return Err(ApiError::Validation(errors));
     }
 
     let target = target.ok_or_else(not_found)?;
+    ensure_unlinked(link.requested(), Some(id))?;
     let role = match new_role {
         Some(Some((role, _))) => role,
         _ => target.role.clone(),
@@ -503,17 +708,24 @@ pub async fn update(
     // Decide on the id, not the name: the two Role names were read by
     // different statements, and a rename in between could make a real change
     // look like none. The names only describe the change in the Audit Entry.
-    if display_name != target.display_name || role.id != target.role.id {
+    let (before_official, after_official) = (link.before(), link.after());
+    let official_changed = link.changed();
+    if display_name != target.display_name || role.id != target.role.id || official_changed {
         let changes = audit::diff(
             &Audited {
                 display_name: &target.display_name,
                 role: &target.role.name,
+                official: before_official,
             },
             &Audited {
                 display_name,
                 role: &role.name,
+                official: after_official,
             },
         );
+        if official_changed {
+            set_link(&mut tx, id, link.requested()).await?;
+        }
         sqlx::query!(
             "UPDATE users SET display_name = $2, role_id = $3 WHERE id = $1",
             id.0,
@@ -536,9 +748,8 @@ pub async fn update(
         )
         .await?;
     }
-    let user = summary(&mut tx, id).await?;
     tx.commit().await?;
-    Ok(user)
+    summary(db, id).await
 }
 
 /// Deactivate a User: end their sessions and revoke their unused Access Links.
@@ -584,9 +795,8 @@ pub async fn deactivate(
         )
         .await?;
     }
-    let user = summary(&mut tx, id).await?;
     tx.commit().await?;
-    Ok(user)
+    summary(db, id).await
 }
 
 /// Reactivate a User. They keep their password (and Passkeys), so they can
@@ -624,9 +834,8 @@ pub async fn reactivate(
         )
         .await?;
     }
-    let user = summary(&mut tx, id).await?;
     tx.commit().await?;
-    Ok(user)
+    summary(db, id).await
 }
 
 /// Issue a new Access Link for a User, revoking their earlier unused ones.

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT u.id AS \"id: UserId\", u.username, u.display_name, u.is_active,\n                  u.password_hash IS NOT NULL AS \"has_password!\",\n                  (SELECT count(*) FROM passkeys p WHERE p.user_id = u.id) AS \"passkey_count!\",\n                  u.created_at,\n                  r.id AS \"role_id: RoleId\", r.name AS role_name, r.is_administrator\n           FROM users u JOIN roles r ON r.id = u.role_id\n           WHERE $1::uuid IS NULL OR u.id = $1\n           ORDER BY u.is_active DESC, lower(u.display_name), u.username",
+  "query": "SELECT u.id AS \"id: UserId\", u.username, u.display_name, u.is_active,\n                  u.password_hash IS NOT NULL AS \"has_password!\",\n                  (SELECT count(*) FROM passkeys p WHERE p.user_id = u.id) AS \"passkey_count!\",\n                  u.created_at,\n                  r.id AS \"role_id: RoleId\", r.name AS role_name, r.is_administrator,\n                  o.id AS \"official_id?\", o.name AS \"official_name?\"\n           FROM users u JOIN roles r ON r.id = u.role_id\n                LEFT JOIN officials o ON o.user_id = u.id\n           WHERE $1::uuid IS NULL OR u.id = $1\n           ORDER BY u.is_active DESC, lower(u.display_name), u.username",
   "describe": {
     "columns": [
       {
@@ -102,6 +102,28 @@
             "name": "is_administrator"
           }
         }
+      },
+      {
+        "ordinal": 10,
+        "name": "official_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "officials",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "official_name?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "officials",
+            "name": "name"
+          }
+        }
       }
     ],
     "parameters": {
@@ -119,8 +141,10 @@
       false,
       false,
       false,
+      false,
+      false,
       false
     ]
   },
-  "hash": "5c552c8444d39733788aea7602072edc999b701ec6afe3f21584eb1121b27966"
+  "hash": "98948bc0f7b004e0ae8037dd3f662e542c21a1f4cb0b119a2f5595674a9b2428"
 }

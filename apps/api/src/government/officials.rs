@@ -2,6 +2,8 @@
 //! write holds its change, Audit Entry and cache purge job in one transaction
 //! and returns the job's id.
 
+use std::collections::HashMap;
+
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
@@ -42,6 +44,17 @@ pub struct OfficialSummary {
     pub is_active: bool,
     /// Titles of the Positions the Official holds now.
     pub positions: Vec<String>,
+    /// The User linked to the Official, if any.
+    pub user: Option<LinkedUser>,
+}
+
+/// The User an Official is linked to.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct LinkedUser {
+    #[schema(value_type = uuid::Uuid)]
+    pub id: UserId,
+    pub username: String,
+    pub display_name: String,
 }
 
 /// The audited fields.
@@ -137,6 +150,28 @@ async fn summaries(db: &PgPool, rows: Vec<Row>) -> Result<Vec<OfficialSummary>, 
     let photos: Vec<Uuid> = rows.iter().filter_map(|row| row.photo_asset_id).collect();
     let mut refs = media::refs(db, &photos).await?;
     let mut titles = tenures::held_titles(db).await?;
+    let ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
+    let mut users: HashMap<Uuid, LinkedUser> = sqlx::query!(
+        r#"SELECT o.id AS official_id, u.id AS "user_id: UserId", u.username, u.display_name
+           FROM officials o JOIN users u ON u.id = o.user_id
+           WHERE o.id = ANY($1)"#,
+        &ids
+    )
+    .fetch_all(db)
+    .await
+    .context("reading the linked users")?
+    .into_iter()
+    .map(|row| {
+        (
+            row.official_id,
+            LinkedUser {
+                id: row.user_id,
+                username: row.username,
+                display_name: row.display_name,
+            },
+        )
+    })
+    .collect();
     Ok(rows
         .into_iter()
         .map(|row| OfficialSummary {
@@ -146,6 +181,7 @@ async fn summaries(db: &PgPool, rows: Vec<Row>) -> Result<Vec<OfficialSummary>, 
             nipd: row.nipd,
             is_active: row.is_active,
             positions: titles.remove(&row.id).unwrap_or_default(),
+            user: users.remove(&row.id),
         })
         .collect())
 }
