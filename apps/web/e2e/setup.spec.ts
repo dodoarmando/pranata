@@ -3,6 +3,7 @@ import {
 	type BrowserContext,
 	expect,
 	type Page,
+	request,
 	test,
 } from "@playwright/test";
 import { analyzeAxe } from "./axe";
@@ -98,6 +99,101 @@ test.describe("setup wizard", () => {
 		await expect(page.getByRole("alert")).toContainText(
 			"Kode desa tidak ditemukan",
 		);
+	});
+
+	test("wizard without village.manage shows only the message", async ({
+		browser,
+	}) => {
+		const password = "tamu-password-123";
+		const api = await request.newContext({
+			baseURL: NOINIT_ORIGIN,
+			ignoreHTTPSErrors: true,
+		});
+		const login = await api.post("/api/auth/login", {
+			data: { username: SETUP_ADMIN_USERNAME, password: SETUP_ADMIN_PASSWORD },
+		});
+		expect(login.ok()).toBeTruthy();
+		const { csrf_token: csrf } = (await login.json()) as { csrf_token: string };
+		const headers = { "x-csrf-token": csrf };
+		const sudo = await api.post("/api/auth/sudo", {
+			headers,
+			data: { password: SETUP_ADMIN_PASSWORD },
+		});
+		expect(sudo.ok()).toBeTruthy();
+		const role = await api.post("/api/admin/roles", {
+			headers,
+			data: { name: "Peninjau Log", permissions: ["audit.read"] },
+		});
+		expect(role.ok()).toBeTruthy();
+		const { id } = (await role.json()) as { id: string };
+		const created = await api.post("/api/admin/users", {
+			headers,
+			data: { display_name: "Tamu", username: "tamu", role_id: id },
+		});
+		expect(created.ok()).toBeTruthy();
+		const { access_link } = (await created.json()) as {
+			access_link: { url: string };
+		};
+		await api.dispose();
+
+		const guest = await browser.newContext({
+			baseURL: NOINIT_ORIGIN,
+			ignoreHTTPSErrors: true,
+			viewport: { width: 390, height: 844 },
+		});
+		const guestPage = await guest.newPage();
+		await guestPage.goto(`/akses${new URL(access_link.url).hash}`);
+		await guestPage.getByLabel("Kata sandi baru").fill(password);
+		await guestPage.getByLabel("Ulangi kata sandi").fill(password);
+		await guestPage.getByRole("button", { name: "Simpan kata sandi" }).click();
+		await expect(guestPage).toHaveURL(/\/masuk$/);
+		await guestPage.getByLabel("Nama pengguna").fill("tamu");
+		await guestPage.getByLabel("Kata sandi", { exact: true }).fill(password);
+		await guestPage.getByRole("button", { name: "Masuk", exact: true }).click();
+		await expect(guestPage).toHaveURL(/\/admin\/siapkan$/);
+
+		await expect(guestPage.getByRole("alert")).toHaveText(
+			"Desa belum disiapkan. Minta Administrator menyelesaikan penyiapan.",
+		);
+		await expect(guestPage.getByLabel("Kode desa")).toHaveCount(0);
+		await expect(guestPage.getByText(/^Langkah /)).toHaveCount(0);
+		await guest.close();
+	});
+
+	test("each step focuses its heading", async () => {
+		await page.goto("/admin/siapkan");
+		await checkCode(page, FIXTURE_CODE);
+		await page.getByRole("button", { name: "Lanjut" }).click();
+		await expect(page.getByRole("heading", { name: "Wilayah" })).toBeFocused();
+		await page.getByRole("button", { name: "Lanjut" }).click();
+		await expect(page.getByRole("heading", { name: "Selesai" })).toBeFocused();
+		await page.getByRole("button", { name: "Kembali" }).click();
+		await expect(page.getByRole("heading", { name: "Wilayah" })).toBeFocused();
+		await page.getByRole("button", { name: "Kembali" }).click();
+		await expect(
+			page.getByRole("heading", { name: "Kode desa" }),
+		).toBeFocused();
+	});
+
+	test("sign out from the wizard", async () => {
+		await page.goto("/admin/siapkan");
+		const signOut = page.getByRole("button", { name: "Keluar" });
+		await expect(signOut).toBeVisible();
+		await checkCode(page, FIXTURE_CODE);
+		await expect(signOut).toBeVisible();
+		await page.getByRole("button", { name: "Lanjut" }).click();
+		await expect(signOut).toBeVisible();
+		await page.getByRole("button", { name: "Lanjut" }).click();
+		await expect(page.getByRole("heading", { name: "Selesai" })).toBeVisible();
+		await signOut.click();
+		await expect(page).toHaveURL(/\/masuk$/);
+
+		await page.getByLabel("Nama pengguna").fill(SETUP_ADMIN_USERNAME);
+		await page
+			.getByLabel("Kata sandi", { exact: true })
+			.fill(SETUP_ADMIN_PASSWORD);
+		await page.getByRole("button", { name: "Masuk", exact: true }).click();
+		await expect(page).toHaveURL(/\/admin\/siapkan$/);
 	});
 
 	test("every wizard step has no axe violations", async () => {
