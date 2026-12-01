@@ -400,9 +400,12 @@ pub async fn create_child(
 ) -> Result<(RegionChild, i64), ApiError> {
     let number = unit_number(number)?;
     let mut tx = db.begin().await.context("starting transaction")?;
+    // Lock order: the village row, then region rows (as `reorder_hamlets` and
+    // `create_hamlet` do), so concurrent writes cannot deadlock.
+    let village_has_rw = has_rw(&mut tx, false).await?;
     let parent = lock(&mut tx, parent).await?;
     let level = match RegionLevel::from_db(&parent.level)? {
-        RegionLevel::Hamlet if has_rw(&mut tx, false).await? => RegionLevel::Rw,
+        RegionLevel::Hamlet if village_has_rw => RegionLevel::Rw,
         RegionLevel::Hamlet | RegionLevel::Rw => RegionLevel::Rt,
         RegionLevel::Rt => return Err(invalid("parent_id", "region_parent_invalid")),
     };

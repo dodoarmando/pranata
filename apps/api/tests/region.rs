@@ -651,3 +651,33 @@ async fn region_routes_need_village_manage(pool: PgPool) {
     }
     assert_eq!(h.tree().await["hamlets"].as_array().unwrap().len(), 1);
 }
+
+#[sqlx::test]
+async fn create_child_and_reorder_do_not_deadlock(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let a = h.hamlet("A").await;
+    let b = h.hamlet("B").await;
+    for round in 1..=6 {
+        let order = if round % 2 == 0 { [&a, &b] } else { [&b, &a] };
+        let (child, reorder) = tokio::join!(
+            h.child_reply(&a, round),
+            h.send(
+                Method::PUT,
+                "/api/admin/region/hamlets/order",
+                Some(json!({"ids": order})),
+            ),
+        );
+        assert_eq!(
+            child.status,
+            StatusCode::CREATED,
+            "round {round}: {}",
+            child.body
+        );
+        assert_eq!(
+            reorder.status,
+            StatusCode::NO_CONTENT,
+            "round {round}: {}",
+            reorder.body
+        );
+    }
+}
