@@ -59,7 +59,7 @@ test.describe("village", () => {
 	test("settings are saved and shown back", async () => {
 		await page.goto(SETTINGS);
 		await expect(
-			page.getByRole("heading", { name: "Pengaturan desa" }),
+			page.getByRole("heading", { name: "Pengaturan desa", level: 2 }),
 		).toBeVisible();
 
 		await page.getByRole("button", { name: "Banjar", exact: true }).click();
@@ -104,7 +104,7 @@ test.describe("village", () => {
 	test("the settings screen has no axe violations", async () => {
 		await page.goto(SETTINGS);
 		await expect(
-			page.getByRole("heading", { name: "Pengaturan desa" }),
+			page.getByRole("heading", { name: "Pengaturan desa", level: 2 }),
 		).toBeVisible();
 		// The shared button's hover colour is below AA; check the page at rest.
 		await page.mouse.move(0, 0);
