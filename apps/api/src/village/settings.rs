@@ -5,14 +5,14 @@
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sqlx::{PgPool, types::time::OffsetDateTime as DbTime};
+use sqlx::{PgConnection, PgPool, types::time::OffsetDateTime as DbTime};
 use time::OffsetDateTime;
 use url::Url;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::{colour, setup};
-use crate::writes::{self, invalid};
+use crate::writes::{self, Outcome, invalid};
 use crate::{
     ApiError, FieldError,
     audit::{self, AuditAction, NewAuditEntry},
@@ -486,6 +486,25 @@ async fn ensure_no_region_levels(conn: &mut sqlx::PgConnection) -> Result<(), Ap
     Ok(())
 }
 
+/// The logo must be an image that finished processing.
+async fn ensure_logo_ready(conn: &mut PgConnection, id: Uuid) -> Result<(), ApiError> {
+    let ready = sqlx::query_scalar!(
+        r#"SELECT EXISTS (
+               SELECT 1 FROM media_assets
+               WHERE id = $1 AND kind = 'image' AND status = 'ready'
+           ) AS "ready!""#,
+        id
+    )
+    .fetch_one(conn)
+    .await
+    .context("checking the logo asset")?;
+    if ready {
+        Ok(())
+    } else {
+        Err(ApiError::Unprocessable("logo_not_ready"))
+    }
+}
+
 /// Replace the settings. One transaction holds the update, its Audit Entry
 /// and the cache purge job; the job's id is returned with the settings.
 ///
@@ -498,7 +517,7 @@ pub async fn update(
     db: &PgPool,
     actor: UserId,
     input: VillageSettingsUpdate,
-) -> Result<(VillageSettings, i64), ApiError> {
+) -> Result<Outcome<VillageSettings>, ApiError> {
     let after = validate(&input).map_err(ApiError::Validation)?;
     let hours = serde_json::to_value(&after.office_hours).context("encoding office hours")?;
     let links = serde_json::to_value(&after.social_links).context("encoding social links")?;
@@ -528,19 +547,20 @@ pub async fn update(
     }
 
     if let Some(logo) = after.logo_asset_id {
-        let ready = sqlx::query_scalar!(
-            r#"SELECT EXISTS (
-                   SELECT 1 FROM media_assets
-                   WHERE id = $1 AND kind = 'image' AND status = 'ready'
-               ) AS "ready!""#,
-            logo
-        )
-        .fetch_one(&mut *tx)
-        .await
-        .context("checking the logo asset")?;
-        if !ready {
-            return Err(ApiError::Unprocessable("logo_not_ready"));
-        }
+        ensure_logo_ready(&mut tx, logo).await?;
+    }
+
+    let changes = audit::diff(&before, &after);
+    if changes.is_empty() {
+        // Nothing was written; end the transaction to release the row lock.
+        tx.commit()
+            .await
+            .context("ending the settings transaction")?;
+        let logo = logo_ref(db, after.logo_asset_id).await?;
+        return Ok(Outcome::Unchanged(VillageSettings {
+            settings: after.into_public(logo),
+            updated_at: stored_at,
+        }));
     }
 
     let updated_at = sqlx::query_scalar!(
@@ -580,7 +600,7 @@ pub async fn update(
             object_type: "village",
             object_id: "1".to_owned(),
             summary: "Village settings updated".to_owned(),
-            changes: audit::diff(&before, &after),
+            changes,
         },
     )
     .await?;
@@ -590,11 +610,11 @@ pub async fn update(
         .context("committing the settings update")?;
 
     let logo = logo_ref(db, after.logo_asset_id).await?;
-    Ok((
-        VillageSettings {
+    Ok(Outcome::Changed {
+        value: VillageSettings {
             settings: after.into_public(logo),
             updated_at,
         },
-        purge_job,
-    ))
+        purge_job: Some(purge_job),
+    })
 }

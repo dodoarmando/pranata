@@ -10,7 +10,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::boundary::{inside_indonesia, latitude_in_box, longitude_in_box};
-use crate::writes::{enqueue_purge, invalid, lock_village};
+use crate::writes::{Outcome, enqueue_purge, invalid, lock_village};
 use crate::{
     ApiError,
     audit::{self, AuditAction, NewAuditEntry},
@@ -245,7 +245,8 @@ pub async fn create(
     Ok((created, job))
 }
 
-/// Save a changed Landmark, record it and queue the purge.
+/// Save a changed Landmark, record it and queue the purge. Nothing is saved
+/// when no field differs.
 async fn save(
     mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
     actor: UserId,
@@ -253,7 +254,11 @@ async fn save(
     after: Landmark,
     action: AuditAction,
     summary: String,
-) -> Result<(Landmark, i64), ApiError> {
+) -> Result<Outcome<Landmark>, ApiError> {
+    let changes = audit::diff(&Tracked::from(before), &Tracked::from(&after));
+    if changes.is_empty() {
+        return Ok(Outcome::Unchanged(after));
+    }
     sqlx::query!(
         "UPDATE landmarks
          SET name = $2, category = $3, latitude = $4, longitude = $5, is_active = $6
@@ -276,13 +281,16 @@ async fn save(
             object_type: OBJECT_TYPE,
             object_id: after.id.0.to_string(),
             summary,
-            changes: audit::diff(&Tracked::from(before), &Tracked::from(&after)),
+            changes,
         },
     )
     .await?;
     let job = enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the landmark")?;
-    Ok((after, job))
+    Ok(Outcome::Changed {
+        value: after,
+        purge_job: Some(job),
+    })
 }
 
 /// Change the given fields of a Landmark.
@@ -295,7 +303,7 @@ pub async fn update(
     actor: UserId,
     id: LandmarkId,
     input: LandmarkUpdate,
-) -> Result<(Landmark, i64), ApiError> {
+) -> Result<Outcome<Landmark>, ApiError> {
     let name = input
         .name
         .as_deref()
@@ -331,7 +339,7 @@ pub async fn set_active(
     actor: UserId,
     id: LandmarkId,
     is_active: bool,
-) -> Result<(Landmark, i64), ApiError> {
+) -> Result<Outcome<Landmark>, ApiError> {
     let mut tx = db.begin().await.context("starting transaction")?;
     lock_village(&mut tx).await?;
     let before = locked(&mut tx, id).await?;

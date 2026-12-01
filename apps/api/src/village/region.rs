@@ -15,7 +15,8 @@ use crate::{
     audit::{self, AuditAction, NewAuditEntry},
     government::{OfficialRef, tenures},
     ids::{RegionUnitId, UserId},
-    ordering, writes,
+    ordering,
+    writes::{self, Outcome},
 };
 
 const NAME_MAX: usize = 60;
@@ -506,9 +507,12 @@ pub async fn deactivate(
     db: &PgPool,
     actor: UserId,
     id: RegionUnitId,
-) -> Result<(RegionUnit, i64), ApiError> {
+) -> Result<Outcome<RegionUnit>, ApiError> {
     let mut tx = db.begin().await.context("starting transaction")?;
     let unit = lock(&mut tx, id).await?;
+    if !unit.is_active {
+        return unchanged(tx, &unit).await;
+    }
     let active_children = sqlx::query_scalar!(
         r#"SELECT EXISTS (
                SELECT 1 FROM region_units WHERE parent_id = $1 AND is_active
@@ -546,9 +550,12 @@ pub async fn reactivate(
     db: &PgPool,
     actor: UserId,
     id: RegionUnitId,
-) -> Result<(RegionUnit, i64), ApiError> {
+) -> Result<Outcome<RegionUnit>, ApiError> {
     let mut tx = db.begin().await.context("starting transaction")?;
     let unit = lock(&mut tx, id).await?;
+    if unit.is_active {
+        return unchanged(tx, &unit).await;
+    }
     if let Some(parent) = unit.parent_id {
         // Shared, so the parent cannot be deactivated meanwhile.
         let active = sqlx::query_scalar!(
@@ -565,12 +572,21 @@ pub async fn reactivate(
     set_active(tx, actor, unit, true).await
 }
 
+/// The unit as it stands, for a write that changed nothing.
+async fn unchanged(
+    tx: sqlx::Transaction<'_, sqlx::Postgres>,
+    unit: &Row,
+) -> Result<Outcome<RegionUnit>, ApiError> {
+    tx.commit().await.context("ending the region transaction")?;
+    Ok(Outcome::Unchanged(unit.unit()?))
+}
+
 async fn set_active(
     mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
     actor: UserId,
     unit: Row,
     active: bool,
-) -> Result<(RegionUnit, i64), ApiError> {
+) -> Result<Outcome<RegionUnit>, ApiError> {
     sqlx::query!(
         "UPDATE region_units SET is_active = $2 WHERE id = $1",
         unit.id,
@@ -601,7 +617,10 @@ async fn set_active(
     tx.commit().await.context("committing the region unit")?;
     let mut shown = unit.unit()?;
     shown.is_active = active;
-    Ok((shown, job))
+    Ok(Outcome::Changed {
+        value: shown,
+        purge_job: Some(job),
+    })
 }
 
 /// Delete a unit nothing uses.

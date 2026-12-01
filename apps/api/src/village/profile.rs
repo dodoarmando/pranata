@@ -3,12 +3,12 @@
 use anyhow::Context;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::writes::{self, invalid};
+use crate::writes::{self, Outcome, invalid};
 use crate::{
     ApiError, FieldError,
     audit::{self, AuditAction, NewAuditEntry},
@@ -213,9 +213,28 @@ fn overview_error(error: RichTextError) -> ApiError {
     }])
 }
 
+/// The hero must be an image that finished processing.
+async fn ensure_hero_ready(conn: &mut PgConnection, id: Uuid) -> Result<(), ApiError> {
+    let ready = sqlx::query_scalar!(
+        r#"SELECT EXISTS (
+               SELECT 1 FROM media_assets
+               WHERE id = $1 AND kind = 'image' AND status = 'ready'
+           ) AS "ready!""#,
+        id
+    )
+    .fetch_one(conn)
+    .await
+    .context("checking the hero asset")?;
+    if ready {
+        Ok(())
+    } else {
+        Err(ApiError::Unprocessable("hero_not_ready"))
+    }
+}
+
 /// Replace the overview, hero photo, vision, missions and `RPJMDes` period. One transaction holds the update, its
 /// Audit Entry and the cache purge job; the job's id is returned with the
-/// profile.
+/// profile. Values equal to the stored ones change and record nothing.
 ///
 /// # Errors
 /// 422 for an invalid overview (`overview_invalid`, `overview_too_large`),
@@ -226,7 +245,7 @@ pub async fn update(
     db: &PgPool,
     actor: UserId,
     input: ProfileUpdate,
-) -> Result<(Profile, i64), ApiError> {
+) -> Result<Outcome<Profile>, ApiError> {
     let overview = input
         .overview
         .as_ref()
@@ -238,7 +257,8 @@ pub async fn update(
     let mut tx = db.begin().await.context("starting transaction")?;
     // Lock the row so the audited "before" is the state this update replaces.
     let before = sqlx::query!(
-        "SELECT overview, hero_asset_id, vision, missions, rpjmdes_start, rpjmdes_end
+        "SELECT overview, hero_asset_id, vision, missions, rpjmdes_start, rpjmdes_end,
+                updated_at
          FROM village WHERE id = 1 FOR UPDATE"
     )
     .fetch_optional(&mut *tx)
@@ -246,20 +266,45 @@ pub async fn update(
     .context("reading the village profile")?
     .ok_or(ApiError::NotFound("village_not_initialized"))?;
 
+    // Stale before any domain rule: a newer edit is reported as such.
+    if before.updated_at != input.updated_at {
+        return Err(ApiError::Conflict("stale_write"));
+    }
+
     if let Some(hero) = input.hero_asset_id {
-        let ready = sqlx::query_scalar!(
-            r#"SELECT EXISTS (
-                   SELECT 1 FROM media_assets
-                   WHERE id = $1 AND kind = 'image' AND status = 'ready'
-               ) AS "ready!""#,
-            hero
-        )
-        .fetch_one(&mut *tx)
-        .await
-        .context("checking the hero asset")?;
-        if !ready {
-            return Err(ApiError::Unprocessable("hero_not_ready"));
-        }
+        ensure_hero_ready(&mut tx, hero).await?;
+    }
+
+    let changes = audit::diff(
+        &Tracked {
+            overview: before.overview,
+            hero_asset_id: before.hero_asset_id,
+            vision: before.vision,
+            missions: missions_from_column(before.missions)?,
+            rpjmdes: RpjmdesPeriod::from_columns(before.rpjmdes_start, before.rpjmdes_end),
+        },
+        &Tracked {
+            overview: overview.clone(),
+            hero_asset_id: input.hero_asset_id,
+            vision: new.vision.clone(),
+            missions: new.missions.clone(),
+            rpjmdes: new.rpjmdes,
+        },
+    );
+    if changes.is_empty() {
+        // Nothing was written; end the transaction to release the row lock.
+        tx.commit()
+            .await
+            .context("ending the profile transaction")?;
+        let profile = Profile {
+            hero: hero_ref(db, input.hero_asset_id).await?,
+            overview,
+            vision: new.vision,
+            missions: new.missions,
+            rpjmdes: new.rpjmdes,
+            updated_at: before.updated_at,
+        };
+        return Ok(Outcome::Unchanged(profile));
     }
 
     let updated_at = sqlx::query_scalar!(
@@ -281,22 +326,6 @@ pub async fn update(
     .context("updating the village profile")?
     .ok_or(ApiError::Conflict("stale_write"))?;
 
-    let changes = audit::diff(
-        &Tracked {
-            overview: before.overview,
-            hero_asset_id: before.hero_asset_id,
-            vision: before.vision,
-            missions: missions_from_column(before.missions)?,
-            rpjmdes: RpjmdesPeriod::from_columns(before.rpjmdes_start, before.rpjmdes_end),
-        },
-        &Tracked {
-            overview: overview.clone(),
-            hero_asset_id: input.hero_asset_id,
-            vision: new.vision.clone(),
-            missions: new.missions.clone(),
-            rpjmdes: new.rpjmdes,
-        },
-    );
     audit::record(
         &mut tx,
         NewAuditEntry {
@@ -320,5 +349,8 @@ pub async fn update(
         rpjmdes: new.rpjmdes,
         updated_at,
     };
-    Ok((profile, purge_job))
+    Ok(Outcome::Changed {
+        value: profile,
+        purge_job: Some(purge_job),
+    })
 }

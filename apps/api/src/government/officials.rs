@@ -11,7 +11,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::{invalid, tenures};
-use crate::writes::enqueue_purge;
+use crate::writes::{Outcome, enqueue_purge};
 use crate::{
     ApiError,
     audit::{self, AuditAction, NewAuditEntry},
@@ -302,9 +302,12 @@ pub async fn deactivate(
     db: &PgPool,
     actor: UserId,
     id: OfficialId,
-) -> Result<(OfficialSummary, i64), ApiError> {
+) -> Result<Outcome<OfficialSummary>, ApiError> {
     let mut tx = db.begin().await.context("starting transaction")?;
-    lock(&mut tx, id).await?;
+    let official = lock(&mut tx, id).await?;
+    if !official.is_active {
+        return unchanged(db, tx, official).await;
+    }
     let holds = sqlx::query_scalar!(
         r#"SELECT EXISTS (
                SELECT 1 FROM tenures WHERE official_id = $1 AND ends_on IS NULL
@@ -328,10 +331,25 @@ pub async fn reactivate(
     db: &PgPool,
     actor: UserId,
     id: OfficialId,
-) -> Result<(OfficialSummary, i64), ApiError> {
+) -> Result<Outcome<OfficialSummary>, ApiError> {
     let mut tx = db.begin().await.context("starting transaction")?;
-    lock(&mut tx, id).await?;
+    let official = lock(&mut tx, id).await?;
+    if official.is_active {
+        return unchanged(db, tx, official).await;
+    }
     set_active(db, tx, actor, id, true).await
+}
+
+/// The Official as it stands, for a write that changed nothing.
+async fn unchanged(
+    db: &PgPool,
+    tx: sqlx::Transaction<'_, sqlx::Postgres>,
+    official: Row,
+) -> Result<Outcome<OfficialSummary>, ApiError> {
+    tx.commit()
+        .await
+        .context("ending the official transaction")?;
+    Ok(Outcome::Unchanged(summary(db, official).await?))
 }
 
 async fn set_active(
@@ -340,7 +358,7 @@ async fn set_active(
     actor: UserId,
     id: OfficialId,
     active: bool,
-) -> Result<(OfficialSummary, i64), ApiError> {
+) -> Result<Outcome<OfficialSummary>, ApiError> {
     let row = sqlx::query_as!(
         Row,
         "UPDATE officials SET is_active = $2 WHERE id = $1
@@ -370,5 +388,8 @@ async fn set_active(
     .await?;
     let job = enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the official")?;
-    Ok((summary(db, row).await?, job))
+    Ok(Outcome::Changed {
+        value: summary(db, row).await?,
+        purge_job: Some(job),
+    })
 }

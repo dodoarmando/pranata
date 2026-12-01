@@ -39,3 +39,33 @@ pub fn invalid(field: &str, code: &str) -> FieldError {
         code: code.to_owned(),
     }
 }
+
+/// How an admin write ended. A write that changes nothing commits nothing: no
+/// Audit Entry and no purge job, and the answer is still the current value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Outcome<T> {
+    /// The write changed the stored fields. `purge_job` is the job queued in
+    /// the same transaction, when the change is public.
+    Changed { value: T, purge_job: Option<i64> },
+    /// Nothing differed; the current value.
+    Unchanged(T),
+}
+
+impl<T> Outcome<T> {
+    /// The value to answer with.
+    #[must_use]
+    pub fn into_value(self) -> T {
+        match self {
+            Self::Changed { value, .. } | Self::Unchanged(value) => value,
+        }
+    }
+
+    /// The job to hand to `http::purge::purge_now`, if any.
+    #[must_use]
+    pub const fn purge_job(&self) -> Option<i64> {
+        match self {
+            Self::Changed { purge_job, .. } => *purge_job,
+            Self::Unchanged(_) => None,
+        }
+    }
+}

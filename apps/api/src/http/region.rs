@@ -16,7 +16,10 @@ use crate::{
     access::Permission,
     auth::CurrentUser,
     error::Problem,
-    http::{json::ApiJson, purge::purge_now},
+    http::{
+        json::ApiJson,
+        purge::{purge_now, settle},
+    },
     ids::RegionUnitId,
     village::region::{self, HamletNode, RegionChild, RegionTree, RegionUnit, RegionUnitUpdate},
 };
@@ -230,9 +233,8 @@ pub async fn deactivate_region_unit(
 ) -> Result<Json<RegionUnit>, ApiError> {
     user.require(Permission::VillageManage)?;
     let id = unit_id(id)?;
-    let (unit, job) = region::deactivate(&state.db, user.id, id).await?;
-    purge_now(&state, job).await;
-    Ok(Json(unit))
+    let outcome = region::deactivate(&state.db, user.id, id).await?;
+    Ok(Json(settle(&state, outcome).await))
 }
 
 /// Reactivate a unit whose parent is active, then purge the public cache.
@@ -265,9 +267,8 @@ pub async fn reactivate_region_unit(
 ) -> Result<Json<RegionUnit>, ApiError> {
     user.require(Permission::VillageManage)?;
     let id = unit_id(id)?;
-    let (unit, job) = region::reactivate(&state.db, user.id, id).await?;
-    purge_now(&state, job).await;
-    Ok(Json(unit))
+    let outcome = region::reactivate(&state.db, user.id, id).await?;
+    Ok(Json(settle(&state, outcome).await))
 }
 
 /// Delete a unit nothing uses, then purge the public cache.
