@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/sidebar";
 import { setCsrfToken } from "@/lib/csrf";
 import { messageFor } from "@/lib/errors";
+import { clearUserDrafts } from "@/lib/local-draft";
 
 function pageTitle(groups: VisibleGroup[], pathname: string): string {
 	if (pathname === "/admin/akun") return "Keamanan akun";
@@ -55,6 +56,7 @@ function UserMenu({ user }: Readonly<{ user: CurrentUser }>) {
 	const logout = useLogout({
 		mutation: {
 			onSuccess: () => {
+				clearUserDrafts(user.id);
 				setCsrfToken(null);
 				queryClient.clear();
 				void navigate({ to: "/masuk", search: {} });
