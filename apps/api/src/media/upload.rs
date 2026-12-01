@@ -244,31 +244,65 @@ pub async fn upload_media(
         )
         .fetch_one(&mut *tx)
         .await?;
+        let mut retried = None;
         if existing.status == "failed" {
-            retry_failed(
-                &state,
-                &mut tx,
-                &user,
-                existing.id,
-                &original_path(&hex, sniffed),
-                file,
-                &name,
-            )
-            .await?;
+            let original = original_path(&hex, sniffed);
+            retry_failed(&state, &mut tx, &user, existing.id, &original, file, &name).await?;
+            retried = Some(original);
         }
-        tx.commit().await?;
+        if let Err(error) = tx.commit().await {
+            if let Some(original) = retried {
+                discard_original(&state, &original).await;
+            }
+            return Err(error.into());
+        }
         let asset = load(&state.db, existing.id)
             .await?
             .ok_or_else(|| ApiError::Internal(anyhow::anyhow!("asset vanished")))?;
         return Ok((StatusCode::OK, Json(asset)));
     };
 
-    state
-        .storage
-        .put(&original_path(&hex, sniffed), file)
-        .await?;
+    let original = original_path(&hex, sniffed);
+    state.storage.put(&original, file).await?;
+    // Only this request inserted the row, so only it wrote the file and it may
+    // delete it again. Doing so before the transaction rolls back keeps a
+    // concurrent upload of the same bytes, which waits on the row, from having
+    // its own copy deleted.
+    let recorded = record_upload(&mut tx, &user, id, kind, &name, size).await;
+    if let Err(error) = recorded {
+        discard_original(&state, &original).await;
+        return Err(error);
+    }
+    if let Err(error) = tx.commit().await {
+        discard_original(&state, &original).await;
+        return Err(error.into());
+    }
+
+    let asset = load(&state.db, id)
+        .await?
+        .ok_or_else(|| ApiError::Internal(anyhow::anyhow!("asset vanished")))?;
+    Ok((StatusCode::CREATED, Json(asset)))
+}
+
+/// Best-effort removal of an original whose upload did not commit; whatever
+/// stays is swept later by `Job::SweepOrphanFiles`.
+async fn discard_original(state: &AppState, original: &str) {
+    if let Err(error) = state.storage.delete(original).await {
+        tracing::warn!(%original, error = ?error, "could not remove the original of a failed upload");
+    }
+}
+
+/// The audit entry and the processing job of a new upload.
+async fn record_upload(
+    tx: &mut sqlx::PgConnection,
+    user: &CurrentUser,
+    id: Uuid,
+    kind: Kind,
+    name: &str,
+    size: i64,
+) -> Result<(), ApiError> {
     audit::record(
-        &mut tx,
+        &mut *tx,
         NewAuditEntry {
             actor: Some(user.id),
             action: AuditAction::Create,
@@ -277,7 +311,7 @@ pub async fn upload_media(
             summary: format!("Uploaded {} {name}", kind.as_str()),
             changes: vec![
                 created("kind", Value::from(kind.as_str())),
-                created("original_name", Value::from(name.clone())),
+                created("original_name", Value::from(name.to_owned())),
                 created("bytes", Value::from(size)),
             ],
         },
@@ -285,23 +319,19 @@ pub async fn upload_media(
     .await?;
     if kind == Kind::Image {
         jobs::enqueue(
-            &mut tx,
+            &mut *tx,
             Job::ProcessImage { asset_id: id },
             OffsetDateTime::now_utc(),
         )
         .await?;
     }
-    tx.commit().await?;
-
-    let asset = load(&state.db, id)
-        .await?
-        .ok_or_else(|| ApiError::Internal(anyhow::anyhow!("asset vanished")))?;
-    Ok((StatusCode::CREATED, Json(asset)))
+    Ok(())
 }
 
 /// Give a failed image another go with the newly uploaded bytes: back to
 /// `pending`, original rewritten, audit entry and fresh job, in the caller's
-/// transaction.
+/// transaction. When a step after the write fails, the original is removed
+/// again.
 async fn retry_failed(
     state: &AppState,
     tx: &mut sqlx::PgConnection,
@@ -312,6 +342,19 @@ async fn retry_failed(
     name: &str,
 ) -> Result<(), ApiError> {
     state.storage.put(original, file).await?;
+    let recorded = record_retry(tx, user, id, name).await;
+    if recorded.is_err() {
+        discard_original(state, original).await;
+    }
+    recorded
+}
+
+async fn record_retry(
+    tx: &mut sqlx::PgConnection,
+    user: &CurrentUser,
+    id: Uuid,
+    name: &str,
+) -> Result<(), ApiError> {
     sqlx::query!(
         "UPDATE media_assets SET status = 'pending' WHERE id = $1",
         id

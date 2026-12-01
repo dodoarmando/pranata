@@ -324,3 +324,21 @@ async fn stale_worker_result_is_discarded(pool: PgPool) {
     assert_eq!(row.attempts, 2);
     assert!(row.done_at.is_some() && row.locked_until.is_none());
 }
+
+#[sqlx::test]
+async fn sweep_is_scheduled_once_however_often_it_is_asked(pool: PgPool) {
+    let (first, second) = tokio::join!(
+        jobs::ensure_sweep_scheduled(&pool),
+        jobs::ensure_sweep_scheduled(&pool)
+    );
+    first.unwrap();
+    second.unwrap();
+    jobs::ensure_sweep_scheduled(&pool).await.unwrap();
+    let open = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "n!" FROM jobs WHERE kind = 'sweep_orphan_files' AND done_at IS NULL"#
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(open, 1);
+}

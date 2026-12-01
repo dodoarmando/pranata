@@ -7,10 +7,14 @@ use axum::{
     body::Body,
     http::{HeaderMap, Method, Request, StatusCode, header},
 };
-use common::test_state;
+use common::{RecordingStorage, test_state};
 use http_body_util::BodyExt;
 use image::{ImageBuffer, Rgb, codecs::jpeg::JpegEncoder};
-use pranata::{ApiError, AppState, auth, jobs, media::pipeline};
+use pranata::{
+    ApiError, AppState, auth,
+    jobs::{self, Job},
+    media::{LocalStorage, pipeline},
+};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
@@ -75,7 +79,11 @@ struct Harness {
 
 impl Harness {
     async fn new(pool: PgPool) -> Self {
-        let state = test_state(pool.clone());
+        Self::with_state(pool, |state| state).await
+    }
+
+    async fn with_state(pool: PgPool, adjust: impl FnOnce(AppState) -> AppState) -> Self {
+        let state = adjust(test_state(pool.clone()));
         let app = pranata::app(state.clone());
         let hash = auth::password::hash_password(PASSWORD).unwrap();
         let role = common::administrator_role(&pool).await;
@@ -873,4 +881,122 @@ async fn crash_looping_job_fails_after_max_attempts(pool: PgPool) {
     let asset = h.get(created.body["id"].as_str().unwrap()).await;
     assert_eq!(asset.body["status"], "failed");
     assert!(!jobs::claim_and_run(&h.state).await.unwrap());
+}
+
+#[sqlx::test]
+async fn rolled_back_upload_leaves_no_file(pool: PgPool) {
+    let recorder = std::sync::OnceLock::new();
+    let h = Harness::with_state(pool, |mut state| {
+        let local = LocalStorage::new(state.config.media_dir.clone());
+        let storage = RecordingStorage::new(local);
+        recorder.set(storage.clone()).ok();
+        state.storage = storage;
+        state
+    })
+    .await;
+    // Fails the audit insert of the marked upload, after its file is written.
+    sqlx::query!(
+        "CREATE FUNCTION fail_marked_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN
+             IF NEW.summary LIKE '%explode%' THEN RAISE EXCEPTION 'marked'; END IF;
+             RETURN NEW;
+         END $$",
+    )
+    .execute(&h.pool)
+    .await
+    .unwrap();
+    sqlx::query!(
+        "CREATE TRIGGER fail_marked_audit BEFORE INSERT ON audit_entries
+         FOR EACH ROW EXECUTE FUNCTION fail_marked_audit()",
+    )
+    .execute(&h.pool)
+    .await
+    .unwrap();
+
+    let file = jpeg(120, 90);
+    let reply = h.upload("explode.jpg", &file, None).await;
+    assert_eq!(reply.status, StatusCode::INTERNAL_SERVER_ERROR);
+
+    let recorder = recorder.get().unwrap();
+    let written = recorder.puts();
+    assert_eq!(
+        written.len(),
+        1,
+        "the original was written first: {written:?}"
+    );
+    assert!(
+        h.state.storage.get(&written[0]).await.is_err(),
+        "the rolled-back upload must not leave {}",
+        written[0]
+    );
+    let assets = sqlx::query_scalar!(r#"SELECT count(*) AS "n!" FROM media_assets"#)
+        .fetch_one(&h.pool)
+        .await
+        .unwrap();
+    assert_eq!(assets, 0);
+}
+
+fn age_file(h: &Harness, rel: &str, age: std::time::Duration) {
+    let path = h.state.config.media_dir.join(rel);
+    let file = std::fs::File::options().write(true).open(path).unwrap();
+    file.set_modified(std::time::SystemTime::now() - age)
+        .unwrap();
+}
+
+#[sqlx::test]
+async fn sweep_removes_orphans_only(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let owned = h.upload("owned.jpg", &jpeg(100, 80), None).await;
+    assert_eq!(owned.status, StatusCode::CREATED);
+    h.run_jobs().await;
+    let sha = sqlx::query_scalar!("SELECT sha256 FROM media_assets")
+        .fetch_one(&h.pool)
+        .await
+        .unwrap();
+    let owned_original = pranata::media::original_path(&hex_of(&sha), pranata::media::Format::Jpeg);
+    let owned_variant = pranata::media::variant_path(&hex_of(&sha), 100);
+
+    let old_orphan = format!("originals/ab/{}.jpg", "ab".repeat(32));
+    let old_variant = format!("public/cd/{}-480.webp", "cd".repeat(32));
+    let fresh_orphan = format!("originals/ef/{}.png", "ef".repeat(32));
+    for rel in [&old_orphan, &old_variant, &fresh_orphan] {
+        h.state
+            .storage
+            .put(rel, bytes::Bytes::from_static(b"x"))
+            .await
+            .unwrap();
+    }
+    let two_hours = std::time::Duration::from_hours(2);
+    for rel in [&old_orphan, &old_variant, &owned_original, &owned_variant] {
+        age_file(&h, rel, two_hours);
+    }
+
+    let mut conn = h.pool.acquire().await.unwrap();
+    jobs::enqueue(
+        &mut conn,
+        Job::SweepOrphanFiles,
+        time::OffsetDateTime::now_utc(),
+    )
+    .await
+    .unwrap();
+    drop(conn);
+    h.run_jobs().await;
+
+    assert!(h.state.storage.get(&old_orphan).await.is_err());
+    assert!(h.state.storage.get(&old_variant).await.is_err());
+    assert!(
+        h.state.storage.get(&fresh_orphan).await.is_ok(),
+        "too young to sweep"
+    );
+    assert!(h.state.storage.get(&owned_original).await.is_ok());
+    assert!(h.state.storage.get(&owned_variant).await.is_ok());
+
+    let next = sqlx::query_scalar!(
+        r#"SELECT EXTRACT(EPOCH FROM (run_at - now()))::float8 AS "secs!" FROM jobs
+           WHERE kind = 'sweep_orphan_files' AND done_at IS NULL"#
+    )
+    .fetch_one(&h.pool)
+    .await
+    .unwrap();
+    assert!((next - 86_400.0).abs() < 60.0, "next sweep in {next} s");
 }

@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n               SELECT 1 FROM jobs\n               WHERE kind = 'sweep_orphan_files' AND done_at IS NULL AND failed_at IS NULL\n           ) AS \"open!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "open!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "e2a4a026135ba8deaca1b32425512c66b5f8357c027eb809197fcf5fb56c1340"
+}

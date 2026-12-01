@@ -6,7 +6,17 @@ use std::path::{Component, Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use async_trait::async_trait;
 use bytes::Bytes;
+use time::OffsetDateTime;
 use uuid::Uuid;
+
+/// A file as [`Storage::list`] reports it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredFile {
+    /// Relative path, as [`Storage::get`] takes it.
+    pub path: String,
+    /// When the file was last written.
+    pub modified: OffsetDateTime,
+}
 
 /// A key-value store for files, addressed by a relative path such as
 /// `originals/ab/abcd….jpg`.
@@ -31,6 +41,13 @@ pub trait Storage: Send + Sync {
     /// # Errors
     /// Fails when `rel` is not a plain relative path or the removal fails.
     async fn delete(&self, rel: &str) -> Result<()>;
+
+    /// Every file stored under the directory `prefix`, at any depth. A prefix
+    /// that holds nothing yields an empty list.
+    ///
+    /// # Errors
+    /// Fails when `prefix` is not a plain relative path or the listing fails.
+    async fn list(&self, prefix: &str) -> Result<Vec<StoredFile>>;
 }
 
 /// Files on a local directory. Caddy serves its `public/` subdirectory at
@@ -95,6 +112,43 @@ impl Storage for LocalStorage {
             Err(error) => Err(error).with_context(|| format!("removing {}", path.display())),
         }
     }
+
+    async fn list(&self, prefix: &str) -> Result<Vec<StoredFile>> {
+        let start = self.resolve(prefix)?;
+        let mut files = Vec::new();
+        let mut pending = vec![(start, prefix.trim_end_matches('/').to_owned())];
+        while let Some((dir, rel)) = pending.pop() {
+            let mut entries = match tokio::fs::read_dir(&dir).await {
+                Ok(entries) => entries,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(error) => {
+                    return Err(error).with_context(|| format!("listing {}", dir.display()));
+                }
+            };
+            while let Some(entry) = entries
+                .next_entry()
+                .await
+                .with_context(|| format!("listing {}", dir.display()))?
+            {
+                let Ok(name) = entry.file_name().into_string() else {
+                    continue;
+                };
+                let rel = format!("{rel}/{name}");
+                let kind = entry.file_type().await?;
+                if kind.is_dir() {
+                    pending.push((entry.path(), rel));
+                } else if kind.is_file() {
+                    let modified = entry.metadata().await?.modified()?;
+                    files.push(StoredFile {
+                        path: rel,
+                        modified: modified.into(),
+                    });
+                }
+            }
+        }
+        files.sort_by(|a, b| a.path.cmp(&b.path));
+        Ok(files)
+    }
 }
 
 #[cfg(test)]
@@ -144,6 +198,21 @@ mod tests {
             assert!(storage.get(rel).await.is_err(), "{rel:?}");
             assert!(storage.delete(rel).await.is_err(), "{rel:?}");
         }
+    }
+
+    #[tokio::test]
+    async fn list_walks_a_prefix_and_reports_modification_times() {
+        let storage = storage();
+        for rel in ["a/x/1.bin", "a/2.bin", "b/3.bin"] {
+            storage.put(rel, Bytes::from_static(b"x")).await.unwrap();
+        }
+        let listed = storage.list("a").await.unwrap();
+        let paths: Vec<&str> = listed.iter().map(|f| f.path.as_str()).collect();
+        assert_eq!(paths, ["a/2.bin", "a/x/1.bin"]);
+        let age = OffsetDateTime::now_utc() - listed[0].modified;
+        assert!(age.whole_seconds().abs() < 60);
+        assert_eq!(storage.list("missing").await.unwrap(), []);
+        assert!(storage.list("../a").await.is_err());
     }
 
     #[tokio::test]

@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "CREATE FUNCTION fail_marked_audit() RETURNS trigger LANGUAGE plpgsql AS $$\n         BEGIN\n             IF NEW.summary LIKE '%explode%' THEN RAISE EXCEPTION 'marked'; END IF;\n             RETURN NEW;\n         END $$",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "a530b3975e5cab6ce4387fc4315e4847e950610b052f640b03d9ae4f7128e25c"
+}
