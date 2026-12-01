@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import {
 	type Browser,
 	type BrowserContext,
@@ -21,6 +22,19 @@ const REGION = "/admin/desa/wilayah";
 const GOVERNMENT = "/admin/desa/perangkat";
 const INSTITUTIONS = "/admin/desa/lembaga";
 const INDEKS_DESA = "/admin/desa/indeks-desa";
+const MAP = "/admin/desa/peta";
+const POLYGON = resolve(
+	import.meta.dirname,
+	"fixtures/boundary-polygon.geojson",
+);
+const UTM = resolve(import.meta.dirname, "fixtures/boundary-utm.geojson");
+// A 1x1 transparent PNG: stands in for every map tile, so no test reaches the internet.
+const TILE = Buffer.from(
+	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+	"base64",
+);
+const TILE_HOSTS =
+	/^https:\/\/(tile\.openstreetmap\.org|server\.arcgisonline\.com)\//;
 const CONTRAST_COPY =
 	"Warna terlalu terang: teks putih di atasnya sulit dibaca. Pilih warna yang lebih gelap.";
 
@@ -75,6 +89,9 @@ test.describe("village", () => {
 			ignoreHTTPSErrors: true,
 			viewport: { width: 1280, height: 800 },
 		});
+		await context.route(TILE_HOSTS, (route) =>
+			route.fulfill({ contentType: "image/png", body: TILE }),
+		);
 		page = await context.newPage();
 		await page.goto(`/akses${new URL(villageAdminAccessLink()).hash}`);
 		await page.getByLabel("Kata sandi baru").fill(VILLAGE_ADMIN_PASSWORD);
@@ -483,6 +500,104 @@ test.describe("village", () => {
 			page.getByRole("heading", { name: "Indeks Desa", level: 2 }),
 		).toBeVisible();
 		await expect(page.getByText("2023 · IDM")).toBeVisible();
+		// The shared button's hover colour is below AA; check the page at rest.
+		await page.mouse.move(0, 0);
+		const result = await analyzeAxe(page);
+		expect(result.violations).toEqual([]);
+	});
+
+	test("office is set by clicking the map", async () => {
+		await page.goto(MAP);
+		await expect(
+			page.getByRole("heading", { name: "Peta desa", level: 2 }),
+		).toBeVisible();
+		const map = page.getByRole("region", { name: "Peta desa" });
+		await expect(map.locator(".leaflet-tile-pane")).toBeAttached();
+		await map.click();
+		const latitude = page.getByLabel("Lintang", { exact: true });
+		const longitude = page.getByLabel("Bujur", { exact: true });
+		await expect(latitude).toHaveValue(/^-?\d+,\d+$/);
+		const [lat, lng] = [
+			await latitude.inputValue(),
+			await longitude.inputValue(),
+		];
+		await save(page);
+		await expect(page.getByText("Peta desa disimpan.")).toBeVisible();
+
+		await page.reload();
+		await expect(page.getByLabel("Lintang", { exact: true })).toHaveValue(lat);
+		await expect(page.getByLabel("Bujur", { exact: true })).toHaveValue(lng);
+	});
+
+	test("facts are saved with a decimal comma", async () => {
+		await page.goto(MAP);
+		await page.getByLabel("Luas wilayah (km²)").fill("7,86");
+		await page.getByLabel("Jarak ke kantor kecamatan (km)").fill("4,5");
+		await page.getByLabel("Ketinggian (mdpl)").fill("120");
+		await page.getByLabel("Batas utara").fill("Desa Tetangga");
+		await save(page);
+		await page.reload();
+		await expect(page.getByLabel("Luas wilayah (km²)")).toHaveValue("7,86");
+		await expect(page.getByLabel("Jarak ke kantor kecamatan (km)")).toHaveValue(
+			"4,5",
+		);
+		await expect(page.getByLabel("Batas utara")).toHaveValue("Desa Tetangga");
+	});
+
+	test("boundary upload rejects a projected file", async () => {
+		await page.goto(MAP);
+		const picker = page.locator('input[type="file"]');
+		await picker.setInputFiles(UTM);
+		await expect(page.getByRole("alert")).toHaveText(
+			"Koordinat berada di luar wilayah Indonesia.",
+		);
+		await expect(page.locator(".leaflet-overlay-pane path")).toHaveCount(0);
+
+		await picker.setInputFiles(POLYGON);
+		await expect(page.getByText("Batas wilayah disimpan.")).toBeVisible();
+		await expect(page.locator(".leaflet-overlay-pane path")).toHaveCount(1);
+		await expect(
+			page.getByRole("button", { name: "Hapus batas" }),
+		).toBeVisible();
+
+		// The upload bumped updated_at; saving the map straight after still works.
+		await save(page);
+		await expect(page.getByText("Peta desa disimpan.")).toBeVisible();
+	});
+
+	test("landmark added from the map", async () => {
+		await page.goto(MAP);
+		await expect(page.locator(".leaflet-overlay-pane path")).toHaveCount(1);
+		await page.getByRole("button", { name: "Tambah titik penting" }).click();
+		const dialog = page.getByRole("dialog", { name: "Tambah titik penting" });
+		await dialog.getByLabel("Nama", { exact: true }).fill("SDN 1 Cikadu");
+		await choose(dialog, "Kategori", "Pendidikan");
+		await dialog.getByRole("button", { name: "Pilih di peta" }).click();
+		await expect(dialog).toBeHidden();
+		await page.getByRole("region", { name: "Peta desa" }).click();
+		await expect(dialog).toBeVisible();
+		await expect(dialog.getByLabel("Nama", { exact: true })).toHaveValue(
+			"SDN 1 Cikadu",
+		);
+		await expect(dialog.getByLabel("Lintang")).toHaveValue(/^-?\d+,\d+$/);
+		await dialog.getByRole("button", { name: "Simpan", exact: true }).click();
+		await expect(dialog).toBeHidden();
+
+		const row = page.getByRole("row", { name: /SDN 1 Cikadu/ });
+		await expect(row).toContainText("Pendidikan");
+		await expect(row).toContainText("Aktif");
+		await row.getByRole("button", { name: "Menu SDN 1 Cikadu" }).click();
+		await page.getByRole("menuitem", { name: "Nonaktifkan" }).click();
+		await expect(row).toContainText("Nonaktif");
+	});
+
+	test("the map screen has no axe violations", async () => {
+		await page.goto(MAP);
+		await expect(
+			page.getByRole("heading", { name: "Peta desa", level: 2 }),
+		).toBeVisible();
+		await expect(page.getByRole("row", { name: /SDN 1 Cikadu/ })).toBeVisible();
+		await expect(page.locator(".leaflet-overlay-pane path")).toHaveCount(1);
 		// The shared button's hover colour is below AA; check the page at rest.
 		await page.mouse.move(0, 0);
 		const result = await analyzeAxe(page);

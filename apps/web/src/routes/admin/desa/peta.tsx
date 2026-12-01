@@ -1,0 +1,433 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
+import { type ReactNode, useState } from "react";
+import { toast } from "sonner";
+import { errorMessage } from "@/admin/government/error-message";
+import { BoundaryCard } from "@/admin/map/boundary-card";
+import {
+	EMPTY_DRAFT,
+	LandmarkDialog,
+	type LandmarkDraft,
+} from "@/admin/map/landmark-dialog";
+import { LandmarksCard } from "@/admin/map/landmarks-card";
+import { RequirePermission } from "@/admin/require-permission";
+import type {
+	Landmark,
+	LatLng,
+	VillageMap as MapData,
+} from "@/api/generated/model";
+import {
+	getGetVillageMapQueryKey,
+	useGetVillageMap,
+	usePutVillageMap,
+	useReorderLandmarks,
+} from "@/api/generated/village-map/village-map";
+import { Button } from "@/components/ui/button";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { VillageMap } from "@/components/village-map";
+import { messageFor } from "@/lib/errors";
+import {
+	formatCoordinate,
+	km2ToSquareMetres,
+	kmToMetres,
+	metresToKm,
+	parseCoordinate,
+	parseDecimal,
+	squareMetresToKm2,
+} from "@/lib/measures";
+import { move } from "@/lib/reorder";
+
+export const Route = createFileRoute("/admin/desa/peta")({
+	head: () => ({ meta: [{ title: "Peta desa · Admin Pranata" }] }),
+	component: () => (
+		<RequirePermission permission="village.manage">
+			<MapPage />
+		</RequirePermission>
+	),
+});
+
+const COORDINATE_COPY =
+	"Isi lintang dan bujur dengan angka desimal, mis. -6,2088 dan 106,8456.";
+const BORDERS = [
+	{ key: "north", label: "Batas utara" },
+	{ key: "east", label: "Batas timur" },
+	{ key: "south", label: "Batas selatan" },
+	{ key: "west", label: "Batas barat" },
+] as const;
+
+function MapPage() {
+	const map = useGetVillageMap();
+
+	if (map.isError) {
+		return (
+			<p role="alert" className="text-destructive">
+				{messageFor(map.error.messageCode)}
+			</p>
+		);
+	}
+	if (!map.data) {
+		return (
+			<div className="mx-auto flex max-w-3xl flex-col gap-4">
+				<Skeleton className="h-8 w-48" />
+				<Skeleton className="h-96 w-full" />
+			</div>
+		);
+	}
+	return <MapForm map={map.data} />;
+}
+
+function FieldRow({
+	id,
+	label,
+	error,
+	hint,
+	children,
+}: Readonly<{
+	id: string;
+	label: string;
+	error?: string | null;
+	hint?: string;
+	children: ReactNode;
+}>) {
+	return (
+		<Field>
+			<FieldLabel htmlFor={id}>{label}</FieldLabel>
+			{children}
+			{hint ? (
+				<p id={`${id}-hint`} className="text-sm text-muted-foreground">
+					{hint}
+				</p>
+			) : null}
+			{error ? (
+				<p id={`${id}-error`} role="alert" className="text-sm text-destructive">
+					{error}
+				</p>
+			) : null}
+		</Field>
+	);
+}
+
+const text = (value: number | null | undefined, show: (n: number) => string) =>
+	value === null || value === undefined ? "" : show(value);
+
+function MapForm({ map }: Readonly<{ map: MapData }>) {
+	const queryClient = useQueryClient();
+	const reorder = useReorderLandmarks();
+	const [latitude, setLatitude] = useState(
+		text(map.office?.latitude, formatCoordinate),
+	);
+	const [longitude, setLongitude] = useState(
+		text(map.office?.longitude, formatCoordinate),
+	);
+	const [area, setArea] = useState(text(map.facts.area_m2, squareMetresToKm2));
+	const [elevation, setElevation] = useState(
+		text(map.facts.elevation_m, String),
+	);
+	const [distance, setDistance] = useState(
+		text(map.facts.district_office_distance_m, metresToKm),
+	);
+	const [borders, setBorders] = useState({
+		north: map.facts.borders?.north ?? "",
+		east: map.facts.borders?.east ?? "",
+		south: map.facts.borders?.south ?? "",
+		west: map.facts.borders?.west ?? "",
+	});
+	const [errors, setErrors] = useState<Record<string, string>>({});
+	const [draft, setDraft] = useState<LandmarkDraft | null>(null);
+	const [picking, setPicking] = useState(false);
+	const [boundaryBusy, setBoundaryBusy] = useState(false);
+
+	const refresh = () =>
+		queryClient.invalidateQueries({ queryKey: getGetVillageMapQueryKey() });
+
+	const save = usePutVillageMap({
+		mutation: {
+			onSuccess: (saved) => {
+				setErrors({});
+				queryClient.setQueryData(getGetVillageMapQueryKey(), saved);
+				toast.success("Peta desa disimpan.");
+			},
+			onError: (error) => {
+				const next: Record<string, string> = {};
+				for (const item of error.problem?.errors ?? []) {
+					next[item.field] ??= messageFor(item.code);
+				}
+				setErrors(next);
+				toast.error(messageFor(error.messageCode));
+			},
+		},
+	});
+
+	const lat = parseCoordinate(latitude);
+	const lng = parseCoordinate(longitude);
+	const office: LatLng | null =
+		lat !== null && lng !== null ? { latitude: lat, longitude: lng } : null;
+
+	function onPick(point: LatLng) {
+		if (picking && draft) {
+			setDraft({
+				...draft,
+				latitude: formatCoordinate(point.latitude),
+				longitude: formatCoordinate(point.longitude),
+			});
+			setPicking(false);
+			return;
+		}
+		setLatitude(formatCoordinate(point.latitude));
+		setLongitude(formatCoordinate(point.longitude));
+	}
+
+	function submit() {
+		const next: Record<string, string> = {};
+		const blankOffice = latitude.trim() === "" && longitude.trim() === "";
+		if (!blankOffice && office === null) next.office = COORDINATE_COPY;
+
+		const areaM2 = area.trim() === "" ? null : km2ToSquareMetres(area);
+		if (area.trim() !== "" && areaM2 === null) {
+			next.area_m2 = "Isi dengan angka, paling banyak 2 desimal, mis. 7,86.";
+		}
+		const elevationM =
+			elevation.trim() === "" ? null : parseDecimal(elevation, 0);
+		if (elevation.trim() !== "" && elevationM === null) {
+			next.elevation_m = "Isi dengan bilangan bulat, mis. 120.";
+		}
+		const distanceM = distance.trim() === "" ? null : kmToMetres(distance);
+		if (distance.trim() !== "" && distanceM === null) {
+			next.district_office_distance_m =
+				"Isi dengan angka, paling banyak 1 desimal, mis. 4,5.";
+		}
+		setErrors(next);
+		if (Object.keys(next).length > 0) return;
+
+		const border = (value: string) =>
+			value.trim() === "" ? null : value.trim();
+		save.mutate({
+			data: {
+				office: blankOffice ? null : office,
+				facts: {
+					area_m2: areaM2,
+					elevation_m: elevationM,
+					district_office_distance_m: distanceM,
+					borders: {
+						north: border(borders.north),
+						east: border(borders.east),
+						south: border(borders.south),
+						west: border(borders.west),
+					},
+				},
+				updated_at: map.updated_at,
+			},
+		});
+	}
+
+	async function moveLandmark(from: number, to: number) {
+		const ids = move(
+			map.landmarks.map((l) => l.id),
+			from,
+			to,
+		);
+		try {
+			await reorder.mutateAsync({ data: { ids } });
+		} catch (error) {
+			toast.error(errorMessage(error));
+		}
+		await refresh();
+	}
+
+	function edit(landmark: Landmark) {
+		setDraft({
+			id: landmark.id,
+			name: landmark.name,
+			category: landmark.category,
+			latitude: formatCoordinate(landmark.latitude),
+			longitude: formatCoordinate(landmark.longitude),
+		});
+	}
+
+	return (
+		<div className="mx-auto flex max-w-3xl flex-col gap-4">
+			<div>
+				<h2 className="text-xl font-semibold">Peta desa</h2>
+				<p className="text-sm text-muted-foreground">
+					Lokasi kantor, titik penting, dan batas wilayah untuk peta di situs.
+				</p>
+			</div>
+
+			<form
+				className="flex flex-col gap-4"
+				noValidate
+				onSubmit={(event) => {
+					event.preventDefault();
+					submit();
+				}}
+			>
+				<Card>
+					<CardHeader>
+						<CardTitle>Lokasi kantor desa</CardTitle>
+						<CardDescription>
+							{picking
+								? "Klik peta untuk memilih lokasi titik penting."
+								: "Klik peta untuk memindahkan lokasi kantor desa."}
+						</CardDescription>
+					</CardHeader>
+					<CardContent className="flex flex-col gap-4">
+						<VillageMap
+							label="Peta desa"
+							tile={map.tile}
+							office={office}
+							landmarks={map.landmarks}
+							boundary={map.boundary ?? null}
+							onPick={onPick}
+						/>
+						{picking ? (
+							<div>
+								<Button
+									type="button"
+									variant="outline"
+									onClick={() => setPicking(false)}
+								>
+									Batal memilih di peta
+								</Button>
+							</div>
+						) : null}
+						<div className="grid gap-3 sm:grid-cols-2">
+							<FieldRow
+								id="office-latitude"
+								label="Lintang"
+								error={errors.office}
+							>
+								<Input
+									id="office-latitude"
+									autoComplete="off"
+									value={latitude}
+									aria-invalid={errors.office ? true : undefined}
+									aria-describedby="office-latitude-error"
+									onChange={(event) => setLatitude(event.target.value)}
+								/>
+							</FieldRow>
+							<FieldRow id="office-longitude" label="Bujur">
+								<Input
+									id="office-longitude"
+									autoComplete="off"
+									value={longitude}
+									aria-invalid={errors.office ? true : undefined}
+									onChange={(event) => setLongitude(event.target.value)}
+								/>
+							</FieldRow>
+						</div>
+					</CardContent>
+				</Card>
+
+				<Card>
+					<CardHeader>
+						<CardTitle>Data wilayah</CardTitle>
+						<CardDescription>
+							Angka yang tampil di profil desa. Boleh dikosongkan.
+						</CardDescription>
+					</CardHeader>
+					<CardContent className="grid gap-4 sm:grid-cols-2">
+						<FieldRow
+							id="facts-area"
+							label="Luas wilayah (km²)"
+							error={errors.area_m2}
+						>
+							<Input
+								id="facts-area"
+								autoComplete="off"
+								inputMode="decimal"
+								value={area}
+								onChange={(event) => setArea(event.target.value)}
+							/>
+						</FieldRow>
+						<FieldRow
+							id="facts-elevation"
+							label="Ketinggian (mdpl)"
+							error={errors.elevation_m}
+						>
+							<Input
+								id="facts-elevation"
+								autoComplete="off"
+								value={elevation}
+								onChange={(event) => setElevation(event.target.value)}
+							/>
+						</FieldRow>
+						<FieldRow
+							id="facts-distance"
+							label="Jarak ke kantor kecamatan (km)"
+							error={errors.district_office_distance_m}
+						>
+							<Input
+								id="facts-distance"
+								autoComplete="off"
+								inputMode="decimal"
+								value={distance}
+								onChange={(event) => setDistance(event.target.value)}
+							/>
+						</FieldRow>
+						<div className="hidden sm:block" />
+						{BORDERS.map(({ key, label }) => (
+							<FieldRow
+								key={key}
+								id={`facts-${key}`}
+								label={label}
+								error={errors[`borders.${key}`]}
+							>
+								<Input
+									id={`facts-${key}`}
+									autoComplete="off"
+									value={borders[key]}
+									onChange={(event) =>
+										setBorders({ ...borders, [key]: event.target.value })
+									}
+								/>
+							</FieldRow>
+						))}
+					</CardContent>
+				</Card>
+
+				<div>
+					<Button type="submit" disabled={save.isPending || boundaryBusy}>
+						{save.isPending ? "Menyimpan…" : "Simpan"}
+					</Button>
+				</div>
+			</form>
+
+			<BoundaryCard
+				hasBoundary={map.boundary !== null && map.boundary !== undefined}
+				onBusy={setBoundaryBusy}
+				onSaved={(saved) =>
+					queryClient.setQueryData(getGetVillageMapQueryKey(), saved)
+				}
+				onDeleted={refresh}
+			/>
+
+			<LandmarksCard
+				landmarks={map.landmarks}
+				onAdd={() => setDraft({ ...EMPTY_DRAFT })}
+				onEdit={edit}
+				onMove={(from, to) => void moveLandmark(from, to)}
+				onChanged={refresh}
+			/>
+			<LandmarkDialog
+				draft={draft}
+				open={!picking}
+				onChange={(patch) => setDraft((d) => (d ? { ...d, ...patch } : d))}
+				onPickOnMap={() => setPicking(true)}
+				onClose={() => {
+					setDraft(null);
+					setPicking(false);
+				}}
+				onSaved={refresh}
+			/>
+		</div>
+	);
+}
