@@ -803,6 +803,31 @@ async fn reorder_needs_the_full_list(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn reorder_is_audited_on_the_list(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let head = h.positions().await[0]["id"].as_str().unwrap().to_owned();
+    let a = h.other_position("A").await;
+    let ok = h
+        .send(
+            Method::PUT,
+            "/api/admin/positions/order",
+            Some(json!({"ids": [a, head]})),
+        )
+        .await;
+    assert_eq!(ok.status, StatusCode::NO_CONTENT);
+    let entry = sqlx::query!(
+        "SELECT object_type, object_id, summary FROM audit_entries
+         WHERE action = 'update' AND object_id = 'order'"
+    )
+    .fetch_one(&h.pool)
+    .await
+    .unwrap();
+    assert_eq!(entry.object_type, "position");
+    assert_eq!(entry.object_id, "order");
+    assert_eq!(entry.summary, "Positions reordered");
+}
+
+#[sqlx::test]
 async fn reactivating_an_active_official_is_quiet(pool: PgPool) {
     let h = Harness::new(pool).await;
     let official = h.official("Siti").await;
@@ -914,13 +939,14 @@ async fn government_writes_are_audited_and_purge(pool: PgPool) {
         assert_eq!(h.purge_jobs().await, purges, "step {step}");
     }
     assert_eq!(h.audit_count("position", "create").await, 2);
-    assert_eq!(h.audit_count("position", "update").await, 1);
+    // The rename and the reorder.
+    assert_eq!(h.audit_count("position", "update").await, 2);
     assert_eq!(h.audit_count("position", "deactivate").await, 1);
     assert_eq!(h.audit_count("position", "reactivate").await, 1);
     // The audit entry of the rename records the change.
     let changes = sqlx::query_scalar!(
         r#"SELECT changes AS "changes!" FROM audit_entries
-           WHERE object_type = 'position' AND action = 'update'"#
+           WHERE object_type = 'position' AND action = 'update' AND object_id <> 'order'"#
     )
     .fetch_one(&h.pool)
     .await

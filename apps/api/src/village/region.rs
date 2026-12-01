@@ -691,18 +691,7 @@ pub async fn reorder_hamlets(db: &PgPool, actor: UserId, ids: &[Uuid]) -> Result
     .execute(&mut *tx)
     .await
     .context("reordering the hamlets")?;
-    audit::record(
-        &mut tx,
-        NewAuditEntry {
-            actor: Some(actor),
-            action: AuditAction::Update,
-            object_type: "village",
-            object_id: "1".to_owned(),
-            summary: "Hamlets reordered".to_owned(),
-            changes: Vec::new(),
-        },
-    )
-    .await?;
+    writes::record_reorder(&mut tx, actor, OBJECT_TYPE, "Hamlets").await?;
     let job = writes::enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the order")?;
     Ok(job)

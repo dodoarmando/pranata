@@ -376,6 +376,31 @@ async fn reorder_needs_the_full_list(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn reorder_is_audited_on_the_list(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let a = h.created("A").await["id"].as_str().unwrap().to_owned();
+    let b = h.created("B").await["id"].as_str().unwrap().to_owned();
+    let ok = h
+        .send(
+            Method::PUT,
+            "/api/admin/institutions/order",
+            Some(json!({"ids": [b, a]})),
+        )
+        .await;
+    assert_eq!(ok.status, StatusCode::NO_CONTENT);
+    let entry = sqlx::query!(
+        "SELECT object_type, object_id, summary FROM audit_entries
+         WHERE action = 'update' AND object_id = 'order'"
+    )
+    .fetch_one(&h.pool)
+    .await
+    .unwrap();
+    assert_eq!(entry.object_type, "institution");
+    assert_eq!(entry.object_id, "order");
+    assert_eq!(entry.summary, "Institutions reordered");
+}
+
+#[sqlx::test]
 async fn institution_writes_enqueue_a_purge_job(pool: PgPool) {
     let h = Harness::new(pool).await;
     let purge_jobs = || async {

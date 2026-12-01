@@ -1,16 +1,16 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT summary, object_id FROM audit_entries\n         WHERE object_type = 'village' AND action = 'update'",
+  "query": "SELECT object_type, object_id, summary FROM audit_entries\n         WHERE action = 'update' AND object_id = 'order'",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "summary",
+        "name": "object_type",
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "audit_entries",
-            "name": "summary"
+            "name": "object_type"
           }
         }
       },
@@ -24,6 +24,17 @@
             "name": "object_id"
           }
         }
+      },
+      {
+        "ordinal": 2,
+        "name": "summary",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "audit_entries",
+            "name": "summary"
+          }
+        }
       }
     ],
     "parameters": {
@@ -31,8 +42,9 @@
     },
     "nullable": [
       false,
+      false,
       false
     ]
   },
-  "hash": "89c86d89c4fb8182a43f84fd7241945983b2c40022c014be385167ef53e19bf2"
+  "hash": "ca159c16d820ae948b48ab2ec9c68295a7ca138e84517f1a45eeab5f79136e19"
 }

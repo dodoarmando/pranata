@@ -544,18 +544,33 @@ async fn reorder_needs_the_full_list(pool: PgPool) {
         .await;
     assert_eq!(ok.status, StatusCode::NO_CONTENT);
     assert_eq!(names(&h.tree().await), ["C", "B", "A"]);
+    // A Hamlet added later goes last.
+    h.hamlet("D").await;
+    assert_eq!(names(&h.tree().await), ["C", "B", "A", "D"]);
+}
+
+#[sqlx::test]
+async fn reorder_is_audited_on_the_list(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let (a, b) = (h.hamlet("A").await, h.hamlet("B").await);
+    let ok = h
+        .send(
+            Method::PUT,
+            "/api/admin/region/hamlets/order",
+            Some(json!({"ids": [b, a]})),
+        )
+        .await;
+    assert_eq!(ok.status, StatusCode::NO_CONTENT);
     let entry = sqlx::query!(
-        "SELECT summary, object_id FROM audit_entries
-         WHERE object_type = 'village' AND action = 'update'"
+        "SELECT object_type, object_id, summary FROM audit_entries
+         WHERE action = 'update' AND object_id = 'order'"
     )
     .fetch_one(&h.pool)
     .await
     .unwrap();
+    assert_eq!(entry.object_type, "region_unit");
+    assert_eq!(entry.object_id, "order");
     assert_eq!(entry.summary, "Hamlets reordered");
-    assert_eq!(entry.object_id, "1");
-    // A Hamlet added later goes last.
-    h.hamlet("D").await;
-    assert_eq!(names(&h.tree().await), ["C", "B", "A", "D"]);
 }
 
 #[sqlx::test]

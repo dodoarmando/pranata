@@ -865,6 +865,31 @@ async fn empty_landmark_patch_is_quiet(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn reorder_is_audited_on_the_list(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let a = h.landmark("A").await["id"].as_str().unwrap().to_owned();
+    let b = h.landmark("B").await["id"].as_str().unwrap().to_owned();
+    let ok = h
+        .send(
+            Method::PUT,
+            "/api/admin/landmarks/order",
+            Some(json!({"ids": [b, a]})),
+        )
+        .await;
+    assert_eq!(ok.status, StatusCode::NO_CONTENT);
+    let entry = sqlx::query!(
+        "SELECT object_type, object_id, summary FROM audit_entries
+         WHERE action = 'update' AND object_id = 'order'"
+    )
+    .fetch_one(&h.pool)
+    .await
+    .unwrap();
+    assert_eq!(entry.object_type, "landmark");
+    assert_eq!(entry.object_id, "order");
+    assert_eq!(entry.summary, "Landmarks reordered");
+}
+
+#[sqlx::test]
 async fn unknown_landmark_is_404(pool: PgPool) {
     let h = Harness::new(pool).await;
     let missing = Uuid::new_v4();
