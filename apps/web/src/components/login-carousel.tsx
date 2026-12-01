@@ -1,5 +1,5 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import { useState } from "react";
+import { type KeyboardEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -38,6 +38,13 @@ export function step(current: number, delta: number, count: number): number {
 	return (((current + delta) % count) + count) % count;
 }
 
+// ArrowRight is one slide forward, ArrowLeft one back; any other key is 0.
+export function keyDelta(key: string): number {
+	if (key === "ArrowRight") return 1;
+	if (key === "ArrowLeft") return -1;
+	return 0;
+}
+
 const onDark =
 	"text-white/70 hover:text-white data-active:text-white group-data-[variant=line]/tabs-list:data-active:after:bg-white";
 
@@ -51,8 +58,24 @@ export function LoginCarousel({
 		setCurrent((c) => step(c, delta, slides.length));
 	if (!slide) return null;
 
+	// The tabs move themselves with the arrow keys; this covers focus anywhere
+	// else in the carousel, such as its arrow buttons.
+	const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+		const delta = keyDelta(event.key);
+		if (delta === 0 || (event.target as Element).closest('[role="tab"]')) {
+			return;
+		}
+		event.preventDefault();
+		go(delta);
+	};
+
 	return (
-		<div className="relative flex flex-1 flex-col justify-between">
+		<section
+			aria-roledescription="carousel"
+			aria-label="Sorotan Pranata"
+			onKeyDown={onKeyDown}
+			className="relative flex flex-1 flex-col justify-between"
+		>
 			<Tabs
 				value={current}
 				onValueChange={(value) => setCurrent(Number(value))}
@@ -115,6 +138,6 @@ export function LoginCarousel({
 					</div>
 				</div>
 			</div>
-		</div>
+		</section>
 	);
 }

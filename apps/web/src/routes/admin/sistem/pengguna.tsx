@@ -291,7 +291,7 @@ function UserRow({
 									Buat tautan akses
 								</DropdownMenuItem>
 							) : null}
-							{user.passkey_count > 0 ? (
+							{user.passkey_count > 0 && !isSelf ? (
 								<DropdownMenuItem
 									variant="destructive"
 									onClick={onClearPasskeys}

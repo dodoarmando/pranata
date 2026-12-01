@@ -165,6 +165,11 @@ function EntryRow({
 }
 
 // One page of entries, as the `<li>`s of the list that holds every page.
+// Both are `YYYY-MM-DD`, so comparing them as text compares the days.
+function isReversed(from: string, to: string): boolean {
+	return from !== "" && to !== "" && from > to;
+}
+
 function EntryPage({
 	params,
 	before,
@@ -245,6 +250,7 @@ function AuditLogPage() {
 	const [from, setFrom] = useState("");
 	const [to, setTo] = useState("");
 	const params = toParams(actor, action, from, to);
+	const reversed = isReversed(from, to);
 
 	const canPickUser = can(session, "user.manage");
 	const users = useListUsers({ query: { enabled: canPickUser } });
@@ -336,6 +342,7 @@ function AuditLogPage() {
 						id="audit-from"
 						type="date"
 						value={from}
+						aria-invalid={reversed ? true : undefined}
 						onChange={(e) => setFrom(e.target.value)}
 					/>
 				</Field>
@@ -345,14 +352,21 @@ function AuditLogPage() {
 						id="audit-to"
 						type="date"
 						value={to}
+						aria-invalid={reversed ? true : undefined}
 						onChange={(e) => setTo(e.target.value)}
 					/>
 				</Field>
 			</div>
 
+			{reversed ? (
+				<p role="alert" className="text-sm text-destructive">
+					{messageFor("range_invalid")}
+				</p>
+			) : null}
+
 			{village.isPending ? (
 				<Skeleton className="h-64 w-full" />
-			) : (
+			) : reversed ? null : (
 				// A new filter starts again from the first page.
 				<EntryList
 					key={JSON.stringify(params)}
