@@ -1,12 +1,18 @@
-//! Position and Official routes. Every route needs `village.manage`, except
+//! Position, Official and Tenure routes. Every route needs `village.manage`, except
 //! that listing Officials also allows `user.manage` (the Users screen links
 //! Users to Officials). The rules live in [`crate::government`].
 
 use axum::{
     Json,
-    extract::{Path, State, rejection::PathRejection},
+    extract::{
+        Path, Query, State,
+        rejection::{PathRejection, QueryRejection},
+    },
     http::StatusCode,
 };
+use serde::Deserialize;
+use time::Date;
+use utoipa::IntoParams;
 use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
 
@@ -18,9 +24,11 @@ use crate::{
     government::{
         officials::{self, OfficialInput, OfficialSummary},
         positions::{self, NewPosition, PositionDetail, PositionOrder, PositionUpdate},
+        tenures::{self, NewTenure, TenureDetail, TenureEnd, TenureStatus, TenureUpdate},
     },
     http::{json::ApiJson, purge::purge_now},
-    ids::{OfficialId, PositionId},
+    ids::{OfficialId, PositionId, TenureId},
+    village,
 };
 
 /// A malformed id names no Position.
@@ -33,6 +41,18 @@ fn position_id(path: Result<Path<Uuid>, PathRejection>) -> Result<PositionId, Ap
 fn official_id(path: Result<Path<Uuid>, PathRejection>) -> Result<OfficialId, ApiError> {
     path.map(|Path(id)| OfficialId(id))
         .map_err(|_| ApiError::NotFound("official_not_found"))
+}
+
+/// A malformed id names no Tenure.
+fn tenure_id(path: Result<Path<Uuid>, PathRejection>) -> Result<TenureId, ApiError> {
+    path.map(|Path(id)| TenureId(id))
+        .map_err(|_| ApiError::NotFound("tenure_not_found"))
+}
+
+/// Today's date in the Village's time zone.
+async fn today(state: &AppState) -> Result<Date, ApiError> {
+    let offset = village::time_zone(&state.db).await?.utc_offset();
+    Ok(state.clock.now().to_offset(offset).date())
 }
 
 /// Every Position in the order the Village lists them.
@@ -400,6 +420,169 @@ pub async fn reactivate_official(
     Ok(Json(official))
 }
 
+/// Which Tenures `listTenures` returns.
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct TenureQuery {
+    /// `active` or `ended`; every Tenure when missing.
+    #[param(inline)]
+    status: Option<TenureStatus>,
+}
+
+fn rejected(_: QueryRejection) -> ApiError {
+    ApiError::Validation(vec![crate::FieldError {
+        field: "status".to_owned(),
+        code: "invalid".to_owned(),
+    }])
+}
+
+/// Tenures: active ones in Position order, ended ones by end date, latest first.
+///
+/// # Errors
+/// 403 `permission_denied`; 422 `validation_failed` (field `status`, code `invalid`).
+#[utoipa::path(
+    get,
+    path = "/admin/tenures",
+    operation_id = "listTenures",
+    tag = "government",
+    params(TenureQuery),
+    security(("session" = [])),
+    responses(
+        (status = 200, description = "The Tenures", body = Vec<TenureDetail>),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Unknown status (code validation_failed; field status, code invalid)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn list_tenures(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    query: Result<Query<TenureQuery>, QueryRejection>,
+) -> Result<Json<Vec<TenureDetail>>, ApiError> {
+    user.require(Permission::VillageManage)?;
+    let Query(query) = query.map_err(rejected)?;
+    tenures::list(&state.db, query.status).await.map(Json)
+}
+
+/// Record a Tenure, then purge the public cache. A Position has one active
+/// Tenure; past Tenures are recorded with an end date.
+///
+/// # Errors
+/// 403 `permission_denied`; 422 `validation_failed` (fields `starts_on`, `ends_on`: codes `invalid`, `date_in_future`, `range_invalid`; field `decree_number`: code `text_too_long`); 404 `position_not_found` or `official_not_found`; 409 `position_inactive`, `official_inactive`, `position_has_active_tenure` or `tenure_overlaps`.
+#[utoipa::path(
+    post,
+    path = "/admin/tenures",
+    operation_id = "createTenure",
+    tag = "government",
+    params(("x-csrf-token" = String, Header, description = "The CSRF token from sign-in")),
+    security(("session" = [])),
+    request_body = NewTenure,
+    responses(
+        (status = 201, description = "The new Tenure", body = TenureDetail),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Position or Official (code position_not_found or official_not_found)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The Position or Official is inactive (code position_inactive or official_inactive), the Position already has an active Tenure (code position_has_active_tenure) or the dates overlap another Tenure of it (code tenure_overlaps)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid fields (code validation_failed; field codes invalid, date_in_future, range_invalid, text_too_long)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn create_tenure(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    body: Result<ApiJson<NewTenure>, ApiError>,
+) -> Result<(StatusCode, Json<TenureDetail>), ApiError> {
+    user.require(Permission::VillageManage)?;
+    let ApiJson(input) = body?;
+    let today = today(&state).await?;
+    let (tenure, job) = tenures::create(&state.db, user.id, today, input).await?;
+    purge_now(&state, job).await;
+    Ok((StatusCode::CREATED, Json(tenure)))
+}
+
+/// Correct a Tenure, then purge the public cache. `ends_on` changes only on a Tenure that has ended.
+///
+/// # Errors
+/// 403 `permission_denied`; 422 `validation_failed` (as `createTenure`; field `ends_on`, code `invalid` on a Tenure that has not ended); 404 `tenure_not_found`; 409 `position_has_active_tenure` or `tenure_overlaps`.
+#[utoipa::path(
+    patch,
+    path = "/admin/tenures/{id}",
+    operation_id = "updateTenure",
+    tag = "government",
+    params(
+        ("id" = Uuid, Path, description = "Tenure id"),
+        ("x-csrf-token" = String, Header, description = "The CSRF token from sign-in"),
+    ),
+    security(("session" = [])),
+    request_body = TenureUpdate,
+    responses(
+        (status = 200, description = "The corrected Tenure", body = TenureDetail),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Tenure (code tenure_not_found)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The dates overlap another Tenure of the Position (code tenure_overlaps)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid fields (code validation_failed; field codes invalid, date_in_future, range_invalid, text_too_long)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn update_tenure(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    id: Result<Path<Uuid>, PathRejection>,
+    body: Result<ApiJson<TenureUpdate>, ApiError>,
+) -> Result<Json<TenureDetail>, ApiError> {
+    user.require(Permission::VillageManage)?;
+    let ApiJson(input) = body?;
+    let id = tenure_id(id)?;
+    let today = today(&state).await?;
+    let (tenure, job) = tenures::update(&state.db, user.id, today, id, input).await?;
+    purge_now(&state, job).await;
+    Ok(Json(tenure))
+}
+
+/// End an active Tenure, then purge the public cache.
+///
+/// # Errors
+/// 403 `permission_denied`; 422 `validation_failed` (field `ends_on`, codes `invalid`, `date_in_future`, `range_invalid`); 404 `tenure_not_found`; 409 `tenure_ended`.
+#[utoipa::path(
+    post,
+    path = "/admin/tenures/{id}/end",
+    operation_id = "endTenure",
+    tag = "government",
+    params(
+        ("id" = Uuid, Path, description = "Tenure id"),
+        ("x-csrf-token" = String, Header, description = "The CSRF token from sign-in"),
+    ),
+    security(("session" = [])),
+    request_body = TenureEnd,
+    responses(
+        (status = 200, description = "The ended Tenure", body = TenureDetail),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Tenure (code tenure_not_found)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The Tenure has already ended (code tenure_ended)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid date (code validation_failed; field ends_on, codes invalid, date_in_future, range_invalid)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn end_tenure(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    id: Result<Path<Uuid>, PathRejection>,
+    body: Result<ApiJson<TenureEnd>, ApiError>,
+) -> Result<Json<TenureDetail>, ApiError> {
+    user.require(Permission::VillageManage)?;
+    let ApiJson(input) = body?;
+    let id = tenure_id(id)?;
+    let today = today(&state).await?;
+    let (tenure, job) = tenures::end(&state.db, user.id, today, id, input).await?;
+    purge_now(&state, job).await;
+    Ok(Json(tenure))
+}
+
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(list_positions, create_position))
@@ -411,4 +594,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(update_official))
         .routes(routes!(deactivate_official))
         .routes(routes!(reactivate_official))
+        .routes(routes!(list_tenures, create_tenure))
+        .routes(routes!(update_tenure))
+        .routes(routes!(end_tenure))
 }

@@ -8,7 +8,7 @@ use sqlx::{PgConnection, PgPool};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::{enqueue_purge, invalid};
+use super::{enqueue_purge, invalid, tenures};
 use crate::{
     ApiError,
     audit::{self, AuditAction, NewAuditEntry},
@@ -136,6 +136,7 @@ async fn ensure_photo_ready(conn: &mut PgConnection, photo: Option<Uuid>) -> Res
 async fn summaries(db: &PgPool, rows: Vec<Row>) -> Result<Vec<OfficialSummary>, ApiError> {
     let photos: Vec<Uuid> = rows.iter().filter_map(|row| row.photo_asset_id).collect();
     let mut refs = media::refs(db, &photos).await?;
+    let mut titles = tenures::held_titles(db).await?;
     Ok(rows
         .into_iter()
         .map(|row| OfficialSummary {
@@ -144,8 +145,7 @@ async fn summaries(db: &PgPool, rows: Vec<Row>) -> Result<Vec<OfficialSummary>, 
             name: row.name,
             nipd: row.nipd,
             is_active: row.is_active,
-            // Task 10: the titles of the active Tenures.
-            positions: Vec::new(),
+            positions: titles.remove(&row.id).unwrap_or_default(),
         })
         .collect())
 }

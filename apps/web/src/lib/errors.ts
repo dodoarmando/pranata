@@ -73,6 +73,13 @@ const MESSAGES: Record<string, string> = {
 	photo_not_ready: "Foto masih diproses. Tunggu sebentar.",
 	position_not_found: "Jabatan tidak ditemukan.",
 	official_not_found: "Perangkat desa tidak ditemukan.",
+	position_inactive: "Jabatan ini nonaktif.",
+	official_inactive: "Perangkat desa ini nonaktif.",
+	date_in_future: "Tanggal tidak boleh melewati hari ini.",
+	tenure_overlaps:
+		"Masa jabatan ini bertumpuk dengan masa jabatan lain pada jabatan yang sama.",
+	tenure_ended: "Masa jabatan ini sudah berakhir.",
+	tenure_not_found: "Masa jabatan tidak ditemukan.",
 	setup_completed: "Desa sudah disiapkan.",
 	hamlet_term_length: "Sebutan wilayah 1–20 karakter.",
 	colour_invalid: "Warna harus berupa kode heksadesimal, mis. #006D4B.",

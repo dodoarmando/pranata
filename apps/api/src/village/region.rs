@@ -14,7 +14,7 @@ use uuid::Uuid;
 use crate::{
     ApiError, FieldError,
     audit::{self, AuditAction, NewAuditEntry},
-    government::OfficialRef,
+    government::{OfficialRef, tenures},
     ids::{RegionUnitId, UserId},
     jobs::{self, Job},
     ordering,
@@ -280,15 +280,16 @@ pub async fn tree(db: &PgPool) -> Result<RegionTree, ApiError> {
     .await
     .context("reading the region units")?;
 
+    let heads = tenures::hamlet_heads(db).await?;
     Ok(RegionTree {
         hamlet_term: village.hamlet_term,
         has_rw: village.region_has_rw,
-        hamlets: build_hamlets(&rows),
+        hamlets: build_hamlets(&rows, &heads),
     })
 }
 
 /// Nest the rows (already in `position` order) into Hamlets, RWs and RTs.
-fn build_hamlets(rows: &[Row]) -> Vec<HamletNode> {
+fn build_hamlets(rows: &[Row], heads: &HashMap<Uuid, OfficialRef>) -> Vec<HamletNode> {
     let mut children: HashMap<Uuid, Vec<&Row>> = HashMap::new();
     for row in rows {
         if let Some(parent) = row.parent_id {
@@ -316,8 +317,7 @@ fn build_hamlets(rows: &[Row]) -> Vec<HamletNode> {
             id: hamlet.id,
             name: hamlet.name.clone().unwrap_or_default(),
             is_active: hamlet.is_active,
-            // Task 10: the Official who holds the Hamlet head Position.
-            head: None,
+            head: heads.get(&hamlet.id).cloned(),
             rws: of(hamlet.id, "rw")
                 .into_iter()
                 .filter_map(|rw| {

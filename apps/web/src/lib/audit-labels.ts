@@ -25,6 +25,7 @@ export const OBJECT_LABELS: Record<string, string> = {
 	region_unit: "Wilayah",
 	position: "Jabatan",
 	official: "Perangkat desa",
+	tenure: "Masa jabatan",
 };
 
 function labelFrom(table: Record<string, string>, key: string): string {
