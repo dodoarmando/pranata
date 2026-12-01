@@ -11,7 +11,7 @@ export function cspHeader(n: string): string {
 		"default-src 'self'",
 		`script-src 'self' 'nonce-${n}'`,
 		"style-src 'self' 'unsafe-inline'",
-		"img-src 'self' data:",
+		"img-src 'self' data: https://tile.openstreetmap.org https://server.arcgisonline.com",
 		"connect-src 'self'",
 		"frame-src https://www.youtube-nocookie.com",
 		"frame-ancestors 'none'",
