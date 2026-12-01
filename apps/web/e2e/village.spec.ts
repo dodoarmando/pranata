@@ -613,6 +613,61 @@ test.describe("village", () => {
 		expect(stored.facts.borders.north).toBe("Desa Lain");
 	});
 
+	test("deleting the boundary does not refresh a stale form's token", async () => {
+		await page.goto(MAP);
+		const north = page.getByLabel("Batas utara");
+		await expect(north).toHaveValue("Desa Lain");
+
+		// Another Administrator changes a fact while this form is open.
+		const me = (await (await page.request.get("/api/auth/me")).json()) as {
+			csrf_token: string;
+		};
+		type MapBody = {
+			office: unknown;
+			facts: { borders: Record<string, string | null> } & object;
+			updated_at: string;
+		};
+		const current = (await (
+			await page.request.get("/api/admin/village/map")
+		).json()) as MapBody;
+		const newer = await page.request.put("/api/admin/village/map", {
+			headers: { "x-csrf-token": me.csrf_token },
+			data: {
+				office: current.office,
+				facts: {
+					...current.facts,
+					borders: { ...current.facts.borders, north: "Desa Baru" },
+				},
+				updated_at: current.updated_at,
+			},
+		});
+		expect(newer.ok()).toBeTruthy();
+
+		// The delete bumps the token; the form must not adopt it over old facts.
+		await page.getByRole("button", { name: "Hapus batas" }).click();
+		await expect(page.getByText("Batas wilayah dihapus.")).toBeVisible();
+
+		await north.fill("Desa Lama");
+		const refused = page.waitForResponse(
+			(res) => res.request().method() === "PUT" && res.status() === 409,
+		);
+		await page.getByRole("button", { name: "Simpan", exact: true }).click();
+		await refused;
+		await expect(
+			page.getByText("Data sudah diubah orang lain. Muat ulang halaman."),
+		).toBeVisible();
+		const stored = (await (
+			await page.request.get("/api/admin/village/map")
+		).json()) as MapBody;
+		expect(stored.facts.borders.north).toBe("Desa Baru");
+
+		// Put the boundary back for the tests that follow.
+		await page.reload();
+		await page.locator('input[type="file"]').setInputFiles(POLYGON);
+		await expect(page.getByText("Batas wilayah disimpan.")).toBeVisible();
+		await expect(page.locator(".leaflet-overlay-pane path")).toHaveCount(1);
+	});
+
 	test("landmark added from the map", async () => {
 		await page.goto(MAP);
 		await expect(page.locator(".leaflet-overlay-pane path")).toHaveCount(1);
