@@ -1000,3 +1000,56 @@ async fn sweep_removes_orphans_only(pool: PgPool) {
     .unwrap();
     assert!((next - 86_400.0).abs() < 60.0, "next sweep in {next} s");
 }
+
+fn centre_pixel(bytes: &[u8]) -> [u8; 3] {
+    let image = image::load_from_memory(bytes).unwrap().to_rgb8();
+    image.get_pixel(image.width() / 2, image.height() / 2).0
+}
+
+#[sqlx::test]
+async fn display_p3_photo_is_converted_to_srgb(pool: PgPool) {
+    use moxcms::{ColorProfile, Layout, TransformOptions};
+
+    let raw = fixture("p3-photo.jpg");
+    // The colour as the file stores it, which Display P3 reads differently
+    // from sRGB.
+    let unconverted = centre_pixel(&raw);
+    let mut expected = [0_u8; 3];
+    ColorProfile::new_display_p3()
+        .create_transform_8bit(
+            Layout::Rgb,
+            &ColorProfile::new_srgb(),
+            Layout::Rgb,
+            TransformOptions::default(),
+        )
+        .unwrap()
+        .transform(&unconverted, &mut expected)
+        .unwrap();
+
+    let h = Harness::new(pool).await;
+    let created = h.upload("p3.jpg", &raw, None).await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    h.run_jobs().await;
+    let sha = sqlx::query_scalar!("SELECT sha256 FROM media_assets")
+        .fetch_one(&h.pool)
+        .await
+        .unwrap();
+    let stored = h
+        .stored(&pranata::media::original_path(
+            &hex_of(&sha),
+            pranata::media::Format::Jpeg,
+        ))
+        .await;
+
+    let got = centre_pixel(&stored);
+    for channel in 0..3 {
+        assert!(
+            got[channel].abs_diff(expected[channel]) <= 2,
+            "channel {channel}: got {got:?}, expected {expected:?}"
+        );
+    }
+    assert!(
+        (0..3).any(|c| got[c].abs_diff(unconverted[c]) >= 5),
+        "the pixels were left unconverted: {got:?} vs {unconverted:?}"
+    );
+}

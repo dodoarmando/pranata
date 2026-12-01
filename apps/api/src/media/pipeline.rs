@@ -4,6 +4,8 @@
 //!
 //! No metadata survives: the stored original and every variant are encoded
 //! from decoded pixels, so EXIF (including GPS) and ICC profiles are dropped.
+//! A colour-managed image (Display P3, Adobe RGB) is converted to sRGB first,
+//! so dropping its profile does not change how it looks.
 
 use std::io::Cursor;
 
@@ -14,6 +16,8 @@ use image::{
     DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits, codecs::jpeg::JpegEncoder,
     metadata::Orientation,
 };
+
+use moxcms::{ColorProfile, DataColorSpace, Layout, TransformOptions};
 
 use crate::ApiError;
 
@@ -207,8 +211,12 @@ pub fn process_image(original: &[u8]) -> Result<Processed, ApiError> {
         .set_limits(limits)
         .map_err(|_| ApiError::Unprocessable("image_too_large"))?;
     let orientation = reader.orientation().unwrap_or(Orientation::NoTransforms);
+    let icc = reader.icc_profile().ok().flatten();
     let mut decoded = DynamicImage::from_decoder(reader)
         .map_err(|_| ApiError::Unprocessable("image_undecodable"))?;
+    if let Some(icc) = icc {
+        decoded = convert_to_srgb(decoded, &icc)?;
+    }
     decoded.apply_orientation(orientation);
     let (width, height) = (decoded.width(), decoded.height());
     let alpha = decoded.color().has_alpha();
@@ -251,6 +259,67 @@ pub fn process_image(original: &[u8]) -> Result<Processed, ApiError> {
         height,
         variants,
     })
+}
+
+/// How far each colorant of a profile may be from sRGB's and still count as
+/// sRGB (the XYZ values of two sRGB profiles from different vendors differ in
+/// the third decimal).
+const SRGB_COLORANT_TOLERANCE: f64 = 0.005;
+
+/// Convert `image` from the colour space of `icc` to sRGB. A profile that
+/// cannot be parsed or used (logged at `warn`), one that is not an RGB profile,
+/// and one that already is sRGB leave the pixels as they are.
+///
+/// # Errors
+/// An internal error when the conversion itself fails.
+fn convert_to_srgb(image: DynamicImage, icc: &[u8]) -> Result<DynamicImage, ApiError> {
+    let source = match ColorProfile::new_from_slice(icc) {
+        Ok(profile) => profile,
+        Err(error) => {
+            tracing::warn!(error = %error, "unreadable ICC profile, treating the image as sRGB");
+            return Ok(image);
+        }
+    };
+    let srgb = ColorProfile::new_srgb();
+    if source.color_space != DataColorSpace::Rgb || has_srgb_colorants(&source, &srgb) {
+        return Ok(image);
+    }
+    let alpha = image.color().has_alpha();
+    let layout = if alpha { Layout::Rgba } else { Layout::Rgb };
+    let transform =
+        match source.create_transform_8bit(layout, &srgb, layout, TransformOptions::default()) {
+            Ok(transform) => transform,
+            Err(error) => {
+                tracing::warn!(error = %error, "unusable ICC profile, treating the image as sRGB");
+                return Ok(image);
+            }
+        };
+    let (width, height) = (image.width(), image.height());
+    let convert = |source: Vec<u8>| -> Result<Vec<u8>, ApiError> {
+        let mut out = vec![0_u8; source.len()];
+        transform.transform(&source, &mut out).map_err(internal)?;
+        Ok(out)
+    };
+    let converted = if alpha {
+        let pixels = convert(image.into_rgba8().into_raw())?;
+        image::RgbaImage::from_raw(width, height, pixels).map(DynamicImage::ImageRgba8)
+    } else {
+        let pixels = convert(image.into_rgb8().into_raw())?;
+        image::RgbImage::from_raw(width, height, pixels).map(DynamicImage::ImageRgb8)
+    };
+    converted.ok_or_else(|| internal("converted pixels do not fit the image"))
+}
+
+/// Whether the red, green and blue colorants of `profile` are sRGB's.
+fn has_srgb_colorants(profile: &ColorProfile, srgb: &ColorProfile) -> bool {
+    let close = |a: moxcms::Xyzd, b: moxcms::Xyzd| {
+        (a.x - b.x).abs() < SRGB_COLORANT_TOLERANCE
+            && (a.y - b.y).abs() < SRGB_COLORANT_TOLERANCE
+            && (a.z - b.z).abs() < SRGB_COLORANT_TOLERANCE
+    };
+    close(profile.red_colorant, srgb.red_colorant)
+        && close(profile.green_colorant, srgb.green_colorant)
+        && close(profile.blue_colorant, srgb.blue_colorant)
 }
 
 /// Whether a JPEG stream reaches its end-of-image marker. It walks the marker
@@ -387,6 +456,22 @@ mod tests {
         assert!(!jpeg_is_complete(&whole[..whole.len() - 2]));
         assert!(!jpeg_is_complete(&whole[..12]));
         assert!(!jpeg_is_complete(&[0xFF, 0xD8]));
+    }
+
+    #[test]
+    fn an_unreadable_profile_is_treated_as_srgb() {
+        let image =
+            DynamicImage::ImageRgb8(image::RgbImage::from_pixel(2, 2, image::Rgb([9, 8, 7])));
+        let out = convert_to_srgb(image.clone(), b"definitely not an ICC profile").unwrap();
+        assert_eq!(out, image);
+    }
+
+    #[test]
+    fn an_srgb_profile_leaves_the_pixels_alone() {
+        let profile = ColorProfile::new_srgb().encode().unwrap();
+        let image =
+            DynamicImage::ImageRgb8(image::RgbImage::from_pixel(2, 2, image::Rgb([9, 8, 7])));
+        assert_eq!(convert_to_srgb(image.clone(), &profile).unwrap(), image);
     }
 
     #[test]
