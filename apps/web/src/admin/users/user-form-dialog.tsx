@@ -4,10 +4,16 @@ import { toast } from "sonner";
 import { useSudo } from "@/admin/sudo";
 import { SECRET_RESULT } from "@/admin/users/secret-result";
 import { ApiError } from "@/api/fetcher";
+import {
+	getListOfficialsQueryKey,
+	useListOfficials,
+} from "@/api/generated/government/government";
 import type {
 	CreatedUser,
 	CurrentUser,
+	OfficialSummary,
 	RoleDetail,
+	UpdateUserRequest,
 	UserSummary,
 } from "@/api/generated/model";
 import {
@@ -54,6 +60,45 @@ export function assignableRoles(
 				me.permissions.includes(permission),
 			),
 	);
+}
+
+// The Select item for "no Official". A real id is a uuid, so it never clashes.
+const NO_OFFICIAL = "none";
+
+// Officials a User may be linked to: active and free, or the one this User
+// already is.
+export function linkableOfficials(
+	officials: readonly OfficialSummary[],
+	editing: UserSummary | null,
+): OfficialSummary[] {
+	return officials.filter(
+		(official) =>
+			official.id === editing?.official?.id ||
+			(official.is_active && !official.user),
+	);
+}
+
+// The PATCH body. An absent key leaves a field alone: the API answers
+// `own_role` for any role_id sent for yourself, even an unchanged one, and
+// `official_id` is only sent when it changed (null removes the link).
+export function buildUpdateBody(
+	editing: UserSummary,
+	input: {
+		displayName: string;
+		roleId: string;
+		officialId: string | null;
+		isSelf: boolean;
+	},
+): UpdateUserRequest {
+	return {
+		display_name: input.displayName.trim(),
+		...(input.isSelf || input.roleId === editing.role.id
+			? {}
+			: { role_id: input.roleId }),
+		...(input.officialId === (editing.official?.id ?? null)
+			? {}
+			: { official_id: input.officialId }),
+	};
 }
 
 export function UserFormDialog({
@@ -113,6 +158,17 @@ function UserForm({
 	const [displayName, setDisplayName] = useState(editing?.display_name ?? "");
 	const [username, setUsername] = useState("");
 	const [roleId, setRoleId] = useState<string | null>(editing?.role.id ?? null);
+	const [officialId, setOfficialId] = useState<string | null>(
+		editing?.official?.id ?? null,
+	);
+	const officials = useListOfficials();
+	const officialItems = [
+		{ value: NO_OFFICIAL, label: "Tidak terhubung" },
+		...linkableOfficials(officials.data ?? [], editing).map((official) => ({
+			value: official.id,
+			label: official.name,
+		})),
+	];
 	const pending = createUser.isPending || updateUser.isPending;
 
 	// Someone editing a User whose current Role is outside the picker still sees
@@ -129,17 +185,15 @@ function UserForm({
 		if (!roleId) return;
 		try {
 			if (editing) {
-				// The API answers `own_role` for any role_id sent for yourself,
-				// even an unchanged one, so it is left out.
 				await sudo(() =>
 					updateUser.mutateAsync({
 						id: editing.id,
-						data: {
-							display_name: displayName.trim(),
-							...(isSelf || roleId === editing.role.id
-								? {}
-								: { role_id: roleId }),
-						},
+						data: buildUpdateBody(editing, {
+							displayName,
+							roleId,
+							officialId,
+							isSelf,
+						}),
 					}),
 				);
 				toast.success("Pengguna disimpan.");
@@ -151,6 +205,7 @@ function UserForm({
 							display_name: displayName.trim(),
 							username: username.trim(),
 							role_id: roleId,
+							...(officialId ? { official_id: officialId } : {}),
 						},
 					}),
 				);
@@ -159,7 +214,12 @@ function UserForm({
 				// The dialog now holds the URL; do not keep it in the cache.
 				createUser.reset();
 			}
-			await queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
+			await Promise.all([
+				queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() }),
+				queryClient.invalidateQueries({
+					queryKey: getListOfficialsQueryKey(),
+				}),
+			]);
 		} catch (error) {
 			toast.error(
 				messageFor(
@@ -232,6 +292,29 @@ function UserForm({
 						Anda tidak dapat mengubah peran Anda sendiri.
 					</FieldDescription>
 				) : null}
+			</Field>
+			<Field>
+				<FieldLabel htmlFor="user-official">
+					Perangkat desa (opsional)
+				</FieldLabel>
+				<Select
+					items={officialItems}
+					value={officialId ?? NO_OFFICIAL}
+					onValueChange={(value) =>
+						setOfficialId(value === NO_OFFICIAL ? null : value)
+					}
+				>
+					<SelectTrigger id="user-official" className="w-full">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						{officialItems.map((item) => (
+							<SelectItem key={item.value} value={item.value}>
+								{item.label}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
 			</Field>
 			<DialogFooter>
 				<Button type="button" variant="outline" onClick={onClose}>

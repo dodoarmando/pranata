@@ -18,6 +18,7 @@ import {
 import { ApiError } from "@/api/fetcher";
 import type {
 	CurrentUser,
+	OfficialLink,
 	RoleDetail,
 	UserSummary,
 } from "@/api/generated/model";
@@ -135,6 +136,7 @@ function UsersPage() {
 					<TableRow>
 						<TableHead>Pengguna</TableHead>
 						<TableHead>Peran</TableHead>
+						<TableHead>Perangkat desa</TableHead>
 						<TableHead>Status</TableHead>
 						<TableHead>
 							<span className="sr-only">Aksi</span>
@@ -177,6 +179,13 @@ function UsersPage() {
 			<RemovePasskeysDialog user={clearing} onClose={() => setClearing(null)} />
 		</div>
 	);
+}
+
+// "{nama} · {jabatan, …}"; just the name when the Official holds no Position.
+function officialLabel(official: OfficialLink): string {
+	return official.positions.length > 0
+		? `${official.name} · ${official.positions.join(", ")}`
+		: official.name;
 }
 
 function UserRow({
@@ -244,6 +253,13 @@ function UserRow({
 				<Badge variant={user.role.is_administrator ? "default" : "secondary"}>
 					{user.role.name}
 				</Badge>
+			</TableCell>
+			<TableCell>
+				{user.official ? (
+					officialLabel(user.official)
+				) : (
+					<span className="text-muted-foreground">Tidak terhubung</span>
+				)}
 			</TableCell>
 			<TableCell>
 				<Badge variant={user.is_active ? "outline" : "destructive"}>
