@@ -57,7 +57,13 @@ export function VillageMap({
 		]).then(([module]) => {
 			if (cancelled) return;
 			const L = module.default ?? module;
-			const map = L.map(node).setView(FALLBACK_CENTRE, FALLBACK_ZOOM);
+			const map = L.map(node, { zoomControl: false }).setView(
+				FALLBACK_CENTRE,
+				FALLBACK_ZOOM,
+			);
+			L.control
+				.zoom({ zoomInTitle: "Perbesar", zoomOutTitle: "Perkecil" })
+				.addTo(map);
 			map.on("click", (event) => {
 				onPickRef.current?.({
 					latitude: round6(event.latlng.lat),

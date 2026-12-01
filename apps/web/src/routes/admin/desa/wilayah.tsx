@@ -478,7 +478,7 @@ function UnitDialogs({
 
 	async function submit(value: string) {
 		if (!dialogue) return;
-		const number = Number(value);
+		const number = Number(value.trim());
 		switch (dialogue.type) {
 			case "add-hamlet":
 				await createHamlet.mutateAsync({ data: { name: value.trim() } });
@@ -565,6 +565,12 @@ function DialogShell({
 	);
 }
 
+// RW and RT numbers: 1 to 999, digits only, as the API accepts them.
+function validNumber(value: string): boolean {
+	const text = value.trim();
+	return /^\d{1,3}$/.test(text) && Number(text) >= 1;
+}
+
 function UnitForm({
 	title,
 	subject,
@@ -586,10 +592,16 @@ function UnitForm({
 }>) {
 	const [value, setValue] = useState(initial);
 	const [pending, setPending] = useState(false);
+	const [invalid, setInvalid] = useState(false);
 	const empty = value.trim() === "";
 
 	async function save() {
 		if (empty || pending) return;
+		if (numeric && !validNumber(value)) {
+			setInvalid(true);
+			return;
+		}
+		setInvalid(false);
 		setPending(true);
 		try {
 			await onSubmit(value);
@@ -621,9 +633,20 @@ function UnitForm({
 					autoComplete="off"
 					inputMode={numeric ? "numeric" : undefined}
 					value={value}
+					aria-invalid={invalid ? true : undefined}
+					aria-describedby={invalid ? "region-value-error" : undefined}
 					onChange={(e) => setValue(e.target.value)}
 				/>
 				<FieldDescription>{hint}</FieldDescription>
+				{invalid ? (
+					<p
+						id="region-value-error"
+						role="alert"
+						className="text-sm text-destructive"
+					>
+						{messageFor("number_invalid")}
+					</p>
+				) : null}
 			</Field>
 			<DialogFooter>
 				<Button type="button" variant="outline" onClick={onClose}>
