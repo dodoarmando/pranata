@@ -15,6 +15,9 @@
 //! - `bomb.png`: a few dozen bytes whose header declares 30000x30000 pixels.
 //! - `fake.heic`: HEIC magic bytes only (an `ftyp` box with brand `heic`).
 //! - `doc.pdf`: a minimal one-page PDF.
+//! - `p3-photo.jpg`: 64x64 flat colour (Display P3 180, 90, 60) with the Display
+//!   P3 ICC profile that `moxcms` builds embedded, so the pipeline must convert
+//!   it to sRGB.
 //! - `apps/web/e2e/fixtures/gps-photo.jpg`: 3264x2448 (8 MP) JPEG with the same
 //!   GPS EXIF block, standing in for a phone photo in the end-to-end tests.
 
@@ -22,7 +25,7 @@ use std::{fs, io::Cursor, path::Path};
 
 use exif::{Field, In, Rational, Tag, Value, experimental::Writer};
 use flate2::{Compression, Crc, write::ZlibEncoder};
-use image::{ImageBuffer, Rgb, codecs::jpeg::JpegEncoder};
+use image::{ImageBuffer, ImageEncoder, Rgb, codecs::jpeg::JpegEncoder};
 
 fn gradient_jpeg(width: u32, height: u32) -> Vec<u8> {
     let image = ImageBuffer::from_fn(width, height, |x, y| {
@@ -91,6 +94,21 @@ fn gps_fields() -> Vec<Field> {
     ]
 }
 
+/// A flat colour JPEG that declares Display P3 with an embedded ICC profile.
+fn p3_jpeg() -> Vec<u8> {
+    let profile = moxcms::ColorProfile::new_display_p3()
+        .encode()
+        .expect("encode the Display P3 profile");
+    let image = ImageBuffer::from_pixel(64, 64, Rgb([180_u8, 90, 60]));
+    let mut out = Vec::new();
+    let mut encoder = JpegEncoder::new_with_quality(&mut out, 95);
+    encoder
+        .set_icc_profile(profile)
+        .expect("JPEG can carry an ICC profile");
+    encoder.encode_image(&image).expect("encode jpeg");
+    out
+}
+
 fn png_chunk(kind: [u8; 4], data: &[u8]) -> Vec<u8> {
     let mut crc = Crc::new();
     crc.update(&kind);
@@ -145,9 +163,10 @@ fn main() {
         ifd_num: In::PRIMARY,
         value: Value::Short(vec![6]),
     }];
-    let files: [(&str, Vec<u8>); 5] = [
+    let files: [(&str, Vec<u8>); 6] = [
         ("gps.jpg", with_exif(&gradient_jpeg(64, 48), &gps_fields())),
         ("rotated-6.jpg", with_exif(&gradient_jpeg(80, 40), &rotated)),
+        ("p3-photo.jpg", p3_jpeg()),
         ("bomb.png", bomb_png()),
         ("fake.heic", fake_heic()),
         ("doc.pdf", PDF.to_vec()),
