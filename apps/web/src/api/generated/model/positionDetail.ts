@@ -17,6 +17,7 @@ export interface PositionDetail {
   current?: TenureSummary | null;
   hamlet?: HamletRef | null;
   id: PositionId;
+  /** False while the Position or its Hamlet is inactive. */
   is_active: boolean;
   kind: PositionKind;
   /**

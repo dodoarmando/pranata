@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT p.kind AS position_kind, p.name AS position_name, h.name AS \"hamlet_name?\",\n                  t.kind AS \"tenure_kind?\", t.starts_on AS \"since?\",\n                  o.name AS \"official_name?\", o.photo_asset_id\n           FROM positions p\n           LEFT JOIN region_units h ON h.id = p.hamlet_id\n           LEFT JOIN tenures t ON t.position_id = p.id AND t.ends_on IS NULL\n           LEFT JOIN officials o ON o.id = t.official_id\n           WHERE p.is_active\n           ORDER BY p.position, p.id",
+  "query": "SELECT p.kind AS position_kind, p.name AS position_name, h.name AS \"hamlet_name?\",\n                  t.kind AS \"tenure_kind?\", t.starts_on AS \"since?\",\n                  o.name AS \"official_name?\", o.photo_asset_id\n           FROM positions p\n           LEFT JOIN region_units h ON h.id = p.hamlet_id\n           LEFT JOIN tenures t ON t.position_id = p.id AND t.ends_on IS NULL\n           LEFT JOIN officials o ON o.id = t.official_id\n           WHERE p.is_active AND (h.id IS NULL OR h.is_active)\n           ORDER BY p.position, p.id",
   "describe": {
     "columns": [
       {
@@ -94,5 +94,5 @@
       true
     ]
   },
-  "hash": "e6f1c330bf2edf9345f818abcdd75efbb3d246594d46e06a0bf570414ae2a949"
+  "hash": "acf8fe643b0d881faee26cfe46febd31d1ebae88f5c03604a9339ed0b3e1dbf1"
 }
