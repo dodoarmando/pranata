@@ -20,6 +20,7 @@ const PROFILE = "/admin/desa/profil";
 const REGION = "/admin/desa/wilayah";
 const GOVERNMENT = "/admin/desa/perangkat";
 const INSTITUTIONS = "/admin/desa/lembaga";
+const INDEKS_DESA = "/admin/desa/indeks-desa";
 const CONTRAST_COPY =
 	"Warna terlalu terang: teks putih di atasnya sulit dibaca. Pilih warna yang lebih gelap.";
 
@@ -425,6 +426,63 @@ test.describe("village", () => {
 			page.getByRole("heading", { name: "Lembaga desa", level: 2 }),
 		).toBeVisible();
 		await expect(page.getByLabel("Nama pengurus 1")).toBeVisible();
+		// The shared button's hover colour is below AA; check the page at rest.
+		await page.mouse.move(0, 0);
+		const result = await analyzeAxe(page);
+		expect(result.violations).toEqual([]);
+	});
+	test("editions on both scales", async () => {
+		await page.goto(INDEKS_DESA);
+		await expect(
+			page.getByRole("heading", { name: "Indeks Desa", level: 2 }),
+		).toBeVisible();
+
+		await page.getByRole("button", { name: "Tambah edisi" }).click();
+		const idm = page.getByRole("dialog", { name: "Tambah edisi" });
+		await idm.getByLabel("Tahun", { exact: true }).fill("2023");
+		await idm.getByLabel("Skor", { exact: true }).fill("0,7142");
+		await choose(idm, "Status", "Maju");
+		await expect(idm.getByLabel("Ketahanan Sosial")).toBeVisible();
+		await expect(idm.getByLabel("Layanan Dasar")).toBeHidden();
+		await idm.getByRole("button", { name: "Simpan", exact: true }).click();
+		await expect(idm).toBeHidden();
+
+		await page.getByRole("button", { name: "Tambah edisi" }).click();
+		const current = page.getByRole("dialog", { name: "Tambah edisi" });
+		await current.getByLabel("Tahun", { exact: true }).fill("2025");
+		await current.getByLabel("Skor", { exact: true }).fill("72.48");
+		await choose(current, "Status", "Berkembang");
+		await expect(current.getByLabel("Layanan Dasar")).toBeVisible();
+		await expect(current.getByLabel("Ketahanan Sosial")).toBeHidden();
+		await current.getByLabel("Layanan Dasar").fill("65,5");
+		await current.getByLabel("Tata Kelola Pemerintahan").fill("80");
+		await current.getByRole("button", { name: "Simpan", exact: true }).click();
+		await expect(current).toBeHidden();
+
+		await page.reload();
+		const rows = page.getByRole("row");
+		await expect(rows.nth(1)).toContainText("2025");
+		await expect(rows.nth(1)).toContainText("72,48");
+		await expect(rows.nth(1)).toContainText("Berkembang");
+		await expect(rows.nth(2)).toContainText("2023 · IDM");
+		await expect(rows.nth(2)).toContainText("0,7142");
+		await expect(rows.nth(2)).toContainText("Maju");
+
+		// The newest edition is selected and shows the dimensions typed.
+		await expect(page.getByText("Edisi 2025")).toBeVisible();
+		await expect(
+			page.getByRole("progressbar", { name: "Layanan Dasar" }),
+		).toBeVisible();
+		await expect(page.getByText("65,50")).toBeVisible();
+		await expect(page.getByText("80,00")).toBeVisible();
+	});
+
+	test("the indeks desa screen has no axe violations", async () => {
+		await page.goto(INDEKS_DESA);
+		await expect(
+			page.getByRole("heading", { name: "Indeks Desa", level: 2 }),
+		).toBeVisible();
+		await expect(page.getByText("2023 · IDM")).toBeVisible();
 		// The shared button's hover colour is below AA; check the page at rest.
 		await page.mouse.move(0, 0);
 		const result = await analyzeAxe(page);
