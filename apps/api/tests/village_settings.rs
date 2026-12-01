@@ -460,6 +460,30 @@ async fn stale_settings_are_409(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn staleness_is_checked_before_domain_rules(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let at = h.get_settings().await.body["updated_at"].clone();
+    let first = h.put_settings(&valid(&at, None)).await;
+    assert_eq!(first.status, StatusCode::OK, "{}", first.body);
+    // A pending logo would be 422 `logo_not_ready`; the stale token wins.
+    let logo = h.asset("image", "pending").await;
+    let stale = h.put_settings(&valid(&at, Some(logo))).await;
+    assert_eq!(stale.status, StatusCode::CONFLICT, "{}", stale.body);
+    assert_eq!(stale.body["code"], "stale_write");
+}
+
+#[sqlx::test]
+async fn settings_refuse_unknown_fields(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let at = h.get_settings().await.body["updated_at"].clone();
+    let body = with(&valid(&at, None), "logo", json!(null));
+    let put = h.put_settings(&body).await;
+    assert_eq!(put.status, StatusCode::BAD_REQUEST, "{}", put.body);
+    assert_eq!(put.body["code"], "invalid_json");
+    assert_eq!(job_count(&h.pool).await, 0);
+}
+
+#[sqlx::test]
 async fn profile_edit_does_not_make_settings_stale(pool: PgPool) {
     let h = Harness::new(pool).await;
     let at = h.get_settings().await.body["updated_at"].clone();

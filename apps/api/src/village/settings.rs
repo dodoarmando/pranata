@@ -159,6 +159,7 @@ pub struct VillageSettings {
 
 /// The edit an Administrator submits.
 #[derive(Debug, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct VillageSettingsUpdate {
     /// 1 to 20 characters.
     pub hamlet_term: String,
@@ -511,7 +512,7 @@ pub async fn update(
 
     let mut tx = db.begin().await.context("starting transaction")?;
     // Lock the row so the audited "before" is the state this update replaces.
-    let before = sqlx::query_as!(
+    let (before, stored_at) = sqlx::query_as!(
         Row,
         "SELECT hamlet_term, region_has_rw, logo_asset_id, primary_colour,
                 office_address, office_postal_code, office_phone, office_email,
@@ -523,8 +524,11 @@ pub async fn update(
     .await
     .context("reading the village settings")?
     .ok_or(ApiError::NotFound("village_not_initialized"))?
-    .stored()?
-    .0;
+    .stored()?;
+    // Stale before any domain rule: a newer edit is reported as such.
+    if stored_at != input.updated_at {
+        return Err(ApiError::Conflict("stale_write"));
+    }
 
     if before.region_has_rw != after.region_has_rw {
         ensure_no_region_levels(&mut tx).await?;

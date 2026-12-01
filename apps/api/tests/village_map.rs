@@ -686,12 +686,22 @@ async fn landmark_writes_are_audited_and_purge(pool: PgPool) {
         .await;
     assert_eq!(off.status, StatusCode::OK);
     assert_eq!(purge_jobs(&h.pool).await, 3);
+    let on = h
+        .send(
+            Method::POST,
+            &format!("/api/admin/landmarks/{id}/reactivate"),
+            None,
+        )
+        .await;
+    assert_eq!(on.status, StatusCode::OK);
+    assert_eq!(purge_jobs(&h.pool).await, 4);
 
     let entries = audits(&h.pool, "landmark").await;
     let actions: Vec<&str> = entries.iter().map(|(a, _, _)| a.as_str()).collect();
-    assert_eq!(actions, ["create", "update", "update"]);
+    assert_eq!(actions, ["create", "update", "deactivate", "reactivate"]);
     assert_eq!(entries[1].2.as_array().unwrap().len(), 3);
     assert_eq!(entries[2].1, "Deactivated landmark Puskesmas Pembantu");
+    assert_eq!(entries[3].1, "Reactivated landmark Puskesmas Pembantu");
 }
 
 #[sqlx::test]

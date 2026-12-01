@@ -273,6 +273,7 @@ async fn save(
     actor: UserId,
     before: &Landmark,
     after: Landmark,
+    action: AuditAction,
     summary: String,
 ) -> Result<(Landmark, i64), ApiError> {
     sqlx::query!(
@@ -293,7 +294,7 @@ async fn save(
         &mut tx,
         NewAuditEntry {
             actor: Some(actor),
-            action: AuditAction::Update,
+            action,
             object_type: OBJECT_TYPE,
             object_id: after.id.0.to_string(),
             summary,
@@ -340,7 +341,7 @@ pub async fn update(
         is_active: before.is_active,
     };
     let summary = format!("Updated landmark {}", after.name);
-    save(tx, actor, &before, after, summary).await
+    save(tx, actor, &before, after, AuditAction::Update, summary).await
 }
 
 /// Hide or show a Landmark on the public map.
@@ -360,16 +361,13 @@ pub async fn set_active(
         is_active,
         ..before.clone()
     };
-    let summary = format!(
-        "{} landmark {}",
-        if is_active {
-            "Reactivated"
-        } else {
-            "Deactivated"
-        },
-        after.name
-    );
-    save(tx, actor, &before, after, summary).await
+    let (action, verb) = if is_active {
+        (AuditAction::Reactivate, "Reactivated")
+    } else {
+        (AuditAction::Deactivate, "Deactivated")
+    };
+    let summary = format!("{verb} landmark {}", after.name);
+    save(tx, actor, &before, after, action, summary).await
 }
 
 /// Put the Landmarks, active or not, in the submitted order.

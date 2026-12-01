@@ -8621,7 +8621,8 @@
 						"type": "boolean",
 						"description": "Whether the areas have an RW level above RT."
 					}
-				}
+				},
+				"additionalProperties": false
 			},
 			"SocialKind": {
 				"type": "string",
@@ -9119,7 +9120,8 @@
 						"format": "date-time",
 						"description": "Opaque value; send back exactly as received."
 					}
-				}
+				},
+				"additionalProperties": false
 			}
 		},
 		"securitySchemes": {
