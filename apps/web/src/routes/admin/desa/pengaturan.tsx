@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { RequirePermission } from "@/admin/require-permission";
+import { useStaleWrite } from "@/admin/stale-write";
 import type {
 	MediaRef,
 	OfficeHours,
@@ -17,6 +18,7 @@ import {
 } from "@/api/generated/public/public";
 import {
 	getGetVillageSettingsQueryKey,
+	getVillageSettings,
 	useGetVillageSettings,
 	usePutVillageSettings,
 } from "@/api/generated/village/village";
@@ -162,20 +164,19 @@ function SettingsForm({
 	const [serviceUrl, setServiceUrl] = useState(settings.service_url ?? "");
 	// Opaque concurrency token: sent back exactly as received, never parsed.
 	const [updatedAt, setUpdatedAt] = useState(settings.updated_at);
-	const [stale, setStale] = useState(false);
 	const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
 	const save = usePutVillageSettings({
 		mutation: {
 			onSuccess: (saved) => {
 				setUpdatedAt(saved.updated_at);
-				setStale(false);
 				setFieldErrors({});
 				queryClient.setQueryData(getGetVillageSettingsQueryKey(), saved);
 				toast.success("Pengaturan desa disimpan.");
 			},
 			onError: (error) => {
-				setStale(error.code === "stale_write");
+				// The stale-write dialog asks what to do; no toast on top of it.
+				if (error.code === "stale_write") return;
 				const next: Record<string, string> = {};
 				for (const item of error.problem?.errors ?? []) {
 					next[item.field] ??= messageFor(item.code);
@@ -217,8 +218,8 @@ function SettingsForm({
 		}));
 	}
 
-	function submit() {
-		save.mutate({
+	function send(token: string) {
+		return save.mutateAsync({
 			data: {
 				hamlet_term: term.trim(),
 				region_has_rw: hasRw,
@@ -235,9 +236,44 @@ function SettingsForm({
 				social_links: socialLinks,
 				tile_source: tiles,
 				service_url: orNull(serviceUrl),
-				updated_at: updatedAt,
+				updated_at: token,
 			},
 		});
+	}
+
+	// Replaces the local edits with what is live now.
+	function adopt(latest: VillageSettings) {
+		queryClient.setQueryData(getGetVillageSettingsQueryKey(), latest);
+		setUpdatedAt(latest.updated_at);
+		setLogo(latest.logo ?? null);
+		setColour(latest.primary_colour ?? "");
+		setTerm(latest.hamlet_term);
+		setHasRw(latest.region_has_rw);
+		setAddress(latest.office.address ?? "");
+		setPostalCode(latest.office.postal_code ?? "");
+		setPhone(latest.office.phone ?? "");
+		setWhatsapp(latest.office.whatsapp ?? "");
+		setEmail(latest.office.email ?? "");
+		setDays(daysFrom(latest.office_hours));
+		setSocial(socialFrom(latest.social_links));
+		setTiles(latest.tile_source);
+		setServiceUrl(latest.service_url ?? "");
+		setFieldErrors({});
+		toast.success("Data terbaru dimuat.");
+	}
+
+	const stale = useStaleWrite({
+		refetch: () => getVillageSettings(),
+		resend: send,
+		discard: adopt,
+	});
+
+	async function submit() {
+		try {
+			await send(updatedAt);
+		} catch (error) {
+			stale.onError(error);
+		}
 	}
 
 	const logoVariant = logo ? pickVariant(logo.variants) : undefined;
@@ -622,22 +658,14 @@ function SettingsForm({
 				</CardContent>
 			</Card>
 
-			{stale ? (
-				<p
-					role="alert"
-					className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm"
-				>
-					Pengaturan desa sudah diubah orang lain sejak Anda membukanya. Muat
-					ulang halaman, lalu ulangi perubahan Anda.
-				</p>
-			) : null}
+			{stale.dialog}
 
 			<div className="sticky bottom-0 -mx-4 border-t bg-background/95 p-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
 				<Button
 					type="button"
 					size="lg"
-					disabled={save.isPending || stale || !colourOk || tooLight}
-					onClick={submit}
+					disabled={save.isPending || !colourOk || tooLight}
+					onClick={() => void submit()}
 				>
 					{save.isPending ? "Menyimpan…" : "Simpan"}
 				</Button>

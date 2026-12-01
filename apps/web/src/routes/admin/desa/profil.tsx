@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { OrderButtons } from "@/admin/order-buttons";
 import { RequirePermission } from "@/admin/require-permission";
-import { errorCode } from "@/api/fetcher";
+import { useStaleWrite } from "@/admin/stale-write";
 import type { MediaRef, Profile } from "@/api/generated/model";
 import {
 	getGetVillageProfileQueryKey,
@@ -133,8 +133,6 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 		profile.rpjmdes ? String(profile.rpjmdes.end) : "",
 	);
 	const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-	const [stale, setStale] = useState(false);
-	const [reloading, setReloading] = useState(false);
 	// Bumped to remount the editor when local edits are discarded.
 	const [editorKey, setEditorKey] = useState(0);
 	// Opaque concurrency token: sent back exactly as received, never parsed.
@@ -160,13 +158,13 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 			onSuccess: (saved) => {
 				setSaved(submitted.current);
 				setUpdatedAt(saved.updated_at);
-				setStale(false);
 				setFieldErrors({});
 				queryClient.setQueryData(getGetVillageProfileQueryKey(), saved);
 				toast.success("Profil desa disimpan.");
 			},
 			onError: (error) => {
-				if (error.code === "stale_write") setStale(true);
+				// The stale-write dialog asks what to do; no toast on top of it.
+				if (error.code === "stale_write") return;
 				const next: Record<string, string> = {};
 				for (const item of error.problem?.errors ?? []) {
 					next[item.field] ??= messageFor(item.code);
@@ -183,76 +181,68 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 			? messageFor("period_invalid")
 			: (fieldErrors.rpjmdes ?? null);
 
-	const submit = useCallback(() => {
-		if (period === undefined) return;
-		submitted.current = JSON.stringify(fields);
-		save.mutate({
-			data: {
-				overview: overview && !isEmptyDoc(overview) ? { ...overview } : null,
-				hero_asset_id: hero?.id ?? null,
-				vision: vision.trim() === "" ? null : vision,
-				// A row added but left blank is dropped rather than refused.
-				missions: missions
-					.map((mission) => mission.text)
-					.filter((text) => text.trim() !== ""),
-				rpjmdes: period,
-				updated_at: updatedAt,
-			},
-		});
-	}, [
-		save.mutate,
-		fields,
-		overview,
-		hero,
-		vision,
-		missions,
-		period,
-		updatedAt,
-	]);
+	const send = useCallback(
+		(token: string) => {
+			if (period === undefined) return Promise.resolve(undefined);
+			submitted.current = JSON.stringify(fields);
+			return save.mutateAsync({
+				data: {
+					overview: overview && !isEmptyDoc(overview) ? { ...overview } : null,
+					hero_asset_id: hero?.id ?? null,
+					vision: vision.trim() === "" ? null : vision,
+					// A row added but left blank is dropped rather than refused.
+					missions: missions
+						.map((mission) => mission.text)
+						.filter((text) => text.trim() !== ""),
+					rpjmdes: period,
+					updated_at: token,
+				},
+			});
+		},
+		[save.mutateAsync, fields, overview, hero, vision, missions, period],
+	);
+
+	// Replaces the local edits with what is live now.
+	function adopt(latest: Profile) {
+		queryClient.setQueryData(getGetVillageProfileQueryKey(), latest);
+		setUpdatedAt(latest.updated_at);
+		setSaved(JSON.stringify(fieldsOf(latest)));
+		setOverview(asDoc(latest.overview));
+		setHero(latest.hero ?? null);
+		setVision(latest.vision ?? "");
+		setMissions(draftsFrom(latest.missions));
+		setPeriodStart(latest.rpjmdes ? String(latest.rpjmdes.start) : "");
+		setPeriodEnd(latest.rpjmdes ? String(latest.rpjmdes.end) : "");
+		setFieldErrors({});
+		setEditorKey((k) => k + 1);
+		toast.success("Data terbaru dimuat.");
+	}
+
+	const stale = useStaleWrite({
+		refetch: () => getVillageProfile(),
+		resend: send,
+		discard: adopt,
+	});
+
+	const submit = useCallback(async () => {
+		try {
+			await send(updatedAt);
+		} catch (error) {
+			stale.onError(error);
+		}
+	}, [send, updatedAt, stale.onError]);
 
 	// Ctrl/Cmd+S saves, like most editors.
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
 			if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
 				event.preventDefault();
-				if (!save.isPending) submit();
+				if (!save.isPending) void submit();
 			}
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
 	}, [submit, save.isPending]);
-
-	// After a 409: fetch what is live now, then either keep the local edits
-	// (adopting only the new token) or replace them with the latest data.
-	async function reload(keepEdits: boolean) {
-		setReloading(true);
-		try {
-			const latest = await getVillageProfile();
-			queryClient.setQueryData(getGetVillageProfileQueryKey(), latest);
-			setUpdatedAt(latest.updated_at);
-			setSaved(JSON.stringify(fieldsOf(latest)));
-			if (!keepEdits) {
-				setOverview(asDoc(latest.overview));
-				setHero(latest.hero ?? null);
-				setVision(latest.vision ?? "");
-				setMissions(draftsFrom(latest.missions));
-				setPeriodStart(latest.rpjmdes ? String(latest.rpjmdes.start) : "");
-				setPeriodEnd(latest.rpjmdes ? String(latest.rpjmdes.end) : "");
-				setFieldErrors({});
-				setEditorKey((k) => k + 1);
-			}
-			setStale(false);
-			toast.success(
-				keepEdits
-					? "Data terbaru dimuat. Perubahan Anda dipertahankan."
-					: "Data terbaru dimuat.",
-			);
-		} catch (error) {
-			toast.error(messageFor(errorCode(error) ?? "internal_error"));
-		} finally {
-			setReloading(false);
-		}
-	}
 
 	function restoreDraft() {
 		const restored = draft.restore();
@@ -505,42 +495,14 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 				</CardContent>
 			</Card>
 
-			{stale ? (
-				<div
-					role="alert"
-					className="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm"
-				>
-					<p>
-						Profil desa sudah diubah orang lain sejak Anda membukanya. Pilih
-						cara melanjutkan.
-					</p>
-					<div className="flex flex-wrap gap-2">
-						<Button
-							type="button"
-							variant="outline"
-							disabled={reloading}
-							onClick={() => void reload(true)}
-						>
-							Muat ulang data terbaru dan pertahankan perubahan saya
-						</Button>
-						<Button
-							type="button"
-							variant="outline"
-							disabled={reloading}
-							onClick={() => void reload(false)}
-						>
-							Muat ulang data terbaru dan buang perubahan saya
-						</Button>
-					</div>
-				</div>
-			) : null}
+			{stale.dialog}
 
 			<div className="sticky bottom-0 -mx-4 border-t bg-background/95 p-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
 				<Button
 					type="button"
 					size="lg"
-					disabled={save.isPending || stale || period === undefined}
-					onClick={submit}
+					disabled={save.isPending || period === undefined}
+					onClick={() => void submit()}
 				>
 					{save.isPending ? "Menyimpan…" : "Simpan"}
 				</Button>
