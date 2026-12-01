@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n               SELECT 1 FROM tenures\n               WHERE position_id = $1\n                 AND ($2::uuid IS NULL OR id <> $2)\n                 AND starts_on <= COALESCE($4::date, $5)\n                 AND COALESCE(ends_on, $5) >= $3\n           ) AS \"overlaps!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "overlaps!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Date",
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "93ca4c7b5b311bde91869f29ed5c5852416d841fb33a44798ab2a4a5f27fbbb3"
+}

@@ -1,0 +1,186 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.id, t.position_id, p.kind AS position_kind, p.name AS position_name,\n                  h.name AS \"hamlet_name?\", v.hamlet_term, t.kind, t.starts_on, t.ends_on,\n                  t.decree_number, o.id AS official_id, o.name AS official_name, o.nipd,\n                  o.photo_asset_id\n           FROM tenures t\n           JOIN positions p ON p.id = t.position_id\n           LEFT JOIN region_units h ON h.id = p.hamlet_id\n           JOIN officials o ON o.id = t.official_id\n           JOIN village v ON v.id = 1\n           WHERE ($1::uuid IS NULL OR t.id = $1)\n             AND ($2::text IS NULL OR ($2 = 'active') = (t.ends_on IS NULL))\n             AND ($3::text IS NULL OR p.kind = $3)\n           ORDER BY (t.ends_on IS NOT NULL),\n                    CASE WHEN t.ends_on IS NULL THEN p.position END,\n                    t.ends_on DESC, t.starts_on DESC, t.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tenures",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "position_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tenures",
+            "name": "position_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "position_kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "positions",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "position_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "positions",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "hamlet_name?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "region_units",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "hamlet_term",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "hamlet_term"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tenures",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "starts_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "tenures",
+            "name": "starts_on"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "ends_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "tenures",
+            "name": "ends_on"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "decree_number",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tenures",
+            "name": "decree_number"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "official_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "officials",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "official_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "officials",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "nipd",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "officials",
+            "name": "nipd"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "photo_asset_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "officials",
+            "name": "photo_asset_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "35c5d924950f7dcc2913cd6f4390e47c273d0e5ce15b54689ee918872c6d6d89"
+}

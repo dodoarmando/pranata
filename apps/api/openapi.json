@@ -2661,6 +2661,443 @@
 				]
 			}
 		},
+		"/api/admin/tenures": {
+			"get": {
+				"tags": ["government"],
+				"summary": "Tenures: active ones in Position order, ended ones by end date, latest first.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `status`, code `invalid`).",
+				"operationId": "listTenures",
+				"parameters": [
+					{
+						"name": "status",
+						"in": "query",
+						"description": "`active` or `ended`; every Tenure when missing.",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"description": "Which Tenures a listing shows.",
+							"enum": ["active", "ended"]
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The Tenures",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"$ref": "#/components/schemas/TenureDetail"
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Unknown status (code validation_failed; field status, code invalid)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"post": {
+				"tags": ["government"],
+				"summary": "Record a Tenure, then purge the public cache. A Position has one active\nTenure; past Tenures are recorded with an end date.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (fields `starts_on`, `ends_on`: codes `invalid`, `date_in_future`, `range_invalid`; field `decree_number`: code `text_too_long`); 404 `position_not_found` or `official_not_found`; 409 `position_inactive`, `official_inactive`, `position_has_active_tenure` or `tenure_overlaps`.",
+				"operationId": "createTenure",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/NewTenure"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"description": "The new Tenure",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/TenureDetail"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Position or Official (code position_not_found or official_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Position or Official is inactive (code position_inactive or official_inactive), the Position already has an active Tenure (code position_has_active_tenure) or the dates overlap another Tenure of it (code tenure_overlaps)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes invalid, date_in_future, range_invalid, text_too_long)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/tenures/{id}": {
+			"patch": {
+				"tags": ["government"],
+				"summary": "Correct a Tenure, then purge the public cache. `ends_on` changes only on a Tenure that has ended.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (as `createTenure`; field `ends_on`, code `invalid` on a Tenure that has not ended); 404 `tenure_not_found`; 409 `position_has_active_tenure` or `tenure_overlaps`.",
+				"operationId": "updateTenure",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Tenure id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/TenureUpdate"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The corrected Tenure",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/TenureDetail"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Tenure (code tenure_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The dates overlap another Tenure of the Position (code tenure_overlaps)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes invalid, date_in_future, range_invalid, text_too_long)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/tenures/{id}/end": {
+			"post": {
+				"tags": ["government"],
+				"summary": "End an active Tenure, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `ends_on`, codes `invalid`, `date_in_future`, `range_invalid`); 404 `tenure_not_found`; 409 `tenure_ended`.",
+				"operationId": "endTenure",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Tenure id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/TenureEnd"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The ended Tenure",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/TenureDetail"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Tenure (code tenure_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Tenure has already ended (code tenure_ended)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid date (code validation_failed; field ends_on, codes invalid, date_in_future, range_invalid)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/users": {
 			"get": {
 				"tags": ["users"],
@@ -4984,6 +5421,37 @@
 				},
 				"additionalProperties": false
 			},
+			"NewTenure": {
+				"type": "object",
+				"description": "A new Tenure. Dates are `YYYY-MM-DD`, in the Village time zone.",
+				"required": ["position_id", "official_id", "kind", "starts_on"],
+				"properties": {
+					"decree_number": {
+						"type": ["string", "null"],
+						"description": "Trimmed, at most 100 characters; empty or `null` for none."
+					},
+					"ends_on": {
+						"type": ["string", "null"],
+						"description": "`null` for a Tenure that is still running; otherwise not after today\nand not before `starts_on`."
+					},
+					"kind": {
+						"$ref": "#/components/schemas/TenureKind"
+					},
+					"official_id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"position_id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"starts_on": {
+						"type": "string",
+						"description": "Not after today."
+					}
+				},
+				"additionalProperties": false
+			},
 			"OfficeContact": {
 				"type": "object",
 				"description": "Where the office can be reached. Every part is optional.",
@@ -5236,6 +5704,22 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"PositionRef": {
+				"type": "object",
+				"description": "The Position of a Tenure.",
+				"required": ["id", "title", "kind"],
+				"properties": {
+					"id": {
+						"$ref": "#/components/schemas/PositionId"
+					},
+					"kind": {
+						"$ref": "#/components/schemas/PositionKind"
+					},
+					"title": {
+						"type": "string"
+					}
+				}
 			},
 			"PositionUpdate": {
 				"type": "object",
@@ -5738,6 +6222,49 @@
 					}
 				}
 			},
+			"TenureDetail": {
+				"type": "object",
+				"description": "A Tenure with its Position and Official.",
+				"required": ["id", "position", "official", "kind", "starts_on"],
+				"properties": {
+					"decree_number": {
+						"type": ["string", "null"]
+					},
+					"ends_on": {
+						"type": ["string", "null"],
+						"format": "date",
+						"description": "Null while the Tenure is active."
+					},
+					"id": {
+						"$ref": "#/components/schemas/TenureId"
+					},
+					"kind": {
+						"$ref": "#/components/schemas/TenureKind"
+					},
+					"official": {
+						"$ref": "#/components/schemas/OfficialRef"
+					},
+					"position": {
+						"$ref": "#/components/schemas/PositionRef"
+					},
+					"starts_on": {
+						"type": "string",
+						"format": "date"
+					}
+				}
+			},
+			"TenureEnd": {
+				"type": "object",
+				"description": "When a Tenure ends.",
+				"required": ["ends_on"],
+				"properties": {
+					"ends_on": {
+						"type": "string",
+						"description": "Not after today and not before the Tenure started."
+					}
+				},
+				"additionalProperties": false
+			},
 			"TenureId": {
 				"type": "string",
 				"format": "uuid",
@@ -5767,6 +6294,34 @@
 						"format": "date"
 					}
 				}
+			},
+			"TenureUpdate": {
+				"type": "object",
+				"description": "A correction of a Tenure; a missing field is left as it is.",
+				"properties": {
+					"decree_number": {
+						"type": ["string", "null"],
+						"description": "Trimmed, at most 100 characters; an empty text clears the number."
+					},
+					"ends_on": {
+						"type": ["string", "null"],
+						"description": "A date, and only on a Tenure that has already ended."
+					},
+					"kind": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/TenureKind"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"starts_on": {
+						"type": ["string", "null"]
+					}
+				},
+				"additionalProperties": false
 			},
 			"TileSource": {
 				"type": "string",

@@ -2,8 +2,9 @@
 
 pub mod officials;
 pub mod positions;
+pub mod tenures;
 
-use serde::{Serialize, Serializer};
+use serde::{Deserialize, Serialize, Serializer};
 use time::{Date, format_description::well_known::Iso8601};
 use utoipa::ToSchema;
 
@@ -22,7 +23,7 @@ pub struct OfficialRef {
 }
 
 /// How an Official holds a Position.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum TenureKind {
     /// Permanently (definitif).
@@ -33,6 +34,25 @@ pub enum TenureKind {
     Acting,
 }
 
+impl TenureKind {
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Definitive => "definitive",
+            Self::Appointee => "appointee",
+            Self::Acting => "acting",
+        }
+    }
+
+    fn from_db(value: &str) -> anyhow::Result<Self> {
+        match value {
+            "definitive" => Ok(Self::Definitive),
+            "appointee" => Ok(Self::Appointee),
+            "acting" => Ok(Self::Acting),
+            other => anyhow::bail!("unknown stored tenure kind {other}"),
+        }
+    }
+}
+
 // serde's `serialize_with` hands over a reference.
 #[allow(clippy::trivially_copy_pass_by_ref)]
 fn iso_date<S: Serializer>(date: &Date, serializer: S) -> Result<S::Ok, S::Error> {
@@ -40,6 +60,15 @@ fn iso_date<S: Serializer>(date: &Date, serializer: S) -> Result<S::Ok, S::Error
         .format(&Iso8601::DATE)
         .map_err(serde::ser::Error::custom)?;
     serializer.serialize_str(&text)
+}
+
+// serde's `serialize_with` hands over a reference.
+#[allow(clippy::ref_option, clippy::trivially_copy_pass_by_ref)]
+fn iso_date_opt<S: Serializer>(date: &Option<Date>, serializer: S) -> Result<S::Ok, S::Error> {
+    match date {
+        Some(date) => iso_date(date, serializer),
+        None => serializer.serialize_none(),
+    }
 }
 
 /// The active Tenure of a Position.

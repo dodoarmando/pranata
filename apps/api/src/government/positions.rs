@@ -8,7 +8,7 @@ use sqlx::{PgConnection, PgPool};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::{TenureSummary, enqueue_purge, invalid};
+use super::{TenureSummary, enqueue_purge, invalid, tenures};
 use crate::{
     ApiError,
     audit::{self, AuditAction, NewAuditEntry},
@@ -32,7 +32,7 @@ pub enum PositionKind {
 }
 
 impl PositionKind {
-    fn from_db(value: &str) -> anyhow::Result<Self> {
+    pub(super) fn from_db(value: &str) -> anyhow::Result<Self> {
         match value {
             "village_head" => Ok(Self::VillageHead),
             "hamlet_head" => Ok(Self::HamletHead),
@@ -152,7 +152,7 @@ impl Row {
                 .zip(self.hamlet_name)
                 .map(|(id, name)| HamletRef { id, name }),
             is_active: self.is_active,
-            // Task 10: the active Tenure.
+            // Filled in by `tenures::with_current` once the row is read.
             current: None,
         })
     }
@@ -246,6 +246,13 @@ async fn has_active_tenure(conn: &mut PgConnection, id: Uuid) -> Result<bool, Ap
     .context("checking the Tenures")?)
 }
 
+async fn with_current(db: &PgPool, position: PositionDetail) -> Result<PositionDetail, ApiError> {
+    let mut positions = tenures::with_current(db, vec![position]).await?;
+    positions
+        .pop()
+        .ok_or_else(|| anyhow::anyhow!("one Position gave none").into())
+}
+
 /// Every Position, in the order the Village lists them.
 ///
 /// # Errors
@@ -262,10 +269,12 @@ pub async fn list(db: &PgPool) -> Result<Vec<PositionDetail>, ApiError> {
     .fetch_all(&mut *conn)
     .await
     .context("reading the positions")?;
-    Ok(rows
+    drop(conn);
+    let positions = rows
         .into_iter()
         .map(|row| row.detail(&term))
-        .collect::<anyhow::Result<_>>()?)
+        .collect::<anyhow::Result<_>>()?;
+    tenures::with_current(db, positions).await
 }
 
 /// Add a Hamlet head or another post after the others.
@@ -386,7 +395,7 @@ pub async fn update(
     .await?;
     let job = enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the position")?;
-    Ok((after, job))
+    Ok((with_current(db, after).await?, job))
 }
 
 /// Deactivate a Position nobody holds.
@@ -407,7 +416,7 @@ pub async fn deactivate(
     if has_active_tenure(&mut tx, id.0).await? {
         return Err(ApiError::Conflict("position_has_active_tenure"));
     }
-    set_active(tx, actor, id, false).await
+    set_active(db, tx, actor, id, false).await
 }
 
 /// Reactivate a Position; a Hamlet head needs its Hamlet active.
@@ -439,10 +448,11 @@ pub async fn reactivate(
         }
     }
     lock(&mut tx, id).await?;
-    set_active(tx, actor, id, true).await
+    set_active(db, tx, actor, id, true).await
 }
 
 async fn set_active(
+    db: &PgPool,
     mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
     actor: UserId,
     id: PositionId,
@@ -476,7 +486,7 @@ async fn set_active(
     .await?;
     let job = enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the position")?;
-    Ok((shown, job))
+    Ok((with_current(db, shown).await?, job))
 }
 
 /// Put the Positions in the submitted order.

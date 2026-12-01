@@ -25,13 +25,18 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ListTenuresParams,
   NewPosition,
+  NewTenure,
   OfficialInput,
   OfficialSummary,
   PositionDetail,
   PositionOrder,
   PositionUpdate,
-  Problem
+  Problem,
+  TenureDetail,
+  TenureEnd,
+  TenureUpdate
 } from '../model';
 
 import { apiFetch } from '../../fetcher';
@@ -1007,4 +1012,364 @@ export const useReactivatePosition = <TError = ErrorType<Problem>,
         TContext
       > => {
       return useMutation(getReactivatePositionMutationOptions(options), queryClient);
+    }
+    export const getListTenuresUrl = (params?: ListTenuresParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/tenures?${stringifiedParams}` : `/api/admin/tenures`
+}
+
+/**
+ * # Errors
+ * 403 `permission_denied`; 422 `validation_failed` (field `status`, code `invalid`).
+ * @summary Tenures: active ones in Position order, ended ones by end date, latest first.
+ */
+export const listTenures = async (params?: ListTenuresParams, options?: Parameters<typeof apiFetch>[1]): Promise<TenureDetail[]> => {
+
+  return apiFetch<TenureDetail[]>(getListTenuresUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListTenuresQueryKey = (params?: ListTenuresParams,) => {
+    return [
+    `/api/admin/tenures`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListTenuresQueryOptions = <TData = Awaited<ReturnType<typeof listTenures>>, TError = ErrorType<Problem>>(params?: ListTenuresParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTenures>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListTenuresQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTenures>>> = ({ signal }) => listTenures(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTenures>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListTenuresQueryResult = NonNullable<Awaited<ReturnType<typeof listTenures>>>
+export type ListTenuresQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 403 `permission_denied`; 422 `validation_failed` (field `status`, code `invalid`).
+ * @summary Tenures: active ones in Position order, ended ones by end date, latest first.
+ */
+export function useListTenures<TData = Awaited<ReturnType<typeof listTenures>>, TError = ErrorType<Problem>>(
+ params: undefined |  ListTenuresParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTenures>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTenures>>,
+          TError,
+          Awaited<ReturnType<typeof listTenures>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `permission_denied`; 422 `validation_failed` (field `status`, code `invalid`).
+ * @summary Tenures: active ones in Position order, ended ones by end date, latest first.
+ */
+export function useListTenures<TData = Awaited<ReturnType<typeof listTenures>>, TError = ErrorType<Problem>>(
+ params?: ListTenuresParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTenures>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTenures>>,
+          TError,
+          Awaited<ReturnType<typeof listTenures>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `permission_denied`; 422 `validation_failed` (field `status`, code `invalid`).
+ * @summary Tenures: active ones in Position order, ended ones by end date, latest first.
+ */
+export function useListTenures<TData = Awaited<ReturnType<typeof listTenures>>, TError = ErrorType<Problem>>(
+ params?: ListTenuresParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTenures>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `permission_denied`; 422 `validation_failed` (field `status`, code `invalid`).
+ * @summary Tenures: active ones in Position order, ended ones by end date, latest first.
+ */
+export function useListTenures<TData = Awaited<ReturnType<typeof listTenures>>, TError = ErrorType<Problem>>(
+ params?: ListTenuresParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTenures>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListTenuresQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getCreateTenureUrl = () => {
+
+
+
+
+  return `/api/admin/tenures`
+}
+
+/**
+ * # Errors
+ * 403 `permission_denied`; 422 `validation_failed` (fields `starts_on`, `ends_on`: codes `invalid`, `date_in_future`, `range_invalid`; field `decree_number`: code `text_too_long`); 404 `position_not_found` or `official_not_found`; 409 `position_inactive`, `official_inactive`, `position_has_active_tenure` or `tenure_overlaps`.
+ * @summary Record a Tenure, then purge the public cache. A Position has one active
+Tenure; past Tenures are recorded with an end date.
+ */
+export const createTenure = async (newTenure: NewTenure, options?: Parameters<typeof apiFetch>[1]): Promise<TenureDetail> => {
+
+  return apiFetch<TenureDetail>(getCreateTenureUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(newTenure)
+  }
+);}
+
+
+
+
+
+export const getCreateTenureMutationKey = () => ['createTenure'] as const;
+
+export const getCreateTenureMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTenure>>, TError,CreateTenureMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createTenure>>, TError,CreateTenureMutationVariables, TContext> => {
+
+const mutationKey = getCreateTenureMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createTenure>>, CreateTenureMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createTenure(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateTenureMutationResult = NonNullable<Awaited<ReturnType<typeof createTenure>>>
+    export type CreateTenureMutationBody = BodyType<NewTenure>
+    export type CreateTenureMutationError = ErrorType<Problem>
+    export type CreateTenureMutationVariables = {data: BodyType<NewTenure>}
+
+    /**
+ * # Errors
+ * 403 `permission_denied`; 422 `validation_failed` (fields `starts_on`, `ends_on`: codes `invalid`, `date_in_future`, `range_invalid`; field `decree_number`: code `text_too_long`); 404 `position_not_found` or `official_not_found`; 409 `position_inactive`, `official_inactive`, `position_has_active_tenure` or `tenure_overlaps`.
+ * @summary Record a Tenure, then purge the public cache. A Position has one active
+Tenure; past Tenures are recorded with an end date.
+ */
+export const useCreateTenure = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTenure>>, TError,CreateTenureMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createTenure>>,
+        TError,
+        CreateTenureMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateTenureMutationOptions(options), queryClient);
+    }
+    export const getUpdateTenureUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/tenures/${id}`
+}
+
+/**
+ * # Errors
+ * 403 `permission_denied`; 422 `validation_failed` (as `createTenure`; field `ends_on`, code `invalid` on a Tenure that has not ended); 404 `tenure_not_found`; 409 `position_has_active_tenure` or `tenure_overlaps`.
+ * @summary Correct a Tenure, then purge the public cache. `ends_on` changes only on a Tenure that has ended.
+ */
+export const updateTenure = async (id: string,
+    tenureUpdate: TenureUpdate, options?: Parameters<typeof apiFetch>[1]): Promise<TenureDetail> => {
+
+  return apiFetch<TenureDetail>(getUpdateTenureUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(tenureUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateTenureMutationKey = () => ['updateTenure'] as const;
+
+export const getUpdateTenureMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTenure>>, TError,UpdateTenureMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateTenure>>, TError,UpdateTenureMutationVariables, TContext> => {
+
+const mutationKey = getUpdateTenureMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateTenure>>, UpdateTenureMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateTenure(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateTenureMutationResult = NonNullable<Awaited<ReturnType<typeof updateTenure>>>
+    export type UpdateTenureMutationBody = BodyType<TenureUpdate>
+    export type UpdateTenureMutationError = ErrorType<Problem>
+    export type UpdateTenureMutationVariables = {id: string;data: BodyType<TenureUpdate>}
+
+    /**
+ * # Errors
+ * 403 `permission_denied`; 422 `validation_failed` (as `createTenure`; field `ends_on`, code `invalid` on a Tenure that has not ended); 404 `tenure_not_found`; 409 `position_has_active_tenure` or `tenure_overlaps`.
+ * @summary Correct a Tenure, then purge the public cache. `ends_on` changes only on a Tenure that has ended.
+ */
+export const useUpdateTenure = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTenure>>, TError,UpdateTenureMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateTenure>>,
+        TError,
+        UpdateTenureMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateTenureMutationOptions(options), queryClient);
+    }
+    export const getEndTenureUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/tenures/${id}/end`
+}
+
+/**
+ * # Errors
+ * 403 `permission_denied`; 422 `validation_failed` (field `ends_on`, codes `invalid`, `date_in_future`, `range_invalid`); 404 `tenure_not_found`; 409 `tenure_ended`.
+ * @summary End an active Tenure, then purge the public cache.
+ */
+export const endTenure = async (id: string,
+    tenureEnd: TenureEnd, options?: Parameters<typeof apiFetch>[1]): Promise<TenureDetail> => {
+
+  return apiFetch<TenureDetail>(getEndTenureUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(tenureEnd)
+  }
+);}
+
+
+
+
+
+export const getEndTenureMutationKey = () => ['endTenure'] as const;
+
+export const getEndTenureMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endTenure>>, TError,EndTenureMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof endTenure>>, TError,EndTenureMutationVariables, TContext> => {
+
+const mutationKey = getEndTenureMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof endTenure>>, EndTenureMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  endTenure(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EndTenureMutationResult = NonNullable<Awaited<ReturnType<typeof endTenure>>>
+    export type EndTenureMutationBody = BodyType<TenureEnd>
+    export type EndTenureMutationError = ErrorType<Problem>
+    export type EndTenureMutationVariables = {id: string;data: BodyType<TenureEnd>}
+
+    /**
+ * # Errors
+ * 403 `permission_denied`; 422 `validation_failed` (field `ends_on`, codes `invalid`, `date_in_future`, `range_invalid`); 404 `tenure_not_found`; 409 `tenure_ended`.
+ * @summary End an active Tenure, then purge the public cache.
+ */
+export const useEndTenure = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endTenure>>, TError,EndTenureMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof endTenure>>,
+        TError,
+        EndTenureMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEndTenureMutationOptions(options), queryClient);
     }
