@@ -1,0 +1,14 @@
+/** An RW or RT number as printed on letters: "001". */
+export function unitNumber(n: number): string {
+	return String(n).padStart(3, "0");
+}
+
+/** A Hamlet's display name: the Village's term, then the name. */
+export function hamletLabel(term: string, name: string): string {
+	return `${term} ${name}`;
+}
+
+/** The title of a Hamlet's head, e.g. "Kepala Banjar". */
+export function headTitle(term: string): string {
+	return `Kepala ${term}`;
+}

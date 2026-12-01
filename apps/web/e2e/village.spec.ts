@@ -16,6 +16,7 @@ import {
 // Administrator signs in once, in beforeAll (sign-ins share a per-IP burst).
 const SETTINGS = "/admin/desa/pengaturan";
 const PROFILE = "/admin/desa/profil";
+const REGION = "/admin/desa/wilayah";
 const CONTRAST_COPY =
 	"Warna terlalu terang: teks putih di atasnya sulit dibaca. Pilih warna yang lebih gelap.";
 
@@ -148,6 +149,61 @@ test.describe("village", () => {
 	test("the profile screen has no axe violations", async () => {
 		await page.goto(PROFILE);
 		await expect(page.getByText("Visi & misi", { exact: true })).toBeVisible();
+		// The shared button's hover colour is below AA; check the page at rest.
+		await page.mouse.move(0, 0);
+		const result = await analyzeAxe(page);
+		expect(result.violations).toEqual([]);
+	});
+
+	test("build and prune the region tree", async () => {
+		await page.goto(REGION);
+		await expect(
+			page.getByRole("heading", { name: "Wilayah", level: 2 }),
+		).toBeVisible();
+		// The settings test may have renamed the term; read it off the button.
+		const addHamlet = page.getByRole("button", { name: /^Tambah (?!RW|RT)/ });
+		const term = ((await addHamlet.textContent()) ?? "")
+			.replace("Tambah ", "")
+			.trim();
+
+		await addHamlet.click();
+		await page.getByLabel(`Nama ${term}`).fill("I Cikadu");
+		await page.getByRole("button", { name: "Simpan", exact: true }).click();
+		const card = page.getByRole("region", { name: `${term} I Cikadu` });
+		await expect(card).toBeVisible();
+		await expect(card.getByText("Perlu dilengkapi")).toBeVisible();
+
+		await card.getByRole("button", { name: "Tambah RW" }).click();
+		await page.getByLabel("Nomor").fill("1");
+		await page.getByRole("button", { name: "Simpan", exact: true }).click();
+		await expect(card.getByText("RW 001")).toBeVisible();
+
+		for (const number of ["1", "2"]) {
+			await card.getByRole("button", { name: "Tambah RT" }).click();
+			await page.getByLabel("Nomor").fill(number);
+			await page.getByRole("button", { name: "Simpan", exact: true }).click();
+			await expect(card.getByText(`RT 00${number}`)).toBeVisible();
+		}
+
+		await card.getByRole("button", { name: "RT 002", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Nonaktifkan" }).click();
+		await expect(card.getByText("RT 002 nonaktif")).toBeVisible();
+
+		await card.getByRole("button", { name: "Menu RW 001" }).click();
+		await expect(
+			page.getByRole("menuitem", { name: "Ubah nomor" }),
+		).toBeVisible();
+		await expect(page.getByRole("menuitem", { name: "Hapus" })).toHaveCount(0);
+		await page.keyboard.press("Escape");
+	});
+
+	test("the region screen has no axe violations", async () => {
+		await page.goto(REGION);
+		await expect(
+			page.getByRole("heading", { name: "Wilayah", level: 2 }),
+		).toBeVisible();
+		await page.getByRole("button", { name: /^Tambah (?!RW|RT)/ }).click();
+		await expect(page.getByRole("dialog")).toBeVisible();
 		// The shared button's hover colour is below AA; check the page at rest.
 		await page.mouse.move(0, 0);
 		const result = await analyzeAxe(page);
