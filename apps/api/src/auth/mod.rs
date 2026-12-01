@@ -13,7 +13,7 @@ use anyhow::Context;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
@@ -140,6 +140,26 @@ pub async fn create_user_with_access_link(
     created_by: Option<UserId>,
     now: OffsetDateTime,
 ) -> Result<NewUser, ApiError> {
+    let mut tx = db.begin().await?;
+    let created =
+        insert_user_with_access_link(&mut tx, username, display_name, role, created_by, now)
+            .await?;
+    tx.commit().await?;
+    Ok(created)
+}
+
+/// The inserts of [`create_user_with_access_link`], in the caller's transaction.
+///
+/// # Errors
+/// As [`create_user_with_access_link`].
+pub(crate) async fn insert_user_with_access_link(
+    tx: &mut PgConnection,
+    username: &str,
+    display_name: &str,
+    role: RoleId,
+    created_by: Option<UserId>,
+    now: OffsetDateTime,
+) -> Result<NewUser, ApiError> {
     let username = normalise_username(username)?;
     let display_name = display_name.trim();
     if display_name.is_empty() {
@@ -149,7 +169,6 @@ pub async fn create_user_with_access_link(
         }]));
     }
 
-    let mut tx = db.begin().await?;
     let id = sqlx::query_scalar!(
         r#"INSERT INTO users (username, display_name, role_id) VALUES ($1, $2, $3)
            ON CONFLICT (username) DO NOTHING
@@ -161,9 +180,9 @@ pub async fn create_user_with_access_link(
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(ApiError::Conflict("username_taken"))?;
-    let token = access_link::create(&mut tx, id, created_by, now).await?;
+    let token = access_link::create(&mut *tx, id, created_by, now).await?;
     audit::record(
-        &mut tx,
+        &mut *tx,
         NewAuditEntry {
             actor: created_by,
             action: AuditAction::Create,
@@ -175,7 +194,6 @@ pub async fn create_user_with_access_link(
     )
     .await
     .context("recording user creation")?;
-    tx.commit().await?;
     Ok(NewUser {
         id,
         access_link_token: token,

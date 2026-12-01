@@ -205,7 +205,7 @@ export const getCreateUserUrl = () => {
 /**
  * # Errors
  * 403 `permission_denied`, `sudo_required`, `administrator_only` or
- * `permission_not_held`; 422 `validation_failed`; 409 `username_taken`.
+ * `permission_not_held`; 422 `validation_failed`; 409 `username_taken` or `official_linked`.
  * @summary Add a User without a password and return their first Access Link. The link
 is shown only in this response.
  */
@@ -261,7 +261,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     /**
  * # Errors
  * 403 `permission_denied`, `sudo_required`, `administrator_only` or
- * `permission_not_held`; 422 `validation_failed`; 409 `username_taken`.
+ * `permission_not_held`; 422 `validation_failed`; 409 `username_taken` or `official_linked`.
  * @summary Add a User without a password and return their first Access Link. The link
 is shown only in this response.
  */
@@ -288,8 +288,9 @@ export const useCreateUser = <TError = ErrorType<Problem>,
  * 403 `permission_denied`, `sudo_required`, `administrator_only`,
  * `permission_not_held`, `stronger_user` or `own_role`; 422
  * `validation_failed`; 404
- * `user_not_found`; 409 `last_administrator`.
- * @summary Change a User's display name or Role. The username never changes.
+ * `user_not_found`; 409 `last_administrator` or `official_linked`.
+ * @summary Change a User's display name, Role or linked Official. The username never
+changes. An absent `official_id` keeps the link; `null` removes it.
  */
 export const updateUser = async (id: string,
     updateUserRequest: UpdateUserRequest, options?: Parameters<typeof apiFetch>[1]): Promise<UserSummary> => {
@@ -346,8 +347,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * 403 `permission_denied`, `sudo_required`, `administrator_only`,
  * `permission_not_held`, `stronger_user` or `own_role`; 422
  * `validation_failed`; 404
- * `user_not_found`; 409 `last_administrator`.
- * @summary Change a User's display name or Role. The username never changes.
+ * `user_not_found`; 409 `last_administrator` or `official_linked`.
+ * @summary Change a User's display name, Role or linked Official. The username never
+changes. An absent `official_id` keeps the link; `null` removes it.
  */
 export const useUpdateUser = <TError = ErrorType<Problem>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,UpdateUserMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}

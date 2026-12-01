@@ -13,6 +13,11 @@
 export interface UpdateUserRequest {
   /** @nullable */
   display_name?: string | null;
+  /**
+     * The Official to link: absent keeps the link, `null` removes it.
+     * @nullable
+     */
+  official_id?: string | null;
   /** @nullable */
   role_id?: string | null;
 }

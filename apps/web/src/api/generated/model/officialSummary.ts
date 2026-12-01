@@ -5,6 +5,7 @@
  * Village website and administration API.
  * OpenAPI spec version: 1
  */
+import type { LinkedUser } from './linkedUser';
 import type { MediaRef } from './mediaRef';
 import type { OfficialId } from './officialId';
 
@@ -20,4 +21,5 @@ export interface OfficialSummary {
   photo?: MediaRef | null;
   /** Titles of the Positions the Official holds now. */
   positions: string[];
+  user?: LinkedUser | null;
 }

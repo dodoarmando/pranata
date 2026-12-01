@@ -15,6 +15,8 @@ use http_body_util::BodyExt;
 use pranata::{
     auth::{self, access_link},
     ids::{RoleId, UserId},
+    region_codes::VillageCode,
+    village::{self, SetupChoices},
 };
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -221,6 +223,30 @@ impl Harness {
             None,
         )
         .await
+    }
+
+    /// An Official, optionally holding the built-in village head Position.
+    async fn official(&self, name: &str, active: bool, holds_head: bool) -> uuid::Uuid {
+        let id = sqlx::query_scalar!(
+            "INSERT INTO officials (name, is_active) VALUES ($1, $2) RETURNING id",
+            name,
+            active
+        )
+        .fetch_one(&self.pool)
+        .await
+        .unwrap();
+        if holds_head {
+            sqlx::query!(
+                "INSERT INTO tenures (position_id, official_id, kind, starts_on)
+                 SELECT id, $1, 'definitive', current_date FROM positions
+                 WHERE kind = 'village_head'",
+                id
+            )
+            .execute(&self.pool)
+            .await
+            .unwrap();
+        }
+        id
     }
 
     async fn active_administrators(&self) -> i64 {
@@ -1042,4 +1068,195 @@ async fn a_role_deleted_under_a_user_write_is_not_found(pool: PgPool) {
         assert_eq!(reply.body["errors"], expected, "{write}");
     }
     assert_eq!(h.user_changes().await, 0);
+}
+
+#[sqlx::test]
+async fn user_links_to_one_official(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let (admin, session) = h.admin("admin").await;
+    let writer = h.role("Penulis", &["content.write"]).await;
+    let budi = h.user("budi", writer).await;
+    // The titles of held Positions are read through the Village record.
+    village::init(
+        &h.pool,
+        &VillageCode::parse("14.05.03.2002").unwrap(),
+        &SetupChoices::default(),
+        None,
+    )
+    .await
+    .unwrap();
+    let siti = h.official("Siti Aminah", true, true).await;
+
+    let linked = h.patch(&session, budi, json!({"official_id": siti})).await;
+    assert_eq!(linked.status, StatusCode::OK, "{}", linked.body);
+    assert_eq!(
+        linked.body["official"],
+        json!({"id": siti, "name": "Siti Aminah", "positions": ["Kepala Desa"]})
+    );
+
+    let entry = sqlx::query!(
+        "SELECT actor, changes FROM audit_entries WHERE action = 'update' AND object_type = 'user'"
+    )
+    .fetch_one(&h.pool)
+    .await
+    .unwrap();
+    assert_eq!(entry.actor, Some(admin.0));
+    assert_eq!(
+        entry.changes,
+        json!([{"field": "official", "before": null, "after": "Siti Aminah"}])
+    );
+
+    let listed = h
+        .call(Method::GET, "/api/admin/users", &session, None)
+        .await;
+    let row = listed
+        .body
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|user| user["username"] == "budi")
+        .unwrap();
+    assert_eq!(row["official"]["name"], "Siti Aminah");
+
+    let officials = h
+        .call(Method::GET, "/api/admin/officials", &session, None)
+        .await;
+    assert_eq!(
+        officials.body[0]["user"],
+        json!({"id": budi.0, "username": "budi", "display_name": "budi"})
+    );
+
+    // Moving to another Official frees the first.
+    let other = h.official("Joko", true, false).await;
+    let moved = h.patch(&session, budi, json!({"official_id": other})).await;
+    assert_eq!(moved.body["official"]["name"], "Joko", "{}", moved.body);
+    let freed = sqlx::query_scalar!("SELECT user_id FROM officials WHERE id = $1", siti)
+        .fetch_one(&h.pool)
+        .await
+        .unwrap();
+    assert_eq!(freed, None);
+
+    // A new User can be linked as they are created.
+    let created = h
+        .call(
+            Method::POST,
+            "/api/admin/users",
+            &session,
+            Some(json!({
+                "username": "dewi",
+                "display_name": "Dewi",
+                "role_id": writer.0,
+                "official_id": siti,
+            })),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    assert_eq!(created.body["user"]["official"]["name"], "Siti Aminah");
+}
+
+#[sqlx::test]
+async fn an_official_links_to_one_user(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let (_, session) = h.admin("admin").await;
+    let writer = h.role("Penulis", &["content.write"]).await;
+    let budi = h.user("budi", writer).await;
+    let ani = h.user("ani", writer).await;
+    let siti = h.official("Siti Aminah", true, false).await;
+
+    let first = h.patch(&session, budi, json!({"official_id": siti})).await;
+    assert_eq!(first.status, StatusCode::OK, "{}", first.body);
+    let second = h.patch(&session, ani, json!({"official_id": siti})).await;
+    assert_problem(&second, StatusCode::CONFLICT, "official_linked");
+    let created = h
+        .call(
+            Method::POST,
+            "/api/admin/users",
+            &session,
+            Some(json!({
+                "username": "dewi",
+                "display_name": "Dewi",
+                "role_id": writer.0,
+                "official_id": siti,
+            })),
+        )
+        .await;
+    assert_problem(&created, StatusCode::CONFLICT, "official_linked");
+    let users =
+        sqlx::query_scalar!("SELECT count(*) AS \"count!\" FROM users WHERE username = 'dewi'")
+            .fetch_one(&h.pool)
+            .await
+            .unwrap();
+    assert_eq!(users, 0);
+}
+
+#[sqlx::test]
+async fn null_unlinks_and_absence_keeps(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let (_, session) = h.admin("admin").await;
+    let writer = h.role("Penulis", &["content.write"]).await;
+    let budi = h.user("budi", writer).await;
+    let siti = h.official("Siti Aminah", true, false).await;
+    h.patch(&session, budi, json!({"official_id": siti})).await;
+
+    let kept = h
+        .patch(&session, budi, json!({"display_name": "Budi S."}))
+        .await;
+    assert_eq!(
+        kept.body["official"]["name"], "Siti Aminah",
+        "{}",
+        kept.body
+    );
+
+    let cleared = h.patch(&session, budi, json!({"official_id": null})).await;
+    assert_eq!(cleared.status, StatusCode::OK, "{}", cleared.body);
+    assert_eq!(cleared.body["official"], Value::Null);
+    let entry = sqlx::query!(
+        "SELECT changes FROM audit_entries WHERE action = 'update' AND object_type = 'user'
+         ORDER BY at DESC, id DESC LIMIT 1"
+    )
+    .fetch_one(&h.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        entry.changes,
+        json!([{"field": "official", "before": "Siti Aminah", "after": null}])
+    );
+}
+
+#[sqlx::test]
+async fn inactive_official_cannot_be_linked(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let (_, session) = h.admin("admin").await;
+    let writer = h.role("Penulis", &["content.write"]).await;
+    let budi = h.user("budi", writer).await;
+    let gone = h.official("Lama", false, false).await;
+
+    for official in [json!(gone), json!(uuid::Uuid::new_v4())] {
+        let reply = h
+            .patch(&session, budi, json!({"official_id": official}))
+            .await;
+        assert_problem(
+            &reply,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "validation_failed",
+        );
+        assert_eq!(
+            reply.body["errors"],
+            json!([{"field": "official_id", "code": "official_not_found"}])
+        );
+    }
+    assert_eq!(h.user_changes().await, 0);
+}
+
+#[sqlx::test]
+async fn a_non_administrator_cannot_change_an_administrators_link(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let (admin, _) = h.admin("admin").await;
+    let manager = h.role("Pengelola", &["user.manage"]).await;
+    h.user("kades", manager).await;
+    let session = h.login("kades").await;
+    let siti = h.official("Siti Aminah", true, false).await;
+
+    let reply = h.patch(&session, admin, json!({"official_id": siti})).await;
+    assert_eq!(reply.status, StatusCode::FORBIDDEN, "{}", reply.body);
 }

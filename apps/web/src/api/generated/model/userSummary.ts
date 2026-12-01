@@ -5,6 +5,7 @@
  * Village website and administration API.
  * OpenAPI spec version: 1
  */
+import type { OfficialLink } from './officialLink';
 import type { RoleRef } from './roleRef';
 
 /**
@@ -17,6 +18,7 @@ export interface UserSummary {
   has_password: boolean;
   id: string;
   is_active: boolean;
+  official?: OfficialLink | null;
   /** How many Passkeys the User registered. */
   passkey_count: number;
   role: RoleRef;
