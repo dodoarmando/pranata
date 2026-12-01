@@ -1,6 +1,7 @@
 pub mod audit;
 pub mod auth;
 pub mod client_ip;
+pub mod government;
 pub mod health;
 pub mod json;
 pub mod passkeys;
@@ -41,6 +42,7 @@ pub fn api_router(limiter: &client_ip::AuthLimiter) -> OpenApiRouter<AppState> {
             .merge(users::router())
             .merge(roles::router())
             .merge(region::router())
+            .merge(government::router())
             .merge(auth::router())
             .merge(passkeys::router())
             .merge(auth::unauthenticated_router().layer(client_ip::auth_limit_layer(limiter)))

@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT changes AS \"changes!\" FROM audit_entries\n           WHERE object_type = 'official' AND action = 'update'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "changes!",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "audit_entries",
+            "name": "changes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ff58878a1859215e6d008d2ba9f9bdd91e7c63027e19e23db36df42bf3754ac2"
+}

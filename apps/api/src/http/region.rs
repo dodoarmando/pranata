@@ -204,7 +204,7 @@ pub async fn update_region_unit(
 ///
 /// # Errors
 /// 403 `permission_denied`; 404 `region_unit_not_found`; 409
-/// `region_unit_has_active_children`.
+/// `region_unit_has_active_children` or `position_has_active_tenure`.
 #[utoipa::path(
     post,
     path = "/admin/region/units/{id}/deactivate",
@@ -220,7 +220,7 @@ pub async fn update_region_unit(
         (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Region Unit (code region_unit_not_found)", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "An RW or RT under it is still active (code region_unit_has_active_children)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "An RW or RT under it is still active (code region_unit_has_active_children), or a Hamlet's head Position is held (code position_has_active_tenure)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn deactivate_region_unit(

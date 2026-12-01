@@ -6,14 +6,13 @@
  * OpenAPI spec version: 1
  */
 import type { MediaRef } from './mediaRef';
+import type { OfficialId } from './officialId';
 
 /**
  * An Official as other screens refer to them.
- *
- * A placeholder shape the Official work extends (Task 9).
  */
 export interface OfficialRef {
-  id: string;
+  id: OfficialId;
   name: string;
   /** @nullable */
   nipd?: string | null;

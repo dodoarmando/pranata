@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE tenures SET ends_on = '2026-06-30'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "f7a14da498a8fcb923979ef9b1c4ff1b5e33f098b24d098765d0422fc4ead332"
+}

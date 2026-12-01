@@ -505,10 +505,12 @@ pub async fn update(
     Ok((after.unit()?, job))
 }
 
-/// Deactivate a unit whose children are all inactive.
+/// Deactivate a unit whose children are all inactive and whose head Position,
+/// for a Hamlet, nobody holds.
 ///
 /// # Errors
-/// 404 `region_unit_not_found`; 409 `region_unit_has_active_children`.
+/// 404 `region_unit_not_found`; 409 `region_unit_has_active_children`, or
+/// `position_has_active_tenure` while a Hamlet's head Position is held.
 pub async fn deactivate(
     db: &PgPool,
     actor: UserId,
@@ -527,6 +529,20 @@ pub async fn deactivate(
     .context("checking the children")?;
     if active_children {
         return Err(ApiError::Conflict("region_unit_has_active_children"));
+    }
+    let held = sqlx::query_scalar!(
+        r#"SELECT EXISTS (
+               SELECT 1 FROM positions p
+               JOIN tenures t ON t.position_id = p.id AND t.ends_on IS NULL
+               WHERE p.hamlet_id = $1 AND p.is_active
+           ) AS "held!""#,
+        id.0
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .context("checking the head Position")?;
+    if held {
+        return Err(ApiError::Conflict("position_has_active_tenure"));
     }
     set_active(tx, actor, unit, false).await
 }
@@ -605,9 +621,10 @@ pub async fn delete(db: &PgPool, actor: UserId, id: RegionUnitId) -> Result<i64,
     let mut tx = db.begin().await.context("starting transaction")?;
     let unit = lock(&mut tx, id).await?;
     let used = sqlx::query_scalar!(
-        // Task 9 adds "or a Position refers to it".
         r#"SELECT EXISTS (
                SELECT 1 FROM region_units WHERE parent_id = $1
+           ) OR EXISTS (
+               SELECT 1 FROM positions WHERE hamlet_id = $1
            ) AS "used!""#,
         id.0
     )

@@ -1,11 +1,11 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT EXISTS (\n               SELECT 1 FROM region_units WHERE parent_id = $1\n           ) AS \"used!\"",
+  "query": "SELECT EXISTS (\n               SELECT 1 FROM tenures WHERE official_id = $1 AND ends_on IS NULL\n           ) AS \"holds!\"",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "used!",
+        "name": "holds!",
         "type_info": "Bool",
         "origin": "Expression"
       }
@@ -19,5 +19,5 @@
       null
     ]
   },
-  "hash": "5cf54068ceb02427fa70eac192f1aa84adcb8b8f336c021d612178df264dee78"
+  "hash": "d78fc159be38885ec0686cd0db918c0d025b52926fd468d540deb2b59819b287"
 }

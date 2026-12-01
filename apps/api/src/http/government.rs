@@ -1,0 +1,414 @@
+//! Position and Official routes. Every route needs `village.manage`, except
+//! that listing Officials also allows `user.manage` (the Users screen links
+//! Users to Officials). The rules live in [`crate::government`].
+
+use axum::{
+    Json,
+    extract::{Path, State, rejection::PathRejection},
+    http::StatusCode,
+};
+use utoipa_axum::{router::OpenApiRouter, routes};
+use uuid::Uuid;
+
+use crate::{
+    ApiError, AppState,
+    access::Permission,
+    auth::CurrentUser,
+    error::Problem,
+    government::{
+        officials::{self, OfficialInput, OfficialSummary},
+        positions::{self, NewPosition, PositionDetail, PositionOrder, PositionUpdate},
+    },
+    http::{json::ApiJson, purge::purge_now},
+    ids::{OfficialId, PositionId},
+};
+
+/// A malformed id names no Position.
+fn position_id(path: Result<Path<Uuid>, PathRejection>) -> Result<PositionId, ApiError> {
+    path.map(|Path(id)| PositionId(id))
+        .map_err(|_| ApiError::NotFound("position_not_found"))
+}
+
+/// A malformed id names no Official.
+fn official_id(path: Result<Path<Uuid>, PathRejection>) -> Result<OfficialId, ApiError> {
+    path.map(|Path(id)| OfficialId(id))
+        .map_err(|_| ApiError::NotFound("official_not_found"))
+}
+
+/// Every Position in the order the Village lists them.
+///
+/// # Errors
+/// 403 `permission_denied`; 404 `village_not_initialized`.
+#[utoipa::path(
+    get,
+    path = "/admin/positions",
+    operation_id = "listPositions",
+    tag = "government",
+
+    security(("session" = [])),
+    responses(
+        (status = 200, description = "Every Position", body = Vec<PositionDetail>),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "The Village is not initialised yet (code village_not_initialized)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn list_positions(
+    State(state): State<AppState>,
+    user: CurrentUser,
+) -> Result<Json<Vec<PositionDetail>>, ApiError> {
+    user.require(Permission::VillageManage)?;
+    positions::list(&state.db).await.map(Json)
+}
+
+/// Add a Hamlet head or another post after the others, then purge the public cache.
+///
+/// # Errors
+/// 403 `permission_denied`; 422 `validation_failed` (field `kind`, code `position_kind_invalid`; field `hamlet_id`, codes `hamlet_not_found`, `invalid`; field `name`, codes `name_length`, `position_name_derived`); 409 `position_name_taken` or `hamlet_has_head_position`.
+#[utoipa::path(
+    post,
+    path = "/admin/positions",
+    operation_id = "createPosition",
+    tag = "government",
+    params(("x-csrf-token" = String, Header, description = "The CSRF token from sign-in")),
+    security(("session" = [])),
+    request_body = NewPosition,
+    responses(
+        (status = 201, description = "The new Position", body = PositionDetail),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The name is taken ignoring case (code position_name_taken) or the Hamlet already has a head Position (code hamlet_has_head_position)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid fields (code validation_failed; field codes position_kind_invalid, hamlet_not_found, name_length, position_name_derived, invalid)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn create_position(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    body: Result<ApiJson<NewPosition>, ApiError>,
+) -> Result<(StatusCode, Json<PositionDetail>), ApiError> {
+    user.require(Permission::VillageManage)?;
+    let ApiJson(input) = body?;
+    let (position, job) = positions::create(&state.db, user.id, input).await?;
+    purge_now(&state, job).await;
+    Ok((StatusCode::CREATED, Json(position)))
+}
+
+/// Rename a Position, then purge the public cache.
+///
+/// # Errors
+/// 403 `permission_denied`; 422 `validation_failed` (field `name`, codes `name_length`, `position_name_derived`); 404 `position_not_found`; 409 `position_name_taken`.
+#[utoipa::path(
+    patch,
+    path = "/admin/positions/{id}",
+    operation_id = "updatePosition",
+    tag = "government",
+    params(
+        ("id" = Uuid, Path, description = "Position id"),
+        ("x-csrf-token" = String, Header, description = "The CSRF token from sign-in"),
+    ),
+    security(("session" = [])),
+    request_body = PositionUpdate,
+    responses(
+        (status = 200, description = "The edited Position", body = PositionDetail),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Position (code position_not_found)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "Another Position has the name, ignoring case (code position_name_taken)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid name (code validation_failed; field codes name_length, position_name_derived)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn update_position(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    id: Result<Path<Uuid>, PathRejection>,
+    body: Result<ApiJson<PositionUpdate>, ApiError>,
+) -> Result<Json<PositionDetail>, ApiError> {
+    user.require(Permission::VillageManage)?;
+    let ApiJson(input) = body?;
+    let id = position_id(id)?;
+    let (position, job) = positions::update(&state.db, user.id, id, input).await?;
+    purge_now(&state, job).await;
+    Ok(Json(position))
+}
+
+/// Deactivate a Position nobody holds, then purge the public cache.
+///
+/// # Errors
+/// 403 `permission_denied`; 404 `position_not_found`; 409 `position_builtin` or `position_has_active_tenure`.
+#[utoipa::path(
+    post,
+    path = "/admin/positions/{id}/deactivate",
+    operation_id = "deactivatePosition",
+    tag = "government",
+    params(
+        ("id" = Uuid, Path, description = "Position id"),
+        ("x-csrf-token" = String, Header, description = "The CSRF token from sign-in"),
+    ),
+    security(("session" = [])),
+    responses(
+        (status = 200, description = "The deactivated Position", body = PositionDetail),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Position (code position_not_found)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "It is the village head (code position_builtin) or an Official still holds it (code position_has_active_tenure)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn deactivate_position(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    id: Result<Path<Uuid>, PathRejection>,
+) -> Result<Json<PositionDetail>, ApiError> {
+    user.require(Permission::VillageManage)?;
+    let id = position_id(id)?;
+    let (position, job) = positions::deactivate(&state.db, user.id, id).await?;
+    purge_now(&state, job).await;
+    Ok(Json(position))
+}
+
+/// Reactivate a Position, then purge the public cache. A Hamlet head needs its Hamlet active.
+///
+/// # Errors
+/// 403 `permission_denied`; 404 `position_not_found`; 409 `region_parent_inactive`.
+#[utoipa::path(
+    post,
+    path = "/admin/positions/{id}/reactivate",
+    operation_id = "reactivatePosition",
+    tag = "government",
+    params(
+        ("id" = Uuid, Path, description = "Position id"),
+        ("x-csrf-token" = String, Header, description = "The CSRF token from sign-in"),
+    ),
+    security(("session" = [])),
+    responses(
+        (status = 200, description = "The reactivated Position", body = PositionDetail),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Position (code position_not_found)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The Hamlet is inactive (code region_parent_inactive)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn reactivate_position(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    id: Result<Path<Uuid>, PathRejection>,
+) -> Result<Json<PositionDetail>, ApiError> {
+    user.require(Permission::VillageManage)?;
+    let id = position_id(id)?;
+    let (position, job) = positions::reactivate(&state.db, user.id, id).await?;
+    purge_now(&state, job).await;
+    Ok(Json(position))
+}
+
+/// Put the Positions in the submitted order, then purge the public cache.
+///
+/// # Errors
+/// 403 `permission_denied`; 422 `order_mismatch` unless `ids` is exactly the current Positions.
+#[utoipa::path(
+    put,
+    path = "/admin/positions/order",
+    operation_id = "reorderPositions",
+    tag = "government",
+    params(("x-csrf-token" = String, Header, description = "The CSRF token from sign-in")),
+    security(("session" = [])),
+    request_body = PositionOrder,
+    responses(
+        (status = 204, description = "The new order is saved"),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The list is not exactly the current Positions (code order_mismatch)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn reorder_positions(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    body: Result<ApiJson<PositionOrder>, ApiError>,
+) -> Result<StatusCode, ApiError> {
+    user.require(Permission::VillageManage)?;
+    let ApiJson(input) = body?;
+    let job = positions::reorder(&state.db, user.id, &input.ids).await?;
+    purge_now(&state, job).await;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Every Official: active first, then by name.
+///
+/// # Errors
+/// 403 `permission_denied` without `village.manage` or `user.manage`.
+#[utoipa::path(
+    get,
+    path = "/admin/officials",
+    operation_id = "listOfficials",
+    tag = "government",
+
+    security(("session" = [])),
+    responses(
+        (status = 200, description = "Every Official", body = Vec<OfficialSummary>),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Role lacks both village.manage and user.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn list_officials(
+    State(state): State<AppState>,
+    user: CurrentUser,
+) -> Result<Json<Vec<OfficialSummary>>, ApiError> {
+    user.require_any(&[Permission::VillageManage, Permission::UserManage])?;
+    officials::list(&state.db).await.map(Json)
+}
+
+/// Add an Official, then purge the public cache.
+///
+/// # Errors
+/// 403 `permission_denied`; 422 `validation_failed` (field `name`, code `name_length`; field `nipd`, code `text_too_long`) or `photo_not_ready`.
+#[utoipa::path(
+    post,
+    path = "/admin/officials",
+    operation_id = "createOfficial",
+    tag = "government",
+    params(("x-csrf-token" = String, Header, description = "The CSRF token from sign-in")),
+    security(("session" = [])),
+    request_body = OfficialInput,
+    responses(
+        (status = 201, description = "The new Official", body = OfficialSummary),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid fields (code validation_failed; field codes name_length, text_too_long) or a photo that is not a ready image (code photo_not_ready)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn create_official(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    body: Result<ApiJson<OfficialInput>, ApiError>,
+) -> Result<(StatusCode, Json<OfficialSummary>), ApiError> {
+    user.require(Permission::VillageManage)?;
+    let ApiJson(input) = body?;
+    let (official, job) = officials::create(&state.db, user.id, &input).await?;
+    purge_now(&state, job).await;
+    Ok((StatusCode::CREATED, Json(official)))
+}
+
+/// Replace an Official's name, NIPD and photo, then purge the public cache.
+///
+/// # Errors
+/// 403 `permission_denied`; 422 `validation_failed` or `photo_not_ready`; 404 `official_not_found`.
+#[utoipa::path(
+    patch,
+    path = "/admin/officials/{id}",
+    operation_id = "updateOfficial",
+    tag = "government",
+    params(
+        ("id" = Uuid, Path, description = "Official id"),
+        ("x-csrf-token" = String, Header, description = "The CSRF token from sign-in"),
+    ),
+    security(("session" = [])),
+    request_body = OfficialInput,
+    responses(
+        (status = 200, description = "The edited Official", body = OfficialSummary),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Official (code official_not_found)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid fields (code validation_failed; field codes name_length, text_too_long) or a photo that is not a ready image (code photo_not_ready)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn update_official(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    id: Result<Path<Uuid>, PathRejection>,
+    body: Result<ApiJson<OfficialInput>, ApiError>,
+) -> Result<Json<OfficialSummary>, ApiError> {
+    user.require(Permission::VillageManage)?;
+    let ApiJson(input) = body?;
+    let id = official_id(id)?;
+    let (official, job) = officials::update(&state.db, user.id, id, &input).await?;
+    purge_now(&state, job).await;
+    Ok(Json(official))
+}
+
+/// Deactivate an Official who holds no Position, then purge the public cache.
+///
+/// # Errors
+/// 403 `permission_denied`; 404 `official_not_found`; 409 `official_has_active_tenure`.
+#[utoipa::path(
+    post,
+    path = "/admin/officials/{id}/deactivate",
+    operation_id = "deactivateOfficial",
+    tag = "government",
+    params(
+        ("id" = Uuid, Path, description = "Official id"),
+        ("x-csrf-token" = String, Header, description = "The CSRF token from sign-in"),
+    ),
+    security(("session" = [])),
+    responses(
+        (status = 200, description = "The deactivated Official", body = OfficialSummary),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Official (code official_not_found)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The Official still holds a Position (code official_has_active_tenure)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn deactivate_official(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    id: Result<Path<Uuid>, PathRejection>,
+) -> Result<Json<OfficialSummary>, ApiError> {
+    user.require(Permission::VillageManage)?;
+    let id = official_id(id)?;
+    let (official, job) = officials::deactivate(&state.db, user.id, id).await?;
+    purge_now(&state, job).await;
+    Ok(Json(official))
+}
+
+/// Reactivate an Official, then purge the public cache.
+///
+/// # Errors
+/// 403 `permission_denied`; 404 `official_not_found`.
+#[utoipa::path(
+    post,
+    path = "/admin/officials/{id}/reactivate",
+    operation_id = "reactivateOfficial",
+    tag = "government",
+    params(
+        ("id" = Uuid, Path, description = "Official id"),
+        ("x-csrf-token" = String, Header, description = "The CSRF token from sign-in"),
+    ),
+    security(("session" = [])),
+    responses(
+        (status = 200, description = "The reactivated Official", body = OfficialSummary),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Official (code official_not_found)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn reactivate_official(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    id: Result<Path<Uuid>, PathRejection>,
+) -> Result<Json<OfficialSummary>, ApiError> {
+    user.require(Permission::VillageManage)?;
+    let id = official_id(id)?;
+    let (official, job) = officials::reactivate(&state.db, user.id, id).await?;
+    purge_now(&state, job).await;
+    Ok(Json(official))
+}
+
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(list_positions, create_position))
+        .routes(routes!(reorder_positions))
+        .routes(routes!(update_position))
+        .routes(routes!(deactivate_position))
+        .routes(routes!(reactivate_position))
+        .routes(routes!(list_officials, create_official))
+        .routes(routes!(update_official))
+        .routes(routes!(deactivate_official))
+        .routes(routes!(reactivate_official))
+}

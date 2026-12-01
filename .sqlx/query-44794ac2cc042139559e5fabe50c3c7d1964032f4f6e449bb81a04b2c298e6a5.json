@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO tenures (position_id, official_id, kind, starts_on)\n             VALUES ($1::text::uuid, $2::text::uuid, 'definitive', '2026-01-01')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "44794ac2cc042139559e5fabe50c3c7d1964032f4f6e449bb81a04b2c298e6a5"
+}

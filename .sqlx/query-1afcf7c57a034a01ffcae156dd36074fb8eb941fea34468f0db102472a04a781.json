@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO media_variants (asset_id, width, path, bytes)\n         VALUES ($1, 480, $2, 10)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1afcf7c57a034a01ffcae156dd36074fb8eb941fea34468f0db102472a04a781"
+}

@@ -32,3 +32,27 @@ pub struct PasskeyId(pub Uuid);
 #[serde(transparent)]
 #[sqlx(transparent)]
 pub struct RegionUnitId(pub Uuid);
+
+/// Identifier of a Position.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type, utoipa::ToSchema,
+)]
+#[serde(transparent)]
+#[sqlx(transparent)]
+pub struct PositionId(pub Uuid);
+
+/// Identifier of an Official.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type, utoipa::ToSchema,
+)]
+#[serde(transparent)]
+#[sqlx(transparent)]
+pub struct OfficialId(pub Uuid);
+
+/// Identifier of a Tenure.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type, utoipa::ToSchema,
+)]
+#[serde(transparent)]
+#[sqlx(transparent)]
+pub struct TenureId(pub Uuid);

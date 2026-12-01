@@ -59,6 +59,20 @@ const MESSAGES: Record<string, string> = {
 	region_levels_in_use:
 		"Tingkat RW tidak dapat diubah karena RW atau RT sudah tercatat.",
 	order_mismatch: "Urutan tidak lengkap. Muat ulang halaman.",
+	position_kind_invalid: "Jenis jabatan tidak valid.",
+	hamlet_not_found: "Wilayah tidak ditemukan atau nonaktif.",
+	hamlet_has_head_position: "Wilayah ini sudah punya jabatan kepala.",
+	position_name_taken: "Nama jabatan sudah dipakai.",
+	position_name_derived:
+		"Nama jabatan kepala wilayah mengikuti nama wilayahnya.",
+	position_builtin: "Jabatan Kepala Desa tidak dapat dinonaktifkan.",
+	position_has_active_tenure:
+		"Jabatan ini masih dipegang. Akhiri dulu masa jabatannya.",
+	official_has_active_tenure:
+		"Perangkat desa ini masih menjabat. Akhiri dulu masa jabatannya.",
+	photo_not_ready: "Foto masih diproses. Tunggu sebentar.",
+	position_not_found: "Jabatan tidak ditemukan.",
+	official_not_found: "Perangkat desa tidak ditemukan.",
 	setup_completed: "Desa sudah disiapkan.",
 	hamlet_term_length: "Sebutan wilayah 1–20 karakter.",
 	colour_invalid: "Warna harus berupa kode heksadesimal, mis. #006D4B.",
