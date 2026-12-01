@@ -236,6 +236,9 @@ test.describe("village", () => {
 		await card.getByRole("button", { name: "RT 002", exact: true }).click();
 		await page.getByRole("menuitem", { name: "Nonaktifkan" }).click();
 		await expect(card.getByText("RT 002 nonaktif")).toBeVisible();
+		// The RT menu may still be closing; opening the RW menu now would leave
+		// two "Ubah nomor" items on the page.
+		await expect(page.getByRole("menu")).toHaveCount(0);
 
 		await card.getByRole("button", { name: "Menu RW 001" }).click();
 		await expect(
