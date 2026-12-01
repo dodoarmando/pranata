@@ -150,6 +150,18 @@ impl Harness {
         reply
     }
 
+    async fn landmark(&self, name: &str) -> Value {
+        let reply = self
+            .send(
+                Method::POST,
+                "/api/admin/landmarks",
+                Some(json!({"name": name, "category": "worship", "latitude": -0.45, "longitude": 101.65})),
+            )
+            .await;
+        assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
+        reply.body
+    }
+
     async fn hamlet(&self, name: &str) -> String {
         let reply = self
             .send(
@@ -227,6 +239,12 @@ async fn audits(pool: &PgPool, object_type: &str) -> Vec<(String, String, Value)
     .into_iter()
     .map(|row| (row.action, row.summary, row.changes))
     .collect()
+}
+
+fn sqlstate(err: &sqlx::Error) -> Option<String> {
+    err.as_database_error()
+        .and_then(sqlx::error::DatabaseError::code)
+        .map(std::borrow::Cow::into_owned)
 }
 
 #[sqlx::test]
@@ -560,8 +578,231 @@ async fn tile_follows_the_setting(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn landmarks_are_deactivated_never_deleted(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let masjid = h.landmark("Masjid Al-Ikhlas").await;
+    let sekolah = h.landmark("SD Negeri 1").await;
+    let id = masjid["id"].as_str().unwrap();
+
+    let off = h
+        .send(
+            Method::POST,
+            &format!("/api/admin/landmarks/{id}/deactivate"),
+            None,
+        )
+        .await;
+    assert_eq!(off.status, StatusCode::OK, "{}", off.body);
+    assert_eq!(off.body["is_active"], false);
+
+    let admin = h.map().await;
+    assert_eq!(admin.body["landmarks"].as_array().unwrap().len(), 2);
+    let public = h.public_map().await;
+    let names: Vec<&str> = public.body["landmarks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| l["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["SD Negeri 1"]);
+    assert_eq!(public.body["landmarks"][0]["id"], sekolah["id"]);
+
+    let on = h
+        .send(
+            Method::POST,
+            &format!("/api/admin/landmarks/{id}/reactivate"),
+            None,
+        )
+        .await;
+    assert_eq!(on.body["is_active"], true);
+    assert_eq!(
+        h.public_map().await.body["landmarks"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+
+    // Runtime SQL on purpose: the statements run under `SET LOCAL ROLE`.
+    for statement in ["DELETE FROM landmarks", "TRUNCATE landmarks"] {
+        let mut tx = h.pool.begin().await.unwrap();
+        sqlx::query("SET LOCAL ROLE pranata_app")
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        let err = sqlx::query(statement).execute(&mut *tx).await.unwrap_err();
+        assert_eq!(sqlstate(&err).as_deref(), Some("42501"), "{statement}");
+    }
+    let delete = h
+        .send(Method::DELETE, &format!("/api/admin/landmarks/{id}"), None)
+        .await;
+    assert_eq!(delete.status, StatusCode::METHOD_NOT_ALLOWED);
+}
+
+#[sqlx::test]
+async fn landmark_writes_are_audited_and_purge(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let created = h.landmark("Puskesmas").await;
+    assert_eq!(created["category"], "worship");
+    assert_eq!(created["is_active"], true);
+    let id = created["id"].as_str().unwrap();
+    assert_eq!(purge_jobs(&h.pool).await, 1);
+
+    let patch = h
+        .send(
+            Method::PATCH,
+            &format!("/api/admin/landmarks/{id}"),
+            Some(json!({"name": "  Puskesmas Pembantu ", "category": "health", "latitude": -0.46})),
+        )
+        .await;
+    assert_eq!(patch.status, StatusCode::OK, "{}", patch.body);
+    assert_eq!(patch.body["name"], "Puskesmas Pembantu");
+    assert_eq!(patch.body["category"], "health");
+    assert_eq!(patch.body["latitude"], -0.46);
+    assert_eq!(patch.body["longitude"], 101.65);
+    assert_eq!(purge_jobs(&h.pool).await, 2);
+
+    let off = h
+        .send(
+            Method::POST,
+            &format!("/api/admin/landmarks/{id}/deactivate"),
+            None,
+        )
+        .await;
+    assert_eq!(off.status, StatusCode::OK);
+    assert_eq!(purge_jobs(&h.pool).await, 3);
+
+    let entries = audits(&h.pool, "landmark").await;
+    let actions: Vec<&str> = entries.iter().map(|(a, _, _)| a.as_str()).collect();
+    assert_eq!(actions, ["create", "update", "update"]);
+    assert_eq!(entries[1].2.as_array().unwrap().len(), 3);
+    assert_eq!(entries[2].1, "Deactivated landmark Puskesmas Pembantu");
+}
+
+#[sqlx::test]
+async fn landmark_input_is_validated(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let existing = h.landmark("Pasar").await;
+    let id = existing["id"].as_str().unwrap();
+    for name in [json!(" "), json!("x".repeat(101))] {
+        let reply = h
+            .send(
+                Method::POST,
+                "/api/admin/landmarks",
+                Some(json!({"name": name, "category": "market", "latitude": -0.45, "longitude": 101.65})),
+            )
+            .await;
+        assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            reply.body["errors"],
+            json!([{"field": "name", "code": "name_length"}])
+        );
+    }
+    for (latitude, longitude) in [(40.0, 101.65), (-0.45, 10.0)] {
+        let create = h
+            .send(
+                Method::POST,
+                "/api/admin/landmarks",
+                Some(json!({"name": "Jauh", "category": "other", "latitude": latitude, "longitude": longitude})),
+            )
+            .await;
+        assert_eq!(create.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(create.code(), "outside_indonesia");
+        let patch = h
+            .send(
+                Method::PATCH,
+                &format!("/api/admin/landmarks/{id}"),
+                Some(json!({"latitude": latitude, "longitude": longitude})),
+            )
+            .await;
+        assert_eq!(patch.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(patch.code(), "outside_indonesia");
+    }
+    let bad_category = h
+        .send(
+            Method::POST,
+            "/api/admin/landmarks",
+            Some(json!({"name": "Pasar", "category": "castle", "latitude": -0.45, "longitude": 101.65})),
+        )
+        .await;
+    assert_eq!(bad_category.status, StatusCode::BAD_REQUEST);
+    assert_eq!(h.map().await.body["landmarks"].as_array().unwrap().len(), 1);
+}
+
+#[sqlx::test]
+async fn unknown_landmark_is_404(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let missing = Uuid::new_v4();
+    for (method, suffix, body) in [
+        (Method::PATCH, "", Some(json!({"name": "A"}))),
+        (Method::POST, "/deactivate", None),
+        (Method::POST, "/reactivate", None),
+    ] {
+        let reply = h
+            .send(
+                method,
+                &format!("/api/admin/landmarks/{missing}{suffix}"),
+                body,
+            )
+            .await;
+        assert_eq!(reply.status, StatusCode::NOT_FOUND, "{suffix}");
+        assert_eq!(reply.code(), "landmark_not_found");
+    }
+    let malformed = h
+        .send(Method::POST, "/api/admin/landmarks/nope/deactivate", None)
+        .await;
+    assert_eq!(malformed.code(), "landmark_not_found");
+}
+
+#[sqlx::test]
+async fn landmarks_are_reordered_as_a_whole_list(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let a = h.landmark("A").await["id"].as_str().unwrap().to_owned();
+    let b = h.landmark("B").await["id"].as_str().unwrap().to_owned();
+    let c = h.landmark("C").await["id"].as_str().unwrap().to_owned();
+    h.send(
+        Method::POST,
+        &format!("/api/admin/landmarks/{b}/deactivate"),
+        None,
+    )
+    .await;
+    let names = |reply: &Reply| -> Vec<String> {
+        reply.body["landmarks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|l| l["name"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(names(&h.map().await), ["A", "B", "C"]);
+
+    let reorder = h
+        .send(
+            Method::PUT,
+            "/api/admin/landmarks/order",
+            Some(json!({"ids": [c, a, b]})),
+        )
+        .await;
+    assert_eq!(reorder.status, StatusCode::NO_CONTENT);
+    assert_eq!(names(&h.map().await), ["C", "A", "B"]);
+    assert_eq!(names(&h.public_map().await), ["C", "A"]);
+
+    let mismatch = h
+        .send(
+            Method::PUT,
+            "/api/admin/landmarks/order",
+            Some(json!({"ids": [c, a]})),
+        )
+        .await;
+    assert_eq!(mismatch.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(mismatch.code(), "order_mismatch");
+    assert_eq!(names(&h.map().await), ["C", "A", "B"]);
+}
+
+#[sqlx::test]
 async fn map_routes_need_village_manage(pool: PgPool) {
     let h = Harness::new(pool).await;
+    let landmark = h.landmark("Pasar").await;
+    let id = landmark["id"].as_str().unwrap();
     let current = h.map().await;
     let role = sqlx::query_scalar!("INSERT INTO roles (name) VALUES ('Staf') RETURNING id")
         .fetch_one(&h.pool)
@@ -587,6 +828,31 @@ async fn map_routes_need_village_manage(pool: PgPool) {
             "/api/admin/village/boundary".to_owned(),
             None,
         ),
+        (
+            Method::POST,
+            "/api/admin/landmarks".to_owned(),
+            Some(json!({"name": "X", "category": "other", "latitude": -0.4, "longitude": 101.6})),
+        ),
+        (
+            Method::PATCH,
+            format!("/api/admin/landmarks/{id}"),
+            Some(json!({"name": "Y"})),
+        ),
+        (
+            Method::POST,
+            format!("/api/admin/landmarks/{id}/deactivate"),
+            None,
+        ),
+        (
+            Method::POST,
+            format!("/api/admin/landmarks/{id}/reactivate"),
+            None,
+        ),
+        (
+            Method::PUT,
+            "/api/admin/landmarks/order".to_owned(),
+            Some(json!({"ids": [id]})),
+        ),
     ];
     for (method, uri, body) in routes {
         let reply = h.call(&staff, method.clone(), &uri, body.clone()).await;
@@ -595,6 +861,7 @@ async fn map_routes_need_village_manage(pool: PgPool) {
         let reply = h.call(&anonymous(), method.clone(), &uri, body).await;
         assert_eq!(reply.status, StatusCode::UNAUTHORIZED, "{method} {uri}");
     }
+    assert_eq!(h.map().await.body["landmarks"][0]["name"], "Pasar");
 }
 
 async fn add_user(pool: &PgPool, username: &str, role: Uuid) {

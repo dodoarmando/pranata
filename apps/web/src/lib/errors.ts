@@ -107,6 +107,7 @@ const MESSAGES: Record<string, string> = {
 		"Berkas batas wilayah harus GeoJSON berisi satu Polygon atau MultiPolygon dengan koordinat bujur dan lintang (WGS 84).",
 	boundary_too_complex:
 		"Batas wilayah terlalu rinci. Sederhanakan dulu, maksimal 50.000 titik.",
+	landmark_not_found: "Titik penting tidak ditemukan.",
 	logo_not_ready: "Logo masih diproses. Tunggu sebentar.",
 	not_found: "Data tidak ditemukan.",
 	unauthenticated: "Sesi berakhir. Silakan masuk kembali.",

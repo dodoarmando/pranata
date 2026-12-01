@@ -25,7 +25,11 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  Landmark,
+  LandmarkOrder,
+  LandmarkUpdate,
   MapUpdate,
+  NewLandmark,
   Problem,
   PutVillageBoundaryBody,
   VillageMap
@@ -74,7 +78,393 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getPutVillageBoundaryUrl = () => {
+export const getCreateLandmarkUrl = () => {
+
+
+
+
+  return `/api/admin/landmarks`
+}
+
+/**
+ * # Errors
+ * 403 `permission_denied`; 422 `validation_failed` (field `name`, code `name_length`) or `outside_indonesia`.
+ * @summary Add a Landmark after the others, then purge the public cache.
+ */
+export const createLandmark = async (newLandmark: NewLandmark, options?: Parameters<typeof apiFetch>[1]): Promise<Landmark> => {
+
+  return apiFetch<Landmark>(getCreateLandmarkUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(newLandmark)
+  }
+);}
+
+
+
+
+
+export const getCreateLandmarkMutationKey = () => ['createLandmark'] as const;
+
+export const getCreateLandmarkMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createLandmark>>, TError,CreateLandmarkMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createLandmark>>, TError,CreateLandmarkMutationVariables, TContext> => {
+
+const mutationKey = getCreateLandmarkMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createLandmark>>, CreateLandmarkMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createLandmark(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateLandmarkMutationResult = NonNullable<Awaited<ReturnType<typeof createLandmark>>>
+    export type CreateLandmarkMutationBody = BodyType<NewLandmark>
+    export type CreateLandmarkMutationError = ErrorType<Problem>
+    export type CreateLandmarkMutationVariables = {data: BodyType<NewLandmark>}
+
+    /**
+ * # Errors
+ * 403 `permission_denied`; 422 `validation_failed` (field `name`, code `name_length`) or `outside_indonesia`.
+ * @summary Add a Landmark after the others, then purge the public cache.
+ */
+export const useCreateLandmark = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createLandmark>>, TError,CreateLandmarkMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createLandmark>>,
+        TError,
+        CreateLandmarkMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateLandmarkMutationOptions(options), queryClient);
+    }
+    export const getReorderLandmarksUrl = () => {
+
+
+
+
+  return `/api/admin/landmarks/order`
+}
+
+/**
+ * # Errors
+ * 403 `permission_denied`; 422 `order_mismatch` unless `ids` is exactly the current Landmarks.
+ * @summary Put the Landmarks in the submitted order, then purge the public cache.
+ */
+export const reorderLandmarks = async (landmarkOrder: LandmarkOrder, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getReorderLandmarksUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(landmarkOrder)
+  }
+);}
+
+
+
+
+
+export const getReorderLandmarksMutationKey = () => ['reorderLandmarks'] as const;
+
+export const getReorderLandmarksMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reorderLandmarks>>, TError,ReorderLandmarksMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reorderLandmarks>>, TError,ReorderLandmarksMutationVariables, TContext> => {
+
+const mutationKey = getReorderLandmarksMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reorderLandmarks>>, ReorderLandmarksMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  reorderLandmarks(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReorderLandmarksMutationResult = NonNullable<Awaited<ReturnType<typeof reorderLandmarks>>>
+    export type ReorderLandmarksMutationBody = BodyType<LandmarkOrder>
+    export type ReorderLandmarksMutationError = ErrorType<Problem>
+    export type ReorderLandmarksMutationVariables = {data: BodyType<LandmarkOrder>}
+
+    /**
+ * # Errors
+ * 403 `permission_denied`; 422 `order_mismatch` unless `ids` is exactly the current Landmarks.
+ * @summary Put the Landmarks in the submitted order, then purge the public cache.
+ */
+export const useReorderLandmarks = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reorderLandmarks>>, TError,ReorderLandmarksMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reorderLandmarks>>,
+        TError,
+        ReorderLandmarksMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReorderLandmarksMutationOptions(options), queryClient);
+    }
+    export const getUpdateLandmarkUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/landmarks/${id}`
+}
+
+/**
+ * # Errors
+ * 403 `permission_denied`; 422 as for creating; 404 `landmark_not_found`.
+ * @summary Change a Landmark's name, category or coordinates, then purge the public cache.
+ */
+export const updateLandmark = async (id: string,
+    landmarkUpdate: LandmarkUpdate, options?: Parameters<typeof apiFetch>[1]): Promise<Landmark> => {
+
+  return apiFetch<Landmark>(getUpdateLandmarkUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(landmarkUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateLandmarkMutationKey = () => ['updateLandmark'] as const;
+
+export const getUpdateLandmarkMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLandmark>>, TError,UpdateLandmarkMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateLandmark>>, TError,UpdateLandmarkMutationVariables, TContext> => {
+
+const mutationKey = getUpdateLandmarkMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateLandmark>>, UpdateLandmarkMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateLandmark(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateLandmarkMutationResult = NonNullable<Awaited<ReturnType<typeof updateLandmark>>>
+    export type UpdateLandmarkMutationBody = BodyType<LandmarkUpdate>
+    export type UpdateLandmarkMutationError = ErrorType<Problem>
+    export type UpdateLandmarkMutationVariables = {id: string;data: BodyType<LandmarkUpdate>}
+
+    /**
+ * # Errors
+ * 403 `permission_denied`; 422 as for creating; 404 `landmark_not_found`.
+ * @summary Change a Landmark's name, category or coordinates, then purge the public cache.
+ */
+export const useUpdateLandmark = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLandmark>>, TError,UpdateLandmarkMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateLandmark>>,
+        TError,
+        UpdateLandmarkMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateLandmarkMutationOptions(options), queryClient);
+    }
+    export const getDeactivateLandmarkUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/landmarks/${id}/deactivate`
+}
+
+/**
+ * # Errors
+ * 403 `permission_denied`; 404 `landmark_not_found`.
+ * @summary Hide a Landmark from the public map, then purge the public cache. Landmarks are never deleted.
+ */
+export const deactivateLandmark = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<Landmark> => {
+
+  return apiFetch<Landmark>(getDeactivateLandmarkUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeactivateLandmarkMutationKey = () => ['deactivateLandmark'] as const;
+
+export const getDeactivateLandmarkMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deactivateLandmark>>, TError,DeactivateLandmarkMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deactivateLandmark>>, TError,DeactivateLandmarkMutationVariables, TContext> => {
+
+const mutationKey = getDeactivateLandmarkMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deactivateLandmark>>, DeactivateLandmarkMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deactivateLandmark(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeactivateLandmarkMutationResult = NonNullable<Awaited<ReturnType<typeof deactivateLandmark>>>
+
+    export type DeactivateLandmarkMutationError = ErrorType<Problem>
+    export type DeactivateLandmarkMutationVariables = {id: string}
+
+    /**
+ * # Errors
+ * 403 `permission_denied`; 404 `landmark_not_found`.
+ * @summary Hide a Landmark from the public map, then purge the public cache. Landmarks are never deleted.
+ */
+export const useDeactivateLandmark = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deactivateLandmark>>, TError,DeactivateLandmarkMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deactivateLandmark>>,
+        TError,
+        DeactivateLandmarkMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeactivateLandmarkMutationOptions(options), queryClient);
+    }
+    export const getReactivateLandmarkUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/landmarks/${id}/reactivate`
+}
+
+/**
+ * # Errors
+ * 403 `permission_denied`; 404 `landmark_not_found`.
+ * @summary Show a Landmark on the public map again, then purge the public cache.
+ */
+export const reactivateLandmark = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<Landmark> => {
+
+  return apiFetch<Landmark>(getReactivateLandmarkUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getReactivateLandmarkMutationKey = () => ['reactivateLandmark'] as const;
+
+export const getReactivateLandmarkMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reactivateLandmark>>, TError,ReactivateLandmarkMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reactivateLandmark>>, TError,ReactivateLandmarkMutationVariables, TContext> => {
+
+const mutationKey = getReactivateLandmarkMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reactivateLandmark>>, ReactivateLandmarkMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  reactivateLandmark(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReactivateLandmarkMutationResult = NonNullable<Awaited<ReturnType<typeof reactivateLandmark>>>
+
+    export type ReactivateLandmarkMutationError = ErrorType<Problem>
+    export type ReactivateLandmarkMutationVariables = {id: string}
+
+    /**
+ * # Errors
+ * 403 `permission_denied`; 404 `landmark_not_found`.
+ * @summary Show a Landmark on the public map again, then purge the public cache.
+ */
+export const useReactivateLandmark = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reactivateLandmark>>, TError,ReactivateLandmarkMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reactivateLandmark>>,
+        TError,
+        ReactivateLandmarkMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReactivateLandmarkMutationOptions(options), queryClient);
+    }
+    export const getPutVillageBoundaryUrl = () => {
 
 
 
