@@ -4,6 +4,7 @@ import { MoreHorizontalIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { errorMessage } from "@/admin/government/error-message";
+import { RefreshFailed } from "@/admin/government/shared";
 import { OrderButtons } from "@/admin/order-buttons";
 import { RequirePermission } from "@/admin/require-permission";
 import type { HamletNode, RwNode } from "@/api/generated/model";
@@ -61,6 +62,8 @@ interface Unit {
 	number?: number;
 	isActive: boolean;
 	hasChildren: boolean;
+	// What an RT sits under, for its accessible name: "RT 002 di RW 001".
+	parentLabel?: string;
 }
 
 type Dialogue =
@@ -91,8 +94,12 @@ function rwUnit(rw: RwNode): Unit {
 	};
 }
 
-function rtUnit(rt: { id: string; number: number; is_active: boolean }): Unit {
+function rtUnit(
+	rt: { id: string; number: number; is_active: boolean },
+	parentLabel?: string,
+): Unit {
 	return {
+		parentLabel,
 		id: rt.id,
 		kind: "RT",
 		label: `RT ${unitNumber(rt.number)}`,
@@ -108,7 +115,8 @@ function RegionPage() {
 	const reorder = useReorderHamlets();
 	const [dialogue, setDialogue] = useState<Dialogue | null>(null);
 
-	if (tree.isError) {
+	// A refetch that fails keeps the old tree on screen; only a first load fails the page.
+	if (tree.isError && !tree.data) {
 		return (
 			<p role="alert" className="text-destructive">
 				{errorMessage(tree.error)}
@@ -160,6 +168,10 @@ function RegionPage() {
 					Tambah {term}
 				</Button>
 			</div>
+
+			{tree.isRefetchError ? (
+				<RefreshFailed onRetry={() => void tree.refetch()} />
+			) : null}
 
 			{hamlets.length === 0 ? (
 				<p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
@@ -305,7 +317,12 @@ function RwRow({
 			<span className="font-medium">{unit.label}</span>
 			{rw.is_active ? null : <Badge variant="secondary">nonaktif</Badge>}
 			<div className="flex flex-wrap items-center gap-1">
-				<RtBadges rts={rw.rts} onDialogue={onDialogue} onChanged={onChanged} />
+				<RtBadges
+					rts={rw.rts}
+					parentLabel={unit.label}
+					onDialogue={onDialogue}
+					onChanged={onChanged}
+				/>
 			</div>
 			<div className="ml-auto flex items-center gap-1">
 				<Button
@@ -327,17 +344,19 @@ function RwRow({
 
 function RtBadges({
 	rts,
+	parentLabel,
 	onDialogue,
 	onChanged,
 }: Readonly<{
 	rts: { id: string; number: number; is_active: boolean }[];
+	parentLabel?: string;
 	onDialogue: (dialogue: Dialogue) => void;
 	onChanged: () => Promise<unknown>;
 }>) {
 	return (
 		<>
 			{rts.map((rt) => {
-				const unit = rtUnit(rt);
+				const unit = rtUnit(rt, parentLabel);
 				return (
 					<UnitMenu
 						key={rt.id}
@@ -366,6 +385,7 @@ function UnitMenu({
 	const deactivate = useDeactivateRegionUnit();
 	const reactivate = useReactivateRegionUnit();
 	const remove = useDeleteRegionUnit();
+	const [confirmDelete, setConfirmDelete] = useState(false);
 
 	async function run(action: () => Promise<unknown>, done: string) {
 		try {
@@ -378,80 +398,115 @@ function UnitMenu({
 	}
 
 	return (
-		<DropdownMenu>
-			{badge ? (
-				<DropdownMenuTrigger
-					className={badgeVariants({
-						variant: unit.isActive ? "outline" : "secondary",
-					})}
-				>
-					{unit.label}
-					{unit.isActive ? "" : " nonaktif"}
-				</DropdownMenuTrigger>
-			) : (
-				<DropdownMenuTrigger
-					render={
+		<>
+			<DropdownMenu>
+				{badge ? (
+					<DropdownMenuTrigger
+						aria-label={
+							unit.parentLabel
+								? `${unit.label}${unit.isActive ? "" : " nonaktif"} di ${unit.parentLabel}`
+								: undefined
+						}
+						className={badgeVariants({
+							variant: unit.isActive ? "outline" : "secondary",
+						})}
+					>
+						{unit.label}
+						{unit.isActive ? "" : " nonaktif"}
+					</DropdownMenuTrigger>
+				) : (
+					<DropdownMenuTrigger
+						render={
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								aria-label={`Menu ${unit.label}`}
+							/>
+						}
+					>
+						<MoreHorizontalIcon aria-hidden="true" />
+					</DropdownMenuTrigger>
+				)}
+				<DropdownMenuContent align="end">
+					<DropdownMenuItem
+						onClick={() =>
+							onDialogue(
+								unit.kind === "Hamlet"
+									? { type: "rename", unit }
+									: { type: "renumber", unit },
+							)
+						}
+					>
+						{unit.kind === "Hamlet" ? "Ubah nama" : "Ubah nomor"}
+					</DropdownMenuItem>
+					{unit.isActive ? (
+						<DropdownMenuItem
+							onClick={() =>
+								void run(
+									() => deactivate.mutateAsync({ id: unit.id }),
+									`${unit.label} dinonaktifkan.`,
+								)
+							}
+						>
+							Nonaktifkan
+						</DropdownMenuItem>
+					) : (
+						<DropdownMenuItem
+							onClick={() =>
+								void run(
+									() => reactivate.mutateAsync({ id: unit.id }),
+									`${unit.label} diaktifkan kembali.`,
+								)
+							}
+						>
+							Aktifkan kembali
+						</DropdownMenuItem>
+					)}
+					{unit.hasChildren ? null : (
+						<DropdownMenuItem
+							variant="destructive"
+							onClick={() => setConfirmDelete(true)}
+						>
+							Hapus
+						</DropdownMenuItem>
+					)}
+				</DropdownMenuContent>
+			</DropdownMenu>
+			<Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+				<DialogContent>
+					<DialogHeader>
+						<DialogTitle>Hapus {unit.label}?</DialogTitle>
+						<DialogDescription>
+							Wilayah yang sudah dihapus tidak dapat dikembalikan.
+						</DialogDescription>
+					</DialogHeader>
+					<DialogFooter>
 						<Button
 							type="button"
-							variant="ghost"
-							size="icon"
-							aria-label={`Menu ${unit.label}`}
-						/>
-					}
-				>
-					<MoreHorizontalIcon aria-hidden="true" />
-				</DropdownMenuTrigger>
-			)}
-			<DropdownMenuContent align="end">
-				<DropdownMenuItem
-					onClick={() =>
-						onDialogue(
-							unit.kind === "Hamlet"
-								? { type: "rename", unit }
-								: { type: "renumber", unit },
-						)
-					}
-				>
-					{unit.kind === "Hamlet" ? "Ubah nama" : "Ubah nomor"}
-				</DropdownMenuItem>
-				{unit.isActive ? (
-					<DropdownMenuItem
-						onClick={() =>
-							void run(
-								() => deactivate.mutateAsync({ id: unit.id }),
-								`${unit.label} dinonaktifkan.`,
-							)
-						}
-					>
-						Nonaktifkan
-					</DropdownMenuItem>
-				) : (
-					<DropdownMenuItem
-						onClick={() =>
-							void run(
-								() => reactivate.mutateAsync({ id: unit.id }),
-								`${unit.label} diaktifkan kembali.`,
-							)
-						}
-					>
-						Aktifkan kembali
-					</DropdownMenuItem>
-				)}
-				{unit.hasChildren ? null : (
-					<DropdownMenuItem
-						variant="destructive"
-						onClick={() =>
-							void run(
-								() => remove.mutateAsync({ id: unit.id }),
-								`${unit.label} dihapus.`,
-							)
-						}
-					>
-						Hapus
-					</DropdownMenuItem>
-				)}
-			</DropdownMenuContent>
-		</DropdownMenu>
+							variant="outline"
+							onClick={() => setConfirmDelete(false)}
+						>
+							Batal
+						</Button>
+						<Button
+							type="button"
+							variant="destructive"
+							disabled={remove.isPending}
+							onClick={() => {
+								setConfirmDelete(false);
+								void run(
+									() => remove.mutateAsync({ id: unit.id }),
+									`${unit.label} dihapus.`,
+								);
+							}}
+						>
+							Hapus
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
+		</>
 	);
 }
 

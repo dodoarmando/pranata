@@ -29,6 +29,11 @@ const POLYGON = resolve(
 	"fixtures/boundary-polygon.geojson",
 );
 const UTM = resolve(import.meta.dirname, "fixtures/boundary-utm.geojson");
+const PHOTO = resolve(import.meta.dirname, "fixtures/gps-photo.jpg");
+const USERS = "/admin/sistem/pengguna";
+const STILL_HELD = "Jabatan ini masih dipegang. Akhiri dulu masa jabatannya.";
+const OVERLAPS =
+	"Masa jabatan ini bertumpuk dengan masa jabatan lain pada jabatan yang sama.";
 // A 1x1 transparent PNG: stands in for every map tile, so no test reaches the internet.
 const TILE = Buffer.from(
 	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
@@ -239,7 +244,9 @@ test.describe("village", () => {
 			await expect(card.getByText(`RT 00${number}`)).toBeVisible();
 		}
 
-		await card.getByRole("button", { name: "RT 002", exact: true }).click();
+		await card
+			.getByRole("button", { name: "RT 002 di RW 001", exact: true })
+			.click();
 		await page.getByRole("menuitem", { name: "Nonaktifkan" }).click();
 		await expect(card.getByText("RT 002 nonaktif")).toBeVisible();
 		// The RT menu may still be closing; opening the RW menu now would leave
@@ -252,6 +259,44 @@ test.describe("village", () => {
 		).toBeVisible();
 		await expect(page.getByRole("menuitem", { name: "Hapus" })).toHaveCount(0);
 		await page.keyboard.press("Escape");
+	});
+
+	test("rt badges name their rw", async () => {
+		await page.goto(REGION);
+		const card = page.getByRole("region").filter({ hasText: "RW 001" }).first();
+		await expect(
+			card.getByRole("button", { name: "RT 001 di RW 001", exact: true }),
+		).toBeVisible();
+		await expect(
+			card.getByRole("button", { name: "RT 002 nonaktif di RW 001" }),
+		).toBeVisible();
+		await expect(
+			card.getByRole("button", { name: "RT 001", exact: true }),
+		).toHaveCount(0);
+	});
+
+	test("delete asks for confirmation", async () => {
+		await page.goto(REGION);
+		const card = page.getByRole("region").filter({ hasText: "RW 001" }).first();
+		await card.getByRole("button", { name: "Tambah RT" }).click();
+		await page.getByLabel("Nomor").fill("3");
+		await page.getByRole("button", { name: "Simpan", exact: true }).click();
+		const badge = card.getByRole("button", { name: "RT 003 di RW 001" });
+		await expect(badge).toBeVisible();
+
+		await badge.click();
+		await page.getByRole("menuitem", { name: "Hapus" }).click();
+		const dialog = page.getByRole("dialog", { name: "Hapus RT 003?" });
+		await expect(dialog).toBeVisible();
+		await dialog.getByRole("button", { name: "Batal" }).click();
+		await expect(dialog).toBeHidden();
+		await expect(badge).toBeVisible();
+
+		await badge.click();
+		await page.getByRole("menuitem", { name: "Hapus" }).click();
+		await dialog.getByRole("button", { name: "Hapus", exact: true }).click();
+		await expect(page.getByText("RT 003 dihapus.")).toBeVisible();
+		await expect(badge).toHaveCount(0);
 	});
 
 	test("the region screen has no axe violations", async () => {
@@ -309,6 +354,76 @@ test.describe("village", () => {
 		await expect(page.getByRole("row", { name: /Budi Santoso/ })).toBeVisible();
 		await page.getByRole("tab", { name: /^Menjabat/ }).click();
 		await expect(page.getByText("Budi Santoso")).toHaveCount(0);
+	});
+
+	test("an ended tenure can be reopened", async () => {
+		await page.goto(GOVERNMENT);
+		await page.getByRole("button", { name: "Tambah jabatan" }).click();
+		const added = page.getByRole("dialog", { name: "Tambah jabatan" });
+		await added.getByLabel("Nama jabatan").fill("Bendahara");
+		await added.getByRole("button", { name: "Simpan", exact: true }).click();
+		await expect(added).toBeHidden();
+
+		// Past dates keep the scenario independent of today.
+		const recorded = await recordTenure(
+			page,
+			"Bendahara",
+			{ newName: "Rina Pertiwi" },
+			{ start: "2020-01-01", end: "2021-12-31" },
+		);
+		await expect(recorded).toBeHidden();
+
+		const reopen = async () => {
+			await page.getByRole("tab", { name: /^Riwayat/ }).click();
+			await page
+				.getByRole("button", { name: "Menu Rina Pertiwi, Bendahara" })
+				.click();
+			await page.getByRole("menuitem", { name: "Ubah", exact: true }).click();
+			const dialog = page.getByRole("dialog", { name: "Ubah masa jabatan" });
+			await dialog
+				.getByRole("button", { name: "Kosongkan tanggal selesai" })
+				.click();
+			await expect(dialog.getByLabel(/^Selesai/)).toHaveValue("");
+			await dialog.getByRole("button", { name: "Simpan", exact: true }).click();
+			return dialog;
+		};
+		const endAgain = async (name: string, on: string) => {
+			await page.getByRole("tab", { name: /^Menjabat/ }).click();
+			await page
+				.getByRole("button", { name: `Menu ${name}, Bendahara` })
+				.click();
+			await page.getByRole("menuitem", { name: "Akhiri masa jabatan" }).click();
+			const end = page.getByRole("dialog", { name: "Akhiri masa jabatan" });
+			await end.getByLabel("Tanggal berakhir").fill(on);
+			await end.getByRole("button", { name: "Akhiri", exact: true }).click();
+			await expect(end).toBeHidden();
+		};
+
+		// Nothing else holds Bendahara, so the Tenure runs again.
+		await expect(await reopen()).toBeHidden();
+		await page.getByRole("tab", { name: /^Menjabat/ }).click();
+		await expect(page.getByRole("row", { name: /Rina Pertiwi/ })).toBeVisible();
+		await endAgain("Rina Pertiwi", "2021-12-31");
+
+		// Someone else now holds Bendahara.
+		const next = await recordTenure(
+			page,
+			"Bendahara",
+			{ newName: "Dedi Kurniawan" },
+			{ start: "2022-01-01" },
+		);
+		await expect(next).toBeHidden();
+		const held = await reopen();
+		await expect(held.getByRole("alert")).toHaveText(STILL_HELD);
+		await held.getByRole("button", { name: "Batal" }).click();
+		await expect(held).toBeHidden();
+
+		// The other Tenure ended, but its dates still overlap.
+		await endAgain("Dedi Kurniawan", "2022-06-30");
+		const overlap = await reopen();
+		await expect(overlap.getByRole("alert")).toHaveText(OVERLAPS);
+		await overlap.getByRole("button", { name: "Batal" }).click();
+		await expect(overlap).toBeHidden();
 	});
 
 	test("hamlet head follows the region", async () => {
@@ -388,6 +503,123 @@ test.describe("village", () => {
 		).toBeVisible();
 		const result = await analyzeAxe(page);
 		expect(result.violations).toEqual([]);
+	});
+
+	test("government edit, toggle, reorder and photo", async () => {
+		await page.goto(GOVERNMENT);
+		await page.getByRole("tab", { name: "Daftar perangkat" }).click();
+		const row = page.getByRole("row", { name: /Budi Santoso/ });
+
+		// Edit, with a photo.
+		await row.getByRole("button", { name: "Menu Budi Santoso" }).click();
+		await page.getByRole("menuitem", { name: "Ubah", exact: true }).click();
+		const dialog = page.getByRole("dialog", { name: "Ubah perangkat desa" });
+		await dialog.getByLabel("Nama lengkap").fill("Budi Santoso Putra");
+		await dialog.getByLabel("NIPD (bila ada)").fill("1987");
+		await dialog.locator('input[type="file"]').setInputFiles(PHOTO);
+		await expect(dialog.getByText("Foto siap disimpan.")).toBeVisible({
+			timeout: 60_000,
+		});
+		await dialog.getByRole("button", { name: "Simpan", exact: true }).click();
+		await expect(dialog).toBeHidden();
+		const edited = page.getByRole("row", { name: /Budi Santoso Putra/ });
+		await expect(edited).toContainText("NIPD 1987");
+		await expect(edited.locator("img")).toBeVisible();
+
+		await page.reload();
+		await page.getByRole("tab", { name: "Daftar perangkat" }).click();
+		await expect(edited.locator("img")).toBeVisible();
+
+		// The photo can be dropped again.
+		await edited
+			.getByRole("button", { name: "Menu Budi Santoso Putra" })
+			.click();
+		await page.getByRole("menuitem", { name: "Ubah", exact: true }).click();
+		await dialog.getByRole("button", { name: "Hapus foto" }).click();
+		await dialog.getByRole("button", { name: "Simpan", exact: true }).click();
+		await expect(dialog).toBeHidden();
+		await expect(edited.locator("img")).toHaveCount(0);
+
+		// Toggle.
+		await edited
+			.getByRole("button", { name: "Menu Budi Santoso Putra" })
+			.click();
+		await page.getByRole("menuitem", { name: "Nonaktifkan" }).click();
+		await expect(edited).toContainText("Nonaktif");
+		await edited
+			.getByRole("button", { name: "Menu Budi Santoso Putra" })
+			.click();
+		await page.getByRole("menuitem", { name: "Aktifkan kembali" }).click();
+		await expect(edited).toContainText("Aktif");
+		await expect(edited).not.toContainText("Nonaktif");
+
+		// A save whose refresh fails keeps the list and says so.
+		const officials = /\/api\/admin\/officials(\?.*)?$/;
+		await page.route(officials, (route) =>
+			route.request().method() === "GET" ? route.abort() : route.fallback(),
+		);
+		await edited
+			.getByRole("button", { name: "Menu Budi Santoso Putra" })
+			.click();
+		await page.getByRole("menuitem", { name: "Nonaktifkan" }).click();
+		await expect(
+			page.getByText("Budi Santoso Putra dinonaktifkan.").last(),
+		).toBeVisible();
+		await expect(page.getByText("Daftar gagal dimuat ulang.")).toBeVisible();
+		await expect(edited).toBeVisible();
+		await page.unroute(officials);
+		await page.getByRole("button", { name: "Muat ulang" }).click();
+		await expect(page.getByText("Daftar gagal dimuat ulang.")).toHaveCount(0);
+		await expect(edited).toContainText("Nonaktif");
+
+		// Reorder positions.
+		await page.getByRole("tab", { name: "Jabatan" }).click();
+		const titles = page.locator("tbody tr td:first-child .font-medium");
+		await expect(titles.nth(1)).toBeVisible();
+		const [first, second] = await titles.allTextContents();
+		await page.getByRole("button", { name: `Naikkan ${second}` }).click();
+		await expect(titles.first()).toHaveText(second ?? "");
+		await page.reload();
+		await page.getByRole("tab", { name: "Jabatan" }).click();
+		await expect(titles.first()).toHaveText(second ?? "");
+		await expect(titles.nth(1)).toHaveText(first ?? "");
+	});
+
+	test("users screen shows the official label", async () => {
+		const api = page.request;
+		const me = (await (await api.get("/api/auth/me")).json()) as {
+			csrf_token: string;
+		};
+		const headers = { "x-csrf-token": me.csrf_token };
+		const sudo = await api.post("/api/auth/sudo", {
+			headers,
+			data: { password: VILLAGE_ADMIN_PASSWORD },
+		});
+		expect(sudo.ok()).toBeTruthy();
+		const officials = (await (
+			await api.get("/api/admin/officials")
+		).json()) as {
+			id: string;
+			name: string;
+		}[];
+		const roles = (await (await api.get("/api/admin/roles")).json()) as {
+			id: string;
+			name: string;
+		}[];
+		const created = await api.post("/api/admin/users", {
+			headers,
+			data: {
+				display_name: "Wayan Sudiarta",
+				username: "wayan",
+				role_id: roles.find((r) => r.name === "Administrator")?.id,
+				official_id: officials.find((o) => o.name === "Wayan Sudiarta")?.id,
+			},
+		});
+		expect(created.ok()).toBeTruthy();
+
+		await page.goto(USERS);
+		const row = page.getByRole("row", { name: /@wayan|wayan/i }).first();
+		await expect(row).toContainText(/Wayan Sudiarta · Kepala /);
 	});
 
 	test("institution with ordered members", async () => {
@@ -490,6 +722,42 @@ test.describe("village", () => {
 		await expect(page).toHaveURL(new RegExp(`${REGION}$`));
 		await page.goto(INSTITUTIONS);
 		await expect(page.getByLabel("Nama pengurus 4")).toHaveCount(0);
+	});
+
+	test("institutions edit, reorder and delete", async () => {
+		await page.goto(INSTITUTIONS);
+		await page.getByRole("button", { name: "Tambah lembaga" }).click();
+		await page.getByLabel("Nama lembaga").fill("LPM");
+		await page.getByRole("button", { name: "Simpan", exact: true }).click();
+		await expect(page.getByText("Lembaga disimpan.")).toBeVisible();
+
+		// Reorder: the new institution goes above BPD.
+		const names = page.locator("button[aria-current] .truncate");
+		await expect(names).toHaveText(["BPD", "LPM"]);
+		await page.getByRole("button", { name: "Naikkan LPM" }).click();
+		await expect(names).toHaveText(["LPM", "BPD"]);
+		await page.reload();
+		await expect(names).toHaveText(["LPM", "BPD"]);
+
+		// Edit.
+		await page.getByRole("button", { name: /^BPD/ }).click();
+		await page.getByLabel("Singkatan").fill("BPD-X");
+		await page.getByLabel("Deskripsi").fill("Badan permusyawaratan.");
+		await save(page);
+		await page.reload();
+		await page.getByRole("button", { name: /^BPD/ }).click();
+		await expect(page.getByLabel("Singkatan")).toHaveValue("BPD-X");
+		await expect(page.getByLabel("Deskripsi")).toHaveValue(
+			"Badan permusyawaratan.",
+		);
+
+		// Delete asks first.
+		await page.getByRole("button", { name: /^LPM/ }).click();
+		await page.getByRole("button", { name: "Hapus lembaga" }).click();
+		const dialog = page.getByRole("dialog", { name: "Hapus lembaga" });
+		await dialog.getByRole("button", { name: "Hapus", exact: true }).click();
+		await expect(page.getByText("Lembaga dihapus.")).toBeVisible();
+		await expect(names).toHaveText(["BPD"]);
 	});
 
 	test("editions on both scales", async () => {
