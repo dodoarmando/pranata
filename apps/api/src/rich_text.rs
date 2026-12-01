@@ -50,7 +50,10 @@ impl RichTextDoc {
 /// Sanitize `doc` against the allowlist.
 ///
 /// Unknown nodes are dropped (their children are kept), unknown marks and
-/// attributes are stripped.
+/// attributes are stripped. A node whose parent may not hold it is dropped the
+/// same way: a `listItem` outside a list, a `tableCell` outside a `tableRow`,
+/// text outside a `paragraph` or `heading`, a block inside either of those.
+/// Its children stay where they fit.
 ///
 /// # Errors
 /// [`RichTextError::NotADocument`] when the input is not an object of type
@@ -61,7 +64,7 @@ pub fn validate(doc: &Value) -> Result<RichTextDoc, RichTextError> {
     }
     check_limits(doc)?;
     let mut children = Vec::new();
-    sanitize_children(doc, &mut children);
+    sanitize_children(doc, "doc", &mut children);
     Ok(RichTextDoc(json!({ "type": "doc", "content": children })))
 }
 
@@ -81,21 +84,42 @@ fn check_limits(root: &Value) -> Result<(), RichTextError> {
     Ok(())
 }
 
-fn sanitize_children(node: &Value, out: &mut Vec<Value>) {
+/// Whether a node of type `kind` may sit directly inside a kept node of type
+/// `parent`. Only the structure the renderer and the editor rely on is
+/// checked; anything else the allowlist lets through.
+fn fits(kind: &str, parent: &str) -> bool {
+    let in_textblock = matches!(parent, "paragraph" | "heading");
+    match kind {
+        "listItem" => matches!(parent, "bulletList" | "orderedList"),
+        "tableRow" => parent == "table",
+        "tableCell" | "tableHeader" => parent == "tableRow",
+        "text" | "hardBreak" => in_textblock,
+        "paragraph" | "heading" | "bulletList" | "orderedList" | "blockquote" | "table"
+        | "image" | "youtube" => !in_textblock,
+        _ => true,
+    }
+}
+
+/// Sanitize the children of `node`, a kept node of type `parent`.
+fn sanitize_children(node: &Value, parent: &str, out: &mut Vec<Value>) {
     if let Some(children) = node.get("content").and_then(Value::as_array) {
         for child in children {
-            sanitize_node(child, out);
+            sanitize_node(child, parent, out);
         }
     }
 }
 
 /// Push the sanitized form of `node`, or, when the node itself is not
-/// allowed, the sanitized forms of its children.
-fn sanitize_node(node: &Value, out: &mut Vec<Value>) {
+/// allowed (or not allowed inside `parent`), the sanitized forms of its
+/// children.
+fn sanitize_node(node: &Value, parent: &str, out: &mut Vec<Value>) {
     // A node without a type is as unknown as any other: keep its children.
     let Some(kind) = node.get("type").and_then(Value::as_str) else {
-        return sanitize_children(node, out);
+        return sanitize_children(node, parent, out);
     };
+    if !fits(kind, parent) {
+        return sanitize_children(node, parent, out);
+    }
     match kind {
         "text" => {
             let Some(text) = node.get("text").and_then(Value::as_str) else {
@@ -140,7 +164,7 @@ fn sanitize_node(node: &Value, out: &mut Vec<Value>) {
         "paragraph" | "bulletList" | "orderedList" | "listItem" | "blockquote" | "table"
         | "tableRow" | "tableHeader" | "tableCell" | "heading" => {
             let mut content = Vec::new();
-            sanitize_children(node, &mut content);
+            sanitize_children(node, kind, &mut content);
             let mut n = json!({ "type": kind, "content": content });
             if kind == "heading" {
                 n["attrs"] = json!({ "level": heading_level(node) });
@@ -148,7 +172,7 @@ fn sanitize_node(node: &Value, out: &mut Vec<Value>) {
             out.push(n);
         }
         // `doc` nested inside a doc and every unknown node: keep the children.
-        _ => sanitize_children(node, out),
+        _ => sanitize_children(node, parent, out),
     }
 }
 
@@ -216,45 +240,114 @@ fn clean_href(href: &str) -> Option<String> {
         .then(|| href.to_owned())
 }
 
+/// The text of a document for excerpts and search: the text of every
+/// paragraph and heading (including those in lists, quotes and table cells),
+/// one per line. Hard breaks become spaces, empty blocks are skipped, and
+/// images and videos contribute nothing.
+#[must_use]
+pub fn plain_text(doc: &RichTextDoc) -> String {
+    let mut lines = Vec::new();
+    collect_lines(&doc.0, &mut lines);
+    lines.join("\n")
+}
+
+fn collect_lines(node: &Value, lines: &mut Vec<String>) {
+    let kind = node.get("type").and_then(Value::as_str);
+    if matches!(kind, Some("paragraph" | "heading")) {
+        let mut line = String::new();
+        for child in node
+            .get("content")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            match child.get("type").and_then(Value::as_str) {
+                Some("text") => {
+                    line.push_str(
+                        child
+                            .get("text")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default(),
+                    );
+                }
+                Some("hardBreak") => line.push(' '),
+                _ => {}
+            }
+        }
+        if !line.trim().is_empty() {
+            lines.push(line);
+        }
+        return;
+    }
+    for child in node
+        .get("content")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        collect_lines(child, lines);
+    }
+}
+
+/// Everything the renderer needs besides the document.
+struct Render<'a> {
+    media: &'a dyn Fn(Uuid) -> Option<MediaRef>,
+    /// Host of the site itself; `None` when the caller does not know it, which
+    /// makes every web link external.
+    own_host: Option<&'a str>,
+}
+
 /// Render a sanitized document to HTML. Deterministic; images whose asset
-/// `media` cannot resolve are dropped.
+/// `media` cannot resolve are dropped. Without the site's host every web link
+/// counts as external; see [`to_html_for_site`].
 #[must_use]
 pub fn to_html(doc: &RichTextDoc, media: &dyn Fn(Uuid) -> Option<MediaRef>) -> String {
+    render(doc, None, media)
+}
+
+/// Like [`to_html`], for a site served from `own_host`: a link to that host
+/// gets `rel="noopener noreferrer"`, every other link (and every `mailto:` and
+/// `tel:`) `rel="noopener noreferrer nofollow"`.
+#[must_use]
+pub fn to_html_for_site(
+    doc: &RichTextDoc,
+    own_host: &str,
+    media: &dyn Fn(Uuid) -> Option<MediaRef>,
+) -> String {
+    render(doc, Some(own_host), media)
+}
+
+fn render(
+    doc: &RichTextDoc,
+    own_host: Option<&str>,
+    media: &dyn Fn(Uuid) -> Option<MediaRef>,
+) -> String {
+    let ctx = Render { media, own_host };
     let mut out = String::new();
-    render_children(&doc.0, media, 1, &mut out);
+    render_children(&doc.0, &ctx, 1, &mut out);
     out
 }
 
-fn render_children(
-    node: &Value,
-    media: &dyn Fn(Uuid) -> Option<MediaRef>,
-    depth: usize,
-    out: &mut String,
-) {
+fn render_children(node: &Value, ctx: &Render, depth: usize, out: &mut String) {
     // The doc is already bounded; this keeps the renderer safe on its own.
     if depth > MAX_DEPTH {
         return;
     }
     if let Some(children) = node.get("content").and_then(Value::as_array) {
         for child in children {
-            render_node(child, media, depth + 1, out);
+            render_node(child, ctx, depth + 1, out);
         }
     }
 }
 
-fn render_node(
-    node: &Value,
-    media: &dyn Fn(Uuid) -> Option<MediaRef>,
-    depth: usize,
-    out: &mut String,
-) {
+fn render_node(node: &Value, ctx: &Render, depth: usize, out: &mut String) {
     let Some(kind) = node.get("type").and_then(Value::as_str) else {
         return;
     };
     let tag = match kind {
-        "text" => return render_text(node, out),
+        "text" => return render_text(node, ctx, out),
         "hardBreak" => return out.push_str("<br>"),
-        "image" => return render_image(node, media, out),
+        "image" => return render_image(node, ctx.media, out),
         "youtube" => return render_youtube(node, out),
         "paragraph" => "p",
         "bulletList" => "ul",
@@ -276,14 +369,14 @@ fn render_node(
     if tag == "table" {
         out.push_str("<tbody>");
     }
-    render_children(node, media, depth, out);
+    render_children(node, ctx, depth, out);
     if tag == "table" {
         out.push_str("</tbody>");
     }
     let _ = write!(out, "</{tag}>");
 }
 
-fn render_text(node: &Value, out: &mut String) {
+fn render_text(node: &Value, ctx: &Render, out: &mut String) {
     let text = node.get("text").and_then(Value::as_str).unwrap_or_default();
     let marks = node.get("marks").and_then(Value::as_array);
     let mut closers: Vec<&str> = Vec::new();
@@ -302,9 +395,14 @@ fn render_text(node: &Value, out: &mut String) {
                     let l = href.to_ascii_lowercase();
                     l.starts_with("http://") || l.starts_with("https://")
                 };
+                let own = web && is_own_host(&href, ctx.own_host);
                 out.push_str("<a href=\"");
                 escape_into(&href, out);
-                out.push_str("\" rel=\"noopener nofollow\"");
+                out.push_str(if own {
+                    "\" rel=\"noopener noreferrer\""
+                } else {
+                    "\" rel=\"noopener noreferrer nofollow\""
+                });
                 if web {
                     out.push_str(" target=\"_blank\"");
                 }
@@ -326,6 +424,20 @@ fn render_text(node: &Value, out: &mut String) {
     for closer in closers.iter().rev() {
         out.push_str(closer);
     }
+}
+
+/// Whether the web link `href` points at the site's own host.
+fn is_own_host(href: &str, own_host: Option<&str>) -> bool {
+    let Some(own_host) = own_host else {
+        return false;
+    };
+    url::Url::parse(href)
+        .ok()
+        .and_then(|url| {
+            url.host_str()
+                .map(|host| host.eq_ignore_ascii_case(own_host))
+        })
+        .unwrap_or(false)
 }
 
 fn render_image(node: &Value, media: &dyn Fn(Uuid) -> Option<MediaRef>, out: &mut String) {
@@ -387,15 +499,18 @@ fn render_youtube(node: &Value, out: &mut String) {
     };
     let _ = write!(
         out,
-        "<a class=\"yt-facade\" href=\"https://www.youtube.com/watch?v={id}\" data-video-id=\"{id}\">\
+        "<a class=\"yt-facade\" href=\"https://www.youtube.com/watch?v={id}\" rel=\"noopener noreferrer\" data-video-id=\"{id}\">\
          <img src=\"{YOUTUBE_PLACEHOLDER}\" alt=\"Putar video\" loading=\"lazy\" decoding=\"async\"></a>"
     );
 }
 
 /// Only site-relative `/media/` paths of safe characters may reach `src` and
-/// `srcset`: no foreign hosts (D-20), and no space or comma to break `srcset`.
+/// `srcset`: no foreign hosts (D-20), no space or comma to break `srcset`, and
+/// no `..` segment, which would climb out of `/media/`. Percent signs are not
+/// in the allowed characters, so an encoded `..` (`%2e%2e`) never gets here.
 fn is_media_url(url: &str) -> bool {
     url.starts_with("/media/")
+        && !url.split('/').any(|segment| segment == "..")
         && url
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'.' | b'_' | b'-'))
