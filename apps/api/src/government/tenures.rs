@@ -24,6 +24,7 @@ use crate::{
     ApiError,
     audit::{self, AuditAction, NewAuditEntry},
     ids::{OfficialId, PositionId, TenureId, UserId},
+    institutions::{self, PublicInstitution},
     media::{self, MediaRef},
 };
 
@@ -776,6 +777,8 @@ pub struct PublicGovernment {
     pub officials: Vec<PublicHolder>,
     /// Ended Tenures of the village head Position, newest first.
     pub past_village_heads: Vec<PastHead>,
+    /// Bodies outside the government, in the order the Village lists them.
+    pub institutions: Vec<PublicInstitution>,
 }
 
 /// The public government: holders and vacancies, and the past village heads.
@@ -848,6 +851,7 @@ pub async fn public(db: &PgPool) -> Result<PublicGovernment, ApiError> {
         }
     }
     Ok(PublicGovernment {
+        institutions: institutions::public(db).await?,
         head,
         officials,
         past_village_heads: past

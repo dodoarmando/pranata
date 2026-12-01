@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO institution_members (institution_id, position, name, role)\n         SELECT $1, t.position, t.name, t.role\n         FROM unnest($2::int[], $3::text[], $4::text[]) AS t(position, name, role)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4Array",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "58af30ad0402ef9c4ea5df7ed699433d52916aa86ed881f29eb8f2ca13ca82c6"
+}

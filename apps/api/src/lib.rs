@@ -11,6 +11,7 @@ pub mod government;
 pub mod healthcheck;
 pub mod http;
 pub mod ids;
+pub mod institutions;
 pub mod jobs;
 pub mod media;
 pub mod openapi;

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE institutions SET position = t.position\n         FROM unnest($1::uuid[], $2::int[]) AS t(id, position)\n         WHERE institutions.id = t.id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ec1b39b26addbbbd327fffc8aea017843296db36ed5d24ce023b2b5680b4f276"
+}

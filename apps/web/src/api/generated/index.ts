@@ -1,6 +1,7 @@
 export * from './audit/audit';
 export * from './auth/auth';
 export * from './government/government';
+export * from './institutions/institutions';
 export * from './media/media';
 export * from './ops/ops';
 export * from './passkeys/passkeys';
