@@ -1,14 +1,15 @@
 import { CheckCircle2Icon, ImagePlusIcon, RotateCcwIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { errorCode } from "@/api/fetcher";
-import { getMedia, uploadMedia } from "@/api/generated/media/media";
+import { getMedia } from "@/api/generated/media/media";
 import type { MediaAsset } from "@/api/generated/model";
 import { Button } from "@/components/ui/button";
 import { FilePicker } from "@/components/ui/file-picker";
 import { Progress } from "@/components/ui/progress";
 import { downscaleImage } from "@/lib/downscale-image";
 import { messageFor } from "@/lib/errors";
-import { POLL_TIMEOUT_MS, pollDelay } from "@/lib/poll";
+import { PollGaveUp, PollTimedOut, waitUntilReady } from "@/lib/poll";
+import { UploadTimeout, uploadWithProgress } from "@/lib/upload-request";
 
 type Phase =
 	| "queued"
@@ -22,6 +23,8 @@ interface Item {
 	key: number;
 	file: File;
 	phase: Phase;
+	// Share of the request body sent so far, 0 to 1.
+	fraction: number;
 	error: string | null;
 }
 
@@ -34,37 +37,38 @@ const PHASE_LABEL: Record<Phase, string> = {
 	failed: "Gagal",
 };
 
-const PHASE_VALUE: Record<Phase, number> = {
-	queued: 0,
-	resizing: 15,
-	uploading: 45,
-	processing: 75,
-	ready: 100,
-	failed: 0,
-};
+// The bar fills 15 to 75 while the bytes go up, in step with the real fraction.
+const UPLOAD_FROM = 15;
+const UPLOAD_SPAN = 60;
+
+function progressValue(item: Item): number {
+	switch (item.phase) {
+		case "queued":
+		case "failed":
+			return 0;
+		case "resizing":
+			return UPLOAD_FROM;
+		case "uploading":
+			return Math.round(UPLOAD_FROM + item.fraction * UPLOAD_SPAN);
+		case "processing":
+			return UPLOAD_FROM + UPLOAD_SPAN;
+		case "ready":
+			return 100;
+	}
+}
 
 const OFFLINE = "Koneksi terputus. Periksa sinyal lalu coba lagi.";
-const TIMEOUT =
+const NOT_READY =
 	"Foto belum selesai diproses setelah 2 menit. Coba lagi beberapa saat lagi.";
 const FAILED = "Foto gagal diproses. Coba foto lain.";
 
 function errorText(error: unknown): string {
+	if (error instanceof UploadTimeout) return messageFor("upload_timeout");
+	if (error instanceof PollGaveUp) return messageFor("upload_poll_gave_up");
+	if (error instanceof PollTimedOut) return NOT_READY;
 	const code = errorCode(error);
 	return code ? messageFor(code) : OFFLINE;
 }
-
-const sleep = (ms: number, signal: AbortSignal) =>
-	new Promise<void>((resolve) => {
-		const timer = setTimeout(resolve, ms);
-		signal.addEventListener(
-			"abort",
-			() => {
-				clearTimeout(timer);
-				resolve();
-			},
-			{ once: true },
-		);
-	});
 
 export function ImageUpload({
 	onUploaded,
@@ -103,29 +107,6 @@ export function ImageUpload({
 		);
 	}, []);
 
-	// Polls until the server finished the image jobs; tolerates dropped
-	// connections because the signal on a phone comes and goes.
-	const waitUntilReady = useCallback(
-		async (first: MediaAsset, signal: AbortSignal): Promise<MediaAsset> => {
-			let asset = first;
-			const started = Date.now();
-			for (let attempt = 0; asset.status === "pending"; attempt++) {
-				if (!alive.current) return asset;
-				if (Date.now() - started > POLL_TIMEOUT_MS) throw new Error(TIMEOUT);
-				await sleep(pollDelay(attempt), signal);
-				if (signal.aborted) return asset;
-				try {
-					asset = await getMedia(first.id, { signal });
-				} catch (error) {
-					if (signal.aborted) return asset;
-					if (errorCode(error)) throw error;
-				}
-			}
-			return asset;
-		},
-		[],
-	);
-
 	const process = useCallback(
 		async (item: Item) => {
 			const signal = abort.current?.signal;
@@ -133,13 +114,22 @@ export function ImageUpload({
 			try {
 				patch(item.key, { phase: "resizing", error: null });
 				const blob = await downscaleImage(item.file);
-				patch(item.key, { phase: "uploading" });
-				const created = await uploadMedia(
-					{ file: blob, kind: "image" },
-					{ signal },
+				patch(item.key, { phase: "uploading", fraction: 0 });
+				const created = await uploadWithProgress(
+					blob,
+					item.file.name,
+					"image",
+					{
+						signal,
+						onProgress: (fraction) => patch(item.key, { fraction }),
+					},
 				);
 				patch(item.key, { phase: "processing" });
-				const asset = await waitUntilReady(created, signal);
+				const asset = await waitUntilReady(
+					created,
+					() => getMedia(created.id, { signal }),
+					{ signal },
+				);
 				if (signal.aborted) return;
 				if (asset.status === "failed") {
 					patch(item.key, { phase: "failed", error: FAILED });
@@ -151,14 +141,10 @@ export function ImageUpload({
 				}
 			} catch (error) {
 				if (signal.aborted) return;
-				const message =
-					error instanceof Error && error.message === TIMEOUT
-						? TIMEOUT
-						: errorText(error);
-				patch(item.key, { phase: "failed", error: message });
+				patch(item.key, { phase: "failed", error: errorText(error) });
 			}
 		},
-		[patch, waitUntilReady],
+		[patch],
 	);
 
 	// Files go up one at a time so a slow connection is not split across many
@@ -184,6 +170,7 @@ export function ImageUpload({
 			key: nextKey.current++,
 			file,
 			phase: "queued",
+			fraction: 0,
 			error: null,
 		}));
 		setItems((all) => [...all, ...added]);
@@ -224,7 +211,7 @@ export function ImageUpload({
 								</span>
 							</div>
 							<Progress
-								value={PHASE_VALUE[item.phase]}
+								value={progressValue(item)}
 								aria-label={`Kemajuan unggah ${item.file.name}`}
 							/>
 							{item.error ? (
