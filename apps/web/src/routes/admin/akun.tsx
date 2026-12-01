@@ -4,6 +4,7 @@ import { KeyRoundIcon, PlusIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { useSudo } from "@/admin/sudo";
+import { SudoCancelled } from "@/admin/sudo-retry";
 import { ApiError } from "@/api/fetcher";
 import type { PasskeySummary } from "@/api/generated/model";
 import {
@@ -90,6 +91,7 @@ function AccountPage() {
 				setAdding(true);
 			}
 		} catch (error) {
+			if (error instanceof SudoCancelled) return;
 			toast.error(errorMessage(error));
 			setAdding(true);
 		}
@@ -102,6 +104,7 @@ function AccountPage() {
 			toast.success("Passkey dihapus.");
 			await refresh();
 		} catch (error) {
+			if (error instanceof SudoCancelled) return;
 			toast.error(errorMessage(error));
 		} finally {
 			setDeleting(null);
