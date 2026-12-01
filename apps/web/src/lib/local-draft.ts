@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 // Keys look like `pranata:draft:{screen}:{id}`.
+// `userId` is the Administrator who wrote it: on a shared office computer
+// nobody is offered, or can publish, somebody else's unsaved text.
 export interface LocalDraft<T> {
 	value: T;
 	baseToken: string;
 	savedAt: string;
+	userId: string;
 }
+
+const PREFIX = "pranata:draft:";
 
 const SAVE_EVERY_MS = 1000;
 
@@ -23,12 +28,14 @@ export function saveLocalDraft<T>(
 	key: string,
 	value: T,
 	baseToken: string,
+	userId: string,
 ): void {
 	try {
 		const draft: LocalDraft<T> = {
 			value,
 			baseToken,
 			savedAt: new Date().toISOString(),
+			userId,
 		};
 		store()?.setItem(key, JSON.stringify(draft));
 	} catch {
@@ -36,7 +43,11 @@ export function saveLocalDraft<T>(
 	}
 }
 
-export function readLocalDraft<T>(key: string): LocalDraft<T> | null {
+// A draft written by another User is discarded, not returned.
+export function readLocalDraft<T>(
+	key: string,
+	userId: string,
+): LocalDraft<T> | null {
 	try {
 		const raw = store()?.getItem(key);
 		if (!raw) return null;
@@ -46,8 +57,13 @@ export function readLocalDraft<T>(key: string): LocalDraft<T> | null {
 			typeof parsed !== "object" ||
 			!("value" in parsed) ||
 			typeof parsed.baseToken !== "string" ||
-			typeof parsed.savedAt !== "string"
+			typeof parsed.savedAt !== "string" ||
+			typeof parsed.userId !== "string"
 		) {
+			return null;
+		}
+		if (parsed.userId !== userId) {
+			clearLocalDraft(key);
 			return null;
 		}
 		return parsed as LocalDraft<T>;
@@ -64,6 +80,33 @@ export function clearLocalDraft(key: string): void {
 	}
 }
 
+// On explicit sign-out: removes every draft the signed-in User left behind.
+// An expiry redirect must not call this; keeping the draft is the point.
+export function clearUserDrafts(userId: string): void {
+	try {
+		const storage = store();
+		if (!storage) return;
+		const keys = Array.from({ length: storage.length }, (_, i) =>
+			storage.key(i),
+		);
+		for (const key of keys) {
+			if (!key?.startsWith(PREFIX)) continue;
+			const raw = storage.getItem(key);
+			try {
+				if (
+					(JSON.parse(raw ?? "null") as LocalDraft<unknown>)?.userId === userId
+				) {
+					storage.removeItem(key);
+				}
+			} catch {
+				storage.removeItem(key);
+			}
+		}
+	} catch {
+		// Storage blocked.
+	}
+}
+
 // Keeps unsaved edits in this browser so an expired session or a closed tab
 // does not lose them. While `dirty` it saves `value` at most once a second;
 // when `dirty` turns false again (a successful save) the draft is cleared.
@@ -74,14 +117,20 @@ export function useLocalDraft<T>(
 	value: T,
 	baseToken: string | null,
 	dirty: boolean,
+	userId: string,
 ): {
-	pending: { value: T; savedAt: string } | null;
-	restore: () => T;
+	pending: { value: T; baseToken: string; savedAt: string } | null;
+	// The draft with the token it was written against. The screen must send
+	// that token, not the current one, so a change saved by someone else in
+	// the meantime is refused as a stale write instead of overwritten.
+	restore: () => { value: T; baseToken: string };
 	discard: () => void;
 } {
-	const [pending, setPending] = useState<{ value: T; savedAt: string } | null>(
-		null,
-	);
+	const [pending, setPending] = useState<{
+		value: T;
+		baseToken: string;
+		savedAt: string;
+	} | null>(null);
 	const latest = useRef({ value, baseToken });
 	latest.current = { value, baseToken };
 	const lastSaved = useRef(0);
@@ -89,9 +138,17 @@ export function useLocalDraft<T>(
 
 	// Read after mount: the server has no storage to read.
 	useEffect(() => {
-		const found = readLocalDraft<T>(key);
-		setPending(found ? { value: found.value, savedAt: found.savedAt } : null);
-	}, [key]);
+		const found = readLocalDraft<T>(key, userId);
+		setPending(
+			found
+				? {
+						value: found.value,
+						baseToken: found.baseToken,
+						savedAt: found.savedAt,
+					}
+				: null,
+		);
+	}, [key, userId]);
 
 	const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const cancel = useCallback(() => {
@@ -126,15 +183,15 @@ export function useLocalDraft<T>(
 			timer.current = null;
 			const { value: current, baseToken: token } = latest.current;
 			if (token === null) return;
-			saveLocalDraft(key, current, token);
+			saveLocalDraft(key, current, token, userId);
 			lastSaved.current = Date.now();
 		}, wait);
-	}, [key, value, dirty, pending, cancel]);
+	}, [key, value, dirty, pending, cancel, userId]);
 
-	const restore = useCallback((): T => {
-		const restored = pending?.value as T;
+	const restore = useCallback((): { value: T; baseToken: string } => {
+		const restored = pending as { value: T; baseToken: string };
 		setPending(null);
-		return restored;
+		return { value: restored.value, baseToken: restored.baseToken };
 	}, [pending]);
 
 	const discard = useCallback(() => {

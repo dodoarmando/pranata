@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { DraftBanner } from "@/lib/draft-banner";
 import { messageFor } from "@/lib/errors";
 import { useLocalDraft } from "@/lib/local-draft";
 import { pickVariant } from "@/lib/media";
@@ -75,13 +76,6 @@ function fieldsOf(profile: Profile): ProfileFields {
 }
 
 const DRAFT_KEY = "pranata:draft:profil:desa";
-
-function formatSavedAt(iso: string): string {
-	return new Intl.DateTimeFormat("id-ID", {
-		dateStyle: "medium",
-		timeStyle: "short",
-	}).format(new Date(iso));
-}
 
 export const Route = createFileRoute("/admin/desa/profil")({
 	head: () => ({ meta: [{ title: "Profil desa · Admin Pranata" }] }),
@@ -152,7 +146,14 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 	const [saved, setSaved] = useState(() => JSON.stringify(fieldsOf(profile)));
 	const submitted = useRef(saved);
 	const dirty = JSON.stringify(fields) !== saved;
-	const draft = useLocalDraft(DRAFT_KEY, fields, updatedAt, dirty);
+	const { session } = useRouteContext({ from: "/admin" });
+	const draft = useLocalDraft(
+		DRAFT_KEY,
+		fields,
+		updatedAt,
+		dirty,
+		session.user.id,
+	);
 	const save = usePutVillageProfile({
 		mutation: {
 			onSuccess: (saved) => {
@@ -245,7 +246,10 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 	}, [submit, save.isPending]);
 
 	function restoreDraft() {
-		const restored = draft.restore();
+		const { value: restored, baseToken } = draft.restore();
+		// Send the draft's own token: a save someone else made after it was
+		// written is then refused as stale instead of overwritten.
+		setUpdatedAt(baseToken);
 		setOverview(restored.overview);
 		setHero(restored.hero);
 		setVision(restored.vision);
@@ -267,30 +271,11 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 				</p>
 			</div>
 
-			{draft.pending ? (
-				<div
-					role="status"
-					className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-3 text-sm sm:flex-row sm:items-center sm:justify-between"
-				>
-					<p>
-						Ada perubahan yang belum tersimpan dari{" "}
-						{formatSavedAt(draft.pending.savedAt)}.
-					</p>
-					<div className="flex gap-2">
-						<Button type="button" size="sm" onClick={restoreDraft}>
-							Pulihkan
-						</Button>
-						<Button
-							type="button"
-							size="sm"
-							variant="outline"
-							onClick={draft.discard}
-						>
-							Buang
-						</Button>
-					</div>
-				</div>
-			) : null}
+			<DraftBanner
+				pending={draft.pending}
+				onRestore={restoreDraft}
+				onDiscard={draft.discard}
+			/>
 
 			<Card>
 				<CardHeader>

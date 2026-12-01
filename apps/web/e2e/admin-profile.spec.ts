@@ -412,6 +412,29 @@ test.describe("admin profile", () => {
 		await expect(
 			other.getByText("Ada perubahan yang belum tersimpan dari"),
 		).toBeVisible();
+		// Someone else saves after the draft was written, before it is restored.
+		const { api, csrf } = await apiSession();
+		const current = (await (
+			await api.get("/api/admin/village/profile")
+		).json()) as {
+			overview?: unknown;
+			hero?: { id: string } | null;
+			updated_at: string;
+		};
+		const bump = await api.put("/api/admin/village/profile", {
+			headers: { "x-csrf-token": csrf },
+			data: {
+				overview: current.overview ?? null,
+				hero_asset_id: current.hero?.id ?? null,
+				vision: `Visi dari sesi lain ${Date.now()}.`,
+				missions: [],
+				rpjmdes: null,
+				updated_at: current.updated_at,
+			},
+		});
+		expect(bump.ok()).toBeTruthy();
+		await api.dispose();
+
 		await other.getByRole("button", { name: "Pulihkan" }).click();
 		await expect(
 			other.getByRole("textbox", { name: "Gambaran umum" }),
@@ -419,6 +442,11 @@ test.describe("admin profile", () => {
 		await expect(
 			other.getByText("Ada perubahan yang belum tersimpan dari"),
 		).toHaveCount(0);
+		// The restored draft keeps its own token, so saving it is refused.
+		await other.getByRole("button", { name: "Simpan", exact: true }).click();
+		await expect(
+			other.getByRole("dialog", { name: "Data sudah diubah orang lain" }),
+		).toBeVisible();
 		await fresh.close();
 	});
 

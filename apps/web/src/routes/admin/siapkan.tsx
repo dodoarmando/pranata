@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { setCsrfToken } from "@/lib/csrf";
 import { messageFor } from "@/lib/errors";
+import { clearUserDrafts } from "@/lib/local-draft";
 import { can } from "@/lib/permissions";
 
 export const Route = createFileRoute("/admin/siapkan")({
@@ -62,6 +63,7 @@ function NotAllowed() {
 }
 
 function Wizard() {
+	const { session } = useRouteContext({ from: "/admin" });
 	const router = useRouter();
 	const [step, setStep] = useState<1 | 2 | 3>(1);
 	const [code, setCode] = useState("");
@@ -96,6 +98,7 @@ function Wizard() {
 	const logout = useLogout({
 		mutation: {
 			onSuccess: () => {
+				if (session) clearUserDrafts(session.user.id);
 				setCsrfToken(null);
 				queryClient.clear();
 				void router.navigate({ to: "/masuk", search: {} });
