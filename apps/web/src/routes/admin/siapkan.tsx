@@ -1,10 +1,12 @@
+import { useQueryClient } from "@tanstack/react-query";
 import {
 	createFileRoute,
 	useRouteContext,
 	useRouter,
 } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useLogout } from "@/api/generated/auth/auth";
 import type { VillageCodeLookup } from "@/api/generated/model";
 import {
 	useCompleteSetup,
@@ -15,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { setCsrfToken } from "@/lib/csrf";
 import { messageFor } from "@/lib/errors";
 import { can } from "@/lib/permissions";
 
@@ -26,6 +29,11 @@ export const Route = createFileRoute("/admin/siapkan")({
 const DEFAULT_TERM = "Dusun";
 const TERM_SUGGESTIONS = ["Dusun", "Banjar", "Jorong", "Lingkungan", "Kampung"];
 const TERM_MAX = 20;
+const STEP_HEADINGS = {
+	1: "langkah-kode",
+	2: "langkah-wilayah",
+	3: "langkah-selesai",
+} as const;
 const ZONES: Record<string, string> = {
 	"Asia/Jakarta": "WIB",
 	"Asia/Makassar": "WITA",
@@ -83,6 +91,28 @@ function Wizard() {
 	}
 
 	const termValue = term.trim();
+
+	const queryClient = useQueryClient();
+	const logout = useLogout({
+		mutation: {
+			onSuccess: () => {
+				setCsrfToken(null);
+				queryClient.clear();
+				void router.navigate({ to: "/masuk", search: {} });
+			},
+			onError: (error) => toast.error(messageFor(error.messageCode)),
+		},
+	});
+
+	// A new step starts at its heading, so a screen reader announces it.
+	const firstRender = useRef(true);
+	useEffect(() => {
+		if (firstRender.current) {
+			firstRender.current = false;
+			return;
+		}
+		document.getElementById(STEP_HEADINGS[step])?.focus();
+	}, [step]);
 
 	return (
 		<div className="flex flex-col gap-4">
@@ -147,6 +177,16 @@ function Wizard() {
 					}
 				/>
 			) : null}
+			<Button
+				type="button"
+				variant="ghost"
+				size="sm"
+				className="self-center"
+				disabled={logout.isPending}
+				onClick={() => logout.mutate()}
+			>
+				Keluar
+			</Button>
 		</div>
 	);
 }
@@ -178,7 +218,11 @@ function CodeStep({
 	if (village) {
 		return (
 			<section aria-labelledby="langkah-kode" className="flex flex-col gap-4">
-				<h2 id="langkah-kode" className="text-lg font-semibold">
+				<h2
+					id="langkah-kode"
+					tabIndex={-1}
+					className="text-lg font-semibold outline-none"
+				>
 					Kode desa
 				</h2>
 				<div className="flex flex-col gap-1 rounded-lg border p-4">
@@ -207,7 +251,11 @@ function CodeStep({
 
 	return (
 		<form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-			<h2 id="langkah-kode" className="text-lg font-semibold">
+			<h2
+				id="langkah-kode"
+				tabIndex={-1}
+				className="text-lg font-semibold outline-none"
+			>
 				Kode desa
 			</h2>
 			<div className="flex flex-col gap-2">
@@ -256,7 +304,11 @@ function AreaStep({
 }>) {
 	return (
 		<section aria-labelledby="langkah-wilayah" className="flex flex-col gap-4">
-			<h2 id="langkah-wilayah" className="text-lg font-semibold">
+			<h2
+				id="langkah-wilayah"
+				tabIndex={-1}
+				className="text-lg font-semibold outline-none"
+			>
 				Wilayah
 			</h2>
 			<div className="flex flex-col gap-2">
@@ -332,7 +384,11 @@ function SummaryStep({
 }>) {
 	return (
 		<section aria-labelledby="langkah-selesai" className="flex flex-col gap-4">
-			<h2 id="langkah-selesai" className="text-lg font-semibold">
+			<h2
+				id="langkah-selesai"
+				tabIndex={-1}
+				className="text-lg font-semibold outline-none"
+			>
 				Selesai
 			</h2>
 			<dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-lg border p-4 text-sm">

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useBlocker } from "@tanstack/react-router";
 import { PlusIcon, TrashIcon } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -58,6 +58,7 @@ export const Route = createFileRoute("/admin/desa/lembaga")({
 
 const NEW_INSTITUTION = "new";
 const MEMBERS_MAX = 100;
+const UNSAVED_MEMBERS = "Perubahan anggota belum disimpan. Tinggalkan halaman?";
 
 function InstitutionsPage() {
 	const queryClient = useQueryClient();
@@ -204,6 +205,20 @@ function InstitutionEditor({
 	);
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const pending = create.isPending || update.isPending;
+
+	// Member edits are only kept by "Simpan"; leaving or reloading drops them.
+	const saved = institution?.members ?? [];
+	const membersDirty =
+		members.length !== saved.length ||
+		members.some(
+			(m, i) => m.name !== saved[i]?.name || m.role !== saved[i]?.role,
+		);
+	useBlocker({
+		shouldBlockFn: () =>
+			membersDirty ? !window.confirm(UNSAVED_MEMBERS) : false,
+		enableBeforeUnload: () => membersDirty,
+		disabled: !membersDirty,
+	});
 
 	function edit(key: number, change: Partial<Omit<MemberRow, "key">>) {
 		setMembers(members.map((m) => (m.key === key ? { ...m, ...change } : m)));

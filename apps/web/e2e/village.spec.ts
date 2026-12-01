@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import {
 	type Browser,
 	type BrowserContext,
+	type Dialog,
 	expect,
 	type Locator,
 	type Page,
@@ -60,6 +61,7 @@ async function recordTenure(
 	page: Page,
 	position: string | RegExp,
 	official: { newName: string } | { existing: string },
+	dates?: { start: string; end?: string },
 ) {
 	await page.getByRole("button", { name: "Catat masa jabatan" }).click();
 	const dialog = page.getByRole("dialog", { name: "Catat masa jabatan" });
@@ -75,6 +77,10 @@ async function recordTenure(
 		);
 	} else {
 		await choose(dialog, "Perangkat desa", official.existing);
+	}
+	if (dates) {
+		await dialog.getByLabel("Mulai", { exact: true }).fill(dates.start);
+		if (dates.end) await dialog.getByLabel(/^Selesai/).fill(dates.end);
 	}
 	await dialog.getByRole("button", { name: "Simpan", exact: true }).click();
 	return dialog;
@@ -440,6 +446,52 @@ test.describe("village", () => {
 		const result = await analyzeAxe(page);
 		expect(result.violations).toEqual([]);
 	});
+	test("leaving institutions with unsaved members asks first", async () => {
+		await page.goto(INSTITUTIONS);
+		await expect(page.getByLabel("Nama pengurus 1")).toBeVisible();
+		const unloadBlocked = () =>
+			page.evaluate(() => {
+				const event = new Event("beforeunload", { cancelable: true });
+				window.dispatchEvent(event);
+				return event.defaultPrevented;
+			});
+		expect(await unloadBlocked()).toBe(false);
+
+		// A clean screen leaves without asking.
+		let asked = false;
+		const onDialog = (dialog: Dialog) => {
+			asked = true;
+			void dialog.dismiss();
+		};
+		page.on("dialog", onDialog);
+		await page.getByRole("link", { name: "Wilayah" }).click();
+		await expect(page).toHaveURL(new RegExp(`${REGION}$`));
+		page.off("dialog", onDialog);
+		expect(asked).toBe(false);
+
+		await page.goto(INSTITUTIONS);
+		await page.getByRole("button", { name: "Tambah pengurus" }).click();
+		await page.getByLabel("Nama pengurus 4").fill("Dewi");
+		expect(await unloadBlocked()).toBe(true);
+
+		// Staying keeps the edit.
+		const message = "Perubahan anggota belum disimpan. Tinggalkan halaman?";
+		page.once("dialog", (dialog) => {
+			expect(dialog.message()).toBe(message);
+			void dialog.dismiss();
+		});
+		await page.getByRole("link", { name: "Wilayah" }).click();
+		await expect(page).toHaveURL(new RegExp(`${INSTITUTIONS}$`));
+		await expect(page.getByLabel("Nama pengurus 4")).toHaveValue("Dewi");
+
+		// Leaving drops it.
+		page.once("dialog", (dialog) => void dialog.accept());
+		await page.getByRole("link", { name: "Wilayah" }).click();
+		await expect(page).toHaveURL(new RegExp(`${REGION}$`));
+		await page.goto(INSTITUTIONS);
+		await expect(page.getByLabel("Nama pengurus 4")).toHaveCount(0);
+	});
+
 	test("editions on both scales", async () => {
 		await page.goto(INDEKS_DESA);
 		await expect(
