@@ -22,6 +22,7 @@ import type {
 
 import type {
   Problem,
+  PublicEdition,
   PublicGovernment,
   VillageProfile
 } from '../model';
@@ -161,6 +162,129 @@ export function useGetPublicGovernment<TData = Awaited<ReturnType<typeof getPubl
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetPublicGovernmentQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetPublicIndeksDesaUrl = () => {
+
+
+
+
+  return `/api/public/indeks-desa`
+}
+
+/**
+ * # Errors
+ * None expected.
+ * @summary The Editions for the public site, newest year first, each with its change
+from the previous year on the same scale.
+ */
+export const getPublicIndeksDesa = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PublicEdition[]> => {
+
+  return apiFetch<PublicEdition[]>(getGetPublicIndeksDesaUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicIndeksDesaQueryKey = () => {
+    return [
+    `/api/public/indeks-desa`
+    ] as const;
+    }
+
+
+export const getGetPublicIndeksDesaQueryOptions = <TData = Awaited<ReturnType<typeof getPublicIndeksDesa>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicIndeksDesa>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicIndeksDesaQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicIndeksDesa>>> = ({ signal }) => getPublicIndeksDesa({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicIndeksDesa>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicIndeksDesaQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicIndeksDesa>>>
+export type GetPublicIndeksDesaQueryError = ErrorType<unknown>
+
+
+/**
+ * # Errors
+ * None expected.
+ * @summary The Editions for the public site, newest year first, each with its change
+from the previous year on the same scale.
+ */
+export function useGetPublicIndeksDesa<TData = Awaited<ReturnType<typeof getPublicIndeksDesa>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicIndeksDesa>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicIndeksDesa>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicIndeksDesa>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * None expected.
+ * @summary The Editions for the public site, newest year first, each with its change
+from the previous year on the same scale.
+ */
+export function useGetPublicIndeksDesa<TData = Awaited<ReturnType<typeof getPublicIndeksDesa>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicIndeksDesa>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicIndeksDesa>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicIndeksDesa>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * None expected.
+ * @summary The Editions for the public site, newest year first, each with its change
+from the previous year on the same scale.
+ */
+export function useGetPublicIndeksDesa<TData = Awaited<ReturnType<typeof getPublicIndeksDesa>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicIndeksDesa>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * None expected.
+ * @summary The Editions for the public site, newest year first, each with its change
+from the previous year on the same scale.
+ */
+export function useGetPublicIndeksDesa<TData = Awaited<ReturnType<typeof getPublicIndeksDesa>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicIndeksDesa>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicIndeksDesaQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

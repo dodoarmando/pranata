@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO indeks_desa_dimensions (edition_id, dimension, score_units)\n         SELECT $1, t.dimension, t.score_units\n         FROM unnest($2::text[], $3::int[]) AS t(dimension, score_units)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "43593b4d83e17b1322d096cbaad35b5bdd0f0506cdb8c0721478e17b47ff9b29"
+}

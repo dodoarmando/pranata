@@ -11,6 +11,7 @@ pub mod government;
 pub mod healthcheck;
 pub mod http;
 pub mod ids;
+pub mod indeks_desa;
 pub mod institutions;
 pub mod jobs;
 pub mod media;

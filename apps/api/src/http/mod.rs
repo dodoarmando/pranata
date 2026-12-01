@@ -3,6 +3,7 @@ pub mod auth;
 pub mod client_ip;
 pub mod government;
 pub mod health;
+pub mod indeks_desa;
 pub mod institutions;
 pub mod json;
 pub mod passkeys;
@@ -44,6 +45,7 @@ pub fn api_router(limiter: &client_ip::AuthLimiter) -> OpenApiRouter<AppState> {
             .merge(roles::router())
             .merge(region::router())
             .merge(government::router())
+            .merge(indeks_desa::router())
             .merge(institutions::router())
             .merge(auth::router())
             .merge(passkeys::router())

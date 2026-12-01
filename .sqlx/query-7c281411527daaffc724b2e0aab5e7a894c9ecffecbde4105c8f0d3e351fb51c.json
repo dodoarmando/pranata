@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, year, scale, score_units, status, updated_at\n         FROM indeks_desa_editions WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "indeks_desa_editions",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "year",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "indeks_desa_editions",
+            "name": "year"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "scale",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "indeks_desa_editions",
+            "name": "scale"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "score_units",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "indeks_desa_editions",
+            "name": "score_units"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "indeks_desa_editions",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "indeks_desa_editions",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "7c281411527daaffc724b2e0aab5e7a894c9ecffecbde4105c8f0d3e351fb51c"
+}

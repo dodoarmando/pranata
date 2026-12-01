@@ -64,3 +64,11 @@ pub struct TenureId(pub Uuid);
 #[serde(transparent)]
 #[sqlx(transparent)]
 pub struct InstitutionId(pub Uuid);
+
+/// Identifier of an Indeks Desa Edition.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type, utoipa::ToSchema,
+)]
+#[serde(transparent)]
+#[sqlx(transparent)]
+pub struct EditionId(pub Uuid);

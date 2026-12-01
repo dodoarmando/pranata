@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT edition_id, dimension, score_units FROM indeks_desa_dimensions\n         WHERE edition_id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "edition_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "indeks_desa_dimensions",
+            "name": "edition_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "dimension",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "indeks_desa_dimensions",
+            "name": "dimension"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "score_units",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "indeks_desa_dimensions",
+            "name": "score_units"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "2afae180bc105a4585e250c16da10e453554ffc6bc82120497865c6f6049441d"
+}

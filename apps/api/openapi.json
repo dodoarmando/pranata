@@ -232,6 +232,351 @@
 				]
 			}
 		},
+		"/api/admin/indeks-desa": {
+			"get": {
+				"tags": ["indeks-desa"],
+				"summary": "Every Indeks Desa Edition, newest year first.",
+				"description": "# Errors\n403 `permission_denied`.",
+				"operationId": "listIndeksDesaEditions",
+				"responses": {
+					"200": {
+						"description": "Every Edition, newest year first",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"$ref": "#/components/schemas/Edition"
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"post": {
+				"tags": ["indeks-desa"],
+				"summary": "Add an Edition, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `year`, code `year_invalid`; field `score_units`, code `score_invalid`; field `dimensions`, codes `dimension_invalid`, `duplicate`, `score_invalid`); 409 `edition_year_taken`.",
+				"operationId": "createIndeksDesaEdition",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/NewEdition"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"description": "The new Edition",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Edition"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "An Edition for the year exists (code edition_year_taken)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes year_invalid, score_invalid, dimension_invalid, duplicate)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/indeks-desa/{id}": {
+			"put": {
+				"tags": ["indeks-desa"],
+				"summary": "Replace an Edition's fields and dimension scores, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (as for creating); 404 `edition_not_found`; 409 `edition_year_taken` or `stale_write`.",
+				"operationId": "updateIndeksDesaEdition",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Edition id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/EditionUpdate"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The edited Edition",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Edition"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Edition (code edition_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Another Edition has the year (code edition_year_taken), or updated_at is not the stored one (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes year_invalid, score_invalid, dimension_invalid, duplicate)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"delete": {
+				"tags": ["indeks-desa"],
+				"summary": "Delete an Edition and its dimension scores, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 404 `edition_not_found`.",
+				"operationId": "deleteIndeksDesaEdition",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Edition id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "The Edition is deleted"
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Edition (code edition_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/institutions": {
 			"get": {
 				"tags": ["institutions"],
@@ -5362,6 +5707,29 @@
 				}
 			}
 		},
+		"/api/public/indeks-desa": {
+			"get": {
+				"tags": ["public"],
+				"summary": "The Editions for the public site, newest year first, each with its change\nfrom the previous year on the same scale.",
+				"description": "# Errors\nNone expected.",
+				"operationId": "getPublicIndeksDesa",
+				"responses": {
+					"200": {
+						"description": "The Editions, newest year first",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"$ref": "#/components/schemas/PublicEdition"
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		},
 		"/api/public/village": {
 			"get": {
 				"tags": ["public"],
@@ -5589,6 +5957,136 @@
 						"type": "string"
 					}
 				}
+			},
+			"Dimension": {
+				"type": "string",
+				"description": "A dimension the ministry scores separately.",
+				"enum": [
+					"social_resilience",
+					"economic_resilience",
+					"environmental_resilience",
+					"basic_services",
+					"social",
+					"economy",
+					"environment",
+					"accessibility",
+					"governance"
+				]
+			},
+			"DimensionScore": {
+				"type": "object",
+				"description": "The score of one dimension, in score units.",
+				"required": ["dimension", "score_units"],
+				"properties": {
+					"dimension": {
+						"$ref": "#/components/schemas/Dimension"
+					},
+					"score_units": {
+						"type": "integer",
+						"format": "int32",
+						"description": "0 to 10 000."
+					}
+				},
+				"additionalProperties": false
+			},
+			"Edition": {
+				"type": "object",
+				"description": "An Edition as the admin screen shows it.",
+				"required": [
+					"id",
+					"year",
+					"scale",
+					"score_units",
+					"status",
+					"dimensions",
+					"updated_at"
+				],
+				"properties": {
+					"dimensions": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/DimensionScore"
+						},
+						"description": "Those entered, in the scale's order."
+					},
+					"id": {
+						"$ref": "#/components/schemas/EditionId"
+					},
+					"scale": {
+						"$ref": "#/components/schemas/Scale"
+					},
+					"score_units": {
+						"type": "integer",
+						"format": "int32",
+						"description": "0 to 10 000: ten-thousandths on the IDM scale, hundredths on the\nIndeks Desa scale."
+					},
+					"status": {
+						"$ref": "#/components/schemas/EditionStatus"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
+					},
+					"year": {
+						"type": "integer",
+						"format": "int32",
+						"description": "The data-collection year."
+					}
+				}
+			},
+			"EditionId": {
+				"type": "string",
+				"format": "uuid",
+				"description": "Identifier of an Indeks Desa Edition."
+			},
+			"EditionStatus": {
+				"type": "string",
+				"description": "The ministry's status for the Village. Entered from its publication, never\ncomputed.",
+				"enum": [
+					"very_underdeveloped",
+					"underdeveloped",
+					"developing",
+					"advanced",
+					"independent"
+				]
+			},
+			"EditionUpdate": {
+				"type": "object",
+				"description": "The whole Edition as an Administrator edited it.",
+				"required": [
+					"year",
+					"score_units",
+					"status",
+					"dimensions",
+					"updated_at"
+				],
+				"properties": {
+					"dimensions": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/DimensionScore"
+						},
+						"description": "Replaces the whole set of dimension scores."
+					},
+					"score_units": {
+						"type": "integer",
+						"format": "int32"
+					},
+					"status": {
+						"$ref": "#/components/schemas/EditionStatus"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
+					},
+					"year": {
+						"type": "integer",
+						"format": "int32"
+					}
+				},
+				"additionalProperties": false
 			},
 			"FieldChange": {
 				"type": "object",
@@ -5948,6 +6446,34 @@
 					"role": {
 						"type": "string",
 						"description": "The post held in the Institution, trimmed, 1 to 100 characters."
+					}
+				},
+				"additionalProperties": false
+			},
+			"NewEdition": {
+				"type": "object",
+				"description": "A new Edition.",
+				"required": ["year", "score_units", "status", "dimensions"],
+				"properties": {
+					"dimensions": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/DimensionScore"
+						},
+						"description": "Optional, one by one; each must belong to the year's scale and appear once."
+					},
+					"score_units": {
+						"type": "integer",
+						"format": "int32",
+						"description": "0 to 10 000."
+					},
+					"status": {
+						"$ref": "#/components/schemas/EditionStatus"
+					},
+					"year": {
+						"type": "integer",
+						"format": "int32",
+						"description": "2015 to 2100, unique. Before 2024 the scale is IDM, from 2024 Indeks Desa."
 					}
 				},
 				"additionalProperties": false
@@ -6518,6 +7044,38 @@
 					}
 				}
 			},
+			"PublicEdition": {
+				"type": "object",
+				"description": "An Edition on the public site.",
+				"required": ["year", "scale", "score_units", "status", "dimensions"],
+				"properties": {
+					"change_units": {
+						"type": ["integer", "null"],
+						"format": "int32",
+						"description": "The score minus the previous year's, only when that Edition exists and\nis on the same scale."
+					},
+					"dimensions": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/DimensionScore"
+						}
+					},
+					"scale": {
+						"$ref": "#/components/schemas/Scale"
+					},
+					"score_units": {
+						"type": "integer",
+						"format": "int32"
+					},
+					"status": {
+						"$ref": "#/components/schemas/EditionStatus"
+					},
+					"year": {
+						"type": "integer",
+						"format": "int32"
+					}
+				}
+			},
 			"PublicGovernment": {
 				"type": "object",
 				"description": "The government page of the public site.",
@@ -6929,6 +7487,11 @@
 						"description": "By number."
 					}
 				}
+			},
+			"Scale": {
+				"type": "string",
+				"description": "The scale an Edition is scored on.",
+				"enum": ["idm", "indeks_desa"]
 			},
 			"SessionInfo": {
 				"type": "object",

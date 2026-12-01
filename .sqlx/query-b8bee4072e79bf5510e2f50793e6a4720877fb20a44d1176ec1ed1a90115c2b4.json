@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM indeks_desa_dimensions WHERE edition_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b8bee4072e79bf5510e2f50793e6a4720877fb20a44d1176ec1ed1a90115c2b4"
+}
