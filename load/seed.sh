@@ -31,6 +31,7 @@ done
 updated="$(curl_api "$origin/api/admin/village/profile" | jq -r .updated_at)"
 body="$(jq -n --arg asset "$asset" --arg at "$updated" '{
     hero_asset_id: $asset, updated_at: $at,
+    vision: null, missions: [], rpjmdes: null,
     overview: {type: "doc", content: [{type: "paragraph",
         content: [{type: "text", text: "Ringkasan desa untuk uji beban."}]}]}}')"
 curl_api -X PUT "$origin/api/admin/village/profile" -H "x-csrf-token: $csrf" \
