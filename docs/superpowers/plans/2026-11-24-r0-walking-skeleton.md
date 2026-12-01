@@ -639,6 +639,7 @@ The final whole-branch review of R0 deferred these items, and each later plan ad
 - Dataset currency: the README says 2430 while the SQL header says 2138; verify against the official Kepmendagri (final review).
 - Large transparent PNGs become JPEGs with a black background (final review).
 - The Users screen has no "Perangkat desa" column linking a User to an Official, as the admin prototype shows; add it once Officials exist (R1-A plan, Task 10).
+- All four were done in R1-B (Tasks 1 and 12).
 
 ### Carry-over to the Website content plan (R1-C)
 
@@ -665,6 +666,17 @@ The final whole-branch review of R0 deferred these items, and each later plan ad
 - Refusing to narrow or delete a Role stronger than the actor answers `permission_not_held`, whose copy speaks of granting; add a `stronger_role` code with copy parallel to `stronger_user` (R1-A Task 8 review).
 - A `from` date after `to` on the Audit Log screen shows the generic list error instead of the `range_invalid` copy (R1-A Task 12 review).
 - Untested UI rules: `canManage` on the Users screen, the disabled Role picker on your own row, a non-Administrator with `role.manage` on the Roles screen, and the carousel's arrow keys (R1-A Task 10, 11 and 15 reviews).
+- A stale write on the seven-card Village Settings form dead-ends in the 409 copy with no keep-or-discard choice; unify the stale-write flow across the admin forms (R1-B Task 5 and final review).
+- The Setup Wizard does not move focus to each new step and offers no way to sign out (R1-B final review).
+- Leaving the Institutions screen loses unsaved member edits without a warning (R1-B final review).
+- A no-op deactivate or reactivate and an empty Landmark PATCH still write an Audit Entry and purge the cache, like the no-op PUT above (R1-B Tasks 7, 9 and 15).
+- Reordering Hamlets, Positions, Institutions and Landmarks is audited with `object_type` village; record this convention as a decision or audit each list by its own type (R1-B Task 15).
+- Region screen: RT badges read the same across RWs, and "Hapus" deletes without a confirmation (R1-B Task 8).
+- Government screen: an ended Tenure's end date cannot be cleared, and a failed refresh after a successful save shows an error (R1-B Task 11).
+- Indeks Desa: after a scale swap a leftover score answers the generic `score_invalid`, and an unknown status or dimension answers `invalid_json` (R1-B Task 14).
+- Since the AA hover fix the admin primary button (`#171717`) darkens to about `#111111`, so its hover is almost invisible; give the admin surface its own hover token (R1-B final re-review).
+- Shared admin code is repeated: `enqueue_purge`, `invalid` and `lock_village` in `village/map.rs`, `village/landmarks.rs` and `institutions.rs`; the web `errorCode` helper repeats the `ApiError` check (R1-B Tasks 8 and 15, final review).
+- Untested R1-B paths: the wizard without `village.manage`, a Hamlet with no RW, concurrent RW creates and Official renames, a Landmark outside the bounding box, the purge job in `tests/institutions.rs`, the Official label on the Users screen, and the e2e edit, toggle, reorder and photo steps of the Government and Institutions screens (R1-B task reviews).
 
 ### Carry-over to the Public site plan (R1-D)
 
@@ -684,6 +696,10 @@ The final whole-branch review of R0 deferred these items, and each later plan ad
 - `analyzeAxe` (`apps/web/e2e/axe.ts`) waits for running animations with no timeout of its own, so an endless animation would hang until the test timeout (R1-A Task 14 review).
 - All e2e specs share one client IP against the per-IP sign-in burst of 20; keep sign-ins per spec low as specs grow (R1-A final review).
 - Public pages read `getPublicVillage` (settings, Vision and Mission), `getPublicVillageMap`, `getPublicGovernment` and `getPublicIndeksDesa`; the primary colour sets `--primary`, `groupOfficeHours` formats the hours, `service_url` drives the "Layanan Desa" button (D-04), and `VillageMap` renders the map behind its placeholder (R1-B plan).
+- A generated hook from `api/generated/public` used in an admin route pulls react-query into the public bundle, because `public.ts` is shared with the home route; split the Orval output or add a lint rule before R1-D builds the public pages (R1-B Tasks 5 and 11, final review).
+- D-08 headroom: the public JS is 113.6 of 120 kB after R1-B; plan the budget for the new public routes before adding them (R1-B final review).
+- `VillageMap` markers use hard-coded colours and are not interactive; make them follow `--primary` and open a Landmark's details before the public map reuses them (R1-B Task 16).
+- `village.spec.ts` runs serially, so a retry starts mid-state and fails at 0 ms, and strict-mode locators broke twice on CI (an admin header h1 repeating the page title, a menu still closing); make the village specs independent or drop their retries (R1-B merges, #41 and #46).
 
 ### Carry-over to the Operations and release plan (R1-E)
 
@@ -729,6 +745,11 @@ The final whole-branch review of R0 deferred these items, and each later plan ad
 - ADR 0009 should name the web cache purge hook, now reachable on 127.0.0.1:3000 by local VPS users (it still needs the purge token) (R1-A Task 6 review).
 - `sqlx::migrate!` has no `build.rs` with `rerun-if-changed=migrations`, so a local build can keep an old migration set after a migration file changes or is renamed (R1-A final review).
 - An oversized request body answers 400 `invalid_json`; map the length-limit rejection to 413 `file_too_large` (R1-A Task 1 review).
+- The e2e job keeps no container logs, and twice the web or API process died mid-run (responses without HSTS or CSP, every later test failing); save `podman ps -a` and the pod's logs on failure, and review the pod's `--memory=2g` and missing restart policy in `infra/dev/stack.sh` (R1-B merges, #44 and #53).
+- CI installs Playwright with `--with-deps`, which fetches fonts from `security.ubuntu.com`; an archive outage failed the e2e and perf jobs; cache the browsers and their packages or run in the Playwright image (R1-B merges, #44 and #45).
+- Check Esri's terms of use before any village selects the `esri_world_imagery` tile source, and add an attribution note to the install guide (R1-B plan, Task 15).
+- The region dataset counts (75,266 villages and 8,496 urban villages, 83,762 in all) were checked only against secondary sources; verify them against the official Kepmendagri annex (R1-B Task 1).
 - The demo seed (D-56) fills the R1-B data: settings, Vision and Mission, region tree, Positions, Officials and Tenures (including past village heads), Institutions, Indeks Desa Editions on both scales, map, boundary and Landmarks (R1-B plan).
 - The stranger install test follows the new first run: Ansible creates only the first Administrator, and the Setup Wizard creates the Village (R1-B plan, Task 4).
 - Tidy-ups: Role and Permission loading is written in four places (`access::load_for_user`, `access::load_role`, `session::find`, `roles::details`); `lock_active_user` repeats `lock_target`'s query; `http/auth.rs` and `http/passkeys.rs` import each other; `ListQuery` and `ExportQuery` in `http/audit.rs` duplicate their fields, which types `limit` as a string in the contract (R1-A reviews).
+- Tidy-ups from R1-B: the User–Official link helpers in `users.rs` could move to their own module, and `government::current()` and `held_titles()` reuse the full list query (R1-B Tasks 10 and 12).
