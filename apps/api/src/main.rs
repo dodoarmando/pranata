@@ -93,7 +93,8 @@ async fn main() -> Result<()> {
 async fn village_init(code: &str) -> Result<()> {
     let code = VillageCode::parse(code).context("invalid village code")?;
     let config = Config::from_env().context("loading configuration")?;
-    // The app role cannot insert into `village`; initialisation is an owner task.
+    // An operator command, run with the owner role like migrations; the Setup
+    // Wizard does the same through the app role (migration 0013).
     let pool = db::connect(&config.migration_database_url).await?;
     match village::init(&pool, &code, &SetupChoices::default(), None).await {
         Ok(profile) => {

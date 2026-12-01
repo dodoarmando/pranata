@@ -255,6 +255,27 @@ async fn setup_validates_before_looking_anything_up(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn setup_refuses_unknown_fields(pool: PgPool) {
+    let h = Harness::new(pool);
+    let (_, session, _) = h.admin().await;
+    let reply = h
+        .call(
+            Method::POST,
+            "/api/admin/setup",
+            &session,
+            Some(json!({
+                "code": PLAIN_CODE,
+                "hamlet_term": "Dusun",
+                "region_has_rw": true,
+                "time_zone": "Asia/Jakarta",
+            })),
+        )
+        .await;
+    assert_problem(&reply, StatusCode::BAD_REQUEST, "invalid_json");
+    assert_eq!(h.create_entries().await, []);
+}
+
+#[sqlx::test]
 async fn setup_twice_is_409(pool: PgPool) {
     let h = Harness::new(pool);
     let (_, session, _) = h.admin().await;

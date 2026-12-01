@@ -33,6 +33,7 @@ pub struct VillageCodeLookup {
 
 /// What the wizard submits.
 #[derive(Debug, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct SetupRequest {
     /// Village code, dotted or plain.
     pub code: String,
