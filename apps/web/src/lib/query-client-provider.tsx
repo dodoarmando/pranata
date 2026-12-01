@@ -6,7 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { type ReactNode, useRef, useState } from "react";
-import { ApiError } from "@/api/fetcher";
+import { errorCode } from "@/api/fetcher";
 import { setCsrfToken } from "@/lib/csrf";
 import { expiryRedirect } from "@/lib/session-expiry";
 
@@ -23,9 +23,10 @@ export function AppQueryProvider({
 	const [client] = useState(() => {
 		let handled = false;
 		const onError = (error: unknown) => {
-			if (!(error instanceof ApiError) || handled) return;
+			const code = errorCode(error);
+			if (!code || handled) return;
 			const current = routerRef.current;
-			const target = expiryRedirect(error.code, current.state.location.href);
+			const target = expiryRedirect(code, current.state.location.href);
 			if (!target) return;
 			handled = true;
 			setCsrfToken(null);

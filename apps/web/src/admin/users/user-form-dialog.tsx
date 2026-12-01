@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { useSudo } from "@/admin/sudo";
 import { SudoCancelled } from "@/admin/sudo-retry";
 import { SECRET_RESULT } from "@/admin/users/secret-result";
-import { ApiError } from "@/api/fetcher";
+import { errorCode } from "@/api/fetcher";
 import {
 	getListOfficialsQueryKey,
 	useListOfficials,
@@ -223,11 +223,7 @@ function UserForm({
 			]);
 		} catch (error) {
 			if (error instanceof SudoCancelled) return;
-			toast.error(
-				messageFor(
-					error instanceof ApiError ? error.messageCode : "internal_error",
-				),
-			);
+			toast.error(messageFor(errorCode(error) ?? "internal_error"));
 		}
 	}
 

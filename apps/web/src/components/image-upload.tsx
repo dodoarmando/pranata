@@ -1,6 +1,6 @@
 import { CheckCircle2Icon, ImagePlusIcon, RotateCcwIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError } from "@/api/fetcher";
+import { errorCode } from "@/api/fetcher";
 import { getMedia, uploadMedia } from "@/api/generated/media/media";
 import type { MediaAsset } from "@/api/generated/model";
 import { Button } from "@/components/ui/button";
@@ -49,7 +49,8 @@ const TIMEOUT =
 const FAILED = "Foto gagal diproses. Coba foto lain.";
 
 function errorText(error: unknown): string {
-	return error instanceof ApiError ? messageFor(error.messageCode) : OFFLINE;
+	const code = errorCode(error);
+	return code ? messageFor(code) : OFFLINE;
 }
 
 const sleep = (ms: number, signal: AbortSignal) =>
@@ -117,7 +118,7 @@ export function ImageUpload({
 					asset = await getMedia(first.id, { signal });
 				} catch (error) {
 					if (signal.aborted) return asset;
-					if (error instanceof ApiError) throw error;
+					if (errorCode(error)) throw error;
 				}
 			}
 			return asset;

@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { RequirePermission } from "@/admin/require-permission";
 import { useSudo } from "@/admin/sudo";
 import { SudoCancelled } from "@/admin/sudo-retry";
-import { ApiError } from "@/api/fetcher";
+import { errorCode } from "@/api/fetcher";
 import type {
 	CurrentUser,
 	Permission,
@@ -63,9 +63,7 @@ export const Route = createFileRoute("/admin/sistem/peran")({
 const NEW_ROLE = "new";
 
 function errorMessage(error: unknown): string {
-	return messageFor(
-		error instanceof ApiError ? error.messageCode : "internal_error",
-	);
+	return messageFor(errorCode(error) ?? "internal_error");
 }
 
 // The API refuses edits to the Administrator Role, to the Role you hold, and

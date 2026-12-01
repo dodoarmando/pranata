@@ -5,7 +5,7 @@ import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { useSudo } from "@/admin/sudo";
 import { SudoCancelled } from "@/admin/sudo-retry";
-import { ApiError } from "@/api/fetcher";
+import { errorCode } from "@/api/fetcher";
 import type { PasskeySummary } from "@/api/generated/model";
 import {
 	getListPasskeysQueryKey,
@@ -46,9 +46,7 @@ export const Route = createFileRoute("/admin/akun")({
 const FALLBACK_TIME_ZONE = "Asia/Jakarta";
 
 function errorMessage(error: unknown): string {
-	return messageFor(
-		error instanceof ApiError ? error.messageCode : "passkey_failed",
-	);
+	return messageFor(errorCode(error) ?? "passkey_failed");
 }
 
 function formatDay(iso: string, timeZone: string): string {

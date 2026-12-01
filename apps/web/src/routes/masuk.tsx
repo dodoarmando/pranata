@@ -1,7 +1,7 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { EyeIcon, EyeOffIcon, KeyRoundIcon } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
-import { ApiError } from "@/api/fetcher";
+import { errorCode } from "@/api/fetcher";
 import { useLogin } from "@/api/generated/auth/auth";
 import { AuthShell } from "@/components/auth-shell";
 import { Button } from "@/components/ui/button";
@@ -63,11 +63,7 @@ function SignIn() {
 			const session = await signInWithPasskey(remember);
 			if (session) signedIn(session);
 		} catch (error) {
-			setPasskeyError(
-				messageFor(
-					error instanceof ApiError ? error.messageCode : "passkey_failed",
-				),
-			);
+			setPasskeyError(messageFor(errorCode(error) ?? "passkey_failed"));
 		} finally {
 			setPasskeyPending(false);
 		}

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, rs } from "@rstest/core";
 import { getCsrfToken, setCsrfToken } from "@/lib/csrf";
-import { ApiError, apiFetch } from "./fetcher";
+import { ApiError, apiFetch, errorCode } from "./fetcher";
 
 function mockFetch(response: Response) {
 	return rs.spyOn(globalThis, "fetch").mockResolvedValue(response);
@@ -16,6 +16,23 @@ afterEach(() => {
 	setCsrfToken(null);
 	delete (globalThis as { window?: unknown }).window;
 	delete process.env.PRANATA_API_INTERNAL_URL;
+});
+
+describe("errorCode", () => {
+	it("reads the code of an api error", () => {
+		const problem = {
+			type: "x",
+			title: "Stale",
+			status: 409,
+			code: "stale_write",
+		};
+		expect(errorCode(new ApiError(409, problem))).toBe("stale_write");
+	});
+
+	it("is null for anything else", () => {
+		expect(errorCode(new Error())).toBeNull();
+		expect(errorCode(null)).toBeNull();
+	});
 });
 
 describe("apiFetch", () => {

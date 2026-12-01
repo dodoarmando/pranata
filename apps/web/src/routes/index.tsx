@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { setResponseStatus } from "@tanstack/react-start/server";
 import { useEffect } from "react";
-import { ApiError } from "@/api/fetcher";
+import { errorCode } from "@/api/fetcher";
 import { getPublicVillage } from "@/api/generated/public/public";
 import { SiteFooter } from "@/components/site/footer";
 import { SiteHeader } from "@/components/site/header";
@@ -19,10 +19,7 @@ export const Route = createFileRoute("/")({
 		try {
 			return { village: await getPublicVillage() };
 		} catch (error) {
-			if (
-				error instanceof ApiError &&
-				error.code === "village_not_initialized"
-			) {
+			if (errorCode(error) === "village_not_initialized") {
 				markUnavailable();
 				return { village: null };
 			}
