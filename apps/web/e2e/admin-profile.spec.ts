@@ -240,7 +240,8 @@ test.describe("admin profile", () => {
 			data: {
 				overview: current.overview ?? null,
 				hero_asset_id: current.hero?.id ?? null,
-				vision: null,
+				// A real change: a save that changes nothing leaves updated_at alone.
+				vision: "Visi dari sesi lain.",
 				missions: [],
 				rpjmdes: null,
 				updated_at: current.updated_at,
