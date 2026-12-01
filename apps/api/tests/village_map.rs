@@ -1,0 +1,638 @@
+// Coordinates in these tests are literal data.
+#![allow(clippy::unreadable_literal)]
+
+mod common;
+
+use axum::{
+    Router,
+    body::Body,
+    http::{Method, Request, StatusCode, header},
+};
+use common::test_state;
+use http_body_util::BodyExt;
+use pranata::{
+    auth,
+    region_codes::VillageCode,
+    village::{self, SetupChoices},
+};
+use serde_json::{Value, json};
+use sqlx::PgPool;
+use tower::ServiceExt;
+use uuid::Uuid;
+
+const PASSWORD: &str = "correct horse battery";
+
+struct Reply {
+    status: StatusCode,
+    body: Value,
+}
+
+impl Reply {
+    fn code(&self) -> &str {
+        self.body["code"].as_str().unwrap_or_default()
+    }
+
+    fn id(&self) -> String {
+        self.body["id"].as_str().unwrap().to_owned()
+    }
+}
+
+struct Session {
+    cookie: String,
+    csrf: String,
+}
+
+struct Harness {
+    pool: PgPool,
+    app: Router,
+    admin: Session,
+}
+
+impl Harness {
+    async fn new(pool: PgPool) -> Self {
+        let state = test_state(pool.clone());
+        village::init(
+            &pool,
+            &VillageCode::parse("14.05.03.2002").unwrap(),
+            &SetupChoices::default(),
+            None,
+        )
+        .await
+        .unwrap();
+        let app = pranata::app(state);
+        let role = common::administrator_role(&pool).await;
+        add_user(&pool, "budi", role.0).await;
+        let admin = login(&app, "budi").await;
+        Self { pool, app, admin }
+    }
+
+    async fn raw(
+        &self,
+        session: &Session,
+        method: Method,
+        uri: &str,
+        body: Option<Vec<u8>>,
+    ) -> Reply {
+        let mut request = Request::builder()
+            .method(method.clone())
+            .uri(uri)
+            .header(header::COOKIE, &session.cookie);
+        if method != Method::GET {
+            request = request.header("x-csrf-token", &session.csrf);
+        }
+        let body = match body {
+            Some(body) => {
+                request = request.header(header::CONTENT_TYPE, "application/json");
+                Body::from(body)
+            }
+            None => Body::empty(),
+        };
+        let response = self
+            .app
+            .clone()
+            .oneshot(request.body(body).unwrap())
+            .await
+            .unwrap();
+        let (parts, body) = response.into_parts();
+        let bytes = body.collect().await.unwrap().to_bytes();
+        Reply {
+            status: parts.status,
+            body: serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+        }
+    }
+
+    async fn call(
+        &self,
+        session: &Session,
+        method: Method,
+        uri: &str,
+        body: Option<Value>,
+    ) -> Reply {
+        self.raw(
+            session,
+            method,
+            uri,
+            body.map(|b| b.to_string().into_bytes()),
+        )
+        .await
+    }
+
+    async fn send(&self, method: Method, uri: &str, body: Option<Value>) -> Reply {
+        self.call(&self.admin, method, uri, body).await
+    }
+
+    async fn map(&self) -> Reply {
+        let reply = self.send(Method::GET, "/api/admin/village/map", None).await;
+        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        reply
+    }
+
+    async fn put_map(&self, body: Value) -> Reply {
+        self.send(Method::PUT, "/api/admin/village/map", Some(body))
+            .await
+    }
+
+    async fn put_boundary(&self, body: Vec<u8>) -> Reply {
+        self.raw(
+            &self.admin,
+            Method::PUT,
+            "/api/admin/village/boundary",
+            Some(body),
+        )
+        .await
+    }
+
+    async fn public_map(&self) -> Reply {
+        let reply = self
+            .call(&anonymous(), Method::GET, "/api/public/village/map", None)
+            .await;
+        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        reply
+    }
+
+    async fn hamlet(&self, name: &str) -> String {
+        let reply = self
+            .send(
+                Method::POST,
+                "/api/admin/region/hamlets",
+                Some(json!({"name": name})),
+            )
+            .await;
+        assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
+        reply.id()
+    }
+
+    async fn child(&self, parent: &str, number: i64) -> String {
+        let reply = self
+            .send(
+                Method::POST,
+                &format!("/api/admin/region/units/{parent}/children"),
+                Some(json!({"number": number})),
+            )
+            .await;
+        assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
+        reply.id()
+    }
+}
+
+fn fixture(name: &str) -> Vec<u8> {
+    std::fs::read(format!(
+        "{}/tests/fixtures/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .unwrap()
+}
+
+fn anonymous() -> Session {
+    Session {
+        cookie: String::new(),
+        csrf: String::new(),
+    }
+}
+
+fn map_body(updated_at: &Value) -> Value {
+    json!({
+        "office": {"latitude": -0.123456, "longitude": 101.654321},
+        "facts": {
+            "area_m2": 12_500_000,
+            "elevation_m": 35,
+            "district_office_distance_m": 4200,
+            "borders": {
+                "north": "Desa Utara",
+                "east": "Sungai Kampar",
+                "south": "Desa Selatan",
+                "west": "Hutan Lindung"
+            }
+        },
+        "updated_at": updated_at,
+    })
+}
+
+async fn purge_jobs(pool: &PgPool) -> i64 {
+    sqlx::query_scalar!(r#"SELECT count(*) AS "n!" FROM jobs WHERE kind = 'purge_public_cache'"#)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+async fn audits(pool: &PgPool, object_type: &str) -> Vec<(String, String, Value)> {
+    sqlx::query!(
+        r#"SELECT action, summary, changes AS "changes!" FROM audit_entries
+           WHERE object_type = $1 ORDER BY id"#,
+        object_type
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap()
+    .into_iter()
+    .map(|row| (row.action, row.summary, row.changes))
+    .collect()
+}
+
+#[sqlx::test]
+async fn map_round_trip_with_audit(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let empty = h.map().await;
+    assert_eq!(empty.body["office"], Value::Null);
+    assert_eq!(empty.body["boundary"], Value::Null);
+    assert_eq!(empty.body["landmarks"], json!([]));
+    assert_eq!(empty.body["facts"]["area_m2"], Value::Null);
+    assert_eq!(empty.body["facts"]["borders"]["north"], Value::Null);
+    assert_eq!(empty.body["tile"]["max_zoom"], 19);
+
+    let body = map_body(&empty.body["updated_at"]);
+    let put = h.put_map(body.clone()).await;
+    assert_eq!(put.status, StatusCode::OK, "{}", put.body);
+    let again = h.map().await;
+    assert_eq!(again.body, put.body);
+    assert_eq!(again.body["office"], body["office"]);
+    assert_eq!(again.body["facts"], body["facts"]);
+    assert_ne!(again.body["updated_at"], empty.body["updated_at"]);
+
+    let entries = audits(&h.pool, "village").await;
+    let updates: Vec<_> = entries
+        .iter()
+        .filter(|(action, summary, _)| action == "update" && summary == "Village map updated")
+        .collect();
+    assert_eq!(updates.len(), 1, "{entries:?}");
+    let changed: Vec<&str> = updates[0]
+        .2
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["field"].as_str().unwrap())
+        .collect();
+    assert_eq!(changed, ["facts", "office"]);
+    assert_eq!(purge_jobs(&h.pool).await, 1);
+
+    // Clearing everything is allowed.
+    let clear = h
+        .put_map(json!({
+            "office": null,
+            "facts": {"area_m2": null, "elevation_m": null, "district_office_distance_m": null,
+                       "borders": {"north": " ", "east": null, "south": null, "west": null}},
+            "updated_at": again.body["updated_at"],
+        }))
+        .await;
+    assert_eq!(clear.status, StatusCode::OK, "{}", clear.body);
+    assert_eq!(clear.body["office"], Value::Null);
+    assert_eq!(clear.body["facts"]["borders"]["north"], Value::Null);
+    assert_eq!(purge_jobs(&h.pool).await, 2);
+}
+
+#[sqlx::test]
+async fn stale_map_is_409(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let current = h.map().await;
+    let body = map_body(&current.body["updated_at"]);
+    assert_eq!(h.put_map(body.clone()).await.status, StatusCode::OK);
+    let stale = h.put_map(body).await;
+    assert_eq!(stale.status, StatusCode::CONFLICT);
+    assert_eq!(stale.code(), "stale_write");
+    assert_eq!(purge_jobs(&h.pool).await, 1);
+}
+
+#[sqlx::test]
+async fn office_outside_indonesia_is_422(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let current = h.map().await;
+    let mut body = map_body(&current.body["updated_at"]);
+    body["office"] = json!({"latitude": 40.0, "longitude": 101.654321});
+    let reply = h.put_map(body).await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        reply.body["errors"],
+        json!([{"field": "office", "code": "outside_indonesia"}])
+    );
+    assert_eq!(h.map().await.body["office"], Value::Null);
+    assert_eq!(purge_jobs(&h.pool).await, 0);
+}
+
+#[sqlx::test]
+async fn fact_limits_are_invalid(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let current = h.map().await;
+    for (field, value) in [
+        ("area_m2", json!(0)),
+        ("elevation_m", json!(5001)),
+        ("elevation_m", json!(-101)),
+        ("district_office_distance_m", json!(-1)),
+    ] {
+        let mut body = map_body(&current.body["updated_at"]);
+        body["facts"][field] = value.clone();
+        let reply = h.put_map(body).await;
+        assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY, "{field}");
+        assert_eq!(
+            reply.body["errors"],
+            json!([{"field": field, "code": "invalid"}]),
+            "{field} {value}"
+        );
+    }
+    let mut body = map_body(&current.body["updated_at"]);
+    body["facts"]["elevation_m"] = json!(-100);
+    body["facts"]["borders"]["west"] = json!("x".repeat(201));
+    let long = h.put_map(body).await;
+    assert_eq!(long.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(long.body["errors"][0]["field"], "borders.west");
+    assert_eq!(long.body["errors"][0]["code"], "text_too_long");
+}
+
+#[sqlx::test]
+async fn projected_boundary_is_rejected(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let reply = h.put_boundary(fixture("boundary-utm.geojson")).await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(reply.code(), "outside_indonesia");
+    assert_eq!(h.map().await.body["boundary"], Value::Null);
+    assert_eq!(purge_jobs(&h.pool).await, 0);
+}
+
+#[sqlx::test]
+async fn non_geojson_boundary_is_rejected(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let kml = br#"<?xml version="1.0"?><kml><Placemark/></kml>"#.to_vec();
+    let reply = h.put_boundary(kml).await;
+    assert_eq!(reply.status, StatusCode::BAD_REQUEST);
+    assert_eq!(reply.code(), "invalid_json");
+    for body in [
+        json!({"type": "Point", "coordinates": [101, 0]}),
+        json!({"type": "Polygon", "coordinates": [[[101.0, 0.0], [101.1, 0.0], [101.1, 0.1], [101.0, 0.1]]]}),
+    ] {
+        let reply = h.put_boundary(body.to_string().into_bytes()).await;
+        assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+        assert_eq!(reply.code(), "boundary_invalid");
+    }
+    let complex: Vec<Value> = (0..50_001).map(|_| json!([101.0, 0.1])).collect();
+    let too_complex = json!({"type": "Polygon", "coordinates": [complex]});
+    let reply = h.put_boundary(too_complex.to_string().into_bytes()).await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(reply.code(), "boundary_too_complex");
+    assert_eq!(h.map().await.body["boundary"], Value::Null);
+}
+
+#[sqlx::test]
+async fn oversized_boundary_is_rejected(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    // Today a body over the limit answers 400 invalid_json; R1-E maps it to 413.
+    let padding = " ".repeat(6 * 1024 * 1024);
+    let body = format!(r#"{{"type":"Point","coordinates":[101,0]}}{padding}"#).into_bytes();
+    let reply = h.put_boundary(body).await;
+    assert_eq!(reply.status, StatusCode::BAD_REQUEST);
+    assert_eq!(reply.code(), "invalid_json");
+    assert_eq!(h.map().await.body["boundary"], Value::Null);
+    assert_eq!(purge_jobs(&h.pool).await, 0);
+}
+
+#[sqlx::test]
+async fn boundary_replace_and_remove(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let polygon = h.put_boundary(fixture("boundary-polygon.geojson")).await;
+    assert_eq!(polygon.status, StatusCode::OK, "{}", polygon.body);
+    assert_eq!(polygon.body["boundary"]["type"], "Polygon");
+
+    let put = h
+        .put_boundary(fixture("boundary-multipolygon.geojson"))
+        .await;
+    assert_eq!(put.status, StatusCode::OK, "{}", put.body);
+    assert_eq!(put.body["boundary"]["type"], "MultiPolygon");
+    assert_eq!(h.map().await.body["boundary"], put.body["boundary"]);
+    let public = h.public_map().await;
+    assert_eq!(public.body["boundary"], put.body["boundary"]);
+
+    let collection = h
+        .put_boundary(fixture("boundary-feature-collection.geojson"))
+        .await;
+    assert_eq!(collection.status, StatusCode::OK, "{}", collection.body);
+    assert_eq!(
+        collection.body["boundary"]["coordinates"][0][0],
+        json!([101.600001, -0.500001])
+    );
+
+    let delete = h
+        .send(Method::DELETE, "/api/admin/village/boundary", None)
+        .await;
+    assert_eq!(delete.status, StatusCode::NO_CONTENT);
+    assert_eq!(h.map().await.body["boundary"], Value::Null);
+    assert_eq!(h.public_map().await.body["boundary"], Value::Null);
+
+    let entries = audits(&h.pool, "village").await;
+    let boundary: Vec<_> = entries
+        .iter()
+        .filter(|(_, summary, _)| summary.starts_with("Village boundary"))
+        .collect();
+    assert_eq!(boundary.len(), 4, "{entries:?}");
+    assert_eq!(boundary[3].1, "Village boundary removed");
+    assert_eq!(boundary[0].1, "Village boundary replaced");
+    assert_eq!(
+        boundary[1].2,
+        json!([{"field": "boundary_positions", "before": 5, "after": 9}])
+    );
+    assert_eq!(
+        boundary[3].2,
+        json!([{"field": "boundary_positions", "before": 4, "after": 0}])
+    );
+    for (_, _, changes) in &boundary {
+        let text = changes.to_string();
+        assert!(
+            !text.contains("coordinates") && !text.contains("101."),
+            "{text}"
+        );
+    }
+    assert_eq!(purge_jobs(&h.pool).await, 4);
+}
+
+#[sqlx::test]
+async fn removing_a_missing_boundary_is_quiet(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let delete = h
+        .send(Method::DELETE, "/api/admin/village/boundary", None)
+        .await;
+    assert_eq!(delete.status, StatusCode::NO_CONTENT);
+}
+
+#[sqlx::test]
+async fn public_map_reports_region_and_directions(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let before = h.public_map().await;
+    assert_eq!(before.body["directions_url"], Value::Null);
+    assert_eq!(before.body["office"], Value::Null);
+
+    let current = h.map().await;
+    let put = h.put_map(map_body(&current.body["updated_at"])).await;
+    assert_eq!(put.status, StatusCode::OK, "{}", put.body);
+
+    let a = h.hamlet("Kampung Baru").await;
+    let b = h.hamlet("Sungai Kuning").await;
+    let c = h.hamlet("Lama").await;
+    let rw = h.child(&a, 1).await;
+    h.child(&rw, 1).await;
+    h.child(&rw, 2).await;
+    let rw2 = h.child(&b, 2).await;
+    h.child(&rw2, 1).await;
+    let off = h
+        .send(
+            Method::POST,
+            &format!("/api/admin/region/units/{c}/deactivate"),
+            None,
+        )
+        .await;
+    assert_eq!(off.status, StatusCode::OK, "{}", off.body);
+
+    let public = h.public_map().await;
+    assert!(
+        public.body["directions_url"]
+            .as_str()
+            .unwrap()
+            .ends_with("destination=-0.123456,101.654321"),
+        "{}",
+        public.body["directions_url"]
+    );
+    assert_eq!(
+        public.body["directions_url"],
+        "https://www.google.com/maps/dir/?api=1&destination=-0.123456,101.654321"
+    );
+    assert_eq!(
+        public.body["office"],
+        json!({"latitude": -0.123456, "longitude": 101.654321})
+    );
+    assert_eq!(public.body["facts"]["area_m2"], 12_500_000);
+    let region = &public.body["region"];
+    assert_eq!(region["hamlet_term"], "Dusun");
+    assert_eq!(region["hamlets"], 2);
+    assert_eq!(region["rws"], 2);
+    assert_eq!(region["rts"], 3);
+    assert_eq!(
+        region["hamlet_list"],
+        json!([{"name": "Kampung Baru", "head": null}, {"name": "Sungai Kuning", "head": null}])
+    );
+}
+
+#[sqlx::test]
+async fn public_map_before_setup_is_404(pool: PgPool) {
+    let app = pranata::app(test_state(pool));
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/public/village/map")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let body: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(body["code"], "village_not_initialized");
+}
+
+#[sqlx::test]
+async fn tile_follows_the_setting(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let osm = h.public_map().await;
+    assert_eq!(
+        osm.body["tile"]["url_template"],
+        "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+    );
+    assert_eq!(
+        osm.body["tile"]["attribution"],
+        "© <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a>"
+    );
+    assert_eq!(osm.body["tile"]["max_zoom"], 19);
+
+    sqlx::query!("UPDATE village SET tile_source = 'esri_world_imagery' WHERE id = 1")
+        .execute(&h.pool)
+        .await
+        .unwrap();
+    for tile in [
+        h.public_map().await.body["tile"].clone(),
+        h.map().await.body["tile"].clone(),
+    ] {
+        assert_eq!(
+            tile["url_template"],
+            "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+        );
+        assert_eq!(
+            tile["attribution"],
+            "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community"
+        );
+        assert_eq!(tile["max_zoom"], 19);
+    }
+}
+
+#[sqlx::test]
+async fn map_routes_need_village_manage(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let current = h.map().await;
+    let role = sqlx::query_scalar!("INSERT INTO roles (name) VALUES ('Staf') RETURNING id")
+        .fetch_one(&h.pool)
+        .await
+        .unwrap();
+    add_user(&h.pool, "staf", role).await;
+    let staff = login(&h.app, "staf").await;
+    let geometry: Value = serde_json::from_slice(&fixture("boundary-polygon.geojson")).unwrap();
+    let routes = [
+        (Method::GET, "/api/admin/village/map".to_owned(), None),
+        (
+            Method::PUT,
+            "/api/admin/village/map".to_owned(),
+            Some(map_body(&current.body["updated_at"])),
+        ),
+        (
+            Method::PUT,
+            "/api/admin/village/boundary".to_owned(),
+            Some(geometry),
+        ),
+        (
+            Method::DELETE,
+            "/api/admin/village/boundary".to_owned(),
+            None,
+        ),
+    ];
+    for (method, uri, body) in routes {
+        let reply = h.call(&staff, method.clone(), &uri, body.clone()).await;
+        assert_eq!(reply.status, StatusCode::FORBIDDEN, "{method} {uri}");
+        assert_eq!(reply.code(), "permission_denied");
+        let reply = h.call(&anonymous(), method.clone(), &uri, body).await;
+        assert_eq!(reply.status, StatusCode::UNAUTHORIZED, "{method} {uri}");
+    }
+}
+
+async fn add_user(pool: &PgPool, username: &str, role: Uuid) {
+    let hash = auth::password::hash_password(PASSWORD).unwrap();
+    sqlx::query!(
+        "INSERT INTO users (username, display_name, password_hash, role_id)
+         VALUES ($1, $1, $2, $3)",
+        username,
+        hash,
+        role
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+async fn login(app: &Router, username: &str) -> Session {
+    let request = Request::builder()
+        .method(Method::POST)
+        .uri("/api/auth/login")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(
+            json!({"username": username, "password": PASSWORD}).to_string(),
+        ))
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let cookie = response.headers()[header::SET_COOKIE]
+        .to_str()
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap()
+        .to_owned();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let csrf = serde_json::from_slice::<Value>(&bytes).unwrap()["csrf_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    Session { cookie, csrf }
+}

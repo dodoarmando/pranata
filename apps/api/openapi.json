@@ -4482,6 +4482,339 @@
 				]
 			}
 		},
+		"/api/admin/village/boundary": {
+			"put": {
+				"tags": ["village-map"],
+				"summary": "Replace the village boundary with the uploaded `GeoJSON` (a Polygon or\n`MultiPolygon`, as a geometry, a Feature or a one-Feature collection, in WGS\n84), then purge the public cache. The body is limited to 5 MB.",
+				"description": "# Errors\n403 `permission_denied`; 422 `boundary_invalid`, `outside_indonesia` or `boundary_too_complex`.",
+				"operationId": "putVillageBoundary",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"description": "A GeoJSON document, at most 5 MB",
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The map with the new boundary",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/VillageMap"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON, or is over 5 MB (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Not a usable boundary (codes boundary_invalid, outside_indonesia, boundary_too_complex)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"delete": {
+				"tags": ["village-map"],
+				"summary": "Remove the village boundary, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 404 `village_not_initialized`.",
+				"operationId": "deleteVillageBoundary",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "The boundary is removed (or there was none)"
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/village/map": {
+			"get": {
+				"tags": ["village-map"],
+				"summary": "The village map for the admin screen: office, facts, boundary, tile source\nand every Landmark.",
+				"description": "# Errors\n403 `permission_denied`; 404 `village_not_initialized`.",
+				"operationId": "getVillageMap",
+				"responses": {
+					"200": {
+						"description": "The village map",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/VillageMap"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"put": {
+				"tags": ["village-map"],
+				"summary": "Replace the office location and the village facts, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `office`, code `outside_indonesia`; fact fields, code `invalid`; `borders.*`, code `text_too_long`); 409 `stale_write`.",
+				"operationId": "putVillageMap",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/MapUpdate"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The saved map",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/VillageMap"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "updated_at is not the stored one (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes outside_indonesia, invalid, text_too_long)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/village/profile": {
 			"get": {
 				"tags": ["village"],
@@ -5760,6 +6093,36 @@
 				}
 			}
 		},
+		"/api/public/village/map": {
+			"get": {
+				"tags": ["public"],
+				"summary": "The map for the public site: office, directions link, facts, boundary, tile\nsource, active Landmarks and the region summary.",
+				"description": "# Errors\n404 `village_not_initialized` before `pranata village init` has run.",
+				"operationId": "getPublicVillageMap",
+				"responses": {
+					"200": {
+						"description": "The village map",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PublicVillageMap"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
 		"/api/readyz": {
 			"get": {
 				"tags": ["ops"],
@@ -5893,6 +6256,26 @@
 						"type": "string"
 					}
 				}
+			},
+			"Borders": {
+				"type": "object",
+				"description": "What lies beyond each side of the village.",
+				"properties": {
+					"east": {
+						"type": ["string", "null"]
+					},
+					"north": {
+						"type": ["string", "null"],
+						"description": "At most 200 characters; blank means none."
+					},
+					"south": {
+						"type": ["string", "null"]
+					},
+					"west": {
+						"type": ["string", "null"]
+					}
+				},
+				"additionalProperties": false
 			},
 			"CreateUserRequest": {
 				"type": "object",
@@ -6239,6 +6622,21 @@
 					}
 				}
 			},
+			"HamletSummary": {
+				"type": "object",
+				"description": "One Hamlet in the public region summary.",
+				"required": ["name"],
+				"properties": {
+					"head": {
+						"type": ["string", "null"],
+						"description": "The name of the Official heading the Hamlet."
+					},
+					"name": {
+						"type": "string",
+						"description": "Without the Hamlet term."
+					}
+				}
+			},
 			"Health": {
 				"type": "object",
 				"required": ["status", "version"],
@@ -6331,6 +6729,79 @@
 				},
 				"additionalProperties": false
 			},
+			"Landmark": {
+				"type": "object",
+				"description": "A Landmark as the admin screen and the public map show it.",
+				"required": [
+					"id",
+					"name",
+					"category",
+					"latitude",
+					"longitude",
+					"is_active"
+				],
+				"properties": {
+					"category": {
+						"$ref": "#/components/schemas/LandmarkCategory"
+					},
+					"id": {
+						"$ref": "#/components/schemas/LandmarkId"
+					},
+					"is_active": {
+						"type": "boolean"
+					},
+					"latitude": {
+						"type": "number",
+						"format": "double",
+						"description": "WGS 84 decimal degrees."
+					},
+					"longitude": {
+						"type": "number",
+						"format": "double",
+						"description": "WGS 84 decimal degrees."
+					},
+					"name": {
+						"type": "string"
+					}
+				}
+			},
+			"LandmarkCategory": {
+				"type": "string",
+				"description": "What a Landmark is, for the map's icon and filter.",
+				"enum": [
+					"education",
+					"health",
+					"worship",
+					"government",
+					"sport",
+					"market",
+					"tourism",
+					"other"
+				]
+			},
+			"LandmarkId": {
+				"type": "string",
+				"format": "uuid",
+				"description": "Identifier of a Landmark."
+			},
+			"LatLng": {
+				"type": "object",
+				"description": "A WGS 84 point in decimal degrees.",
+				"required": ["latitude", "longitude"],
+				"properties": {
+					"latitude": {
+						"type": "number",
+						"format": "double",
+						"description": "-12 to 7."
+					},
+					"longitude": {
+						"type": "number",
+						"format": "double",
+						"description": "94 to 142."
+					}
+				},
+				"additionalProperties": false
+			},
 			"LinkedUser": {
 				"type": "object",
 				"description": "The User an Official is linked to.",
@@ -6363,6 +6834,33 @@
 						"type": "string"
 					}
 				}
+			},
+			"MapUpdate": {
+				"type": "object",
+				"description": "The edit an Administrator submits for the office and the facts.",
+				"required": ["facts", "updated_at"],
+				"properties": {
+					"facts": {
+						"$ref": "#/components/schemas/VillageFacts"
+					},
+					"office": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/LatLng",
+								"description": "The office's location, or `null` for none."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
+					}
+				},
+				"additionalProperties": false
 			},
 			"MediaAsset": {
 				"type": "object",
@@ -7191,6 +7689,46 @@
 					}
 				}
 			},
+			"PublicVillageMap": {
+				"type": "object",
+				"description": "The map on the public site.",
+				"required": ["facts", "tile", "landmarks", "region"],
+				"properties": {
+					"boundary": {
+						"type": ["object", "null"]
+					},
+					"directions_url": {
+						"type": ["string", "null"],
+						"description": "A Google Maps directions link to the office; `null` without one."
+					},
+					"facts": {
+						"$ref": "#/components/schemas/VillageFacts"
+					},
+					"landmarks": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/Landmark"
+						},
+						"description": "Active Landmarks only, in order."
+					},
+					"office": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/LatLng"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"region": {
+						"$ref": "#/components/schemas/RegionSummary"
+					},
+					"tile": {
+						"$ref": "#/components/schemas/TileInfo"
+					}
+				}
+			},
 			"PublicVillageSettings": {
 				"type": "object",
 				"description": "The settings the public site reads.",
@@ -7295,6 +7833,35 @@
 				"type": "string",
 				"description": "Which level of the tree a Region Unit sits on.",
 				"enum": ["hamlet", "rw", "rt"]
+			},
+			"RegionSummary": {
+				"type": "object",
+				"description": "How the village is divided, active units only.",
+				"required": ["hamlet_term", "hamlets", "rws", "rts", "hamlet_list"],
+				"properties": {
+					"hamlet_list": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/HamletSummary"
+						},
+						"description": "In the order the Village lists them."
+					},
+					"hamlet_term": {
+						"type": "string"
+					},
+					"hamlets": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"rts": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"rws": {
+						"type": "integer",
+						"format": "int64"
+					}
+				}
 			},
 			"RegionTree": {
 				"type": "object",
@@ -7662,6 +8229,26 @@
 				},
 				"additionalProperties": false
 			},
+			"TileInfo": {
+				"type": "object",
+				"description": "Where a map's tiles come from and how to credit them.",
+				"required": ["url_template", "attribution", "max_zoom"],
+				"properties": {
+					"attribution": {
+						"type": "string",
+						"description": "HTML to show on the map."
+					},
+					"max_zoom": {
+						"type": "integer",
+						"format": "int32",
+						"minimum": 0
+					},
+					"url_template": {
+						"type": "string",
+						"description": "With `{z}`, `{x}` and `{y}` placeholders."
+					}
+				}
+			},
 			"TileSource": {
 				"type": "string",
 				"description": "Where the public map takes its tiles from.",
@@ -7789,6 +8376,70 @@
 					},
 					"village": {
 						"type": "string"
+					}
+				}
+			},
+			"VillageFacts": {
+				"type": "object",
+				"description": "The facts of the village, in fixed integer units.",
+				"properties": {
+					"area_m2": {
+						"type": ["integer", "null"],
+						"format": "int64",
+						"description": "Area in square metres, above 0."
+					},
+					"borders": {
+						"$ref": "#/components/schemas/Borders"
+					},
+					"district_office_distance_m": {
+						"type": ["integer", "null"],
+						"format": "int32",
+						"description": "Distance to the district office in metres, 0 or more."
+					},
+					"elevation_m": {
+						"type": ["integer", "null"],
+						"format": "int32",
+						"description": "Elevation in metres, -100 to 5000."
+					}
+				},
+				"additionalProperties": false
+			},
+			"VillageMap": {
+				"type": "object",
+				"description": "The map as the admin screen shows it.",
+				"required": ["facts", "tile", "updated_at", "landmarks"],
+				"properties": {
+					"boundary": {
+						"type": ["object", "null"],
+						"description": "A `GeoJSON` Polygon or `MultiPolygon`; `null` until one is uploaded."
+					},
+					"facts": {
+						"$ref": "#/components/schemas/VillageFacts"
+					},
+					"landmarks": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/Landmark"
+						},
+						"description": "In order, inactive ones included."
+					},
+					"office": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/LatLng"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"tile": {
+						"$ref": "#/components/schemas/TileInfo"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
 					}
 				}
 			},
