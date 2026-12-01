@@ -3,7 +3,7 @@ import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { ChevronDownIcon, DownloadIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { RequirePermission } from "@/admin/require-permission";
-import { ApiError } from "@/api/fetcher";
+import { errorCode } from "@/api/fetcher";
 import {
 	getExportAuditEntriesUrl,
 	useListAuditEntries,
@@ -58,9 +58,7 @@ const FALLBACK_TIME_ZONE = "Asia/Jakarta";
 type Filters = Pick<ListAuditEntriesParams, "actor" | "action" | "from" | "to">;
 
 function errorMessage(error: unknown): string {
-	return messageFor(
-		error instanceof ApiError ? error.messageCode : "internal_error",
-	);
+	return messageFor(errorCode(error) ?? "internal_error");
 }
 
 // Empty filters are left out, so they never reach the URL.

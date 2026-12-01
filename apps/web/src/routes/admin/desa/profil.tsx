@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { OrderButtons } from "@/admin/order-buttons";
 import { RequirePermission } from "@/admin/require-permission";
-import { ApiError } from "@/api/fetcher";
+import { errorCode } from "@/api/fetcher";
 import type { MediaRef, Profile } from "@/api/generated/model";
 import {
 	getGetVillageProfileQueryKey,
@@ -189,11 +189,7 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 					: "Data terbaru dimuat.",
 			);
 		} catch (error) {
-			toast.error(
-				messageFor(
-					error instanceof ApiError ? error.messageCode : "internal_error",
-				),
-			);
+			toast.error(messageFor(errorCode(error) ?? "internal_error"));
 		} finally {
 			setReloading(false);
 		}

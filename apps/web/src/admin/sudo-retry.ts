@@ -1,7 +1,7 @@
-import { ApiError } from "@/api/fetcher";
+import { errorCode } from "@/api/fetcher";
 
 function isSudoRequired(error: unknown): boolean {
-	return error instanceof ApiError && error.messageCode === "sudo_required";
+	return errorCode(error) === "sudo_required";
 }
 
 // The User closed the Sudo dialog without confirming. Callers treat it as

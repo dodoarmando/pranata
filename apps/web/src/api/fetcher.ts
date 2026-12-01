@@ -20,6 +20,12 @@ export class ApiError extends Error {
 	}
 }
 
+// The code to show for a thrown value, or null when it is not an API problem.
+// The one place that checks for `ApiError`.
+export function errorCode(error: unknown): string | null {
+	return error instanceof ApiError ? error.messageCode : null;
+}
+
 // Error type for the generated react-query hooks (Orval picks this export up).
 export type ErrorType<_E> = ApiError;
 export type BodyType<T> = T;

@@ -11,7 +11,7 @@ import {
 	useState,
 } from "react";
 import { withSudo } from "@/admin/sudo-retry";
-import { ApiError } from "@/api/fetcher";
+import { errorCode } from "@/api/fetcher";
 import { useConfirmSudo } from "@/api/generated/auth/auth";
 import { useListPasskeys } from "@/api/generated/passkeys/passkeys";
 import { Button } from "@/components/ui/button";
@@ -83,9 +83,7 @@ export function SudoProvider({ children }: Readonly<{ children: ReactNode }>) {
 		try {
 			if (await confirmSudoWithPasskey()) finish(true);
 		} catch (e) {
-			setError(
-				messageFor(e instanceof ApiError ? e.messageCode : "passkey_failed"),
-			);
+			setError(messageFor(errorCode(e) ?? "passkey_failed"));
 		} finally {
 			setPasskeyPending(false);
 		}

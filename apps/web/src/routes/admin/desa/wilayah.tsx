@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { MoreHorizontalIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { errorMessage } from "@/admin/government/error-message";
 import { OrderButtons } from "@/admin/order-buttons";
 import { RequirePermission } from "@/admin/require-permission";
 import type { HamletNode, RwNode } from "@/api/generated/model";
@@ -101,11 +102,6 @@ function rtUnit(rt: { id: string; number: number; is_active: boolean }): Unit {
 	};
 }
 
-function errorCode(error: unknown): string {
-	const code = (error as { messageCode?: unknown } | null)?.messageCode;
-	return typeof code === "string" ? code : "internal_error";
-}
-
 function RegionPage() {
 	const queryClient = useQueryClient();
 	const tree = useGetRegionTree();
@@ -115,7 +111,7 @@ function RegionPage() {
 	if (tree.isError) {
 		return (
 			<p role="alert" className="text-destructive">
-				{messageFor(errorCode(tree.error))}
+				{errorMessage(tree.error)}
 			</p>
 		);
 	}
@@ -141,7 +137,7 @@ function RegionPage() {
 		try {
 			await reorder.mutateAsync({ data: { ids } });
 		} catch (error) {
-			toast.error(messageFor(errorCode(error)));
+			toast.error(errorMessage(error));
 		}
 		await refresh();
 	}
@@ -376,7 +372,7 @@ function UnitMenu({
 			await action();
 			toast.success(done);
 		} catch (error) {
-			toast.error(messageFor(errorCode(error)));
+			toast.error(errorMessage(error));
 		}
 		await onChanged();
 	}
@@ -607,7 +603,7 @@ function UnitForm({
 			await onSubmit(value);
 			onClose();
 		} catch (error) {
-			toast.error(messageFor(errorCode(error)));
+			toast.error(errorMessage(error));
 			setPending(false);
 		}
 	}
