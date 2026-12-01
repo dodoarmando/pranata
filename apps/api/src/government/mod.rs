@@ -86,17 +86,5 @@ pub struct TenureSummary {
 
 /// A single field error, as the 422 problem lists it.
 fn invalid(field: &str, code: &str) -> crate::ApiError {
-    crate::ApiError::Validation(vec![crate::FieldError {
-        field: field.to_owned(),
-        code: code.to_owned(),
-    }])
-}
-
-async fn enqueue_purge(conn: &mut sqlx::PgConnection) -> Result<i64, crate::ApiError> {
-    Ok(crate::jobs::enqueue(
-        conn,
-        crate::jobs::Job::PurgePublicCache,
-        time::OffsetDateTime::now_utc(),
-    )
-    .await?)
+    crate::ApiError::Validation(vec![crate::writes::invalid(field, code)])
 }

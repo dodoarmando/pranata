@@ -8,11 +8,11 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use crate::writes::{self, invalid};
 use crate::{
     ApiError, FieldError,
     audit::{self, AuditAction, NewAuditEntry},
     ids::UserId,
-    jobs::{self, Job},
     media::{self, MediaRef},
     rich_text::{self, RichTextError},
 };
@@ -120,13 +120,6 @@ struct Validated {
     vision: Option<String>,
     missions: Vec<String>,
     rpjmdes: Option<RpjmdesPeriod>,
-}
-
-fn invalid(field: &str, code: &str) -> FieldError {
-    FieldError {
-        field: field.to_owned(),
-        code: code.to_owned(),
-    }
 }
 
 fn validated(input: &ProfileUpdate) -> Result<Validated, ApiError> {
@@ -316,8 +309,7 @@ pub async fn update(
         },
     )
     .await?;
-    let purge_job =
-        jobs::enqueue(&mut tx, Job::PurgePublicCache, OffsetDateTime::now_utc()).await?;
+    let purge_job = writes::enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the profile update")?;
 
     let profile = Profile {

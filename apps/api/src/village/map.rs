@@ -15,11 +15,11 @@ use super::{
     landmarks::{self, Landmark},
     settings::TileSource,
 };
+use crate::writes::{enqueue_purge, invalid};
 use crate::{
-    ApiError, FieldError,
+    ApiError,
     audit::{self, AuditAction, FieldChange, NewAuditEntry},
     government::tenures,
-    jobs::{self, Job},
 };
 
 const BORDER_MAX: usize = 200;
@@ -173,13 +173,6 @@ struct Stored {
     updated_at: OffsetDateTime,
 }
 
-fn invalid(field: &str, code: &str) -> FieldError {
-    FieldError {
-        field: field.to_owned(),
-        code: code.to_owned(),
-    }
-}
-
 /// Trim a border; blank means none.
 fn border(text: Option<&str>) -> Option<String> {
     text.map(str::trim)
@@ -331,10 +324,6 @@ pub async fn get(db: &PgPool) -> Result<VillageMap, ApiError> {
         updated_at: row.updated_at,
         landmarks: landmarks::list(db, false).await?,
     })
-}
-
-async fn enqueue_purge(conn: &mut PgConnection) -> Result<i64, ApiError> {
-    Ok(jobs::enqueue(conn, Job::PurgePublicCache, OffsetDateTime::now_utc()).await?)
 }
 
 /// Replace the office and facts.

@@ -8,7 +8,8 @@ use sqlx::{PgConnection, PgPool};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::{TenureSummary, enqueue_purge, invalid, tenures};
+use super::{TenureSummary, invalid, tenures};
+use crate::writes::{enqueue_purge, lock_village};
 use crate::{
     ApiError,
     audit::{self, AuditAction, NewAuditEntry},
@@ -193,17 +194,6 @@ async fn hamlet_term(conn: &mut PgConnection) -> Result<String, ApiError> {
         .await
         .context("reading the Hamlet term")?
         .ok_or(ApiError::NotFound("village_not_initialized"))
-}
-
-/// Serialises the position numbers of concurrent writes. Taken before any
-/// Region Unit row, as Region writers do.
-async fn lock_village(conn: &mut PgConnection) -> Result<(), ApiError> {
-    sqlx::query_scalar!("SELECT id FROM village WHERE id = 1 FOR UPDATE")
-        .fetch_optional(conn)
-        .await
-        .context("locking the village")?
-        .ok_or(ApiError::NotFound("village_not_initialized"))?;
-    Ok(())
 }
 
 /// The Position, locked until the transaction ends.
