@@ -631,6 +631,19 @@ async fn role_manager_cannot_grant_self_user_manage(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn unchanged_role_update_is_quiet(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.signed_in("kepala", h.admin_role).await;
+    let writers = h.role("Penulis", &["content.write"]).await;
+    let same = h
+        .update(&admin, writers, "Penulis", &["content.write"])
+        .await;
+    assert_eq!(same.status, StatusCode::OK, "{}", same.body);
+    assert_eq!(same.body["name"], "Penulis");
+    assert_eq!(h.role_changes().await, 0);
+}
+
+#[sqlx::test]
 async fn narrowing_a_stronger_role_is_403_stronger_role(pool: PgPool) {
     let h = Harness::new(pool).await;
     let managers = h.role("Pengelola", &["role.manage", "content.write"]).await;

@@ -60,6 +60,22 @@ pub async fn record_reorder(
     Ok(())
 }
 
+/// End a write that changed nothing: commit the empty transaction, which
+/// releases its locks, and answer with the current value. Call it before any
+/// Audit Entry or purge job is written.
+///
+/// # Errors
+/// Fails when the commit fails.
+pub async fn unchanged<T>(
+    tx: sqlx::Transaction<'_, sqlx::Postgres>,
+    value: T,
+) -> Result<Outcome<T>, ApiError> {
+    tx.commit()
+        .await
+        .context("ending a write that changed nothing")?;
+    Ok(Outcome::Unchanged(value))
+}
+
 /// Tell an absent key (`None`, with `#[serde(default)]`) from a `null`
 /// (`Some(None)`) in a field of type `Option<Option<T>>`.
 ///

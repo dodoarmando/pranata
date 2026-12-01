@@ -376,6 +376,41 @@ async fn reorder_needs_the_full_list(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn unchanged_institution_update_is_quiet(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let created = h.institution("BPD", json!([member("Budi", "Ketua")])).await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    let id = created.id();
+    let counts = || async {
+        let audits = sqlx::query_scalar!(
+            r#"SELECT count(*) AS "n!" FROM audit_entries
+               WHERE object_type = 'institution' AND action = 'update'"#
+        )
+        .fetch_one(&h.pool)
+        .await
+        .unwrap();
+        let jobs = sqlx::query_scalar!(
+            r#"SELECT count(*) AS "n!" FROM jobs WHERE kind = 'purge_public_cache'"#
+        )
+        .fetch_one(&h.pool)
+        .await
+        .unwrap();
+        (audits, jobs)
+    };
+    let before = counts().await;
+    let same = h
+        .send(
+            Method::PUT,
+            &format!("/api/admin/institutions/{id}"),
+            Some(update_body(&created.body, created.body["members"].clone())),
+        )
+        .await;
+    assert_eq!(same.status, StatusCode::OK, "{}", same.body);
+    assert_eq!(same.body, created.body);
+    assert_eq!(counts().await, before);
+}
+
+#[sqlx::test]
 async fn reorder_is_audited_on_the_list(pool: PgPool) {
     let h = Harness::new(pool).await;
     let a = h.created("A").await["id"].as_str().unwrap().to_owned();

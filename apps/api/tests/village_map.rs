@@ -865,6 +865,24 @@ async fn empty_landmark_patch_is_quiet(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn unchanged_map_put_is_quiet(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let first = h.map().await.body["updated_at"].clone();
+    let saved = h.put_map(map_body(&first)).await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.body);
+    let (entries, jobs) = (
+        audits(&h.pool, "village").await.len(),
+        purge_jobs(&h.pool).await,
+    );
+
+    let again = h.put_map(map_body(&saved.body["updated_at"])).await;
+    assert_eq!(again.status, StatusCode::OK, "{}", again.body);
+    assert_eq!(again.body, saved.body);
+    assert_eq!(audits(&h.pool, "village").await.len(), entries);
+    assert_eq!(purge_jobs(&h.pool).await, jobs);
+}
+
+#[sqlx::test]
 async fn reorder_is_audited_on_the_list(pool: PgPool) {
     let h = Harness::new(pool).await;
     let a = h.landmark("A").await["id"].as_str().unwrap().to_owned();

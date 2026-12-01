@@ -197,9 +197,8 @@ pub async fn update_region_unit(
     user.require(Permission::VillageManage)?;
     let ApiJson(input) = body?;
     let id = unit_id(id)?;
-    let (unit, job) = region::update(&state.db, user.id, id, input).await?;
-    purge_now(&state, job).await;
-    Ok(Json(unit))
+    let outcome = region::update(&state.db, user.id, id, input).await?;
+    Ok(Json(settle(&state, outcome).await))
 }
 
 /// Deactivate a unit whose RWs and RTs are all inactive, then purge the public

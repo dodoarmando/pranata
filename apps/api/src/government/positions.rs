@@ -361,12 +361,23 @@ pub async fn update(
     actor: UserId,
     id: PositionId,
     input: PositionUpdate,
-) -> Result<(PositionDetail, i64), ApiError> {
+) -> Result<Outcome<PositionDetail>, ApiError> {
     let name = position_name(&input.name)?;
     let mut tx = db.begin().await.context("starting transaction")?;
     let before = lock(&mut tx, id).await?;
     if PositionKind::from_db(&before.kind)? == PositionKind::HamletHead {
         return Err(invalid("name", "position_name_derived"));
+    }
+    let changes = audit::diff(
+        &Tracked {
+            name: before.name.clone(),
+        },
+        &Tracked {
+            name: Some(name.clone()),
+        },
+    );
+    if changes.is_empty() {
+        return unchanged(db, tx, id).await;
     }
     sqlx::query!("UPDATE positions SET name = $2 WHERE id = $1", id.0, name)
         .execute(&mut *tx)
@@ -381,16 +392,16 @@ pub async fn update(
             object_type: OBJECT_TYPE,
             object_id: id.0.to_string(),
             summary: format!("Updated position {}", after.title),
-            changes: audit::diff(
-                &Tracked { name: before.name },
-                &Tracked { name: Some(name) },
-            ),
+            changes,
         },
     )
     .await?;
     let job = enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the position")?;
-    Ok((with_current(db, after).await?, job))
+    Ok(Outcome::Changed {
+        value: with_current(db, after).await?,
+        purge_job: Some(job),
+    })
 }
 
 /// Deactivate a Position nobody holds.

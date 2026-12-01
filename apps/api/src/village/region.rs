@@ -442,7 +442,7 @@ pub async fn update(
     actor: UserId,
     id: RegionUnitId,
     input: RegionUnitUpdate,
-) -> Result<(RegionUnit, i64), ApiError> {
+) -> Result<Outcome<RegionUnit>, ApiError> {
     let name = input.name.as_deref().map(hamlet_name).transpose()?;
     let number = input.number.map(unit_number).transpose()?;
 
@@ -457,6 +457,19 @@ pub async fn update(
         }
         (_, _, _) => return Err(invalid("number", "invalid")),
     };
+    let changes = audit::diff(
+        &Tracked {
+            name: before.name.clone(),
+            number: before.number,
+        },
+        &Tracked {
+            name: name.clone().or_else(|| before.name.clone()),
+            number: number.or(before.number),
+        },
+    );
+    if changes.is_empty() {
+        return unchanged(tx, &before).await;
+    }
     let after = sqlx::query_as!(
         Row,
         "UPDATE region_units
@@ -479,22 +492,16 @@ pub async fn update(
             object_type: OBJECT_TYPE,
             object_id: id.0.to_string(),
             summary: format!("Updated {label}"),
-            changes: audit::diff(
-                &Tracked {
-                    name: before.name.clone(),
-                    number: before.number,
-                },
-                &Tracked {
-                    name: after.name.clone(),
-                    number: after.number,
-                },
-            ),
+            changes,
         },
     )
     .await?;
     let job = writes::enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the region unit")?;
-    Ok((after.unit()?, job))
+    Ok(Outcome::Changed {
+        value: after.unit()?,
+        purge_job: Some(job),
+    })
 }
 
 /// Deactivate a unit whose children are all inactive and whose head Position,

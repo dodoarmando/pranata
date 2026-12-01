@@ -550,6 +550,22 @@ async fn reorder_needs_the_full_list(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn unchanged_unit_patch_is_quiet(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let hamlet = h.hamlet("A").await;
+    let rw = h.child(&hamlet, 3).await;
+    let (audits, jobs) = (h.audit_count("update").await, h.purge_jobs().await);
+    let same = h.patch(&hamlet, json!({"name": " A "})).await;
+    assert_eq!(same.status, StatusCode::OK, "{}", same.body);
+    assert_eq!(same.body["name"], "A");
+    let same = h.patch(&rw, json!({"number": 3})).await;
+    assert_eq!(same.status, StatusCode::OK, "{}", same.body);
+    assert_eq!(same.body["number"], 3);
+    assert_eq!(h.audit_count("update").await, audits);
+    assert_eq!(h.purge_jobs().await, jobs);
+}
+
+#[sqlx::test]
 async fn reorder_is_audited_on_the_list(pool: PgPool) {
     let h = Harness::new(pool).await;
     let (a, b) = (h.hamlet("A").await, h.hamlet("B").await);

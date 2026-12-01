@@ -259,11 +259,22 @@ pub async fn update(
     actor: UserId,
     id: OfficialId,
     input: &OfficialInput,
-) -> Result<(OfficialSummary, i64), ApiError> {
+) -> Result<Outcome<OfficialSummary>, ApiError> {
     let valid = validated(input)?;
     let mut tx = db.begin().await.context("starting transaction")?;
     let before = lock(&mut tx, id).await?;
     ensure_photo_ready(&mut tx, input.photo_asset_id).await?;
+    let changes = audit::diff(
+        &before.tracked(),
+        &Tracked {
+            name: valid.name.clone(),
+            nipd: valid.nipd.clone(),
+            photo_asset_id: input.photo_asset_id,
+        },
+    );
+    if changes.is_empty() {
+        return unchanged(db, tx, before).await;
+    }
     let after = sqlx::query_as!(
         Row,
         "UPDATE officials SET name = $2, nipd = $3, photo_asset_id = $4
@@ -285,13 +296,16 @@ pub async fn update(
             object_type: OBJECT_TYPE,
             object_id: id.0.to_string(),
             summary: format!("Updated official {}", after.name),
-            changes: audit::diff(&before.tracked(), &after.tracked()),
+            changes,
         },
     )
     .await?;
     let job = enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the official")?;
-    Ok((summary(db, after).await?, job))
+    Ok(Outcome::Changed {
+        value: summary(db, after).await?,
+        purge_job: Some(job),
+    })
 }
 
 /// Deactivate an Official who holds no Position.

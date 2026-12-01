@@ -10,7 +10,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::writes::{self, enqueue_purge, invalid, lock_village};
+use crate::writes::{self, Outcome, enqueue_purge, invalid, lock_village};
 use crate::{
     ApiError,
     audit::{self, AuditAction, NewAuditEntry},
@@ -376,7 +376,7 @@ pub async fn update(
     actor: UserId,
     id: InstitutionId,
     input: InstitutionUpdate,
-) -> Result<(Institution, i64), ApiError> {
+) -> Result<Outcome<Institution>, ApiError> {
     let fields = validated(
         &input.name,
         input.abbreviation,
@@ -388,6 +388,23 @@ pub async fn update(
     let before = detail_locked(&mut tx, id).await?;
     if before.updated_at != input.updated_at {
         return Err(ApiError::Conflict("stale_write"));
+    }
+    let changes = audit::diff(
+        &Tracked {
+            name: before.name.clone(),
+            abbreviation: before.abbreviation.clone(),
+            description: before.description.clone(),
+            members: before.members.clone(),
+        },
+        &Tracked {
+            name: fields.name.clone(),
+            abbreviation: fields.abbreviation.clone(),
+            description: fields.description.clone(),
+            members: fields.members.clone(),
+        },
+    );
+    if changes.is_empty() {
+        return writes::unchanged(tx, before).await;
     }
     sqlx::query!(
         "UPDATE institutions
@@ -403,20 +420,6 @@ pub async fn update(
     .map_err(taken)?;
     replace_members(&mut tx, id.0, &fields.members).await?;
     let after = detail(&mut tx, id.0).await?;
-    let changes = audit::diff(
-        &Tracked {
-            name: before.name,
-            abbreviation: before.abbreviation,
-            description: before.description,
-            members: before.members,
-        },
-        &Tracked {
-            name: fields.name,
-            abbreviation: fields.abbreviation,
-            description: fields.description,
-            members: fields.members,
-        },
-    );
     audit::record(
         &mut tx,
         NewAuditEntry {
@@ -431,7 +434,10 @@ pub async fn update(
     .await?;
     let job = enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the institution")?;
-    Ok((after, job))
+    Ok(Outcome::Changed {
+        value: after,
+        purge_job: Some(job),
+    })
 }
 
 /// The Institution as stored, or 404.

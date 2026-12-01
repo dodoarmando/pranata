@@ -15,7 +15,7 @@ use super::{
     landmarks::{self, Landmark},
     settings::TileSource,
 };
-use crate::writes::{enqueue_purge, invalid};
+use crate::writes::{self, Outcome, enqueue_purge, invalid};
 use crate::{
     ApiError,
     audit::{self, AuditAction, FieldChange, NewAuditEntry},
@@ -337,12 +337,25 @@ pub async fn update(
     db: &PgPool,
     actor: crate::ids::UserId,
     input: MapUpdate,
-) -> Result<(VillageMap, i64), ApiError> {
+) -> Result<Outcome<VillageMap>, ApiError> {
     let (office, facts) = validated(&input)?;
     let mut tx = db.begin().await.context("starting transaction")?;
     let before = stored(&mut tx, true).await?;
     if before.updated_at != input.updated_at {
         return Err(ApiError::Conflict("stale_write"));
+    }
+    let changes = audit::diff(
+        &Tracked {
+            office: before.office,
+            facts: before.facts,
+        },
+        &Tracked {
+            office,
+            facts: facts.clone(),
+        },
+    );
+    if changes.is_empty() {
+        return writes::unchanged(tx, get(db).await?).await;
     }
     sqlx::query!(
         "UPDATE village
@@ -364,13 +377,6 @@ pub async fn update(
     .execute(&mut *tx)
     .await
     .context("updating the village map")?;
-    let changes = audit::diff(
-        &Tracked {
-            office: before.office,
-            facts: before.facts,
-        },
-        &Tracked { office, facts },
-    );
     audit::record(
         &mut tx,
         NewAuditEntry {
@@ -385,7 +391,10 @@ pub async fn update(
     .await?;
     let job = enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the village map")?;
-    Ok((get(db).await?, job))
+    Ok(Outcome::Changed {
+        value: get(db).await?,
+        purge_job: Some(job),
+    })
 }
 
 /// The audit change of a boundary write: only how many positions it held.

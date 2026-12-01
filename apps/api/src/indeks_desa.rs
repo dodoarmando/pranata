@@ -14,7 +14,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::writes::{enqueue_purge, invalid, lock_village};
+use crate::writes::{self, Outcome, enqueue_purge, invalid, lock_village};
 use crate::{
     ApiError, FieldError,
     audit::{self, AuditAction, NewAuditEntry},
@@ -598,7 +598,7 @@ pub async fn update(
     actor: UserId,
     id: EditionId,
     input: EditionUpdate,
-) -> Result<(Edition, i64), ApiError> {
+) -> Result<Outcome<Edition>, ApiError> {
     let fields = validated(
         input.year,
         input.score_units,
@@ -610,6 +610,23 @@ pub async fn update(
     let before = detail_locked(&mut tx, id).await?;
     if before.updated_at != input.updated_at {
         return Err(ApiError::Conflict("stale_write"));
+    }
+    let changes = audit::diff(
+        &Tracked {
+            year: before.year,
+            score_units: before.score_units,
+            status: before.status,
+            dimensions: before.dimensions.clone(),
+        },
+        &Tracked {
+            year: i32::from(fields.year),
+            score_units: fields.score_units,
+            status: fields.status,
+            dimensions: fields.dimensions.clone(),
+        },
+    );
+    if changes.is_empty() {
+        return writes::unchanged(tx, before).await;
     }
     sqlx::query!(
         "UPDATE indeks_desa_editions
@@ -626,20 +643,6 @@ pub async fn update(
     .map_err(taken)?;
     replace_dimensions(&mut tx, id.0, &fields.dimensions).await?;
     let after = detail(&mut tx, id.0).await?;
-    let changes = audit::diff(
-        &Tracked {
-            year: before.year,
-            score_units: before.score_units,
-            status: before.status,
-            dimensions: before.dimensions,
-        },
-        &Tracked {
-            year: after.year,
-            score_units: after.score_units,
-            status: after.status,
-            dimensions: after.dimensions.clone(),
-        },
-    );
     audit::record(
         &mut tx,
         NewAuditEntry {
@@ -654,7 +657,10 @@ pub async fn update(
     .await?;
     let job = enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the edition")?;
-    Ok((after, job))
+    Ok(Outcome::Changed {
+        value: after,
+        purge_job: Some(job),
+    })
 }
 
 /// Delete an Edition and its dimension scores.

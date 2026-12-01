@@ -14,7 +14,10 @@ use crate::{
     access::Permission,
     auth::CurrentUser,
     error::Problem,
-    http::{json::ApiJson, purge::purge_now},
+    http::{
+        json::ApiJson,
+        purge::{purge_now, settle},
+    },
     ids::EditionId,
     indeks_desa::{self, Edition, EditionUpdate, NewEdition, PublicEdition},
 };
@@ -118,9 +121,8 @@ pub async fn update_indeks_desa_edition(
     user.require(Permission::VillageManage)?;
     let ApiJson(input) = body?;
     let id = edition_id(id)?;
-    let (edition, job) = indeks_desa::update(&state.db, user.id, id, input).await?;
-    purge_now(&state, job).await;
-    Ok(Json(edition))
+    let outcome = indeks_desa::update(&state.db, user.id, id, input).await?;
+    Ok(Json(settle(&state, outcome).await))
 }
 
 /// Delete an Edition and its dimension scores, then purge the public cache.

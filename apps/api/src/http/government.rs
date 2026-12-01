@@ -155,9 +155,8 @@ pub async fn update_position(
     user.require(Permission::VillageManage)?;
     let ApiJson(input) = body?;
     let id = position_id(id)?;
-    let (position, job) = positions::update(&state.db, user.id, id, input).await?;
-    purge_now(&state, job).await;
-    Ok(Json(position))
+    let outcome = positions::update(&state.db, user.id, id, input).await?;
+    Ok(Json(settle(&state, outcome).await))
 }
 
 /// Deactivate a Position nobody holds, then purge the public cache.
@@ -351,9 +350,8 @@ pub async fn update_official(
     user.require(Permission::VillageManage)?;
     let ApiJson(input) = body?;
     let id = official_id(id)?;
-    let (official, job) = officials::update(&state.db, user.id, id, &input).await?;
-    purge_now(&state, job).await;
-    Ok(Json(official))
+    let outcome = officials::update(&state.db, user.id, id, &input).await?;
+    Ok(Json(settle(&state, outcome).await))
 }
 
 /// Deactivate an Official who holds no Position, then purge the public cache.

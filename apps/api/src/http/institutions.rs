@@ -14,7 +14,10 @@ use crate::{
     access::Permission,
     auth::CurrentUser,
     error::Problem,
-    http::{json::ApiJson, purge::purge_now},
+    http::{
+        json::ApiJson,
+        purge::{purge_now, settle},
+    },
     ids::InstitutionId,
     institutions::{self, Institution, InstitutionOrder, InstitutionUpdate, NewInstitution},
 };
@@ -118,9 +121,8 @@ pub async fn update_institution(
     user.require(Permission::VillageManage)?;
     let ApiJson(input) = body?;
     let id = institution_id(id)?;
-    let (institution, job) = institutions::update(&state.db, user.id, id, input).await?;
-    purge_now(&state, job).await;
-    Ok(Json(institution))
+    let outcome = institutions::update(&state.db, user.id, id, input).await?;
+    Ok(Json(settle(&state, outcome).await))
 }
 
 /// Delete an Institution and its members, then purge the public cache.
