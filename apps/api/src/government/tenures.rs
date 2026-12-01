@@ -372,7 +372,8 @@ struct Stored {
 }
 
 /// Lock for a write on `position`: the village row, the Hamlet row of a
-/// Hamlet head, then the Position, returning whether it is active.
+/// Hamlet head, then the Position, returning whether it is active. A Hamlet
+/// head whose Hamlet is inactive counts as inactive.
 async fn lock_position(conn: &mut PgConnection, position: Uuid) -> Result<bool, ApiError> {
     sqlx::query_scalar!("SELECT id FROM village WHERE id = 1 FOR SHARE")
         .fetch_optional(&mut *conn)
@@ -384,22 +385,24 @@ async fn lock_position(conn: &mut PgConnection, position: Uuid) -> Result<bool, 
         .await
         .context("reading the Position")?
         .ok_or(ApiError::NotFound("position_not_found"))?;
-    if let Some(hamlet) = hamlet {
-        sqlx::query_scalar!(
-            "SELECT id FROM region_units WHERE id = $1 FOR SHARE",
+    let hamlet_active = match hamlet {
+        Some(hamlet) => sqlx::query_scalar!(
+            "SELECT is_active FROM region_units WHERE id = $1 FOR SHARE",
             hamlet
         )
         .fetch_one(&mut *conn)
         .await
-        .context("locking the Hamlet")?;
-    }
-    Ok(sqlx::query_scalar!(
+        .context("locking the Hamlet")?,
+        None => true,
+    };
+    let active = sqlx::query_scalar!(
         "SELECT is_active FROM positions WHERE id = $1 FOR UPDATE",
         position
     )
     .fetch_one(conn)
     .await
-    .context("locking the Position")?)
+    .context("locking the Position")?;
+    Ok(active && hamlet_active)
 }
 
 /// Lock the Position of Tenure `id`, then the Tenure, and read it.
@@ -428,8 +431,10 @@ async fn lock_tenure(conn: &mut PgConnection, id: TenureId) -> Result<Stored, Ap
     })
 }
 
-/// Another Tenure of the Position whose days, both ends inclusive and an open
-/// end counted as `today`, share a day with `starts_on` to `ends_on`.
+/// Another Tenure of the Position that overlaps `starts_on` to `ends_on`, an
+/// open end counted as `today`. Two Tenures may share exactly the handover
+/// day (a successor starts on the day its predecessor ends), but not start on
+/// the same day or share more than that.
 async fn overlaps(
     conn: &mut PgConnection,
     position: Uuid,
@@ -443,8 +448,9 @@ async fn overlaps(
                SELECT 1 FROM tenures
                WHERE position_id = $1
                  AND ($2::uuid IS NULL OR id <> $2)
-                 AND starts_on <= COALESCE($4::date, $5)
-                 AND COALESCE(ends_on, $5) >= $3
+                 AND (starts_on = $3
+                      OR (starts_on < COALESCE($4::date, $5)
+                          AND $3 < COALESCE(ends_on, $5)))
            ) AS "overlaps!""#,
         position,
         except,
@@ -480,7 +486,8 @@ async fn record(
     Ok(())
 }
 
-/// Record a Tenure. `today` is the date in the Village time zone.
+/// Record a Tenure. `today` is the date in the Village time zone. A Hamlet
+/// head of an inactive Hamlet is an inactive Position.
 ///
 /// # Errors
 /// 422 `validation_failed` (fields `starts_on` and `ends_on`, codes `invalid`,

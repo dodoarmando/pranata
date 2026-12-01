@@ -330,22 +330,21 @@ async fn ending_frees_the_position(pool: PgPool) {
     let first = h
         .created(&head, &budi, "definitive", "2021-06-01", None)
         .await;
-    // Both ends are inclusive: a successor cannot start on the last day.
-    let ended = h.end(&first, "2026-11-24").await;
+    // The successor may start on the day the predecessor ends.
+    let ended = h.end(&first, TODAY).await;
     assert_eq!(ended.status, StatusCode::OK, "{}", ended.body);
-    assert_eq!(ended.body["ends_on"], "2026-11-24");
+    assert_eq!(ended.body["ends_on"], TODAY);
     h.created(&head, &sari, "appointee", TODAY, None).await;
     assert_eq!(h.active_rows(&head).await, 1);
 
-    // Ending on today's date also frees the position.
+    // A one-day Tenure ended on the day another one starts is the same.
     let other = h.other_position("Sekretaris Desa").await;
     let held = h
         .created(&other, &budi, "definitive", "2020-01-01", None)
         .await;
     assert_eq!(h.end(&held, TODAY).await.status, StatusCode::OK);
     assert_eq!(h.active_rows(&other).await, 0);
-    let overlap = h.tenure(&other, &sari, "acting", TODAY, None).await;
-    assert_eq!(overlap.code(), "tenure_overlaps");
+    h.created(&other, &sari, "acting", TODAY, None).await;
 
     let again = h.end(&held, TODAY).await;
     assert_eq!(again.status, StatusCode::CONFLICT);
@@ -368,11 +367,15 @@ async fn past_tenures_may_not_overlap(pool: PgPool) {
         .await;
     assert_eq!(reply.status, StatusCode::CONFLICT);
     assert_eq!(reply.code(), "tenure_overlaps");
-    // Touching on one day overlaps, as both ends are inclusive.
-    let touching = h
-        .tenure(&head, &budi, "acting", "2014-01-01", Some("2015-06-01"))
+    // Sharing exactly the handover day is allowed.
+    h.created(&head, &budi, "acting", "2014-01-01", Some("2015-06-01"))
         .await;
-    assert_eq!(touching.code(), "tenure_overlaps");
+    // Two days, or the same start day, are not.
+    for (start, end) in [("2013-01-01", "2014-01-02"), ("2014-01-01", "2014-01-01")] {
+        let reply = h.tenure(&head, &budi, "acting", start, Some(end)).await;
+        assert_eq!(reply.status, StatusCode::CONFLICT, "{start}");
+        assert_eq!(reply.code(), "tenure_overlaps", "{start}");
+    }
     // Another Position is not affected.
     let other = h.other_position("Bendahara").await;
     h.created(
@@ -701,4 +704,40 @@ async fn region_tree_shows_hamlet_heads(pool: PgPool) {
         )
         .await;
     assert_eq!(off.code(), "position_has_active_tenure");
+}
+
+#[sqlx::test]
+async fn hamlet_head_of_inactive_hamlet_cannot_get_a_tenure(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let hamlet = h
+        .send(
+            Method::POST,
+            "/api/admin/region/hamlets",
+            Some(json!({"name": "I Cikadu"})),
+        )
+        .await
+        .id();
+    let position = h
+        .send(
+            Method::POST,
+            "/api/admin/positions",
+            Some(json!({"kind": "hamlet_head", "hamlet_id": hamlet})),
+        )
+        .await
+        .id();
+    let budi = h.official("Budi").await;
+    let off = h
+        .send(
+            Method::POST,
+            &format!("/api/admin/region/units/{hamlet}/deactivate"),
+            None,
+        )
+        .await;
+    assert_eq!(off.status, StatusCode::OK, "{}", off.body);
+    let reply = h
+        .tenure(&position, &budi, "definitive", "2026-01-01", None)
+        .await;
+    assert_eq!(reply.status, StatusCode::CONFLICT, "{}", reply.body);
+    assert_eq!(reply.code(), "position_inactive");
+    assert_eq!(h.active_rows(&position).await, 0);
 }

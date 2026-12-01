@@ -24,7 +24,7 @@ use tower::ServiceExt;
 pub struct FixedClock(Mutex<OffsetDateTime>);
 
 impl FixedClock {
-    /// Start at a fixed instant (2026-11-24 08:00 UTC).
+    /// Start at a fixed instant (2026-11-25 08:00 UTC).
     #[must_use]
     #[allow(dead_code)]
     pub fn new() -> Arc<Self> {
