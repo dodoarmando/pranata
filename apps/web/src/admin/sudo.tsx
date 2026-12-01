@@ -115,25 +115,44 @@ export function SudoProvider({ children }: Readonly<{ children: ReactNode }>) {
 				<DialogContent>
 					<form onSubmit={submit} className="grid gap-4">
 						<DialogHeader>
-							<DialogTitle>Konfirmasi kata sandi</DialogTitle>
+							<DialogTitle>
+								{passkeyPending
+									? "Konfirmasi dengan passkey"
+									: "Konfirmasi kata sandi"}
+							</DialogTitle>
 							<DialogDescription>
-								Untuk keamanan, masukkan kata sandi Anda sekali lagi.
+								{passkeyPending
+									? "Ikuti petunjuk di perangkat Anda untuk mengonfirmasi."
+									: "Untuk keamanan, masukkan kata sandi Anda sekali lagi."}
 							</DialogDescription>
 						</DialogHeader>
-						<Field data-invalid={error ? true : undefined}>
-							<FieldLabel htmlFor="sudo-password">Kata sandi</FieldLabel>
-							<Input
-								id="sudo-password"
-								type="password"
-								autoComplete="current-password"
-								autoFocus
-								required
-								value={password}
-								aria-invalid={error ? true : undefined}
-								onChange={(e) => setPassword(e.target.value)}
-							/>
-							{error ? <FieldError role="alert">{error}</FieldError> : null}
-						</Field>
+						{passkeyPending ? null : (
+							<Field data-invalid={error ? true : undefined}>
+								<FieldLabel htmlFor="sudo-password">Kata sandi</FieldLabel>
+								<Input
+									id="sudo-password"
+									type="password"
+									autoComplete="current-password"
+									autoFocus
+									required
+									value={password}
+									aria-invalid={error ? true : undefined}
+									onChange={(e) => setPassword(e.target.value)}
+								/>
+								{error ? <FieldError role="alert">{error}</FieldError> : null}
+							</Field>
+						)}
+						{hasPasskey && !passkeyPending ? (
+							<Button
+								type="button"
+								variant="outline"
+								disabled={pending}
+								onClick={() => void confirmWithPasskey()}
+							>
+								<KeyRoundIcon data-icon="inline-start" />
+								Gunakan passkey
+							</Button>
+						) : null}
 						<DialogFooter>
 							<Button
 								type="button"
@@ -147,17 +166,6 @@ export function SudoProvider({ children }: Readonly<{ children: ReactNode }>) {
 								Konfirmasi
 							</Button>
 						</DialogFooter>
-						{hasPasskey ? (
-							<Button
-								type="button"
-								variant="outline"
-								disabled={pending}
-								onClick={() => void confirmWithPasskey()}
-							>
-								<KeyRoundIcon data-icon="inline-start" />
-								Gunakan passkey
-							</Button>
-						) : null}
 					</form>
 				</DialogContent>
 			</Dialog>

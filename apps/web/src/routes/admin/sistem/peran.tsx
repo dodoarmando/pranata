@@ -5,6 +5,7 @@ import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { RequirePermission } from "@/admin/require-permission";
 import { useSudo } from "@/admin/sudo";
+import { SudoCancelled } from "@/admin/sudo-retry";
 import { ApiError } from "@/api/fetcher";
 import type {
 	CurrentUser,
@@ -215,6 +216,7 @@ function RoleEditor({
 			await queryClient.invalidateQueries({ queryKey: getListRolesQueryKey() });
 			onSaved(saved);
 		} catch (error) {
+			if (error instanceof SudoCancelled) return;
 			toast.error(errorMessage(error));
 		}
 	}
@@ -227,6 +229,7 @@ function RoleEditor({
 			await queryClient.invalidateQueries({ queryKey: getListRolesQueryKey() });
 			onDeleted();
 		} catch (error) {
+			if (error instanceof SudoCancelled) return;
 			setConfirmDelete(false);
 			toast.error(errorMessage(error));
 		}

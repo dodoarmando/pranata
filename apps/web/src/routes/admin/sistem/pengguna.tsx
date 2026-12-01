@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { RequirePermission } from "@/admin/require-permission";
 import { initials } from "@/admin/session";
 import { useSudo } from "@/admin/sudo";
+import { SudoCancelled } from "@/admin/sudo-retry";
 import {
 	AccessLinkDialog,
 	type IssuedLink,
@@ -217,6 +218,7 @@ function UserRow({
 			// The dialog now holds the URL; do not keep it in the cache.
 			issue.reset();
 		} catch (error) {
+			if (error instanceof SudoCancelled) return;
 			toast.error(errorMessage(error));
 		}
 	}
@@ -227,6 +229,7 @@ function UserRow({
 			toast.success("Pengguna diaktifkan kembali.");
 			await queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
 		} catch (error) {
+			if (error instanceof SudoCancelled) return;
 			toast.error(errorMessage(error));
 		}
 	}
@@ -333,6 +336,7 @@ function DeactivateDialog({
 			onClose();
 			await queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
 		} catch (error) {
+			if (error instanceof SudoCancelled) return;
 			toast.error(errorMessage(error));
 		}
 	}
@@ -389,6 +393,7 @@ function RemovePasskeysDialog({
 			onClose();
 			await queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
 		} catch (error) {
+			if (error instanceof SudoCancelled) return;
 			toast.error(errorMessage(error));
 		}
 	}

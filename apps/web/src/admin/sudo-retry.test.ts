@@ -1,6 +1,6 @@
 import { describe, expect, it, rstest } from "@rstest/core";
 import { ApiError } from "@/api/fetcher";
-import { withSudo } from "./sudo-retry";
+import { SudoCancelled, withSudo } from "./sudo-retry";
 
 function problem(code: string, status = 403) {
 	return new ApiError(status, {
@@ -23,11 +23,20 @@ describe("withSudo", () => {
 		expect(confirm).toHaveBeenCalledTimes(1);
 	});
 
-	it("rethrows when the user cancels", async () => {
+	it("rejects with SudoCancelled when the user closes the dialog", async () => {
+		const run = rstest
+			.fn<() => Promise<string>>()
+			.mockRejectedValue(problem("sudo_required"));
+		await expect(withSudo(run, async () => false)).rejects.toBeInstanceOf(
+			SudoCancelled,
+		);
+		expect(run).toHaveBeenCalledTimes(1);
+	});
+
+	it("rejects with the ApiError when sudo_required persists after confirming", async () => {
 		const error = problem("sudo_required");
 		const run = rstest.fn<() => Promise<string>>().mockRejectedValue(error);
-		await expect(withSudo(run, async () => false)).rejects.toBe(error);
-		expect(run).toHaveBeenCalledTimes(1);
+		await expect(withSudo(run, async () => true)).rejects.toBe(error);
 	});
 
 	it("does not loop", async () => {
