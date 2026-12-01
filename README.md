@@ -48,21 +48,17 @@ cargo install sqlx-cli --locked --no-default-features --features rustls,postgres
 
    The web dev server forwards `/api` to the API and serves uploaded photos at `/media`, so no Caddy is needed. The dev-only settings are in `infra/dev/env.sh`. A variable you export yourself takes precedence.
 
-3. Create the Village from a 10-digit code in the bundled region dataset (`apps/api/data/region-codes.csv.gz`). Any code works, for example:
-
-   ```sh
-   just dev-village-init 14.05.03.2002
-   ```
-
-4. Create the first Administrator. The command prints an Access Link, valid for 24 hours and usable once:
+3. Create the first Administrator. The command prints an Access Link, valid for 24 hours and usable once:
 
    ```sh
    just dev-create-admin admin "Admin Desa"
    ```
 
-5. Open the Access Link in a browser and set a password (10 to 128 characters). Then sign in at `/masuk`. Edit the overview and the hero photo at **Desa → Profil desa**. After you save, `http://localhost:3000/` shows the change.
+4. Open the Access Link in a browser and set a password (10 to 128 characters). Then sign in at `/masuk`. While no Village exists, the admin sends you to **Siapkan desa** (the Setup Wizard): enter a 10-digit code from the bundled region dataset (`apps/api/data/region-codes.csv.gz`), for example `14.05.03.2002`, press **Periksa** to check the names it finds, choose what the village calls its Hamlets, and press **Siapkan desa**. `just dev-village-init 14.05.03.2002` does the same from the command line.
 
-6. Try the access screens under **Sistem**: **Pengguna** (Users, with Access Links for new Users), **Peran** (Roles built from the Permission catalogue) and **Log audit** (Audit Log). Sensitive actions ask for your password again when you have not confirmed it in the last 10 minutes. Add a passkey under **Keamanan akun** in the account menu; browsers allow passkeys on `http://localhost`.
+5. Describe the village under **Desa**: **Profil desa** (overview, hero photo, Vision and Mission), **Wilayah** (Hamlets, RW and RT), **Peta** (office location, village facts, boundary and Landmarks), **Perangkat desa** (Positions, Officials and Tenures), **Lembaga desa** (Institutions), **Indeks Desa** (yearly Editions) and **Pengaturan desa** (logo, colour, contacts, office hours, social links). After you save, `http://localhost:3000/` shows the profile changes.
+
+6. Try the access screens under **Sistem**: **Pengguna** (Users, with Access Links for new Users and the Official each User is linked to), **Peran** (Roles built from the Permission catalogue) and **Log audit** (Audit Log). Sensitive actions ask for your password again when you have not confirmed it in the last 10 minutes. Add a passkey under **Keamanan akun** in the account menu; browsers allow passkeys on `http://localhost`.
 
 To start over with an empty database, remove the container and the uploaded files, then repeat from step 1:
 
