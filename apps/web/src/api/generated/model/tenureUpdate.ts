@@ -17,7 +17,8 @@ export interface TenureUpdate {
      */
   decree_number?: string | null;
   /**
-     * A date, and only on a Tenure that has already ended.
+     * A date, and only on a Tenure that has already ended; `null` reopens an
+     * ended Tenure, under the checks of a new one.
      * @nullable
      */
   ends_on?: string | null;

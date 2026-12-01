@@ -543,6 +543,151 @@ async fn tenure_writes_are_audited_and_purge_the_cache(pool: PgPool) {
     assert_eq!(missing.code(), "tenure_not_found");
 }
 
+impl Harness {
+    async fn patch_tenure(&self, id: &str, body: Value) -> Reply {
+        self.send(
+            Method::PATCH,
+            &format!("/api/admin/tenures/{id}"),
+            Some(body),
+        )
+        .await
+    }
+}
+
+#[sqlx::test]
+async fn clearing_the_end_reopens_the_tenure(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let head = h.village_head().await;
+    let budi = h.official("Budi").await;
+    let id = h
+        .created(&head, &budi, "definitive", "2021-06-01", None)
+        .await;
+    assert_eq!(h.end(&id, TODAY).await.status, StatusCode::OK);
+    assert_eq!(h.active_rows(&head).await, 0);
+
+    // Leaving ends_on out keeps the Tenure ended.
+    let kept = h.patch_tenure(&id, json!({"decree_number": "SK 1"})).await;
+    assert_eq!(kept.status, StatusCode::OK, "{}", kept.body);
+    assert_eq!(kept.body["ends_on"], TODAY);
+
+    let purges = h.purge_jobs().await;
+    let reopened = h.patch_tenure(&id, json!({"ends_on": null})).await;
+    assert_eq!(reopened.status, StatusCode::OK, "{}", reopened.body);
+    assert_eq!(reopened.body["ends_on"], Value::Null);
+    assert_eq!(h.active_rows(&head).await, 1);
+    assert_eq!(h.purge_jobs().await, purges + 1);
+    let changes = sqlx::query_scalar!(
+        r#"SELECT changes AS "changes!" FROM audit_entries
+           WHERE object_type = 'tenure' AND action = 'update'
+           ORDER BY id DESC LIMIT 1"#
+    )
+    .fetch_one(&h.pool)
+    .await
+    .unwrap();
+    assert_eq!(changes[0]["field"], "ends_on");
+    assert_eq!(changes[0]["before"], TODAY);
+    assert_eq!(changes[0]["after"], Value::Null);
+
+    // An open Tenure stays open and nothing more is recorded.
+    let (audits, purges) = (
+        h.audit_count("update", "Updated tenure of Budi").await,
+        h.purge_jobs().await,
+    );
+    let again = h.patch_tenure(&id, json!({"ends_on": null})).await;
+    assert_eq!(again.status, StatusCode::OK, "{}", again.body);
+    assert_eq!(h.active_rows(&head).await, 1);
+    assert_eq!(
+        h.audit_count("update", "Updated tenure of Budi").await,
+        audits
+    );
+    assert_eq!(h.purge_jobs().await, purges);
+}
+
+#[sqlx::test]
+async fn reopening_beside_an_active_tenure_is_409(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let head = h.village_head().await;
+    let budi = h.official("Budi").await;
+    let sari = h.official("Sari").await;
+    let first = h
+        .created(&head, &budi, "definitive", "2021-06-01", None)
+        .await;
+    assert_eq!(h.end(&first, "2023-01-01").await.status, StatusCode::OK);
+    h.created(&head, &sari, "definitive", "2023-01-01", None)
+        .await;
+
+    let reopened = h.patch_tenure(&first, json!({"ends_on": null})).await;
+    assert_eq!(reopened.status, StatusCode::CONFLICT, "{}", reopened.body);
+    assert_eq!(reopened.code(), "position_has_active_tenure");
+    assert_eq!(h.active_rows(&head).await, 1);
+
+    // Reopening into the days another Tenure covers is refused too.
+    let other = h.other_position("Sekretaris Desa").await;
+    let early = h
+        .created(
+            &other,
+            &budi,
+            "definitive",
+            "2020-01-01",
+            Some("2021-01-01"),
+        )
+        .await;
+    h.created(
+        &other,
+        &sari,
+        "definitive",
+        "2021-06-01",
+        Some("2022-01-01"),
+    )
+    .await;
+    let reopened = h.patch_tenure(&early, json!({"ends_on": null})).await;
+    assert_eq!(reopened.status, StatusCode::CONFLICT, "{}", reopened.body);
+    assert_eq!(reopened.code(), "tenure_overlaps");
+    assert_eq!(h.active_rows(&other).await, 0);
+}
+
+#[sqlx::test]
+async fn reopening_needs_an_active_position_and_official(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let post = h.other_position("Bendahara").await;
+    let budi = h.official("Budi").await;
+    let id = h
+        .created(&post, &budi, "definitive", "2020-01-01", Some("2021-01-01"))
+        .await;
+    let off = h
+        .send(
+            Method::POST,
+            &format!("/api/admin/officials/{budi}/deactivate"),
+            None,
+        )
+        .await;
+    assert_eq!(off.status, StatusCode::OK, "{}", off.body);
+    let reopened = h.patch_tenure(&id, json!({"ends_on": null})).await;
+    assert_eq!(reopened.status, StatusCode::CONFLICT, "{}", reopened.body);
+    assert_eq!(reopened.code(), "official_inactive");
+
+    let on = h
+        .send(
+            Method::POST,
+            &format!("/api/admin/officials/{budi}/reactivate"),
+            None,
+        )
+        .await;
+    assert_eq!(on.status, StatusCode::OK, "{}", on.body);
+    let off = h
+        .send(
+            Method::POST,
+            &format!("/api/admin/positions/{post}/deactivate"),
+            None,
+        )
+        .await;
+    assert_eq!(off.status, StatusCode::OK, "{}", off.body);
+    let reopened = h.patch_tenure(&id, json!({"ends_on": null})).await;
+    assert_eq!(reopened.status, StatusCode::CONFLICT, "{}", reopened.body);
+    assert_eq!(reopened.code(), "position_inactive");
+    assert_eq!(h.active_rows(&post).await, 0);
+}
+
 #[sqlx::test]
 async fn inactive_positions_and_officials_hold_no_tenure(pool: PgPool) {
     let h = Harness::new(pool).await;

@@ -20,7 +20,7 @@ use super::{
     OfficialRef, TenureKind, TenureSummary, invalid, iso_date, iso_date_opt,
     positions::{PositionKind, position_title},
 };
-use crate::writes::enqueue_purge;
+use crate::writes::{Outcome, enqueue_purge};
 use crate::{
     ApiError,
     audit::{self, AuditAction, NewAuditEntry},
@@ -109,8 +109,11 @@ pub struct NewTenure {
 pub struct TenureUpdate {
     pub kind: Option<TenureKind>,
     pub starts_on: Option<String>,
-    /// A date, and only on a Tenure that has already ended.
-    pub ends_on: Option<String>,
+    /// A date, and only on a Tenure that has already ended; `null` reopens an
+    /// ended Tenure, under the checks of a new one.
+    #[serde(default, deserialize_with = "crate::writes::present")]
+    #[schema(value_type = Option<String>, nullable)]
+    pub ends_on: Option<Option<String>>,
     /// Trimmed, at most 100 characters; an empty text clears the number.
     pub decree_number: Option<String>,
 }
@@ -407,14 +410,15 @@ async fn lock_position(conn: &mut PgConnection, position: Uuid) -> Result<bool, 
     Ok(active && hamlet_active)
 }
 
-/// Lock the Position of Tenure `id`, then the Tenure, and read it.
-async fn lock_tenure(conn: &mut PgConnection, id: TenureId) -> Result<Stored, ApiError> {
+/// Lock the Position of Tenure `id`, then the Tenure, and read it, with
+/// whether its Position is active.
+async fn lock_tenure(conn: &mut PgConnection, id: TenureId) -> Result<(Stored, bool), ApiError> {
     let position = sqlx::query_scalar!("SELECT position_id FROM tenures WHERE id = $1", id.0)
         .fetch_optional(&mut *conn)
         .await
         .context("reading the Tenure")?
         .ok_or_else(not_found)?;
-    lock_position(conn, position).await?;
+    let position_active = lock_position(conn, position).await?;
     let row = sqlx::query!(
         "SELECT id, position_id, kind, starts_on, ends_on, decree_number
          FROM tenures WHERE id = $1 FOR UPDATE",
@@ -423,14 +427,55 @@ async fn lock_tenure(conn: &mut PgConnection, id: TenureId) -> Result<Stored, Ap
     .fetch_one(conn)
     .await
     .context("locking the Tenure")?;
-    Ok(Stored {
+    let stored = Stored {
         id: row.id,
         position_id: row.position_id,
         kind: TenureKind::from_db(&row.kind)?,
         starts_on: row.starts_on,
         ends_on: row.ends_on,
         decree_number: row.decree_number,
-    })
+    };
+    Ok((stored, position_active))
+}
+
+/// The checks of [`create`] for a Tenure that opens again: its Position and
+/// Official are active and nobody else holds the Position. The overlap check
+/// follows in the caller.
+async fn ensure_can_reopen(
+    conn: &mut PgConnection,
+    tenure: &Stored,
+    position_active: bool,
+) -> Result<(), ApiError> {
+    if !position_active {
+        return Err(ApiError::Conflict("position_inactive"));
+    }
+    let official_active = sqlx::query_scalar!(
+        "SELECT o.is_active FROM officials o
+         JOIN tenures t ON t.official_id = o.id
+         WHERE t.id = $1 FOR SHARE OF o",
+        tenure.id
+    )
+    .fetch_one(&mut *conn)
+    .await
+    .context("reading the Official")?;
+    if !official_active {
+        return Err(ApiError::Conflict("official_inactive"));
+    }
+    let held = sqlx::query_scalar!(
+        r#"SELECT EXISTS (
+               SELECT 1 FROM tenures
+               WHERE position_id = $1 AND ends_on IS NULL AND id <> $2
+           ) AS "held!""#,
+        tenure.position_id,
+        tenure.id
+    )
+    .fetch_one(conn)
+    .await
+    .context("checking the Tenures")?;
+    if held {
+        return Err(ApiError::Conflict("position_has_active_tenure"));
+    }
+    Ok(())
 }
 
 /// Another Tenure of the Position that overlaps `starts_on` to `ends_on`, an
@@ -577,15 +622,17 @@ pub async fn create(
 ///
 /// # Errors
 /// As [`create`] for the dates, plus 422 on field `ends_on`, code `invalid`,
-/// when the Tenure has not ended or the date is `null`; 404
-/// `tenure_not_found`; 409 `position_has_active_tenure` or `tenure_overlaps`.
+/// when the Tenure has not ended and the date is not `null`; 404
+/// `tenure_not_found`; 409 `position_has_active_tenure` or `tenure_overlaps`,
+/// and, when `ends_on` is `null` on an ended Tenure, `position_inactive` or
+/// `official_inactive`.
 pub async fn update(
     db: &PgPool,
     actor: UserId,
     today: Date,
     id: TenureId,
     input: TenureUpdate,
-) -> Result<(TenureDetail, i64), ApiError> {
+) -> Result<Outcome<TenureDetail>, ApiError> {
     let starts_on = input
         .starts_on
         .as_deref()
@@ -593,8 +640,13 @@ pub async fn update(
         .transpose()?;
     let ends_on = input
         .ends_on
-        .as_deref()
-        .map(|text| parse_date("ends_on", text, today))
+        .as_ref()
+        .map(|ends_on| {
+            ends_on
+                .as_deref()
+                .map(|text| parse_date("ends_on", text, today))
+                .transpose()
+        })
         .transpose()?;
     let decree_number = input
         .decree_number
@@ -603,18 +655,21 @@ pub async fn update(
         .transpose()?;
 
     let mut tx = db.begin().await.context("starting transaction")?;
-    let before = lock_tenure(&mut tx, id).await?;
-    if ends_on.is_some() && before.ends_on.is_none() {
+    let (before, position_active) = lock_tenure(&mut tx, id).await?;
+    if matches!(ends_on, Some(Some(_))) && before.ends_on.is_none() {
         return Err(invalid("ends_on", "invalid"));
     }
     let after = Stored {
         kind: input.kind.unwrap_or(before.kind),
         starts_on: starts_on.unwrap_or(before.starts_on),
-        ends_on: ends_on.or(before.ends_on),
+        ends_on: ends_on.unwrap_or(before.ends_on),
         decree_number: decree_number.unwrap_or_else(|| before.decree_number.clone()),
         ..before.clone()
     };
     check_range(after.starts_on, after.ends_on)?;
+    if before.ends_on.is_some() && after.ends_on.is_none() {
+        ensure_can_reopen(&mut tx, &after, position_active).await?;
+    }
     if overlaps(
         &mut tx,
         after.position_id,
@@ -627,6 +682,11 @@ pub async fn update(
     {
         return Err(ApiError::Conflict("tenure_overlaps"));
     }
+    let changes = audit::diff(&Tracked::of(&before), &Tracked::of(&after));
+    if changes.is_empty() {
+        tx.commit().await.context("ending the Tenure transaction")?;
+        return Ok(Outcome::Unchanged(detail(db, id.0).await?));
+    }
     write(&mut tx, &after).await?;
     let name = holder(&mut tx, id.0).await?;
     record(
@@ -635,12 +695,15 @@ pub async fn update(
         AuditAction::Update,
         id.0,
         format!("Updated tenure of {name}"),
-        audit::diff(&Tracked::of(&before), &Tracked::of(&after)),
+        changes,
     )
     .await?;
     let job = enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the Tenure")?;
-    Ok((detail(db, id.0).await?, job))
+    Ok(Outcome::Changed {
+        value: detail(db, id.0).await?,
+        purge_job: Some(job),
+    })
 }
 
 /// End an active Tenure.
@@ -658,7 +721,7 @@ pub async fn end(
 ) -> Result<(TenureDetail, i64), ApiError> {
     let ends_on = parse_date("ends_on", &input.ends_on, today)?;
     let mut tx = db.begin().await.context("starting transaction")?;
-    let before = lock_tenure(&mut tx, id).await?;
+    let (before, _) = lock_tenure(&mut tx, id).await?;
     if before.ends_on.is_some() {
         return Err(ApiError::Conflict("tenure_ended"));
     }
