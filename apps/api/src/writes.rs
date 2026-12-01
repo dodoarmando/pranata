@@ -5,6 +5,8 @@ use anyhow::Context;
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 
+use crate::audit::{self, AuditAction, NewAuditEntry};
+use crate::ids::UserId;
 use crate::jobs::{self, Job};
 use crate::{ApiError, FieldError};
 
@@ -28,6 +30,33 @@ pub async fn lock_village(conn: &mut PgConnection) -> Result<(), ApiError> {
         .await
         .context("locking the village")?
         .ok_or(ApiError::NotFound("village_not_initialized"))?;
+    Ok(())
+}
+
+/// Record a reorder on the list's own object type: one `Update` entry with
+/// `object_id = "order"` and the summary "{list} reordered" (see the
+/// [`audit`] module doc).
+///
+/// # Errors
+/// Fails when the insert fails.
+pub async fn record_reorder(
+    conn: &mut PgConnection,
+    actor: UserId,
+    object_type: &str,
+    list: &str,
+) -> Result<(), ApiError> {
+    audit::record(
+        conn,
+        NewAuditEntry {
+            actor: Some(actor),
+            action: AuditAction::Update,
+            object_type,
+            object_id: "order".to_owned(),
+            summary: format!("{list} reordered"),
+            changes: Vec::new(),
+        },
+    )
+    .await?;
     Ok(())
 }
 

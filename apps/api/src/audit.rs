@@ -1,5 +1,10 @@
 //! Append-only audit log (D-35). Entries are written in the same transaction
 //! as the change they describe; the app role cannot update or delete them.
+//!
+//! A reorder of a list is recorded on the list's own `object_type` (for
+//! example `region_unit`, `position`, `institution`, `landmark`) as one
+//! `Update` with `object_id = "order"` and the summary "{List} reordered".
+//! Every reorder follows this; `writes::record_reorder` writes it.
 
 use std::collections::BTreeSet;
 

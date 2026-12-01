@@ -10,7 +10,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::boundary::{inside_indonesia, latitude_in_box, longitude_in_box};
-use crate::writes::{Outcome, enqueue_purge, invalid, lock_village};
+use crate::writes::{self, Outcome, enqueue_purge, invalid, lock_village};
 use crate::{
     ApiError,
     audit::{self, AuditAction, NewAuditEntry},
@@ -379,18 +379,7 @@ pub async fn reorder(db: &PgPool, actor: UserId, ids: &[Uuid]) -> Result<i64, Ap
     .execute(&mut *tx)
     .await
     .context("reordering the landmarks")?;
-    audit::record(
-        &mut tx,
-        NewAuditEntry {
-            actor: Some(actor),
-            action: AuditAction::Update,
-            object_type: "village",
-            object_id: "1".to_owned(),
-            summary: "Landmarks reordered".to_owned(),
-            changes: Vec::new(),
-        },
-    )
-    .await?;
+    writes::record_reorder(&mut tx, actor, OBJECT_TYPE, "Landmarks").await?;
     let job = enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the order")?;
     Ok(job)

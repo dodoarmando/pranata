@@ -10,7 +10,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::writes::{enqueue_purge, invalid, lock_village};
+use crate::writes::{self, enqueue_purge, invalid, lock_village};
 use crate::{
     ApiError,
     audit::{self, AuditAction, NewAuditEntry},
@@ -502,18 +502,7 @@ pub async fn reorder(db: &PgPool, actor: UserId, ids: &[Uuid]) -> Result<i64, Ap
     .execute(&mut *tx)
     .await
     .context("reordering the institutions")?;
-    audit::record(
-        &mut tx,
-        NewAuditEntry {
-            actor: Some(actor),
-            action: AuditAction::Update,
-            object_type: "village",
-            object_id: "1".to_owned(),
-            summary: "Institutions reordered".to_owned(),
-            changes: Vec::new(),
-        },
-    )
-    .await?;
+    writes::record_reorder(&mut tx, actor, OBJECT_TYPE, "Institutions").await?;
     let job = enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the order")?;
     Ok(job)
