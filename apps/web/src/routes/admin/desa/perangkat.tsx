@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { MoreHorizontalIcon, PlusIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { errorMessage } from "@/admin/government/error-message";
@@ -8,37 +8,28 @@ import {
 	OfficialDialog,
 	type OfficialTarget,
 } from "@/admin/government/official-dialog";
+import { OfficialTable } from "@/admin/government/official-table";
 import {
 	PositionDialog,
 	type PositionTarget,
 } from "@/admin/government/position-dialog";
+import { PositionTable } from "@/admin/government/position-table";
+import { Empty, OfficialCell, RowMenu } from "@/admin/government/shared";
 import {
 	TenureDialog,
 	type TenureTarget,
 } from "@/admin/government/tenure-dialog";
-import { OrderButtons } from "@/admin/order-buttons";
 import { RequirePermission } from "@/admin/require-permission";
-import { initials } from "@/admin/session";
 import {
 	getListOfficialsQueryKey,
 	getListPositionsQueryKey,
 	getListTenuresQueryKey,
-	useDeactivateOfficial,
-	useDeactivatePosition,
 	useListOfficials,
 	useListPositions,
 	useListTenures,
-	useReactivateOfficial,
-	useReactivatePosition,
 	useReorderPositions,
 } from "@/api/generated/government/government";
-import type {
-	MediaRef,
-	OfficialRef,
-	OfficialSummary,
-	PositionDetail,
-	TenureDetail,
-} from "@/api/generated/model";
+import type { TenureDetail } from "@/api/generated/model";
 import {
 	getGetPublicVillageQueryKey,
 	getPublicVillage,
@@ -49,12 +40,7 @@ import {
 } from "@/api/generated/region/region";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
 	Table,
@@ -77,15 +63,6 @@ export const Route = createFileRoute("/admin/desa/perangkat")({
 	),
 });
 
-const FALLBACK_TIME_ZONE = "Asia/Jakarta";
-
-function photoUrl(photo: MediaRef | null | undefined): string | null {
-	const variants = [...(photo?.variants ?? [])].sort(
-		(a, b) => a.width - b.width,
-	);
-	return (variants.find((v) => v.width >= 96) ?? variants.at(-1))?.url ?? null;
-}
-
 function GovernmentPage() {
 	const queryClient = useQueryClient();
 	const active = useListTenures({ status: "active" });
@@ -104,7 +81,7 @@ function GovernmentPage() {
 	const [position, setPosition] = useState<PositionTarget | null>(null);
 	const [official, setOfficial] = useState<OfficialTarget | null>(null);
 
-	const failed = [active, ended, positions, officials, tree].find(
+	const failed = [active, ended, positions, officials, tree, village].find(
 		(q) => q.isError,
 	);
 	if (failed) {
@@ -119,7 +96,8 @@ function GovernmentPage() {
 		!ended.data ||
 		!positions.data ||
 		!officials.data ||
-		!tree.data
+		!tree.data ||
+		!village.data
 	) {
 		return (
 			<div className="mx-auto flex max-w-5xl flex-col gap-4">
@@ -130,7 +108,7 @@ function GovernmentPage() {
 	}
 
 	const term = tree.data.hamlet_term;
-	const today = todayIn(village.data?.time_zone ?? FALLBACK_TIME_ZONE);
+	const today = todayIn(village.data.time_zone);
 	const allPositions = positions.data;
 	// Hamlets that still need a head Position, active ones only.
 	const withHead = new Set(
@@ -258,74 +236,6 @@ function GovernmentPage() {
 	);
 }
 
-function Avatar({
-	name,
-	photo,
-}: Readonly<{ name: string; photo?: MediaRef | null }>) {
-	const url = photoUrl(photo);
-	return url ? (
-		<img
-			src={url}
-			alt=""
-			className="size-8 shrink-0 rounded-lg object-cover"
-			width={32}
-			height={32}
-		/>
-	) : (
-		<span
-			aria-hidden="true"
-			className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-xs font-medium"
-		>
-			{initials(name)}
-		</span>
-	);
-}
-
-function OfficialCell({ official }: Readonly<{ official: OfficialRef }>) {
-	return (
-		<div className="flex items-center gap-3">
-			<Avatar name={official.name} photo={official.photo} />
-			<span className="grid leading-tight">
-				<span className="font-medium">{official.name}</span>
-				<span className="text-xs text-muted-foreground">
-					{official.nipd ? `NIPD ${official.nipd}` : "Tanpa NIPD"}
-				</span>
-			</span>
-		</div>
-	);
-}
-
-function RowMenu({
-	label,
-	children,
-}: Readonly<{ label: string; children: React.ReactNode }>) {
-	return (
-		<DropdownMenu>
-			<DropdownMenuTrigger
-				render={
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon"
-						aria-label={label}
-					/>
-				}
-			>
-				<MoreHorizontalIcon aria-hidden="true" />
-			</DropdownMenuTrigger>
-			<DropdownMenuContent align="end">{children}</DropdownMenuContent>
-		</DropdownMenu>
-	);
-}
-
-function Empty({ children }: Readonly<{ children: React.ReactNode }>) {
-	return (
-		<p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-			{children}
-		</p>
-	);
-}
-
 function TenureTable({
 	rows,
 	history,
@@ -388,197 +298,6 @@ function TenureTable({
 								{history ? null : (
 									<DropdownMenuItem onClick={() => onEnd(row)}>
 										Akhiri masa jabatan
-									</DropdownMenuItem>
-								)}
-							</RowMenu>
-						</TableCell>
-					</TableRow>
-				))}
-			</TableBody>
-		</Table>
-	);
-}
-
-function PositionTable({
-	rows,
-	onMove,
-	onRename,
-	onChanged,
-}: Readonly<{
-	rows: PositionDetail[];
-	onMove: (from: number, to: number) => void;
-	onRename: (position: PositionDetail) => void;
-	onChanged: () => Promise<unknown>;
-}>) {
-	const deactivate = useDeactivatePosition();
-	const reactivate = useReactivatePosition();
-
-	async function run(action: () => Promise<unknown>, done: string) {
-		try {
-			await action();
-			toast.success(done);
-		} catch (error) {
-			toast.error(errorMessage(error));
-		}
-		await onChanged();
-	}
-
-	return (
-		<Table>
-			<TableHeader>
-				<TableRow>
-					<TableHead>Jabatan</TableHead>
-					<TableHead>Pemegang</TableHead>
-					<TableHead>Urutan</TableHead>
-					<TableHead>
-						<span className="sr-only">Aksi</span>
-					</TableHead>
-				</TableRow>
-			</TableHeader>
-			<TableBody>
-				{rows.map((row, index) => (
-					<TableRow key={row.id}>
-						<TableCell>
-							<span className="font-medium">{row.title}</span>
-							{row.is_active ? null : (
-								<Badge variant="secondary" className="ml-2">
-									nonaktif
-								</Badge>
-							)}
-						</TableCell>
-						<TableCell>
-							{row.current ? (
-								row.current.official.name
-							) : (
-								<span className="text-muted-foreground">Belum terisi</span>
-							)}
-						</TableCell>
-						<TableCell>
-							<OrderButtons
-								index={index}
-								count={rows.length}
-								label={row.title}
-								onMove={(to) => onMove(index, to)}
-							/>
-						</TableCell>
-						<TableCell className="text-right">
-							<RowMenu label={`Menu ${row.title}`}>
-								{row.kind === "hamlet_head" ? null : (
-									<DropdownMenuItem onClick={() => onRename(row)}>
-										Ubah nama
-									</DropdownMenuItem>
-								)}
-								{row.is_active ? (
-									<DropdownMenuItem
-										onClick={() =>
-											void run(
-												() => deactivate.mutateAsync({ id: row.id }),
-												`${row.title} dinonaktifkan.`,
-											)
-										}
-									>
-										Nonaktifkan
-									</DropdownMenuItem>
-								) : (
-									<DropdownMenuItem
-										onClick={() =>
-											void run(
-												() => reactivate.mutateAsync({ id: row.id }),
-												`${row.title} diaktifkan kembali.`,
-											)
-										}
-									>
-										Aktifkan kembali
-									</DropdownMenuItem>
-								)}
-							</RowMenu>
-						</TableCell>
-					</TableRow>
-				))}
-			</TableBody>
-		</Table>
-	);
-}
-
-function OfficialTable({
-	rows,
-	onEdit,
-	onChanged,
-}: Readonly<{
-	rows: OfficialSummary[];
-	onEdit: (official: OfficialSummary) => void;
-	onChanged: () => Promise<unknown>;
-}>) {
-	const deactivate = useDeactivateOfficial();
-	const reactivate = useReactivateOfficial();
-
-	async function run(action: () => Promise<unknown>, done: string) {
-		try {
-			await action();
-			toast.success(done);
-		} catch (error) {
-			toast.error(errorMessage(error));
-		}
-		await onChanged();
-	}
-
-	if (rows.length === 0) return <Empty>Belum ada perangkat desa.</Empty>;
-	return (
-		<Table>
-			<TableHeader>
-				<TableRow>
-					<TableHead>Perangkat desa</TableHead>
-					<TableHead>Menjabat sebagai</TableHead>
-					<TableHead>Status</TableHead>
-					<TableHead>
-						<span className="sr-only">Aksi</span>
-					</TableHead>
-				</TableRow>
-			</TableHeader>
-			<TableBody>
-				{rows.map((row) => (
-					<TableRow key={row.id}>
-						<TableCell>
-							<OfficialCell official={row} />
-						</TableCell>
-						<TableCell>
-							{row.positions.length > 0 ? (
-								row.positions.join(", ")
-							) : (
-								<span className="text-muted-foreground">—</span>
-							)}
-						</TableCell>
-						<TableCell>
-							<Badge variant={row.is_active ? "outline" : "secondary"}>
-								{row.is_active ? "Aktif" : "Nonaktif"}
-							</Badge>
-						</TableCell>
-						<TableCell className="text-right">
-							<RowMenu label={`Menu ${row.name}`}>
-								<DropdownMenuItem onClick={() => onEdit(row)}>
-									Ubah
-								</DropdownMenuItem>
-								{row.is_active ? (
-									<DropdownMenuItem
-										onClick={() =>
-											void run(
-												() => deactivate.mutateAsync({ id: row.id }),
-												`${row.name} dinonaktifkan.`,
-											)
-										}
-									>
-										Nonaktifkan
-									</DropdownMenuItem>
-								) : (
-									<DropdownMenuItem
-										onClick={() =>
-											void run(
-												() => reactivate.mutateAsync({ id: row.id }),
-												`${row.name} diaktifkan kembali.`,
-											)
-										}
-									>
-										Aktifkan kembali
 									</DropdownMenuItem>
 								)}
 							</RowMenu>
