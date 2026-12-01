@@ -1,7 +1,7 @@
 #![allow(clippy::needless_pass_by_value)] // `json!` borrows its operands, so builders take owned values for brevity.
 
 use pranata::media::{MediaRef, MediaVariant};
-use pranata::rich_text::{RichTextError, to_html, validate};
+use pranata::rich_text::{RichTextError, plain_text, to_html, to_html_for_site, validate};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -61,15 +61,15 @@ fn allowed_links_render_with_rel() {
     };
     assert_eq!(
         render(&link(" HTTPS://example.com/a?b=1&c=2 ")),
-        "<p><a href=\"HTTPS://example.com/a?b=1&amp;c=2\" rel=\"noopener nofollow\" target=\"_blank\">x</a></p>"
+        "<p><a href=\"HTTPS://example.com/a?b=1&amp;c=2\" rel=\"noopener noreferrer nofollow\" target=\"_blank\">x</a></p>"
     );
     assert_eq!(
         render(&link("mailto:a@example.com")),
-        "<p><a href=\"mailto:a@example.com\" rel=\"noopener nofollow\">x</a></p>"
+        "<p><a href=\"mailto:a@example.com\" rel=\"noopener noreferrer nofollow\">x</a></p>"
     );
     assert_eq!(
         render(&link("tel:+62123")),
-        "<p><a href=\"tel:+62123\" rel=\"noopener nofollow\">x</a></p>"
+        "<p><a href=\"tel:+62123\" rel=\"noopener noreferrer nofollow\">x</a></p>"
     );
 }
 
@@ -100,7 +100,7 @@ fn youtube_renders_facade_without_iframe() {
     let html = render(&d);
     assert!(!html.contains("<iframe"));
     assert!(html.contains(
-        "<a class=\"yt-facade\" href=\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\" data-video-id=\"dQw4w9WgXcQ\">"
+        "<a class=\"yt-facade\" href=\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\" rel=\"noopener noreferrer\" data-video-id=\"dQw4w9WgXcQ\">"
     ));
     assert!(html.contains("/assets/youtube-placeholder.svg"));
     assert!(html.contains("alt=\"Putar video\""), "{html}");
@@ -326,4 +326,157 @@ fn depth_boundary_is_32() {
     // doc (1) + n blockquotes + paragraph + text = n + 3 levels.
     assert!(validate(&nested(29)).is_ok());
     assert_eq!(validate(&nested(30)).unwrap_err(), RichTextError::TooLarge);
+}
+
+fn node(kind: &str, content: Value) -> Value {
+    json!({ "type": kind, "content": content })
+}
+
+#[test]
+fn list_item_outside_a_list_is_unwrapped() {
+    let d = doc(json!([
+        node("listItem", json!([para(json!([text("loose")]))])),
+        node(
+            "bulletList",
+            json!([node("listItem", json!([para(json!([text("in")]))]))])
+        ),
+        node(
+            "blockquote",
+            json!([node("listItem", json!([para(json!([text("quoted")]))]))])
+        ),
+    ]));
+    assert_eq!(
+        render(&d),
+        "<p>loose</p><ul><li><p>in</p></li></ul><blockquote><p>quoted</p></blockquote>"
+    );
+}
+
+#[test]
+fn table_cell_outside_a_row_is_dropped() {
+    let cell = |kind| node(kind, json!([para(json!([text("c")]))]));
+    let d = doc(json!([
+        cell("tableCell"),
+        node("table", json!([cell("tableHeader")])),
+        node("tableRow", json!([cell("tableCell")])),
+        node(
+            "table",
+            json!([node("tableRow", json!([cell("tableCell")]))])
+        ),
+    ]));
+    assert_eq!(
+        render(&d),
+        "<p>c</p><table><tbody><p>c</p></tbody></table><p>c</p>\
+         <table><tbody><tr><td><p>c</p></td></tr></tbody></table>"
+    );
+}
+
+#[test]
+fn paragraph_inside_paragraph_is_flattened() {
+    let d = doc(json!([
+        para(json!([
+            text("a"),
+            para(json!([text("b")])),
+            node(
+                "bulletList",
+                json!([node("listItem", json!([para(json!([text("c")]))]))])
+            ),
+            text("d"),
+        ])),
+        node(
+            "heading",
+            json!([node("blockquote", json!([para(json!([text("h")]))]))])
+        ),
+    ]));
+    assert_eq!(render(&d), "<p>abcd</p><h2>h</h2>");
+    // Text needs a paragraph or a heading around it.
+    let bare = doc(json!([node("blockquote", json!([text("bare")]))]));
+    assert_eq!(render(&bare), "<blockquote></blockquote>");
+}
+
+#[test]
+fn plain_text_joins_blocks() {
+    let d = doc(json!([
+        node("heading", json!([text("Title")])),
+        para(json!([
+            text("one "),
+            json!({ "type": "text", "text": "two", "marks": [{ "type": "bold" }] })
+        ])),
+        para(json!([])),
+        node(
+            "bulletList",
+            json!([
+                node("listItem", json!([para(json!([text("a")]))])),
+                node("listItem", json!([para(json!([text("b")]))])),
+            ])
+        ),
+        json!({ "type": "youtube", "attrs": { "videoId": "dQw4w9WgXcQ" } }),
+        para(json!([
+            text("x"),
+            json!({ "type": "hardBreak" }),
+            text("y")
+        ])),
+    ]));
+    let sanitized = validate(&d).unwrap();
+    assert_eq!(plain_text(&sanitized), "Title\none two\na\nb\nx y");
+    assert_eq!(plain_text(&validate(&doc(json!([]))).unwrap()), "");
+}
+
+#[test]
+fn youtube_fallback_has_rel() {
+    let html = render(&doc(
+        json!([{ "type": "youtube", "attrs": { "videoId": "dQw4w9WgXcQ" } }]),
+    ));
+    assert!(
+        html.contains(
+            "href=\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\" rel=\"noopener noreferrer\""
+        ),
+        "{html}"
+    );
+}
+
+fn link_doc(href: &str) -> Value {
+    doc(json!([para(json!([{
+        "type": "text", "text": "x",
+        "marks": [{ "type": "link", "attrs": { "href": href } }]
+    }]))]))
+}
+
+#[test]
+fn external_link_has_nofollow() {
+    let own = |d: &Value| to_html_for_site(&validate(d).unwrap(), "desa.example", &|_| None);
+    assert_eq!(
+        own(&link_doc("https://other.example/a")),
+        "<p><a href=\"https://other.example/a\" rel=\"noopener noreferrer nofollow\" target=\"_blank\">x</a></p>"
+    );
+    assert_eq!(
+        own(&link_doc("https://sub.desa.example/a")),
+        "<p><a href=\"https://sub.desa.example/a\" rel=\"noopener noreferrer nofollow\" target=\"_blank\">x</a></p>"
+    );
+    assert_eq!(
+        own(&link_doc("mailto:a@desa.example")),
+        "<p><a href=\"mailto:a@desa.example\" rel=\"noopener noreferrer nofollow\">x</a></p>"
+    );
+    // The site's own host, in any letter case, is not followed away from but
+    // still gets noopener noreferrer.
+    assert_eq!(
+        own(&link_doc("https://DESA.example/profil")),
+        "<p><a href=\"https://DESA.example/profil\" rel=\"noopener noreferrer\" target=\"_blank\">x</a></p>"
+    );
+    // Without a known site host every web link is external.
+    assert!(render(&link_doc("https://desa.example/x")).contains("noopener noreferrer nofollow"));
+}
+
+#[test]
+fn media_url_with_dot_segments_is_dropped() {
+    for bad in [
+        "/media/../originals/x.jpg",
+        "/media/ab/../../originals/x.jpg",
+        "/media/%2E%2E/x",
+        "/media/%2e%2e/x",
+        "/media/..",
+    ] {
+        assert_eq!(image_with(&[(960, bad)]), "", "url {bad:?}");
+    }
+    // Dots inside a name are fine.
+    assert!(image_with(&[(960, "/media/ab/a..b-960.webp")]).contains("a..b-960.webp"));
 }
