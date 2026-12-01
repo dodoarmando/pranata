@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT institution_id, name, role FROM institution_members\n         WHERE institution_id = ANY($1) ORDER BY institution_id, position",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "institution_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "institution_members",
+            "name": "institution_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "institution_members",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "role",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "institution_members",
+            "name": "role"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "c84810ba41a74a3082e9ea17790da787c72f749db2d44f13ddcf16912073ee7f"
+}

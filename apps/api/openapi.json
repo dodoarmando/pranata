@@ -232,6 +232,440 @@
 				]
 			}
 		},
+		"/api/admin/institutions": {
+			"get": {
+				"tags": ["institutions"],
+				"summary": "Every Institution in the order the Village lists them.",
+				"description": "# Errors\n403 `permission_denied`.",
+				"operationId": "listInstitutions",
+				"responses": {
+					"200": {
+						"description": "Every Institution",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"$ref": "#/components/schemas/Institution"
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"post": {
+				"tags": ["institutions"],
+				"summary": "Add an Institution after the others, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `name`, code `name_length`; fields `abbreviation`, `description`, code `text_too_long`; field `members`, codes `too_many_items`, `required`, `text_too_long`); 409 `institution_name_taken`.",
+				"operationId": "createInstitution",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/NewInstitution"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"description": "The new Institution",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Institution"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The name is taken ignoring case (code institution_name_taken)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes name_length, text_too_long, too_many_items, required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/institutions/order": {
+			"put": {
+				"tags": ["institutions"],
+				"summary": "Put the Institutions in the submitted order, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `order_mismatch` unless `ids` is exactly the current Institutions.",
+				"operationId": "reorderInstitutions",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/InstitutionOrder"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"204": {
+						"description": "The new order is saved"
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The list is not exactly the current Institutions (code order_mismatch)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/institutions/{id}": {
+			"put": {
+				"tags": ["institutions"],
+				"summary": "Replace an Institution's fields and its whole ordered member list, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (as for creating); 404 `institution_not_found`; 409 `institution_name_taken` or `stale_write`.",
+				"operationId": "updateInstitution",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Institution id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/InstitutionUpdate"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The edited Institution",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Institution"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Institution (code institution_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Another Institution has the name, ignoring case (code institution_name_taken), or updated_at is not the stored one (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes name_length, text_too_long, too_many_items, required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"delete": {
+				"tags": ["institutions"],
+				"summary": "Delete an Institution and its members, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 404 `institution_not_found`.",
+				"operationId": "deleteInstitution",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Institution id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "The Institution is deleted"
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks village.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Institution (code institution_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/media": {
 			"post": {
 				"tags": ["media"],
@@ -5319,6 +5753,86 @@
 					}
 				}
 			},
+			"Institution": {
+				"type": "object",
+				"description": "An Institution as the admin screen shows it.",
+				"required": ["id", "name", "members", "updated_at"],
+				"properties": {
+					"abbreviation": {
+						"type": ["string", "null"]
+					},
+					"description": {
+						"type": ["string", "null"]
+					},
+					"id": {
+						"$ref": "#/components/schemas/InstitutionId"
+					},
+					"members": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/Member"
+						},
+						"description": "In the order the Institution lists them."
+					},
+					"name": {
+						"type": "string"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
+					}
+				}
+			},
+			"InstitutionId": {
+				"type": "string",
+				"format": "uuid",
+				"description": "Identifier of an Institution."
+			},
+			"InstitutionOrder": {
+				"type": "object",
+				"description": "The complete list of Institution ids, in the new order.",
+				"required": ["ids"],
+				"properties": {
+					"ids": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				},
+				"additionalProperties": false
+			},
+			"InstitutionUpdate": {
+				"type": "object",
+				"description": "The whole Institution as an Administrator edited it.",
+				"required": ["name", "members", "updated_at"],
+				"properties": {
+					"abbreviation": {
+						"type": ["string", "null"]
+					},
+					"description": {
+						"type": ["string", "null"]
+					},
+					"members": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/Member"
+						},
+						"description": "Replaces the whole ordered member list."
+					},
+					"name": {
+						"type": "string"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
+					}
+				},
+				"additionalProperties": false
+			},
 			"LinkedUser": {
 				"type": "object",
 				"description": "The User an Official is linked to.",
@@ -5422,6 +5936,22 @@
 					}
 				}
 			},
+			"Member": {
+				"type": "object",
+				"description": "One member of an Institution. None of them signs letters.",
+				"required": ["name", "role"],
+				"properties": {
+					"name": {
+						"type": "string",
+						"description": "Trimmed, 1 to 100 characters."
+					},
+					"role": {
+						"type": "string",
+						"description": "The post held in the Institution, trimmed, 1 to 100 characters."
+					}
+				},
+				"additionalProperties": false
+			},
 			"NewHamlet": {
 				"type": "object",
 				"description": "A new Hamlet.",
@@ -5430,6 +5960,33 @@
 					"name": {
 						"type": "string",
 						"description": "Without the Hamlet term; trimmed, 1 to 60 characters, unique ignoring\ncase."
+					}
+				},
+				"additionalProperties": false
+			},
+			"NewInstitution": {
+				"type": "object",
+				"description": "A new Institution, placed after the others.",
+				"required": ["name", "members"],
+				"properties": {
+					"abbreviation": {
+						"type": ["string", "null"],
+						"description": "At most 20 characters, or `null` for none."
+					},
+					"description": {
+						"type": ["string", "null"],
+						"description": "At most 1000 characters, or `null` for none."
+					},
+					"members": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/Member"
+						},
+						"description": "At most 100 members, in display order."
+					},
+					"name": {
+						"type": "string",
+						"description": "Trimmed, 1 to 150 characters, unique ignoring case."
 					}
 				},
 				"additionalProperties": false
@@ -5964,7 +6521,7 @@
 			"PublicGovernment": {
 				"type": "object",
 				"description": "The government page of the public site.",
-				"required": ["officials", "past_village_heads"],
+				"required": ["officials", "past_village_heads", "institutions"],
 				"properties": {
 					"head": {
 						"oneOf": [
@@ -5976,6 +6533,13 @@
 								"type": "null"
 							}
 						]
+					},
+					"institutions": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/PublicInstitution"
+						},
+						"description": "Bodies outside the government, in the order the Village lists them."
 					},
 					"officials": {
 						"type": "array",
@@ -6023,6 +6587,28 @@
 						"format": "date"
 					},
 					"title": {
+						"type": "string"
+					}
+				}
+			},
+			"PublicInstitution": {
+				"type": "object",
+				"description": "An Institution on the public government page.",
+				"required": ["name", "members"],
+				"properties": {
+					"abbreviation": {
+						"type": ["string", "null"]
+					},
+					"description": {
+						"type": ["string", "null"]
+					},
+					"members": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/Member"
+						}
+					},
+					"name": {
 						"type": "string"
 					}
 				}

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE institutions\n         SET name = $2, abbreviation = $3, description = $4, updated_at = clock_timestamp()\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "186409e003d3eda486da1afbaf967ac625d234ba19e70eab2ccf98fd36d349b3"
+}

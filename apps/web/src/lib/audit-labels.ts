@@ -26,6 +26,7 @@ export const OBJECT_LABELS: Record<string, string> = {
 	position: "Jabatan",
 	official: "Perangkat desa",
 	tenure: "Masa jabatan",
+	institution: "Lembaga",
 };
 
 function labelFrom(table: Record<string, string>, key: string): string {

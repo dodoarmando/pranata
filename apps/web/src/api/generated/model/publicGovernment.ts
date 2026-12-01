@@ -7,12 +7,15 @@
  */
 import type { PastHead } from './pastHead';
 import type { PublicHolder } from './publicHolder';
+import type { PublicInstitution } from './publicInstitution';
 
 /**
  * The government page of the public site.
  */
 export interface PublicGovernment {
   head?: PublicHolder | null;
+  /** Bodies outside the government, in the order the Village lists them. */
+  institutions: PublicInstitution[];
   /** Every other active Position, in Position order. */
   officials: PublicHolder[];
   /** Ended Tenures of the village head Position, newest first. */

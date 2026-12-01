@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO institutions (name, abbreviation, description, position)\n         VALUES ($1, $2, $3, (SELECT COALESCE(MAX(position), 0) + 1 FROM institutions))\n         RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "institutions",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "720a9abe24fde35f0285de53ab52771b7e98eaa17dc9d2d4335d77294606d6a3"
+}
