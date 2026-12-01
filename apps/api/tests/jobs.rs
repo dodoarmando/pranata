@@ -342,3 +342,38 @@ async fn sweep_is_scheduled_once_however_often_it_is_asked(pool: PgPool) {
     .unwrap();
     assert_eq!(open, 1);
 }
+
+#[sqlx::test]
+async fn lease_follows_the_kind(pool: PgPool) {
+    enqueue_now(&pool, Job::PurgePublicCache).await;
+    enqueue_now(
+        &pool,
+        Job::ProcessImage {
+            asset_id: Uuid::new_v4(),
+        },
+    )
+    .await;
+    let mut tx = pool.begin().await.unwrap();
+    while jobs::claim(&mut tx).await.unwrap().is_some() {}
+    tx.commit().await.unwrap();
+
+    let lease = |kind: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar!(
+                r#"SELECT EXTRACT(EPOCH FROM (locked_until - now()))::float8 AS "secs!"
+                   FROM jobs WHERE kind = $1"#,
+                kind
+            )
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    let purge = lease("purge_public_cache").await;
+    let image = lease("process_image").await;
+    assert!((purge - 30.0).abs() < 5.0, "purge lease {purge} s");
+    assert!((image - 600.0).abs() < 5.0, "image lease {image} s");
+    assert!((Job::lease_secs("sweep_orphan_files") - 600.0).abs() < f64::EPSILON);
+    assert!((Job::lease_secs("something_else") - 300.0).abs() < f64::EPSILON);
+}
