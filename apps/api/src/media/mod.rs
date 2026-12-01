@@ -24,7 +24,7 @@ use uuid::Uuid;
 
 use crate::{ApiError, AppState};
 pub use pipeline::Format;
-pub use storage::{LocalStorage, Storage};
+pub use storage::{LocalStorage, Storage, StoredFile};
 
 /// Routes for the admin media library.
 #[must_use]
@@ -161,6 +161,61 @@ pub async fn refs(db: &PgPool, ids: &[Uuid]) -> Result<HashMap<Uuid, MediaRef>> 
             });
     }
     Ok(refs)
+}
+
+/// Files this old, with no asset row, are not an upload in flight.
+const ORPHAN_GRACE: time::Duration = time::Duration::hours(1);
+
+/// The `SweepOrphanFiles` job: delete files under `originals/` and `public/`
+/// whose hex name has no `media_assets` row and that are older than an hour.
+/// An upload writes its file inside the transaction that inserts the row, so
+/// the grace period keeps the sweep away from rows that are not committed yet.
+///
+/// # Errors
+/// Fails when listing, a query or a deletion fails; the job is retried.
+pub async fn sweep_orphans(state: &AppState) -> Result<()> {
+    let cutoff = time::OffsetDateTime::now_utc() - ORPHAN_GRACE;
+    let mut old = Vec::new();
+    for prefix in ["originals", "public"] {
+        for file in state.storage.list(prefix).await? {
+            if file.modified < cutoff
+                && let Some(name) = owner_hex(&file.path)
+            {
+                old.push((name.to_owned(), file.path));
+            }
+        }
+    }
+    if old.is_empty() {
+        return Ok(());
+    }
+    let hexes: Vec<String> = old.iter().map(|(hex, _)| hex.clone()).collect();
+    let owned: std::collections::HashSet<String> = sqlx::query_scalar!(
+        r#"SELECT encode(sha256, 'hex') AS "hex!" FROM media_assets
+           WHERE encode(sha256, 'hex') = ANY($1)"#,
+        &hexes
+    )
+    .fetch_all(&state.db)
+    .await
+    .context("looking up the owners of stored files")?
+    .into_iter()
+    .collect();
+    for (hex, path) in old {
+        if !owned.contains(&hex) {
+            tracing::info!(%path, "deleting an orphaned media file");
+            state.storage.delete(&path).await?;
+        }
+    }
+    Ok(())
+}
+
+/// The SHA-256 hex a stored path belongs to: `{hex}.{ext}` or
+/// `{hex}-{width}.webp`. Other names (temporary files) belong to no one.
+fn owner_hex(path: &str) -> Option<&str> {
+    let name = path.rsplit('/').next()?;
+    let hex = name.get(..64)?;
+    let rest = &name[64..];
+    (hex.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) && rest.starts_with(['.', '-']))
+        .then_some(hex)
 }
 
 /// Mark a pending asset `failed`, in the caller's transaction.

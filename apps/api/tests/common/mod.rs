@@ -5,15 +5,19 @@ use std::{
     sync::{Arc, Mutex, OnceLock},
 };
 
+use async_trait::async_trait;
 use axum::{
     Router,
     body::Body,
     http::{Method, Request, StatusCode, header},
 };
+use bytes::Bytes;
 use http_body_util::BodyExt;
 use pranata::{
-    AppState, Config, HashLimiter, auth::session::SessionClock, cache_purge::Purger,
-    media::LocalStorage,
+    AppState, Config, HashLimiter,
+    auth::session::SessionClock,
+    cache_purge::Purger,
+    media::{LocalStorage, Storage, storage::StoredFile},
 };
 use secrecy::SecretString;
 use sqlx::PgPool;
@@ -196,4 +200,49 @@ pub async fn lock_user(
     .await
     .unwrap();
     holder
+}
+
+/// A [`Storage`] that records every path written, for tests that must prove a
+/// file existed before they check it is gone.
+#[allow(dead_code)]
+pub struct RecordingStorage {
+    inner: LocalStorage,
+    puts: Mutex<Vec<String>>,
+}
+
+#[allow(dead_code)]
+impl RecordingStorage {
+    #[must_use]
+    pub fn new(inner: LocalStorage) -> Arc<Self> {
+        Arc::new(Self {
+            inner,
+            puts: Mutex::new(Vec::new()),
+        })
+    }
+
+    /// Every path written so far, in order.
+    pub fn puts(&self) -> Vec<String> {
+        self.puts.lock().expect("puts lock").clone()
+    }
+}
+
+#[async_trait]
+impl Storage for RecordingStorage {
+    async fn put(&self, rel: &str, bytes: Bytes) -> anyhow::Result<()> {
+        self.inner.put(rel, bytes).await?;
+        self.puts.lock().expect("puts lock").push(rel.to_owned());
+        Ok(())
+    }
+
+    async fn get(&self, rel: &str) -> anyhow::Result<Bytes> {
+        self.inner.get(rel).await
+    }
+
+    async fn delete(&self, rel: &str) -> anyhow::Result<()> {
+        self.inner.delete(rel).await
+    }
+
+    async fn list(&self, prefix: &str) -> anyhow::Result<Vec<StoredFile>> {
+        self.inner.list(prefix).await
+    }
 }

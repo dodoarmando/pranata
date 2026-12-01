@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "CREATE TRIGGER fail_marked_audit BEFORE INSERT ON audit_entries\n         FOR EACH ROW EXECUTE FUNCTION fail_marked_audit()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "982c715fe279d70003bf03157e48204d00f1e0e3dfd3b70e89ef493fd7215ab6"
+}

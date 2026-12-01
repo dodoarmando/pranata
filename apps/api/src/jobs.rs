@@ -37,6 +37,9 @@ pub enum Job {
     ProcessImage { asset_id: Uuid },
     /// Ask the web server to drop its cached public pages.
     PurgePublicCache,
+    /// Delete stored media files that no asset row owns, then queue the next
+    /// sweep.
+    SweepOrphanFiles,
 }
 
 impl Job {
@@ -175,11 +178,57 @@ pub async fn claim(conn: &mut PgConnection) -> Result<Option<Claimed>> {
     }
 }
 
+/// How long after a sweep the next one runs.
+const SWEEP_INTERVAL: time::Duration = time::Duration::hours(24);
+
+/// Key of the advisory lock that serialises sweep scheduling.
+const SWEEP_LOCK_KEY: i64 = 0x5052_414e_5357_5030; // "PRANSWP0"
+
+/// Queue a sweep when none is open. The advisory lock makes two processes that
+/// start together queue one.
+///
+/// # Errors
+/// Fails when a query fails.
+pub async fn ensure_sweep_scheduled(db: &sqlx::PgPool) -> Result<()> {
+    let mut tx = db.begin().await.context("starting a transaction")?;
+    sqlx::query_scalar!(
+        r#"SELECT pg_advisory_xact_lock($1) IS NOT NULL AS "locked!""#,
+        SWEEP_LOCK_KEY
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .context("locking the sweep schedule")?;
+    let open = sqlx::query_scalar!(
+        r#"SELECT EXISTS (
+               SELECT 1 FROM jobs
+               WHERE kind = 'sweep_orphan_files' AND done_at IS NULL AND failed_at IS NULL
+           ) AS "open!""#
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .context("looking for an open sweep")?;
+    if !open {
+        enqueue(&mut tx, Job::SweepOrphanFiles, OffsetDateTime::now_utc()).await?;
+    }
+    tx.commit().await.context("committing the sweep schedule")
+}
+
 /// Run one job; the dispatch point for new job kinds.
 async fn handle(state: AppState, job: Job) -> Result<()> {
     match job {
         Job::ProcessImage { asset_id } => media::process_asset(&state, asset_id).await,
         Job::PurgePublicCache => state.purger.purge_all().await,
+        Job::SweepOrphanFiles => {
+            media::sweep_orphans(&state).await?;
+            let mut conn = state.db.acquire().await.context("acquiring a connection")?;
+            enqueue(
+                &mut conn,
+                Job::SweepOrphanFiles,
+                OffsetDateTime::now_utc() + SWEEP_INTERVAL,
+            )
+            .await?;
+            Ok(())
+        }
     }
 }
 
@@ -282,6 +331,9 @@ where
 /// Run jobs until `shutdown` is cancelled, looking for work every
 /// [`POLL_INTERVAL`] when idle.
 pub async fn run_worker(state: AppState, shutdown: CancellationToken) {
+    if let Err(error) = ensure_sweep_scheduled(&state.db).await {
+        tracing::error!(error = ?error, "could not schedule the orphan file sweep");
+    }
     run_worker_every(state, shutdown, POLL_INTERVAL).await;
 }
 
