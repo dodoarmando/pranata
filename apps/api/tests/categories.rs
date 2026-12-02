@@ -509,3 +509,17 @@ async fn referenced_contact_category_is_in_use(pool: PgPool) {
     )
     .await;
 }
+
+#[sqlx::test]
+async fn public_categories_are_404_before_setup(pool: PgPool) {
+    let app = pranata::app(test_state(pool));
+    let request = Request::builder()
+        .uri("/api/public/categories")
+        .body(Body::empty())
+        .unwrap();
+    let response = app.oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let body: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(body["code"], "village_not_initialized");
+}

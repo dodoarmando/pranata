@@ -139,7 +139,7 @@ const MESSAGES: Record<string, string> = {
 	role_in_use: "Peran masih dipakai pengguna, jadi tidak dapat dihapus.",
 	role_name_taken: "Nama peran sudah dipakai.",
 	role_builtin: "Peran Administrator tidak dapat diubah.",
-	name_length: "Nama 1–50 karakter.",
+	name_length: "Nama wajib diisi dan tidak boleh melebihi batas panjangnya.",
 	last_administrator: "Harus ada minimal satu Administrator aktif.",
 	cannot_deactivate_self: "Anda tidak dapat menonaktifkan akun sendiri.",
 	user_inactive: "Pengguna ini nonaktif. Aktifkan kembali terlebih dahulu.",

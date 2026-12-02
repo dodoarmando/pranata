@@ -62,7 +62,7 @@ export const getGetPublicCategoriesUrl = () => {
 
 /**
  * # Errors
- * Fails when reading fails.
+ * 404 `village_not_initialized` before `pranata village init` has run.
  * @summary The Categories for the public filters, in order.
  */
 export const getPublicCategories = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PublicCategory[]> => {
@@ -87,7 +87,7 @@ export const getGetPublicCategoriesQueryKey = () => {
     }
 
 
-export const getGetPublicCategoriesQueryOptions = <TData = Awaited<ReturnType<typeof getPublicCategories>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCategories>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getGetPublicCategoriesQueryOptions = <TData = Awaited<ReturnType<typeof getPublicCategories>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCategories>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -106,15 +106,15 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetPublicCategoriesQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicCategories>>>
-export type GetPublicCategoriesQueryError = ErrorType<unknown>
+export type GetPublicCategoriesQueryError = ErrorType<Problem>
 
 
 /**
  * # Errors
- * Fails when reading fails.
+ * 404 `village_not_initialized` before `pranata village init` has run.
  * @summary The Categories for the public filters, in order.
  */
-export function useGetPublicCategories<TData = Awaited<ReturnType<typeof getPublicCategories>>, TError = ErrorType<unknown>>(
+export function useGetPublicCategories<TData = Awaited<ReturnType<typeof getPublicCategories>>, TError = ErrorType<Problem>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCategories>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getPublicCategories>>,
@@ -126,10 +126,10 @@ export function useGetPublicCategories<TData = Awaited<ReturnType<typeof getPubl
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * # Errors
- * Fails when reading fails.
+ * 404 `village_not_initialized` before `pranata village init` has run.
  * @summary The Categories for the public filters, in order.
  */
-export function useGetPublicCategories<TData = Awaited<ReturnType<typeof getPublicCategories>>, TError = ErrorType<unknown>>(
+export function useGetPublicCategories<TData = Awaited<ReturnType<typeof getPublicCategories>>, TError = ErrorType<Problem>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCategories>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getPublicCategories>>,
@@ -141,19 +141,19 @@ export function useGetPublicCategories<TData = Awaited<ReturnType<typeof getPubl
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * # Errors
- * Fails when reading fails.
+ * 404 `village_not_initialized` before `pranata village init` has run.
  * @summary The Categories for the public filters, in order.
  */
-export function useGetPublicCategories<TData = Awaited<ReturnType<typeof getPublicCategories>>, TError = ErrorType<unknown>>(
+export function useGetPublicCategories<TData = Awaited<ReturnType<typeof getPublicCategories>>, TError = ErrorType<Problem>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCategories>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * # Errors
- * Fails when reading fails.
+ * 404 `village_not_initialized` before `pranata village init` has run.
  * @summary The Categories for the public filters, in order.
  */
-export function useGetPublicCategories<TData = Awaited<ReturnType<typeof getPublicCategories>>, TError = ErrorType<unknown>>(
+export function useGetPublicCategories<TData = Awaited<ReturnType<typeof getPublicCategories>>, TError = ErrorType<Problem>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCategories>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

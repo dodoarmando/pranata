@@ -379,13 +379,16 @@ pub async fn reorder_contact_categories(
 /// The Categories for the public filters, in order.
 ///
 /// # Errors
-/// Fails when reading fails.
+/// 404 `village_not_initialized` before `pranata village init` has run.
 #[utoipa::path(
     get,
     path = "/public/categories",
     operation_id = "getPublicCategories",
     tag = "public",
-    responses((status = 200, description = "Every Category, in order", body = Vec<PublicCategory>))
+    responses(
+        (status = 200, description = "Every Category, in order", body = Vec<PublicCategory>),
+        (status = 404, description = "The Village is not initialised yet (code village_not_initialized)", body = Problem, content_type = "application/problem+json"),
+    )
 )]
 pub async fn get_public_categories(
     State(state): State<AppState>,
