@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT document_type, fiscal_year, description, file_asset_id\n         FROM transparency_documents WHERE item_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "document_type",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "transparency_documents",
+            "name": "document_type"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "fiscal_year",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "transparency_documents",
+            "name": "fiscal_year"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "transparency_documents",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "file_asset_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "transparency_documents",
+            "name": "file_asset_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "54a19fbc7b880440ef9759475a1edd43fd5eab32a72349b2d9b8f35517c1f9c4"
+}

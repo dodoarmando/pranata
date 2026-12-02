@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT d.fiscal_year AS \"year!\"\n           FROM content_items c JOIN transparency_documents d ON d.item_id = c.id\n           WHERE c.kind = 'transparency_document' AND c.status = 'published'\n             AND ($1::text[] IS NULL OR d.document_type = ANY($1))\n           ORDER BY 1 DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "year!",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "transparency_documents",
+            "name": "fiscal_year"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a3b8d01fb83e33253c01ff3c03261632f7ce29e38650ad4f1ad831f2dc3b4298"
+}

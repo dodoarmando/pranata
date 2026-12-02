@@ -5,8 +5,15 @@
 //!   re-encoded without metadata once processed.
 //! - `public/{hex[0..2]}/{hex}-{width}.webp`: served by Caddy at
 //!   `/media/{hex[0..2]}/{hex}-{width}.webp`.
+//! - `public/{hex[0..2]}/{hex}.pdf`: a copy of a PDF original, served at
+//!   `/media/{hex[0..2]}/{hex}.pdf` only while a Published Transparency
+//!   Document references the asset (see [`publish_document`] and
+//!   [`withdraw_document`]).
 //!
 //! `hex` is the SHA-256 of the uploaded bytes.
+//!
+//! Known limit: public files are served as immutable, so a client or proxy
+//! that cached the URL of a PDF keeps its copy after the PDF is withdrawn.
 
 pub mod pipeline;
 pub mod storage;
@@ -83,6 +90,12 @@ pub fn original_path(hex: &str, format: Format) -> String {
 #[must_use]
 pub fn variant_path(hex: &str, width: u32) -> String {
     format!("public/{}/{hex}-{width}.webp", &hex[..2])
+}
+
+/// Storage path of the public copy of a PDF.
+#[must_use]
+pub fn document_public_path(hex: &str) -> String {
+    format!("public/{}/{hex}.pdf", &hex[..2])
 }
 
 /// The URL a variant is served at, from its storage path.
@@ -163,6 +176,89 @@ pub async fn refs(db: &PgPool, ids: &[Uuid]) -> Result<HashMap<Uuid, MediaRef>> 
     Ok(refs)
 }
 
+/// Take the row lock that serialises the public copy of a document asset: held
+/// from [`publish_document`] until the publishing transaction ends, it makes a
+/// concurrent [`withdraw_document`] wait and then see the new Published
+/// reference, so it never deletes a copy that is about to be needed.
+///
+/// # Errors
+/// Fails when the query fails.
+pub async fn lock_asset(conn: &mut sqlx::PgConnection, asset_id: Uuid) -> Result<()> {
+    sqlx::query_scalar!(
+        "SELECT id FROM media_assets WHERE id = $1 FOR NO KEY UPDATE",
+        asset_id
+    )
+    .fetch_optional(conn)
+    .await
+    .context("locking the media asset")?;
+    Ok(())
+}
+
+/// Copy the original of a PDF asset to its public path, replacing a copy that
+/// is already there, and answer the URL it is served at. It runs before the
+/// publishing transaction commits, with [`lock_asset`] held; when the commit
+/// fails the caller calls [`withdraw_document`], which keeps the copy while
+/// another Published document uses the asset.
+///
+/// # Errors
+/// Fails when the asset is not a document or storage fails.
+pub async fn publish_document(state: &AppState, asset_id: Uuid) -> Result<String> {
+    let sha256 = sqlx::query_scalar!(
+        "SELECT sha256 FROM media_assets WHERE id = $1 AND kind = 'document'",
+        asset_id
+    )
+    .fetch_optional(&state.db)
+    .await
+    .context("loading the document asset")?
+    .ok_or_else(|| anyhow!("document asset {asset_id} does not exist"))?;
+    let hex = hex(&sha256);
+    let original = state.storage.get(&original_path(&hex, Format::Pdf)).await?;
+    // Always written, so the file is fresh for the orphan sweep's grace period.
+    let path = document_public_path(&hex);
+    state.storage.put(&path, original).await?;
+    Ok(variant_url(&path))
+}
+
+/// Delete the public copy of a PDF asset when no Published Transparency
+/// Document references it any more. It runs after an unpublish, a delete or a
+/// file replacement commits, and under the asset's row lock, so it cannot race
+/// a publish that is about to need the copy.
+///
+/// # Errors
+/// Fails when a query or the deletion fails.
+pub async fn withdraw_document(state: &AppState, asset_id: Uuid) -> Result<()> {
+    let mut tx = state.db.begin().await.context("starting a transaction")?;
+    let Some(sha256) = sqlx::query_scalar!(
+        "SELECT sha256 FROM media_assets WHERE id = $1 FOR NO KEY UPDATE",
+        asset_id
+    )
+    .fetch_optional(&mut *tx)
+    .await
+    .context("locking the document asset")?
+    else {
+        return Ok(());
+    };
+    let in_use = sqlx::query_scalar!(
+        r#"SELECT EXISTS (
+               SELECT 1 FROM transparency_documents d
+               JOIN content_items c ON c.id = d.item_id
+               WHERE d.file_asset_id = $1 AND c.status = 'published'
+           ) AS "in_use!""#,
+        asset_id
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .context("looking for Published documents of the asset")?;
+    if !in_use {
+        state
+            .storage
+            .delete(&document_public_path(&hex(&sha256)))
+            .await?;
+    }
+    tx.commit().await.context("ending the withdrawal")?;
+    Ok(())
+}
+
 /// Files this old, with no asset row, are not an upload in flight.
 const ORPHAN_GRACE: time::Duration = time::Duration::hours(1);
 
@@ -185,8 +281,33 @@ pub async fn sweep_orphans(state: &AppState) -> Result<()> {
             }
         }
     }
+    // A public PDF is also unowned once no Published document references it,
+    // for a withdrawal that failed after its commit.
+    let pdfs: Vec<String> = old
+        .iter()
+        .filter(|(_, path)| is_public_pdf(path))
+        .map(|(hex, _)| hex.clone())
+        .collect();
+    let published: std::collections::HashSet<String> = sqlx::query_scalar!(
+        r#"SELECT DISTINCT encode(a.sha256, 'hex') AS "hex!"
+           FROM media_assets a
+           JOIN transparency_documents d ON d.file_asset_id = a.id
+           JOIN content_items c ON c.id = d.item_id
+           WHERE c.status = 'published' AND encode(a.sha256, 'hex') = ANY($1)"#,
+        &pdfs
+    )
+    .fetch_all(&state.db)
+    .await
+    .context("looking up the Published documents of public PDFs")?
+    .into_iter()
+    .collect();
     for (hex, path) in old {
-        if still_orphaned(state, &hex, &path, cutoff).await? {
+        let orphaned = if is_public_pdf(&path) {
+            !published.contains(&hex)
+        } else {
+            still_orphaned(state, &hex, &path, cutoff).await?
+        };
+        if orphaned {
             tracing::info!(%path, "deleting an orphaned media file");
             state.storage.delete(&path).await?;
         }
@@ -218,6 +339,13 @@ async fn still_orphaned(
     .await
     .context("looking up the owner of a stored file")?;
     Ok(!owned)
+}
+
+fn is_public_pdf(path: &str) -> bool {
+    path.starts_with("public/")
+        && std::path::Path::new(path)
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
 }
 
 /// The SHA-256 hex a stored path belongs to: `{hex}.{ext}` or

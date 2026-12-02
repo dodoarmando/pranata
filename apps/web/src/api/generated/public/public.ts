@@ -22,6 +22,7 @@ import type {
 
 import type {
   ListPublicAlbumsParams,
+  ListPublicDocumentsParams,
   ListPublicEventsParams,
   ListPublicNewsParams,
   Problem,
@@ -31,6 +32,7 @@ import type {
   PublicAnnouncementSummary,
   PublicCategory,
   PublicContactGroup,
+  PublicDocumentPage,
   PublicEdition,
   PublicEventLookup,
   PublicEventPage,
@@ -806,6 +808,136 @@ export function useGetPublicContacts<TData = Awaited<ReturnType<typeof getPublic
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetPublicContactsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListPublicDocumentsUrl = (params?: ListPublicDocumentsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/public/documents?${stringifiedParams}` : `/api/public/documents`
+}
+
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (field `type`, code `invalid`; field `year`, code `year_invalid`; field `page`, code `invalid`).
+ * @summary The Published Transparency Documents, newest fiscal year first, then the
+newest publication first.
+ */
+export const listPublicDocuments = async (params?: ListPublicDocumentsParams, options?: Parameters<typeof apiFetch>[1]): Promise<PublicDocumentPage> => {
+
+  return apiFetch<PublicDocumentPage>(getListPublicDocumentsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPublicDocumentsQueryKey = (params?: ListPublicDocumentsParams,) => {
+    return [
+    `/api/public/documents`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListPublicDocumentsQueryOptions = <TData = Awaited<ReturnType<typeof listPublicDocuments>>, TError = ErrorType<Problem>>(params?: ListPublicDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPublicDocumentsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPublicDocuments>>> = ({ signal }) => listPublicDocuments(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPublicDocuments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPublicDocumentsQueryResult = NonNullable<Awaited<ReturnType<typeof listPublicDocuments>>>
+export type ListPublicDocumentsQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (field `type`, code `invalid`; field `year`, code `year_invalid`; field `page`, code `invalid`).
+ * @summary The Published Transparency Documents, newest fiscal year first, then the
+newest publication first.
+ */
+export function useListPublicDocuments<TData = Awaited<ReturnType<typeof listPublicDocuments>>, TError = ErrorType<Problem>>(
+ params: undefined |  ListPublicDocumentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicDocuments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPublicDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof listPublicDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (field `type`, code `invalid`; field `year`, code `year_invalid`; field `page`, code `invalid`).
+ * @summary The Published Transparency Documents, newest fiscal year first, then the
+newest publication first.
+ */
+export function useListPublicDocuments<TData = Awaited<ReturnType<typeof listPublicDocuments>>, TError = ErrorType<Problem>>(
+ params?: ListPublicDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicDocuments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPublicDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof listPublicDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (field `type`, code `invalid`; field `year`, code `year_invalid`; field `page`, code `invalid`).
+ * @summary The Published Transparency Documents, newest fiscal year first, then the
+newest publication first.
+ */
+export function useListPublicDocuments<TData = Awaited<ReturnType<typeof listPublicDocuments>>, TError = ErrorType<Problem>>(
+ params?: ListPublicDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (field `type`, code `invalid`; field `year`, code `year_invalid`; field `page`, code `invalid`).
+ * @summary The Published Transparency Documents, newest fiscal year first, then the
+newest publication first.
+ */
+export function useListPublicDocuments<TData = Awaited<ReturnType<typeof listPublicDocuments>>, TError = ErrorType<Problem>>(
+ params?: ListPublicDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListPublicDocumentsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

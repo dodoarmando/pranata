@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT encode(a.sha256, 'hex') AS \"hex!\"\n           FROM media_assets a\n           JOIN transparency_documents d ON d.file_asset_id = a.id\n           JOIN content_items c ON c.id = d.item_id\n           WHERE c.status = 'published' AND encode(a.sha256, 'hex') = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "hex!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "be255e79dd0448fd132c34ac5dc83e889dcf23958c275772f4d51a3d1147711f"
+}

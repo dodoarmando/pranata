@@ -20,6 +20,7 @@ use crate::{
     content::{
         self, ContentKind, ContentList, ContentStatus, ContentSummary, ListFilter, PageMenu,
         announcements::{self, Effect},
+        documents,
         events::When,
         workflow::{Actor, Transition},
     },
@@ -73,6 +74,9 @@ pub struct ContentQuery {
     /// `village_data`, `information`); they are then listed in its order.
     #[param(value_type = Option<PageMenu>)]
     menu: Option<String>,
+    /// Transparency Documents only: the fiscal year, 2000 to 2100.
+    #[param(value_type = Option<i64>, minimum = 2000, maximum = 2100)]
+    year: Option<String>,
     /// From 1; 20 items per page.
     #[param(value_type = Option<i64>, minimum = 1)]
     page: Option<String>,
@@ -139,6 +143,11 @@ fn filter_from(
         }
         menu
     });
+    let year = present(query.year.as_ref()).and_then(|text| {
+        documents::parse_year("year", text)
+            .map_err(|error| errors.push(error))
+            .ok()
+    });
     let page = content::page_number(query.page.as_deref()).unwrap_or_else(|_| {
         errors.push(invalid("page", "invalid"));
         1
@@ -154,6 +163,7 @@ fn filter_from(
             when,
             now,
             menu,
+            year,
             page,
         }),
         _ => Err(ApiError::Validation(errors)),
@@ -163,7 +173,7 @@ fn filter_from(
 /// A page of items of one kind, newest change first.
 ///
 /// # Errors
-/// 403 `permission_denied`; 422 `validation_failed` (field `kind`, codes `required`, `invalid`; fields `status`, `mine`, `effect`, `when`, `menu`, `page`, code `invalid`).
+/// 403 `permission_denied`; 422 `validation_failed` (field `kind`, codes `required`, `invalid`; fields `status`, `mine`, `effect`, `when`, `menu`, `page`, code `invalid`; field `year`, code `year_invalid`).
 #[utoipa::path(
     get,
     path = "/admin/content",
@@ -217,8 +227,7 @@ async fn move_item(
     }
     let ApiJson(input) = body?;
     let id = content_id(id)?;
-    let outcome =
-        content::transition(&state.db, &Actor::from(user), id, t, input.updated_at).await?;
+    let outcome = content::transition(state, &Actor::from(user), id, t, input.updated_at).await?;
     Ok(Json(settle(state, outcome).await))
 }
 
@@ -393,7 +402,7 @@ pub async fn delete_content(
     // Whether Sudo is needed depends on the item's status, read under its lock.
     let sudo = session.require_sudo(state.clock.now());
     let actor = Actor::from(&session.user);
-    if let Some(job) = content::delete(&state.db, &actor, id, sudo).await? {
+    if let Some(job) = content::delete(&state, &actor, id, sudo).await? {
         purge_now(&state, job).await;
     }
     Ok(StatusCode::NO_CONTENT)

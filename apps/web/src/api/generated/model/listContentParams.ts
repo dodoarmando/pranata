@@ -36,6 +36,12 @@ export type ListContentParams = {
    */
   menu?: PageMenu;
   /**
+   * Transparency Documents only: the fiscal year, 2000 to 2100.
+   * @minimum 2000
+   * @maximum 2100
+   */
+  year?: number;
+  /**
    * From 1; 20 items per page.
    * @minimum 1
    */
