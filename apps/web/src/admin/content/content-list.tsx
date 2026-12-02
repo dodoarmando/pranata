@@ -141,9 +141,11 @@ export function ContentListScreen({
 	description,
 	newLabel,
 	newTo,
+	onNew,
 	columns,
 	tabs = DEFAULT_TABS,
 	rowTo,
+	onOpen,
 	extras,
 	params,
 	toolbar,
@@ -154,10 +156,16 @@ export function ContentListScreen({
 	title: string;
 	description: string;
 	newLabel: string;
-	newTo: AdminPath;
+	// Where "new" leads: a route (`newTo`) or, for a kind edited in a dialog,
+	// a callback that opens it (`onNew`).
+	newTo?: AdminPath;
+	onNew?: () => void;
 	columns: ContentColumn[];
 	tabs?: ContentTab[];
-	rowTo: (id: string) => string;
+	// Where a row leads, or `onOpen` for a kind edited in a dialog (a `card`
+	// layout needs `rowTo`).
+	rowTo?: (id: string) => string;
+	onOpen?: (item: ContentSummary) => void;
 	extras?: ExtraActions;
 	// Added to the list request, for a filter of one kind (a Page's menu).
 	params?: Pick<ListContentParams, "menu">;
@@ -205,10 +213,17 @@ export function ContentListScreen({
 					<h2 className="text-2xl font-semibold">{title}</h2>
 					<p className="text-sm text-muted-foreground">{description}</p>
 				</div>
-				<Button render={<Link to={newTo} />}>
-					<PlusIcon data-icon="inline-start" />
-					{newLabel}
-				</Button>
+				{newTo ? (
+					<Button render={<Link to={newTo} />}>
+						<PlusIcon data-icon="inline-start" />
+						{newLabel}
+					</Button>
+				) : (
+					<Button type="button" onClick={onNew}>
+						<PlusIcon data-icon="inline-start" />
+						{newLabel}
+					</Button>
+				)}
 			</div>
 
 			<Tabs
@@ -254,11 +269,12 @@ export function ContentListScreen({
 							{list.data.items.map((item) => (
 								<li key={item.id} className="min-w-0">
 									{card(item, {
-										to: rowTo(item.id),
+										to: rowTo?.(item.id) ?? "",
 										menu: (
 											<RowMenu
 												item={item}
-												to={rowTo(item.id)}
+												to={rowTo?.(item.id)}
+												onOpen={onOpen}
 												busy={actions.busy}
 												onTransition={(move) =>
 													void actions.transition(move, item)
@@ -290,14 +306,24 @@ export function ContentListScreen({
 											<TableCell key={column.header}>
 												{column.cell(item, {
 													timeZone,
-													link: (children) => (
-														<Link
-															to={rowTo(item.id)}
-															className="hover:underline"
-														>
-															{children}
-														</Link>
-													),
+													link: (children) =>
+														onOpen ? (
+															<Button
+																type="button"
+																variant="link"
+																className="h-auto justify-start p-0 text-left font-medium text-foreground whitespace-normal"
+																onClick={() => onOpen(item)}
+															>
+																{children}
+															</Button>
+														) : (
+															<Link
+																to={rowTo?.(item.id) ?? ""}
+																className="hover:underline"
+															>
+																{children}
+															</Link>
+														),
 												})}
 											</TableCell>
 										))}
@@ -314,7 +340,8 @@ export function ContentListScreen({
 											})}
 											<RowMenu
 												item={item}
-												to={rowTo(item.id)}
+												to={rowTo?.(item.id)}
+												onOpen={onOpen}
 												busy={actions.busy}
 												onTransition={(move) =>
 													void actions.transition(move, item)
@@ -394,13 +421,15 @@ function Pager({
 function RowMenu({
 	item,
 	to,
+	onOpen,
 	busy,
 	onTransition,
 	onDelete,
 	extras,
 }: Readonly<{
 	item: ContentSummary;
-	to: string;
+	to?: string;
+	onOpen?: (item: ContentSummary) => void;
 	busy: boolean;
 	onTransition: (move: Transition) => void;
 	onDelete: () => void;
@@ -428,9 +457,15 @@ function RowMenu({
 				<EllipsisIcon aria-hidden="true" />
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="end">
-				<DropdownMenuItem render={<Link to={to} />}>
-					{item.can_edit ? "Ubah" : "Lihat"}
-				</DropdownMenuItem>
+				{onOpen ? (
+					<DropdownMenuItem onClick={() => onOpen(item)}>
+						{item.can_edit ? "Ubah" : "Lihat"}
+					</DropdownMenuItem>
+				) : (
+					<DropdownMenuItem render={<Link to={to ?? ""} />}>
+						{item.can_edit ? "Ubah" : "Lihat"}
+					</DropdownMenuItem>
+				)}
 				{moves.map((action) => (
 					<DropdownMenuItem key={action} onClick={() => onTransition(action)}>
 						{ACTION_LABELS[action]}

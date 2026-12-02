@@ -16,6 +16,7 @@ const ANNOUNCEMENTS = "/admin/situs/pengumuman";
 const EVENTS = "/admin/situs/agenda";
 const PAGES = "/admin/situs/halaman";
 const ALBUMS = "/admin/situs/galeri";
+const CONTACTS = "/admin/situs/kontak";
 const PHONE = { width: 390, height: 844 };
 const ID_PATH = /\/[0-9a-f-]{36}$/;
 
@@ -362,5 +363,66 @@ test.describe("albums", () => {
 		await expect(admin.getByLabel("Judul", { exact: true })).toHaveValue(TITLE);
 		await expect(admin.getByLabel("Keterangan foto 1")).toHaveValue(CAPTION);
 		expect((await analyzeAxe(admin)).violations).toEqual([]);
+	});
+});
+
+test.describe("important contacts", () => {
+	const NAME = "Puskesmas";
+	const CATEGORY = "Kesehatan";
+
+	test("contact is grouped under its category", async () => {
+		await admin.goto(CONTACTS);
+		await admin
+			.getByRole("button", { name: "Kelola kategori kontak" })
+			.first()
+			.click();
+		await admin.getByLabel("Nama kategori baru").fill(CATEGORY);
+		await admin.getByRole("button", { name: "Tambah kategori" }).click();
+		await expect(admin.getByText(CATEGORY, { exact: true })).toBeVisible();
+		await admin.keyboard.press("Escape");
+
+		await admin.getByRole("button", { name: "Tambah kontak" }).click();
+		const dialog = admin.getByRole("dialog");
+		await dialog.getByLabel("Nama", { exact: true }).fill(NAME);
+		await dialog.getByLabel("Telepon").fill("0761 123 456");
+		await dialog.getByLabel("Keterangan").fill("Layanan kesehatan desa.");
+		await dialog.getByRole("button", { name: "Terbitkan" }).click();
+		// The dialog moves to the saved contact: it can be unpublished now.
+		await expect(
+			dialog.getByRole("button", { name: "Batalkan terbit" }),
+		).toBeVisible();
+		await expect(dialog.getByLabel("Nama", { exact: true })).toHaveValue(NAME);
+		expect((await analyzeAxe(admin)).violations).toEqual([]);
+
+		const response = await admin.request.get("/api/public/contacts");
+		expect(response.ok()).toBeTruthy();
+		const groups = (await response.json()) as {
+			category: { name: string };
+			contacts: { name: string; phone: string; tel: string }[];
+		}[];
+		const group = groups.find((entry) => entry.category.name === CATEGORY);
+		expect(group?.contacts).toEqual([
+			expect.objectContaining({
+				name: NAME,
+				phone: "0761 123 456",
+				tel: "tel:0761123456",
+			}),
+		]);
+
+		await admin.keyboard.press("Escape");
+		const row = admin.getByRole("row").filter({ hasText: NAME });
+		await expect(row).toContainText(CATEGORY);
+		await expect(row).toContainText("0761 123 456");
+		await expect(row).toContainText("Terbit");
+	});
+
+	test("a refused phone is reported in the dialog", async () => {
+		await admin.goto(CONTACTS);
+		await admin.getByRole("button", { name: "Tambah kontak" }).click();
+		const dialog = admin.getByRole("dialog");
+		await dialog.getByLabel("Nama", { exact: true }).fill("Nomor salah");
+		await dialog.getByLabel("Telepon").fill("abc");
+		await dialog.getByRole("button", { name: "Simpan draf" }).click();
+		await expect(dialog.getByText("Nomor telepon tidak valid.")).toBeVisible();
 	});
 });
