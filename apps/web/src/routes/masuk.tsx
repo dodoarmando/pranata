@@ -1,9 +1,15 @@
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { EyeIcon, EyeOffIcon, KeyRoundIcon } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { errorCode } from "@/api/fetcher";
 import { useLogin } from "@/api/generated/auth/auth";
+import {
+	getGetSignInPhotosQueryKey,
+	getSignInPhotos,
+} from "@/api/generated/public/public";
 import { AuthShell } from "@/components/auth-shell";
+import { photoSlides } from "@/components/login-carousel";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -55,6 +61,15 @@ function SignIn() {
 	}
 
 	const login = useLogin({ mutation: { onSuccess: signedIn } });
+	// Photos of published Albums, when there are any; the built-in slides
+	// otherwise, also while they load or when they cannot be had.
+	// Not the generated hook: its module is in the public entry chunk, and a
+	// hook there would drag react-query into the 120 KB public budget.
+	const photos = useQuery({
+		queryKey: getGetSignInPhotosQueryKey(),
+		queryFn: ({ signal }) => getSignInPhotos({ signal }),
+	});
+	const slides = photoSlides(photos.data ?? []);
 
 	async function onPasskey() {
 		setPasskeyError(null);
@@ -82,7 +97,11 @@ function SignIn() {
 	}
 
 	return (
-		<AuthShell title="Masuk Pengelola Situs" subtitle="Pemerintah Desa">
+		<AuthShell
+			title="Masuk Pengelola Situs"
+			subtitle="Pemerintah Desa"
+			slides={slides.length > 0 ? slides : undefined}
+		>
 			<form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
 				<div className="flex flex-col gap-2">
 					<Label htmlFor="username">Nama pengguna</Label>
