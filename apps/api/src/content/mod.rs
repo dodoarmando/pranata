@@ -5,6 +5,7 @@
 
 pub mod albums;
 pub mod announcements;
+pub mod contacts;
 pub mod events;
 pub mod news;
 pub mod pages;
@@ -227,10 +228,11 @@ pub struct ContentSummary {
     pub first_published_at: Option<OffsetDateTime>,
     /// Whether the signed-in User may edit it (D-23).
     pub can_edit: bool,
-    // Task 13 fills it for Important Contacts.
     /// The Category of a News Post or an Event; the Contact Category of an
     /// Important Contact.
     pub category: Option<CategoryRef>,
+    /// Important Contacts only.
+    pub phone: Option<String>,
     /// First day of an Announcement.
     #[serde(serialize_with = "iso_date_opt")]
     #[schema(value_type = Option<String>, format = Date)]
@@ -505,6 +507,7 @@ struct SummaryRow {
     first_published_at: Option<OffsetDateTime>,
     category_id: Option<Uuid>,
     category_name: Option<String>,
+    phone: Option<String>,
     starts_on: Option<Date>,
     ends_on: Option<Date>,
     starts_at: Option<OffsetDateTime>,
@@ -546,6 +549,7 @@ impl SummaryRow {
             first_published_at: self.first_published_at,
             can_edit,
             category,
+            phone: self.phone,
             starts_on: self.starts_on,
             ends_on: self.ends_on,
             starts_at: self.starts_at,
@@ -590,8 +594,10 @@ async fn summary_rows(
         SummaryRow,
         r#"SELECT c.id, c.kind, c.title, c.status, c.slug, c.author_id,
                   u.display_name AS author_name, c.updated_at, c.first_published_at,
-                  COALESCE(n.category_id, e.category_id) AS "category_id?",
-                  cat.name AS "category_name?",
+                  COALESCE(n.category_id, e.category_id, ic.contact_category_id)
+                      AS "category_id?",
+                  COALESCE(cat.name, cc.name) AS "category_name?",
+                  ic.phone AS "phone?",
                   a.starts_on AS "starts_on?", a.ends_on AS "ends_on?",
                   e.starts_at AS "starts_at?", e.ends_at AS "ends_at?",
                   e.cancelled_at IS NOT NULL AS "cancelled!",
@@ -610,7 +616,9 @@ async fn summary_rows(
            LEFT JOIN announcements a ON a.item_id = c.id
            LEFT JOIN events e ON e.item_id = c.id
            LEFT JOIN pages p ON p.item_id = c.id
+           LEFT JOIN important_contacts ic ON ic.item_id = c.id
            LEFT JOIN categories cat ON cat.id = COALESCE(n.category_id, e.category_id)
+           LEFT JOIN contact_categories cc ON cc.id = ic.contact_category_id
            WHERE ($1::text IS NULL OR c.kind = $1)
              AND ($2::uuid IS NULL OR c.id = $2)
              AND ($3::text IS NULL OR c.status = $3)

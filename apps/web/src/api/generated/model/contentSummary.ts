@@ -46,6 +46,11 @@ export interface ContentSummary {
   location?: string | null;
   parent_menu?: PageMenu | null;
   /**
+     * Important Contacts only.
+     * @nullable
+     */
+  phone?: string | null;
+  /**
      * Photos in an Album, ready or not.
      * @nullable
      */
