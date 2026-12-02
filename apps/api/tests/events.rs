@@ -162,6 +162,22 @@ async fn cancelled_event_stays_listed(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn admin_list_reports_the_event_location(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    h.schedule("Senam sehat", DAY, HOUR).await;
+    let list = h
+        .call(
+            &h.admin,
+            Method::GET,
+            &format!("{CONTENT}?kind=event"),
+            None,
+        )
+        .await;
+    assert_eq!(list.status, StatusCode::OK, "{}", list.body);
+    assert_eq!(list.body["items"][0]["location"], "Balai Desa");
+}
+
+#[sqlx::test]
 async fn cancel_twice_is_409(pool: PgPool) {
     let h = Harness::new(pool).await;
     let id = h.schedule_published("Rapat", DAY, HOUR).await;

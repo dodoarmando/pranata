@@ -215,6 +215,8 @@ pub struct ContentSummary {
     pub ends_at: Option<OffsetDateTime>,
     /// Whether an Event is cancelled; false for the other kinds.
     pub cancelled: bool,
+    /// Where an Event takes place.
+    pub location: Option<String>,
     // Task 11
     /// The menu of a Page.
     pub parent_menu: Option<PageMenu>,
@@ -469,6 +471,7 @@ struct SummaryRow {
     starts_at: Option<OffsetDateTime>,
     ends_at: Option<OffsetDateTime>,
     cancelled: bool,
+    location: Option<String>,
 }
 
 impl SummaryRow {
@@ -502,6 +505,7 @@ impl SummaryRow {
             starts_at: self.starts_at,
             ends_at: self.ends_at,
             cancelled: self.cancelled,
+            location: self.location,
             parent_menu: None, // Task 11
         })
     }
@@ -536,7 +540,8 @@ async fn summary_rows(
                   cat.name AS "category_name?",
                   a.starts_on AS "starts_on?", a.ends_on AS "ends_on?",
                   e.starts_at AS "starts_at?", e.ends_at AS "ends_at?",
-                  e.cancelled_at IS NOT NULL AS "cancelled!"
+                  e.cancelled_at IS NOT NULL AS "cancelled!",
+                  e.location AS "location?"
            FROM content_items c
            JOIN users u ON u.id = c.author_id
            LEFT JOIN news_posts n ON n.item_id = c.id

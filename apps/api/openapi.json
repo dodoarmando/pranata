@@ -10140,6 +10140,10 @@
 					"kind": {
 						"$ref": "#/components/schemas/ContentKind"
 					},
+					"location": {
+						"type": ["string", "null"],
+						"description": "Where an Event takes place."
+					},
 					"parent_menu": {
 						"oneOf": [
 							{
