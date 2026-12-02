@@ -6,6 +6,7 @@
 pub mod albums;
 pub mod announcements;
 pub mod contacts;
+pub mod documents;
 pub mod events;
 pub mod news;
 pub mod pages;
@@ -21,7 +22,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
-    ApiError, FieldError,
+    ApiError, AppState, FieldError,
     audit::{self, AuditAction, FieldChange, NewAuditEntry},
     ids::{CategoryId, ContentId, UserId},
     media::MediaRef,
@@ -259,6 +260,12 @@ pub struct ContentSummary {
     pub cover: Option<MediaRef>,
     /// Photos in an Album, ready or not.
     pub photo_count: Option<i64>,
+    /// Transparency Documents only.
+    pub document_type: Option<documents::DocumentType>,
+    /// The fiscal year of a Transparency Document.
+    pub fiscal_year: Option<i16>,
+    /// The size of the PDF of a Transparency Document.
+    pub file_bytes: Option<i64>,
 }
 
 // serde's `serialize_with` hands over a reference.
@@ -315,6 +322,8 @@ pub struct ListFilter {
     pub now: OffsetDateTime,
     /// Pages only: the menu they sit under; they are then listed in its order.
     pub menu: Option<PageMenu>,
+    /// Transparency Documents only: the fiscal year.
+    pub year: Option<i16>,
     /// From 1.
     pub page: i64,
 }
@@ -517,6 +526,9 @@ struct SummaryRow {
     parent_menu: Option<String>,
     cover_asset_id: Option<Uuid>,
     photo_count: Option<i64>,
+    document_type: Option<String>,
+    fiscal_year: Option<i16>,
+    file_bytes: Option<i64>,
 }
 
 impl SummaryRow {
@@ -563,6 +575,13 @@ impl SummaryRow {
                 .transpose()?,
             cover,
             photo_count: self.photo_count,
+            document_type: self
+                .document_type
+                .as_deref()
+                .map(documents::DocumentType::from_db)
+                .transpose()?,
+            fiscal_year: self.fiscal_year,
+            file_bytes: self.file_bytes,
         })
     }
 }
@@ -580,6 +599,8 @@ struct RowQuery<'a> {
     when: Option<(events::When, OffsetDateTime)>,
     /// Pages under the menu, in its order.
     menu: Option<PageMenu>,
+    /// Transparency Documents of the fiscal year.
+    year: Option<i16>,
     limit: i64,
     offset: i64,
 }
@@ -609,7 +630,10 @@ async fn summary_rows(
                    ORDER BY ap.position, ap.asset_id LIMIT 1) AS "cover_asset_id?",
                   CASE WHEN c.kind = 'album'
                        THEN (SELECT count(*) FROM album_photos ap WHERE ap.album_id = c.id)
-                  END AS "photo_count?"
+                  END AS "photo_count?",
+                  td.document_type AS "document_type?",
+                  td.fiscal_year AS "fiscal_year?",
+                  fa.bytes AS "file_bytes?"
            FROM content_items c
            JOIN users u ON u.id = c.author_id
            LEFT JOIN news_posts n ON n.item_id = c.id
@@ -617,6 +641,8 @@ async fn summary_rows(
            LEFT JOIN events e ON e.item_id = c.id
            LEFT JOIN pages p ON p.item_id = c.id
            LEFT JOIN important_contacts ic ON ic.item_id = c.id
+           LEFT JOIN transparency_documents td ON td.item_id = c.id
+           LEFT JOIN media_assets fa ON fa.id = td.file_asset_id
            LEFT JOIN categories cat ON cat.id = COALESCE(n.category_id, e.category_id)
            LEFT JOIN contact_categories cc ON cc.id = ic.contact_category_id
            WHERE ($1::text IS NULL OR c.kind = $1)
@@ -632,10 +658,11 @@ async fn summary_rows(
                     WHEN 'upcoming' THEN e.ends_at >= $9
                     WHEN 'past' THEN e.ends_at < $9 END)
              AND ($10::text IS NULL OR p.parent_menu = $10)
+             AND ($11::smallint IS NULL OR td.fiscal_year = $11)
            ORDER BY CASE WHEN $10::text IS NOT NULL THEN p.menu_position END,
                     CASE WHEN $10::text IS NULL THEN c.updated_at END DESC,
                     c.id DESC
-           LIMIT $11 OFFSET $12"#,
+           LIMIT $12 OFFSET $13"#,
         query.kind.map(ContentKind::as_str),
         query.id.map(|id| id.0),
         query.status.map(ContentStatus::as_str),
@@ -646,6 +673,7 @@ async fn summary_rows(
         query.when.map(|(when, _)| when.as_str()),
         query.when.map(|(_, now)| now),
         query.menu.map(PageMenu::as_str),
+        query.year,
         query.limit,
         query.offset,
     )
@@ -681,6 +709,7 @@ pub async fn summary(
         period: None,
         when: None,
         menu: None,
+        year: None,
         limit: 1,
         offset: 0,
     };
@@ -713,6 +742,7 @@ pub async fn list(
         period: filter.effect.map(|effect| (effect, filter.today)),
         when: filter.when.map(|when| (when, filter.now)),
         menu: filter.menu,
+        year: filter.year,
         limit: ADMIN_PAGE,
         offset: (filter.page - 1).saturating_mul(ADMIN_PAGE),
     };
@@ -728,7 +758,8 @@ pub async fn list(
                                   AND ($8::text IS NULL OR CASE $8
                                          WHEN 'upcoming' THEN e.ends_at >= $9
                                          WHEN 'past' THEN e.ends_at < $9 END)
-                                  AND ($10::text IS NULL OR p.parent_menu = $10)) AS "total!",
+                                  AND ($10::text IS NULL OR p.parent_menu = $10)
+                                  AND ($11::smallint IS NULL OR td.fiscal_year = $11)) AS "total!",
                count(*) FILTER (WHERE c.status = 'draft') AS "draft!",
                count(*) FILTER (WHERE c.status = 'submitted') AS "submitted!",
                count(*) FILTER (WHERE c.status = 'published') AS "published!"
@@ -736,6 +767,7 @@ pub async fn list(
            LEFT JOIN announcements a ON a.item_id = c.id
            LEFT JOIN events e ON e.item_id = c.id
            LEFT JOIN pages p ON p.item_id = c.id
+           LEFT JOIN transparency_documents td ON td.item_id = c.id
            WHERE c.kind = $1 AND ($3::text IS NULL OR strpos(lower(c.title), lower($3)) > 0)"#,
         kind,
         status,
@@ -747,6 +779,7 @@ pub async fn list(
         filter.when.map(events::When::as_str),
         filter.now,
         filter.menu.map(PageMenu::as_str),
+        filter.year,
     )
     .fetch_one(&mut *conn)
     .await
@@ -768,19 +801,21 @@ pub async fn list(
 
 /// Move an item to another status (D-23). Publishing runs the kind's
 /// [`publish_check`], fixes the Slug on the first publish and purges;
-/// unpublishing purges too.
+/// unpublishing purges too. A Transparency Document's PDF is copied to its
+/// public path just before the publishing commit (and withdrawn again when
+/// the commit fails) and withdrawn after an unpublishing commit.
 ///
 /// # Errors
 /// 404 `content_not_found`; 403 `permission_denied` or `content_not_editable`;
 /// 409 `invalid_transition` or `stale_write`; 422 from the publish check.
 pub async fn transition(
-    db: &PgPool,
+    state: &AppState,
     actor: &Actor,
     id: ContentId,
     t: Transition,
     updated_at: OffsetDateTime,
 ) -> Result<Outcome<ContentSummary>, ApiError> {
-    let mut tx = db.begin().await.context("starting transaction")?;
+    let mut tx = state.db.begin().await.context("starting transaction")?;
     let item = lock_item(&mut tx, id, None).await?;
     let to = workflow::transition(actor, &item.state(), t)?;
     item.check_fresh(updated_at)?;
@@ -829,7 +864,28 @@ pub async fn transition(
         None
     };
     let value = summary(&mut tx, actor, id).await?;
-    tx.commit().await.context("committing the transition")?;
+    // A Transparency Document's PDF follows its status.
+    let file = if item.kind == ContentKind::TransparencyDocument
+        && matches!(t, Transition::Publish | Transition::Unpublish)
+    {
+        Some(documents::file_of(&mut tx, id).await?)
+    } else {
+        None
+    };
+    if let (Some(file), Transition::Publish) = (file, t) {
+        documents::publish_file(state, &mut tx, file).await?;
+    }
+    if let Err(error) = tx.commit().await {
+        if let (Some(file), Transition::Publish) = (file, t) {
+            documents::withdraw_file(state, file).await;
+        }
+        return Err(ApiError::Internal(
+            anyhow::Error::new(error).context("committing the transition"),
+        ));
+    }
+    if let (Some(file), Transition::Unpublish) = (file, t) {
+        documents::withdraw_file(state, file).await;
+    }
     Ok(Outcome::Changed { value, purge_job })
 }
 
@@ -859,21 +915,29 @@ async fn record(
 
 /// Delete an item with its detail row and redirects. A Published item needs
 /// Sudo Mode (D-31): `sudo` is the session's Sudo check, applied only then.
-/// Returns the purge job when the item was public.
+/// Returns the purge job when the item was public. The PDF of a Published
+/// Transparency Document is withdrawn after the commit.
 ///
 /// # Errors
 /// 404 `content_not_found`; 403 `content_not_editable` or the error in `sudo`.
 pub async fn delete(
-    db: &PgPool,
+    state: &AppState,
     actor: &Actor,
     id: ContentId,
     sudo: Result<(), ApiError>,
 ) -> Result<Option<i64>, ApiError> {
-    let mut tx = db.begin().await.context("starting transaction")?;
+    let mut tx = state.db.begin().await.context("starting transaction")?;
     let item = lock_item(&mut tx, id, None).await?;
     if workflow::can_delete(actor, &item.state())? == DeleteNeeds::Sudo {
         sudo?;
     }
+    let file = if item.kind == ContentKind::TransparencyDocument
+        && item.status == ContentStatus::Published
+    {
+        Some(documents::file_of(&mut tx, id).await?)
+    } else {
+        None
+    };
     sqlx::query!("DELETE FROM content_items WHERE id = $1", id.0)
         .execute(&mut *tx)
         .await
@@ -893,6 +957,9 @@ pub async fn delete(
         None
     };
     tx.commit().await.context("committing the deletion")?;
+    if let Some(file) = file {
+        documents::withdraw_file(state, file).await;
+    }
     Ok(purge_job)
 }
 

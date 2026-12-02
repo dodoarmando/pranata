@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT file_asset_id FROM transparency_documents WHERE item_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "file_asset_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "transparency_documents",
+            "name": "file_asset_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "20e2ed9f392bf45edad9e22679f6ace3a7be4246cffe701b5b74b8c61df7d55c"
+}

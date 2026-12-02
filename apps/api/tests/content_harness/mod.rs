@@ -58,6 +58,7 @@ pub struct Session {
 
 pub struct Harness {
     pub pool: PgPool,
+    pub state: pranata::AppState,
     pub app: Router,
     pub clock: Arc<FixedClock>,
     /// An Administrator: holds every Permission, so a publisher.
@@ -93,12 +94,13 @@ impl Harness {
         )
         .await
         .unwrap();
-        let app = pranata::app(state);
+        let app = pranata::app(state.clone());
         let role = common::administrator_role(&pool).await;
         add_user(&pool, "budi", role.0).await;
         let admin = login(&app, "budi").await;
         Self {
             pool,
+            state,
             app,
             clock,
             admin,

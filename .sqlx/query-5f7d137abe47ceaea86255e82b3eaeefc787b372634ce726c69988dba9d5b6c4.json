@@ -1,0 +1,103 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.title, c.first_published_at AS \"published_at!\",\n                  d.document_type, d.fiscal_year, d.description,\n                  a.bytes, a.sha256\n           FROM content_items c\n           JOIN transparency_documents d ON d.item_id = c.id\n           JOIN media_assets a ON a.id = d.file_asset_id\n           WHERE c.kind = 'transparency_document' AND c.status = 'published'\n             AND ($1::text[] IS NULL OR d.document_type = ANY($1))\n             AND ($2::smallint IS NULL OR d.fiscal_year = $2)\n           ORDER BY d.fiscal_year DESC, c.first_published_at DESC, c.id DESC\n           LIMIT $3 OFFSET $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_items",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "published_at!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "content_items",
+            "name": "first_published_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "document_type",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "transparency_documents",
+            "name": "document_type"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "fiscal_year",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "transparency_documents",
+            "name": "fiscal_year"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "transparency_documents",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "bytes",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "bytes"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "sha256",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "sha256"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Int2",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "5f7d137abe47ceaea86255e82b3eaeefc787b372634ce726c69988dba9d5b6c4"
+}

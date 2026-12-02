@@ -2119,7 +2119,7 @@
 			"get": {
 				"tags": ["content"],
 				"summary": "A page of items of one kind, newest change first.",
-				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `kind`, codes `required`, `invalid`; fields `status`, `mine`, `effect`, `when`, `menu`, `page`, code `invalid`).",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `kind`, codes `required`, `invalid`; fields `status`, `mine`, `effect`, `when`, `menu`, `page`, code `invalid`; field `year`, code `year_invalid`).",
 				"operationId": "listContent",
 				"parameters": [
 					{
@@ -2183,6 +2183,18 @@
 						"required": false,
 						"schema": {
 							"$ref": "#/components/schemas/PageMenu"
+						}
+					},
+					{
+						"name": "year",
+						"in": "query",
+						"description": "Transparency Documents only: the fiscal year, 2000 to 2100.",
+						"required": false,
+						"schema": {
+							"type": "integer",
+							"format": "int64",
+							"maximum": 2100,
+							"minimum": 2000
 						}
 					},
 					{
@@ -8492,6 +8504,293 @@
 				]
 			}
 		},
+		"/api/admin/transparency-documents": {
+			"post": {
+				"tags": ["documents"],
+				"summary": "Save a new Transparency Document as a Draft by the signed-in User.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `title`, code `title_length`; field `document_type`, code `invalid`; field `fiscal_year`, code `year_invalid`; field `description`, code `text_too_long`; field `file_asset_id`, code `file_not_pdf`).",
+				"operationId": "createTransparencyDocument",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/NewTransparencyDocument"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"description": "The new Draft",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/TransparencyDocument"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.write and content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes title_length, invalid, year_invalid, text_too_long, file_not_pdf)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/transparency-documents/{id}": {
+			"get": {
+				"tags": ["documents"],
+				"summary": "A Transparency Document for its editor.",
+				"description": "# Errors\n403 `permission_denied`; 404 `content_not_found`.",
+				"operationId": "getTransparencyDocument",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Transparency Document id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The Transparency Document",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/TransparencyDocument"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.write and content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Transparency Document (code content_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"put": {
+				"tags": ["documents"],
+				"summary": "Replace every field of a Transparency Document. A Published one purges the\npublic cache; replacing its file moves the public PDF.",
+				"description": "# Errors\n403 `permission_denied` or `content_not_editable`; 422 `validation_failed` (as for creating, and `required` for a missing `description`); 404 `content_not_found`; 409 `stale_write`.",
+				"operationId": "putTransparencyDocument",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Transparency Document id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/TransparencyDocumentUpdate"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The saved Transparency Document",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/TransparencyDocument"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.write and content.publish (code permission_denied), or the User may not edit it (code content_not_editable)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Transparency Document (code content_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "updated_at is not the stored one (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes as for creating, and required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/users": {
 			"get": {
 				"tags": ["users"],
@@ -10857,6 +11156,80 @@
 				}
 			}
 		},
+		"/api/public/documents": {
+			"get": {
+				"tags": ["public"],
+				"summary": "The Published Transparency Documents, newest fiscal year first, then the\nnewest publication first.",
+				"description": "# Errors\n404 `village_not_initialized` (checked first); 422 `validation_failed` (field `type`, code `invalid`; field `year`, code `year_invalid`; field `page`, code `invalid`).",
+				"operationId": "listPublicDocuments",
+				"parameters": [
+					{
+						"name": "type",
+						"in": "query",
+						"description": "Only this type, or several separated by commas.",
+						"required": false,
+						"schema": {
+							"$ref": "#/components/schemas/DocumentType"
+						}
+					},
+					{
+						"name": "year",
+						"in": "query",
+						"description": "Only this fiscal year, 2000 to 2100.",
+						"required": false,
+						"schema": {
+							"type": "integer",
+							"format": "int64",
+							"maximum": 2100,
+							"minimum": 2000
+						}
+					},
+					{
+						"name": "page",
+						"in": "query",
+						"description": "From 1; 20 documents per page.",
+						"required": false,
+						"schema": {
+							"type": "integer",
+							"format": "int64",
+							"minimum": 1
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "A page of Published documents, their total and the fiscal years of the type",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PublicDocumentPage"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid filter (code validation_failed; field codes invalid, year_invalid)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
 		"/api/public/events": {
 			"get": {
 				"tags": ["public"],
@@ -11839,6 +12212,17 @@
 							}
 						]
 					},
+					"document_type": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/DocumentType",
+								"description": "Transparency Documents only."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
 					"ends_at": {
 						"type": ["string", "null"],
 						"format": "date-time",
@@ -11849,9 +12233,19 @@
 						"format": "date",
 						"description": "Last day of an Announcement."
 					},
+					"file_bytes": {
+						"type": ["integer", "null"],
+						"format": "int64",
+						"description": "The size of the PDF of a Transparency Document."
+					},
 					"first_published_at": {
 						"type": ["string", "null"],
 						"format": "date-time"
+					},
+					"fiscal_year": {
+						"type": ["integer", "null"],
+						"format": "int32",
+						"description": "The fiscal year of a Transparency Document."
 					},
 					"id": {
 						"$ref": "#/components/schemas/ContentId"
@@ -12034,6 +12428,42 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"DocumentFile": {
+				"type": "object",
+				"description": "The PDF of a Transparency Document.",
+				"required": ["id", "original_name", "bytes"],
+				"properties": {
+					"bytes": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"id": {
+						"type": "string",
+						"format": "uuid",
+						"description": "The document Media Asset."
+					},
+					"original_name": {
+						"type": "string"
+					},
+					"public_url": {
+						"type": ["string", "null"],
+						"description": "Where the PDF is served; only while the document is Published."
+					}
+				}
+			},
+			"DocumentType": {
+				"type": "string",
+				"description": "What a Transparency Document is.",
+				"enum": [
+					"apbdes",
+					"apbdes_amendment",
+					"realisation_report",
+					"rkpdes",
+					"rpjmdes",
+					"village_regulation",
+					"other"
+				]
 			},
 			"Edition": {
 				"type": "object",
@@ -13270,6 +13700,35 @@
 				},
 				"additionalProperties": false
 			},
+			"NewTransparencyDocument": {
+				"type": "object",
+				"description": "A new Transparency Document, saved as a Draft by its author.",
+				"required": ["title", "document_type", "fiscal_year", "file_asset_id"],
+				"properties": {
+					"description": {
+						"type": ["string", "null"],
+						"description": "At most 300 characters, or `null` for none."
+					},
+					"document_type": {
+						"$ref": "#/components/schemas/DocumentType"
+					},
+					"file_asset_id": {
+						"type": "string",
+						"format": "uuid",
+						"description": "A document (PDF) Media Asset."
+					},
+					"fiscal_year": {
+						"type": "integer",
+						"format": "int64",
+						"description": "2000 to 2100."
+					},
+					"title": {
+						"type": "string",
+						"description": "Trimmed, 1 to 150 characters."
+					}
+				},
+				"additionalProperties": false
+			},
 			"NewsPost": {
 				"type": "object",
 				"description": "A News Post as its editor shows it.",
@@ -14229,6 +14688,84 @@
 							"$ref": "#/components/schemas/PublicContact"
 						},
 						"description": "By name, ascending."
+					}
+				}
+			},
+			"PublicDocument": {
+				"type": "object",
+				"description": "A Published Transparency Document in the public list.",
+				"required": [
+					"title",
+					"document_type",
+					"fiscal_year",
+					"file",
+					"published_at"
+				],
+				"properties": {
+					"description": {
+						"type": ["string", "null"]
+					},
+					"document_type": {
+						"$ref": "#/components/schemas/DocumentType"
+					},
+					"file": {
+						"$ref": "#/components/schemas/PublicDocumentFile"
+					},
+					"fiscal_year": {
+						"type": "integer",
+						"format": "int32"
+					},
+					"published_at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"title": {
+						"type": "string"
+					}
+				}
+			},
+			"PublicDocumentFile": {
+				"type": "object",
+				"description": "The file of a Published document in the public list.",
+				"required": ["url", "bytes", "name"],
+				"properties": {
+					"bytes": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"name": {
+						"type": "string",
+						"description": "The download name: the title as a Slug, then `.pdf`."
+					},
+					"url": {
+						"type": "string",
+						"description": "Site-relative URL, `/media/{hex[0..2]}/{hex}.pdf`."
+					}
+				}
+			},
+			"PublicDocumentPage": {
+				"type": "object",
+				"description": "A page of the public list.",
+				"required": ["items", "total", "years"],
+				"properties": {
+					"items": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/PublicDocument"
+						}
+					},
+					"total": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Documents matching the filters, across pages."
+					},
+					"years": {
+						"type": "array",
+						"items": {
+							"type": "integer",
+							"format": "int32"
+						},
+						"description": "The fiscal years of the Published documents of the `type` filter,\nnewest first."
 					}
 				}
 			},
@@ -15374,6 +15911,99 @@
 				"type": "string",
 				"description": "Where the public map takes its tiles from.",
 				"enum": ["openstreetmap", "esri_world_imagery"]
+			},
+			"TransparencyDocument": {
+				"type": "object",
+				"description": "A Transparency Document as its editor shows it.",
+				"required": [
+					"id",
+					"title",
+					"document_type",
+					"fiscal_year",
+					"file",
+					"status",
+					"author",
+					"updated_at",
+					"can_edit"
+				],
+				"properties": {
+					"author": {
+						"$ref": "#/components/schemas/ContentAuthor"
+					},
+					"can_edit": {
+						"type": "boolean",
+						"description": "Whether the signed-in User may edit it (D-23)."
+					},
+					"description": {
+						"type": ["string", "null"]
+					},
+					"document_type": {
+						"$ref": "#/components/schemas/DocumentType"
+					},
+					"file": {
+						"$ref": "#/components/schemas/DocumentFile"
+					},
+					"first_published_at": {
+						"type": ["string", "null"],
+						"format": "date-time"
+					},
+					"fiscal_year": {
+						"type": "integer",
+						"format": "int32"
+					},
+					"id": {
+						"$ref": "#/components/schemas/ContentId"
+					},
+					"status": {
+						"$ref": "#/components/schemas/ContentStatus"
+					},
+					"title": {
+						"type": "string"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
+					}
+				}
+			},
+			"TransparencyDocumentUpdate": {
+				"type": "object",
+				"description": "Every field of a Transparency Document, as its editor saves it. The\nnullable `description` is required too: `null` clears it, a missing key is\na 422 (`required`), so a partial body never resets it.",
+				"required": [
+					"title",
+					"document_type",
+					"fiscal_year",
+					"description",
+					"file_asset_id",
+					"updated_at"
+				],
+				"properties": {
+					"description": {
+						"type": ["string", "null"],
+						"description": "At most 300 characters, or `null` for none."
+					},
+					"document_type": {
+						"$ref": "#/components/schemas/DocumentType"
+					},
+					"file_asset_id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"fiscal_year": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"title": {
+						"type": "string"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
+					}
+				},
+				"additionalProperties": false
 			},
 			"UpdateUserRequest": {
 				"type": "object",

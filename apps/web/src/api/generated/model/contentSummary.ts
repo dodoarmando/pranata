@@ -10,6 +10,7 @@ import type { ContentAuthor } from './contentAuthor';
 import type { ContentId } from './contentId';
 import type { ContentKind } from './contentKind';
 import type { ContentStatus } from './contentStatus';
+import type { DocumentType } from './documentType';
 import type { MediaRef } from './mediaRef';
 import type { PageMenu } from './pageMenu';
 
@@ -25,6 +26,7 @@ export interface ContentSummary {
   cancelled: boolean;
   category?: CategoryRef | null;
   cover?: MediaRef | null;
+  document_type?: DocumentType | null;
   /**
      * End of an Event.
      * @nullable
@@ -35,8 +37,18 @@ export interface ContentSummary {
      * @nullable
      */
   ends_on?: string | null;
+  /**
+     * The size of the PDF of a Transparency Document.
+     * @nullable
+     */
+  file_bytes?: number | null;
   /** @nullable */
   first_published_at?: string | null;
+  /**
+     * The fiscal year of a Transparency Document.
+     * @nullable
+     */
+  fiscal_year?: number | null;
   id: ContentId;
   kind: ContentKind;
   /**

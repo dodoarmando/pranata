@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"total!\"\n           FROM content_items c JOIN transparency_documents d ON d.item_id = c.id\n           WHERE c.kind = 'transparency_document' AND c.status = 'published'\n             AND ($1::text[] IS NULL OR d.document_type = ANY($1))\n             AND ($2::smallint IS NULL OR d.fiscal_year = $2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "total!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Int2"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "1844841d7ec2493b93e59fa17e98321ea2d43417d34920de1e2852405632aa16"
+}
