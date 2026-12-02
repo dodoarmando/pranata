@@ -192,7 +192,7 @@ test.describe("news posts", () => {
 		await admin.goto(NEW);
 		await admin.getByRole("button", { name: "Kelola kategori" }).click();
 		const dialog = admin.getByRole("dialog", {
-			name: "Kelola kategori berita",
+			name: "Kelola kategori",
 		});
 		await dialog.getByLabel("Nama kategori baru").fill("Pertanian");
 		await dialog.getByRole("button", { name: "Tambah kategori" }).click();
