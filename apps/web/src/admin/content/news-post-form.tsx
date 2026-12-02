@@ -1,9 +1,7 @@
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
-import {
-	CategoryListDialog,
-	NEWS_CATEGORY_HOOKS,
-} from "@/admin/content/category-list-dialog";
+import { CategoryCard, useCategoryChoice } from "@/admin/content/category-card";
+import { CoverCard } from "@/admin/content/cover-card";
 import { NewContentBar, PublicationBar } from "@/admin/content/publication-bar";
 import { summaryOf } from "@/admin/content/summary";
 import {
@@ -15,7 +13,6 @@ import {
 	useContentFlow,
 } from "@/admin/content/use-content-flow";
 import { useTimeZone } from "@/admin/content/use-time-zone";
-import { useListCategories } from "@/api/generated/categories/categories";
 import type { MediaRef, NewsPost } from "@/api/generated/model";
 import {
 	getGetNewsPostQueryKey,
@@ -23,26 +20,10 @@ import {
 	useCreateNewsPost,
 	usePutNewsPost,
 } from "@/api/generated/news/news";
-import { ImageUpload } from "@/components/image-upload";
 import { RichTextEditor } from "@/components/rich-text-editor";
-import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
-import { pickVariant } from "@/lib/media";
 import { can } from "@/lib/permissions";
 import { asDoc, type RichTextDoc, sanitizeDoc } from "@/lib/rich-text";
 
@@ -82,7 +63,6 @@ export function NewsPostForm({ post }: Readonly<{ post: NewsPost | null }>) {
 	const navigate = useNavigate();
 	const { session } = useRouteContext({ from: "/admin" });
 	const timeZone = useTimeZone();
-	const categories = useListCategories();
 	const flow = useContentFlow<NewsPost>({
 		kind: "news_post",
 		item: post,
@@ -114,12 +94,7 @@ export function NewsPostForm({ post }: Readonly<{ post: NewsPost | null }>) {
 	const readOnly = post !== null && !post.can_edit;
 	const canPublish = can(session, "content.publish");
 
-	// The built-in "Umum" stands in until a category is picked, and for one
-	// that was deleted meanwhile.
-	const list = categories.data ?? [];
-	const selected =
-		list.find((category) => category.id === categoryId) ??
-		list.find((category) => category.is_builtin);
+	const choice = useCategoryChoice(categoryId);
 
 	const fields = useMemo<NewsFields>(
 		() => ({ title, body, categoryId, cover, coverCaption }),
@@ -131,7 +106,7 @@ export function NewsPostForm({ post }: Readonly<{ post: NewsPost | null }>) {
 			const data = {
 				title: next.title.trim(),
 				body: { ...(next.body ?? sanitizeDoc(null)) },
-				category_id: next.categoryId && selected ? selected.id : null,
+				category_id: choice.idToSend(next.categoryId),
 				cover_asset_id: next.cover?.id ?? null,
 				cover_caption: next.coverCaption.trim() || null,
 			};
@@ -139,7 +114,7 @@ export function NewsPostForm({ post }: Readonly<{ post: NewsPost | null }>) {
 				? put.mutateAsync({ id: post.id, data: { ...data, updated_at: token } })
 				: create.mutateAsync({ data });
 		},
-		[post, put.mutateAsync, create.mutateAsync, selected],
+		[post, put.mutateAsync, create.mutateAsync, choice.idToSend],
 	);
 
 	const editor = useContentEditor<NewsFields, NewsPost>({
@@ -160,7 +135,6 @@ export function NewsPostForm({ post }: Readonly<{ post: NewsPost | null }>) {
 		onSaved: flow.onSaved,
 	});
 
-	const coverVariant = cover ? pickVariant(cover.variants) : undefined;
 	const savedLabel = post
 		? post.status === "draft"
 			? "Draf tersimpan"
@@ -216,124 +190,46 @@ export function NewsPostForm({ post }: Readonly<{ post: NewsPost | null }>) {
 				</Card>
 
 				<div className="flex flex-col gap-4">
-					<Card>
-						<CardHeader>
-							<CardTitle>Kategori berita</CardTitle>
-						</CardHeader>
-						<CardContent className="flex flex-col gap-2">
-							<Select
-								items={list.map((category) => ({
-									value: category.id,
-									label: category.name,
-								}))}
-								value={selected?.id ?? null}
-								disabled={readOnly}
-								onValueChange={(value) => setCategoryId(value)}
-							>
-								<SelectTrigger aria-label="Kategori berita" className="w-full">
-									<SelectValue placeholder="Pilih kategori" />
-								</SelectTrigger>
-								<SelectContent>
-									{list.map((category) => (
-										<SelectItem key={category.id} value={category.id}>
-											{category.name}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-							{editor.fieldErrors.category_id ? (
-								<p role="alert" className="text-sm text-destructive">
-									{editor.fieldErrors.category_id}
-								</p>
-							) : null}
-							{canPublish ? (
-								<div>
-									<CategoryListDialog
-										title="Kelola kategori berita"
-										hooks={NEWS_CATEGORY_HOOKS}
-									/>
-								</div>
-							) : null}
-						</CardContent>
-					</Card>
+					<CategoryCard
+						label="Kategori berita"
+						choice={choice}
+						onChange={setCategoryId}
+						readOnly={readOnly}
+						canPublish={canPublish}
+						error={editor.fieldErrors.category_id}
+					/>
 
-					<Card>
-						<CardHeader>
-							<CardTitle>Foto sampul</CardTitle>
-							<CardDescription>
-								JPEG, PNG atau WebP, maksimal 10 MB.
-							</CardDescription>
-						</CardHeader>
-						<CardContent className="flex flex-col gap-4">
-							{coverVariant ? (
-								<img
-									src={coverVariant.url}
-									alt="Foto sampul saat ini"
-									className="max-h-48 w-full rounded-lg object-cover"
-								/>
-							) : null}
-							{readOnly ? (
-								coverVariant ? null : (
-									<p className="text-sm text-muted-foreground">
-										Belum ada foto sampul.
-									</p>
-								)
-							) : (
-								<>
-									<ImageUpload
-										multiple={false}
-										label={cover ? "Ganti foto sampul" : "Unggah foto sampul"}
-										onUploaded={(asset) =>
-											setCover({ id: asset.id, variants: asset.variants })
-										}
-									/>
-									{cover ? (
-										<div>
-											<Button
-												type="button"
-												variant="ghost"
-												size="sm"
-												onClick={() => setCover(null)}
-											>
-												Hapus foto sampul
-											</Button>
-										</div>
-									) : null}
-								</>
-							)}
-							{editor.fieldErrors.cover_asset_id ? (
-								<p role="alert" className="text-sm text-destructive">
-									{editor.fieldErrors.cover_asset_id}
-								</p>
-							) : null}
-							<Field
-								data-invalid={
+					<CoverCard
+						cover={cover}
+						onChange={setCover}
+						readOnly={readOnly}
+						error={editor.fieldErrors.cover_asset_id}
+					>
+						<Field
+							data-invalid={editor.fieldErrors.cover_caption ? true : undefined}
+						>
+							<FieldLabel htmlFor="news-cover-caption">
+								Keterangan foto
+							</FieldLabel>
+							<Input
+								id="news-cover-caption"
+								name="cover_caption"
+								maxLength={CAPTION_MAX}
+								autoComplete="off"
+								readOnly={readOnly}
+								value={coverCaption}
+								aria-invalid={
 									editor.fieldErrors.cover_caption ? true : undefined
 								}
-							>
-								<FieldLabel htmlFor="news-cover-caption">
-									Keterangan foto
-								</FieldLabel>
-								<Input
-									id="news-cover-caption"
-									name="cover_caption"
-									maxLength={CAPTION_MAX}
-									autoComplete="off"
-									readOnly={readOnly}
-									value={coverCaption}
-									aria-invalid={
-										editor.fieldErrors.cover_caption ? true : undefined
-									}
-									onChange={(event) => setCoverCaption(event.target.value)}
-								/>
-								{editor.fieldErrors.cover_caption ? (
-									<FieldError role="alert">
-										{editor.fieldErrors.cover_caption}
-									</FieldError>
-								) : null}
-							</Field>
-						</CardContent>
-					</Card>
+								onChange={(event) => setCoverCaption(event.target.value)}
+							/>
+							{editor.fieldErrors.cover_caption ? (
+								<FieldError role="alert">
+									{editor.fieldErrors.cover_caption}
+								</FieldError>
+							) : null}
+						</Field>
+					</CoverCard>
 				</div>
 			</div>
 
