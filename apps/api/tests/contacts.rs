@@ -75,6 +75,7 @@ async fn emergency_number_is_valid(pool: PgPool) {
     assert_eq!(reply.body["phone"], "113");
     assert_eq!(reply.body["status"], "draft");
     assert_eq!(reply.body["contact_category_id"], category);
+    assert_eq!(h.audits(&reply.str("id"), Some("create")).await, 1);
 }
 
 #[sqlx::test]
@@ -271,6 +272,7 @@ async fn put_needs_description_and_changes_only_what_differs(pool: PgPool) {
     assert_eq!(same.status, StatusCode::OK, "{}", same.body);
     assert_eq!(h.purge_jobs().await, jobs, "no-op writes purge nothing");
     assert_eq!(same.body["updated_at"], current["updated_at"]);
+    assert_eq!(h.audits(&id, Some("update")).await, 0, "no-op: no entry");
 
     let changed = h
         .call(
@@ -284,6 +286,20 @@ async fn put_needs_description_and_changes_only_what_differs(pool: PgPool) {
     assert!(changed.body["description"].is_null());
     assert_eq!(changed.body["phone"], "0761 999");
     assert_eq!(h.purge_jobs().await, jobs + 1, "a Published edit purges");
+    assert_eq!(h.audits(&id, Some("update")).await, 1);
+    let changes: Value = sqlx::query_scalar(
+        "SELECT changes FROM audit_entries WHERE object_id = $1 AND action = 'update'",
+    )
+    .bind(&id)
+    .fetch_one(&h.pool)
+    .await
+    .unwrap();
+    let text = changes.to_string();
+    assert!(
+        text.contains("phone") && text.contains("description"),
+        "{text}"
+    );
+    assert!(!text.contains("contact_category_id"), "{text}");
 
     let stale = h
         .call(
@@ -336,4 +352,45 @@ async fn public_contacts_are_404_before_setup(pool: PgPool) {
     .await
     .unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test]
+async fn editing_a_draft_does_not_purge(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let category = h.contact_category("Kesehatan").await;
+    let created = h.add_contact("Puskesmas", "0761 123 456", &category).await;
+    let id = created.str("id");
+    let jobs = h.purge_jobs().await;
+    let reply = h
+        .call(
+            &h.admin,
+            Method::PUT,
+            &format!("{CONTACTS}/{id}"),
+            Some(json!({
+                "title": "Puskesmas Induk", "phone": "0761 123 456", "description": null,
+                "contact_category_id": category,
+                "updated_at": created.body["updated_at"],
+            })),
+        )
+        .await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(h.audits(&id, Some("update")).await, 1);
+    assert_eq!(h.purge_jobs().await, jobs, "a Draft edit purges nothing");
+}
+
+#[sqlx::test]
+async fn a_role_without_content_permissions_is_403(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let category = h.contact_category("Kesehatan").await;
+    let outsider = h.user_with("tamu", &[]).await;
+    let reply = h
+        .call(
+            &outsider,
+            Method::POST,
+            CONTACTS,
+            Some(contact("Puskesmas", "113", &category)),
+        )
+        .await;
+    assert_eq!(reply.status, StatusCode::FORBIDDEN, "{}", reply.body);
+    assert_eq!(reply.code(), "permission_denied");
 }
