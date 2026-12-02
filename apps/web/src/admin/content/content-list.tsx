@@ -148,6 +148,7 @@ export function ContentListScreen({
 	params,
 	toolbar,
 	rowEnd,
+	card,
 }: Readonly<{
 	kind: ContentKind;
 	title: string;
@@ -164,6 +165,12 @@ export function ContentListScreen({
 	toolbar?: ReactNode;
 	// Shown before the row menu, for what only one kind does to a row.
 	rowEnd?: (item: ContentSummary, place: RowPlace) => ReactNode;
+	// Shows the items as a grid of cards instead of a table. `menu` is the
+	// row menu, for the card to place.
+	card?: (
+		item: ContentSummary,
+		helpers: { menu: ReactNode; to: string },
+	) => ReactNode;
 }>) {
 	const timeZone = useTimeZone();
 	const [tabValue, setTabValue] = useState(tabs[0]?.value ?? "");
@@ -242,6 +249,28 @@ export function ContentListScreen({
 						<p className="py-8 text-center text-sm text-muted-foreground">
 							{q ? `Tidak ada ${noun} dengan judul itu.` : `Belum ada ${noun}.`}
 						</p>
+					) : card ? (
+						<ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+							{list.data.items.map((item) => (
+								<li key={item.id} className="min-w-0">
+									{card(item, {
+										to: rowTo(item.id),
+										menu: (
+											<RowMenu
+												item={item}
+												to={rowTo(item.id)}
+												busy={actions.busy}
+												onTransition={(move) =>
+													void actions.transition(move, item)
+												}
+												onDelete={() => actions.askDelete(item)}
+												extras={extras?.actionsFor(item) ?? []}
+											/>
+										),
+									})}
+								</li>
+							))}
+						</ul>
 					) : (
 						<Table>
 							<TableHeader>

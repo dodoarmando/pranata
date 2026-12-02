@@ -11,7 +11,7 @@ import { messageFor } from "@/lib/errors";
 import { PollGaveUp, PollTimedOut, waitUntilReady } from "@/lib/poll";
 import { UploadTimeout, uploadWithProgress } from "@/lib/upload-request";
 
-type Phase =
+export type Phase =
 	| "queued"
 	| "resizing"
 	| "uploading"
@@ -19,7 +19,7 @@ type Phase =
 	| "ready"
 	| "failed";
 
-interface Item {
+export interface UploadItem {
 	key: number;
 	file: File;
 	phase: Phase;
@@ -28,7 +28,7 @@ interface Item {
 	error: string | null;
 }
 
-const PHASE_LABEL: Record<Phase, string> = {
+export const PHASE_LABEL: Record<Phase, string> = {
 	queued: "Menunggu",
 	resizing: "Mengecilkan foto…",
 	uploading: "Mengunggah…",
@@ -41,7 +41,7 @@ const PHASE_LABEL: Record<Phase, string> = {
 const UPLOAD_FROM = 15;
 const UPLOAD_SPAN = 60;
 
-function progressValue(item: Item): number {
+export function progressValue(item: UploadItem): number {
 	switch (item.phase) {
 		case "queued":
 		case "failed":
@@ -60,9 +60,9 @@ function progressValue(item: Item): number {
 const OFFLINE = "Koneksi terputus. Periksa sinyal lalu coba lagi.";
 const NOT_READY =
 	"Foto belum selesai diproses setelah 2 menit. Coba lagi beberapa saat lagi.";
-const FAILED = "Foto gagal diproses. Coba foto lain.";
+export const FAILED = "Foto gagal diproses. Coba foto lain.";
 
-function errorText(error: unknown): string {
+export function errorText(error: unknown): string {
 	if (error instanceof UploadTimeout) return messageFor("upload_timeout");
 	if (error instanceof PollGaveUp) return messageFor("upload_poll_gave_up");
 	if (error instanceof PollTimedOut) return NOT_READY;
@@ -79,8 +79,8 @@ export function ImageUpload({
 	multiple?: boolean;
 	label?: string;
 }>) {
-	const [items, setItems] = useState<Item[]>([]);
-	const queue = useRef<Item[]>([]);
+	const [items, setItems] = useState<UploadItem[]>([]);
+	const queue = useRef<UploadItem[]>([]);
 	const running = useRef(false);
 	const nextKey = useRef(0);
 	const alive = useRef(true);
@@ -100,7 +100,7 @@ export function ImageUpload({
 		};
 	}, []);
 
-	const patch = useCallback((key: number, change: Partial<Item>) => {
+	const patch = useCallback((key: number, change: Partial<UploadItem>) => {
 		if (!alive.current) return;
 		setItems((all) =>
 			all.map((item) => (item.key === key ? { ...item, ...change } : item)),
@@ -108,7 +108,7 @@ export function ImageUpload({
 	}, []);
 
 	const process = useCallback(
-		async (item: Item) => {
+		async (item: UploadItem) => {
 			const signal = abort.current?.signal;
 			if (!signal || signal.aborted) return;
 			try {
@@ -166,7 +166,7 @@ export function ImageUpload({
 	}, [process]);
 
 	function add(files: File[]) {
-		const added = files.map<Item>((file) => ({
+		const added = files.map<UploadItem>((file) => ({
 			key: nextKey.current++,
 			file,
 			phase: "queued",
@@ -178,7 +178,7 @@ export function ImageUpload({
 		void drain();
 	}
 
-	function retry(item: Item) {
+	function retry(item: UploadItem) {
 		patch(item.key, { phase: "queued", error: null });
 		queue.current.push(item);
 		void drain();

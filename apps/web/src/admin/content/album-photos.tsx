@@ -1,0 +1,235 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { toast } from "sonner";
+import { PhotoBatchUpload } from "@/admin/content/photo-batch-upload";
+import { OrderButtons } from "@/admin/order-buttons";
+import { errorCode } from "@/api/fetcher";
+import {
+	getGetAlbumQueryKey,
+	useAddAlbumPhotos,
+	useRemoveAlbumPhoto,
+	useReorderAlbumPhotos,
+	useUpdateAlbumPhoto,
+} from "@/api/generated/albums/albums";
+import { getListContentQueryKey } from "@/api/generated/content/content";
+import type { Album, AlbumPhoto } from "@/api/generated/model";
+import { Button } from "@/components/ui/button";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { messageFor } from "@/lib/errors";
+import { pickVariant } from "@/lib/media";
+import { move } from "@/lib/reorder";
+
+const CAPTION_MAX = 200;
+const THUMBNAIL_WIDTH = 480;
+
+// The photos of an Album. Each change goes to the server at once and does not
+// touch the form's version (the Album's `updated_at` stays), so the form never
+// turns stale because of them. `album` is what the server holds.
+export function AlbumPhotos({
+	album,
+	readOnly,
+}: Readonly<{ album: Album; readOnly: boolean }>) {
+	const queryClient = useQueryClient();
+	const add = useAddAlbumPhotos();
+	const remove = useRemoveAlbumPhoto();
+	const reorder = useReorderAlbumPhotos();
+	const photos = album.photos;
+
+	// The list of Albums shows the cover and the count.
+	async function refresh() {
+		await Promise.all([
+			queryClient.invalidateQueries({
+				queryKey: getGetAlbumQueryKey(album.id),
+			}),
+			queryClient.invalidateQueries({ queryKey: getListContentQueryKey() }),
+		]);
+	}
+
+	async function run(change: () => Promise<unknown>) {
+		try {
+			await change();
+		} catch (error) {
+			toast.error(messageFor(errorCode(error) ?? "internal_error"));
+		} finally {
+			await refresh();
+		}
+	}
+
+	return (
+		<Card>
+			<CardHeader>
+				<CardTitle>Foto</CardTitle>
+				<CardDescription>
+					{photos.length === 0
+						? "Belum ada foto."
+						: `${photos.length} foto. Perubahan foto langsung tersimpan.`}
+				</CardDescription>
+			</CardHeader>
+			<CardContent className="flex flex-col gap-4">
+				{readOnly ? null : (
+					<PhotoBatchUpload
+						onUploaded={(assetIds) =>
+							void run(() =>
+								add.mutateAsync({
+									id: album.id,
+									data: { asset_ids: assetIds },
+								}),
+							)
+						}
+					/>
+				)}
+				{photos.length > 0 ? (
+					<ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+						{photos.map((photo, index) => (
+							<PhotoCard
+								key={photo.asset.id}
+								albumId={album.id}
+								photo={photo}
+								index={index}
+								count={photos.length}
+								readOnly={readOnly}
+								removing={remove.isPending}
+								onRemove={() =>
+									void run(() =>
+										remove.mutateAsync({
+											id: album.id,
+											assetId: photo.asset.id,
+										}),
+									)
+								}
+								onMove={(to) =>
+									void run(() =>
+										reorder.mutateAsync({
+											id: album.id,
+											data: {
+												ids: move(
+													photos.map((other) => other.asset.id),
+													index,
+													to,
+												),
+											},
+										}),
+									)
+								}
+								onFailed={() => void refresh()}
+							/>
+						))}
+					</ul>
+				) : null}
+			</CardContent>
+		</Card>
+	);
+}
+
+function PhotoCard({
+	albumId,
+	photo,
+	index,
+	count,
+	readOnly,
+	removing,
+	onRemove,
+	onMove,
+	onFailed,
+}: Readonly<{
+	albumId: string;
+	photo: AlbumPhoto;
+	index: number;
+	count: number;
+	readOnly: boolean;
+	removing: boolean;
+	onRemove: () => void;
+	onMove: (to: number) => void;
+	onFailed: () => void;
+}>) {
+	const update = useUpdateAlbumPhoto();
+	const [caption, setCaption] = useState(photo.caption ?? "");
+	// What the server holds, to save only a changed caption.
+	const [saved, setSaved] = useState(photo.caption ?? "");
+	const [error, setError] = useState<string | null>(null);
+	const number = index + 1;
+	const variant = pickVariant(photo.asset.variants, THUMBNAIL_WIDTH);
+
+	async function save() {
+		const next = caption.trim();
+		if (next === saved) return;
+		try {
+			await update.mutateAsync({
+				id: albumId,
+				assetId: photo.asset.id,
+				data: { caption: next || null },
+			});
+			setSaved(next);
+			setError(null);
+		} catch (failure) {
+			setError(messageFor(errorCode(failure) ?? "internal_error"));
+			onFailed();
+		}
+	}
+
+	return (
+		<li className="flex min-w-0 flex-col gap-2 rounded-lg border p-2">
+			{variant ? (
+				<img
+					src={variant.url}
+					alt={`Foto ${number}`}
+					loading="lazy"
+					className="aspect-4/3 w-full rounded-md object-cover"
+				/>
+			) : (
+				<div
+					role="img"
+					aria-label={`Foto ${number}`}
+					className="grid aspect-4/3 w-full place-items-center rounded-md bg-muted text-xs text-muted-foreground"
+				>
+					{photo.asset.status === "failed" ? "Gagal diproses" : "Memproses…"}
+				</div>
+			)}
+			<Input
+				aria-label={`Keterangan foto ${number}`}
+				placeholder="Keterangan"
+				maxLength={CAPTION_MAX}
+				autoComplete="off"
+				readOnly={readOnly}
+				value={caption}
+				aria-invalid={error ? true : undefined}
+				onChange={(event) => setCaption(event.target.value)}
+				onBlur={() => void save()}
+			/>
+			{error ? (
+				<p role="alert" className="text-xs text-destructive">
+					{error}
+				</p>
+			) : null}
+			{readOnly ? null : (
+				<div className="flex flex-wrap items-center justify-between gap-1">
+					<div className="flex">
+						<OrderButtons
+							index={index}
+							count={count}
+							label={`foto ${number}`}
+							onMove={onMove}
+						/>
+					</div>
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						aria-label={`Hapus foto ${number}`}
+						disabled={removing}
+						onClick={onRemove}
+					>
+						Hapus foto
+					</Button>
+				</div>
+			)}
+		</li>
+	);
+}
