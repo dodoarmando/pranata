@@ -27,6 +27,8 @@ describe("visibleNav", () => {
 		]);
 		expect(groups[1]?.items).toEqual([
 			{ label: "Berita", to: "/admin/situs/berita" },
+			{ label: "Pengumuman", to: "/admin/situs/pengumuman" },
+			{ label: "Agenda", to: "/admin/situs/agenda" },
 		]);
 		expect(groups[2]?.items).toEqual([
 			{ label: "Pengguna", to: "/admin/sistem/pengguna" },

@@ -4,6 +4,7 @@ import { EllipsisIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import {
 	ACTION_LABELS,
+	type ExtraActions,
 	isTransition,
 	type Transition,
 	useContentActions,
@@ -61,8 +62,9 @@ export interface ContentTab {
 	value: string;
 	label: string;
 	// Added to the list request while the tab is open.
-	params: Pick<ListContentParams, "status">;
-	count: (counts: StatusCounts) => number;
+	params: Pick<ListContentParams, "status" | "effect" | "when">;
+	// Absent when the counts by status say nothing about the tab.
+	count?: (counts: StatusCounts) => number;
 }
 
 const DEFAULT_TABS: ContentTab[] = [
@@ -133,6 +135,7 @@ export function ContentListScreen({
 	columns,
 	tabs = DEFAULT_TABS,
 	rowTo,
+	extras,
 }: Readonly<{
 	kind: ContentKind;
 	title: string;
@@ -142,6 +145,7 @@ export function ContentListScreen({
 	columns: ContentColumn[];
 	tabs?: ContentTab[];
 	rowTo: (id: string) => string;
+	extras?: ExtraActions;
 }>) {
 	const timeZone = useTimeZone();
 	const [tabValue, setTabValue] = useState(tabs[0]?.value ?? "");
@@ -189,7 +193,7 @@ export function ContentListScreen({
 					{tabs.map((t) => (
 						<TabsTrigger key={t.value} value={t.value}>
 							{t.label}
-							{list.data ? ` (${t.count(list.data.counts)})` : ""}
+							{list.data && t.count ? ` (${t.count(list.data.counts)})` : ""}
 						</TabsTrigger>
 					))}
 				</TabsList>
@@ -252,6 +256,7 @@ export function ContentListScreen({
 													void actions.transition(move, item)
 												}
 												onDelete={() => actions.askDelete(item)}
+												extras={extras?.actionsFor(item) ?? []}
 											/>
 										</TableCell>
 									</TableRow>
@@ -271,6 +276,7 @@ export function ContentListScreen({
 				</TabsContent>
 			</Tabs>
 			{actions.dialog}
+			{extras?.dialog}
 		</div>
 	);
 }
@@ -327,12 +333,14 @@ function RowMenu({
 	busy,
 	onTransition,
 	onDelete,
+	extras,
 }: Readonly<{
 	item: ContentSummary;
 	to: string;
 	busy: boolean;
 	onTransition: (move: Transition) => void;
 	onDelete: () => void;
+	extras: { label: string; run: () => void }[];
 }>) {
 	const { session } = useRouteContext({ from: "/admin" });
 	const available = availableActions(
@@ -362,6 +370,11 @@ function RowMenu({
 				{moves.map((action) => (
 					<DropdownMenuItem key={action} onClick={() => onTransition(action)}>
 						{ACTION_LABELS[action]}
+					</DropdownMenuItem>
+				))}
+				{extras.map((extra) => (
+					<DropdownMenuItem key={extra.label} onClick={extra.run}>
+						{extra.label}
 					</DropdownMenuItem>
 				))}
 				{available.includes("delete") ? (

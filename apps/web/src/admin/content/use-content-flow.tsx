@@ -60,6 +60,12 @@ export function useContentFlow<T extends Item>(opts: {
 			);
 			openCreated();
 		},
+		// Takes the item the server answers with after a change of its own
+		// (an Event's cancellation).
+		replace(next: T, adoptToken: (token: string) => void) {
+			adoptToken(next.updated_at);
+			queryClient.setQueryData(queryKey(next.id), next);
+		},
 		// Pass as the publication bar's `onChanged`.
 		changed(summary: ContentSummary, adoptToken: (token: string) => void) {
 			if (!item) return;

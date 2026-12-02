@@ -15,6 +15,8 @@ interface WorkflowItem {
 	author: ContentAuthor;
 	can_edit: boolean;
 	category?: CategoryRef | null;
+	// Events only.
+	cancelled?: boolean;
 	first_published_at?: string | null;
 	updated_at: string;
 }
@@ -34,7 +36,7 @@ export function summaryOf(
 		slug: item.slug ?? null,
 		author: item.author,
 		can_edit: item.can_edit,
-		cancelled: false,
+		cancelled: item.cancelled ?? false,
 		category: item.category ?? null,
 		first_published_at: item.first_published_at ?? null,
 		updated_at: token,

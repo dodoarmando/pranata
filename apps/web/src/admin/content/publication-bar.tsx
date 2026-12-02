@@ -5,6 +5,7 @@ import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import {
 	ACTION_LABELS,
+	type ExtraActions,
 	isTransition,
 	type Transition,
 	useContentActions,
@@ -67,12 +68,14 @@ export function PublicationBar({
 	onSave,
 	onChanged,
 	onDeleted,
+	extras,
 }: Readonly<{
 	summary: ContentSummary;
 	dirty: boolean;
 	onSave: () => Promise<string>;
 	onChanged: (summary: ContentSummary) => void;
 	onDeleted: () => void;
+	extras?: ExtraActions;
 }>) {
 	const { session } = useRouteContext({ from: "/admin" });
 	const me = session.user;
@@ -157,12 +160,14 @@ export function PublicationBar({
 				primary={primary}
 				rest={rest}
 				canDelete={canDelete}
+				extras={extras?.actionsFor(summary) ?? []}
 				busy={busy}
 				label={label}
 				onRun={run}
 			/>
 
 			{actions.dialog}
+			{extras?.dialog}
 			{summary.slug && prefix ? (
 				<SlugDialog
 					open={slugOpen}
@@ -182,6 +187,7 @@ function ActionRow({
 	primary,
 	rest,
 	canDelete,
+	extras = [],
 	busy,
 	label,
 	onRun,
@@ -189,13 +195,14 @@ function ActionRow({
 	primary: Action | undefined;
 	rest: Action[];
 	canDelete: boolean;
+	extras?: { label: string; run: () => void }[];
 	busy: boolean;
 	label: (action: Action) => string;
 	onRun: (action: Action) => void;
 }>) {
 	const mobile = useIsMobile();
 	const menuItems = mobile ? rest : [];
-	if (!primary && !canDelete) return null;
+	if (!primary && !canDelete && extras.length === 0) return null;
 	return (
 		<div className="flex flex-wrap items-center gap-2">
 			{primary ? (
@@ -222,12 +229,31 @@ function ActionRow({
 							{label(action)}
 						</Button>
 					))}
-			{menuItems.length > 0 || canDelete ? (
+			{mobile
+				? null
+				: extras.map((extra) => (
+						<Button
+							key={extra.label}
+							type="button"
+							variant="outline"
+							disabled={busy}
+							onClick={extra.run}
+						>
+							{extra.label}
+						</Button>
+					))}
+			{menuItems.length > 0 || canDelete || (mobile && extras.length > 0) ? (
 				<MoreMenu
 					disabled={busy}
-					items={menuItems.map((action) => ({ action, label: label(action) }))}
+					items={[
+						...menuItems.map((action) => ({
+							label: label(action),
+							run: () => onRun(action),
+						})),
+						...(mobile ? extras : []),
+					]}
 					canDelete={canDelete}
-					onPick={onRun}
+					onDelete={() => onRun("delete")}
 				/>
 			) : null}
 		</div>
@@ -284,12 +310,12 @@ function MoreMenu({
 	items,
 	canDelete,
 	disabled,
-	onPick,
+	onDelete,
 }: Readonly<{
-	items: { action: Action; label: string }[];
+	items: { label: string; run: () => void }[];
 	canDelete: boolean;
 	disabled: boolean;
-	onPick: (action: Action) => void;
+	onDelete: () => void;
 }>) {
 	return (
 		<DropdownMenu>
@@ -308,19 +334,13 @@ function MoreMenu({
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="end" side="top" className="min-w-44">
 				{items.map((item) => (
-					<DropdownMenuItem
-						key={item.action}
-						onClick={() => onPick(item.action)}
-					>
+					<DropdownMenuItem key={item.label} onClick={item.run}>
 						{item.label}
 					</DropdownMenuItem>
 				))}
 				{items.length > 0 && canDelete ? <DropdownMenuSeparator /> : null}
 				{canDelete ? (
-					<DropdownMenuItem
-						variant="destructive"
-						onClick={() => onPick("delete")}
-					>
+					<DropdownMenuItem variant="destructive" onClick={onDelete}>
 						{ACTION_LABELS.delete}
 					</DropdownMenuItem>
 				) : null}
