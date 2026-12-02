@@ -37,6 +37,11 @@ export interface ContentSummary {
   first_published_at?: string | null;
   id: ContentId;
   kind: ContentKind;
+  /**
+     * Where an Event takes place.
+     * @nullable
+     */
+  location?: string | null;
   parent_menu?: PageMenu | null;
   /**
      * Set on the first publish, for the kinds with a detail page (D-25).
