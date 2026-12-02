@@ -1,0 +1,378 @@
+import { keepPreviousData } from "@tanstack/react-query";
+import { Link, useRouteContext } from "@tanstack/react-router";
+import { EllipsisIcon, PlusIcon } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
+import {
+	ACTION_LABELS,
+	isTransition,
+	type Transition,
+	useContentActions,
+} from "@/admin/content/content-actions";
+import { StatusBadge } from "@/admin/content/status-badge";
+import { useTimeZone } from "@/admin/content/use-time-zone";
+import type { AdminPath } from "@/admin/nav";
+import { useListContent } from "@/api/generated/content/content";
+import type {
+	ContentKind,
+	ContentSummary,
+	ListContentParams,
+	StatusCounts,
+} from "@/api/generated/model";
+import { Button } from "@/components/ui/button";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+	availableActions,
+	formatDay,
+	KIND_LABELS,
+	STATUS_LABELS,
+} from "@/lib/content-labels";
+import { messageFor } from "@/lib/errors";
+
+const PAGE_SIZE = 20;
+const SEARCH_DELAY_MS = 300;
+
+export interface ContentColumn {
+	header: string;
+	// `link` wraps the cell's text in the link to the item's screen.
+	cell: (
+		item: ContentSummary,
+		helpers: { link: (children: ReactNode) => ReactNode; timeZone: string },
+	) => ReactNode;
+}
+
+export interface ContentTab {
+	value: string;
+	label: string;
+	// Added to the list request while the tab is open.
+	params: Pick<ListContentParams, "status">;
+	count: (counts: StatusCounts) => number;
+}
+
+const DEFAULT_TABS: ContentTab[] = [
+	{
+		value: "all",
+		label: "Semua",
+		params: {},
+		count: (c) => c.draft + c.submitted + c.published,
+	},
+	{
+		value: "draft",
+		label: STATUS_LABELS.draft,
+		params: { status: "draft" },
+		count: (c) => c.draft,
+	},
+	{
+		value: "submitted",
+		label: STATUS_LABELS.submitted,
+		params: { status: "submitted" },
+		count: (c) => c.submitted,
+	},
+	{
+		value: "published",
+		label: STATUS_LABELS.published,
+		params: { status: "published" },
+		count: (c) => c.published,
+	},
+];
+
+// The columns every list repeats.
+export const statusColumn: ContentColumn = {
+	header: "Status",
+	cell: (item) => <StatusBadge status={item.status} />,
+};
+
+export const firstPublishedColumn: ContentColumn = {
+	header: "Terbit pertama",
+	cell: (item, { timeZone }) =>
+		item.first_published_at
+			? formatDay(item.first_published_at, timeZone)
+			: "—",
+};
+
+// The title as a link, with a second line under it (the author by default).
+export function titleColumn(
+	under: (item: ContentSummary) => ReactNode = (item) =>
+		item.author.display_name,
+): ContentColumn {
+	return {
+		header: "Judul",
+		cell: (item, { link }) => (
+			<div className="grid min-w-0 gap-0.5">
+				<span className="font-medium">{link(item.title)}</span>
+				<span className="text-xs text-muted-foreground">{under(item)}</span>
+			</div>
+		),
+	};
+}
+
+// The list every content kind shows: tabs with counts, a title search, a
+// table with a row menu, and a pager.
+export function ContentListScreen({
+	kind,
+	title,
+	description,
+	newLabel,
+	newTo,
+	columns,
+	tabs = DEFAULT_TABS,
+	rowTo,
+}: Readonly<{
+	kind: ContentKind;
+	title: string;
+	description: string;
+	newLabel: string;
+	newTo: AdminPath;
+	columns: ContentColumn[];
+	tabs?: ContentTab[];
+	rowTo: (id: string) => string;
+}>) {
+	const timeZone = useTimeZone();
+	const [tabValue, setTabValue] = useState(tabs[0]?.value ?? "");
+	const [search, setSearch] = useState("");
+	const [q, setQ] = useState("");
+	const [page, setPage] = useState(1);
+	const tab = tabs.find((t) => t.value === tabValue) ?? tabs[0];
+
+	useEffect(() => {
+		const timer = setTimeout(() => {
+			setQ(search.trim());
+			setPage(1);
+		}, SEARCH_DELAY_MS);
+		return () => clearTimeout(timer);
+	}, [search]);
+
+	const list = useListContent(
+		{ kind, ...tab?.params, ...(q && { q }), page },
+		{ query: { placeholderData: keepPreviousData } },
+	);
+	const actions = useContentActions({});
+	const noun = KIND_LABELS[kind].toLowerCase();
+
+	return (
+		<div className="mx-auto flex max-w-5xl flex-col gap-4">
+			<div className="flex flex-wrap items-start justify-between gap-3">
+				<div className="grid gap-1">
+					<h2 className="text-2xl font-semibold">{title}</h2>
+					<p className="text-sm text-muted-foreground">{description}</p>
+				</div>
+				<Button render={<Link to={newTo} />}>
+					<PlusIcon data-icon="inline-start" />
+					{newLabel}
+				</Button>
+			</div>
+
+			<Tabs
+				value={tabValue}
+				onValueChange={(value) => {
+					setTabValue(String(value));
+					setPage(1);
+				}}
+			>
+				<TabsList className="max-w-full overflow-x-auto">
+					{tabs.map((t) => (
+						<TabsTrigger key={t.value} value={t.value}>
+							{t.label}
+							{list.data ? ` (${t.count(list.data.counts)})` : ""}
+						</TabsTrigger>
+					))}
+				</TabsList>
+				<Input
+					type="search"
+					aria-label="Cari judul"
+					placeholder="Cari judul"
+					autoComplete="off"
+					className="max-w-xs"
+					value={search}
+					onChange={(event) => setSearch(event.target.value)}
+				/>
+				<TabsContent value={tabValue} className="flex flex-col gap-3">
+					{list.isError && !list.data ? (
+						<p role="alert" className="text-destructive">
+							{messageFor(list.error.messageCode)}
+						</p>
+					) : !list.data ? (
+						<Skeleton className="h-64 w-full" />
+					) : list.data.items.length === 0 ? (
+						<p className="py-8 text-center text-sm text-muted-foreground">
+							{q ? `Tidak ada ${noun} dengan judul itu.` : `Belum ada ${noun}.`}
+						</p>
+					) : (
+						<Table>
+							<TableHeader>
+								<TableRow>
+									{columns.map((column) => (
+										<TableHead key={column.header}>{column.header}</TableHead>
+									))}
+									<TableHead className="w-10">
+										<span className="sr-only">Tindakan</span>
+									</TableHead>
+								</TableRow>
+							</TableHeader>
+							<TableBody>
+								{list.data.items.map((item) => (
+									<TableRow key={item.id}>
+										{columns.map((column) => (
+											<TableCell key={column.header}>
+												{column.cell(item, {
+													timeZone,
+													link: (children) => (
+														<Link
+															to={rowTo(item.id)}
+															className="hover:underline"
+														>
+															{children}
+														</Link>
+													),
+												})}
+											</TableCell>
+										))}
+										<TableCell className="text-right">
+											<RowMenu
+												item={item}
+												to={rowTo(item.id)}
+												busy={actions.busy}
+												onTransition={(move) =>
+													void actions.transition(move, item)
+												}
+												onDelete={() => actions.askDelete(item)}
+											/>
+										</TableCell>
+									</TableRow>
+								))}
+							</TableBody>
+						</Table>
+					)}
+
+					{list.data ? (
+						<Pager
+							total={list.data.total}
+							noun={noun}
+							page={page}
+							onPage={setPage}
+						/>
+					) : null}
+				</TabsContent>
+			</Tabs>
+			{actions.dialog}
+		</div>
+	);
+}
+
+function Pager({
+	total,
+	noun,
+	page,
+	onPage,
+}: Readonly<{
+	total: number;
+	noun: string;
+	page: number;
+	onPage: (page: number) => void;
+}>) {
+	const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+	return (
+		<div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+			<p>
+				{total} {noun}.
+			</p>
+			{pages > 1 ? (
+				<div className="flex items-center gap-2">
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						disabled={page <= 1}
+						onClick={() => onPage(page - 1)}
+					>
+						Sebelumnya
+					</Button>
+					<span>
+						Halaman {page} dari {pages}
+					</span>
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						disabled={page >= pages}
+						onClick={() => onPage(page + 1)}
+					>
+						Berikutnya
+					</Button>
+				</div>
+			) : null}
+		</div>
+	);
+}
+
+function RowMenu({
+	item,
+	to,
+	busy,
+	onTransition,
+	onDelete,
+}: Readonly<{
+	item: ContentSummary;
+	to: string;
+	busy: boolean;
+	onTransition: (move: Transition) => void;
+	onDelete: () => void;
+}>) {
+	const { session } = useRouteContext({ from: "/admin" });
+	const available = availableActions(
+		{ status: item.status, author_id: item.author.id },
+		session.user,
+	);
+	const moves = available.filter(isTransition);
+	return (
+		<DropdownMenu>
+			<DropdownMenuTrigger
+				render={
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon"
+						aria-label={`Menu ${item.title}`}
+						disabled={busy}
+					/>
+				}
+			>
+				<EllipsisIcon aria-hidden="true" />
+			</DropdownMenuTrigger>
+			<DropdownMenuContent align="end">
+				<DropdownMenuItem render={<Link to={to} />}>
+					{item.can_edit ? "Ubah" : "Lihat"}
+				</DropdownMenuItem>
+				{moves.map((action) => (
+					<DropdownMenuItem key={action} onClick={() => onTransition(action)}>
+						{ACTION_LABELS[action]}
+					</DropdownMenuItem>
+				))}
+				{available.includes("delete") ? (
+					<>
+						<DropdownMenuSeparator />
+						<DropdownMenuItem variant="destructive" onClick={onDelete}>
+							{ACTION_LABELS.delete}
+						</DropdownMenuItem>
+					</>
+				) : null}
+			</DropdownMenuContent>
+		</DropdownMenu>
+	);
+}

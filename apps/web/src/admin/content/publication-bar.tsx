@@ -1,0 +1,390 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useRouteContext } from "@tanstack/react-router";
+import { EllipsisIcon } from "lucide-react";
+import { type FormEvent, useState } from "react";
+import { toast } from "sonner";
+import {
+	ACTION_LABELS,
+	isTransition,
+	type Transition,
+	useContentActions,
+} from "@/admin/content/content-actions";
+import { StatusBadge } from "@/admin/content/status-badge";
+import { errorCode } from "@/api/fetcher";
+import {
+	getListContentQueryKey,
+	useChangeContentSlug,
+} from "@/api/generated/content/content";
+import type { ContentSummary } from "@/api/generated/model";
+import { Button } from "@/components/ui/button";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "@/components/ui/dialog";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { useIsMobile } from "@/hooks/use-mobile";
+import {
+	type Action,
+	availableActions,
+	KIND_LABELS,
+	SLUG_PREFIX,
+} from "@/lib/content-labels";
+import { messageFor } from "@/lib/errors";
+
+// Sticky at the bottom on a phone (D-06), in the page flow from md up.
+const BAR_CLASS =
+	"sticky bottom-0 z-10 -mx-4 flex flex-col gap-2 border-t bg-background/95 p-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none";
+
+// What the primary button does, first match wins.
+const PRIMARY: Action[] = [
+	"publish",
+	"submit",
+	"save",
+	"withdraw",
+	"unpublish",
+];
+
+// The buttons under an editor (D-23): save, move between statuses, delete, and
+// the public address. Ajukan and Terbitkan save first when the form is dirty.
+// `onSave` saves the form and resolves to the item's new `updated_at`; it
+// rejects when the save was refused, which stops the move.
+// On a phone it is a sticky bar with the primary action and a menu (D-06).
+export function PublicationBar({
+	summary,
+	dirty,
+	onSave,
+	onChanged,
+	onDeleted,
+}: Readonly<{
+	summary: ContentSummary;
+	dirty: boolean;
+	onSave: () => Promise<string>;
+	onChanged: (summary: ContentSummary) => void;
+	onDeleted: () => void;
+}>) {
+	const { session } = useRouteContext({ from: "/admin" });
+	const me = session.user;
+	const mobile = useIsMobile();
+	const [saving, setSaving] = useState(false);
+	const [slugOpen, setSlugOpen] = useState(false);
+	const actions = useContentActions({ onChanged, onDeleted });
+	const available = availableActions(
+		{ status: summary.status, author_id: summary.author.id },
+		me,
+	);
+	const canPublish = me.permissions.includes("content.publish");
+	const prefix = SLUG_PREFIX[summary.kind];
+	const busy = saving || actions.busy;
+
+	async function save() {
+		setSaving(true);
+		try {
+			await onSave();
+		} catch {
+			// The editor already reported why.
+		} finally {
+			setSaving(false);
+		}
+	}
+
+	async function move(transition: Transition) {
+		let token = summary.updated_at;
+		if (dirty && (transition === "publish" || transition === "submit")) {
+			setSaving(true);
+			try {
+				token = await onSave();
+			} catch {
+				return;
+			} finally {
+				setSaving(false);
+			}
+		}
+		await actions.transition(transition, summary, token);
+	}
+
+	function run(action: Action) {
+		if (action === "save") void save();
+		else if (action === "delete") actions.askDelete(summary);
+		else if (isTransition(action)) void move(action);
+	}
+
+	const label = (action: Action) =>
+		action === "save" && summary.status === "draft"
+			? "Simpan draf"
+			: ACTION_LABELS[action];
+	const primary = PRIMARY.find((action) => available.includes(action));
+	const rest = available.filter(
+		(action) => action !== primary && action !== "delete",
+	);
+	const canDelete = available.includes("delete");
+	// On a phone only the primary action stays on the bar.
+	const menuItems = mobile ? rest : [];
+
+	return (
+		<div className={BAR_CLASS}>
+			<div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+				<StatusBadge status={summary.status} />
+				{summary.slug && prefix ? (
+					<>
+						<span className="break-all text-muted-foreground">
+							Alamat: /{prefix}/{summary.slug}
+						</span>
+						{canPublish ? (
+							<Button
+								type="button"
+								variant="link"
+								size="sm"
+								className="h-auto p-0"
+								onClick={() => setSlugOpen(true)}
+							>
+								Ubah alamat
+							</Button>
+						) : null}
+					</>
+				) : null}
+			</div>
+
+			{primary || canDelete ? (
+				<div className="flex flex-wrap items-center gap-2">
+					{primary ? (
+						<Button
+							type="button"
+							size={mobile ? "lg" : "default"}
+							className={mobile ? "flex-1" : undefined}
+							disabled={busy}
+							onClick={() => run(primary)}
+						>
+							{busy ? "Memproses…" : label(primary)}
+						</Button>
+					) : null}
+					{mobile
+						? null
+						: rest.map((action) => (
+								<Button
+									key={action}
+									type="button"
+									variant="outline"
+									disabled={busy}
+									onClick={() => run(action)}
+								>
+									{label(action)}
+								</Button>
+							))}
+					{menuItems.length > 0 || canDelete ? (
+						<MoreMenu
+							disabled={busy}
+							items={menuItems.map((action) => ({
+								action,
+								label: label(action),
+							}))}
+							canDelete={canDelete}
+							onPick={run}
+						/>
+					) : null}
+				</div>
+			) : null}
+
+			{actions.dialog}
+			{summary.slug && prefix ? (
+				<SlugDialog
+					open={slugOpen}
+					prefix={prefix}
+					summary={summary}
+					onOpenChange={setSlugOpen}
+					onChanged={onChanged}
+				/>
+			) : null}
+		</div>
+	);
+}
+
+// The bar of an item that does not exist yet: only "Simpan draf", which
+// creates it. Ajukan and Terbitkan appear once the editor has the saved item.
+export function NewContentBar({
+	pending,
+	onSave,
+}: Readonly<{ pending: boolean; onSave: () => Promise<string> }>) {
+	return (
+		<div className={BAR_CLASS}>
+			<div className="flex">
+				<Button
+					type="button"
+					className="max-md:flex-1"
+					disabled={pending}
+					onClick={() => void onSave().catch(() => undefined)}
+				>
+					{pending ? "Menyimpan…" : "Simpan draf"}
+				</Button>
+			</div>
+		</div>
+	);
+}
+
+function MoreMenu({
+	items,
+	canDelete,
+	disabled,
+	onPick,
+}: Readonly<{
+	items: { action: Action; label: string }[];
+	canDelete: boolean;
+	disabled: boolean;
+	onPick: (action: Action) => void;
+}>) {
+	return (
+		<DropdownMenu>
+			<DropdownMenuTrigger
+				render={
+					<Button
+						type="button"
+						variant="outline"
+						size="icon-lg"
+						aria-label="Tindakan lain"
+						disabled={disabled}
+					/>
+				}
+			>
+				<EllipsisIcon aria-hidden="true" />
+			</DropdownMenuTrigger>
+			<DropdownMenuContent align="end" side="top" className="min-w-44">
+				{items.map((item) => (
+					<DropdownMenuItem
+						key={item.action}
+						onClick={() => onPick(item.action)}
+					>
+						{item.label}
+					</DropdownMenuItem>
+				))}
+				{items.length > 0 && canDelete ? <DropdownMenuSeparator /> : null}
+				{canDelete ? (
+					<DropdownMenuItem
+						variant="destructive"
+						onClick={() => onPick("delete")}
+					>
+						{ACTION_LABELS.delete}
+					</DropdownMenuItem>
+				) : null}
+			</DropdownMenuContent>
+		</DropdownMenu>
+	);
+}
+
+function SlugDialog({
+	open,
+	prefix,
+	summary,
+	onOpenChange,
+	onChanged,
+}: Readonly<{
+	open: boolean;
+	prefix: string;
+	summary: ContentSummary;
+	onOpenChange: (open: boolean) => void;
+	onChanged: (summary: ContentSummary) => void;
+}>) {
+	const queryClient = useQueryClient();
+	const change = useChangeContentSlug();
+	const [slug, setSlug] = useState(summary.slug ?? "");
+	const [error, setError] = useState<string | null>(null);
+
+	async function submit(event: FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+		event.stopPropagation();
+		setError(null);
+		try {
+			const next = await change.mutateAsync({
+				id: summary.id,
+				data: { slug: slug.trim(), updated_at: summary.updated_at },
+			});
+			toast.success("Alamat diubah.");
+			await queryClient.invalidateQueries({
+				queryKey: getListContentQueryKey(),
+			});
+			onChanged(next);
+			onOpenChange(false);
+		} catch (cause) {
+			setError(messageFor(errorCode(cause) ?? "internal_error"));
+		}
+	}
+
+	return (
+		<Dialog
+			open={open}
+			onOpenChange={(next) => {
+				if (next) {
+					setSlug(summary.slug ?? "");
+					setError(null);
+				}
+				onOpenChange(next);
+			}}
+		>
+			<DialogContent>
+				<form onSubmit={submit} className="grid gap-4">
+					<DialogHeader>
+						<DialogTitle>Ubah alamat</DialogTitle>
+						<DialogDescription>
+							Alamat {KIND_LABELS[summary.kind].toLowerCase()} ini di situs.
+						</DialogDescription>
+					</DialogHeader>
+					<Field data-invalid={error ? true : undefined}>
+						<FieldLabel htmlFor="content-slug">Alamat</FieldLabel>
+						<div className="flex items-center gap-1">
+							<span
+								aria-hidden="true"
+								className="text-sm text-muted-foreground"
+							>
+								/{prefix}/
+							</span>
+							<Input
+								id="content-slug"
+								required
+								autoComplete="off"
+								autoCapitalize="none"
+								spellCheck={false}
+								value={slug}
+								aria-invalid={error ? true : undefined}
+								aria-describedby="content-slug-hint"
+								onChange={(event) => setSlug(event.target.value)}
+							/>
+						</div>
+						<FieldDescription id="content-slug-hint">
+							Alamat lama tetap diarahkan ke alamat baru.
+						</FieldDescription>
+						{error ? (
+							<p role="alert" className="text-sm text-destructive">
+								{error}
+							</p>
+						) : null}
+					</Field>
+					<DialogFooter>
+						<Button
+							type="button"
+							variant="outline"
+							onClick={() => onOpenChange(false)}
+						>
+							Batal
+						</Button>
+						<Button
+							type="submit"
+							disabled={change.isPending || slug.trim() === ""}
+						>
+							{change.isPending ? "Menyimpan…" : "Simpan"}
+						</Button>
+					</DialogFooter>
+				</form>
+			</DialogContent>
+		</Dialog>
+	);
+}
