@@ -6,6 +6,7 @@
 pub mod announcements;
 pub mod events;
 pub mod news;
+pub mod pages;
 pub mod slug;
 pub mod workflow;
 
@@ -173,6 +174,37 @@ pub enum PageMenu {
     Information,
 }
 
+impl PageMenu {
+    /// The menus in the order the public navigation shows them.
+    pub const ALL: [Self; 4] = [
+        Self::Profile,
+        Self::Government,
+        Self::VillageData,
+        Self::Information,
+    ];
+
+    /// The snake case text stored in `pages.parent_menu`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Profile => "profile",
+            Self::Government => "government",
+            Self::VillageData => "village_data",
+            Self::Information => "information",
+        }
+    }
+
+    /// The menu stored as `text`, or `None` for anything else.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|menu| menu.as_str() == text)
+    }
+
+    fn from_db(text: &str) -> anyhow::Result<Self> {
+        Self::parse(text).ok_or_else(|| anyhow::anyhow!("unknown stored page menu {text}"))
+    }
+}
+
 /// One row of an admin content list: the shared fields, plus the few of a
 /// kind that its list shows. Those stay null for the other kinds.
 #[derive(Debug, Clone, Serialize, ToSchema)]
@@ -217,7 +249,6 @@ pub struct ContentSummary {
     pub cancelled: bool,
     /// Where an Event takes place.
     pub location: Option<String>,
-    // Task 11
     /// The menu of a Page.
     pub parent_menu: Option<PageMenu>,
 }
@@ -274,6 +305,8 @@ pub struct ListFilter {
     /// Events only: whether they are over, as of `now`.
     pub when: Option<events::When>,
     pub now: OffsetDateTime,
+    /// Pages only: the menu they sit under; they are then listed in its order.
+    pub menu: Option<PageMenu>,
     /// From 1.
     pub page: i64,
 }
@@ -445,8 +478,8 @@ pub async fn publish_check(
     match kind {
         ContentKind::NewsPost => news::publish_check(conn, id).await,
         ContentKind::Event => events::publish_check(conn, id).await,
+        ContentKind::Page => pages::publish_check(conn, id).await,
         ContentKind::Announcement
-        | ContentKind::Page
         | ContentKind::Album
         | ContentKind::ImportantContact
         | ContentKind::TransparencyDocument => Ok(()),
@@ -472,6 +505,7 @@ struct SummaryRow {
     ends_at: Option<OffsetDateTime>,
     cancelled: bool,
     location: Option<String>,
+    parent_menu: Option<String>,
 }
 
 impl SummaryRow {
@@ -506,7 +540,11 @@ impl SummaryRow {
             ends_at: self.ends_at,
             cancelled: self.cancelled,
             location: self.location,
-            parent_menu: None, // Task 11
+            parent_menu: self
+                .parent_menu
+                .as_deref()
+                .map(PageMenu::from_db)
+                .transpose()?,
         })
     }
 }
@@ -522,6 +560,8 @@ struct RowQuery<'a> {
     period: Option<(announcements::Effect, Date)>,
     /// Events over or not yet over at the instant.
     when: Option<(events::When, OffsetDateTime)>,
+    /// Pages under the menu, in its order.
+    menu: Option<PageMenu>,
     limit: i64,
     offset: i64,
 }
@@ -541,12 +581,14 @@ async fn summary_rows(
                   a.starts_on AS "starts_on?", a.ends_on AS "ends_on?",
                   e.starts_at AS "starts_at?", e.ends_at AS "ends_at?",
                   e.cancelled_at IS NOT NULL AS "cancelled!",
-                  e.location AS "location?"
+                  e.location AS "location?",
+                  p.parent_menu AS "parent_menu?"
            FROM content_items c
            JOIN users u ON u.id = c.author_id
            LEFT JOIN news_posts n ON n.item_id = c.id
            LEFT JOIN announcements a ON a.item_id = c.id
            LEFT JOIN events e ON e.item_id = c.id
+           LEFT JOIN pages p ON p.item_id = c.id
            LEFT JOIN categories cat ON cat.id = COALESCE(n.category_id, e.category_id)
            WHERE ($1::text IS NULL OR c.kind = $1)
              AND ($2::uuid IS NULL OR c.id = $2)
@@ -560,8 +602,11 @@ async fn summary_rows(
              AND ($8::text IS NULL OR CASE $8
                     WHEN 'upcoming' THEN e.ends_at >= $9
                     WHEN 'past' THEN e.ends_at < $9 END)
-           ORDER BY c.updated_at DESC, c.id DESC
-           LIMIT $10 OFFSET $11"#,
+             AND ($10::text IS NULL OR p.parent_menu = $10)
+           ORDER BY CASE WHEN $10::text IS NOT NULL THEN p.menu_position END,
+                    CASE WHEN $10::text IS NULL THEN c.updated_at END DESC,
+                    c.id DESC
+           LIMIT $11 OFFSET $12"#,
         query.kind.map(ContentKind::as_str),
         query.id.map(|id| id.0),
         query.status.map(ContentStatus::as_str),
@@ -571,6 +616,7 @@ async fn summary_rows(
         query.period.map(|(_, today)| today),
         query.when.map(|(when, _)| when.as_str()),
         query.when.map(|(_, now)| now),
+        query.menu.map(PageMenu::as_str),
         query.limit,
         query.offset,
     )
@@ -596,6 +642,7 @@ pub async fn summary(
         author: None,
         period: None,
         when: None,
+        menu: None,
         limit: 1,
         offset: 0,
     };
@@ -627,6 +674,7 @@ pub async fn list(
         author: filter.mine.then_some(actor.id),
         period: filter.effect.map(|effect| (effect, filter.today)),
         when: filter.when.map(|when| (when, filter.now)),
+        menu: filter.menu,
         limit: ADMIN_PAGE,
         offset: (filter.page - 1).saturating_mul(ADMIN_PAGE),
     };
@@ -641,13 +689,15 @@ pub async fn list(
                                          WHEN 'ended' THEN a.ends_on < $7 END)
                                   AND ($8::text IS NULL OR CASE $8
                                          WHEN 'upcoming' THEN e.ends_at >= $9
-                                         WHEN 'past' THEN e.ends_at < $9 END)) AS "total!",
+                                         WHEN 'past' THEN e.ends_at < $9 END)
+                                  AND ($10::text IS NULL OR p.parent_menu = $10)) AS "total!",
                count(*) FILTER (WHERE c.status = 'draft') AS "draft!",
                count(*) FILTER (WHERE c.status = 'submitted') AS "submitted!",
                count(*) FILTER (WHERE c.status = 'published') AS "published!"
            FROM content_items c
            LEFT JOIN announcements a ON a.item_id = c.id
            LEFT JOIN events e ON e.item_id = c.id
+           LEFT JOIN pages p ON p.item_id = c.id
            WHERE c.kind = $1 AND ($3::text IS NULL OR strpos(lower(c.title), lower($3)) > 0)"#,
         kind,
         status,
@@ -658,6 +708,7 @@ pub async fn list(
         filter.today,
         filter.when.map(events::When::as_str),
         filter.now,
+        filter.menu.map(PageMenu::as_str),
     )
     .fetch_one(&mut *conn)
     .await

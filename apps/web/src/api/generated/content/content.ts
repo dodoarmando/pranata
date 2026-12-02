@@ -93,7 +93,7 @@ export const getListContentUrl = (params: ListContentParams,) => {
 
 /**
  * # Errors
- * 403 `permission_denied`; 422 `validation_failed` (field `kind`, codes `required`, `invalid`; fields `status`, `mine`, `effect`, `when`, `page`, code `invalid`).
+ * 403 `permission_denied`; 422 `validation_failed` (field `kind`, codes `required`, `invalid`; fields `status`, `mine`, `effect`, `when`, `menu`, `page`, code `invalid`).
  * @summary A page of items of one kind, newest change first.
  */
 export const listContent = async (params: ListContentParams, options?: Parameters<typeof apiFetch>[1]): Promise<ContentList> => {
@@ -142,7 +142,7 @@ export type ListContentQueryError = ErrorType<Problem>
 
 /**
  * # Errors
- * 403 `permission_denied`; 422 `validation_failed` (field `kind`, codes `required`, `invalid`; fields `status`, `mine`, `effect`, `when`, `page`, code `invalid`).
+ * 403 `permission_denied`; 422 `validation_failed` (field `kind`, codes `required`, `invalid`; fields `status`, `mine`, `effect`, `when`, `menu`, `page`, code `invalid`).
  * @summary A page of items of one kind, newest change first.
  */
 export function useListContent<TData = Awaited<ReturnType<typeof listContent>>, TError = ErrorType<Problem>>(
@@ -157,7 +157,7 @@ export function useListContent<TData = Awaited<ReturnType<typeof listContent>>, 
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * # Errors
- * 403 `permission_denied`; 422 `validation_failed` (field `kind`, codes `required`, `invalid`; fields `status`, `mine`, `effect`, `when`, `page`, code `invalid`).
+ * 403 `permission_denied`; 422 `validation_failed` (field `kind`, codes `required`, `invalid`; fields `status`, `mine`, `effect`, `when`, `menu`, `page`, code `invalid`).
  * @summary A page of items of one kind, newest change first.
  */
 export function useListContent<TData = Awaited<ReturnType<typeof listContent>>, TError = ErrorType<Problem>>(
@@ -172,7 +172,7 @@ export function useListContent<TData = Awaited<ReturnType<typeof listContent>>, 
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * # Errors
- * 403 `permission_denied`; 422 `validation_failed` (field `kind`, codes `required`, `invalid`; fields `status`, `mine`, `effect`, `when`, `page`, code `invalid`).
+ * 403 `permission_denied`; 422 `validation_failed` (field `kind`, codes `required`, `invalid`; fields `status`, `mine`, `effect`, `when`, `menu`, `page`, code `invalid`).
  * @summary A page of items of one kind, newest change first.
  */
 export function useListContent<TData = Awaited<ReturnType<typeof listContent>>, TError = ErrorType<Problem>>(
@@ -181,7 +181,7 @@ export function useListContent<TData = Awaited<ReturnType<typeof listContent>>, 
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * # Errors
- * 403 `permission_denied`; 422 `validation_failed` (field `kind`, codes `required`, `invalid`; fields `status`, `mine`, `effect`, `when`, `page`, code `invalid`).
+ * 403 `permission_denied`; 422 `validation_failed` (field `kind`, codes `required`, `invalid`; fields `status`, `mine`, `effect`, `when`, `menu`, `page`, code `invalid`).
  * @summary A page of items of one kind, newest change first.
  */
 export function useListContent<TData = Awaited<ReturnType<typeof listContent>>, TError = ErrorType<Problem>>(

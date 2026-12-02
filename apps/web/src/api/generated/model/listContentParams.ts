@@ -8,6 +8,7 @@
 import type { ContentKind } from './contentKind';
 import type { ContentStatus } from './contentStatus';
 import type { Effect } from './effect';
+import type { PageMenu } from './pageMenu';
 import type { When } from './when';
 
 export type ListContentParams = {
@@ -29,6 +30,11 @@ export type ListContentParams = {
    * is over.
    */
   when?: When;
+  /**
+   * Pages only: the menu they sit under (`profile`, `government`,
+   * `village_data`, `information`); they are then listed in its order.
+   */
+  menu?: PageMenu;
   /**
    * From 1; 20 items per page.
    * @minimum 1

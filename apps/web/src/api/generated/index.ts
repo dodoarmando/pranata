@@ -10,6 +10,7 @@ export * from './institutions/institutions';
 export * from './media/media';
 export * from './news/news';
 export * from './ops/ops';
+export * from './pages/pages';
 export * from './passkeys/passkeys';
 export * from './public/public';
 export * from './region/region';

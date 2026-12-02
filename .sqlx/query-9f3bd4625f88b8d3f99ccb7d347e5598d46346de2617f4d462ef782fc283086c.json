@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE pages SET body = $2, parent_menu = $3, menu_position = $4 WHERE item_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9f3bd4625f88b8d3f99ccb7d347e5598d46346de2617f4d462ef782fc283086c"
+}
