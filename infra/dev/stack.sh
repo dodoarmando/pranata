@@ -139,7 +139,7 @@ up() {
     # delete the ones the main pod's specs still need.
     if [ "$variant" = "main" ]; then
         rm -f "$out_dir/access-link.txt" "$out_dir/access-link-users.txt" "$out_dir/access-link-passkey.txt" \
-            "$out_dir/access-link-village.txt"
+            "$out_dir/access-link-village.txt" "$out_dir/access-link-website.txt" "$out_dir/access-link-website-2.txt"
     else
         rm -f "$out_dir/access-link-setup.txt"
     fi
@@ -172,6 +172,10 @@ up() {
         api_cli user create-admin sandi --name "Admin Sandi" >"$out_dir/access-link-passkey.txt"
         # A fourth one for the Village spec, which every later R1-B task extends.
         api_cli user create-admin desa --name "Admin Desa" >"$out_dir/access-link-village.txt"
+        # Two more for the website content specs (R1-C): the second keeps later
+        # specs from adding sign-ins to the first one's burst.
+        api_cli user create-admin situs --name "Admin Situs" >"$out_dir/access-link-website.txt"
+        api_cli user create-admin situs2 --name "Admin Situs Dua" >"$out_dir/access-link-website-2.txt"
     else
         # The Setup Wizard spec signs in as this Administrator and creates the Village.
         api_cli user create-admin siap --name "Admin Siap" >"$out_dir/access-link-setup.txt"

@@ -238,10 +238,13 @@ export function RichTextEditor({
 	value,
 	onChange,
 	label = "Isi",
+	readOnly = false,
 }: Readonly<{
 	value: RichTextDoc | null;
 	onChange: (doc: RichTextDoc) => void;
 	label?: string;
+	// Shows the text without the toolbar and takes no edits.
+	readOnly?: boolean;
 }>) {
 	const [linkOpen, setLinkOpen] = useState(false);
 	const [videoOpen, setVideoOpen] = useState(false);
@@ -252,6 +255,7 @@ export function RichTextEditor({
 	const editor = useEditor({
 		extensions,
 		content: initial,
+		editable: !readOnly,
 		immediatelyRender: false,
 		editorProps: {
 			attributes: {
@@ -305,153 +309,155 @@ export function RichTextEditor({
 
 	return (
 		<div className="overflow-hidden rounded-lg border focus-within:ring-3 focus-within:ring-ring/50">
-			<div
-				role="toolbar"
-				aria-label="Format teks"
-				className="flex items-center gap-0.5 overflow-x-auto border-b bg-sidebar p-1"
-			>
-				<ToolButton
-					label="Judul besar"
-					active={state.h2}
-					onClick={() =>
-						editor.chain().focus().toggleHeading({ level: 2 }).run()
-					}
+			{readOnly ? null : (
+				<div
+					role="toolbar"
+					aria-label="Format teks"
+					className="flex items-center gap-0.5 overflow-x-auto border-b bg-sidebar p-1"
 				>
-					<HeadingIcon />
-				</ToolButton>
-				<ToolButton
-					label="Judul sedang"
-					active={state.h3}
-					onClick={() =>
-						editor.chain().focus().toggleHeading({ level: 3 }).run()
-					}
-				>
-					<span className="text-xs font-semibold">H3</span>
-				</ToolButton>
-				<ToolButton
-					label="Judul kecil"
-					active={state.h4}
-					onClick={() =>
-						editor.chain().focus().toggleHeading({ level: 4 }).run()
-					}
-				>
-					<span className="text-xs font-semibold">H4</span>
-				</ToolButton>
-				<Divider />
-				<ToolButton
-					label="Tebal"
-					active={state.bold}
-					onClick={() => editor.chain().focus().toggleBold().run()}
-				>
-					<BoldIcon />
-				</ToolButton>
-				<ToolButton
-					label="Miring"
-					active={state.italic}
-					onClick={() => editor.chain().focus().toggleItalic().run()}
-				>
-					<ItalicIcon />
-				</ToolButton>
-				<Divider />
-				<ToolButton
-					label="Daftar berpoin"
-					active={state.bullet}
-					onClick={() => editor.chain().focus().toggleBulletList().run()}
-				>
-					<ListIcon />
-				</ToolButton>
-				<ToolButton
-					label="Daftar bernomor"
-					active={state.ordered}
-					onClick={() => editor.chain().focus().toggleOrderedList().run()}
-				>
-					<ListOrderedIcon />
-				</ToolButton>
-				<ToolButton
-					label="Kutipan"
-					active={state.quote}
-					onClick={() => editor.chain().focus().toggleBlockquote().run()}
-				>
-					<QuoteIcon />
-				</ToolButton>
-				<Divider />
-				<ToolButton
-					label="Tautan"
-					active={state.link}
-					onClick={() => setLinkOpen(true)}
-				>
-					<LinkIcon />
-				</ToolButton>
-				<ToolButton
-					label="Sisipkan tabel"
-					active={state.table}
-					onClick={() =>
-						editor
-							.chain()
-							.focus()
-							.insertTable({ rows: 3, cols: 3, withHeaderRow: true })
-							.run()
-					}
-				>
-					<TableIcon />
-				</ToolButton>
-				<ToolButton label="Sisipkan foto" onClick={() => setImageOpen(true)}>
-					<ImageIcon />
-				</ToolButton>
-				<ToolButton
-					label="Sisipkan video YouTube"
-					onClick={() => setVideoOpen(true)}
-				>
-					<VideoIcon />
-				</ToolButton>
-				{state.table ? (
-					<>
-						<Divider />
-						<Button
-							type="button"
-							variant="ghost"
-							size="sm"
-							className="h-10 shrink-0 md:h-7"
-							onClick={() => editor.chain().focus().addRowAfter().run()}
-						>
-							+ Baris
-						</Button>
-						<Button
-							type="button"
-							variant="ghost"
-							size="sm"
-							className="h-10 shrink-0 md:h-7"
-							onClick={() => editor.chain().focus().addColumnAfter().run()}
-						>
-							+ Kolom
-						</Button>
-						<Button
-							type="button"
-							variant="ghost"
-							size="sm"
-							className="h-10 shrink-0 md:h-7"
-							onClick={() => editor.chain().focus().deleteTable().run()}
-						>
-							Hapus tabel
-						</Button>
-					</>
-				) : null}
-				<Divider />
-				<ToolButton
-					label="Urungkan"
-					disabled={!state.canUndo}
-					onClick={() => editor.chain().focus().undo().run()}
-				>
-					<Undo2Icon />
-				</ToolButton>
-				<ToolButton
-					label="Ulangi"
-					disabled={!state.canRedo}
-					onClick={() => editor.chain().focus().redo().run()}
-				>
-					<Redo2Icon />
-				</ToolButton>
-			</div>
+					<ToolButton
+						label="Judul besar"
+						active={state.h2}
+						onClick={() =>
+							editor.chain().focus().toggleHeading({ level: 2 }).run()
+						}
+					>
+						<HeadingIcon />
+					</ToolButton>
+					<ToolButton
+						label="Judul sedang"
+						active={state.h3}
+						onClick={() =>
+							editor.chain().focus().toggleHeading({ level: 3 }).run()
+						}
+					>
+						<span className="text-xs font-semibold">H3</span>
+					</ToolButton>
+					<ToolButton
+						label="Judul kecil"
+						active={state.h4}
+						onClick={() =>
+							editor.chain().focus().toggleHeading({ level: 4 }).run()
+						}
+					>
+						<span className="text-xs font-semibold">H4</span>
+					</ToolButton>
+					<Divider />
+					<ToolButton
+						label="Tebal"
+						active={state.bold}
+						onClick={() => editor.chain().focus().toggleBold().run()}
+					>
+						<BoldIcon />
+					</ToolButton>
+					<ToolButton
+						label="Miring"
+						active={state.italic}
+						onClick={() => editor.chain().focus().toggleItalic().run()}
+					>
+						<ItalicIcon />
+					</ToolButton>
+					<Divider />
+					<ToolButton
+						label="Daftar berpoin"
+						active={state.bullet}
+						onClick={() => editor.chain().focus().toggleBulletList().run()}
+					>
+						<ListIcon />
+					</ToolButton>
+					<ToolButton
+						label="Daftar bernomor"
+						active={state.ordered}
+						onClick={() => editor.chain().focus().toggleOrderedList().run()}
+					>
+						<ListOrderedIcon />
+					</ToolButton>
+					<ToolButton
+						label="Kutipan"
+						active={state.quote}
+						onClick={() => editor.chain().focus().toggleBlockquote().run()}
+					>
+						<QuoteIcon />
+					</ToolButton>
+					<Divider />
+					<ToolButton
+						label="Tautan"
+						active={state.link}
+						onClick={() => setLinkOpen(true)}
+					>
+						<LinkIcon />
+					</ToolButton>
+					<ToolButton
+						label="Sisipkan tabel"
+						active={state.table}
+						onClick={() =>
+							editor
+								.chain()
+								.focus()
+								.insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+								.run()
+						}
+					>
+						<TableIcon />
+					</ToolButton>
+					<ToolButton label="Sisipkan foto" onClick={() => setImageOpen(true)}>
+						<ImageIcon />
+					</ToolButton>
+					<ToolButton
+						label="Sisipkan video YouTube"
+						onClick={() => setVideoOpen(true)}
+					>
+						<VideoIcon />
+					</ToolButton>
+					{state.table ? (
+						<>
+							<Divider />
+							<Button
+								type="button"
+								variant="ghost"
+								size="sm"
+								className="h-10 shrink-0 md:h-7"
+								onClick={() => editor.chain().focus().addRowAfter().run()}
+							>
+								+ Baris
+							</Button>
+							<Button
+								type="button"
+								variant="ghost"
+								size="sm"
+								className="h-10 shrink-0 md:h-7"
+								onClick={() => editor.chain().focus().addColumnAfter().run()}
+							>
+								+ Kolom
+							</Button>
+							<Button
+								type="button"
+								variant="ghost"
+								size="sm"
+								className="h-10 shrink-0 md:h-7"
+								onClick={() => editor.chain().focus().deleteTable().run()}
+							>
+								Hapus tabel
+							</Button>
+						</>
+					) : null}
+					<Divider />
+					<ToolButton
+						label="Urungkan"
+						disabled={!state.canUndo}
+						onClick={() => editor.chain().focus().undo().run()}
+					>
+						<Undo2Icon />
+					</ToolButton>
+					<ToolButton
+						label="Ulangi"
+						disabled={!state.canRedo}
+						onClick={() => editor.chain().focus().redo().run()}
+					>
+						<Redo2Icon />
+					</ToolButton>
+				</div>
+			)}
 			<EditorContent editor={editor} />
 
 			<LinkDialog
