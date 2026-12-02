@@ -30,6 +30,7 @@ describe("visibleNav", () => {
 			{ label: "Pengumuman", to: "/admin/situs/pengumuman" },
 			{ label: "Agenda", to: "/admin/situs/agenda" },
 			{ label: "Halaman", to: "/admin/situs/halaman" },
+			{ label: "Galeri", to: "/admin/situs/galeri" },
 		]);
 		expect(groups[2]?.items).toEqual([
 			{ label: "Pengguna", to: "/admin/sistem/pengguna" },

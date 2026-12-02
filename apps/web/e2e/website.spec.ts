@@ -15,6 +15,8 @@ const DESKTOP = { width: 1280, height: 800 };
 const ANNOUNCEMENTS = "/admin/situs/pengumuman";
 const EVENTS = "/admin/situs/agenda";
 const PAGES = "/admin/situs/halaman";
+const ALBUMS = "/admin/situs/galeri";
+const PHONE = { width: 390, height: 844 };
 const ID_PATH = /\/[0-9a-f-]{36}$/;
 
 test.describe.configure({ mode: "serial" });
@@ -235,6 +237,105 @@ test.describe("pages", () => {
 
 		await admin.getByRole("link", { name: FIRST }).click();
 		await expect(admin.getByLabel("Judul", { exact: true })).toHaveValue(FIRST);
+		expect((await analyzeAxe(admin)).violations).toEqual([]);
+	});
+});
+
+test.describe("albums", () => {
+	const TITLE = "Tujuh belasan";
+	const CAPTION = "Upacara bendera";
+
+	// Two different pictures, drawn in the page: the same bytes (or the same
+	// picture) would be one asset, and the fixture is already uploaded by now.
+	async function photos(page: Page) {
+		const colours = ["#2f6f4f", "#b5651d"];
+		const images = await page.evaluate(async (fills) => {
+			const out: string[] = [];
+			for (const fill of fills) {
+				const canvas = new OffscreenCanvas(800, 600);
+				const context = canvas.getContext("2d");
+				if (!context) throw new Error("no canvas");
+				context.fillStyle = fill;
+				context.fillRect(0, 0, 800, 600);
+				context.fillStyle = "#ffffff";
+				context.fillRect(100, 100, 300, 200);
+				const blob = await canvas.convertToBlob({ type: "image/jpeg" });
+				const bytes = new Uint8Array(await blob.arrayBuffer());
+				out.push(btoa(String.fromCharCode(...bytes)));
+			}
+			return out;
+		}, colours);
+		return images.map((data, index) => ({
+			name: index === 0 ? "satu.jpg" : "dua.jpg",
+			mimeType: "image/jpeg",
+			buffer: Buffer.from(data, "base64"),
+		}));
+	}
+
+	test("album uploaded from a phone", async () => {
+		const phone = await context.newPage();
+		await phone.setViewportSize(PHONE);
+		try {
+			await phone.goto(`${ALBUMS}/baru`);
+			await phone.getByLabel("Judul", { exact: true }).fill(TITLE);
+			await phone.getByLabel("Tanggal kegiatan").fill("2026-08-17");
+			await phone.getByRole("button", { name: "Tindakan lain" }).click();
+			await phone.getByRole("menuitem", { name: "Simpan draf" }).click();
+			await expect(phone).toHaveURL(ID_PATH);
+
+			// The upload button spans the width of the card on a phone.
+			const upload = phone.getByRole("button", { name: "Tambah foto" });
+			const width = (await upload.boundingBox())?.width ?? 0;
+			expect(width).toBeGreaterThan(280);
+
+			await phone
+				.locator('input[type="file"]')
+				.setInputFiles(await photos(phone));
+			const grid = phone.getByRole("img", { name: /^Foto \d$/ });
+			await expect(grid).toHaveCount(2, { timeout: 60_000 });
+
+			// Two columns: the photos sit side by side.
+			const first = await grid.nth(0).boundingBox();
+			const second = await grid.nth(1).boundingBox();
+			expect(Math.abs((first?.y ?? 0) - (second?.y ?? 99))).toBeLessThan(2);
+			expect(second?.x ?? 0).toBeGreaterThan((first?.x ?? 0) + 100);
+
+			const saved = phone.waitForResponse(
+				(response) =>
+					response.request().method() === "PATCH" &&
+					response.url().includes("/photos/"),
+			);
+			const caption = phone.getByLabel("Keterangan foto 1");
+			await caption.fill(CAPTION);
+			await caption.blur();
+			await saved;
+
+			await phone.getByRole("button", { name: "Terbitkan" }).click();
+			await expect(phone.getByText(/^Alamat: \/galeri\//)).toBeVisible();
+
+			const response = await phone.request.get(
+				"/api/public/albums/tujuh-belasan",
+			);
+			expect(response.ok()).toBeTruthy();
+			const body = (await response.json()) as {
+				item: { photos: { caption: string | null }[] };
+			};
+			expect(body.item.photos).toHaveLength(2);
+			expect(body.item.photos[0]?.caption).toBe(CAPTION);
+		} finally {
+			await phone.close();
+		}
+	});
+
+	test("the grid and the editor have no axe violations", async () => {
+		await admin.goto(ALBUMS);
+		await expect(admin.getByRole("link", { name: TITLE })).toBeVisible();
+		await expect(admin.getByText("2 foto", { exact: true })).toBeVisible();
+		expect((await analyzeAxe(admin)).violations).toEqual([]);
+
+		await admin.getByRole("link", { name: TITLE }).click();
+		await expect(admin.getByLabel("Judul", { exact: true })).toHaveValue(TITLE);
+		await expect(admin.getByLabel("Keterangan foto 1")).toHaveValue(CAPTION);
 		expect((await analyzeAxe(admin)).violations).toEqual([]);
 	});
 });
