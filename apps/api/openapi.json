@@ -1120,6 +1120,767 @@
 				]
 			}
 		},
+		"/api/admin/content": {
+			"get": {
+				"tags": ["content"],
+				"summary": "A page of items of one kind, newest change first.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `kind`, codes `required`, `invalid`; fields `status`, `mine`, `page`, code `invalid`).",
+				"operationId": "listContent",
+				"parameters": [
+					{
+						"name": "kind",
+						"in": "query",
+						"description": "Required: `news_post`, `announcement`, `event`, `page`, `album`,\n`important_contact` or `transparency_document`.",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "status",
+						"in": "query",
+						"description": "`draft`, `submitted` or `published`; every status when absent.",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "q",
+						"in": "query",
+						"description": "Part of the title, ignoring case.",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "mine",
+						"in": "query",
+						"description": "`true` keeps only the signed-in User's items.",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "page",
+						"in": "query",
+						"description": "From 1; 20 items per page.",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "A page of items, the total and the count per status for the kind and the title filter",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ContentList"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.write and content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Missing kind or an invalid filter (code validation_failed; field codes required, invalid)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/content/{id}": {
+			"delete": {
+				"tags": ["content"],
+				"summary": "Delete an item with its details and redirects. A Published item needs a\npublisher in Sudo Mode (D-31) and purges the public cache.",
+				"description": "# Errors\n403 `permission_denied`, `content_not_editable` or `sudo_required`; 404 `content_not_found`.",
+				"operationId": "deleteContent",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Item id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "The item is deleted"
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.write and content.publish (code permission_denied), the User may not delete it (code content_not_editable), or the item is Published and Sudo Mode is closed (code sudo_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such item (code content_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/content/{id}/publish": {
+			"post": {
+				"tags": ["content"],
+				"summary": "Publish a Draft or Submitted item, then purge the public cache. The first\npublish fixes the Slug (D-25).",
+				"description": "# Errors\n403 `permission_denied`; 404 `content_not_found`; 409 `invalid_transition` or `stale_write`.",
+				"operationId": "publishContent",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Item id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ContentTransition"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The item, now Published",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ContentSummary"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such item (code content_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The item is already Published (code invalid_transition), or updated_at is not the stored one (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/content/{id}/slug": {
+			"put": {
+				"tags": ["content"],
+				"summary": "Give a published item a new address; the old one redirects to it (D-25).\nPurges the public cache while the item is Published.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `slug`, code `slug_invalid`); 404 `content_not_found`, also for a kind without addresses; 409 `stale_write`, `slug_taken` or `slug_not_fixed`.",
+				"operationId": "changeContentSlug",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Item id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/SlugChange"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The item with its new Slug",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ContentSummary"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such item, or its kind has no address (code content_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "updated_at is not the stored one (code stale_write), another item has or had the Slug (code slug_taken), or the item was never published (code slug_not_fixed)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Not a valid Slug (code validation_failed; field slug, code slug_invalid)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/content/{id}/submit": {
+			"post": {
+				"tags": ["content"],
+				"summary": "Submit a Draft for publishing. Only its author may.",
+				"description": "# Errors\n403 `permission_denied` or `content_not_editable`; 404 `content_not_found`; 409 `invalid_transition` or `stale_write`.",
+				"operationId": "submitContent",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Item id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ContentTransition"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The item, now Submitted",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ContentSummary"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.write and content.publish (code permission_denied), or the item is someone else's (code content_not_editable)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such item (code content_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The item is not a Draft (code invalid_transition), or updated_at is not the stored one (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/content/{id}/unpublish": {
+			"post": {
+				"tags": ["content"],
+				"summary": "Take a Published item back to Draft, then purge the public cache. Its Slug\nstays (D-25).",
+				"description": "# Errors\n403 `permission_denied`; 404 `content_not_found`; 409 `invalid_transition` or `stale_write`.",
+				"operationId": "unpublishContent",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Item id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ContentTransition"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The item, now a Draft",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ContentSummary"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such item (code content_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The item is not Published (code invalid_transition), or updated_at is not the stored one (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/content/{id}/withdraw": {
+			"post": {
+				"tags": ["content"],
+				"summary": "Take a Submitted item back to Draft. Its author or a publisher may.",
+				"description": "# Errors\n403 `permission_denied` or `content_not_editable`; 404 `content_not_found`; 409 `invalid_transition` or `stale_write`.",
+				"operationId": "withdrawContent",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Item id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ContentTransition"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The item, now a Draft",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ContentSummary"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.write and content.publish (code permission_denied), or the item is someone else's (code content_not_editable)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such item (code content_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The item is not Submitted (code invalid_transition), or updated_at is not the stored one (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/indeks-desa": {
 			"get": {
 				"tags": ["indeks-desa"],
@@ -7688,6 +8449,19 @@
 				},
 				"additionalProperties": false
 			},
+			"CategoryRef": {
+				"type": "object",
+				"description": "A Category as content refers to it.",
+				"required": ["id", "name"],
+				"properties": {
+					"id": {
+						"$ref": "#/components/schemas/CategoryId"
+					},
+					"name": {
+						"type": "string"
+					}
+				}
+			},
 			"CategoryUpdate": {
 				"type": "object",
 				"description": "The new name of a Category.",
@@ -7741,6 +8515,171 @@
 					"name": {
 						"type": "string",
 						"description": "Trimmed, 1 to 40 characters, unique ignoring case."
+					}
+				},
+				"additionalProperties": false
+			},
+			"ContentAuthor": {
+				"type": "object",
+				"description": "Who wrote an item.",
+				"required": ["id", "display_name"],
+				"properties": {
+					"display_name": {
+						"type": "string"
+					},
+					"id": {
+						"type": "string",
+						"format": "uuid"
+					}
+				}
+			},
+			"ContentId": {
+				"type": "string",
+				"format": "uuid",
+				"description": "Identifier of a workflow content item (a News Post, an Announcement, …)."
+			},
+			"ContentKind": {
+				"type": "string",
+				"description": "The kinds of workflow content, snake case in JSON, in `content_items.kind`\nand as the audit `object_type`.",
+				"enum": [
+					"news_post",
+					"announcement",
+					"event",
+					"page",
+					"album",
+					"important_contact",
+					"transparency_document"
+				]
+			},
+			"ContentList": {
+				"type": "object",
+				"description": "One page of an admin content list.",
+				"required": ["items", "total", "counts"],
+				"properties": {
+					"counts": {
+						"$ref": "#/components/schemas/StatusCounts"
+					},
+					"items": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/ContentSummary"
+						}
+					},
+					"total": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Items matching every filter, across pages."
+					}
+				}
+			},
+			"ContentStatus": {
+				"type": "string",
+				"description": "Where an item is in the workflow.",
+				"enum": ["draft", "submitted", "published"]
+			},
+			"ContentSummary": {
+				"type": "object",
+				"description": "One row of an admin content list: the shared fields, plus the few of a\nkind that its list shows. Those stay null for the other kinds.",
+				"required": [
+					"id",
+					"kind",
+					"title",
+					"status",
+					"author",
+					"updated_at",
+					"can_edit",
+					"cancelled"
+				],
+				"properties": {
+					"author": {
+						"$ref": "#/components/schemas/ContentAuthor"
+					},
+					"can_edit": {
+						"type": "boolean",
+						"description": "Whether the signed-in User may edit it (D-23)."
+					},
+					"cancelled": {
+						"type": "boolean",
+						"description": "Whether an Event is cancelled; false for the other kinds."
+					},
+					"category": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/CategoryRef",
+								"description": "The Category of a News Post or an Event; the Contact Category of an\nImportant Contact."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"ends_at": {
+						"type": ["string", "null"],
+						"format": "date-time",
+						"description": "End of an Event."
+					},
+					"ends_on": {
+						"type": ["string", "null"],
+						"format": "date",
+						"description": "Last day of an Announcement."
+					},
+					"first_published_at": {
+						"type": ["string", "null"],
+						"format": "date-time"
+					},
+					"id": {
+						"$ref": "#/components/schemas/ContentId"
+					},
+					"kind": {
+						"$ref": "#/components/schemas/ContentKind"
+					},
+					"parent_menu": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/PageMenu",
+								"description": "The menu of a Page."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"slug": {
+						"type": ["string", "null"],
+						"description": "Set on the first publish, for the kinds with a detail page (D-25)."
+					},
+					"starts_at": {
+						"type": ["string", "null"],
+						"format": "date-time",
+						"description": "Start of an Event."
+					},
+					"starts_on": {
+						"type": ["string", "null"],
+						"format": "date",
+						"description": "First day of an Announcement."
+					},
+					"status": {
+						"$ref": "#/components/schemas/ContentStatus"
+					},
+					"title": {
+						"type": "string"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
+					}
+				}
+			},
+			"ContentTransition": {
+				"type": "object",
+				"description": "The version of the item the move applies to.",
+				"required": ["updated_at"],
+				"properties": {
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
 					}
 				},
 				"additionalProperties": false
@@ -8826,6 +9765,11 @@
 					}
 				}
 			},
+			"PageMenu": {
+				"type": "string",
+				"description": "The fixed public menu a Page sits under.",
+				"enum": ["profile", "government", "village_data", "information"]
+			},
 			"PasskeyChallenge": {
 				"type": "object",
 				"description": "The start of a ceremony: what to send back with the finish, and the\noptions to hand to the browser's WebAuthn API.",
@@ -9695,6 +10639,23 @@
 				},
 				"additionalProperties": false
 			},
+			"SlugChange": {
+				"type": "object",
+				"description": "The new Slug of an item.",
+				"required": ["slug", "updated_at"],
+				"properties": {
+					"slug": {
+						"type": "string",
+						"description": "Lower-case letters and digits in words joined by single dashes, at\nmost 80 characters."
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
+					}
+				},
+				"additionalProperties": false
+			},
 			"SocialKind": {
 				"type": "string",
 				"description": "A social network the Village can link to.",
@@ -9710,6 +10671,25 @@
 					"url": {
 						"type": "string",
 						"description": "An `https` address on the network's own host."
+					}
+				}
+			},
+			"StatusCounts": {
+				"type": "object",
+				"description": "How many items of the listed kind (and title filter) are in each status.",
+				"required": ["draft", "submitted", "published"],
+				"properties": {
+					"draft": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"published": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"submitted": {
+						"type": "integer",
+						"format": "int64"
 					}
 				}
 			},

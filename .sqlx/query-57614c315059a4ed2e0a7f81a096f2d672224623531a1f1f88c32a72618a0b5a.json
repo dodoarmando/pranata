@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM content_items WHERE kind = $1 AND slug = $2 AND id <> $3)\n               OR EXISTS (SELECT 1 FROM slug_redirects\n                          WHERE kind = $1 AND slug = $2 AND item_id <> $3) AS \"taken!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "taken!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "57614c315059a4ed2e0a7f81a096f2d672224623531a1f1f88c32a72618a0b5a"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE content_items c\n         SET status = $2,\n             submitted_at = CASE $2 WHEN 'submitted' THEN t.at WHEN 'draft' THEN NULL\n                                    ELSE c.submitted_at END,\n             published_at = CASE $2 WHEN 'published' THEN t.at END,\n             first_published_at = CASE $2 WHEN 'published'\n                                       THEN COALESCE(c.first_published_at, t.at)\n                                       ELSE c.first_published_at END,\n             updated_at = t.at\n         FROM (SELECT clock_timestamp() AS at) t\n         WHERE c.id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1d0bac1fc92054ad7dbc73e24ba46fac715b0f5a87f6e4ce2bd46ee6fcdc8b02"
+}

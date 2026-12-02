@@ -7,6 +7,7 @@ export const ACTION_LABELS: Record<string, string> = {
 	publish: "Menerbitkan",
 	unpublish: "Membatalkan terbit",
 	submit: "Mengajukan",
+	withdraw: "Menarik kembali",
 	deactivate: "Menonaktifkan",
 	reactivate: "Mengaktifkan kembali",
 	delete: "Menghapus",
