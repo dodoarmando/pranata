@@ -58,6 +58,15 @@ export interface ContentColumn {
 	) => ReactNode;
 }
 
+// Where a row stands among the items the list shows. `complete` is true when
+// they are every item of the request: no filter or search cut the list and it
+// fits one page, so an order saved from it names them all.
+export interface RowPlace {
+	index: number;
+	items: ContentSummary[];
+	complete: boolean;
+}
+
 export interface ContentTab {
 	value: string;
 	label: string;
@@ -136,6 +145,9 @@ export function ContentListScreen({
 	tabs = DEFAULT_TABS,
 	rowTo,
 	extras,
+	params,
+	toolbar,
+	rowEnd,
 }: Readonly<{
 	kind: ContentKind;
 	title: string;
@@ -146,6 +158,12 @@ export function ContentListScreen({
 	tabs?: ContentTab[];
 	rowTo: (id: string) => string;
 	extras?: ExtraActions;
+	// Added to the list request, for a filter of one kind (a Page's menu).
+	params?: Pick<ListContentParams, "menu">;
+	// Controls beside the title search.
+	toolbar?: ReactNode;
+	// Shown before the row menu, for what only one kind does to a row.
+	rowEnd?: (item: ContentSummary, place: RowPlace) => ReactNode;
 }>) {
 	const timeZone = useTimeZone();
 	const [tabValue, setTabValue] = useState(tabs[0]?.value ?? "");
@@ -162,8 +180,12 @@ export function ContentListScreen({
 		return () => clearTimeout(timer);
 	}, [search]);
 
+	const paramsKey = JSON.stringify(params ?? {});
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a changed filter starts again at the first page.
+	useEffect(() => setPage(1), [paramsKey]);
+
 	const list = useListContent(
-		{ kind, ...tab?.params, ...(q && { q }), page },
+		{ kind, ...tab?.params, ...params, ...(q && { q }), page },
 		{ query: { placeholderData: keepPreviousData } },
 	);
 	const actions = useContentActions({});
@@ -197,15 +219,18 @@ export function ContentListScreen({
 						</TabsTrigger>
 					))}
 				</TabsList>
-				<Input
-					type="search"
-					aria-label="Cari judul"
-					placeholder="Cari judul"
-					autoComplete="off"
-					className="max-w-xs"
-					value={search}
-					onChange={(event) => setSearch(event.target.value)}
-				/>
+				<div className="flex flex-wrap items-center gap-2">
+					<Input
+						type="search"
+						aria-label="Cari judul"
+						placeholder="Cari judul"
+						autoComplete="off"
+						className="max-w-xs"
+						value={search}
+						onChange={(event) => setSearch(event.target.value)}
+					/>
+					{toolbar}
+				</div>
 				<TabsContent value={tabValue} className="flex flex-col gap-3">
 					{list.isError && !list.data ? (
 						<p role="alert" className="text-destructive">
@@ -230,7 +255,7 @@ export function ContentListScreen({
 								</TableRow>
 							</TableHeader>
 							<TableBody>
-								{list.data.items.map((item) => (
+								{list.data.items.map((item, index) => (
 									<TableRow key={item.id}>
 										{columns.map((column) => (
 											<TableCell key={column.header}>
@@ -247,7 +272,17 @@ export function ContentListScreen({
 												})}
 											</TableCell>
 										))}
-										<TableCell className="text-right">
+										<TableCell className="whitespace-nowrap text-right">
+											{rowEnd?.(item, {
+												index,
+												items: list.data.items,
+												complete:
+													!q &&
+													!tab?.params.status &&
+													!tab?.params.effect &&
+													!tab?.params.when &&
+													list.data.items.length === list.data.total,
+											})}
 											<RowMenu
 												item={item}
 												to={rowTo(item.id)}
