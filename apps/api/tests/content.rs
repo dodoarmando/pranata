@@ -158,8 +158,11 @@ async fn slug_stays_when_title_changes(pool: PgPool) {
         )
         .await;
     assert_eq!(renamed.status, StatusCode::OK);
+    let jobs = h.purge_jobs().await;
     let draft = h.moved(&h.admin, &id, "unpublish").await;
     assert_eq!(draft["status"], "draft");
+    assert_eq!(h.audits(&id, Some("unpublish")).await, 1);
+    assert_eq!(h.purge_jobs().await, jobs + 1);
     assert_eq!(draft["slug"], "rapat-desa");
     assert_eq!(
         h.public("/api/public/news/rapat-desa").await.status,
@@ -289,6 +292,88 @@ async fn concurrent_publishes_get_distinct_slugs(pool: PgPool) {
     let mut slugs = [first.str("slug"), second.str("slug")];
     slugs.sort();
     assert_eq!(slugs, ["rapat-desa", "rapat-desa-2"]);
+}
+
+/// Wait until a request waits on another request's transaction while that
+/// one waits on a table lock: the third publish has picked the second's
+/// uncommitted Slug, and the second is held at the audit insert.
+async fn wait_for_a_wait_on_a_held_publish(pool: &PgPool) {
+    for _ in 0..500 {
+        let chained: bool = sqlx::query_scalar(
+            "SELECT EXISTS (
+                 SELECT 1 FROM pg_stat_activity w
+                 JOIN pg_stat_activity b ON b.pid = ANY (pg_blocking_pids(w.pid))
+                 WHERE w.datname = current_database() AND w.wait_event = 'transactionid'
+                   AND b.datname = current_database() AND b.wait_event = 'relation'
+             )",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        if chained {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    panic!("the third publish never waited on the second");
+}
+
+#[sqlx::test]
+async fn three_concurrent_publishes_get_distinct_slugs(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let mut ids = Vec::new();
+    for text in ["A", "B", "C"] {
+        let created = h.create(&h.admin, "Rapat Desa", text).await;
+        ids.push((
+            created["id"].as_str().unwrap().to_owned(),
+            created["updated_at"].clone(),
+        ));
+    }
+    // The holders and the polling get their own connections, so the app's
+    // pool keeps enough for the three publishes.
+    let side = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(4)
+        .connect_with((*h.pool.connect_options()).clone())
+        .await
+        .unwrap();
+    // 1. Hold the jobs table: the first publish takes `rapat-desa` and stops
+    //    at its purge job; the other two pick the same Slug and wait on it.
+    let mut jobs_holder = side.begin().await.unwrap();
+    sqlx::query("LOCK TABLE jobs IN SHARE ROW EXCLUSIVE MODE")
+        .execute(&mut *jobs_holder)
+        .await
+        .unwrap();
+    let control = async {
+        common::wait_for_lock_waits(&side, 3).await;
+        // 2. Queue a lock on the audit table behind the first publish, then
+        //    let the first one commit: the lock is granted before the other
+        //    two can write their audit entries.
+        let mut audit_holder = side.begin().await.unwrap();
+        let lock = sqlx::query("LOCK TABLE audit_entries IN SHARE ROW EXCLUSIVE MODE")
+            .execute(&mut *audit_holder);
+        let release_jobs = async {
+            common::wait_for_lock_waits(&side, 4).await;
+            jobs_holder.commit().await.unwrap();
+        };
+        let (locked, ()) = tokio::join!(lock, release_jobs);
+        locked.unwrap();
+        // 3. Both retry and pick `rapat-desa-2`: one holds it at the audit
+        //    insert, the other waits on it and must pick a third time.
+        wait_for_a_wait_on_a_held_publish(&side).await;
+        audit_holder.commit().await.unwrap();
+    };
+    let (a, b, c, ()) = tokio::join!(
+        h.transition(&h.admin, &ids[0].0, "publish", &ids[0].1),
+        h.transition(&h.admin, &ids[1].0, "publish", &ids[1].1),
+        h.transition(&h.admin, &ids[2].0, "publish", &ids[2].1),
+        control,
+    );
+    for reply in [&a, &b, &c] {
+        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    }
+    let mut slugs = [a.str("slug"), b.str("slug"), c.str("slug")];
+    slugs.sort();
+    assert_eq!(slugs, ["rapat-desa", "rapat-desa-2", "rapat-desa-3"]);
 }
 
 #[sqlx::test]

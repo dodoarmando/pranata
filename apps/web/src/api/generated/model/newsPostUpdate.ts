@@ -9,15 +9,23 @@ import type { CategoryId } from './categoryId';
 import type { NewsPostUpdateBody } from './newsPostUpdateBody';
 
 /**
- * Every field of a News Post, as its editor saves it.
+ * Every field of a News Post, as its editor saves it. The nullable fields
+ * are required too: `null` clears one, a missing key is a 422 (`required`),
+ * so a partial body never resets a field.
  */
 export interface NewsPostUpdate {
   body: NewsPostUpdateBody;
-  category_id?: CategoryId | null;
-  /** @nullable */
-  cover_asset_id?: string | null;
-  /** @nullable */
-  cover_caption?: string | null;
+  category_id: CategoryId | null;
+  /**
+     * An image asset, or `null` for none.
+     * @nullable
+     */
+  cover_asset_id: string | null;
+  /**
+     * At most 200 characters, or `null` for none.
+     * @nullable
+     */
+  cover_caption: string | null;
   title: string;
   /** Opaque value; send back exactly as received. */
   updated_at: string;

@@ -2,7 +2,7 @@
 //! the single field error (D-35, D-12).
 
 use anyhow::Context;
-use sqlx::PgConnection;
+use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 
 use crate::audit::{self, AuditAction, NewAuditEntry};
@@ -29,6 +29,20 @@ pub async fn lock_village(conn: &mut PgConnection) -> Result<(), ApiError> {
         .fetch_optional(conn)
         .await
         .context("locking the village")?
+        .ok_or(ApiError::NotFound("village_not_initialized"))?;
+    Ok(())
+}
+
+/// Public reads answer 404 before setup, like R1-B's. Call it before
+/// validating anything else of the request.
+///
+/// # Errors
+/// 404 `village_not_initialized` before the Village exists.
+pub async fn ensure_village(db: &PgPool) -> Result<(), ApiError> {
+    sqlx::query_scalar!("SELECT id FROM village WHERE id = 1")
+        .fetch_optional(db)
+        .await
+        .context("reading the village")?
         .ok_or(ApiError::NotFound("village_not_initialized"))?;
     Ok(())
 }

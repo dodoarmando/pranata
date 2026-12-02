@@ -492,6 +492,52 @@ impl SummaryRow {
     }
 }
 
+/// Which rows [`summary_rows`] reads.
+struct RowQuery<'a> {
+    kind: Option<ContentKind>,
+    id: Option<ContentId>,
+    status: Option<ContentStatus>,
+    q: Option<&'a str>,
+    author: Option<UserId>,
+    limit: i64,
+    offset: i64,
+}
+
+/// The one query behind every summary, a single item's and a list's alike:
+/// a kind that adds summary fields joins its table and selects them here.
+async fn summary_rows(
+    conn: &mut PgConnection,
+    query: &RowQuery<'_>,
+) -> anyhow::Result<Vec<SummaryRow>> {
+    sqlx::query_as!(
+        SummaryRow,
+        r#"SELECT c.id, c.kind, c.title, c.status, c.slug, c.author_id,
+                  u.display_name AS author_name, c.updated_at, c.first_published_at,
+                  n.category_id AS "category_id?", cat.name AS "category_name?"
+           FROM content_items c
+           JOIN users u ON u.id = c.author_id
+           LEFT JOIN news_posts n ON n.item_id = c.id
+           LEFT JOIN categories cat ON cat.id = n.category_id
+           WHERE ($1::text IS NULL OR c.kind = $1)
+             AND ($2::uuid IS NULL OR c.id = $2)
+             AND ($3::text IS NULL OR c.status = $3)
+             AND ($4::text IS NULL OR strpos(lower(c.title), lower($4)) > 0)
+             AND ($5::uuid IS NULL OR c.author_id = $5)
+           ORDER BY c.updated_at DESC, c.id DESC
+           LIMIT $6 OFFSET $7"#,
+        query.kind.map(ContentKind::as_str),
+        query.id.map(|id| id.0),
+        query.status.map(ContentStatus::as_str),
+        query.q,
+        query.author.map(|author| author.0),
+        query.limit,
+        query.offset,
+    )
+    .fetch_all(conn)
+    .await
+    .context("reading content summaries")
+}
+
 /// One item as its list row, as `actor` sees it.
 ///
 /// # Errors
@@ -501,22 +547,19 @@ pub async fn summary(
     actor: &Actor,
     id: ContentId,
 ) -> Result<ContentSummary, ApiError> {
-    let row = sqlx::query_as!(
-        SummaryRow,
-        r#"SELECT c.id, c.kind, c.title, c.status, c.slug, c.author_id,
-                  u.display_name AS author_name, c.updated_at, c.first_published_at,
-                  n.category_id AS "category_id?", cat.name AS "category_name?"
-           FROM content_items c
-           JOIN users u ON u.id = c.author_id
-           LEFT JOIN news_posts n ON n.item_id = c.id
-           LEFT JOIN categories cat ON cat.id = n.category_id
-           WHERE c.id = $1"#,
-        id.0
-    )
-    .fetch_optional(conn)
-    .await
-    .context("reading the content item")?
-    .ok_or_else(not_found)?;
+    let query = RowQuery {
+        kind: None,
+        id: Some(id),
+        status: None,
+        q: None,
+        author: None,
+        limit: 1,
+        offset: 0,
+    };
+    let row = summary_rows(conn, &query)
+        .await?
+        .pop()
+        .ok_or_else(not_found)?;
     Ok(row.into_summary(actor)?)
 }
 
@@ -532,33 +575,17 @@ pub async fn list(
 ) -> Result<ContentList, ApiError> {
     let kind = filter.kind.as_str();
     let status = filter.status.map(ContentStatus::as_str);
-    let offset = (filter.page - 1).saturating_mul(ADMIN_PAGE);
-    let rows = sqlx::query_as!(
-        SummaryRow,
-        r#"SELECT c.id, c.kind, c.title, c.status, c.slug, c.author_id,
-                  u.display_name AS author_name, c.updated_at, c.first_published_at,
-                  n.category_id AS "category_id?", cat.name AS "category_name?"
-           FROM content_items c
-           JOIN users u ON u.id = c.author_id
-           LEFT JOIN news_posts n ON n.item_id = c.id
-           LEFT JOIN categories cat ON cat.id = n.category_id
-           WHERE c.kind = $1
-             AND ($2::text IS NULL OR c.status = $2)
-             AND ($3::text IS NULL OR strpos(lower(c.title), lower($3)) > 0)
-             AND (NOT $4 OR c.author_id = $5)
-           ORDER BY c.updated_at DESC, c.id DESC
-           LIMIT $6 OFFSET $7"#,
-        kind,
-        status,
-        filter.q,
-        filter.mine,
-        actor.id.0,
-        ADMIN_PAGE,
-        offset,
-    )
-    .fetch_all(db)
-    .await
-    .context("listing content")?;
+    let mut conn = db.acquire().await.context("acquiring a connection")?;
+    let query = RowQuery {
+        kind: Some(filter.kind),
+        id: None,
+        status: filter.status,
+        q: filter.q.as_deref(),
+        author: filter.mine.then_some(actor.id),
+        limit: ADMIN_PAGE,
+        offset: (filter.page - 1).saturating_mul(ADMIN_PAGE),
+    };
+    let rows = summary_rows(&mut conn, &query).await?;
     let totals = sqlx::query!(
         r#"SELECT
                count(*) FILTER (WHERE ($2::text IS NULL OR status = $2)
@@ -574,7 +601,7 @@ pub async fn list(
         filter.mine,
         actor.id.0,
     )
-    .fetch_one(db)
+    .fetch_one(&mut *conn)
     .await
     .context("counting content")?;
     let items = rows
@@ -778,19 +805,6 @@ pub async fn change_slug(
     let value = summary(&mut tx, actor, id).await?;
     tx.commit().await.context("committing the address")?;
     Ok(Outcome::Changed { value, purge_job })
-}
-
-/// Public reads answer 404 before setup, like R1-B's.
-///
-/// # Errors
-/// 404 `village_not_initialized` before the Village exists.
-pub async fn ensure_village(db: &PgPool) -> Result<(), ApiError> {
-    sqlx::query_scalar!("SELECT id FROM village WHERE id = 1")
-        .fetch_optional(db)
-        .await
-        .context("reading the village")?
-        .ok_or(ApiError::NotFound("village_not_initialized"))?;
-    Ok(())
 }
 
 /// The page number of a public or admin list: 1 and up.

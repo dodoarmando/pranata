@@ -13,8 +13,8 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::{
-    CategoryRef, ContentAuthor, ContentKind, ContentStatus, body_is_empty, ensure_village, excerpt,
-    lock_item, optional_text, search_text, slug, validated_body, validated_title,
+    CategoryRef, ContentAuthor, ContentKind, ContentStatus, body_is_empty, excerpt, lock_item,
+    optional_text, search_text, slug, validated_body, validated_title,
     workflow::{self, Actor, ItemState},
 };
 use crate::{
@@ -76,16 +76,27 @@ pub struct NewNewsPost {
     pub cover_caption: Option<String>,
 }
 
-/// Every field of a News Post, as its editor saves it.
+/// Every field of a News Post, as its editor saves it. The nullable fields
+/// are required too: `null` clears one, a missing key is a 422 (`required`),
+/// so a partial body never resets a field.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NewsPostUpdate {
     pub title: String,
     #[schema(value_type = Object)]
     pub body: Value,
-    pub category_id: Option<CategoryId>,
-    pub cover_asset_id: Option<Uuid>,
-    pub cover_caption: Option<String>,
+    /// `null` for the built-in Category.
+    #[serde(default, deserialize_with = "writes::present")]
+    #[schema(value_type = Option<CategoryId>, required = true)]
+    pub category_id: Option<Option<CategoryId>>,
+    /// An image asset, or `null` for none.
+    #[serde(default, deserialize_with = "writes::present")]
+    #[schema(value_type = Option<Uuid>, required = true)]
+    pub cover_asset_id: Option<Option<Uuid>>,
+    /// At most 200 characters, or `null` for none.
+    #[serde(default, deserialize_with = "writes::present")]
+    #[schema(value_type = Option<String>, required = true)]
+    pub cover_caption: Option<Option<String>>,
     /// Opaque value; send back exactly as received.
     #[serde(with = "time::serde::rfc3339")]
     #[schema(value_type = String, format = DateTime)]
@@ -391,7 +402,8 @@ pub async fn create(db: &PgPool, actor: &Actor, input: NewNewsPost) -> Result<Ne
 /// (Review Focus 1). Purges only while the post is Published.
 ///
 /// # Errors
-/// 422 as for [`create`]; 404 `content_not_found`; 403
+/// 422 as for [`create`], and `required` for a missing `category_id`,
+/// `cover_asset_id` or `cover_caption`; 404 `content_not_found`; 403
 /// `content_not_editable`; 409 `stale_write`.
 pub async fn update(
     db: &PgPool,
@@ -399,14 +411,26 @@ pub async fn update(
     id: ContentId,
     input: NewsPostUpdate,
 ) -> Result<Outcome<NewsPost>, ApiError> {
+    let mut missing = Vec::new();
+    let mut given = |field: &str, present: bool| {
+        if !present {
+            missing.push(invalid(field, "required"));
+        }
+    };
+    given("category_id", input.category_id.is_some());
+    given("cover_asset_id", input.cover_asset_id.is_some());
+    given("cover_caption", input.cover_caption.is_some());
+    if !missing.is_empty() {
+        return Err(ApiError::Validation(missing));
+    }
     let mut tx = db.begin().await.context("starting transaction")?;
     let fields = validated(
         &mut tx,
         &input.title,
         &input.body,
-        input.category_id,
-        input.cover_asset_id,
-        input.cover_caption,
+        input.category_id.flatten(),
+        input.cover_asset_id.flatten(),
+        input.cover_caption.flatten(),
     )
     .await?;
     let item = lock_item(&mut tx, id, Some(KIND)).await?;
@@ -504,16 +528,16 @@ pub async fn publish_check(conn: &mut PgConnection, id: ContentId) -> Result<(),
     Ok(())
 }
 
-/// A page of published News Posts, newest first publication first.
+/// A page of published News Posts, newest first publication first. The
+/// route checks for the Village first ([`writes::ensure_village`]).
 ///
 /// # Errors
-/// 404 `village_not_initialized` before setup.
+/// Fails when reading fails.
 pub async fn public_list(
     db: &PgPool,
     category: Option<CategoryId>,
     page: i64,
 ) -> Result<PublicNewsPage, ApiError> {
-    ensure_village(db).await?;
     let offset = (page - 1).saturating_mul(PUBLIC_PAGE);
     let rows = sqlx::query!(
         r#"SELECT c.slug AS "slug!", c.title, c.first_published_at AS "first_published_at!",
@@ -566,22 +590,35 @@ pub async fn public_list(
 }
 
 /// The published News Post at `slug`, or where an old Slug moved to. Links
-/// to `own_host` count as internal.
+/// to `own_host` count as internal. The route checks for the Village first
+/// ([`writes::ensure_village`]).
 ///
 /// # Errors
-/// 404 `village_not_initialized` before setup; 404 `not_found` when no
-/// Published News Post has or had the Slug.
+/// 404 `not_found` when no Published News Post has or had the Slug.
 pub async fn public_detail(
     db: &PgPool,
     slug: &str,
     own_host: &str,
 ) -> Result<PublicNewsLookup, ApiError> {
-    ensure_village(db).await?;
-    let id = match slug::resolve(db, KIND, slug).await? {
-        None => return Err(ApiError::NotFound("not_found")),
-        Some(slug::Resolved::Moved { slug }) => return Ok(PublicNewsLookup::Moved { slug }),
-        Some(slug::Resolved::Current(id)) => id,
-    };
+    match slug::resolve(db, KIND, slug).await? {
+        None => Err(ApiError::NotFound("not_found")),
+        Some(slug::Resolved::Moved { slug }) => Ok(PublicNewsLookup::Moved { slug }),
+        Some(slug::Resolved::Current(id)) => Ok(PublicNewsLookup::Found {
+            item: Box::new(public_post(db, id, own_host).await?),
+        }),
+    }
+}
+
+/// A Published News Post by id, read in one query that checks the status
+/// again: an item unpublished or deleted after its Slug resolved is 404.
+///
+/// # Errors
+/// 404 `not_found` unless `id` is a Published News Post.
+pub async fn public_post(
+    db: &PgPool,
+    id: ContentId,
+    own_host: &str,
+) -> Result<PublicNewsPost, ApiError> {
     let row = sqlx::query!(
         r#"SELECT c.slug AS "slug!", c.title, c.first_published_at AS "first_published_at!",
                   c.updated_at, n.body, n.category_id AS "category_id: CategoryId",
@@ -589,31 +626,30 @@ pub async fn public_detail(
            FROM content_items c
            JOIN news_posts n ON n.item_id = c.id
            JOIN categories cat ON cat.id = n.category_id
-           WHERE c.id = $1"#,
+           WHERE c.id = $1 AND c.kind = 'news_post' AND c.status = 'published'"#,
         id.0
     )
-    .fetch_one(db)
+    .fetch_optional(db)
     .await
-    .context("reading the public news post")?;
+    .context("reading the public news post")?
+    .ok_or(ApiError::NotFound("not_found"))?;
     let doc = rich_text::validate(&row.body).context("stored news body is invalid")?;
     let mut ids: HashSet<Uuid> = row.cover_asset_id.into_iter().collect();
     rich_text::image_ids(doc.as_value(), &mut ids);
     let ids: Vec<Uuid> = ids.into_iter().collect();
     let images: HashMap<Uuid, MediaRef> = media::refs(db, &ids).await?;
     let html = rich_text::to_html_for_site(&doc, own_host, &|id| images.get(&id).cloned());
-    Ok(PublicNewsLookup::Found {
-        item: Box::new(PublicNewsPost {
-            slug: row.slug,
-            title: row.title,
-            html,
-            category: CategoryRef {
-                id: row.category_id,
-                name: row.category_name,
-            },
-            cover: row.cover_asset_id.and_then(|id| images.get(&id).cloned()),
-            cover_caption: row.cover_caption,
-            published_at: row.first_published_at,
-            updated_at: row.updated_at,
-        }),
+    Ok(PublicNewsPost {
+        slug: row.slug,
+        title: row.title,
+        html,
+        category: CategoryRef {
+            id: row.category_id,
+            name: row.category_name,
+        },
+        cover: row.cover_asset_id.and_then(|id| images.get(&id).cloned()),
+        cover_caption: row.cover_caption,
+        published_at: row.first_published_at,
+        updated_at: row.updated_at,
     })
 }

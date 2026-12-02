@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT c.id, c.kind, c.title, c.status, c.slug, c.author_id,\n                  u.display_name AS author_name, c.updated_at, c.first_published_at,\n                  n.category_id AS \"category_id?\", cat.name AS \"category_name?\"\n           FROM content_items c\n           JOIN users u ON u.id = c.author_id\n           LEFT JOIN news_posts n ON n.item_id = c.id\n           LEFT JOIN categories cat ON cat.id = n.category_id\n           WHERE c.id = $1",
+  "query": "SELECT c.id, c.kind, c.title, c.status, c.slug, c.author_id,\n                  u.display_name AS author_name, c.updated_at, c.first_published_at,\n                  n.category_id AS \"category_id?\", cat.name AS \"category_name?\"\n           FROM content_items c\n           JOIN users u ON u.id = c.author_id\n           LEFT JOIN news_posts n ON n.item_id = c.id\n           LEFT JOIN categories cat ON cat.id = n.category_id\n           WHERE ($1::text IS NULL OR c.kind = $1)\n             AND ($2::uuid IS NULL OR c.id = $2)\n             AND ($3::text IS NULL OR c.status = $3)\n             AND ($4::text IS NULL OR strpos(lower(c.title), lower($4)) > 0)\n             AND ($5::uuid IS NULL OR c.author_id = $5)\n           ORDER BY c.updated_at DESC, c.id DESC\n           LIMIT $6 OFFSET $7",
   "describe": {
     "columns": [
       {
@@ -127,7 +127,13 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Text",
+        "Uuid",
+        "Text",
+        "Text",
+        "Uuid",
+        "Int8",
+        "Int8"
       ]
     },
     "nullable": [
@@ -140,9 +146,9 @@
       false,
       false,
       true,
-      true,
-      true
+      false,
+      false
     ]
   },
-  "hash": "10e3f9bd33f79632af2b466ac73baf92a9f15c767a807ffc3056bbe4ec7e9811"
+  "hash": "40fb0a6c406228154b56b597f95609403abdcc1d5c0c4e88a13627a06c74284f"
 }

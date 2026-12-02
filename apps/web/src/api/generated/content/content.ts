@@ -76,7 +76,7 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getListContentUrl = (params?: ListContentParams,) => {
+export const getListContentUrl = (params: ListContentParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
@@ -96,7 +96,7 @@ export const getListContentUrl = (params?: ListContentParams,) => {
  * 403 `permission_denied`; 422 `validation_failed` (field `kind`, codes `required`, `invalid`; fields `status`, `mine`, `page`, code `invalid`).
  * @summary A page of items of one kind, newest change first.
  */
-export const listContent = async (params?: ListContentParams, options?: Parameters<typeof apiFetch>[1]): Promise<ContentList> => {
+export const listContent = async (params: ListContentParams, options?: Parameters<typeof apiFetch>[1]): Promise<ContentList> => {
 
   return apiFetch<ContentList>(getListContentUrl(params),
   {
@@ -118,7 +118,7 @@ export const getListContentQueryKey = (params?: ListContentParams,) => {
     }
 
 
-export const getListContentQueryOptions = <TData = Awaited<ReturnType<typeof listContent>>, TError = ErrorType<Problem>>(params?: ListContentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContent>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getListContentQueryOptions = <TData = Awaited<ReturnType<typeof listContent>>, TError = ErrorType<Problem>>(params: ListContentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContent>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -146,7 +146,7 @@ export type ListContentQueryError = ErrorType<Problem>
  * @summary A page of items of one kind, newest change first.
  */
 export function useListContent<TData = Awaited<ReturnType<typeof listContent>>, TError = ErrorType<Problem>>(
- params: undefined |  ListContentParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContent>>, TError, TData>> & Pick<
+ params: ListContentParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContent>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listContent>>,
           TError,
@@ -161,7 +161,7 @@ export function useListContent<TData = Awaited<ReturnType<typeof listContent>>, 
  * @summary A page of items of one kind, newest change first.
  */
 export function useListContent<TData = Awaited<ReturnType<typeof listContent>>, TError = ErrorType<Problem>>(
- params?: ListContentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContent>>, TError, TData>> & Pick<
+ params: ListContentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContent>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listContent>>,
           TError,
@@ -176,7 +176,7 @@ export function useListContent<TData = Awaited<ReturnType<typeof listContent>>, 
  * @summary A page of items of one kind, newest change first.
  */
 export function useListContent<TData = Awaited<ReturnType<typeof listContent>>, TError = ErrorType<Problem>>(
- params?: ListContentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContent>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ params: ListContentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContent>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -185,7 +185,7 @@ export function useListContent<TData = Awaited<ReturnType<typeof listContent>>, 
  * @summary A page of items of one kind, newest change first.
  */
 export function useListContent<TData = Awaited<ReturnType<typeof listContent>>, TError = ErrorType<Problem>>(
- params?: ListContentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContent>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ params: ListContentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContent>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 

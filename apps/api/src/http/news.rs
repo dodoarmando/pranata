@@ -27,7 +27,7 @@ use crate::{
         purge::settle,
     },
     ids::CategoryId,
-    writes::invalid,
+    writes::{self, invalid},
 };
 
 /// Save a new News Post as a Draft by the signed-in User.
@@ -145,7 +145,7 @@ pub struct PublicNewsQuery {
 /// Published News Posts, newest first publication first.
 ///
 /// # Errors
-/// 422 `validation_failed` (fields `category`, `page`, code `invalid`); 404 `village_not_initialized`.
+/// 404 `village_not_initialized` (checked first); 422 `validation_failed` (fields `category`, `page`, code `invalid`).
 #[utoipa::path(
     get,
     path = "/public/news",
@@ -162,6 +162,7 @@ pub async fn list_public_news(
     State(state): State<AppState>,
     query: Result<Query<PublicNewsQuery>, QueryRejection>,
 ) -> Result<Json<PublicNewsPage>, ApiError> {
+    writes::ensure_village(&state.db).await?;
     let Query(query) =
         query.map_err(|_| ApiError::Validation(vec![invalid("query", "invalid")]))?;
     let category = query
@@ -199,6 +200,7 @@ pub async fn get_public_news(
     State(state): State<AppState>,
     Path(slug): Path<String>,
 ) -> Result<Json<PublicNewsLookup>, ApiError> {
+    writes::ensure_village(&state.db).await?;
     let own_host = state.config.public_origin.host_str().unwrap_or_default();
     news::public_detail(&state.db, &slug, own_host)
         .await
