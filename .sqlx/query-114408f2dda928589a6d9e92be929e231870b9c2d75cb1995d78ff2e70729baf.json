@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT c.slug AS \"slug!\", c.title, c.first_published_at AS \"first_published_at!\",\n                  c.updated_at, n.body, n.category_id AS \"category_id: CategoryId\",\n                  cat.name AS category_name, n.cover_asset_id, n.cover_caption\n           FROM content_items c\n           JOIN news_posts n ON n.item_id = c.id\n           JOIN categories cat ON cat.id = n.category_id\n           WHERE c.id = $1",
+  "query": "SELECT c.slug AS \"slug!\", c.title, c.first_published_at AS \"first_published_at!\",\n                  c.updated_at, n.body, n.category_id AS \"category_id: CategoryId\",\n                  cat.name AS category_name, n.cover_asset_id, n.cover_caption\n           FROM content_items c\n           JOIN news_posts n ON n.item_id = c.id\n           JOIN categories cat ON cat.id = n.category_id\n           WHERE c.id = $1 AND c.kind = 'news_post' AND c.status = 'published'",
   "describe": {
     "columns": [
       {
@@ -120,5 +120,5 @@
       true
     ]
   },
-  "hash": "4c6707e87bcc9255430d2131b24e01d783945e652980ce50dc46e5b8253dd0cd"
+  "hash": "114408f2dda928589a6d9e92be929e231870b9c2d75cb1995d78ff2e70729baf"
 }

@@ -1130,19 +1130,19 @@
 					{
 						"name": "kind",
 						"in": "query",
-						"description": "Required: `news_post`, `announcement`, `event`, `page`, `album`,\n`important_contact` or `transparency_document`.",
-						"required": false,
+						"description": "The kind of the items listed.",
+						"required": true,
 						"schema": {
-							"type": "string"
+							"$ref": "#/components/schemas/ContentKind"
 						}
 					},
 					{
 						"name": "status",
 						"in": "query",
-						"description": "`draft`, `submitted` or `published`; every status when absent.",
+						"description": "Only this status; every status when absent.",
 						"required": false,
 						"schema": {
-							"type": "string"
+							"$ref": "#/components/schemas/ContentStatus"
 						}
 					},
 					{
@@ -1160,7 +1160,7 @@
 						"description": "`true` keeps only the signed-in User's items.",
 						"required": false,
 						"schema": {
-							"type": "string"
+							"type": "boolean"
 						}
 					},
 					{
@@ -1169,7 +1169,9 @@
 						"description": "From 1; 20 items per page.",
 						"required": false,
 						"schema": {
-							"type": "string"
+							"type": "integer",
+							"format": "int64",
+							"minimum": 1
 						}
 					}
 				],
@@ -8499,7 +8501,7 @@
 			"get": {
 				"tags": ["public"],
 				"summary": "Published News Posts, newest first publication first.",
-				"description": "# Errors\n422 `validation_failed` (fields `category`, `page`, code `invalid`); 404 `village_not_initialized`.",
+				"description": "# Errors\n404 `village_not_initialized` (checked first); 422 `validation_failed` (fields `category`, `page`, code `invalid`).",
 				"operationId": "listPublicNews",
 				"parameters": [
 					{
@@ -10104,8 +10106,15 @@
 			},
 			"NewsPostUpdate": {
 				"type": "object",
-				"description": "Every field of a News Post, as its editor saves it.",
-				"required": ["title", "body", "updated_at"],
+				"description": "Every field of a News Post, as its editor saves it. The nullable fields\nare required too: `null` clears one, a missing key is a 422 (`required`),\nso a partial body never resets a field.",
+				"required": [
+					"title",
+					"body",
+					"category_id",
+					"cover_asset_id",
+					"cover_caption",
+					"updated_at"
+				],
 				"properties": {
 					"body": {
 						"type": "object"
@@ -10113,7 +10122,8 @@
 					"category_id": {
 						"oneOf": [
 							{
-								"$ref": "#/components/schemas/CategoryId"
+								"$ref": "#/components/schemas/CategoryId",
+								"description": "`null` for the built-in Category."
 							},
 							{
 								"type": "null"
@@ -10122,10 +10132,12 @@
 					},
 					"cover_asset_id": {
 						"type": ["string", "null"],
-						"format": "uuid"
+						"format": "uuid",
+						"description": "An image asset, or `null` for none."
 					},
 					"cover_caption": {
-						"type": ["string", "null"]
+						"type": ["string", "null"],
+						"description": "At most 200 characters, or `null` for none."
 					},
 					"title": {
 						"type": "string"

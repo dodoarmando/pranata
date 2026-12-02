@@ -5,19 +5,21 @@
  * Village website and administration API.
  * OpenAPI spec version: 1
  */
+import type { ContentKind } from './contentKind';
+import type { ContentStatus } from './contentStatus';
 
 export type ListContentParams = {
-  /**
-   * Required: `news_post`, `announcement`, `event`, `page`, `album`,
-   * `important_contact` or `transparency_document`.
-   */
-  kind?: string;
-  /** `draft`, `submitted` or `published`; every status when absent. */
-  status?: string;
+  /** The kind of the items listed. */
+  kind: ContentKind;
+  /** Only this status; every status when absent. */
+  status?: ContentStatus;
   /** Part of the title, ignoring case. */
   q?: string;
   /** `true` keeps only the signed-in User's items. */
-  mine?: string;
-  /** From 1; 20 items per page. */
-  page?: string;
+  mine?: boolean;
+  /**
+   * From 1; 20 items per page.
+   * @minimum 1
+   */
+  page?: number;
 };

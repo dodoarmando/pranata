@@ -7,6 +7,7 @@ use axum::{
 };
 use content_harness::{Harness, NEWS, doc, post};
 use http_body_util::BodyExt;
+use pranata::{ApiError, content::news, ids::ContentId};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
@@ -276,9 +277,79 @@ async fn editor_body_round_trips(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn public_read_rechecks_the_status(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let created = h.create(&h.admin, "Kabar", "Isi.").await;
+    let id = created["id"].as_str().unwrap().to_owned();
+    h.publish(&id).await;
+    let content_id = ContentId(Uuid::parse_str(&id).unwrap());
+    let read = news::public_post(&h.pool, content_id, "localhost").await;
+    assert_eq!(read.unwrap().slug, "kabar");
+
+    // What the public detail reads after its Slug resolved: an item
+    // unpublished or deleted in between is not found, never served or 500.
+    h.moved(&h.admin, &id, "unpublish").await;
+    let unpublished = news::public_post(&h.pool, content_id, "localhost").await;
+    assert!(matches!(unpublished, Err(ApiError::NotFound("not_found"))));
+    sqlx::query("DELETE FROM content_items WHERE id = $1")
+        .bind(content_id.0)
+        .execute(&h.pool)
+        .await
+        .unwrap();
+    let deleted = news::public_post(&h.pool, content_id, "localhost").await;
+    assert!(matches!(deleted, Err(ApiError::NotFound("not_found"))));
+}
+
+#[sqlx::test]
+async fn put_needs_every_key(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let pending = h.asset("image", "ready").await;
+    let mut input = post("Kabar", "Isi.");
+    input["cover_asset_id"] = json!(pending);
+    let created = h.call(&h.admin, Method::POST, NEWS, Some(input)).await;
+    assert_eq!(created.status, StatusCode::CREATED);
+    let id = created.str("id");
+    let reply = h
+        .call(
+            &h.admin,
+            Method::PUT,
+            &format!("{NEWS}/{id}"),
+            Some(json!({
+                "title": "Kabar",
+                "body": doc("Isi."),
+                "cover_caption": null,
+                "updated_at": created.body["updated_at"],
+            })),
+        )
+        .await;
+    assert_eq!(
+        reply.status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "{}",
+        reply.body
+    );
+    assert_eq!(
+        reply.body["errors"],
+        json!([
+            {"field": "category_id", "code": "required"},
+            {"field": "cover_asset_id", "code": "required"},
+        ])
+    );
+    // The cover is still there.
+    assert_eq!(
+        h.news(&h.admin, &id).await["cover"]["id"],
+        pending.to_string()
+    );
+}
+
+#[sqlx::test]
 async fn public_news_is_404_before_setup(pool: PgPool) {
     let app = pranata::app(common::test_state(pool));
-    for uri in ["/api/public/news", "/api/public/news/kabar"] {
+    for uri in [
+        "/api/public/news",
+        "/api/public/news?page=0",
+        "/api/public/news/kabar",
+    ] {
         let response = app
             .clone()
             .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())

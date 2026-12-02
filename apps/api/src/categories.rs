@@ -441,11 +441,7 @@ label_list!(
 /// # Errors
 /// 404 `village_not_initialized` before the Village exists.
 pub async fn public(db: &PgPool) -> Result<Vec<PublicCategory>, ApiError> {
-    sqlx::query_scalar!("SELECT id FROM village WHERE id = 1")
-        .fetch_optional(db)
-        .await
-        .context("reading the village")?
-        .ok_or(ApiError::NotFound("village_not_initialized"))?;
+    writes::ensure_village(db).await?;
     Ok(category::list(db)
         .await?
         .into_iter()

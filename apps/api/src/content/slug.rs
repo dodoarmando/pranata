@@ -14,6 +14,8 @@ pub const SLUG_MAX: usize = 80;
 /// Candidates checked per query while looking for a free Slug.
 const CANDIDATES_PER_QUERY: usize = 20;
 const UNIQUE_INDEX: &str = "content_items_slug";
+/// How many times [`assign`] picks a Slug before it gives up.
+const ASSIGN_ATTEMPTS: u32 = 5;
 
 /// Where a public address leads.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -185,13 +187,14 @@ fn is_slug_taken(error: &sqlx::Error) -> bool {
 
 /// Fix the Slug of an item on its first publish: the first free of the
 /// title's Slug (or the kind's fallback), `-2`, `-3`, … Runs in the publishing
-/// transaction, under the item's row lock. Two items published at the same
-/// moment can pick the same Slug: the second one waits for the first to
-/// commit, hits the unique index, and tries once more from a savepoint.
+/// transaction, under the item's row lock. Items published at the same
+/// moment can pick the same Slug: each later one waits for the earlier to
+/// commit, hits the unique index, and picks again from a savepoint, up to
+/// [`ASSIGN_ATTEMPTS`] times (Review Focus 2).
 ///
 /// # Errors
 /// 404 `content_not_found` for a kind without Slugs; fails when a query
-/// fails, or when the Slug is taken again on the retry.
+/// fails, or when every attempt finds its Slug taken.
 pub async fn assign(
     conn: &mut PgConnection,
     kind: ContentKind,
@@ -205,7 +208,7 @@ pub async fn assign(
         slug if slug.is_empty() => fallback.to_owned(),
         slug => slug,
     };
-    let mut retried = false;
+    let mut attempt = 1;
     loop {
         let slug = first_free(conn, kind, &base).await?;
         let mut savepoint = conn.begin().await.context("opening a savepoint")?;
@@ -224,12 +227,12 @@ pub async fn assign(
                     .context("releasing the savepoint")?;
                 return Ok(slug);
             }
-            Err(error) if !retried && is_slug_taken(&error) => {
+            Err(error) if attempt < ASSIGN_ATTEMPTS && is_slug_taken(&error) => {
                 savepoint
                     .rollback()
                     .await
                     .context("rolling back to the savepoint")?;
-                retried = true;
+                attempt += 1;
             }
             Err(error) => return Err(anyhow::Error::new(error).context("fixing the slug").into()),
         }

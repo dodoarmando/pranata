@@ -436,7 +436,7 @@ export const getListPublicNewsUrl = (params?: ListPublicNewsParams,) => {
 
 /**
  * # Errors
- * 422 `validation_failed` (fields `category`, `page`, code `invalid`); 404 `village_not_initialized`.
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (fields `category`, `page`, code `invalid`).
  * @summary Published News Posts, newest first publication first.
  */
 export const listPublicNews = async (params?: ListPublicNewsParams, options?: Parameters<typeof apiFetch>[1]): Promise<PublicNewsPage> => {
@@ -485,7 +485,7 @@ export type ListPublicNewsQueryError = ErrorType<Problem>
 
 /**
  * # Errors
- * 422 `validation_failed` (fields `category`, `page`, code `invalid`); 404 `village_not_initialized`.
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (fields `category`, `page`, code `invalid`).
  * @summary Published News Posts, newest first publication first.
  */
 export function useListPublicNews<TData = Awaited<ReturnType<typeof listPublicNews>>, TError = ErrorType<Problem>>(
@@ -500,7 +500,7 @@ export function useListPublicNews<TData = Awaited<ReturnType<typeof listPublicNe
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * # Errors
- * 422 `validation_failed` (fields `category`, `page`, code `invalid`); 404 `village_not_initialized`.
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (fields `category`, `page`, code `invalid`).
  * @summary Published News Posts, newest first publication first.
  */
 export function useListPublicNews<TData = Awaited<ReturnType<typeof listPublicNews>>, TError = ErrorType<Problem>>(
@@ -515,7 +515,7 @@ export function useListPublicNews<TData = Awaited<ReturnType<typeof listPublicNe
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * # Errors
- * 422 `validation_failed` (fields `category`, `page`, code `invalid`); 404 `village_not_initialized`.
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (fields `category`, `page`, code `invalid`).
  * @summary Published News Posts, newest first publication first.
  */
 export function useListPublicNews<TData = Awaited<ReturnType<typeof listPublicNews>>, TError = ErrorType<Problem>>(
@@ -524,7 +524,7 @@ export function useListPublicNews<TData = Awaited<ReturnType<typeof listPublicNe
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * # Errors
- * 422 `validation_failed` (fields `category`, `page`, code `invalid`); 404 `village_not_initialized`.
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (fields `category`, `page`, code `invalid`).
  * @summary Published News Posts, newest first publication first.
  */
 export function useListPublicNews<TData = Awaited<ReturnType<typeof listPublicNews>>, TError = ErrorType<Problem>>(

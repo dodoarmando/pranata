@@ -46,16 +46,20 @@ pub fn content_id(path: Result<Path<Uuid>, PathRejection>) -> Result<ContentId, 
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct ContentQuery {
-    /// Required: `news_post`, `announcement`, `event`, `page`, `album`,
-    /// `important_contact` or `transparency_document`.
+    /// The kind of the items listed.
+    // Read as text, so an unknown value answers 422 rather than 400.
+    #[param(required = true, value_type = ContentKind)]
     kind: Option<String>,
-    /// `draft`, `submitted` or `published`; every status when absent.
+    /// Only this status; every status when absent.
+    #[param(value_type = Option<ContentStatus>)]
     status: Option<String>,
     /// Part of the title, ignoring case.
     q: Option<String>,
     /// `true` keeps only the signed-in User's items.
+    #[param(value_type = Option<bool>)]
     mine: Option<String>,
     /// From 1; 20 items per page.
+    #[param(value_type = Option<i64>, minimum = 1)]
     page: Option<String>,
 }
 
