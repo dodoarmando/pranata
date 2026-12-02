@@ -6,6 +6,7 @@ export * from './government/government';
 export * from './indeks-desa/indeks-desa';
 export * from './institutions/institutions';
 export * from './media/media';
+export * from './news/news';
 export * from './ops/ops';
 export * from './passkeys/passkeys';
 export * from './public/public';

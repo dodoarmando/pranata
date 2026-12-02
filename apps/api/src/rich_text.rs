@@ -289,6 +289,28 @@ fn collect_lines(node: &Value, lines: &mut Vec<String>) {
     }
 }
 
+/// Add the ids of the images a rich text document embeds to `ids`, to load
+/// them for [`to_html`] in one query.
+pub fn image_ids<E: Extend<Uuid>>(node: &Value, ids: &mut E) {
+    if node.get("type").and_then(Value::as_str) == Some("image")
+        && let Some(id) = node
+            .get("attrs")
+            .and_then(|attrs| attrs.get("assetId"))
+            .and_then(Value::as_str)
+            .and_then(|id| Uuid::parse_str(id).ok())
+    {
+        ids.extend(Some(id));
+    }
+    for child in node
+        .get("content")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        image_ids(child, ids);
+    }
+}
+
 /// Everything the renderer needs besides the document.
 struct Render<'a> {
     media: &'a dyn Fn(Uuid) -> Option<MediaRef>,

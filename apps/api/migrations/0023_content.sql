@@ -37,3 +37,14 @@ CREATE TABLE slug_redirects (
 );
 
 CREATE INDEX slug_redirects_item ON slug_redirects (item_id);
+
+-- A Category in use cannot be deleted (D-28): RESTRICT answers 409 category_in_use.
+CREATE TABLE news_posts (
+    item_id uuid PRIMARY KEY REFERENCES content_items (id) ON DELETE CASCADE,
+    category_id uuid NOT NULL REFERENCES categories (id) ON DELETE RESTRICT,
+    body jsonb NOT NULL,
+    cover_asset_id uuid REFERENCES media_assets (id),
+    cover_caption text CHECK (char_length(cover_caption) <= 200)
+);
+
+CREATE INDEX news_posts_category ON news_posts (category_id);

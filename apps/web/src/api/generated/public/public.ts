@@ -21,10 +21,13 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ListPublicNewsParams,
   Problem,
   PublicCategory,
   PublicEdition,
   PublicGovernment,
+  PublicNewsLookup,
+  PublicNewsPage,
   PublicVillageMap,
   VillageProfile
 } from '../model';
@@ -405,6 +408,254 @@ export function useGetPublicIndeksDesa<TData = Awaited<ReturnType<typeof getPubl
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetPublicIndeksDesaQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListPublicNewsUrl = (params?: ListPublicNewsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/public/news?${stringifiedParams}` : `/api/public/news`
+}
+
+/**
+ * # Errors
+ * 422 `validation_failed` (fields `category`, `page`, code `invalid`); 404 `village_not_initialized`.
+ * @summary Published News Posts, newest first publication first.
+ */
+export const listPublicNews = async (params?: ListPublicNewsParams, options?: Parameters<typeof apiFetch>[1]): Promise<PublicNewsPage> => {
+
+  return apiFetch<PublicNewsPage>(getListPublicNewsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPublicNewsQueryKey = (params?: ListPublicNewsParams,) => {
+    return [
+    `/api/public/news`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListPublicNewsQueryOptions = <TData = Awaited<ReturnType<typeof listPublicNews>>, TError = ErrorType<Problem>>(params?: ListPublicNewsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicNews>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPublicNewsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPublicNews>>> = ({ signal }) => listPublicNews(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPublicNews>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPublicNewsQueryResult = NonNullable<Awaited<ReturnType<typeof listPublicNews>>>
+export type ListPublicNewsQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 422 `validation_failed` (fields `category`, `page`, code `invalid`); 404 `village_not_initialized`.
+ * @summary Published News Posts, newest first publication first.
+ */
+export function useListPublicNews<TData = Awaited<ReturnType<typeof listPublicNews>>, TError = ErrorType<Problem>>(
+ params: undefined |  ListPublicNewsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicNews>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPublicNews>>,
+          TError,
+          Awaited<ReturnType<typeof listPublicNews>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 422 `validation_failed` (fields `category`, `page`, code `invalid`); 404 `village_not_initialized`.
+ * @summary Published News Posts, newest first publication first.
+ */
+export function useListPublicNews<TData = Awaited<ReturnType<typeof listPublicNews>>, TError = ErrorType<Problem>>(
+ params?: ListPublicNewsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicNews>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPublicNews>>,
+          TError,
+          Awaited<ReturnType<typeof listPublicNews>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 422 `validation_failed` (fields `category`, `page`, code `invalid`); 404 `village_not_initialized`.
+ * @summary Published News Posts, newest first publication first.
+ */
+export function useListPublicNews<TData = Awaited<ReturnType<typeof listPublicNews>>, TError = ErrorType<Problem>>(
+ params?: ListPublicNewsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicNews>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 422 `validation_failed` (fields `category`, `page`, code `invalid`); 404 `village_not_initialized`.
+ * @summary Published News Posts, newest first publication first.
+ */
+export function useListPublicNews<TData = Awaited<ReturnType<typeof listPublicNews>>, TError = ErrorType<Problem>>(
+ params?: ListPublicNewsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicNews>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListPublicNewsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetPublicNewsUrl = (slug: string,) => {
+
+
+
+
+  return `/api/public/news/${slug}`
+}
+
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The published News Post at an address, or the current address of an old
+one (`moved`; the public site answers it with a 301, D-25).
+ */
+export const getPublicNews = async (slug: string, options?: Parameters<typeof apiFetch>[1]): Promise<PublicNewsLookup> => {
+
+  return apiFetch<PublicNewsLookup>(getGetPublicNewsUrl(slug),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicNewsQueryKey = (slug: string,) => {
+    return [
+    `/api/public/news/${slug}`
+    ] as const;
+    }
+
+
+export const getGetPublicNewsQueryOptions = <TData = Awaited<ReturnType<typeof getPublicNews>>, TError = ErrorType<Problem>>(slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicNews>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicNewsQueryKey(slug);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicNews>>> = ({ signal }) => getPublicNews(slug, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: slug !== null && slug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicNews>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicNewsQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicNews>>>
+export type GetPublicNewsQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The published News Post at an address, or the current address of an old
+one (`moved`; the public site answers it with a 301, D-25).
+ */
+export function useGetPublicNews<TData = Awaited<ReturnType<typeof getPublicNews>>, TError = ErrorType<Problem>>(
+ slug: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicNews>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicNews>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicNews>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The published News Post at an address, or the current address of an old
+one (`moved`; the public site answers it with a 301, D-25).
+ */
+export function useGetPublicNews<TData = Awaited<ReturnType<typeof getPublicNews>>, TError = ErrorType<Problem>>(
+ slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicNews>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicNews>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicNews>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The published News Post at an address, or the current address of an old
+one (`moved`; the public site answers it with a 301, D-25).
+ */
+export function useGetPublicNews<TData = Awaited<ReturnType<typeof getPublicNews>>, TError = ErrorType<Problem>>(
+ slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicNews>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The published News Post at an address, or the current address of an old
+one (`moved`; the public site answers it with a 301, D-25).
+ */
+export function useGetPublicNews<TData = Awaited<ReturnType<typeof getPublicNews>>, TError = ErrorType<Problem>>(
+ slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicNews>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicNewsQueryOptions(slug,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
