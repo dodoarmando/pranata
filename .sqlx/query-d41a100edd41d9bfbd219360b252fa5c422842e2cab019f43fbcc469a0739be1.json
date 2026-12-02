@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT c.id, c.kind, c.title, c.status, c.slug, c.author_id,\n                  u.display_name AS author_name, c.updated_at, c.first_published_at,\n                  n.category_id AS \"category_id?\", cat.name AS \"category_name?\",\n                  a.starts_on AS \"starts_on?\", a.ends_on AS \"ends_on?\"\n           FROM content_items c\n           JOIN users u ON u.id = c.author_id\n           LEFT JOIN news_posts n ON n.item_id = c.id\n           LEFT JOIN announcements a ON a.item_id = c.id\n           LEFT JOIN categories cat ON cat.id = n.category_id\n           WHERE ($1::text IS NULL OR c.kind = $1)\n             AND ($2::uuid IS NULL OR c.id = $2)\n             AND ($3::text IS NULL OR c.status = $3)\n             AND ($4::text IS NULL OR strpos(lower(c.title), lower($4)) > 0)\n             AND ($5::uuid IS NULL OR c.author_id = $5)\n             AND ($6::text IS NULL OR CASE $6\n                    WHEN 'upcoming' THEN a.starts_on > $7\n                    WHEN 'current' THEN a.starts_on <= $7 AND a.ends_on >= $7\n                    WHEN 'ended' THEN a.ends_on < $7 END)\n           ORDER BY c.updated_at DESC, c.id DESC\n           LIMIT $8 OFFSET $9",
+  "query": "SELECT c.id, c.kind, c.title, c.status, c.slug, c.author_id,\n                  u.display_name AS author_name, c.updated_at, c.first_published_at,\n                  COALESCE(n.category_id, e.category_id) AS \"category_id?\",\n                  cat.name AS \"category_name?\",\n                  a.starts_on AS \"starts_on?\", a.ends_on AS \"ends_on?\",\n                  e.starts_at AS \"starts_at?\", e.ends_at AS \"ends_at?\",\n                  e.cancelled_at IS NOT NULL AS \"cancelled!\"\n           FROM content_items c\n           JOIN users u ON u.id = c.author_id\n           LEFT JOIN news_posts n ON n.item_id = c.id\n           LEFT JOIN announcements a ON a.item_id = c.id\n           LEFT JOIN events e ON e.item_id = c.id\n           LEFT JOIN categories cat ON cat.id = COALESCE(n.category_id, e.category_id)\n           WHERE ($1::text IS NULL OR c.kind = $1)\n             AND ($2::uuid IS NULL OR c.id = $2)\n             AND ($3::text IS NULL OR c.status = $3)\n             AND ($4::text IS NULL OR strpos(lower(c.title), lower($4)) > 0)\n             AND ($5::uuid IS NULL OR c.author_id = $5)\n             AND ($6::text IS NULL OR CASE $6\n                    WHEN 'upcoming' THEN a.starts_on > $7\n                    WHEN 'current' THEN a.starts_on <= $7 AND a.ends_on >= $7\n                    WHEN 'ended' THEN a.ends_on < $7 END)\n             AND ($8::text IS NULL OR CASE $8\n                    WHEN 'upcoming' THEN e.ends_at >= $9\n                    WHEN 'past' THEN e.ends_at < $9 END)\n           ORDER BY c.updated_at DESC, c.id DESC\n           LIMIT $10 OFFSET $11",
   "describe": {
     "columns": [
       {
@@ -106,12 +106,7 @@
         "ordinal": 9,
         "name": "category_id?",
         "type_info": "Uuid",
-        "origin": {
-          "Table": {
-            "table": "news_posts",
-            "name": "category_id"
-          }
-        }
+        "origin": "Expression"
       },
       {
         "ordinal": 10,
@@ -145,6 +140,34 @@
             "name": "ends_on"
           }
         }
+      },
+      {
+        "ordinal": 13,
+        "name": "starts_at?",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "starts_at"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "ends_at?",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "ends_at"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "cancelled!",
+        "type_info": "Bool",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -156,6 +179,8 @@
         "Uuid",
         "Text",
         "Date",
+        "Text",
+        "Timestamptz",
         "Int8",
         "Int8"
       ]
@@ -170,11 +195,14 @@
       false,
       false,
       true,
+      null,
       false,
       false,
       false,
-      false
+      false,
+      false,
+      null
     ]
   },
-  "hash": "f91c30aab31b2dd2a11ba638757846be17e326953f84eb538544acc700e2a753"
+  "hash": "d41a100edd41d9bfbd219360b252fa5c422842e2cab019f43fbcc469a0739be1"
 }

@@ -29,7 +29,12 @@ impl Modify for SessionCookie {
         // release. `/api/healthz` reports the release version.
         version = "1",
     ),
-    components(schemas(crate::error::Problem, crate::error::FieldError)),
+    components(schemas(
+        crate::error::Problem,
+        crate::error::FieldError,
+        // Named by a filter parameter only, so no response pulls it in.
+        crate::content::events::When,
+    )),
     modifiers(&SessionCookie)
 )]
 pub struct ApiDoc;

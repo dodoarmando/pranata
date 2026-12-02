@@ -251,7 +251,7 @@ async fn validated(
 
 /// The cover as the editor shows it: any image asset, with the variants it
 /// has so far (none while pending).
-async fn cover_ref(conn: &mut PgConnection, id: Uuid) -> Result<MediaRef, ApiError> {
+pub(super) async fn cover_ref(conn: &mut PgConnection, id: Uuid) -> Result<MediaRef, ApiError> {
     let variants = sqlx::query!(
         "SELECT width, path FROM media_variants WHERE asset_id = $1 ORDER BY width",
         id

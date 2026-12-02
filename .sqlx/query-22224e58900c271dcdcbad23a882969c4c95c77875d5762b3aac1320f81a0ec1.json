@@ -1,0 +1,123 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.slug AS \"slug!\", c.title, e.location, e.starts_at, e.ends_at,\n                  e.category_id AS \"category_id: CategoryId\", cat.name AS category_name,\n                  e.cover_asset_id, e.cancelled_at IS NOT NULL AS \"cancelled!\"\n           FROM content_items c\n           JOIN events e ON e.item_id = c.id\n           JOIN categories cat ON cat.id = e.category_id\n           WHERE c.kind = 'event' AND c.status = 'published'\n             AND ($1::uuid IS NULL OR e.category_id = $1)\n             AND CASE $2::text WHEN 'upcoming' THEN e.ends_at >= $3 ELSE e.ends_at < $3 END\n           ORDER BY CASE WHEN $2::text = 'upcoming' THEN e.starts_at END ASC,\n                    CASE WHEN $2::text = 'past' THEN e.starts_at END DESC,\n                    c.id\n           LIMIT $4 OFFSET $5",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "slug!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_items",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_items",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "location",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "location"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "starts_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "starts_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "ends_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "ends_at"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "category_id: CategoryId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "category_id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "category_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "categories",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "cover_asset_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "cover_asset_id"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "cancelled!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "22224e58900c271dcdcbad23a882969c4c95c77875d5762b3aac1320f81a0ec1"
+}

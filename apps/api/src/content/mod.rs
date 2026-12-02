@@ -4,6 +4,7 @@
 //! keyed by the item id.
 
 pub mod announcements;
+pub mod events;
 pub mod news;
 pub mod slug;
 pub mod workflow;
@@ -192,31 +193,26 @@ pub struct ContentSummary {
     pub first_published_at: Option<OffsetDateTime>,
     /// Whether the signed-in User may edit it (D-23).
     pub can_edit: bool,
-    // Task 9 fills it for Events, Task 13 for Important Contacts.
+    // Task 13 fills it for Important Contacts.
     /// The Category of a News Post or an Event; the Contact Category of an
     /// Important Contact.
     pub category: Option<CategoryRef>,
-    // Task 9
     /// First day of an Announcement.
     #[serde(serialize_with = "iso_date_opt")]
     #[schema(value_type = Option<String>, format = Date)]
     pub starts_on: Option<Date>,
-    // Task 9
     /// Last day of an Announcement.
     #[serde(serialize_with = "iso_date_opt")]
     #[schema(value_type = Option<String>, format = Date)]
     pub ends_on: Option<Date>,
-    // Task 9
     /// Start of an Event.
     #[serde(with = "time::serde::rfc3339::option")]
     #[schema(value_type = Option<String>, format = DateTime)]
     pub starts_at: Option<OffsetDateTime>,
-    // Task 9
     /// End of an Event.
     #[serde(with = "time::serde::rfc3339::option")]
     #[schema(value_type = Option<String>, format = DateTime)]
     pub ends_at: Option<OffsetDateTime>,
-    // Task 9
     /// Whether an Event is cancelled; false for the other kinds.
     pub cancelled: bool,
     // Task 11
@@ -273,6 +269,9 @@ pub struct ListFilter {
     pub effect: Option<announcements::Effect>,
     /// The date in the Village's time zone, for `effect`.
     pub today: Date,
+    /// Events only: whether they are over, as of `now`.
+    pub when: Option<events::When>,
+    pub now: OffsetDateTime,
     /// From 1.
     pub page: i64,
 }
@@ -443,8 +442,8 @@ pub async fn publish_check(
 ) -> Result<(), ApiError> {
     match kind {
         ContentKind::NewsPost => news::publish_check(conn, id).await,
+        ContentKind::Event => events::publish_check(conn, id).await,
         ContentKind::Announcement
-        | ContentKind::Event
         | ContentKind::Page
         | ContentKind::Album
         | ContentKind::ImportantContact
@@ -467,6 +466,9 @@ struct SummaryRow {
     category_name: Option<String>,
     starts_on: Option<Date>,
     ends_on: Option<Date>,
+    starts_at: Option<OffsetDateTime>,
+    ends_at: Option<OffsetDateTime>,
+    cancelled: bool,
 }
 
 impl SummaryRow {
@@ -497,9 +499,9 @@ impl SummaryRow {
             category,
             starts_on: self.starts_on,
             ends_on: self.ends_on,
-            starts_at: None,   // Task 9
-            ends_at: None,     // Task 9
-            cancelled: false,  // Task 9
+            starts_at: self.starts_at,
+            ends_at: self.ends_at,
+            cancelled: self.cancelled,
             parent_menu: None, // Task 11
         })
     }
@@ -514,6 +516,8 @@ struct RowQuery<'a> {
     author: Option<UserId>,
     /// Announcements in effect as given, on the date.
     period: Option<(announcements::Effect, Date)>,
+    /// Events over or not yet over at the instant.
+    when: Option<(events::When, OffsetDateTime)>,
     limit: i64,
     offset: i64,
 }
@@ -528,13 +532,17 @@ async fn summary_rows(
         SummaryRow,
         r#"SELECT c.id, c.kind, c.title, c.status, c.slug, c.author_id,
                   u.display_name AS author_name, c.updated_at, c.first_published_at,
-                  n.category_id AS "category_id?", cat.name AS "category_name?",
-                  a.starts_on AS "starts_on?", a.ends_on AS "ends_on?"
+                  COALESCE(n.category_id, e.category_id) AS "category_id?",
+                  cat.name AS "category_name?",
+                  a.starts_on AS "starts_on?", a.ends_on AS "ends_on?",
+                  e.starts_at AS "starts_at?", e.ends_at AS "ends_at?",
+                  e.cancelled_at IS NOT NULL AS "cancelled!"
            FROM content_items c
            JOIN users u ON u.id = c.author_id
            LEFT JOIN news_posts n ON n.item_id = c.id
            LEFT JOIN announcements a ON a.item_id = c.id
-           LEFT JOIN categories cat ON cat.id = n.category_id
+           LEFT JOIN events e ON e.item_id = c.id
+           LEFT JOIN categories cat ON cat.id = COALESCE(n.category_id, e.category_id)
            WHERE ($1::text IS NULL OR c.kind = $1)
              AND ($2::uuid IS NULL OR c.id = $2)
              AND ($3::text IS NULL OR c.status = $3)
@@ -544,8 +552,11 @@ async fn summary_rows(
                     WHEN 'upcoming' THEN a.starts_on > $7
                     WHEN 'current' THEN a.starts_on <= $7 AND a.ends_on >= $7
                     WHEN 'ended' THEN a.ends_on < $7 END)
+             AND ($8::text IS NULL OR CASE $8
+                    WHEN 'upcoming' THEN e.ends_at >= $9
+                    WHEN 'past' THEN e.ends_at < $9 END)
            ORDER BY c.updated_at DESC, c.id DESC
-           LIMIT $8 OFFSET $9"#,
+           LIMIT $10 OFFSET $11"#,
         query.kind.map(ContentKind::as_str),
         query.id.map(|id| id.0),
         query.status.map(ContentStatus::as_str),
@@ -553,6 +564,8 @@ async fn summary_rows(
         query.author.map(|author| author.0),
         query.period.map(|(effect, _)| effect.as_str()),
         query.period.map(|(_, today)| today),
+        query.when.map(|(when, _)| when.as_str()),
+        query.when.map(|(_, now)| now),
         query.limit,
         query.offset,
     )
@@ -577,6 +590,7 @@ pub async fn summary(
         q: None,
         author: None,
         period: None,
+        when: None,
         limit: 1,
         offset: 0,
     };
@@ -607,6 +621,7 @@ pub async fn list(
         q: filter.q.as_deref(),
         author: filter.mine.then_some(actor.id),
         period: filter.effect.map(|effect| (effect, filter.today)),
+        when: filter.when.map(|when| (when, filter.now)),
         limit: ADMIN_PAGE,
         offset: (filter.page - 1).saturating_mul(ADMIN_PAGE),
     };
@@ -618,12 +633,16 @@ pub async fn list(
                                   AND ($6::text IS NULL OR CASE $6
                                          WHEN 'upcoming' THEN a.starts_on > $7
                                          WHEN 'current' THEN a.starts_on <= $7 AND a.ends_on >= $7
-                                         WHEN 'ended' THEN a.ends_on < $7 END)) AS "total!",
+                                         WHEN 'ended' THEN a.ends_on < $7 END)
+                                  AND ($8::text IS NULL OR CASE $8
+                                         WHEN 'upcoming' THEN e.ends_at >= $9
+                                         WHEN 'past' THEN e.ends_at < $9 END)) AS "total!",
                count(*) FILTER (WHERE c.status = 'draft') AS "draft!",
                count(*) FILTER (WHERE c.status = 'submitted') AS "submitted!",
                count(*) FILTER (WHERE c.status = 'published') AS "published!"
            FROM content_items c
            LEFT JOIN announcements a ON a.item_id = c.id
+           LEFT JOIN events e ON e.item_id = c.id
            WHERE c.kind = $1 AND ($3::text IS NULL OR strpos(lower(c.title), lower($3)) > 0)"#,
         kind,
         status,
@@ -632,6 +651,8 @@ pub async fn list(
         actor.id.0,
         filter.effect.map(announcements::Effect::as_str),
         filter.today,
+        filter.when.map(events::When::as_str),
+        filter.now,
     )
     .fetch_one(&mut *conn)
     .await

@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE events\n         SET category_id = $2, body = $3, cover_asset_id = $4, location = $5,\n             starts_at = $6, ends_at = $7\n         WHERE item_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Jsonb",
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cbd4fbadfaa3ff59cbb7ddc5bc485fee63df0b3dc795f0d87e895bd7150620fb"
+}
