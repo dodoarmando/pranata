@@ -1,20 +1,22 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
 	CategoryListDialog,
 	NEWS_CATEGORY_HOOKS,
 } from "@/admin/content/category-list-dialog";
-import { useContentActions } from "@/admin/content/content-actions";
 import { NewContentBar, PublicationBar } from "@/admin/content/publication-bar";
-import { summaryOf, withSummary } from "@/admin/content/summary";
+import { summaryOf } from "@/admin/content/summary";
 import {
 	savedAtState,
 	useContentEditor,
 } from "@/admin/content/use-content-editor";
+import {
+	EditorHeading,
+	useContentFlow,
+} from "@/admin/content/use-content-flow";
 import { useTimeZone } from "@/admin/content/use-time-zone";
 import { useListCategories } from "@/api/generated/categories/categories";
-import type { ContentSummary, MediaRef, NewsPost } from "@/api/generated/model";
+import type { MediaRef, NewsPost } from "@/api/generated/model";
 import {
 	getGetNewsPostQueryKey,
 	getNewsPost,
@@ -40,8 +42,6 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import { formatClock } from "@/lib/content-labels";
-import { messageFor } from "@/lib/errors";
 import { pickVariant } from "@/lib/media";
 import { can } from "@/lib/permissions";
 import { asDoc, type RichTextDoc, sanitizeDoc } from "@/lib/rich-text";
@@ -80,15 +80,22 @@ function fieldsOf(post: NewsPost): NewsFields {
 // The News Post editor: `post` is null on /berita/baru.
 export function NewsPostForm({ post }: Readonly<{ post: NewsPost | null }>) {
 	const navigate = useNavigate();
-	const queryClient = useQueryClient();
 	const { session } = useRouteContext({ from: "/admin" });
 	const timeZone = useTimeZone();
 	const categories = useListCategories();
-	const actions = useContentActions({});
-	const created = useRef<{ post: NewsPost; savedAt: string | null } | null>(
-		null,
-	);
-	const moving = useRef(false);
+	const flow = useContentFlow<NewsPost>({
+		kind: "news_post",
+		item: post,
+		queryKey: getGetNewsPostQueryKey,
+		// A new post's screen hands over to the saved post's own.
+		open: (saved, savedAt) =>
+			void navigate({
+				to: "/admin/situs/berita/$id",
+				params: { id: saved.id },
+				replace: true,
+				state: savedAtState(savedAt),
+			}),
+	});
 	const create = useCreateNewsPost();
 	const put = usePutNewsPost();
 	const [title, setTitle] = useState(post?.title ?? EMPTY.title);
@@ -150,53 +157,8 @@ export function NewsPostForm({ post }: Readonly<{ post: NewsPost | null }>) {
 		},
 		write,
 		fetchLatest: () => getNewsPost(post?.id ?? ""),
-		onSaved: (saved, savedAt) => {
-			queryClient.setQueryData(getGetNewsPostQueryKey(saved.id), saved);
-			if (!post) {
-				created.current = { post: saved, savedAt };
-				// "Ajukan" and "Terbitkan" move the new post before leaving.
-				if (!moving.current) openCreated();
-			}
-		},
+		onSaved: flow.onSaved,
 	});
-
-	// A new post's screen hands over to the saved post's own.
-	function openCreated() {
-		const made = created.current;
-		if (!made) return;
-		void navigate({
-			to: "/admin/situs/berita/$id",
-			params: { id: made.post.id },
-			replace: true,
-			state: savedAtState(made.savedAt),
-		});
-	}
-
-	// Creates the post, then submits or publishes it, then opens it.
-	async function createAndMove(move: "submit" | "publish") {
-		moving.current = true;
-		try {
-			await editor.save();
-		} finally {
-			moving.current = false;
-		}
-		const made = created.current;
-		if (!made) return;
-		await actions.transition(
-			move,
-			summaryOf("news_post", made.post, made.post.updated_at),
-		);
-		openCreated();
-	}
-
-	function changed(summary: ContentSummary) {
-		if (!post) return;
-		editor.adoptToken(summary.updated_at);
-		queryClient.setQueryData(
-			getGetNewsPostQueryKey(post.id),
-			withSummary(post, summary),
-		);
-	}
 
 	const coverVariant = cover ? pickVariant(cover.variants) : undefined;
 	const savedLabel = post
@@ -207,22 +169,13 @@ export function NewsPostForm({ post }: Readonly<{ post: NewsPost | null }>) {
 
 	return (
 		<div className="mx-auto flex max-w-5xl flex-col gap-4">
-			<div>
-				<h2 className="text-2xl font-semibold">
-					{post ? (readOnly ? "Berita" : "Ubah berita") : "Tulis berita"}
-				</h2>
-				{editor.savedAt ? (
-					<p className="text-sm text-muted-foreground">
-						{savedLabel} · {formatClock(editor.savedAt, timeZone)}
-					</p>
-				) : null}
-			</div>
-
-			{readOnly ? (
-				<p role="note" className="rounded-lg border bg-muted/40 p-3 text-sm">
-					{messageFor("content_not_editable")}
-				</p>
-			) : null}
+			<EditorHeading
+				heading={post ? (readOnly ? "Berita" : "Ubah berita") : "Tulis berita"}
+				saved={savedLabel}
+				savedAt={editor.savedAt}
+				readOnly={readOnly}
+				timeZone={timeZone}
+			/>
 			{editor.banner}
 
 			<div className="grid items-start gap-4 md:grid-cols-[1fr_20rem]">
@@ -385,22 +338,22 @@ export function NewsPostForm({ post }: Readonly<{ post: NewsPost | null }>) {
 			</div>
 
 			{editor.dialog}
-			{actions.dialog}
+			{flow.actions.dialog}
 
 			{post ? (
 				<PublicationBar
 					summary={summaryOf("news_post", post, editor.token)}
 					dirty={editor.dirty}
 					onSave={editor.save}
-					onChanged={changed}
+					onChanged={(summary) => flow.changed(summary, editor.adoptToken)}
 					onDeleted={() => void navigate({ to: "/admin/situs/berita" })}
 				/>
 			) : (
 				<NewContentBar
-					pending={editor.pending || actions.busy}
+					pending={editor.pending || flow.actions.busy}
 					canPublish={canPublish}
 					onSave={editor.save}
-					onMove={createAndMove}
+					onMove={(move) => flow.createAndMove(move, editor.save)}
 				/>
 			)}
 		</div>
