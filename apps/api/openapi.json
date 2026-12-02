@@ -3444,6 +3444,293 @@
 				]
 			}
 		},
+		"/api/admin/important-contacts": {
+			"post": {
+				"tags": ["contacts"],
+				"summary": "Save a new Important Contact as a Draft by the signed-in User.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `title`, code `title_length`; field `phone`, code `phone_invalid`; field `description`, code `text_too_long`; field `contact_category_id`, code `contact_category_not_found`).",
+				"operationId": "createImportantContact",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/NewImportantContact"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"description": "The new Draft",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ImportantContact"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.write and content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes title_length, phone_invalid, text_too_long, contact_category_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/important-contacts/{id}": {
+			"get": {
+				"tags": ["contacts"],
+				"summary": "An Important Contact for its editor.",
+				"description": "# Errors\n403 `permission_denied`; 404 `content_not_found`.",
+				"operationId": "getImportantContact",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Important Contact id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The Important Contact",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ImportantContact"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.write and content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Important Contact (code content_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"put": {
+				"tags": ["contacts"],
+				"summary": "Replace every field of an Important Contact. A Published one purges the\npublic cache.",
+				"description": "# Errors\n403 `permission_denied` or `content_not_editable`; 422 `validation_failed` (as for creating, and `required` for a missing `description`); 404 `content_not_found`; 409 `stale_write`.",
+				"operationId": "putImportantContact",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Important Contact id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ImportantContactUpdate"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The saved Important Contact",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ImportantContact"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.write and content.publish (code permission_denied), or the User may not edit it (code content_not_editable)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Important Contact (code content_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "updated_at is not the stored one (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes as for creating, and required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/indeks-desa": {
 			"get": {
 				"tags": ["indeks-desa"],
@@ -10537,6 +10824,39 @@
 				}
 			}
 		},
+		"/api/public/contacts": {
+			"get": {
+				"tags": ["public"],
+				"summary": "The Published Important Contacts by Contact Category, in the categories'\norder and by name within one; categories without any are left out.",
+				"description": "# Errors\n404 `village_not_initialized`.",
+				"operationId": "getPublicContacts",
+				"responses": {
+					"200": {
+						"description": "The Published Important Contacts, grouped by Contact Category",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"$ref": "#/components/schemas/PublicContactGroup"
+									}
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
 		"/api/public/events": {
 			"get": {
 				"tags": ["public"],
@@ -11554,6 +11874,10 @@
 							}
 						]
 					},
+					"phone": {
+						"type": ["string", "null"],
+						"description": "Important Contacts only."
+					},
 					"photo_count": {
 						"type": ["integer", "null"],
 						"format": "int64",
@@ -12150,6 +12474,89 @@
 					}
 				}
 			},
+			"ImportantContact": {
+				"type": "object",
+				"description": "An Important Contact as its editor shows it.",
+				"required": [
+					"id",
+					"title",
+					"phone",
+					"contact_category_id",
+					"status",
+					"author",
+					"updated_at",
+					"can_edit"
+				],
+				"properties": {
+					"author": {
+						"$ref": "#/components/schemas/ContentAuthor"
+					},
+					"can_edit": {
+						"type": "boolean",
+						"description": "Whether the signed-in User may edit it (D-23)."
+					},
+					"contact_category_id": {
+						"$ref": "#/components/schemas/ContactCategoryId"
+					},
+					"description": {
+						"type": ["string", "null"]
+					},
+					"first_published_at": {
+						"type": ["string", "null"],
+						"format": "date-time"
+					},
+					"id": {
+						"$ref": "#/components/schemas/ContentId"
+					},
+					"phone": {
+						"type": "string"
+					},
+					"status": {
+						"$ref": "#/components/schemas/ContentStatus"
+					},
+					"title": {
+						"type": "string",
+						"description": "The name."
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
+					}
+				}
+			},
+			"ImportantContactUpdate": {
+				"type": "object",
+				"description": "Every field of an Important Contact, as its editor saves it. The nullable\n`description` is required too: `null` clears it, a missing key is a 422\n(`required`), so a partial body never resets it.",
+				"required": [
+					"title",
+					"phone",
+					"description",
+					"contact_category_id",
+					"updated_at"
+				],
+				"properties": {
+					"contact_category_id": {
+						"$ref": "#/components/schemas/ContactCategoryId"
+					},
+					"description": {
+						"type": ["string", "null"],
+						"description": "At most 200 characters, or `null` for none."
+					},
+					"phone": {
+						"type": "string"
+					},
+					"title": {
+						"type": "string"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
+					}
+				},
+				"additionalProperties": false
+			},
 			"Institution": {
 				"type": "object",
 				"description": "An Institution as the admin screen shows it.",
@@ -12658,6 +13065,29 @@
 					"name": {
 						"type": "string",
 						"description": "Without the Hamlet term; trimmed, 1 to 60 characters, unique ignoring\ncase."
+					}
+				},
+				"additionalProperties": false
+			},
+			"NewImportantContact": {
+				"type": "object",
+				"description": "A new Important Contact, saved as a Draft by its author.",
+				"required": ["title", "phone", "contact_category_id"],
+				"properties": {
+					"contact_category_id": {
+						"$ref": "#/components/schemas/ContactCategoryId"
+					},
+					"description": {
+						"type": ["string", "null"],
+						"description": "At most 200 characters, or `null` for none."
+					},
+					"phone": {
+						"type": "string",
+						"description": "3 to 20 characters of digits, spaces, `+`, `-`, `(` and `)`, with at\nleast three digits."
+					},
+					"title": {
+						"type": "string",
+						"description": "The name; trimmed, 1 to 150 characters."
 					}
 				},
 				"additionalProperties": false
@@ -13749,6 +14179,56 @@
 					},
 					"name": {
 						"type": "string"
+					}
+				}
+			},
+			"PublicContact": {
+				"type": "object",
+				"description": "A Published Important Contact in the public list.",
+				"required": ["name", "phone", "tel"],
+				"properties": {
+					"description": {
+						"type": ["string", "null"]
+					},
+					"name": {
+						"type": "string"
+					},
+					"phone": {
+						"type": "string"
+					},
+					"tel": {
+						"type": "string",
+						"description": "The `tel:` link for the phone."
+					}
+				}
+			},
+			"PublicContactCategory": {
+				"type": "object",
+				"description": "The Contact Category of a public group.",
+				"required": ["id", "name"],
+				"properties": {
+					"id": {
+						"$ref": "#/components/schemas/ContactCategoryId"
+					},
+					"name": {
+						"type": "string"
+					}
+				}
+			},
+			"PublicContactGroup": {
+				"type": "object",
+				"description": "The Published Important Contacts of one Contact Category.",
+				"required": ["category", "contacts"],
+				"properties": {
+					"category": {
+						"$ref": "#/components/schemas/PublicContactCategory"
+					},
+					"contacts": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/PublicContact"
+						},
+						"description": "By name, ascending."
 					}
 				}
 			},

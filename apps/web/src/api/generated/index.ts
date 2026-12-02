@@ -3,6 +3,7 @@ export * from './announcements/announcements';
 export * from './audit/audit';
 export * from './auth/auth';
 export * from './categories/categories';
+export * from './contacts/contacts';
 export * from './content/content';
 export * from './events/events';
 export * from './government/government';

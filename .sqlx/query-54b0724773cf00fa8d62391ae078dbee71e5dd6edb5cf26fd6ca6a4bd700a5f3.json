@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT phone, description,\n                  contact_category_id AS \"contact_category_id: ContactCategoryId\"\n           FROM important_contacts WHERE item_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "phone",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "important_contacts",
+            "name": "phone"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "important_contacts",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "contact_category_id: ContactCategoryId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "important_contacts",
+            "name": "contact_category_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "54b0724773cf00fa8d62391ae078dbee71e5dd6edb5cf26fd6ca6a4bd700a5f3"
+}

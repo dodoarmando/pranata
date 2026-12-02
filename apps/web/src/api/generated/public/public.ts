@@ -30,6 +30,7 @@ import type {
   PublicAnnouncementLookup,
   PublicAnnouncementSummary,
   PublicCategory,
+  PublicContactGroup,
   PublicEdition,
   PublicEventLookup,
   PublicEventPage,
@@ -682,6 +683,129 @@ export function useGetPublicCategories<TData = Awaited<ReturnType<typeof getPubl
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetPublicCategoriesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetPublicContactsUrl = () => {
+
+
+
+
+  return `/api/public/contacts`
+}
+
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The Published Important Contacts by Contact Category, in the categories'
+order and by name within one; categories without any are left out.
+ */
+export const getPublicContacts = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PublicContactGroup[]> => {
+
+  return apiFetch<PublicContactGroup[]>(getGetPublicContactsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicContactsQueryKey = () => {
+    return [
+    `/api/public/contacts`
+    ] as const;
+    }
+
+
+export const getGetPublicContactsQueryOptions = <TData = Awaited<ReturnType<typeof getPublicContacts>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicContacts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicContactsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicContacts>>> = ({ signal }) => getPublicContacts({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicContacts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicContactsQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicContacts>>>
+export type GetPublicContactsQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The Published Important Contacts by Contact Category, in the categories'
+order and by name within one; categories without any are left out.
+ */
+export function useGetPublicContacts<TData = Awaited<ReturnType<typeof getPublicContacts>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicContacts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicContacts>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicContacts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The Published Important Contacts by Contact Category, in the categories'
+order and by name within one; categories without any are left out.
+ */
+export function useGetPublicContacts<TData = Awaited<ReturnType<typeof getPublicContacts>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicContacts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicContacts>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicContacts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The Published Important Contacts by Contact Category, in the categories'
+order and by name within one; categories without any are left out.
+ */
+export function useGetPublicContacts<TData = Awaited<ReturnType<typeof getPublicContacts>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicContacts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The Published Important Contacts by Contact Category, in the categories'
+order and by name within one; categories without any are left out.
+ */
+export function useGetPublicContacts<TData = Awaited<ReturnType<typeof getPublicContacts>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicContacts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicContactsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

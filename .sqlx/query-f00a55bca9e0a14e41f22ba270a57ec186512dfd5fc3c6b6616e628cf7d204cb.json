@@ -1,0 +1,74 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT cc.id AS \"category_id: ContactCategoryId\", cc.name AS category_name,\n                  c.title, i.phone, i.description\n           FROM content_items c\n           JOIN important_contacts i ON i.item_id = c.id\n           JOIN contact_categories cc ON cc.id = i.contact_category_id\n           WHERE c.kind = 'important_contact' AND c.status = 'published'\n           ORDER BY cc.position, cc.id, lower(c.title), c.title, c.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "category_id: ContactCategoryId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "contact_categories",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "category_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "contact_categories",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_items",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "phone",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "important_contacts",
+            "name": "phone"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "important_contacts",
+            "name": "description"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "f00a55bca9e0a14e41f22ba270a57ec186512dfd5fc3c6b6616e628cf7d204cb"
+}
