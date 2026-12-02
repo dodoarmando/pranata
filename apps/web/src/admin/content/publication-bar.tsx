@@ -76,7 +76,6 @@ export function PublicationBar({
 }>) {
 	const { session } = useRouteContext({ from: "/admin" });
 	const me = session.user;
-	const mobile = useIsMobile();
 	const [saving, setSaving] = useState(false);
 	const [slugOpen, setSlugOpen] = useState(false);
 	const actions = useContentActions({ onChanged, onDeleted });
@@ -129,8 +128,6 @@ export function PublicationBar({
 		(action) => action !== primary && action !== "delete",
 	);
 	const canDelete = available.includes("delete");
-	// On a phone only the primary action stays on the bar.
-	const menuItems = mobile ? rest : [];
 
 	return (
 		<div className={BAR_CLASS}>
@@ -156,45 +153,14 @@ export function PublicationBar({
 				) : null}
 			</div>
 
-			{primary || canDelete ? (
-				<div className="flex flex-wrap items-center gap-2">
-					{primary ? (
-						<Button
-							type="button"
-							size={mobile ? "lg" : "default"}
-							className={mobile ? "flex-1" : undefined}
-							disabled={busy}
-							onClick={() => run(primary)}
-						>
-							{busy ? "Memproses…" : label(primary)}
-						</Button>
-					) : null}
-					{mobile
-						? null
-						: rest.map((action) => (
-								<Button
-									key={action}
-									type="button"
-									variant="outline"
-									disabled={busy}
-									onClick={() => run(action)}
-								>
-									{label(action)}
-								</Button>
-							))}
-					{menuItems.length > 0 || canDelete ? (
-						<MoreMenu
-							disabled={busy}
-							items={menuItems.map((action) => ({
-								action,
-								label: label(action),
-							}))}
-							canDelete={canDelete}
-							onPick={run}
-						/>
-					) : null}
-				</div>
-			) : null}
+			<ActionRow
+				primary={primary}
+				rest={rest}
+				canDelete={canDelete}
+				busy={busy}
+				label={label}
+				onRun={run}
+			/>
 
 			{actions.dialog}
 			{summary.slug && prefix ? (
@@ -210,24 +176,106 @@ export function PublicationBar({
 	);
 }
 
-// The bar of an item that does not exist yet: only "Simpan draf", which
-// creates it. Ajukan and Terbitkan appear once the editor has the saved item.
-export function NewContentBar({
-	pending,
-	onSave,
-}: Readonly<{ pending: boolean; onSave: () => Promise<string> }>) {
+// The buttons of a bar: the primary action, the others beside it (in a menu
+// on a phone, where only the primary stays on the bar, D-06) and Hapus.
+function ActionRow({
+	primary,
+	rest,
+	canDelete,
+	busy,
+	label,
+	onRun,
+}: Readonly<{
+	primary: Action | undefined;
+	rest: Action[];
+	canDelete: boolean;
+	busy: boolean;
+	label: (action: Action) => string;
+	onRun: (action: Action) => void;
+}>) {
+	const mobile = useIsMobile();
+	const menuItems = mobile ? rest : [];
+	if (!primary && !canDelete) return null;
 	return (
-		<div className={BAR_CLASS}>
-			<div className="flex">
+		<div className="flex flex-wrap items-center gap-2">
+			{primary ? (
 				<Button
 					type="button"
-					className="max-md:flex-1"
-					disabled={pending}
-					onClick={() => void onSave().catch(() => undefined)}
+					size={mobile ? "lg" : "default"}
+					className={mobile ? "flex-1" : undefined}
+					disabled={busy}
+					onClick={() => onRun(primary)}
 				>
-					{pending ? "Menyimpan…" : "Simpan draf"}
+					{busy ? "Memproses…" : label(primary)}
 				</Button>
-			</div>
+			) : null}
+			{mobile
+				? null
+				: rest.map((action) => (
+						<Button
+							key={action}
+							type="button"
+							variant="outline"
+							disabled={busy}
+							onClick={() => onRun(action)}
+						>
+							{label(action)}
+						</Button>
+					))}
+			{menuItems.length > 0 || canDelete ? (
+				<MoreMenu
+					disabled={busy}
+					items={menuItems.map((action) => ({ action, label: label(action) }))}
+					canDelete={canDelete}
+					onPick={onRun}
+				/>
+			) : null}
+		</div>
+	);
+}
+
+// The bar of an item that does not exist yet. `onSave` creates it as a Draft;
+// `onMove` creates it and then submits or publishes it in the same step.
+export function NewContentBar({
+	pending,
+	canPublish,
+	onSave,
+	onMove,
+}: Readonly<{
+	pending: boolean;
+	canPublish: boolean;
+	onSave: () => Promise<unknown>;
+	onMove: (move: "submit" | "publish") => Promise<unknown>;
+}>) {
+	const [working, setWorking] = useState(false);
+	async function run(action: Action) {
+		setWorking(true);
+		try {
+			if (action === "save") await onSave();
+			else if (action === "submit" || action === "publish") {
+				await onMove(action);
+			}
+		} catch {
+			// The editor already reported why.
+		} finally {
+			setWorking(false);
+		}
+	}
+	const all: Action[] = canPublish
+		? ["publish", "submit", "save"]
+		: ["submit", "save"];
+	return (
+		<div className={BAR_CLASS}>
+			<ActionRow
+				primary={all[0]}
+				rest={all.slice(1)}
+				canDelete={false}
+				busy={pending || working}
+				label={(action) =>
+					action === "save" ? "Simpan draf" : ACTION_LABELS[action]
+				}
+				onRun={(action) => void run(action)}
+			/>
 		</div>
 	);
 }
