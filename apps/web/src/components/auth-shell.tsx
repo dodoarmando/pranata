@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowLeftIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { LoginCarousel } from "@/components/login-carousel";
+import { LoginCarousel, type Slide } from "@/components/login-carousel";
 
 // Static scene for the sign-in side panel. Real village photos can replace it
 // once the village has uploaded some.
@@ -34,15 +34,22 @@ function Scene() {
 export function AuthShell({
 	title,
 	subtitle,
+	slides,
 	children,
-}: Readonly<{ title: string; subtitle: string; children: ReactNode }>) {
+}: Readonly<{
+	title: string;
+	subtitle: string;
+	// Replaces the built-in slides of the side panel.
+	slides?: readonly Slide[];
+	children: ReactNode;
+}>) {
 	return (
 		<div className="flex min-h-dvh">
 			<section aria-label="Galeri" className="hidden flex-1 p-4 lg:flex">
 				<div className="relative flex flex-1 flex-col overflow-hidden rounded-xl p-6 text-white">
 					<Scene />
-					<div className="pointer-events-none absolute inset-0 bg-linear-to-b from-[#06281d80] via-transparent to-[#06281db3]" />
-					<LoginCarousel />
+					<div className="pointer-events-none absolute inset-0 z-10 bg-linear-to-b from-[#06281d80] via-transparent to-[#06281db3]" />
+					<LoginCarousel slides={slides} />
 				</div>
 			</section>
 			<main

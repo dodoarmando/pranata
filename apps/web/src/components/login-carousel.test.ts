@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@rstest/core";
-import { keyDelta, step } from "./login-carousel";
+import type { SignInPhoto } from "@/api/generated/model";
+import { keyDelta, photoSlides, step } from "./login-carousel";
 
 describe("step", () => {
 	it("wraps forward past the last slide", () => {
@@ -26,5 +27,48 @@ describe("keyDelta", () => {
 
 	it("ignores other keys", () => {
 		expect(keyDelta("Enter")).toBe(0);
+	});
+});
+
+describe("photoSlides", () => {
+	const photo = (
+		id: string,
+		widths: number[],
+		caption: string,
+	): SignInPhoto => ({
+		caption,
+		photo: {
+			id,
+			variants: widths.map((width) => ({
+				width,
+				url: `/media/ab/${id}-${width}.webp`,
+			})),
+		},
+	});
+
+	it("shows the variant nearest 960 px, captioned with the album", () => {
+		const [slide] = photoSlides([
+			photo("a", [480, 720, 1280], "Tujuh belasan"),
+		]);
+		expect(slide).toEqual({
+			id: "a",
+			tab: "Tujuh belasan",
+			title: "Tujuh belasan",
+			description: "",
+			image: { src: "/media/ab/a-720.webp" },
+		});
+	});
+
+	it("leaves out a photo without variants and a repeated one", () => {
+		const slides = photoSlides([
+			photo("a", [480], "Satu"),
+			photo("b", [], "Dua"),
+			photo("a", [480], "Tiga"),
+		]);
+		expect(slides.map((slide) => slide.title)).toEqual(["Satu"]);
+	});
+
+	it("is empty without photos", () => {
+		expect(photoSlides([])).toEqual([]);
 	});
 });

@@ -327,6 +327,31 @@ test.describe("albums", () => {
 		}
 	});
 
+	test("sign-in carousel shows the album photo", async ({ browser }) => {
+		const response = await admin.request.get(
+			"/api/public/albums/tujuh-belasan",
+		);
+		const album = (await response.json()) as {
+			item: { photos: { photo: { variants: { url: string }[] } }[] };
+		};
+		const urls = album.item.photos[0]?.photo.variants.map((v) => v.url) ?? [];
+		expect(urls.length).toBeGreaterThan(0);
+
+		const anonymous = await browser.newContext({
+			ignoreHTTPSErrors: true,
+			viewport: DESKTOP,
+		});
+		try {
+			const page = await anonymous.newPage();
+			await page.goto("/masuk");
+			const image = page.locator('section[aria-label="Galeri"] img').first();
+			await expect(image).toBeVisible();
+			expect(urls).toContain(await image.getAttribute("src"));
+		} finally {
+			await anonymous.close();
+		}
+	});
+
 	test("the grid and the editor have no axe violations", async () => {
 		await admin.goto(ALBUMS);
 		await expect(admin.getByRole("link", { name: TITLE })).toBeVisible();
