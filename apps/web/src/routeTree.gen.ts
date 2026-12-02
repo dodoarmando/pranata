@@ -32,6 +32,9 @@ import { Route as AdminSitusAgendaBaruRouteImport } from './routes/admin/situs/a
 import { Route as AdminSitusBeritaIndexRouteImport } from './routes/admin/situs/berita/index'
 import { Route as AdminSitusBeritaIdRouteImport } from './routes/admin/situs/berita/$id'
 import { Route as AdminSitusBeritaBaruRouteImport } from './routes/admin/situs/berita/baru'
+import { Route as AdminSitusHalamanIndexRouteImport } from './routes/admin/situs/halaman/index'
+import { Route as AdminSitusHalamanIdRouteImport } from './routes/admin/situs/halaman/$id'
+import { Route as AdminSitusHalamanBaruRouteImport } from './routes/admin/situs/halaman/baru'
 import { Route as AdminSitusPengumumanIndexRouteImport } from './routes/admin/situs/pengumuman/index'
 import { Route as AdminSitusPengumumanIdRouteImport } from './routes/admin/situs/pengumuman/$id'
 import { Route as AdminSitusPengumumanBaruRouteImport } from './routes/admin/situs/pengumuman/baru'
@@ -151,6 +154,21 @@ const AdminSitusBeritaBaruRoute = AdminSitusBeritaBaruRouteImport.update({
   path: '/situs/berita/baru',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminSitusHalamanIndexRoute = AdminSitusHalamanIndexRouteImport.update({
+  id: '/situs/halaman/',
+  path: '/situs/halaman/',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminSitusHalamanIdRoute = AdminSitusHalamanIdRouteImport.update({
+  id: '/situs/halaman/$id',
+  path: '/situs/halaman/$id',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminSitusHalamanBaruRoute = AdminSitusHalamanBaruRouteImport.update({
+  id: '/situs/halaman/baru',
+  path: '/situs/halaman/baru',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const AdminSitusPengumumanIndexRoute =
   AdminSitusPengumumanIndexRouteImport.update({
     id: '/situs/pengumuman/',
@@ -191,10 +209,13 @@ export interface FileRoutesByFullPath {
   '/admin/situs/agenda/baru': typeof AdminSitusAgendaBaruRoute
   '/admin/situs/berita/$id': typeof AdminSitusBeritaIdRoute
   '/admin/situs/berita/baru': typeof AdminSitusBeritaBaruRoute
+  '/admin/situs/halaman/$id': typeof AdminSitusHalamanIdRoute
+  '/admin/situs/halaman/baru': typeof AdminSitusHalamanBaruRoute
   '/admin/situs/pengumuman/$id': typeof AdminSitusPengumumanIdRoute
   '/admin/situs/pengumuman/baru': typeof AdminSitusPengumumanBaruRoute
   '/admin/situs/agenda/': typeof AdminSitusAgendaIndexRoute
   '/admin/situs/berita/': typeof AdminSitusBeritaIndexRoute
+  '/admin/situs/halaman/': typeof AdminSitusHalamanIndexRoute
   '/admin/situs/pengumuman/': typeof AdminSitusPengumumanIndexRoute
 }
 export interface FileRoutesByTo {
@@ -218,10 +239,13 @@ export interface FileRoutesByTo {
   '/admin/situs/agenda/baru': typeof AdminSitusAgendaBaruRoute
   '/admin/situs/berita/$id': typeof AdminSitusBeritaIdRoute
   '/admin/situs/berita/baru': typeof AdminSitusBeritaBaruRoute
+  '/admin/situs/halaman/$id': typeof AdminSitusHalamanIdRoute
+  '/admin/situs/halaman/baru': typeof AdminSitusHalamanBaruRoute
   '/admin/situs/pengumuman/$id': typeof AdminSitusPengumumanIdRoute
   '/admin/situs/pengumuman/baru': typeof AdminSitusPengumumanBaruRoute
   '/admin/situs/agenda': typeof AdminSitusAgendaIndexRoute
   '/admin/situs/berita': typeof AdminSitusBeritaIndexRoute
+  '/admin/situs/halaman': typeof AdminSitusHalamanIndexRoute
   '/admin/situs/pengumuman': typeof AdminSitusPengumumanIndexRoute
 }
 export interface FileRoutesById {
@@ -247,10 +271,13 @@ export interface FileRoutesById {
   '/admin/situs/agenda/baru': typeof AdminSitusAgendaBaruRoute
   '/admin/situs/berita/$id': typeof AdminSitusBeritaIdRoute
   '/admin/situs/berita/baru': typeof AdminSitusBeritaBaruRoute
+  '/admin/situs/halaman/$id': typeof AdminSitusHalamanIdRoute
+  '/admin/situs/halaman/baru': typeof AdminSitusHalamanBaruRoute
   '/admin/situs/pengumuman/$id': typeof AdminSitusPengumumanIdRoute
   '/admin/situs/pengumuman/baru': typeof AdminSitusPengumumanBaruRoute
   '/admin/situs/agenda/': typeof AdminSitusAgendaIndexRoute
   '/admin/situs/berita/': typeof AdminSitusBeritaIndexRoute
+  '/admin/situs/halaman/': typeof AdminSitusHalamanIndexRoute
   '/admin/situs/pengumuman/': typeof AdminSitusPengumumanIndexRoute
 }
 export interface FileRouteTypes {
@@ -277,10 +304,13 @@ export interface FileRouteTypes {
     | '/admin/situs/agenda/baru'
     | '/admin/situs/berita/$id'
     | '/admin/situs/berita/baru'
+    | '/admin/situs/halaman/$id'
+    | '/admin/situs/halaman/baru'
     | '/admin/situs/pengumuman/$id'
     | '/admin/situs/pengumuman/baru'
     | '/admin/situs/agenda/'
     | '/admin/situs/berita/'
+    | '/admin/situs/halaman/'
     | '/admin/situs/pengumuman/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -304,10 +334,13 @@ export interface FileRouteTypes {
     | '/admin/situs/agenda/baru'
     | '/admin/situs/berita/$id'
     | '/admin/situs/berita/baru'
+    | '/admin/situs/halaman/$id'
+    | '/admin/situs/halaman/baru'
     | '/admin/situs/pengumuman/$id'
     | '/admin/situs/pengumuman/baru'
     | '/admin/situs/agenda'
     | '/admin/situs/berita'
+    | '/admin/situs/halaman'
     | '/admin/situs/pengumuman'
   id:
     | '__root__'
@@ -332,10 +365,13 @@ export interface FileRouteTypes {
     | '/admin/situs/agenda/baru'
     | '/admin/situs/berita/$id'
     | '/admin/situs/berita/baru'
+    | '/admin/situs/halaman/$id'
+    | '/admin/situs/halaman/baru'
     | '/admin/situs/pengumuman/$id'
     | '/admin/situs/pengumuman/baru'
     | '/admin/situs/agenda/'
     | '/admin/situs/berita/'
+    | '/admin/situs/halaman/'
     | '/admin/situs/pengumuman/'
   fileRoutesById: FileRoutesById
 }
@@ -509,6 +545,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSitusBeritaBaruRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/situs/halaman/': {
+      id: '/admin/situs/halaman/'
+      path: '/situs/halaman'
+      fullPath: '/admin/situs/halaman/'
+      preLoaderRoute: typeof AdminSitusHalamanIndexRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/situs/halaman/$id': {
+      id: '/admin/situs/halaman/$id'
+      path: '/situs/halaman/$id'
+      fullPath: '/admin/situs/halaman/$id'
+      preLoaderRoute: typeof AdminSitusHalamanIdRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/situs/halaman/baru': {
+      id: '/admin/situs/halaman/baru'
+      path: '/situs/halaman/baru'
+      fullPath: '/admin/situs/halaman/baru'
+      preLoaderRoute: typeof AdminSitusHalamanBaruRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/admin/situs/pengumuman/': {
       id: '/admin/situs/pengumuman/'
       path: '/situs/pengumuman'
@@ -551,10 +608,13 @@ interface AdminRouteRouteChildren {
   AdminSitusAgendaBaruRoute: typeof AdminSitusAgendaBaruRoute
   AdminSitusBeritaIdRoute: typeof AdminSitusBeritaIdRoute
   AdminSitusBeritaBaruRoute: typeof AdminSitusBeritaBaruRoute
+  AdminSitusHalamanIdRoute: typeof AdminSitusHalamanIdRoute
+  AdminSitusHalamanBaruRoute: typeof AdminSitusHalamanBaruRoute
   AdminSitusPengumumanIdRoute: typeof AdminSitusPengumumanIdRoute
   AdminSitusPengumumanBaruRoute: typeof AdminSitusPengumumanBaruRoute
   AdminSitusAgendaIndexRoute: typeof AdminSitusAgendaIndexRoute
   AdminSitusBeritaIndexRoute: typeof AdminSitusBeritaIndexRoute
+  AdminSitusHalamanIndexRoute: typeof AdminSitusHalamanIndexRoute
   AdminSitusPengumumanIndexRoute: typeof AdminSitusPengumumanIndexRoute
 }
 
@@ -576,10 +636,13 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminSitusAgendaBaruRoute: AdminSitusAgendaBaruRoute,
   AdminSitusBeritaIdRoute: AdminSitusBeritaIdRoute,
   AdminSitusBeritaBaruRoute: AdminSitusBeritaBaruRoute,
+  AdminSitusHalamanIdRoute: AdminSitusHalamanIdRoute,
+  AdminSitusHalamanBaruRoute: AdminSitusHalamanBaruRoute,
   AdminSitusPengumumanIdRoute: AdminSitusPengumumanIdRoute,
   AdminSitusPengumumanBaruRoute: AdminSitusPengumumanBaruRoute,
   AdminSitusAgendaIndexRoute: AdminSitusAgendaIndexRoute,
   AdminSitusBeritaIndexRoute: AdminSitusBeritaIndexRoute,
+  AdminSitusHalamanIndexRoute: AdminSitusHalamanIndexRoute,
   AdminSitusPengumumanIndexRoute: AdminSitusPengumumanIndexRoute,
 }
 

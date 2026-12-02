@@ -1,6 +1,7 @@
 import type {
 	ContentKind,
 	ContentStatus,
+	PageMenu,
 	Permission,
 } from "@/api/generated/model";
 import { MONTHS } from "./audit-time";
@@ -19,6 +20,14 @@ export const KIND_LABELS: Record<ContentKind, string> = {
 	album: "Album",
 	important_contact: "Kontak penting",
 	transparency_document: "Dokumen transparansi",
+};
+
+// The fixed public menus a Page sits under, in the order of the navigation.
+export const PAGE_MENU_LABELS: Record<PageMenu, string> = {
+	profile: "Profil",
+	government: "Pemerintahan",
+	village_data: "Data Desa",
+	information: "Informasi",
 };
 
 // The first segment of a slugged kind's public address (D-25).

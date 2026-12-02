@@ -14,6 +14,7 @@ const PHOTO = resolve(import.meta.dirname, "fixtures/gps-photo.jpg");
 const DESKTOP = { width: 1280, height: 800 };
 const ANNOUNCEMENTS = "/admin/situs/pengumuman";
 const EVENTS = "/admin/situs/agenda";
+const PAGES = "/admin/situs/halaman";
 const ID_PATH = /\/[0-9a-f-]{36}$/;
 
 test.describe.configure({ mode: "serial" });
@@ -179,6 +180,61 @@ test.describe("events", () => {
 
 		await admin.getByRole("link", { name: TITLE }).click();
 		await expect(admin.getByLabel("Lokasi")).toBeVisible();
+		expect((await analyzeAxe(admin)).violations).toEqual([]);
+	});
+});
+
+test.describe("pages", () => {
+	const FIRST = "Sejarah desa";
+	const SECOND = "Visi dan misi";
+
+	async function publishPage(title: string, menu: string) {
+		await admin.goto(`${PAGES}/baru`);
+		await admin.getByLabel("Judul", { exact: true }).fill(title);
+		await admin.getByRole("combobox", { name: "Menu induk" }).click();
+		await admin.getByRole("option", { name: menu, exact: true }).click();
+		await admin.getByRole("textbox", { name: "Isi" }).fill(`Isi ${title}.`);
+		await admin.getByRole("button", { name: "Terbitkan" }).click();
+		await expect(admin).toHaveURL(ID_PATH);
+		await expect(admin.getByText(/^Alamat: \/halaman\//)).toBeVisible();
+	}
+
+	test("page is placed and ordered under its menu", async () => {
+		await publishPage(FIRST, "Profil");
+		await publishPage(SECOND, "Profil");
+
+		await admin.goto(PAGES);
+		await admin.getByRole("combobox", { name: "Menu induk" }).click();
+		await admin.getByRole("option", { name: "Profil", exact: true }).click();
+		const rows = admin.getByRole("row");
+		await expect(rows.nth(1)).toContainText(FIRST);
+		await expect(rows.nth(2)).toContainText(SECOND);
+		await expect(rows.nth(1)).toContainText(`/halaman/sejarah-desa`);
+
+		await admin.getByRole("button", { name: `Naikkan ${SECOND}` }).click();
+		await expect(rows.nth(1)).toContainText(SECOND);
+		await expect(rows.nth(2)).toContainText(FIRST);
+
+		const response = await admin.request.get("/api/public/pages");
+		expect(response.ok()).toBeTruthy();
+		const links = (await response.json()) as {
+			title: string;
+			parent_menu: string;
+		}[];
+		expect(
+			links
+				.filter((link) => link.parent_menu === "profile")
+				.map((link) => link.title),
+		).toEqual([SECOND, FIRST]);
+	});
+
+	test("the list and the editor have no axe violations", async () => {
+		await admin.goto(PAGES);
+		await expect(admin.getByRole("link", { name: FIRST })).toBeVisible();
+		expect((await analyzeAxe(admin)).violations).toEqual([]);
+
+		await admin.getByRole("link", { name: FIRST }).click();
+		await expect(admin.getByLabel("Judul", { exact: true })).toHaveValue(FIRST);
 		expect((await analyzeAxe(admin)).violations).toEqual([]);
 	});
 });
