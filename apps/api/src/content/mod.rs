@@ -3,6 +3,7 @@
 //! timestamps, search text); each kind keeps its own fields in a detail table
 //! keyed by the item id.
 
+pub mod announcements;
 pub mod news;
 pub mod slug;
 pub mod workflow;
@@ -224,14 +225,20 @@ pub struct ContentSummary {
 }
 
 // serde's `serialize_with` hands over a reference.
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn iso_date<S: Serializer>(date: &Date, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(
+        &date
+            .format(&Iso8601::DATE)
+            .map_err(serde::ser::Error::custom)?,
+    )
+}
+
+// serde's `serialize_with` hands over a reference.
 #[allow(clippy::ref_option, clippy::trivially_copy_pass_by_ref)]
 fn iso_date_opt<S: Serializer>(date: &Option<Date>, serializer: S) -> Result<S::Ok, S::Error> {
     match date {
-        Some(date) => serializer.serialize_str(
-            &date
-                .format(&Iso8601::DATE)
-                .map_err(serde::ser::Error::custom)?,
-        ),
+        Some(date) => iso_date(date, serializer),
         None => serializer.serialize_none(),
     }
 }
@@ -262,6 +269,10 @@ pub struct ListFilter {
     pub q: Option<String>,
     /// Only the User's own items.
     pub mine: bool,
+    /// Announcements only: where the period lies relative to `today`.
+    pub effect: Option<announcements::Effect>,
+    /// The date in the Village's time zone, for `effect`.
+    pub today: Date,
     /// From 1.
     pub page: i64,
 }
@@ -454,6 +465,8 @@ struct SummaryRow {
     first_published_at: Option<OffsetDateTime>,
     category_id: Option<Uuid>,
     category_name: Option<String>,
+    starts_on: Option<Date>,
+    ends_on: Option<Date>,
 }
 
 impl SummaryRow {
@@ -482,8 +495,8 @@ impl SummaryRow {
             first_published_at: self.first_published_at,
             can_edit,
             category,
-            starts_on: None,   // Task 9
-            ends_on: None,     // Task 9
+            starts_on: self.starts_on,
+            ends_on: self.ends_on,
             starts_at: None,   // Task 9
             ends_at: None,     // Task 9
             cancelled: false,  // Task 9
@@ -499,6 +512,8 @@ struct RowQuery<'a> {
     status: Option<ContentStatus>,
     q: Option<&'a str>,
     author: Option<UserId>,
+    /// Announcements in effect as given, on the date.
+    period: Option<(announcements::Effect, Date)>,
     limit: i64,
     offset: i64,
 }
@@ -513,23 +528,31 @@ async fn summary_rows(
         SummaryRow,
         r#"SELECT c.id, c.kind, c.title, c.status, c.slug, c.author_id,
                   u.display_name AS author_name, c.updated_at, c.first_published_at,
-                  n.category_id AS "category_id?", cat.name AS "category_name?"
+                  n.category_id AS "category_id?", cat.name AS "category_name?",
+                  a.starts_on AS "starts_on?", a.ends_on AS "ends_on?"
            FROM content_items c
            JOIN users u ON u.id = c.author_id
            LEFT JOIN news_posts n ON n.item_id = c.id
+           LEFT JOIN announcements a ON a.item_id = c.id
            LEFT JOIN categories cat ON cat.id = n.category_id
            WHERE ($1::text IS NULL OR c.kind = $1)
              AND ($2::uuid IS NULL OR c.id = $2)
              AND ($3::text IS NULL OR c.status = $3)
              AND ($4::text IS NULL OR strpos(lower(c.title), lower($4)) > 0)
              AND ($5::uuid IS NULL OR c.author_id = $5)
+             AND ($6::text IS NULL OR CASE $6
+                    WHEN 'upcoming' THEN a.starts_on > $7
+                    WHEN 'current' THEN a.starts_on <= $7 AND a.ends_on >= $7
+                    WHEN 'ended' THEN a.ends_on < $7 END)
            ORDER BY c.updated_at DESC, c.id DESC
-           LIMIT $6 OFFSET $7"#,
+           LIMIT $8 OFFSET $9"#,
         query.kind.map(ContentKind::as_str),
         query.id.map(|id| id.0),
         query.status.map(ContentStatus::as_str),
         query.q,
         query.author.map(|author| author.0),
+        query.period.map(|(effect, _)| effect.as_str()),
+        query.period.map(|(_, today)| today),
         query.limit,
         query.offset,
     )
@@ -553,6 +576,7 @@ pub async fn summary(
         status: None,
         q: None,
         author: None,
+        period: None,
         limit: 1,
         offset: 0,
     };
@@ -582,24 +606,32 @@ pub async fn list(
         status: filter.status,
         q: filter.q.as_deref(),
         author: filter.mine.then_some(actor.id),
+        period: filter.effect.map(|effect| (effect, filter.today)),
         limit: ADMIN_PAGE,
         offset: (filter.page - 1).saturating_mul(ADMIN_PAGE),
     };
     let rows = summary_rows(&mut conn, &query).await?;
     let totals = sqlx::query!(
         r#"SELECT
-               count(*) FILTER (WHERE ($2::text IS NULL OR status = $2)
-                                  AND (NOT $4 OR author_id = $5)) AS "total!",
-               count(*) FILTER (WHERE status = 'draft') AS "draft!",
-               count(*) FILTER (WHERE status = 'submitted') AS "submitted!",
-               count(*) FILTER (WHERE status = 'published') AS "published!"
-           FROM content_items
-           WHERE kind = $1 AND ($3::text IS NULL OR strpos(lower(title), lower($3)) > 0)"#,
+               count(*) FILTER (WHERE ($2::text IS NULL OR c.status = $2)
+                                  AND (NOT $4 OR c.author_id = $5)
+                                  AND ($6::text IS NULL OR CASE $6
+                                         WHEN 'upcoming' THEN a.starts_on > $7
+                                         WHEN 'current' THEN a.starts_on <= $7 AND a.ends_on >= $7
+                                         WHEN 'ended' THEN a.ends_on < $7 END)) AS "total!",
+               count(*) FILTER (WHERE c.status = 'draft') AS "draft!",
+               count(*) FILTER (WHERE c.status = 'submitted') AS "submitted!",
+               count(*) FILTER (WHERE c.status = 'published') AS "published!"
+           FROM content_items c
+           LEFT JOIN announcements a ON a.item_id = c.id
+           WHERE c.kind = $1 AND ($3::text IS NULL OR strpos(lower(c.title), lower($3)) > 0)"#,
         kind,
         status,
         filter.q,
         filter.mine,
         actor.id.0,
+        filter.effect.map(announcements::Effect::as_str),
+        filter.today,
     )
     .fetch_one(&mut *conn)
     .await

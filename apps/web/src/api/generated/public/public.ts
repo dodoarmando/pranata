@@ -23,6 +23,8 @@ import type {
 import type {
   ListPublicNewsParams,
   Problem,
+  PublicAnnouncementLookup,
+  PublicAnnouncementSummary,
   PublicCategory,
   PublicEdition,
   PublicGovernment,
@@ -54,6 +56,262 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getListPublicAnnouncementsUrl = () => {
+
+
+
+
+  return `/api/public/announcements`
+}
+
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The Announcements in effect today in the Village's time zone, newest start
+first; the first is the home page bar's. The page cache's TTL (D-12)
+bounds how late one appears or goes.
+ */
+export const listPublicAnnouncements = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PublicAnnouncementSummary[]> => {
+
+  return apiFetch<PublicAnnouncementSummary[]>(getListPublicAnnouncementsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPublicAnnouncementsQueryKey = () => {
+    return [
+    `/api/public/announcements`
+    ] as const;
+    }
+
+
+export const getListPublicAnnouncementsQueryOptions = <TData = Awaited<ReturnType<typeof listPublicAnnouncements>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicAnnouncements>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPublicAnnouncementsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPublicAnnouncements>>> = ({ signal }) => listPublicAnnouncements({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPublicAnnouncements>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPublicAnnouncementsQueryResult = NonNullable<Awaited<ReturnType<typeof listPublicAnnouncements>>>
+export type ListPublicAnnouncementsQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The Announcements in effect today in the Village's time zone, newest start
+first; the first is the home page bar's. The page cache's TTL (D-12)
+bounds how late one appears or goes.
+ */
+export function useListPublicAnnouncements<TData = Awaited<ReturnType<typeof listPublicAnnouncements>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicAnnouncements>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPublicAnnouncements>>,
+          TError,
+          Awaited<ReturnType<typeof listPublicAnnouncements>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The Announcements in effect today in the Village's time zone, newest start
+first; the first is the home page bar's. The page cache's TTL (D-12)
+bounds how late one appears or goes.
+ */
+export function useListPublicAnnouncements<TData = Awaited<ReturnType<typeof listPublicAnnouncements>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicAnnouncements>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPublicAnnouncements>>,
+          TError,
+          Awaited<ReturnType<typeof listPublicAnnouncements>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The Announcements in effect today in the Village's time zone, newest start
+first; the first is the home page bar's. The page cache's TTL (D-12)
+bounds how late one appears or goes.
+ */
+export function useListPublicAnnouncements<TData = Awaited<ReturnType<typeof listPublicAnnouncements>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicAnnouncements>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The Announcements in effect today in the Village's time zone, newest start
+first; the first is the home page bar's. The page cache's TTL (D-12)
+bounds how late one appears or goes.
+ */
+export function useListPublicAnnouncements<TData = Awaited<ReturnType<typeof listPublicAnnouncements>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicAnnouncements>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListPublicAnnouncementsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetPublicAnnouncementUrl = (slug: string,) => {
+
+
+
+
+  return `/api/public/announcements/${slug}`
+}
+
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The Announcement at an address while it is in effect, or the current
+address of an old one (`moved`; the public site answers it with a 301,
+D-25).
+ */
+export const getPublicAnnouncement = async (slug: string, options?: Parameters<typeof apiFetch>[1]): Promise<PublicAnnouncementLookup> => {
+
+  return apiFetch<PublicAnnouncementLookup>(getGetPublicAnnouncementUrl(slug),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicAnnouncementQueryKey = (slug: string,) => {
+    return [
+    `/api/public/announcements/${slug}`
+    ] as const;
+    }
+
+
+export const getGetPublicAnnouncementQueryOptions = <TData = Awaited<ReturnType<typeof getPublicAnnouncement>>, TError = ErrorType<Problem>>(slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicAnnouncement>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicAnnouncementQueryKey(slug);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicAnnouncement>>> = ({ signal }) => getPublicAnnouncement(slug, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: slug !== null && slug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicAnnouncement>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicAnnouncementQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicAnnouncement>>>
+export type GetPublicAnnouncementQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The Announcement at an address while it is in effect, or the current
+address of an old one (`moved`; the public site answers it with a 301,
+D-25).
+ */
+export function useGetPublicAnnouncement<TData = Awaited<ReturnType<typeof getPublicAnnouncement>>, TError = ErrorType<Problem>>(
+ slug: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicAnnouncement>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicAnnouncement>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicAnnouncement>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The Announcement at an address while it is in effect, or the current
+address of an old one (`moved`; the public site answers it with a 301,
+D-25).
+ */
+export function useGetPublicAnnouncement<TData = Awaited<ReturnType<typeof getPublicAnnouncement>>, TError = ErrorType<Problem>>(
+ slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicAnnouncement>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicAnnouncement>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicAnnouncement>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The Announcement at an address while it is in effect, or the current
+address of an old one (`moved`; the public site answers it with a 301,
+D-25).
+ */
+export function useGetPublicAnnouncement<TData = Awaited<ReturnType<typeof getPublicAnnouncement>>, TError = ErrorType<Problem>>(
+ slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicAnnouncement>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The Announcement at an address while it is in effect, or the current
+address of an old one (`moved`; the public site answers it with a 301,
+D-25).
+ */
+export function useGetPublicAnnouncement<TData = Awaited<ReturnType<typeof getPublicAnnouncement>>, TError = ErrorType<Problem>>(
+ slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicAnnouncement>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicAnnouncementQueryOptions(slug,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export const getGetPublicCategoriesUrl = () => {
 

@@ -1,3 +1,4 @@
+export * from './announcements/announcements';
 export * from './audit/audit';
 export * from './auth/auth';
 export * from './categories/categories';

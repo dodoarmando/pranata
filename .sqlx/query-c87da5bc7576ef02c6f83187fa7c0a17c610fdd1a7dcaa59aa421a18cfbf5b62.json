@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT\n               count(*) FILTER (WHERE ($2::text IS NULL OR c.status = $2)\n                                  AND (NOT $4 OR c.author_id = $5)\n                                  AND ($6::text IS NULL OR CASE $6\n                                         WHEN 'upcoming' THEN a.starts_on > $7\n                                         WHEN 'current' THEN a.starts_on <= $7 AND a.ends_on >= $7\n                                         WHEN 'ended' THEN a.ends_on < $7 END)) AS \"total!\",\n               count(*) FILTER (WHERE c.status = 'draft') AS \"draft!\",\n               count(*) FILTER (WHERE c.status = 'submitted') AS \"submitted!\",\n               count(*) FILTER (WHERE c.status = 'published') AS \"published!\"\n           FROM content_items c\n           LEFT JOIN announcements a ON a.item_id = c.id\n           WHERE c.kind = $1 AND ($3::text IS NULL OR strpos(lower(c.title), lower($3)) > 0)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "total!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "draft!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "submitted!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "published!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Bool",
+        "Uuid",
+        "Text",
+        "Date"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "c87da5bc7576ef02c6f83187fa7c0a17c610fdd1a7dcaa59aa421a18cfbf5b62"
+}
