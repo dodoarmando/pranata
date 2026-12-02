@@ -631,7 +631,14 @@ async fn sweep_keeps_the_public_pdf_of_a_published_document_only(pool: PgPool) {
         .await
         .unwrap();
     let kept_path = h.public_path(&kept).await;
-    for rel in [&kept_path, &stale_path] {
+    // And one whose asset row does not exist at all.
+    let ownerless = format!("public/ab/{}.pdf", "ab".repeat(32));
+    h.state
+        .storage
+        .put(&ownerless, pdf("ownerless").into())
+        .await
+        .unwrap();
+    for rel in [&kept_path, &stale_path, &ownerless] {
         let file = std::fs::File::options()
             .write(true)
             .open(h.state.config.media_dir.join(rel))
@@ -652,7 +659,11 @@ async fn sweep_keeps_the_public_pdf_of_a_published_document_only(pool: PgPool) {
     while jobs::claim_and_run(&h.state).await.unwrap() {}
 
     assert!(h.state.storage.get(&kept_path).await.is_ok());
-    assert!(h.state.storage.get(&stale_path).await.is_err());
+    assert!(
+        h.state.storage.get(&stale_path).await.is_err(),
+        "the asset exists but no Published document uses it"
+    );
+    assert!(h.state.storage.get(&ownerless).await.is_err());
     let original = pranata::media::original_path(
         stale_path
             .rsplit('/')

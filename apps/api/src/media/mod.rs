@@ -238,17 +238,7 @@ pub async fn withdraw_document(state: &AppState, asset_id: Uuid) -> Result<()> {
     else {
         return Ok(());
     };
-    let in_use = sqlx::query_scalar!(
-        r#"SELECT EXISTS (
-               SELECT 1 FROM transparency_documents d
-               JOIN content_items c ON c.id = d.item_id
-               WHERE d.file_asset_id = $1 AND c.status = 'published'
-           ) AS "in_use!""#,
-        asset_id
-    )
-    .fetch_one(&mut *tx)
-    .await
-    .context("looking for Published documents of the asset")?;
+    let in_use = document_in_use(&mut tx, asset_id).await?;
     if !in_use {
         state
             .storage
@@ -281,33 +271,12 @@ pub async fn sweep_orphans(state: &AppState) -> Result<()> {
             }
         }
     }
-    // A public PDF is also unowned once no Published document references it,
-    // for a withdrawal that failed after its commit.
-    let pdfs: Vec<String> = old
-        .iter()
-        .filter(|(_, path)| is_public_pdf(path))
-        .map(|(hex, _)| hex.clone())
-        .collect();
-    let published: std::collections::HashSet<String> = sqlx::query_scalar!(
-        r#"SELECT DISTINCT encode(a.sha256, 'hex') AS "hex!"
-           FROM media_assets a
-           JOIN transparency_documents d ON d.file_asset_id = a.id
-           JOIN content_items c ON c.id = d.item_id
-           WHERE c.status = 'published' AND encode(a.sha256, 'hex') = ANY($1)"#,
-        &pdfs
-    )
-    .fetch_all(&state.db)
-    .await
-    .context("looking up the Published documents of public PDFs")?
-    .into_iter()
-    .collect();
     for (hex, path) in old {
-        let orphaned = if is_public_pdf(&path) {
-            !published.contains(&hex)
-        } else {
-            still_orphaned(state, &hex, &path, cutoff).await?
-        };
-        if orphaned {
+        if is_public_pdf(&path) {
+            // Decided under the asset's lock, like a withdrawal: a snapshot
+            // could miss a document that publishes after it was taken.
+            sweep_public_pdf(state, &hex, &path).await?;
+        } else if still_orphaned(state, &hex, &path, cutoff).await? {
             tracing::info!(%path, "deleting an orphaned media file");
             state.storage.delete(&path).await?;
         }
@@ -339,6 +308,44 @@ async fn still_orphaned(
     .await
     .context("looking up the owner of a stored file")?;
     Ok(!owned)
+}
+
+/// Delete a stale public PDF unless a Published document references its
+/// asset, checked under the asset's row lock as [`withdraw_document`] does.
+/// A file with no asset row at all is an orphan and goes without a lock.
+async fn sweep_public_pdf(state: &AppState, hex: &str, path: &str) -> Result<()> {
+    let mut tx = state.db.begin().await.context("starting a transaction")?;
+    let asset = sqlx::query_scalar!(
+        "SELECT id FROM media_assets WHERE encode(sha256, 'hex') = $1 FOR NO KEY UPDATE",
+        hex
+    )
+    .fetch_optional(&mut *tx)
+    .await
+    .context("locking the owner of a public pdf")?;
+    if let Some(asset) = asset
+        && document_in_use(&mut tx, asset).await?
+    {
+        return Ok(());
+    }
+    tracing::info!(%path, "deleting a public pdf no Published document uses");
+    state.storage.delete(path).await?;
+    tx.commit().await.context("ending the sweep of a pdf")?;
+    Ok(())
+}
+
+/// Whether a Published Transparency Document references the asset.
+async fn document_in_use(conn: &mut sqlx::PgConnection, asset_id: Uuid) -> Result<bool> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (
+               SELECT 1 FROM transparency_documents d
+               JOIN content_items c ON c.id = d.item_id
+               WHERE d.file_asset_id = $1 AND c.status = 'published'
+           ) AS "in_use!""#,
+        asset_id
+    )
+    .fetch_one(conn)
+    .await
+    .context("looking for Published documents of the asset")
 }
 
 fn is_public_pdf(path: &str) -> bool {
