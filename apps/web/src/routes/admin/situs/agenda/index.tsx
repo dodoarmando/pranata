@@ -1,0 +1,66 @@
+import { createFileRoute } from "@tanstack/react-router";
+import {
+	ContentListScreen,
+	type ContentTab,
+	titleColumn,
+} from "@/admin/content/content-list";
+import { StatusBadge } from "@/admin/content/status-badge";
+import { useEventCancel } from "@/admin/content/use-event-cancel";
+import { Badge } from "@/components/ui/badge";
+import { formatEventTime } from "@/lib/village-time";
+
+export const Route = createFileRoute("/admin/situs/agenda/")({
+	head: () => ({ meta: [{ title: "Agenda · Admin Pranata" }] }),
+	component: EventList,
+});
+
+// Upcoming and past split by time, not status, so the counts by status do not
+// describe them.
+const TABS: ContentTab[] = [
+	{ value: "upcoming", label: "Akan datang", params: { when: "upcoming" } },
+	{ value: "past", label: "Telah lewat", params: { when: "past" } },
+	{
+		value: "draft",
+		label: "Draf",
+		params: { status: "draft" },
+		count: (c) => c.draft,
+	},
+];
+
+function EventList() {
+	const cancellation = useEventCancel();
+	return (
+		<ContentListScreen
+			kind="event"
+			title="Agenda"
+			description="Kegiatan desa terjadwal dengan waktu mulai, selesai, dan lokasi."
+			newLabel="Tambah agenda"
+			newTo="/admin/situs/agenda/baru"
+			tabs={TABS}
+			extras={cancellation}
+			columns={[
+				// The summary has no location: the category goes under the title.
+				titleColumn((item) => item.category?.name ?? ""),
+				{
+					header: "Waktu",
+					cell: (item, { timeZone }) =>
+						item.starts_at && item.ends_at
+							? formatEventTime(item.starts_at, item.ends_at, timeZone)
+							: "—",
+				},
+				{
+					header: "Status",
+					cell: (item) => (
+						<div className="flex flex-wrap gap-1">
+							<StatusBadge status={item.status} />
+							{item.cancelled ? (
+								<Badge variant="destructive">Dibatalkan</Badge>
+							) : null}
+						</div>
+					),
+				},
+			]}
+			rowTo={(id) => `/admin/situs/agenda/${id}`}
+		/>
+	);
+}

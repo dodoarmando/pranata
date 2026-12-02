@@ -20,6 +20,10 @@ export type AdminPath =
 	| "/admin/desa/pengaturan"
 	| "/admin/situs/berita"
 	| "/admin/situs/berita/baru"
+	| "/admin/situs/pengumuman"
+	| "/admin/situs/pengumuman/baru"
+	| "/admin/situs/agenda"
+	| "/admin/situs/agenda/baru"
 	| "/admin/sistem/pengguna"
 	| "/admin/sistem/peran"
 	| "/admin/sistem/log-audit";
@@ -114,8 +118,16 @@ export const NAV: NavGroup[] = [
 				to: "/admin/situs/berita",
 				permission: ["content.write", "content.publish"],
 			},
-			{ label: "Pengumuman", to: null, permission: null },
-			{ label: "Agenda", to: null, permission: null },
+			{
+				label: "Pengumuman",
+				to: "/admin/situs/pengumuman",
+				permission: ["content.write", "content.publish"],
+			},
+			{
+				label: "Agenda",
+				to: "/admin/situs/agenda",
+				permission: ["content.write", "content.publish"],
+			},
 			{ label: "Halaman", to: null, permission: null },
 			{ label: "Galeri", to: null, permission: null },
 			{ label: "Kontak penting", to: null, permission: null },

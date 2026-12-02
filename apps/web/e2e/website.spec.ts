@@ -1,0 +1,180 @@
+import { resolve } from "node:path";
+import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { analyzeAxe } from "./axe";
+import {
+	WEBSITE_ADMIN2_PASSWORD,
+	WEBSITE_ADMIN2_USERNAME,
+	websiteAdmin2AccessLink,
+} from "./stack";
+
+// The website content screens beyond News Posts (R1-C Tasks 10 and on). The
+// second website Administrator ("situs2") signs in once, in beforeAll; later
+// tasks add their describe blocks here.
+const PHOTO = resolve(import.meta.dirname, "fixtures/gps-photo.jpg");
+const DESKTOP = { width: 1280, height: 800 };
+const ANNOUNCEMENTS = "/admin/situs/pengumuman";
+const EVENTS = "/admin/situs/agenda";
+const ID_PATH = /\/[0-9a-f-]{36}$/;
+
+test.describe.configure({ mode: "serial" });
+
+let context: BrowserContext;
+let admin: Page;
+
+test.beforeAll(async ({ browser }) => {
+	context = await browser.newContext({
+		ignoreHTTPSErrors: true,
+		viewport: DESKTOP,
+	});
+	admin = await context.newPage();
+	await admin.goto(`/akses${new URL(websiteAdmin2AccessLink()).hash}`);
+	await admin.getByLabel("Kata sandi baru").fill(WEBSITE_ADMIN2_PASSWORD);
+	await admin.getByLabel("Ulangi kata sandi").fill(WEBSITE_ADMIN2_PASSWORD);
+	await admin.getByRole("button", { name: "Simpan kata sandi" }).click();
+	await expect(admin).toHaveURL(/\/masuk$/);
+	await admin.getByLabel("Nama pengguna").fill(WEBSITE_ADMIN2_USERNAME);
+	await admin
+		.getByLabel("Kata sandi", { exact: true })
+		.fill(WEBSITE_ADMIN2_PASSWORD);
+	await admin.getByRole("button", { name: "Masuk", exact: true }).click();
+	await expect(admin).toHaveURL(/\/admin$/);
+});
+
+test.afterAll(async () => {
+	await context.close();
+});
+
+async function publishAnnouncement(
+	title: string,
+	startsOn: string,
+	endsOn: string,
+) {
+	await admin.goto(`${ANNOUNCEMENTS}/baru`);
+	await admin.getByLabel("Judul", { exact: true }).fill(title);
+	await admin.getByLabel("Berlaku mulai").fill(startsOn);
+	await admin.getByLabel("Berlaku sampai").fill(endsOn);
+	await admin.getByRole("textbox", { name: "Isi" }).fill(`Isi ${title}.`);
+	await admin.getByRole("button", { name: "Terbitkan" }).click();
+	await expect(admin).toHaveURL(ID_PATH);
+	await expect(admin.getByText(/^Alamat: \/pengumuman\//)).toBeVisible();
+}
+
+async function newEvent(title: string, date: string) {
+	await admin.goto(`${EVENTS}/baru`);
+	await admin.getByLabel("Judul", { exact: true }).fill(title);
+	await admin.getByLabel("Lokasi").fill("Balai Desa");
+	await admin.getByLabel("Mulai", { exact: true }).fill(date);
+	await admin.getByLabel("Selesai", { exact: true }).fill(date);
+	await admin.getByRole("textbox", { name: "Isi" }).fill(`Isi ${title}.`);
+	await admin.locator('input[type="file"]').first().setInputFiles(PHOTO);
+	await expect(admin.getByAltText("Foto sampul saat ini")).toBeVisible();
+}
+
+test.describe("announcements", () => {
+	test("announcement period decides its tab", async () => {
+		await publishAnnouncement("Posyandu bulan ini", "2020-01-01", "2099-12-31");
+		await publishAnnouncement(
+			"Gotong royong akbar",
+			"2098-01-01",
+			"2099-12-31",
+		);
+
+		await admin.goto(ANNOUNCEMENTS);
+		await admin.getByRole("tab", { name: "Berlaku", exact: true }).click();
+		await expect(
+			admin.getByRole("link", { name: "Posyandu bulan ini" }),
+		).toBeVisible();
+		await expect(
+			admin.getByRole("link", { name: "Gotong royong akbar" }),
+		).toHaveCount(0);
+
+		await admin.getByRole("tab", { name: "Akan berlaku", exact: true }).click();
+		await expect(
+			admin.getByRole("link", { name: "Gotong royong akbar" }),
+		).toBeVisible();
+		await expect(
+			admin.getByRole("link", { name: "Posyandu bulan ini" }),
+		).toHaveCount(0);
+		await expect(
+			admin
+				.getByRole("row", { name: /Gotong royong akbar/ })
+				.getByText("Akan berlaku", { exact: true }),
+		).toBeVisible();
+	});
+
+	test("the list and the editor have no axe violations", async () => {
+		await admin.goto(ANNOUNCEMENTS);
+		await expect(
+			admin.getByRole("link", { name: "Posyandu bulan ini" }),
+		).toBeVisible();
+		expect((await analyzeAxe(admin)).violations).toEqual([]);
+
+		await admin.getByRole("link", { name: "Posyandu bulan ini" }).click();
+		await expect(admin.getByLabel("Berlaku mulai")).toBeVisible();
+		expect((await analyzeAxe(admin)).violations).toEqual([]);
+	});
+});
+
+test.describe("events", () => {
+	const TITLE = "Senam sehat warga";
+
+	test("event cancelled stays with a badge", async () => {
+		await newEvent(TITLE, "2099-01-10");
+		await admin.getByRole("button", { name: "Terbitkan" }).click();
+		await expect(admin).toHaveURL(ID_PATH);
+		await expect(admin.getByText(/^Alamat: \/agenda\//)).toBeVisible();
+
+		await admin.getByRole("button", { name: "Batalkan agenda" }).click();
+		const dialog = admin.getByRole("dialog", { name: `Batalkan ${TITLE}?` });
+		await dialog.getByLabel("Catatan pembatalan").fill("Hujan deras");
+		await dialog.getByRole("button", { name: "Batalkan agenda" }).click();
+		await expect(admin.getByText("Dibatalkan", { exact: true })).toBeVisible();
+		await expect(admin.getByText("Hujan deras")).toBeVisible();
+
+		await admin.goto(EVENTS);
+		await expect(
+			admin
+				.getByRole("row", { name: new RegExp(TITLE) })
+				.getByText("Dibatalkan", { exact: true }),
+		).toBeVisible();
+
+		const response = await admin.request.get("/api/public/events");
+		expect(response.ok()).toBeTruthy();
+		const page = (await response.json()) as {
+			items: { title: string; cancelled: boolean }[];
+		};
+		expect(page.items.find((item) => item.title === TITLE)?.cancelled).toBe(
+			true,
+		);
+
+		// Taking it back from the list's row menu.
+		await admin.getByRole("button", { name: `Menu ${TITLE}` }).click();
+		await admin.getByRole("menuitem", { name: "Batalkan pembatalan" }).click();
+		await expect(
+			admin
+				.getByRole("row", { name: new RegExp(TITLE) })
+				.getByText("Dibatalkan"),
+		).toHaveCount(0);
+	});
+
+	test("times are read in the village zone and kept on reload", async () => {
+		await admin.goto(EVENTS);
+		await admin.getByRole("link", { name: TITLE }).click();
+		await expect(admin.getByLabel("Mulai", { exact: true })).toHaveValue(
+			"2099-01-10",
+		);
+		await expect(admin.getByLabel("Mulai (jam)")).toHaveValue("08:00");
+		await expect(admin.getByLabel("Selesai (jam)")).toHaveValue("10:00");
+		await expect(admin.getByText(/^(WIB|WITA|WIT)$/).first()).toBeVisible();
+	});
+
+	test("the list and the editor have no axe violations", async () => {
+		await admin.goto(EVENTS);
+		await expect(admin.getByRole("link", { name: TITLE })).toBeVisible();
+		expect((await analyzeAxe(admin)).violations).toEqual([]);
+
+		await admin.getByRole("link", { name: TITLE }).click();
+		await expect(admin.getByLabel("Lokasi")).toBeVisible();
+		expect((await analyzeAxe(admin)).violations).toEqual([]);
+	});
+});

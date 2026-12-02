@@ -25,6 +25,14 @@ import {
 import { type Action, KIND_LABELS } from "@/lib/content-labels";
 import { messageFor } from "@/lib/errors";
 
+// An action of one kind that the workflow does not know (an Event's
+// cancellation), offered in the list's row menu and the editor's bar. `dialog`
+// is whatever it opens, rendered once by the screen.
+export interface ExtraActions {
+	actionsFor: (summary: ContentSummary) => { label: string; run: () => void }[];
+	dialog: ReactNode;
+}
+
 export type Transition = "submit" | "withdraw" | "publish" | "unpublish";
 
 // The actions that move an item between statuses, as opposed to saving it or
