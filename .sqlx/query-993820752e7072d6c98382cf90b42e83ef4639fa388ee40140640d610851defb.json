@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE album_photos SET position = t.position\n         FROM unnest($2::uuid[], $3::int[]) AS t(asset_id, position)\n         WHERE album_photos.album_id = $1 AND album_photos.asset_id = t.asset_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "993820752e7072d6c98382cf90b42e83ef4639fa388ee40140640d610851defb"
+}

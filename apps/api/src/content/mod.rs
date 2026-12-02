@@ -3,6 +3,7 @@
 //! timestamps, search text); each kind keeps its own fields in a detail table
 //! keyed by the item id.
 
+pub mod albums;
 pub mod announcements;
 pub mod events;
 pub mod news;
@@ -22,6 +23,7 @@ use crate::{
     ApiError, FieldError,
     audit::{self, AuditAction, FieldChange, NewAuditEntry},
     ids::{CategoryId, ContentId, UserId},
+    media::MediaRef,
     rich_text,
     writes::{self, Outcome, enqueue_purge, invalid},
 };
@@ -251,6 +253,10 @@ pub struct ContentSummary {
     pub location: Option<String>,
     /// The menu of a Page.
     pub parent_menu: Option<PageMenu>,
+    /// The first ready photo of an Album.
+    pub cover: Option<MediaRef>,
+    /// Photos in an Album, ready or not.
+    pub photo_count: Option<i64>,
 }
 
 // serde's `serialize_with` hands over a reference.
@@ -479,8 +485,8 @@ pub async fn publish_check(
         ContentKind::NewsPost => news::publish_check(conn, id).await,
         ContentKind::Event => events::publish_check(conn, id).await,
         ContentKind::Page => pages::publish_check(conn, id).await,
+        ContentKind::Album => albums::publish_check(conn, id).await,
         ContentKind::Announcement
-        | ContentKind::Album
         | ContentKind::ImportantContact
         | ContentKind::TransparencyDocument => Ok(()),
     }
@@ -506,10 +512,16 @@ struct SummaryRow {
     cancelled: bool,
     location: Option<String>,
     parent_menu: Option<String>,
+    cover_asset_id: Option<Uuid>,
+    photo_count: Option<i64>,
 }
 
 impl SummaryRow {
-    fn into_summary(self, actor: &Actor) -> anyhow::Result<ContentSummary> {
+    fn into_summary(
+        self,
+        actor: &Actor,
+        cover: Option<MediaRef>,
+    ) -> anyhow::Result<ContentSummary> {
         let status = ContentStatus::from_db(&self.status)?;
         let author = UserId(self.author_id);
         let can_edit = workflow::can_edit(actor, &ItemState { author, status }).is_ok();
@@ -545,6 +557,8 @@ impl SummaryRow {
                 .as_deref()
                 .map(PageMenu::from_db)
                 .transpose()?,
+            cover,
+            photo_count: self.photo_count,
         })
     }
 }
@@ -571,8 +585,8 @@ struct RowQuery<'a> {
 async fn summary_rows(
     conn: &mut PgConnection,
     query: &RowQuery<'_>,
-) -> anyhow::Result<Vec<SummaryRow>> {
-    sqlx::query_as!(
+) -> Result<Vec<(SummaryRow, Option<MediaRef>)>, ApiError> {
+    let rows = sqlx::query_as!(
         SummaryRow,
         r#"SELECT c.id, c.kind, c.title, c.status, c.slug, c.author_id,
                   u.display_name AS author_name, c.updated_at, c.first_published_at,
@@ -582,7 +596,14 @@ async fn summary_rows(
                   e.starts_at AS "starts_at?", e.ends_at AS "ends_at?",
                   e.cancelled_at IS NOT NULL AS "cancelled!",
                   e.location AS "location?",
-                  p.parent_menu AS "parent_menu?"
+                  p.parent_menu AS "parent_menu?",
+                  (SELECT ap.asset_id FROM album_photos ap
+                   JOIN media_assets m ON m.id = ap.asset_id
+                   WHERE ap.album_id = c.id AND m.kind = 'image' AND m.status = 'ready'
+                   ORDER BY ap.position, ap.asset_id LIMIT 1) AS "cover_asset_id?",
+                  CASE WHEN c.kind = 'album'
+                       THEN (SELECT count(*) FROM album_photos ap WHERE ap.album_id = c.id)
+                  END AS "photo_count?"
            FROM content_items c
            JOIN users u ON u.id = c.author_id
            LEFT JOIN news_posts n ON n.item_id = c.id
@@ -620,9 +641,18 @@ async fn summary_rows(
         query.limit,
         query.offset,
     )
-    .fetch_all(conn)
+    .fetch_all(&mut *conn)
     .await
-    .context("reading content summaries")
+    .context("reading content summaries")?;
+    let assets: Vec<Uuid> = rows.iter().filter_map(|row| row.cover_asset_id).collect();
+    let mut covers = albums::covers(conn, &assets).await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            let cover = row.cover_asset_id.and_then(|id| covers.remove(&id));
+            (row, cover)
+        })
+        .collect())
 }
 
 /// One item as its list row, as `actor` sees it.
@@ -646,11 +676,11 @@ pub async fn summary(
         limit: 1,
         offset: 0,
     };
-    let row = summary_rows(conn, &query)
+    let (row, cover) = summary_rows(conn, &query)
         .await?
         .pop()
         .ok_or_else(not_found)?;
-    Ok(row.into_summary(actor)?)
+    Ok(row.into_summary(actor, cover)?)
 }
 
 /// A page of items of one kind, newest change first, with the count of each
@@ -715,7 +745,7 @@ pub async fn list(
     .context("counting content")?;
     let items = rows
         .into_iter()
-        .map(|row| row.into_summary(actor))
+        .map(|(row, cover)| row.into_summary(actor, cover))
         .collect::<anyhow::Result<Vec<_>>>()?;
     Ok(ContentList {
         items,

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT c.id, c.kind, c.title, c.status, c.slug, c.author_id,\n                  u.display_name AS author_name, c.updated_at, c.first_published_at,\n                  COALESCE(n.category_id, e.category_id) AS \"category_id?\",\n                  cat.name AS \"category_name?\",\n                  a.starts_on AS \"starts_on?\", a.ends_on AS \"ends_on?\",\n                  e.starts_at AS \"starts_at?\", e.ends_at AS \"ends_at?\",\n                  e.cancelled_at IS NOT NULL AS \"cancelled!\",\n                  e.location AS \"location?\",\n                  p.parent_menu AS \"parent_menu?\"\n           FROM content_items c\n           JOIN users u ON u.id = c.author_id\n           LEFT JOIN news_posts n ON n.item_id = c.id\n           LEFT JOIN announcements a ON a.item_id = c.id\n           LEFT JOIN events e ON e.item_id = c.id\n           LEFT JOIN pages p ON p.item_id = c.id\n           LEFT JOIN categories cat ON cat.id = COALESCE(n.category_id, e.category_id)\n           WHERE ($1::text IS NULL OR c.kind = $1)\n             AND ($2::uuid IS NULL OR c.id = $2)\n             AND ($3::text IS NULL OR c.status = $3)\n             AND ($4::text IS NULL OR strpos(lower(c.title), lower($4)) > 0)\n             AND ($5::uuid IS NULL OR c.author_id = $5)\n             AND ($6::text IS NULL OR CASE $6\n                    WHEN 'upcoming' THEN a.starts_on > $7\n                    WHEN 'current' THEN a.starts_on <= $7 AND a.ends_on >= $7\n                    WHEN 'ended' THEN a.ends_on < $7 END)\n             AND ($8::text IS NULL OR CASE $8\n                    WHEN 'upcoming' THEN e.ends_at >= $9\n                    WHEN 'past' THEN e.ends_at < $9 END)\n             AND ($10::text IS NULL OR p.parent_menu = $10)\n           ORDER BY CASE WHEN $10::text IS NOT NULL THEN p.menu_position END,\n                    CASE WHEN $10::text IS NULL THEN c.updated_at END DESC,\n                    c.id DESC\n           LIMIT $11 OFFSET $12",
+  "query": "SELECT c.id, c.kind, c.title, c.status, c.slug, c.author_id,\n                  u.display_name AS author_name, c.updated_at, c.first_published_at,\n                  COALESCE(n.category_id, e.category_id) AS \"category_id?\",\n                  cat.name AS \"category_name?\",\n                  a.starts_on AS \"starts_on?\", a.ends_on AS \"ends_on?\",\n                  e.starts_at AS \"starts_at?\", e.ends_at AS \"ends_at?\",\n                  e.cancelled_at IS NOT NULL AS \"cancelled!\",\n                  e.location AS \"location?\",\n                  p.parent_menu AS \"parent_menu?\",\n                  (SELECT ap.asset_id FROM album_photos ap\n                   JOIN media_assets m ON m.id = ap.asset_id\n                   WHERE ap.album_id = c.id AND m.kind = 'image' AND m.status = 'ready'\n                   ORDER BY ap.position, ap.asset_id LIMIT 1) AS \"cover_asset_id?\",\n                  CASE WHEN c.kind = 'album'\n                       THEN (SELECT count(*) FROM album_photos ap WHERE ap.album_id = c.id)\n                  END AS \"photo_count?\"\n           FROM content_items c\n           JOIN users u ON u.id = c.author_id\n           LEFT JOIN news_posts n ON n.item_id = c.id\n           LEFT JOIN announcements a ON a.item_id = c.id\n           LEFT JOIN events e ON e.item_id = c.id\n           LEFT JOIN pages p ON p.item_id = c.id\n           LEFT JOIN categories cat ON cat.id = COALESCE(n.category_id, e.category_id)\n           WHERE ($1::text IS NULL OR c.kind = $1)\n             AND ($2::uuid IS NULL OR c.id = $2)\n             AND ($3::text IS NULL OR c.status = $3)\n             AND ($4::text IS NULL OR strpos(lower(c.title), lower($4)) > 0)\n             AND ($5::uuid IS NULL OR c.author_id = $5)\n             AND ($6::text IS NULL OR CASE $6\n                    WHEN 'upcoming' THEN a.starts_on > $7\n                    WHEN 'current' THEN a.starts_on <= $7 AND a.ends_on >= $7\n                    WHEN 'ended' THEN a.ends_on < $7 END)\n             AND ($8::text IS NULL OR CASE $8\n                    WHEN 'upcoming' THEN e.ends_at >= $9\n                    WHEN 'past' THEN e.ends_at < $9 END)\n             AND ($10::text IS NULL OR p.parent_menu = $10)\n           ORDER BY CASE WHEN $10::text IS NOT NULL THEN p.menu_position END,\n                    CASE WHEN $10::text IS NULL THEN c.updated_at END DESC,\n                    c.id DESC\n           LIMIT $11 OFFSET $12",
   "describe": {
     "columns": [
       {
@@ -190,6 +190,18 @@
             "name": "parent_menu"
           }
         }
+      },
+      {
+        "ordinal": 18,
+        "name": "cover_asset_id?",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 19,
+        "name": "photo_count?",
+        "type_info": "Int8",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -226,8 +238,10 @@
       false,
       null,
       false,
-      false
+      false,
+      null,
+      null
     ]
   },
-  "hash": "c7a43c53da1ac45bc390d5c278aea16ab702c27b351e2bf6f209021bff986e5f"
+  "hash": "62083ae4ca65cce4fde19e6dc962345c17fb3141af0295af1ee106e6e64ce5ca"
 }

@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.slug AS \"slug!\", c.title, a.description, a.held_on,\n                  m.id AS \"asset_id?\", p.caption AS \"caption?\"\n           FROM content_items c\n           JOIN albums a ON a.item_id = c.id\n           LEFT JOIN album_photos p ON p.album_id = c.id\n           LEFT JOIN media_assets m ON m.id = p.asset_id\n                                   AND m.kind = 'image' AND m.status = 'ready'\n           WHERE c.id = $1 AND c.kind = 'album' AND c.status = 'published'\n           ORDER BY p.position, p.asset_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "slug!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_items",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_items",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "albums",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "held_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "albums",
+            "name": "held_on"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "asset_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "caption?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "album_photos",
+            "name": "caption"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      false,
+      true,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "ae46108f3cb316e825895ea32467a3e4221c3c1a6fb4e045404e3dc855e786f1"
+}
