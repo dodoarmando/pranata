@@ -213,27 +213,6 @@ fn profile_from(
     }
 }
 
-/// Ids of the images a rich text document embeds.
-fn image_ids(node: &Value, ids: &mut HashSet<Uuid>) {
-    if node.get("type").and_then(Value::as_str) == Some("image")
-        && let Some(id) = node
-            .get("attrs")
-            .and_then(|attrs| attrs.get("assetId"))
-            .and_then(Value::as_str)
-            .and_then(|id| Uuid::parse_str(id).ok())
-    {
-        ids.insert(id);
-    }
-    for child in node
-        .get("content")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-    {
-        image_ids(child, ids);
-    }
-}
-
 /// Load every image the profile shows (the hero and the ones in `overview`)
 /// with a single query.
 async fn load_images(
@@ -244,7 +223,7 @@ async fn load_images(
     let mut ids = HashSet::new();
     ids.extend(hero);
     if let Some(overview) = overview {
-        image_ids(overview, &mut ids);
+        rich_text::image_ids(overview, &mut ids);
     }
     if ids.is_empty() {
         return Ok(HashMap::new());

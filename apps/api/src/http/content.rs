@@ -243,7 +243,7 @@ pub async fn withdraw_content(
 /// publish fixes the Slug (D-25).
 ///
 /// # Errors
-/// 403 `permission_denied`; 404 `content_not_found`; 409 `invalid_transition` or `stale_write`.
+/// 403 `permission_denied`; 404 `content_not_found`; 409 `invalid_transition` or `stale_write`; 422 when the kind's publish check fails (`validation_failed` with field `body`, code `body_required`; `cover_not_ready`).
 #[utoipa::path(
     post,
     path = "/admin/content/{id}/publish",
@@ -263,6 +263,7 @@ pub async fn withdraw_content(
         (status = 404, description = "No such item (code content_not_found)", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The item is already Published (code invalid_transition), or updated_at is not the stored one (code stale_write)", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The item is not ready (code validation_failed with field body, code body_required; or code cover_not_ready)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn publish_content(

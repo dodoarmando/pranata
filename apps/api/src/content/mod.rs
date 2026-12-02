@@ -3,6 +3,7 @@
 //! timestamps, search text); each kind keeps its own fields in a detail table
 //! keyed by the item id.
 
+pub mod news;
 pub mod slug;
 pub mod workflow;
 
@@ -419,6 +420,27 @@ pub async fn lock_item(
     Ok(item)
 }
 
+/// What each kind needs before it may be published; each kind's task adds
+/// its arm.
+///
+/// # Errors
+/// 422 as the kind's check says.
+pub async fn publish_check(
+    conn: &mut PgConnection,
+    kind: ContentKind,
+    id: ContentId,
+) -> Result<(), ApiError> {
+    match kind {
+        ContentKind::NewsPost => news::publish_check(conn, id).await,
+        ContentKind::Announcement
+        | ContentKind::Event
+        | ContentKind::Page
+        | ContentKind::Album
+        | ContentKind::ImportantContact
+        | ContentKind::TransparencyDocument => Ok(()),
+    }
+}
+
 /// The stored fields of a summary.
 struct SummaryRow {
     id: Uuid,
@@ -483,9 +505,11 @@ pub async fn summary(
         SummaryRow,
         r#"SELECT c.id, c.kind, c.title, c.status, c.slug, c.author_id,
                   u.display_name AS author_name, c.updated_at, c.first_published_at,
-                  NULL::uuid AS "category_id?", NULL::text AS "category_name?"
+                  n.category_id AS "category_id?", cat.name AS "category_name?"
            FROM content_items c
            JOIN users u ON u.id = c.author_id
+           LEFT JOIN news_posts n ON n.item_id = c.id
+           LEFT JOIN categories cat ON cat.id = n.category_id
            WHERE c.id = $1"#,
         id.0
     )
@@ -513,9 +537,11 @@ pub async fn list(
         SummaryRow,
         r#"SELECT c.id, c.kind, c.title, c.status, c.slug, c.author_id,
                   u.display_name AS author_name, c.updated_at, c.first_published_at,
-                  NULL::uuid AS "category_id?", NULL::text AS "category_name?"
+                  n.category_id AS "category_id?", cat.name AS "category_name?"
            FROM content_items c
            JOIN users u ON u.id = c.author_id
+           LEFT JOIN news_posts n ON n.item_id = c.id
+           LEFT JOIN categories cat ON cat.id = n.category_id
            WHERE c.kind = $1
              AND ($2::text IS NULL OR c.status = $2)
              AND ($3::text IS NULL OR strpos(lower(c.title), lower($3)) > 0)
@@ -566,12 +592,13 @@ pub async fn list(
     })
 }
 
-/// Move an item to another status (D-23). Publishing fixes the Slug on the
-/// first publish and purges; unpublishing purges too.
+/// Move an item to another status (D-23). Publishing runs the kind's
+/// [`publish_check`], fixes the Slug on the first publish and purges;
+/// unpublishing purges too.
 ///
 /// # Errors
 /// 404 `content_not_found`; 403 `permission_denied` or `content_not_editable`;
-/// 409 `invalid_transition` or `stale_write`.
+/// 409 `invalid_transition` or `stale_write`; 422 from the publish check.
 pub async fn transition(
     db: &PgPool,
     actor: &Actor,
@@ -583,8 +610,11 @@ pub async fn transition(
     let item = lock_item(&mut tx, id, None).await?;
     let to = workflow::transition(actor, &item.state(), t)?;
     item.check_fresh(updated_at)?;
-    if t == Transition::Publish && item.kind.is_slugged() && item.slug.is_none() {
-        slug::assign(&mut tx, item.kind, id, &item.title).await?;
+    if t == Transition::Publish {
+        publish_check(&mut tx, item.kind, id).await?;
+        if item.kind.is_slugged() && item.slug.is_none() {
+            slug::assign(&mut tx, item.kind, id, &item.title).await?;
+        }
     }
     sqlx::query!(
         "UPDATE content_items c

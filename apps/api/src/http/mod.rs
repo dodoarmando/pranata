@@ -9,6 +9,7 @@ pub mod indeks_desa;
 pub mod institutions;
 pub mod json;
 pub mod map;
+pub mod news;
 pub mod passkeys;
 pub mod purge;
 pub mod region;
@@ -46,6 +47,7 @@ pub fn api_router(limiter: &client_ip::AuthLimiter) -> OpenApiRouter<AppState> {
             .merge(audit::router())
             .merge(categories::router())
             .merge(content::router())
+            .merge(news::router())
             .merge(users::router())
             .merge(roles::router())
             .merge(region::router())

@@ -290,7 +290,7 @@ export const useDeleteContent = <TError = ErrorType<Problem>,
 
 /**
  * # Errors
- * 403 `permission_denied`; 404 `content_not_found`; 409 `invalid_transition` or `stale_write`.
+ * 403 `permission_denied`; 404 `content_not_found`; 409 `invalid_transition` or `stale_write`; 422 when the kind's publish check fails (`validation_failed` with field `body`, code `body_required`; `cover_not_ready`).
  * @summary Publish a Draft or Submitted item, then purge the public cache. The first
 publish fixes the Slug (D-25).
  */
@@ -346,7 +346,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * # Errors
- * 403 `permission_denied`; 404 `content_not_found`; 409 `invalid_transition` or `stale_write`.
+ * 403 `permission_denied`; 404 `content_not_found`; 409 `invalid_transition` or `stale_write`; 422 when the kind's publish check fails (`validation_failed` with field `body`, code `body_required`; `cover_not_ready`).
  * @summary Publish a Draft or Submitted item, then purge the public cache. The first
 publish fixes the Slug (D-25).
  */
