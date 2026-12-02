@@ -96,3 +96,11 @@ pub struct LandmarkId(pub Uuid);
 #[serde(transparent)]
 #[sqlx(transparent)]
 pub struct EditionId(pub Uuid);
+
+/// Identifier of a workflow content item (a News Post, an Announcement, …).
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type, utoipa::ToSchema,
+)]
+#[serde(transparent)]
+#[sqlx(transparent)]
+pub struct ContentId(pub Uuid);

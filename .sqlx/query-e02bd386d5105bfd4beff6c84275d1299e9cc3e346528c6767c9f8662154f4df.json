@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.slug AS \"slug!\" FROM slug_redirects r\n           JOIN content_items c ON c.id = r.item_id\n           WHERE r.kind = $1 AND r.slug = $2 AND c.status = 'published' AND c.slug IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "slug!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_items",
+            "name": "slug"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "e02bd386d5105bfd4beff6c84275d1299e9cc3e346528c6767c9f8662154f4df"
+}

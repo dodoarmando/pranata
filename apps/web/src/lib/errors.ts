@@ -87,6 +87,17 @@ const MESSAGES: Record<string, string> = {
 		"Kategori ini masih memiliki kontak, jadi tidak dapat dihapus.",
 	category_not_found: "Kategori tidak ditemukan.",
 	contact_category_not_found: "Kategori tidak ditemukan.",
+	content_not_found: "Konten tidak ditemukan.",
+	content_not_editable:
+		"Anda tidak dapat mengubah konten ini. Konten yang sudah terbit atau milik orang lain hanya dapat diubah oleh penerbit.",
+	invalid_transition: "Status konten sudah berubah. Muat ulang halaman.",
+	title_length: "Judul 1–150 karakter.",
+	body_invalid: "Isi tidak valid. Periksa kembali isiannya.",
+	body_too_large: "Isi terlalu besar.",
+	slug_invalid:
+		"Alamat hanya boleh berisi huruf kecil, angka, dan tanda hubung.",
+	slug_taken: "Alamat ini sudah dipakai.",
+	slug_not_fixed: "Alamat ditetapkan saat konten pertama kali terbit.",
 	year_invalid: "Tahun tidak valid.",
 	edition_year_taken: "Edisi tahun ini sudah ada.",
 	score_invalid: "Skor di luar rentang skala.",
