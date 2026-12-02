@@ -8,7 +8,7 @@ use axum::{
     http::StatusCode,
 };
 use serde::Deserialize;
-use time::OffsetDateTime;
+use time::{Date, OffsetDateTime};
 use utoipa::{IntoParams, ToSchema};
 use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
@@ -19,6 +19,7 @@ use crate::{
     auth::{CurrentUser, session::AuthSession},
     content::{
         self, ContentKind, ContentList, ContentStatus, ContentSummary, ListFilter,
+        announcements::{self, Effect},
         workflow::{Actor, Transition},
     },
     error::Problem,
@@ -27,6 +28,7 @@ use crate::{
         purge::{purge_now, settle},
     },
     ids::ContentId,
+    village,
     writes::invalid,
 };
 
@@ -58,6 +60,10 @@ pub struct ContentQuery {
     /// `true` keeps only the signed-in User's items.
     #[param(value_type = Option<bool>)]
     mine: Option<String>,
+    /// Announcements only: `upcoming` starts after today, `current` is in
+    /// effect today, `ended` ended before today (the Village's time zone).
+    #[param(value_type = Option<Effect>)]
+    effect: Option<String>,
     /// From 1; 20 items per page.
     #[param(value_type = Option<i64>, minimum = 1)]
     page: Option<String>,
@@ -69,7 +75,7 @@ fn present(value: Option<&String>) -> Option<&str> {
         .filter(|text| !text.is_empty())
 }
 
-fn filter_from(query: &ContentQuery) -> Result<ListFilter, ApiError> {
+fn filter_from(query: &ContentQuery, today: Date) -> Result<ListFilter, ApiError> {
     let mut errors = Vec::new();
     let kind = match present(query.kind.as_ref()) {
         None => {
@@ -99,6 +105,13 @@ fn filter_from(query: &ContentQuery) -> Result<ListFilter, ApiError> {
             false
         }
     };
+    let effect = present(query.effect.as_ref()).and_then(|text| {
+        let effect = Effect::parse(text);
+        if effect.is_none() {
+            errors.push(invalid("effect", "invalid"));
+        }
+        effect
+    });
     let page = content::page_number(query.page.as_deref()).unwrap_or_else(|_| {
         errors.push(invalid("page", "invalid"));
         1
@@ -109,6 +122,8 @@ fn filter_from(query: &ContentQuery) -> Result<ListFilter, ApiError> {
             status,
             q: present(query.q.as_ref()).map(str::to_owned),
             mine,
+            effect,
+            today,
             page,
         }),
         _ => Err(ApiError::Validation(errors)),
@@ -118,7 +133,7 @@ fn filter_from(query: &ContentQuery) -> Result<ListFilter, ApiError> {
 /// A page of items of one kind, newest change first.
 ///
 /// # Errors
-/// 403 `permission_denied`; 422 `validation_failed` (field `kind`, codes `required`, `invalid`; fields `status`, `mine`, `page`, code `invalid`).
+/// 403 `permission_denied`; 422 `validation_failed` (field `kind`, codes `required`, `invalid`; fields `status`, `mine`, `effect`, `page`, code `invalid`).
 #[utoipa::path(
     get,
     path = "/admin/content",
@@ -141,7 +156,8 @@ pub async fn list_content(
     user.require_any(&CONTENT)?;
     let Query(query) =
         query.map_err(|_| ApiError::Validation(vec![invalid("query", "invalid")]))?;
-    let filter = filter_from(&query)?;
+    let zone = village::time_zone(&state.db).await?;
+    let filter = filter_from(&query, announcements::today(zone, state.clock.now()))?;
     content::list(&state.db, &Actor::from(&user), &filter)
         .await
         .map(Json)

@@ -7,6 +7,7 @@
  */
 import type { ContentKind } from './contentKind';
 import type { ContentStatus } from './contentStatus';
+import type { Effect } from './effect';
 
 export type ListContentParams = {
   /** The kind of the items listed. */
@@ -17,6 +18,11 @@ export type ListContentParams = {
   q?: string;
   /** `true` keeps only the signed-in User's items. */
   mine?: boolean;
+  /**
+   * Announcements only: `upcoming` starts after today, `current` is in
+   * effect today, `ended` ended before today (the Village's time zone).
+   */
+  effect?: Effect;
   /**
    * From 1; 20 items per page.
    * @minimum 1
