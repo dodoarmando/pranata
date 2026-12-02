@@ -17,6 +17,8 @@ const EVENTS = "/admin/situs/agenda";
 const PAGES = "/admin/situs/halaman";
 const ALBUMS = "/admin/situs/galeri";
 const CONTACTS = "/admin/situs/kontak";
+const DOCUMENTS = "/admin/situs/dokumen";
+const PDF = resolve(import.meta.dirname, "fixtures/doc.pdf");
 const PHONE = { width: 390, height: 844 };
 const ID_PATH = /\/[0-9a-f-]{36}$/;
 
@@ -424,5 +426,56 @@ test.describe("important contacts", () => {
 		await dialog.getByLabel("Telepon").fill("abc");
 		await dialog.getByRole("button", { name: "Simpan draf" }).click();
 		await expect(dialog.getByText("Nomor telepon tidak valid.")).toBeVisible();
+	});
+});
+
+test.describe("transparency documents", () => {
+	const TITLE = "APBDes 2027";
+
+	test("published document downloads as pdf", async () => {
+		await admin.goto(DOCUMENTS);
+		await admin.getByRole("button", { name: "Unggah dokumen" }).click();
+		const dialog = admin.getByRole("dialog");
+		await dialog.getByRole("button", { name: "Pilih berkas PDF" }).click();
+		// The picker's input is hidden; set the file on it directly.
+		await dialog.locator('input[type="file"]').setInputFiles(PDF);
+		await expect(dialog.getByText("doc.pdf")).toBeVisible();
+		await dialog.getByLabel("Judul", { exact: true }).fill(TITLE);
+		await dialog.getByLabel("Tahun anggaran").fill("2027");
+		await dialog
+			.getByLabel("Keterangan")
+			.fill("Anggaran pendapatan dan belanja.");
+		expect((await analyzeAxe(admin)).violations).toEqual([]);
+		await dialog.getByRole("button", { name: "Terbitkan" }).click();
+		await expect(
+			dialog.getByRole("button", { name: "Batalkan terbit" }),
+		).toBeVisible();
+
+		const listed = await admin.request.get("/api/public/documents?year=2027");
+		const page = (await listed.json()) as {
+			items: { title: string; file: { url: string; name: string } }[];
+		};
+		const document = page.items.find((entry) => entry.title === TITLE);
+		expect(document?.file.name).toBe("apbdes-2027.pdf");
+		const url = document?.file.url ?? "";
+		const served = await admin.request.get(url);
+		expect(served.status()).toBe(200);
+		expect(served.headers()["content-type"]).toContain("application/pdf");
+
+		await dialog.getByRole("button", { name: "Batalkan terbit" }).click();
+		const confirm = admin.getByRole("alertdialog");
+		if (await confirm.isVisible().catch(() => false)) {
+			await confirm.getByRole("button", { name: "Batalkan terbit" }).click();
+		}
+		await expect(
+			dialog.getByRole("button", { name: "Terbitkan" }),
+		).toBeVisible();
+		expect((await admin.request.get(url)).status()).toBe(404);
+
+		await admin.keyboard.press("Escape");
+		const row = admin.getByRole("row").filter({ hasText: TITLE });
+		await expect(row).toContainText("APBDes");
+		await expect(row).toContainText("2027");
+		await expect(row).toContainText("Draf");
 	});
 });

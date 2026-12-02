@@ -25,6 +25,7 @@ const MESSAGES: Record<string, string> = {
 	unsupported_media_type:
 		"Format foto tidak didukung. Gunakan JPEG, PNG, atau WebP.",
 	file_too_large: "Ukuran berkas melebihi batas.",
+	file_not_pdf: "Berkas harus berupa PDF.",
 	// Web-only: the API never emits these two.
 	upload_timeout: "Unggahan terlalu lama. Periksa sinyal lalu coba lagi.",
 	upload_poll_gave_up: "Koneksi terputus saat memproses berkas. Coba lagi.",
