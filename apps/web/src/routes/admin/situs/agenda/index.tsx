@@ -39,8 +39,7 @@ function EventList() {
 			tabs={TABS}
 			extras={cancellation}
 			columns={[
-				// The summary has no location: the category goes under the title.
-				titleColumn((item) => item.category?.name ?? ""),
+				titleColumn((item) => item.location ?? ""),
 				{
 					header: "Waktu",
 					cell: (item, { timeZone }) =>

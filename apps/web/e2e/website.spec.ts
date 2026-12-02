@@ -160,6 +160,7 @@ test.describe("events", () => {
 	test("times are read in the village zone and kept on reload", async () => {
 		await admin.goto(EVENTS);
 		await admin.getByRole("link", { name: TITLE }).click();
+		await admin.reload();
 		await expect(admin.getByLabel("Mulai", { exact: true })).toHaveValue(
 			"2099-01-10",
 		);
@@ -171,6 +172,9 @@ test.describe("events", () => {
 	test("the list and the editor have no axe violations", async () => {
 		await admin.goto(EVENTS);
 		await expect(admin.getByRole("link", { name: TITLE })).toBeVisible();
+		await expect(
+			admin.getByRole("row", { name: new RegExp(TITLE) }),
+		).toContainText("Balai Desa");
 		expect((await analyzeAxe(admin)).violations).toEqual([]);
 
 		await admin.getByRole("link", { name: TITLE }).click();
