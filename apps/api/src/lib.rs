@@ -4,6 +4,7 @@ pub mod access;
 pub mod audit;
 pub mod auth;
 pub mod cache_purge;
+pub mod categories;
 pub mod config;
 pub mod db;
 pub mod error;

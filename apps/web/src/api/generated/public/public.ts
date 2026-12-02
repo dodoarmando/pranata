@@ -22,6 +22,7 @@ import type {
 
 import type {
   Problem,
+  PublicCategory,
   PublicEdition,
   PublicGovernment,
   PublicVillageMap,
@@ -50,6 +51,124 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetPublicCategoriesUrl = () => {
+
+
+
+
+  return `/api/public/categories`
+}
+
+/**
+ * # Errors
+ * Fails when reading fails.
+ * @summary The Categories for the public filters, in order.
+ */
+export const getPublicCategories = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PublicCategory[]> => {
+
+  return apiFetch<PublicCategory[]>(getGetPublicCategoriesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicCategoriesQueryKey = () => {
+    return [
+    `/api/public/categories`
+    ] as const;
+    }
+
+
+export const getGetPublicCategoriesQueryOptions = <TData = Awaited<ReturnType<typeof getPublicCategories>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCategories>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicCategoriesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicCategories>>> = ({ signal }) => getPublicCategories({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicCategories>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicCategoriesQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicCategories>>>
+export type GetPublicCategoriesQueryError = ErrorType<unknown>
+
+
+/**
+ * # Errors
+ * Fails when reading fails.
+ * @summary The Categories for the public filters, in order.
+ */
+export function useGetPublicCategories<TData = Awaited<ReturnType<typeof getPublicCategories>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCategories>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicCategories>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicCategories>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * Fails when reading fails.
+ * @summary The Categories for the public filters, in order.
+ */
+export function useGetPublicCategories<TData = Awaited<ReturnType<typeof getPublicCategories>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCategories>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicCategories>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicCategories>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * Fails when reading fails.
+ * @summary The Categories for the public filters, in order.
+ */
+export function useGetPublicCategories<TData = Awaited<ReturnType<typeof getPublicCategories>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCategories>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * Fails when reading fails.
+ * @summary The Categories for the public filters, in order.
+ */
+export function useGetPublicCategories<TData = Awaited<ReturnType<typeof getPublicCategories>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCategories>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicCategoriesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export const getGetPublicGovernmentUrl = () => {
 

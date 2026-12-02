@@ -232,6 +232,894 @@
 				]
 			}
 		},
+		"/api/admin/categories": {
+			"get": {
+				"tags": ["categories"],
+				"summary": "Every Category, in order.",
+				"description": "# Errors\n403 `permission_denied`.",
+				"operationId": "listCategories",
+				"responses": {
+					"200": {
+						"description": "Every Category",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"$ref": "#/components/schemas/Category"
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.write and content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"post": {
+				"tags": ["categories"],
+				"summary": "Add a Category after the others, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `name`, codes `name_length`, `too_many_items`); 409 `category_name_taken`.",
+				"operationId": "createCategory",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/NewCategory"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"description": "The new Category",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Category"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The name is taken ignoring case (code category_name_taken)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid name, or 30 already exist (code validation_failed; field codes name_length, too_many_items)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/categories/order": {
+			"put": {
+				"tags": ["categories"],
+				"summary": "Put the Categories in the submitted order, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `order_mismatch` unless `ids` is exactly the current ones.",
+				"operationId": "reorderCategories",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/CategoryOrder"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"204": {
+						"description": "The new order is saved"
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The list is not exactly the current ones (code order_mismatch)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/categories/{id}": {
+			"delete": {
+				"tags": ["categories"],
+				"summary": "Delete a Category nothing refers to, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 404 `category_not_found`; 409 `category_builtin` for \"Umum\" or `category_in_use`.",
+				"operationId": "deleteCategory",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Category id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "The Category is deleted"
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Category (code category_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The built-in Category cannot be deleted (code category_builtin), or Events or News Posts still use it (code category_in_use)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"patch": {
+				"tags": ["categories"],
+				"summary": "Rename a Category, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `name`, code `name_length`); 404 `category_not_found`; 409 `category_name_taken`.",
+				"operationId": "updateCategory",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Category id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/CategoryUpdate"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The renamed Category",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Category"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Category (code category_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Another one has the name, ignoring case (code category_name_taken)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid name (code validation_failed; field code name_length)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/contact-categories": {
+			"get": {
+				"tags": ["categories"],
+				"summary": "Every Contact Category, in order.",
+				"description": "# Errors\n403 `permission_denied`.",
+				"operationId": "listContactCategories",
+				"responses": {
+					"200": {
+						"description": "Every Contact Category",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"$ref": "#/components/schemas/ContactCategory"
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.write and content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"post": {
+				"tags": ["categories"],
+				"summary": "Add a Contact Category after the others, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `name`, codes `name_length`, `too_many_items`); 409 `contact_category_name_taken`.",
+				"operationId": "createContactCategory",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/NewContactCategory"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"description": "The new Contact Category",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ContactCategory"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The name is taken ignoring case (code contact_category_name_taken)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid name, or 30 already exist (code validation_failed; field codes name_length, too_many_items)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/contact-categories/order": {
+			"put": {
+				"tags": ["categories"],
+				"summary": "Put the Contact Categories in the submitted order, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `order_mismatch` unless `ids` is exactly the current ones.",
+				"operationId": "reorderContactCategories",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ContactCategoryOrder"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"204": {
+						"description": "The new order is saved"
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The list is not exactly the current ones (code order_mismatch)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/contact-categories/{id}": {
+			"delete": {
+				"tags": ["categories"],
+				"summary": "Delete a Contact Category nothing refers to, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 404 `contact_category_not_found`; 409 `contact_category_in_use`.",
+				"operationId": "deleteContactCategory",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Contact Category id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "The Contact Category is deleted"
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Contact Category (code contact_category_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Important Contacts still use it (code contact_category_in_use)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"patch": {
+				"tags": ["categories"],
+				"summary": "Rename a Contact Category, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `name`, code `name_length`); 404 `contact_category_not_found`; 409 `contact_category_name_taken`.",
+				"operationId": "updateContactCategory",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Contact Category id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ContactCategoryUpdate"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The renamed Contact Category",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ContactCategory"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Contact Category (code contact_category_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Another one has the name, ignoring case (code contact_category_name_taken)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid name (code validation_failed; field code name_length)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/indeks-desa": {
 			"get": {
 				"tags": ["indeks-desa"],
@@ -6463,6 +7351,29 @@
 				}
 			}
 		},
+		"/api/public/categories": {
+			"get": {
+				"tags": ["public"],
+				"summary": "The Categories for the public filters, in order.",
+				"description": "# Errors\nFails when reading fails.",
+				"operationId": "getPublicCategories",
+				"responses": {
+					"200": {
+						"description": "Every Category, in order",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"$ref": "#/components/schemas/PublicCategory"
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		},
 		"/api/public/government": {
 			"get": {
 				"tags": ["public"],
@@ -6726,6 +7637,100 @@
 					},
 					"west": {
 						"type": ["string", "null"]
+					}
+				},
+				"additionalProperties": false
+			},
+			"Category": {
+				"type": "object",
+				"description": "A Category as the admin screen shows it.",
+				"required": ["id", "name", "is_builtin"],
+				"properties": {
+					"id": {
+						"$ref": "#/components/schemas/CategoryId"
+					},
+					"is_builtin": {
+						"type": "boolean",
+						"description": "The built-in \"Umum\": it may be renamed but never deleted."
+					},
+					"name": {
+						"type": "string"
+					}
+				}
+			},
+			"CategoryId": {
+				"type": "string",
+				"format": "uuid",
+				"description": "Identifier of a Category."
+			},
+			"CategoryOrder": {
+				"type": "object",
+				"description": "The complete list of Category ids, in the new order.",
+				"required": ["ids"],
+				"properties": {
+					"ids": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				},
+				"additionalProperties": false
+			},
+			"CategoryUpdate": {
+				"type": "object",
+				"description": "The new name of a Category.",
+				"required": ["name"],
+				"properties": {
+					"name": {
+						"type": "string",
+						"description": "Trimmed, 1 to 40 characters, unique ignoring case."
+					}
+				},
+				"additionalProperties": false
+			},
+			"ContactCategory": {
+				"type": "object",
+				"description": "A Contact Category as the admin screen shows it.",
+				"required": ["id", "name"],
+				"properties": {
+					"id": {
+						"$ref": "#/components/schemas/ContactCategoryId"
+					},
+					"name": {
+						"type": "string"
+					}
+				}
+			},
+			"ContactCategoryId": {
+				"type": "string",
+				"format": "uuid",
+				"description": "Identifier of a Contact Category."
+			},
+			"ContactCategoryOrder": {
+				"type": "object",
+				"description": "The complete list of Contact Category ids, in the new order.",
+				"required": ["ids"],
+				"properties": {
+					"ids": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				},
+				"additionalProperties": false
+			},
+			"ContactCategoryUpdate": {
+				"type": "object",
+				"description": "The new name of a Contact Category.",
+				"required": ["name"],
+				"properties": {
+					"name": {
+						"type": "string",
+						"description": "Trimmed, 1 to 40 characters, unique ignoring case."
 					}
 				},
 				"additionalProperties": false
@@ -7462,6 +8467,30 @@
 				},
 				"additionalProperties": false
 			},
+			"NewCategory": {
+				"type": "object",
+				"description": "A new Category, placed after the others.",
+				"required": ["name"],
+				"properties": {
+					"name": {
+						"type": "string",
+						"description": "Trimmed, 1 to 40 characters, unique ignoring case."
+					}
+				},
+				"additionalProperties": false
+			},
+			"NewContactCategory": {
+				"type": "object",
+				"description": "A new Contact Category, placed after the others.",
+				"required": ["name"],
+				"properties": {
+					"name": {
+						"type": "string",
+						"description": "Trimmed, 1 to 40 characters, unique ignoring case."
+					}
+				},
+				"additionalProperties": false
+			},
 			"NewEdition": {
 				"type": "object",
 				"description": "A new Edition.",
@@ -8080,6 +9109,19 @@
 					"vision": {
 						"type": ["string", "null"],
 						"description": "At most 500 characters, or `null` for none."
+					}
+				}
+			},
+			"PublicCategory": {
+				"type": "object",
+				"description": "A Category on the public filters.",
+				"required": ["id", "name"],
+				"properties": {
+					"id": {
+						"$ref": "#/components/schemas/CategoryId"
+					},
+					"name": {
+						"type": "string"
 					}
 				}
 			},
