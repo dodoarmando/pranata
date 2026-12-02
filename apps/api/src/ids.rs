@@ -65,6 +65,22 @@ pub struct TenureId(pub Uuid);
 #[sqlx(transparent)]
 pub struct InstitutionId(pub Uuid);
 
+/// Identifier of a Category.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type, utoipa::ToSchema,
+)]
+#[serde(transparent)]
+#[sqlx(transparent)]
+pub struct CategoryId(pub Uuid);
+
+/// Identifier of a Contact Category.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type, utoipa::ToSchema,
+)]
+#[serde(transparent)]
+#[sqlx(transparent)]
+pub struct ContactCategoryId(pub Uuid);
+
 /// Identifier of a Landmark.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type, utoipa::ToSchema,

@@ -78,6 +78,15 @@ const MESSAGES: Record<string, string> = {
 	official_not_found: "Perangkat desa tidak ditemukan.",
 	institution_not_found: "Lembaga tidak ditemukan.",
 	institution_name_taken: "Nama lembaga sudah dipakai.",
+	category_name_taken: "Nama kategori sudah dipakai.",
+	contact_category_name_taken: "Nama kategori sudah dipakai.",
+	category_builtin:
+		"Kategori Umum tidak dapat dihapus, tetapi namanya dapat diubah.",
+	category_in_use: "Kategori ini masih dipakai, jadi tidak dapat dihapus.",
+	contact_category_in_use:
+		"Kategori ini masih memiliki kontak, jadi tidak dapat dihapus.",
+	category_not_found: "Kategori tidak ditemukan.",
+	contact_category_not_found: "Kategori tidak ditemukan.",
 	year_invalid: "Tahun tidak valid.",
 	edition_year_taken: "Edisi tahun ini sudah ada.",
 	score_invalid: "Skor di luar rentang skala.",

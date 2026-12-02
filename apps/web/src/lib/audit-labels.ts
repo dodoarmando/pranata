@@ -27,6 +27,8 @@ export const OBJECT_LABELS: Record<string, string> = {
 	official: "Perangkat desa",
 	tenure: "Masa jabatan",
 	institution: "Lembaga",
+	category: "Kategori",
+	contact_category: "Kategori kontak",
 	landmark: "Titik penting",
 	indeks_desa_edition: "Indeks Desa",
 };

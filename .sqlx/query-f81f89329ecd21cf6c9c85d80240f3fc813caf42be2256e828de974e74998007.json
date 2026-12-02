@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE contact_categories SET position = t.position\n            FROM unnest($1::uuid[], $2::int[]) AS t(id, position)\n            WHERE contact_categories.id = t.id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f81f89329ecd21cf6c9c85d80240f3fc813caf42be2256e828de974e74998007"
+}
