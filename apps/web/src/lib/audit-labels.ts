@@ -34,6 +34,7 @@ export const OBJECT_LABELS: Record<string, string> = {
 	indeks_desa_edition: "Indeks Desa",
 	news_post: "Berita",
 	announcement: "Pengumuman",
+	event: "Agenda",
 };
 
 function labelFrom(table: Record<string, string>, key: string): string {

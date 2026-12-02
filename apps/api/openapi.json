@@ -1411,7 +1411,7 @@
 			"get": {
 				"tags": ["content"],
 				"summary": "A page of items of one kind, newest change first.",
-				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `kind`, codes `required`, `invalid`; fields `status`, `mine`, `effect`, `page`, code `invalid`).",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `kind`, codes `required`, `invalid`; fields `status`, `mine`, `effect`, `when`, `page`, code `invalid`).",
 				"operationId": "listContent",
 				"parameters": [
 					{
@@ -1457,6 +1457,15 @@
 						"required": false,
 						"schema": {
 							"$ref": "#/components/schemas/Effect"
+						}
+					},
+					{
+						"name": "when",
+						"in": "query",
+						"description": "Events only: `upcoming` is not over yet (`ends_at` from now on), `past`\nis over.",
+						"required": false,
+						"schema": {
+							"$ref": "#/components/schemas/When"
 						}
 					},
 					{
@@ -2163,6 +2172,535 @@
 					},
 					"409": {
 						"description": "The item is not Submitted (code invalid_transition), or updated_at is not the stored one (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/events": {
+			"post": {
+				"tags": ["events"],
+				"summary": "Save a new Event as a Draft by the signed-in User.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `title`, code `title_length`; field `body`, codes `body_invalid`, `body_too_large`; field `location`, code `location_length`; field `ends_at`, code `range_invalid`; field `category_id`, code `category_not_found`; field `cover_asset_id`, code `photo_not_image`).",
+				"operationId": "createEvent",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/NewEvent"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"description": "The new Draft",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Event"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.write and content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes title_length, body_invalid, body_too_large, location_length, range_invalid, category_not_found, photo_not_image)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/events/{id}": {
+			"get": {
+				"tags": ["events"],
+				"summary": "An Event for its editor.",
+				"description": "# Errors\n403 `permission_denied`; 404 `content_not_found`.",
+				"operationId": "getEvent",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Event id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The Event",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Event"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.write and content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Event (code content_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"put": {
+				"tags": ["events"],
+				"summary": "Replace every field of an Event; a cancellation stays. A Published Event\npurges the public cache.",
+				"description": "# Errors\n403 `permission_denied` or `content_not_editable`; 422 `validation_failed` (as for creating, and `required` for a missing `category_id` or `cover_asset_id`); 404 `content_not_found`; 409 `stale_write`.",
+				"operationId": "putEvent",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Event id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/EventUpdate"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The saved Event",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Event"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.write and content.publish (code permission_denied), or the User may not edit it (code content_not_editable)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Event (code content_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "updated_at is not the stored one (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes as for creating, and required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/events/{id}/cancel": {
+			"post": {
+				"tags": ["events"],
+				"summary": "Cancel an Event. It stays in the public lists, marked as cancelled (D-26).\nThe edit rules apply; a Published Event purges the public cache.",
+				"description": "# Errors\n403 `permission_denied` or `content_not_editable`; 422 `validation_failed` (field `note`, code `text_too_long`); 404 `content_not_found`; 409 `event_cancelled` or `stale_write`.",
+				"operationId": "cancelEvent",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Event id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/EventCancellation"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The Event, now cancelled",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Event"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.write and content.publish (code permission_denied), or the User may not edit it (code content_not_editable)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Event (code content_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Event is already cancelled (code event_cancelled), or updated_at is not the stored one (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The note is too long (code validation_failed; field note, code text_too_long)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/events/{id}/reinstate": {
+			"post": {
+				"tags": ["events"],
+				"summary": "Take an Event's cancellation back. The edit rules apply; a Published Event\npurges the public cache.",
+				"description": "# Errors\n403 `permission_denied` or `content_not_editable`; 404 `content_not_found`; 409 `event_not_cancelled` or `stale_write`.",
+				"operationId": "reinstateEvent",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Event id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ContentTransition"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The Event, no longer cancelled",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Event"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.write and content.publish (code permission_denied), or the User may not edit it (code content_not_editable)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Event (code content_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Event is not cancelled (code event_not_cancelled), or updated_at is not the stored one (code stale_write)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -8814,6 +9352,116 @@
 				}
 			}
 		},
+		"/api/public/events": {
+			"get": {
+				"tags": ["public"],
+				"summary": "Published Events: upcoming ones by start, earliest first; past ones latest\nstart first. Cancelled ones stay, marked as cancelled (D-26).",
+				"description": "# Errors\n404 `village_not_initialized` (checked first); 422 `validation_failed` (fields `when`, `category`, `page`, code `invalid`).",
+				"operationId": "listPublicEvents",
+				"parameters": [
+					{
+						"name": "when",
+						"in": "query",
+						"description": "`upcoming` (not over yet, the default) or `past`.",
+						"required": false,
+						"schema": {
+							"$ref": "#/components/schemas/When"
+						}
+					},
+					{
+						"name": "category",
+						"in": "query",
+						"description": "Only this Category.",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "page",
+						"in": "query",
+						"description": "From 1; 9 events per page.",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "A page of published Events and their total",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PublicEventPage"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid filter (code validation_failed; field code invalid)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/public/events/{slug}": {
+			"get": {
+				"tags": ["public"],
+				"summary": "The published Event at an address, or the current address of an old one\n(`moved`; the public site answers it with a 301, D-25).",
+				"description": "# Errors\n404 `not_found` or `village_not_initialized`.",
+				"operationId": "getPublicEvent",
+				"parameters": [
+					{
+						"name": "slug",
+						"in": "path",
+						"description": "The Event's Slug",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The Event (result found), or its current Slug (result moved)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PublicEventLookup"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No published Event has or had this Slug (code not_found), or the Village is not initialised yet (code village_not_initialized)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
 		"/api/public/government": {
 			"get": {
 				"tags": ["public"],
@@ -9760,6 +10408,162 @@
 				"description": "Where an Announcement's period lies relative to today.",
 				"enum": ["upcoming", "current", "ended"]
 			},
+			"Event": {
+				"type": "object",
+				"description": "An Event as its editor shows it.",
+				"required": [
+					"id",
+					"title",
+					"body",
+					"category",
+					"location",
+					"starts_at",
+					"ends_at",
+					"cancelled",
+					"status",
+					"author",
+					"updated_at",
+					"can_edit"
+				],
+				"properties": {
+					"author": {
+						"$ref": "#/components/schemas/ContentAuthor"
+					},
+					"body": {
+						"type": "object",
+						"description": "The sanitized `ProseMirror` document."
+					},
+					"can_edit": {
+						"type": "boolean",
+						"description": "Whether the signed-in User may edit it (D-23)."
+					},
+					"cancellation_note": {
+						"type": ["string", "null"],
+						"description": "Why it is cancelled; `null` when it is not, or no reason was given."
+					},
+					"cancelled": {
+						"type": "boolean"
+					},
+					"category": {
+						"$ref": "#/components/schemas/CategoryRef"
+					},
+					"cover": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/MediaRef",
+								"description": "Reported while the image is still processing too, with no variants yet."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"ends_at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"first_published_at": {
+						"type": ["string", "null"],
+						"format": "date-time"
+					},
+					"id": {
+						"$ref": "#/components/schemas/ContentId"
+					},
+					"location": {
+						"type": "string"
+					},
+					"slug": {
+						"type": ["string", "null"]
+					},
+					"starts_at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"status": {
+						"$ref": "#/components/schemas/ContentStatus"
+					},
+					"title": {
+						"type": "string"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
+					}
+				}
+			},
+			"EventCancellation": {
+				"type": "object",
+				"description": "The reason an Event is cancelled, and the version being cancelled.",
+				"required": ["updated_at"],
+				"properties": {
+					"note": {
+						"type": ["string", "null"],
+						"description": "At most 200 characters; empty or `null` for none."
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
+					}
+				},
+				"additionalProperties": false
+			},
+			"EventUpdate": {
+				"type": "object",
+				"description": "Every field of an Event, as its editor saves it. The nullable fields are\nrequired too: `null` clears one, a missing key is a 422 (`required`), so a\npartial body never resets a field. Saving keeps a cancellation.",
+				"required": [
+					"title",
+					"body",
+					"category_id",
+					"cover_asset_id",
+					"location",
+					"starts_at",
+					"ends_at",
+					"updated_at"
+				],
+				"properties": {
+					"body": {
+						"type": "object"
+					},
+					"category_id": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/CategoryId",
+								"description": "`null` for the built-in Category."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"cover_asset_id": {
+						"type": ["string", "null"],
+						"format": "uuid",
+						"description": "An image asset, or `null` for none."
+					},
+					"ends_at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"location": {
+						"type": "string"
+					},
+					"starts_at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"title": {
+						"type": "string"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
+					}
+				},
+				"additionalProperties": false
+			},
 			"FieldChange": {
 				"type": "object",
 				"description": "One changed top-level field.",
@@ -10353,6 +11157,51 @@
 						"type": "integer",
 						"format": "int32",
 						"description": "2015 to 2100, unique. Before 2024 the scale is IDM, from 2024 Indeks Desa."
+					}
+				},
+				"additionalProperties": false
+			},
+			"NewEvent": {
+				"type": "object",
+				"description": "A new Event, saved as a Draft by its author.",
+				"required": ["title", "body", "location", "starts_at", "ends_at"],
+				"properties": {
+					"body": {
+						"type": "object",
+						"description": "A `ProseMirror` document; sanitized against the allowlist."
+					},
+					"category_id": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/CategoryId",
+								"description": "`null` for the built-in Category."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"cover_asset_id": {
+						"type": ["string", "null"],
+						"format": "uuid",
+						"description": "An image asset, or `null` for none."
+					},
+					"ends_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "After `starts_at`."
+					},
+					"location": {
+						"type": "string",
+						"description": "Trimmed, 1 to 150 characters."
+					},
+					"starts_at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"title": {
+						"type": "string",
+						"description": "Trimmed, 1 to 150 characters."
 					}
 				},
 				"additionalProperties": false
@@ -11241,6 +12090,170 @@
 					"year": {
 						"type": "integer",
 						"format": "int32"
+					}
+				}
+			},
+			"PublicEvent": {
+				"type": "object",
+				"description": "A Published Event on its own page.",
+				"required": [
+					"slug",
+					"title",
+					"html",
+					"location",
+					"starts_at",
+					"ends_at",
+					"category",
+					"cancelled",
+					"published_at",
+					"updated_at"
+				],
+				"properties": {
+					"cancellation_note": {
+						"type": ["string", "null"]
+					},
+					"cancelled": {
+						"type": "boolean"
+					},
+					"category": {
+						"$ref": "#/components/schemas/CategoryRef"
+					},
+					"cover": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/MediaRef"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"ends_at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"html": {
+						"type": "string",
+						"description": "The body rendered by the server (D-17)."
+					},
+					"location": {
+						"type": "string"
+					},
+					"published_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "When it was first published."
+					},
+					"slug": {
+						"type": "string"
+					},
+					"starts_at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"title": {
+						"type": "string"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time"
+					}
+				}
+			},
+			"PublicEventLookup": {
+				"oneOf": [
+					{
+						"type": "object",
+						"required": ["item", "result"],
+						"properties": {
+							"item": {
+								"$ref": "#/components/schemas/PublicEvent"
+							},
+							"result": {
+								"type": "string",
+								"enum": ["found"]
+							}
+						}
+					},
+					{
+						"type": "object",
+						"required": ["slug", "result"],
+						"properties": {
+							"result": {
+								"type": "string",
+								"enum": ["moved"]
+							},
+							"slug": {
+								"type": "string"
+							}
+						}
+					}
+				],
+				"description": "What a public address of an Event leads to: the Event, or its current Slug\nwhen the address is an old one (D-25)."
+			},
+			"PublicEventPage": {
+				"type": "object",
+				"description": "One public page of Events.",
+				"required": ["items", "total"],
+				"properties": {
+					"items": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/PublicEventSummary"
+						}
+					},
+					"total": {
+						"type": "integer",
+						"format": "int64"
+					}
+				}
+			},
+			"PublicEventSummary": {
+				"type": "object",
+				"description": "A Published Event in a public list; cancelled ones stay (D-26).",
+				"required": [
+					"slug",
+					"title",
+					"location",
+					"starts_at",
+					"ends_at",
+					"category",
+					"cancelled"
+				],
+				"properties": {
+					"cancelled": {
+						"type": "boolean"
+					},
+					"category": {
+						"$ref": "#/components/schemas/CategoryRef"
+					},
+					"cover": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/MediaRef",
+								"description": "`null` until the cover photo is processed."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"ends_at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"location": {
+						"type": "string"
+					},
+					"slug": {
+						"type": "string"
+					},
+					"starts_at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"title": {
+						"type": "string"
 					}
 				}
 			},
@@ -12439,6 +13452,11 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"When": {
+				"type": "string",
+				"description": "Which side of now an Event lies on.",
+				"enum": ["upcoming", "past"]
 			}
 		},
 		"securitySchemes": {

@@ -3,6 +3,7 @@ export * from './audit/audit';
 export * from './auth/auth';
 export * from './categories/categories';
 export * from './content/content';
+export * from './events/events';
 export * from './government/government';
 export * from './indeks-desa/indeks-desa';
 export * from './institutions/institutions';

@@ -21,12 +21,15 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ListPublicEventsParams,
   ListPublicNewsParams,
   Problem,
   PublicAnnouncementLookup,
   PublicAnnouncementSummary,
   PublicCategory,
   PublicEdition,
+  PublicEventLookup,
+  PublicEventPage,
   PublicGovernment,
   PublicNewsLookup,
   PublicNewsPage,
@@ -420,6 +423,259 @@ export function useGetPublicCategories<TData = Awaited<ReturnType<typeof getPubl
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetPublicCategoriesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListPublicEventsUrl = (params?: ListPublicEventsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/public/events?${stringifiedParams}` : `/api/public/events`
+}
+
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (fields `when`, `category`, `page`, code `invalid`).
+ * @summary Published Events: upcoming ones by start, earliest first; past ones latest
+start first. Cancelled ones stay, marked as cancelled (D-26).
+ */
+export const listPublicEvents = async (params?: ListPublicEventsParams, options?: Parameters<typeof apiFetch>[1]): Promise<PublicEventPage> => {
+
+  return apiFetch<PublicEventPage>(getListPublicEventsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPublicEventsQueryKey = (params?: ListPublicEventsParams,) => {
+    return [
+    `/api/public/events`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListPublicEventsQueryOptions = <TData = Awaited<ReturnType<typeof listPublicEvents>>, TError = ErrorType<Problem>>(params?: ListPublicEventsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicEvents>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPublicEventsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPublicEvents>>> = ({ signal }) => listPublicEvents(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPublicEvents>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPublicEventsQueryResult = NonNullable<Awaited<ReturnType<typeof listPublicEvents>>>
+export type ListPublicEventsQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (fields `when`, `category`, `page`, code `invalid`).
+ * @summary Published Events: upcoming ones by start, earliest first; past ones latest
+start first. Cancelled ones stay, marked as cancelled (D-26).
+ */
+export function useListPublicEvents<TData = Awaited<ReturnType<typeof listPublicEvents>>, TError = ErrorType<Problem>>(
+ params: undefined |  ListPublicEventsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicEvents>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPublicEvents>>,
+          TError,
+          Awaited<ReturnType<typeof listPublicEvents>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (fields `when`, `category`, `page`, code `invalid`).
+ * @summary Published Events: upcoming ones by start, earliest first; past ones latest
+start first. Cancelled ones stay, marked as cancelled (D-26).
+ */
+export function useListPublicEvents<TData = Awaited<ReturnType<typeof listPublicEvents>>, TError = ErrorType<Problem>>(
+ params?: ListPublicEventsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicEvents>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPublicEvents>>,
+          TError,
+          Awaited<ReturnType<typeof listPublicEvents>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (fields `when`, `category`, `page`, code `invalid`).
+ * @summary Published Events: upcoming ones by start, earliest first; past ones latest
+start first. Cancelled ones stay, marked as cancelled (D-26).
+ */
+export function useListPublicEvents<TData = Awaited<ReturnType<typeof listPublicEvents>>, TError = ErrorType<Problem>>(
+ params?: ListPublicEventsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicEvents>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (fields `when`, `category`, `page`, code `invalid`).
+ * @summary Published Events: upcoming ones by start, earliest first; past ones latest
+start first. Cancelled ones stay, marked as cancelled (D-26).
+ */
+export function useListPublicEvents<TData = Awaited<ReturnType<typeof listPublicEvents>>, TError = ErrorType<Problem>>(
+ params?: ListPublicEventsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicEvents>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListPublicEventsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetPublicEventUrl = (slug: string,) => {
+
+
+
+
+  return `/api/public/events/${slug}`
+}
+
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The published Event at an address, or the current address of an old one
+(`moved`; the public site answers it with a 301, D-25).
+ */
+export const getPublicEvent = async (slug: string, options?: Parameters<typeof apiFetch>[1]): Promise<PublicEventLookup> => {
+
+  return apiFetch<PublicEventLookup>(getGetPublicEventUrl(slug),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicEventQueryKey = (slug: string,) => {
+    return [
+    `/api/public/events/${slug}`
+    ] as const;
+    }
+
+
+export const getGetPublicEventQueryOptions = <TData = Awaited<ReturnType<typeof getPublicEvent>>, TError = ErrorType<Problem>>(slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicEvent>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicEventQueryKey(slug);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicEvent>>> = ({ signal }) => getPublicEvent(slug, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: slug !== null && slug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicEvent>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicEventQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicEvent>>>
+export type GetPublicEventQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The published Event at an address, or the current address of an old one
+(`moved`; the public site answers it with a 301, D-25).
+ */
+export function useGetPublicEvent<TData = Awaited<ReturnType<typeof getPublicEvent>>, TError = ErrorType<Problem>>(
+ slug: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicEvent>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicEvent>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicEvent>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The published Event at an address, or the current address of an old one
+(`moved`; the public site answers it with a 301, D-25).
+ */
+export function useGetPublicEvent<TData = Awaited<ReturnType<typeof getPublicEvent>>, TError = ErrorType<Problem>>(
+ slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicEvent>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicEvent>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicEvent>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The published Event at an address, or the current address of an old one
+(`moved`; the public site answers it with a 301, D-25).
+ */
+export function useGetPublicEvent<TData = Awaited<ReturnType<typeof getPublicEvent>>, TError = ErrorType<Problem>>(
+ slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicEvent>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The published Event at an address, or the current address of an old one
+(`moved`; the public site answers it with a 301, D-25).
+ */
+export function useGetPublicEvent<TData = Awaited<ReturnType<typeof getPublicEvent>>, TError = ErrorType<Problem>>(
+ slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicEvent>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicEventQueryOptions(slug,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE events SET cancelled_at = NULL, cancellation_note = NULL WHERE item_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ecf2730e6a45ae8a537ab632ec3a99e0c3a37ddd6466fab17a81f37334e28fec"
+}

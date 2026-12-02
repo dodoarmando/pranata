@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE events SET cancelled_at = clock_timestamp(), cancellation_note = $2\n         WHERE item_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fb9044d73df0aea83ed7e4bdaf630af3649166abb9169acc6c0af021df337d12"
+}

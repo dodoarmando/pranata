@@ -8,6 +8,7 @@
 import type { ContentKind } from './contentKind';
 import type { ContentStatus } from './contentStatus';
 import type { Effect } from './effect';
+import type { When } from './when';
 
 export type ListContentParams = {
   /** The kind of the items listed. */
@@ -23,6 +24,11 @@ export type ListContentParams = {
    * effect today, `ended` ended before today (the Village's time zone).
    */
   effect?: Effect;
+  /**
+   * Events only: `upcoming` is not over yet (`ends_at` from now on), `past`
+   * is over.
+   */
+  when?: When;
   /**
    * From 1; 20 items per page.
    * @minimum 1

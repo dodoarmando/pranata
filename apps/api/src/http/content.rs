@@ -20,6 +20,7 @@ use crate::{
     content::{
         self, ContentKind, ContentList, ContentStatus, ContentSummary, ListFilter,
         announcements::{self, Effect},
+        events::When,
         workflow::{Actor, Transition},
     },
     error::Problem,
@@ -64,6 +65,10 @@ pub struct ContentQuery {
     /// effect today, `ended` ended before today (the Village's time zone).
     #[param(value_type = Option<Effect>)]
     effect: Option<String>,
+    /// Events only: `upcoming` is not over yet (`ends_at` from now on), `past`
+    /// is over.
+    #[param(value_type = Option<When>)]
+    when: Option<String>,
     /// From 1; 20 items per page.
     #[param(value_type = Option<i64>, minimum = 1)]
     page: Option<String>,
@@ -75,7 +80,11 @@ fn present(value: Option<&String>) -> Option<&str> {
         .filter(|text| !text.is_empty())
 }
 
-fn filter_from(query: &ContentQuery, today: Date) -> Result<ListFilter, ApiError> {
+fn filter_from(
+    query: &ContentQuery,
+    today: Date,
+    now: OffsetDateTime,
+) -> Result<ListFilter, ApiError> {
     let mut errors = Vec::new();
     let kind = match present(query.kind.as_ref()) {
         None => {
@@ -112,6 +121,13 @@ fn filter_from(query: &ContentQuery, today: Date) -> Result<ListFilter, ApiError
         }
         effect
     });
+    let when = present(query.when.as_ref()).and_then(|text| {
+        let when = When::parse(text);
+        if when.is_none() {
+            errors.push(invalid("when", "invalid"));
+        }
+        when
+    });
     let page = content::page_number(query.page.as_deref()).unwrap_or_else(|_| {
         errors.push(invalid("page", "invalid"));
         1
@@ -124,6 +140,8 @@ fn filter_from(query: &ContentQuery, today: Date) -> Result<ListFilter, ApiError
             mine,
             effect,
             today,
+            when,
+            now,
             page,
         }),
         _ => Err(ApiError::Validation(errors)),
@@ -133,7 +151,7 @@ fn filter_from(query: &ContentQuery, today: Date) -> Result<ListFilter, ApiError
 /// A page of items of one kind, newest change first.
 ///
 /// # Errors
-/// 403 `permission_denied`; 422 `validation_failed` (field `kind`, codes `required`, `invalid`; fields `status`, `mine`, `effect`, `page`, code `invalid`).
+/// 403 `permission_denied`; 422 `validation_failed` (field `kind`, codes `required`, `invalid`; fields `status`, `mine`, `effect`, `when`, `page`, code `invalid`).
 #[utoipa::path(
     get,
     path = "/admin/content",
@@ -157,7 +175,8 @@ pub async fn list_content(
     let Query(query) =
         query.map_err(|_| ApiError::Validation(vec![invalid("query", "invalid")]))?;
     let zone = village::time_zone(&state.db).await?;
-    let filter = filter_from(&query, announcements::today(zone, state.clock.now()))?;
+    let now = state.clock.now();
+    let filter = filter_from(&query, announcements::today(zone, now), now)?;
     content::list(&state.db, &Actor::from(&user), &filter)
         .await
         .map(Json)

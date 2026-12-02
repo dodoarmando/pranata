@@ -95,6 +95,9 @@ const MESSAGES: Record<string, string> = {
 	body_required: "Isi tidak boleh kosong.",
 	body_invalid: "Isi tidak valid. Periksa kembali isiannya.",
 	body_too_large: "Isi terlalu besar.",
+	event_cancelled: "Agenda ini sudah dibatalkan.",
+	event_not_cancelled: "Agenda ini tidak sedang dibatalkan.",
+	location_length: "Lokasi 1–150 karakter.",
 	cover_not_ready: "Foto sampul masih diproses. Tunggu sebentar.",
 	photo_not_image: "Berkas ini bukan foto.",
 	slug_invalid:
