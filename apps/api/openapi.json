@@ -7355,7 +7355,7 @@
 			"get": {
 				"tags": ["public"],
 				"summary": "The Categories for the public filters, in order.",
-				"description": "# Errors\nFails when reading fails.",
+				"description": "# Errors\n404 `village_not_initialized` before `pranata village init` has run.",
 				"operationId": "getPublicCategories",
 				"responses": {
 					"200": {
@@ -7367,6 +7367,16 @@
 									"items": {
 										"$ref": "#/components/schemas/PublicCategory"
 									}
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
 								}
 							}
 						}
