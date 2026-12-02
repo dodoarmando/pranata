@@ -1,11 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
 	CategoryListDialog,
 	NEWS_CATEGORY_HOOKS,
 } from "@/admin/content/category-list-dialog";
+import { useContentActions } from "@/admin/content/content-actions";
 import { NewContentBar, PublicationBar } from "@/admin/content/publication-bar";
+import { summaryOf, withSummary } from "@/admin/content/summary";
 import {
 	savedAtState,
 	useContentEditor,
@@ -75,35 +77,6 @@ function fieldsOf(post: NewsPost): NewsFields {
 	};
 }
 
-function summaryOf(post: NewsPost, token: string): ContentSummary {
-	return {
-		id: post.id,
-		kind: "news_post",
-		status: post.status,
-		title: post.title,
-		slug: post.slug ?? null,
-		author: post.author,
-		can_edit: post.can_edit,
-		cancelled: false,
-		category: post.category,
-		first_published_at: post.first_published_at ?? null,
-		updated_at: token,
-	};
-}
-
-// A move between statuses or a new address answers with the item's summary;
-// the editor keeps what that changes.
-function withSummary(post: NewsPost, summary: ContentSummary): NewsPost {
-	return {
-		...post,
-		status: summary.status,
-		slug: summary.slug ?? null,
-		first_published_at: summary.first_published_at ?? null,
-		can_edit: summary.can_edit,
-		updated_at: summary.updated_at,
-	};
-}
-
 // The News Post editor: `post` is null on /berita/baru.
 export function NewsPostForm({ post }: Readonly<{ post: NewsPost | null }>) {
 	const navigate = useNavigate();
@@ -111,6 +84,11 @@ export function NewsPostForm({ post }: Readonly<{ post: NewsPost | null }>) {
 	const { session } = useRouteContext({ from: "/admin" });
 	const timeZone = useTimeZone();
 	const categories = useListCategories();
+	const actions = useContentActions({});
+	const created = useRef<{ post: NewsPost; savedAt: string | null } | null>(
+		null,
+	);
+	const moving = useRef(false);
 	const create = useCreateNewsPost();
 	const put = usePutNewsPost();
 	const [title, setTitle] = useState(post?.title ?? EMPTY.title);
@@ -175,15 +153,41 @@ export function NewsPostForm({ post }: Readonly<{ post: NewsPost | null }>) {
 		onSaved: (saved, savedAt) => {
 			queryClient.setQueryData(getGetNewsPostQueryKey(saved.id), saved);
 			if (!post) {
-				void navigate({
-					to: "/admin/situs/berita/$id",
-					params: { id: saved.id },
-					replace: true,
-					state: savedAtState(savedAt),
-				});
+				created.current = { post: saved, savedAt };
+				// "Ajukan" and "Terbitkan" move the new post before leaving.
+				if (!moving.current) openCreated();
 			}
 		},
 	});
+
+	// A new post's screen hands over to the saved post's own.
+	function openCreated() {
+		const made = created.current;
+		if (!made) return;
+		void navigate({
+			to: "/admin/situs/berita/$id",
+			params: { id: made.post.id },
+			replace: true,
+			state: savedAtState(made.savedAt),
+		});
+	}
+
+	// Creates the post, then submits or publishes it, then opens it.
+	async function createAndMove(move: "submit" | "publish") {
+		moving.current = true;
+		try {
+			await editor.save();
+		} finally {
+			moving.current = false;
+		}
+		const made = created.current;
+		if (!made) return;
+		await actions.transition(
+			move,
+			summaryOf("news_post", made.post, made.post.updated_at),
+		);
+		openCreated();
+	}
 
 	function changed(summary: ContentSummary) {
 		if (!post) return;
@@ -381,17 +385,23 @@ export function NewsPostForm({ post }: Readonly<{ post: NewsPost | null }>) {
 			</div>
 
 			{editor.dialog}
+			{actions.dialog}
 
 			{post ? (
 				<PublicationBar
-					summary={summaryOf(post, editor.token)}
+					summary={summaryOf("news_post", post, editor.token)}
 					dirty={editor.dirty}
 					onSave={editor.save}
 					onChanged={changed}
 					onDeleted={() => void navigate({ to: "/admin/situs/berita" })}
 				/>
 			) : (
-				<NewContentBar pending={editor.pending} onSave={editor.save} />
+				<NewContentBar
+					pending={editor.pending || actions.busy}
+					canPublish={canPublish}
+					onSave={editor.save}
+					onMove={createAndMove}
+				/>
 			)}
 		</div>
 	);

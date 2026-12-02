@@ -83,14 +83,12 @@ test.describe("news posts", () => {
 		).toBeVisible();
 		await contributor.getByLabel("Keterangan foto").fill("Sawah Dusun Satu");
 
-		await contributor.getByRole("button", { name: "Simpan draf" }).click();
+		// One step: the post is created and submitted, then opened.
+		await contributor.getByRole("button", { name: "Ajukan" }).click();
 		await expect(contributor).toHaveURL(
 			/\/admin\/situs\/berita\/[0-9a-f-]{36}$/,
 		);
 		postUrl = contributor.url();
-		await expect(contributor.getByText("Draf tersimpan ·")).toBeVisible();
-
-		await contributor.getByRole("button", { name: "Ajukan" }).click();
 		await expect(
 			contributor.getByText("Diajukan", { exact: true }),
 		).toBeVisible();
@@ -152,6 +150,42 @@ test.describe("news posts", () => {
 
 		await expect(admin).toHaveURL(LIST);
 		await expect(admin.getByRole("link", { name: TITLE })).toHaveCount(0);
+	});
+
+	test("a list action does not leave the editor on stale data", async () => {
+		await admin.goto(NEW);
+		await admin.getByLabel("Judul", { exact: true }).fill("Jadwal ronda malam");
+		await admin
+			.getByRole("textbox", { name: "Isi" })
+			.fill("Ronda dimulai pukul 21.00.");
+		await admin.getByRole("button", { name: "Simpan draf" }).click();
+		await expect(admin).toHaveURL(/\/admin\/situs\/berita\/[0-9a-f-]{36}$/);
+		await expect(admin.getByText("Draf tersimpan ·")).toBeVisible();
+
+		// Publish from the list's row menu, then reopen the cached post.
+		await admin.goto(LIST);
+		await admin
+			.getByRole("button", { name: "Menu Jadwal ronda malam" })
+			.click();
+		await admin.getByRole("menuitem", { name: "Terbitkan" }).click();
+		await expect(admin.getByText("Berita diterbitkan.")).toBeVisible();
+		await admin.getByRole("link", { name: "Jadwal ronda malam" }).click();
+		await expect(admin.getByText(/^Alamat: \/berita\//)).toBeVisible();
+
+		await admin.getByRole("button", { name: "Batalkan terbit" }).click();
+		await expect(admin.getByText("Berita kembali menjadi draf.")).toBeVisible();
+		await expect(admin.getByText("Draf", { exact: true })).toBeVisible();
+	});
+
+	test("a publisher publishes a new post in one step", async () => {
+		await admin.goto(NEW);
+		await admin.getByLabel("Judul", { exact: true }).fill("Pembagian pupuk");
+		await admin
+			.getByRole("textbox", { name: "Isi" })
+			.fill("Pupuk dibagikan hari Senin.");
+		await admin.getByRole("button", { name: "Terbitkan" }).click();
+		await expect(admin).toHaveURL(/\/admin\/situs\/berita\/[0-9a-f-]{36}$/);
+		await expect(admin.getByText(/^Alamat: \/berita\//)).toBeVisible();
 	});
 
 	test("categories are managed from the editor", async () => {
