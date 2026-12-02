@@ -26,6 +26,9 @@ import { Route as AdminDesaWilayahRouteImport } from './routes/admin/desa/wilaya
 import { Route as AdminSistemLogAuditRouteImport } from './routes/admin/sistem/log-audit'
 import { Route as AdminSistemPenggunaRouteImport } from './routes/admin/sistem/pengguna'
 import { Route as AdminSistemPeranRouteImport } from './routes/admin/sistem/peran'
+import { Route as AdminSitusBeritaIndexRouteImport } from './routes/admin/situs/berita/index'
+import { Route as AdminSitusBeritaIdRouteImport } from './routes/admin/situs/berita/$id'
+import { Route as AdminSitusBeritaBaruRouteImport } from './routes/admin/situs/berita/baru'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -112,6 +115,21 @@ const AdminSistemPeranRoute = AdminSistemPeranRouteImport.update({
   path: '/sistem/peran',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminSitusBeritaIndexRoute = AdminSitusBeritaIndexRouteImport.update({
+  id: '/situs/berita/',
+  path: '/situs/berita/',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminSitusBeritaIdRoute = AdminSitusBeritaIdRouteImport.update({
+  id: '/situs/berita/$id',
+  path: '/situs/berita/$id',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminSitusBeritaBaruRoute = AdminSitusBeritaBaruRouteImport.update({
+  id: '/situs/berita/baru',
+  path: '/situs/berita/baru',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -131,6 +149,9 @@ export interface FileRoutesByFullPath {
   '/admin/sistem/log-audit': typeof AdminSistemLogAuditRoute
   '/admin/sistem/pengguna': typeof AdminSistemPenggunaRoute
   '/admin/sistem/peran': typeof AdminSistemPeranRoute
+  '/admin/situs/berita/$id': typeof AdminSitusBeritaIdRoute
+  '/admin/situs/berita/baru': typeof AdminSitusBeritaBaruRoute
+  '/admin/situs/berita/': typeof AdminSitusBeritaIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -149,6 +170,9 @@ export interface FileRoutesByTo {
   '/admin/sistem/log-audit': typeof AdminSistemLogAuditRoute
   '/admin/sistem/pengguna': typeof AdminSistemPenggunaRoute
   '/admin/sistem/peran': typeof AdminSistemPeranRoute
+  '/admin/situs/berita/$id': typeof AdminSitusBeritaIdRoute
+  '/admin/situs/berita/baru': typeof AdminSitusBeritaBaruRoute
+  '/admin/situs/berita': typeof AdminSitusBeritaIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -169,6 +193,9 @@ export interface FileRoutesById {
   '/admin/sistem/log-audit': typeof AdminSistemLogAuditRoute
   '/admin/sistem/pengguna': typeof AdminSistemPenggunaRoute
   '/admin/sistem/peran': typeof AdminSistemPeranRoute
+  '/admin/situs/berita/$id': typeof AdminSitusBeritaIdRoute
+  '/admin/situs/berita/baru': typeof AdminSitusBeritaBaruRoute
+  '/admin/situs/berita/': typeof AdminSitusBeritaIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -190,6 +217,9 @@ export interface FileRouteTypes {
     | '/admin/sistem/log-audit'
     | '/admin/sistem/pengguna'
     | '/admin/sistem/peran'
+    | '/admin/situs/berita/$id'
+    | '/admin/situs/berita/baru'
+    | '/admin/situs/berita/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -208,6 +238,9 @@ export interface FileRouteTypes {
     | '/admin/sistem/log-audit'
     | '/admin/sistem/pengguna'
     | '/admin/sistem/peran'
+    | '/admin/situs/berita/$id'
+    | '/admin/situs/berita/baru'
+    | '/admin/situs/berita'
   id:
     | '__root__'
     | '/'
@@ -227,6 +260,9 @@ export interface FileRouteTypes {
     | '/admin/sistem/log-audit'
     | '/admin/sistem/pengguna'
     | '/admin/sistem/peran'
+    | '/admin/situs/berita/$id'
+    | '/admin/situs/berita/baru'
+    | '/admin/situs/berita/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -357,6 +393,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSistemPeranRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/situs/berita/': {
+      id: '/admin/situs/berita/'
+      path: '/situs/berita'
+      fullPath: '/admin/situs/berita/'
+      preLoaderRoute: typeof AdminSitusBeritaIndexRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/situs/berita/$id': {
+      id: '/admin/situs/berita/$id'
+      path: '/situs/berita/$id'
+      fullPath: '/admin/situs/berita/$id'
+      preLoaderRoute: typeof AdminSitusBeritaIdRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/situs/berita/baru': {
+      id: '/admin/situs/berita/baru'
+      path: '/situs/berita/baru'
+      fullPath: '/admin/situs/berita/baru'
+      preLoaderRoute: typeof AdminSitusBeritaBaruRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
   }
 }
 
@@ -374,6 +431,9 @@ interface AdminRouteRouteChildren {
   AdminSistemLogAuditRoute: typeof AdminSistemLogAuditRoute
   AdminSistemPenggunaRoute: typeof AdminSistemPenggunaRoute
   AdminSistemPeranRoute: typeof AdminSistemPeranRoute
+  AdminSitusBeritaIdRoute: typeof AdminSitusBeritaIdRoute
+  AdminSitusBeritaBaruRoute: typeof AdminSitusBeritaBaruRoute
+  AdminSitusBeritaIndexRoute: typeof AdminSitusBeritaIndexRoute
 }
 
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
@@ -390,6 +450,9 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminSistemLogAuditRoute: AdminSistemLogAuditRoute,
   AdminSistemPenggunaRoute: AdminSistemPenggunaRoute,
   AdminSistemPeranRoute: AdminSistemPeranRoute,
+  AdminSitusBeritaIdRoute: AdminSitusBeritaIdRoute,
+  AdminSitusBeritaBaruRoute: AdminSitusBeritaBaruRoute,
+  AdminSitusBeritaIndexRoute: AdminSitusBeritaIndexRoute,
 }
 
 const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(

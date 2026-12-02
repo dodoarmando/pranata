@@ -18,6 +18,8 @@ export type AdminPath =
 	| "/admin/desa/lembaga"
 	| "/admin/desa/indeks-desa"
 	| "/admin/desa/pengaturan"
+	| "/admin/situs/berita"
+	| "/admin/situs/berita/baru"
 	| "/admin/sistem/pengguna"
 	| "/admin/sistem/peran"
 	| "/admin/sistem/log-audit";
@@ -25,7 +27,8 @@ export type AdminPath =
 export interface NavItem {
 	label: string;
 	to: AdminPath | null;
-	permission: Permission | null;
+	// An array means any of them.
+	permission: Permission | Permission[] | null;
 }
 
 export interface NavGroup {
@@ -106,7 +109,11 @@ export const NAV: NavGroup[] = [
 		items: [
 			{ label: "Hero beranda", to: null, permission: null },
 			{ label: "Sambutan Kepala Desa", to: null, permission: null },
-			{ label: "Berita", to: null, permission: null },
+			{
+				label: "Berita",
+				to: "/admin/situs/berita",
+				permission: ["content.write", "content.publish"],
+			},
 			{ label: "Pengumuman", to: null, permission: null },
 			{ label: "Agenda", to: null, permission: null },
 			{ label: "Halaman", to: null, permission: null },
@@ -146,6 +153,14 @@ export interface VisibleGroup {
 	items: { label: string; to: AdminPath }[];
 }
 
+function allowed(
+	permission: NavItem["permission"],
+	held: readonly Permission[],
+): boolean {
+	if (!permission) return true;
+	return [permission].flat().some((one) => held.includes(one));
+}
+
 // Items the User lacks the Permission for are dropped, and so are groups left
 // with no enabled item.
 export function visibleNav(
@@ -154,7 +169,7 @@ export function visibleNav(
 ): VisibleGroup[] {
 	return groups.flatMap((group) => {
 		const items = group.items.flatMap((item) =>
-			item.to && (!item.permission || permissions.includes(item.permission))
+			item.to && allowed(item.permission, permissions)
 				? [{ label: item.label, to: item.to }]
 				: [],
 		);

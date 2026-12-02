@@ -15,7 +15,7 @@ const ALL: Permission[] = [
 describe("visibleNav", () => {
 	it("shows only the groups that have an enabled item", () => {
 		const groups = visibleNav(ALL);
-		expect(groups.map((g) => g.label)).toEqual(["Desa", "Sistem"]);
+		expect(groups.map((g) => g.label)).toEqual(["Desa", "Situs web", "Sistem"]);
 		expect(groups[0]?.items).toEqual([
 			{ label: "Profil desa", to: "/admin/desa/profil" },
 			{ label: "Wilayah", to: "/admin/desa/wilayah" },
@@ -26,6 +26,9 @@ describe("visibleNav", () => {
 			{ label: "Pengaturan desa", to: "/admin/desa/pengaturan" },
 		]);
 		expect(groups[1]?.items).toEqual([
+			{ label: "Berita", to: "/admin/situs/berita" },
+		]);
+		expect(groups[2]?.items).toEqual([
 			{ label: "Pengguna", to: "/admin/sistem/pengguna" },
 			{ label: "Peran", to: "/admin/sistem/peran" },
 			{ label: "Log audit", to: "/admin/sistem/log-audit" },
@@ -33,7 +36,30 @@ describe("visibleNav", () => {
 	});
 
 	it("hides items whose permission the user lacks", () => {
-		expect(visibleNav(["content.write"])).toEqual([]);
+		expect(visibleNav(["audit.read"]).map((g) => g.label)).toEqual(["Sistem"]);
+		expect(visibleNav(["budget.manage"])).toEqual([]);
+	});
+
+	it("shows an any-of item for either of its permissions", () => {
+		const anyOf: NavGroup[] = [
+			{
+				label: "Situs web",
+				icon: visibleNav(ALL)[0]?.icon as NavGroup["icon"],
+				items: [
+					{
+						label: "Berita",
+						to: "/admin/desa/profil",
+						permission: ["content.write", "content.publish"],
+					},
+				],
+			},
+		];
+		for (const permission of ["content.write", "content.publish"] as const) {
+			expect(visibleNav([permission], anyOf)[0]?.items).toEqual([
+				{ label: "Berita", to: "/admin/desa/profil" },
+			]);
+		}
+		expect(visibleNav(["village.manage"], anyOf)).toEqual([]);
 	});
 
 	it("shows every enabled item, including the Sistem group, with all permissions", () => {

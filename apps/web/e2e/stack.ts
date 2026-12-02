@@ -56,6 +56,28 @@ export function villageAdminAccessLink(): string {
 	).trim();
 }
 
+// A fifth and a sixth, for the website content specs (R1-C): content.spec.ts
+// uses the first, website.spec.ts the second.
+export const WEBSITE_ADMIN_USERNAME = "situs";
+export const WEBSITE_ADMIN_PASSWORD = "situs-password-123";
+
+export function websiteAdminAccessLink(): string {
+	return readFileSync(
+		resolve(repoRoot, "target/e2e/access-link-website.txt"),
+		"utf8",
+	).trim();
+}
+
+export const WEBSITE_ADMIN2_USERNAME = "situs2";
+export const WEBSITE_ADMIN2_PASSWORD = "situs2-password-123";
+
+export function websiteAdmin2AccessLink(): string {
+	return readFileSync(
+		resolve(repoRoot, "target/e2e/access-link-website-2.txt"),
+		"utf8",
+	).trim();
+}
+
 // The first Administrator of the --no-init pod, which has no Village yet.
 export const SETUP_ADMIN_USERNAME = "siap";
 export const SETUP_ADMIN_PASSWORD = "siap-password-123";
