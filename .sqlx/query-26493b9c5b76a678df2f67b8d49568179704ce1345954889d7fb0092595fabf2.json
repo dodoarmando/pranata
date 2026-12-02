@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.title, cover.asset_id AS \"asset_id!\"\n           FROM content_items c\n           JOIN albums a ON a.item_id = c.id\n           JOIN LATERAL (\n               SELECT p.asset_id FROM album_photos p\n               JOIN media_assets m ON m.id = p.asset_id\n               WHERE p.album_id = c.id AND m.kind = 'image' AND m.status = 'ready'\n               ORDER BY p.position, p.asset_id LIMIT 1\n           ) cover ON true\n           WHERE c.kind = 'album' AND c.status = 'published'\n           ORDER BY c.first_published_at DESC, c.id DESC\n           LIMIT $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_items",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "asset_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "album_photos",
+            "name": "asset_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "26493b9c5b76a678df2f67b8d49568179704ce1345954889d7fb0092595fabf2"
+}

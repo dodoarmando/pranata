@@ -21,9 +21,12 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ListPublicAlbumsParams,
   ListPublicEventsParams,
   ListPublicNewsParams,
   Problem,
+  PublicAlbumLookup,
+  PublicAlbumPage,
   PublicAnnouncementLookup,
   PublicAnnouncementSummary,
   PublicCategory,
@@ -36,6 +39,7 @@ import type {
   PublicPageLink,
   PublicPageLookup,
   PublicVillageMap,
+  SignInPhoto,
   VillageProfile
 } from '../model';
 
@@ -61,6 +65,259 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getListPublicAlbumsUrl = (params?: ListPublicAlbumsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/public/albums?${stringifiedParams}` : `/api/public/albums`
+}
+
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (field `page`, code `invalid`).
+ * @summary Published Albums, newest first publication first.
+ */
+export const listPublicAlbums = async (params?: ListPublicAlbumsParams, options?: Parameters<typeof apiFetch>[1]): Promise<PublicAlbumPage> => {
+
+  return apiFetch<PublicAlbumPage>(getListPublicAlbumsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPublicAlbumsQueryKey = (params?: ListPublicAlbumsParams,) => {
+    return [
+    `/api/public/albums`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListPublicAlbumsQueryOptions = <TData = Awaited<ReturnType<typeof listPublicAlbums>>, TError = ErrorType<Problem>>(params?: ListPublicAlbumsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicAlbums>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPublicAlbumsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPublicAlbums>>> = ({ signal }) => listPublicAlbums(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPublicAlbums>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPublicAlbumsQueryResult = NonNullable<Awaited<ReturnType<typeof listPublicAlbums>>>
+export type ListPublicAlbumsQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (field `page`, code `invalid`).
+ * @summary Published Albums, newest first publication first.
+ */
+export function useListPublicAlbums<TData = Awaited<ReturnType<typeof listPublicAlbums>>, TError = ErrorType<Problem>>(
+ params: undefined |  ListPublicAlbumsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicAlbums>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPublicAlbums>>,
+          TError,
+          Awaited<ReturnType<typeof listPublicAlbums>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (field `page`, code `invalid`).
+ * @summary Published Albums, newest first publication first.
+ */
+export function useListPublicAlbums<TData = Awaited<ReturnType<typeof listPublicAlbums>>, TError = ErrorType<Problem>>(
+ params?: ListPublicAlbumsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicAlbums>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPublicAlbums>>,
+          TError,
+          Awaited<ReturnType<typeof listPublicAlbums>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (field `page`, code `invalid`).
+ * @summary Published Albums, newest first publication first.
+ */
+export function useListPublicAlbums<TData = Awaited<ReturnType<typeof listPublicAlbums>>, TError = ErrorType<Problem>>(
+ params?: ListPublicAlbumsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicAlbums>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (field `page`, code `invalid`).
+ * @summary Published Albums, newest first publication first.
+ */
+export function useListPublicAlbums<TData = Awaited<ReturnType<typeof listPublicAlbums>>, TError = ErrorType<Problem>>(
+ params?: ListPublicAlbumsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicAlbums>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListPublicAlbumsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetPublicAlbumUrl = (slug: string,) => {
+
+
+
+
+  return `/api/public/albums/${slug}`
+}
+
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The published Album at an address, or the current address of an old one
+(`moved`; the public site answers it with a 301, D-25). Only ready photos
+appear.
+ */
+export const getPublicAlbum = async (slug: string, options?: Parameters<typeof apiFetch>[1]): Promise<PublicAlbumLookup> => {
+
+  return apiFetch<PublicAlbumLookup>(getGetPublicAlbumUrl(slug),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicAlbumQueryKey = (slug: string,) => {
+    return [
+    `/api/public/albums/${slug}`
+    ] as const;
+    }
+
+
+export const getGetPublicAlbumQueryOptions = <TData = Awaited<ReturnType<typeof getPublicAlbum>>, TError = ErrorType<Problem>>(slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicAlbum>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicAlbumQueryKey(slug);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicAlbum>>> = ({ signal }) => getPublicAlbum(slug, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: slug !== null && slug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicAlbum>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicAlbumQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicAlbum>>>
+export type GetPublicAlbumQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The published Album at an address, or the current address of an old one
+(`moved`; the public site answers it with a 301, D-25). Only ready photos
+appear.
+ */
+export function useGetPublicAlbum<TData = Awaited<ReturnType<typeof getPublicAlbum>>, TError = ErrorType<Problem>>(
+ slug: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicAlbum>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicAlbum>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicAlbum>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The published Album at an address, or the current address of an old one
+(`moved`; the public site answers it with a 301, D-25). Only ready photos
+appear.
+ */
+export function useGetPublicAlbum<TData = Awaited<ReturnType<typeof getPublicAlbum>>, TError = ErrorType<Problem>>(
+ slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicAlbum>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicAlbum>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicAlbum>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The published Album at an address, or the current address of an old one
+(`moved`; the public site answers it with a 301, D-25). Only ready photos
+appear.
+ */
+export function useGetPublicAlbum<TData = Awaited<ReturnType<typeof getPublicAlbum>>, TError = ErrorType<Problem>>(
+ slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicAlbum>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The published Album at an address, or the current address of an old one
+(`moved`; the public site answers it with a 301, D-25). Only ready photos
+appear.
+ */
+export function useGetPublicAlbum<TData = Awaited<ReturnType<typeof getPublicAlbum>>, TError = ErrorType<Problem>>(
+ slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicAlbum>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicAlbumQueryOptions(slug,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export const getListPublicAnnouncementsUrl = () => {
 
@@ -1423,6 +1680,134 @@ export function useGetPublicPage<TData = Awaited<ReturnType<typeof getPublicPage
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetPublicPageQueryOptions(slug,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetSignInPhotosUrl = () => {
+
+
+
+
+  return `/api/public/sign-in-photos`
+}
+
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The photos of the sign-in carousel: the first ready photo of each of the
+five most recently published Albums, newest first, captioned with the
+Album's title. Empty when there is none.
+ */
+export const getSignInPhotos = async ( options?: Parameters<typeof apiFetch>[1]): Promise<SignInPhoto[]> => {
+
+  return apiFetch<SignInPhoto[]>(getGetSignInPhotosUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSignInPhotosQueryKey = () => {
+    return [
+    `/api/public/sign-in-photos`
+    ] as const;
+    }
+
+
+export const getGetSignInPhotosQueryOptions = <TData = Awaited<ReturnType<typeof getSignInPhotos>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSignInPhotos>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSignInPhotosQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSignInPhotos>>> = ({ signal }) => getSignInPhotos({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSignInPhotos>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSignInPhotosQueryResult = NonNullable<Awaited<ReturnType<typeof getSignInPhotos>>>
+export type GetSignInPhotosQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The photos of the sign-in carousel: the first ready photo of each of the
+five most recently published Albums, newest first, captioned with the
+Album's title. Empty when there is none.
+ */
+export function useGetSignInPhotos<TData = Awaited<ReturnType<typeof getSignInPhotos>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSignInPhotos>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSignInPhotos>>,
+          TError,
+          Awaited<ReturnType<typeof getSignInPhotos>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The photos of the sign-in carousel: the first ready photo of each of the
+five most recently published Albums, newest first, captioned with the
+Album's title. Empty when there is none.
+ */
+export function useGetSignInPhotos<TData = Awaited<ReturnType<typeof getSignInPhotos>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSignInPhotos>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSignInPhotos>>,
+          TError,
+          Awaited<ReturnType<typeof getSignInPhotos>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The photos of the sign-in carousel: the first ready photo of each of the
+five most recently published Albums, newest first, captioned with the
+Album's title. Empty when there is none.
+ */
+export function useGetSignInPhotos<TData = Awaited<ReturnType<typeof getSignInPhotos>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSignInPhotos>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The photos of the sign-in carousel: the first ready photo of each of the
+five most recently published Albums, newest first, captioned with the
+Album's title. Empty when there is none.
+ */
+export function useGetSignInPhotos<TData = Awaited<ReturnType<typeof getSignInPhotos>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSignInPhotos>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSignInPhotosQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

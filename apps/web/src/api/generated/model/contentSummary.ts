@@ -10,6 +10,7 @@ import type { ContentAuthor } from './contentAuthor';
 import type { ContentId } from './contentId';
 import type { ContentKind } from './contentKind';
 import type { ContentStatus } from './contentStatus';
+import type { MediaRef } from './mediaRef';
 import type { PageMenu } from './pageMenu';
 
 /**
@@ -23,6 +24,7 @@ export interface ContentSummary {
   /** Whether an Event is cancelled; false for the other kinds. */
   cancelled: boolean;
   category?: CategoryRef | null;
+  cover?: MediaRef | null;
   /**
      * End of an Event.
      * @nullable
@@ -43,6 +45,11 @@ export interface ContentSummary {
      */
   location?: string | null;
   parent_menu?: PageMenu | null;
+  /**
+     * Photos in an Album, ready or not.
+     * @nullable
+     */
+  photo_count?: number | null;
   /**
      * Set on the first publish, for the kinds with a detail page (D-25).
      * @nullable

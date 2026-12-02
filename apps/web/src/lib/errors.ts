@@ -100,6 +100,10 @@ const MESSAGES: Record<string, string> = {
 	location_length: "Lokasi 1–150 karakter.",
 	cover_not_ready: "Foto sampul masih diproses. Tunggu sebentar.",
 	photo_not_image: "Berkas ini bukan foto.",
+	album_empty:
+		"Tambahkan minimal satu foto yang sudah selesai diproses sebelum menerbitkan.",
+	too_many_photos: "Satu album paling banyak 300 foto.",
+	album_photo_not_found: "Foto tidak ditemukan di album ini.",
 	slug_invalid:
 		"Alamat hanya boleh berisi huruf kecil, angka, dan tanda hubung.",
 	slug_taken: "Alamat ini sudah dipakai.",

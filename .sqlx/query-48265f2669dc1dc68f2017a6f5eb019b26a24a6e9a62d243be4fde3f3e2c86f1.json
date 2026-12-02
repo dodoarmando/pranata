@@ -1,0 +1,67 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.slug AS \"slug!\", c.title, a.held_on,\n                  (SELECT count(*) FROM album_photos p\n                   JOIN media_assets m ON m.id = p.asset_id\n                   WHERE p.album_id = c.id AND m.kind = 'image' AND m.status = 'ready')\n                      AS \"photo_count!\",\n                  (SELECT p.asset_id FROM album_photos p\n                   JOIN media_assets m ON m.id = p.asset_id\n                   WHERE p.album_id = c.id AND m.kind = 'image' AND m.status = 'ready'\n                   ORDER BY p.position, p.asset_id LIMIT 1) AS cover_asset_id\n           FROM content_items c\n           JOIN albums a ON a.item_id = c.id\n           WHERE c.kind = 'album' AND c.status = 'published'\n           ORDER BY c.first_published_at DESC, c.id DESC\n           LIMIT $1 OFFSET $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "slug!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_items",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_items",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "held_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "albums",
+            "name": "held_on"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "photo_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "cover_asset_id",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      true,
+      false,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "48265f2669dc1dc68f2017a6f5eb019b26a24a6e9a62d243be4fde3f3e2c86f1"
+}

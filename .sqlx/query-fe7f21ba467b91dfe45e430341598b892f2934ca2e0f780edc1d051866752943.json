@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n               SELECT 1 FROM album_photos p\n               JOIN media_assets m ON m.id = p.asset_id\n               WHERE p.album_id = $1 AND m.kind = 'image' AND m.status = 'ready'\n           ) AS \"ready!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ready!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "fe7f21ba467b91dfe45e430341598b892f2934ca2e0f780edc1d051866752943"
+}

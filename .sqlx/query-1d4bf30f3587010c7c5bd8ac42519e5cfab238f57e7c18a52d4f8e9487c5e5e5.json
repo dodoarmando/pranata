@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE album_photos SET caption = $3 WHERE album_id = $1 AND asset_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1d4bf30f3587010c7c5bd8ac42519e5cfab238f57e7c18a52d4f8e9487c5e5e5"
+}
