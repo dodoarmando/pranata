@@ -18,7 +18,7 @@ use crate::{
     access::Permission,
     auth::{CurrentUser, session::AuthSession},
     content::{
-        self, ContentKind, ContentList, ContentStatus, ContentSummary, ListFilter,
+        self, ContentKind, ContentList, ContentStatus, ContentSummary, ListFilter, PageMenu,
         announcements::{self, Effect},
         events::When,
         workflow::{Actor, Transition},
@@ -69,6 +69,10 @@ pub struct ContentQuery {
     /// is over.
     #[param(value_type = Option<When>)]
     when: Option<String>,
+    /// Pages only: the menu they sit under (`profile`, `government`,
+    /// `village_data`, `information`); they are then listed in its order.
+    #[param(value_type = Option<PageMenu>)]
+    menu: Option<String>,
     /// From 1; 20 items per page.
     #[param(value_type = Option<i64>, minimum = 1)]
     page: Option<String>,
@@ -128,6 +132,13 @@ fn filter_from(
         }
         when
     });
+    let menu = present(query.menu.as_ref()).and_then(|text| {
+        let menu = PageMenu::parse(text);
+        if menu.is_none() {
+            errors.push(invalid("menu", "invalid"));
+        }
+        menu
+    });
     let page = content::page_number(query.page.as_deref()).unwrap_or_else(|_| {
         errors.push(invalid("page", "invalid"));
         1
@@ -142,6 +153,7 @@ fn filter_from(
             today,
             when,
             now,
+            menu,
             page,
         }),
         _ => Err(ApiError::Validation(errors)),
@@ -151,7 +163,7 @@ fn filter_from(
 /// A page of items of one kind, newest change first.
 ///
 /// # Errors
-/// 403 `permission_denied`; 422 `validation_failed` (field `kind`, codes `required`, `invalid`; fields `status`, `mine`, `effect`, `when`, `page`, code `invalid`).
+/// 403 `permission_denied`; 422 `validation_failed` (field `kind`, codes `required`, `invalid`; fields `status`, `mine`, `effect`, `when`, `menu`, `page`, code `invalid`).
 #[utoipa::path(
     get,
     path = "/admin/content",

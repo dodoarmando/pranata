@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COALESCE(MAX(menu_position) + 1, 0) AS \"position!\"\n           FROM pages WHERE parent_menu = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "position!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "60d734576649229cb80abc20f1f84814769a06a40cbe3f56cf7d162b06c1ecbb"
+}

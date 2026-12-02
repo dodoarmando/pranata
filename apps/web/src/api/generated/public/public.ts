@@ -33,6 +33,8 @@ import type {
   PublicGovernment,
   PublicNewsLookup,
   PublicNewsPage,
+  PublicPageLink,
+  PublicPageLookup,
   PublicVillageMap,
   VillageProfile
 } from '../model';
@@ -1170,6 +1172,257 @@ export function useGetPublicNews<TData = Awaited<ReturnType<typeof getPublicNews
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetPublicNewsQueryOptions(slug,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListPublicPagesUrl = () => {
+
+
+
+
+  return `/api/public/pages`
+}
+
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The Published Pages for the navigation, by menu in the fixed menu order
+(`profile`, `government`, `village_data`, `information`), then by position.
+ */
+export const listPublicPages = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PublicPageLink[]> => {
+
+  return apiFetch<PublicPageLink[]>(getListPublicPagesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPublicPagesQueryKey = () => {
+    return [
+    `/api/public/pages`
+    ] as const;
+    }
+
+
+export const getListPublicPagesQueryOptions = <TData = Awaited<ReturnType<typeof listPublicPages>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicPages>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPublicPagesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPublicPages>>> = ({ signal }) => listPublicPages({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPublicPages>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPublicPagesQueryResult = NonNullable<Awaited<ReturnType<typeof listPublicPages>>>
+export type ListPublicPagesQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The Published Pages for the navigation, by menu in the fixed menu order
+(`profile`, `government`, `village_data`, `information`), then by position.
+ */
+export function useListPublicPages<TData = Awaited<ReturnType<typeof listPublicPages>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicPages>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPublicPages>>,
+          TError,
+          Awaited<ReturnType<typeof listPublicPages>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The Published Pages for the navigation, by menu in the fixed menu order
+(`profile`, `government`, `village_data`, `information`), then by position.
+ */
+export function useListPublicPages<TData = Awaited<ReturnType<typeof listPublicPages>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicPages>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPublicPages>>,
+          TError,
+          Awaited<ReturnType<typeof listPublicPages>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The Published Pages for the navigation, by menu in the fixed menu order
+(`profile`, `government`, `village_data`, `information`), then by position.
+ */
+export function useListPublicPages<TData = Awaited<ReturnType<typeof listPublicPages>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicPages>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The Published Pages for the navigation, by menu in the fixed menu order
+(`profile`, `government`, `village_data`, `information`), then by position.
+ */
+export function useListPublicPages<TData = Awaited<ReturnType<typeof listPublicPages>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicPages>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListPublicPagesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetPublicPageUrl = (slug: string,) => {
+
+
+
+
+  return `/api/public/pages/${slug}`
+}
+
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The Page at an address, or the current address of an old one (`moved`; the
+public site answers it with a 301, D-25). The address does not depend on
+the Page's menu.
+ */
+export const getPublicPage = async (slug: string, options?: Parameters<typeof apiFetch>[1]): Promise<PublicPageLookup> => {
+
+  return apiFetch<PublicPageLookup>(getGetPublicPageUrl(slug),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicPageQueryKey = (slug: string,) => {
+    return [
+    `/api/public/pages/${slug}`
+    ] as const;
+    }
+
+
+export const getGetPublicPageQueryOptions = <TData = Awaited<ReturnType<typeof getPublicPage>>, TError = ErrorType<Problem>>(slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicPageQueryKey(slug);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicPage>>> = ({ signal }) => getPublicPage(slug, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: slug !== null && slug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicPage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicPageQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicPage>>>
+export type GetPublicPageQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The Page at an address, or the current address of an old one (`moved`; the
+public site answers it with a 301, D-25). The address does not depend on
+the Page's menu.
+ */
+export function useGetPublicPage<TData = Awaited<ReturnType<typeof getPublicPage>>, TError = ErrorType<Problem>>(
+ slug: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicPage>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicPage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The Page at an address, or the current address of an old one (`moved`; the
+public site answers it with a 301, D-25). The address does not depend on
+the Page's menu.
+ */
+export function useGetPublicPage<TData = Awaited<ReturnType<typeof getPublicPage>>, TError = ErrorType<Problem>>(
+ slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicPage>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicPage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The Page at an address, or the current address of an old one (`moved`; the
+public site answers it with a 301, D-25). The address does not depend on
+the Page's menu.
+ */
+export function useGetPublicPage<TData = Awaited<ReturnType<typeof getPublicPage>>, TError = ErrorType<Problem>>(
+ slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `not_found` or `village_not_initialized`.
+ * @summary The Page at an address, or the current address of an old one (`moved`; the
+public site answers it with a 301, D-25). The address does not depend on
+the Page's menu.
+ */
+export function useGetPublicPage<TData = Awaited<ReturnType<typeof getPublicPage>>, TError = ErrorType<Problem>>(
+ slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicPageQueryOptions(slug,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

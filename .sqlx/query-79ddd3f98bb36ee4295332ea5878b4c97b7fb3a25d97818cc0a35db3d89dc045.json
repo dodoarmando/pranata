@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.slug AS \"slug!\", c.title, p.parent_menu\n           FROM content_items c\n           JOIN pages p ON p.item_id = c.id\n           WHERE c.kind = 'page' AND c.status = 'published'\n           ORDER BY CASE p.parent_menu WHEN 'profile' THEN 0 WHEN 'government' THEN 1\n                                       WHEN 'village_data' THEN 2 ELSE 3 END,\n                    p.menu_position, c.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "slug!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_items",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_items",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "parent_menu",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "pages",
+            "name": "parent_menu"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "79ddd3f98bb36ee4295332ea5878b4c97b7fb3a25d97818cc0a35db3d89dc045"
+}

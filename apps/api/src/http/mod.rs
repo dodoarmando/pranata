@@ -12,6 +12,7 @@ pub mod institutions;
 pub mod json;
 pub mod map;
 pub mod news;
+pub mod pages;
 pub mod passkeys;
 pub mod purge;
 pub mod region;
@@ -52,6 +53,7 @@ pub fn api_router(limiter: &client_ip::AuthLimiter) -> OpenApiRouter<AppState> {
             .merge(news::router())
             .merge(announcements::router())
             .merge(events::router())
+            .merge(pages::router())
             .merge(users::router())
             .merge(roles::router())
             .merge(region::router())
