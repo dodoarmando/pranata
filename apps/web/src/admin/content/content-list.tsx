@@ -168,7 +168,7 @@ export function ContentListScreen({
 	onOpen?: (item: ContentSummary) => void;
 	extras?: ExtraActions;
 	// Added to the list request, for a filter of one kind (a Page's menu).
-	params?: Pick<ListContentParams, "menu">;
+	params?: Pick<ListContentParams, "menu" | "year">;
 	// Controls beside the title search.
 	toolbar?: ReactNode;
 	// Shown before the row menu, for what only one kind does to a row.

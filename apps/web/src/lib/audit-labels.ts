@@ -38,6 +38,7 @@ export const OBJECT_LABELS: Record<string, string> = {
 	page: "Halaman",
 	album: "Album",
 	important_contact: "Kontak penting",
+	transparency_document: "Dokumen transparansi",
 };
 
 function labelFrom(table: Record<string, string>, key: string): string {
