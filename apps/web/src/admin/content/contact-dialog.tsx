@@ -142,6 +142,8 @@ function ExistingContact({
 }
 
 function ContactCategories(props: BodyProps) {
+	const { session } = useRouteContext({ from: "/admin" });
+	const canManage = can(session, "content.publish");
 	const categories = useListContactCategories();
 	if (categories.isError) {
 		return (
@@ -161,8 +163,9 @@ function ContactCategories(props: BodyProps) {
 					</DialogDescription>
 				</DialogHeader>
 				<p role="note" className="rounded-lg border bg-muted/40 p-3 text-sm">
-					Belum ada kategori kontak. Tambahkan kategori lebih dulu lewat "Kelola
-					kategori kontak" di daftar kontak.
+					{canManage
+						? 'Belum ada kategori kontak. Tambahkan kategori lebih dulu lewat "Kelola kategori kontak" di daftar kontak.'
+						: "Belum ada kategori kontak. Minta penerbit menambahkan kategori kontak lebih dulu."}
 				</p>
 			</>
 		);
