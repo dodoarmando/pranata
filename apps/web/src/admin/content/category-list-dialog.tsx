@@ -97,7 +97,13 @@ export const CONTACT_CATEGORY_HOOKS: CategoryHooks = {
 export function CategoryListDialog({
 	title,
 	hooks,
-}: Readonly<{ title: string; hooks: CategoryHooks }>) {
+	label = "Kelola kategori",
+}: Readonly<{
+	title: string;
+	hooks: CategoryHooks;
+	// The button's text.
+	label?: string;
+}>) {
 	const queryClient = useQueryClient();
 	const list = hooks.useList();
 	const create = hooks.useCreate();
@@ -153,7 +159,7 @@ export function CategoryListDialog({
 			<DialogTrigger
 				render={<Button type="button" variant="ghost" size="sm" />}
 			>
-				Kelola kategori
+				{label}
 			</DialogTrigger>
 			<DialogContent>
 				<DialogHeader>

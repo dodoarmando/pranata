@@ -26,6 +26,7 @@ import { Route as AdminDesaWilayahRouteImport } from './routes/admin/desa/wilaya
 import { Route as AdminSistemLogAuditRouteImport } from './routes/admin/sistem/log-audit'
 import { Route as AdminSistemPenggunaRouteImport } from './routes/admin/sistem/pengguna'
 import { Route as AdminSistemPeranRouteImport } from './routes/admin/sistem/peran'
+import { Route as AdminSitusKontakRouteImport } from './routes/admin/situs/kontak'
 import { Route as AdminSitusAgendaIndexRouteImport } from './routes/admin/situs/agenda/index'
 import { Route as AdminSitusAgendaIdRouteImport } from './routes/admin/situs/agenda/$id'
 import { Route as AdminSitusAgendaBaruRouteImport } from './routes/admin/situs/agenda/baru'
@@ -127,6 +128,11 @@ const AdminSistemPeranRoute = AdminSistemPeranRouteImport.update({
   path: '/sistem/peran',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminSitusKontakRoute = AdminSitusKontakRouteImport.update({
+  id: '/situs/kontak',
+  path: '/situs/kontak',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const AdminSitusAgendaIndexRoute = AdminSitusAgendaIndexRouteImport.update({
   id: '/situs/agenda/',
   path: '/situs/agenda/',
@@ -223,6 +229,7 @@ export interface FileRoutesByFullPath {
   '/admin/sistem/log-audit': typeof AdminSistemLogAuditRoute
   '/admin/sistem/pengguna': typeof AdminSistemPenggunaRoute
   '/admin/sistem/peran': typeof AdminSistemPeranRoute
+  '/admin/situs/kontak': typeof AdminSitusKontakRoute
   '/admin/situs/agenda/$id': typeof AdminSitusAgendaIdRoute
   '/admin/situs/agenda/baru': typeof AdminSitusAgendaBaruRoute
   '/admin/situs/berita/$id': typeof AdminSitusBeritaIdRoute
@@ -256,6 +263,7 @@ export interface FileRoutesByTo {
   '/admin/sistem/log-audit': typeof AdminSistemLogAuditRoute
   '/admin/sistem/pengguna': typeof AdminSistemPenggunaRoute
   '/admin/sistem/peran': typeof AdminSistemPeranRoute
+  '/admin/situs/kontak': typeof AdminSitusKontakRoute
   '/admin/situs/agenda/$id': typeof AdminSitusAgendaIdRoute
   '/admin/situs/agenda/baru': typeof AdminSitusAgendaBaruRoute
   '/admin/situs/berita/$id': typeof AdminSitusBeritaIdRoute
@@ -291,6 +299,7 @@ export interface FileRoutesById {
   '/admin/sistem/log-audit': typeof AdminSistemLogAuditRoute
   '/admin/sistem/pengguna': typeof AdminSistemPenggunaRoute
   '/admin/sistem/peran': typeof AdminSistemPeranRoute
+  '/admin/situs/kontak': typeof AdminSitusKontakRoute
   '/admin/situs/agenda/$id': typeof AdminSitusAgendaIdRoute
   '/admin/situs/agenda/baru': typeof AdminSitusAgendaBaruRoute
   '/admin/situs/berita/$id': typeof AdminSitusBeritaIdRoute
@@ -327,6 +336,7 @@ export interface FileRouteTypes {
     | '/admin/sistem/log-audit'
     | '/admin/sistem/pengguna'
     | '/admin/sistem/peran'
+    | '/admin/situs/kontak'
     | '/admin/situs/agenda/$id'
     | '/admin/situs/agenda/baru'
     | '/admin/situs/berita/$id'
@@ -360,6 +370,7 @@ export interface FileRouteTypes {
     | '/admin/sistem/log-audit'
     | '/admin/sistem/pengguna'
     | '/admin/sistem/peran'
+    | '/admin/situs/kontak'
     | '/admin/situs/agenda/$id'
     | '/admin/situs/agenda/baru'
     | '/admin/situs/berita/$id'
@@ -394,6 +405,7 @@ export interface FileRouteTypes {
     | '/admin/sistem/log-audit'
     | '/admin/sistem/pengguna'
     | '/admin/sistem/peran'
+    | '/admin/situs/kontak'
     | '/admin/situs/agenda/$id'
     | '/admin/situs/agenda/baru'
     | '/admin/situs/berita/$id'
@@ -539,6 +551,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSistemPeranRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/situs/kontak': {
+      id: '/admin/situs/kontak'
+      path: '/situs/kontak'
+      fullPath: '/admin/situs/kontak'
+      preLoaderRoute: typeof AdminSitusKontakRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/admin/situs/agenda/': {
       id: '/admin/situs/agenda/'
       path: '/situs/agenda'
@@ -661,6 +680,7 @@ interface AdminRouteRouteChildren {
   AdminSistemLogAuditRoute: typeof AdminSistemLogAuditRoute
   AdminSistemPenggunaRoute: typeof AdminSistemPenggunaRoute
   AdminSistemPeranRoute: typeof AdminSistemPeranRoute
+  AdminSitusKontakRoute: typeof AdminSitusKontakRoute
   AdminSitusAgendaIdRoute: typeof AdminSitusAgendaIdRoute
   AdminSitusAgendaBaruRoute: typeof AdminSitusAgendaBaruRoute
   AdminSitusBeritaIdRoute: typeof AdminSitusBeritaIdRoute
@@ -692,6 +712,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminSistemLogAuditRoute: AdminSistemLogAuditRoute,
   AdminSistemPenggunaRoute: AdminSistemPenggunaRoute,
   AdminSistemPeranRoute: AdminSistemPeranRoute,
+  AdminSitusKontakRoute: AdminSitusKontakRoute,
   AdminSitusAgendaIdRoute: AdminSitusAgendaIdRoute,
   AdminSitusAgendaBaruRoute: AdminSitusAgendaBaruRoute,
   AdminSitusBeritaIdRoute: AdminSitusBeritaIdRoute,
