@@ -196,7 +196,8 @@ fn item_search_text(title: &str, body: &RichTextDoc, category_name: &str) -> Str
 
 /// Rewrite the search text of every News Post in the Category, after it was
 /// renamed to `name`, in the caller's transaction. Leaves `updated_at` alone:
-/// nothing an editor sees changed.
+/// nothing an editor sees changed. The items are read `FOR UPDATE`, so a
+/// concurrent edit finishes first and is never overwritten with stale text.
 ///
 /// # Errors
 /// Fails when reading or writing fails, or a stored body is invalid.
@@ -208,7 +209,9 @@ pub async fn refresh_category_search_text(
     let rows = sqlx::query!(
         "SELECT c.id, c.title, n.body
          FROM content_items c JOIN news_posts n ON n.item_id = c.id
-         WHERE n.category_id = $1",
+         WHERE n.category_id = $1
+         ORDER BY c.id
+         FOR UPDATE OF c",
         category.0,
     )
     .fetch_all(&mut *conn)

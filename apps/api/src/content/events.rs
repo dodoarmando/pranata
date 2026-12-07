@@ -289,7 +289,8 @@ fn item_search_text(
 
 /// Rewrite the search text of every Event in the Category, after it was
 /// renamed to `name`, in the caller's transaction. Leaves `updated_at` alone:
-/// nothing an editor sees changed.
+/// nothing an editor sees changed. The items are read `FOR UPDATE`, so a
+/// concurrent edit finishes first and is never overwritten with stale text.
 ///
 /// # Errors
 /// Fails when reading or writing fails, or a stored body is invalid.
@@ -301,7 +302,9 @@ pub async fn refresh_category_search_text(
     let rows = sqlx::query!(
         "SELECT c.id, c.title, e.body, e.location
          FROM content_items c JOIN events e ON e.item_id = c.id
-         WHERE e.category_id = $1",
+         WHERE e.category_id = $1
+         ORDER BY c.id
+         FOR UPDATE OF c",
         category.0,
     )
     .fetch_all(&mut *conn)
