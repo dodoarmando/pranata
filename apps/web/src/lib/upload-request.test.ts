@@ -118,6 +118,14 @@ describe("uploadWithProgress", () => {
 		expect(errorCode(error)).toBe("file_too_large");
 	});
 
+	it("rejects a 2xx answer that is not json (a captive portal)", async () => {
+		const promise = uploadWithProgress(blob, "foto.jpg", "image");
+		FakeXhr.last.status = 200;
+		FakeXhr.last.responseText = "<html>Masuk ke Wi-Fi</html>";
+		FakeXhr.last.onload?.();
+		await expect(promise).rejects.toBeInstanceOf(TypeError);
+	});
+
 	it("aborts when the signal fires", async () => {
 		const controller = new AbortController();
 		const promise = uploadWithProgress(blob, "foto.jpg", "image", {

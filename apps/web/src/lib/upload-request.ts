@@ -72,7 +72,12 @@ export function uploadWithProgress(
 		xhr.onload = () => {
 			finish();
 			if (xhr.status >= 200 && xhr.status < 300) {
-				resolve(JSON.parse(xhr.responseText) as MediaAsset);
+				// A captive portal answers 200 with a page: settle, never hang.
+				try {
+					resolve(JSON.parse(xhr.responseText) as MediaAsset);
+				} catch {
+					reject(new TypeError("unreadable response"));
+				}
 				return;
 			}
 			const problem = readProblem(xhr.responseText);
