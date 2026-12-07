@@ -664,3 +664,121 @@ test.describe("home page lists", () => {
 		expect((await analyzeAxe(admin)).violations).toEqual([]);
 	});
 });
+
+test.describe("home hero and head's welcome", () => {
+	const HERO = "/admin/situs/hero";
+	const WELCOME = "/admin/situs/sambutan";
+
+	async function csrf(): Promise<Record<string, string>> {
+		const me = (await (await admin.request.get("/api/auth/me")).json()) as {
+			csrf_token: string;
+		};
+		return { "x-csrf-token": me.csrf_token };
+	}
+
+	test("the hero button needs both parts and the saved hero is public", async () => {
+		await admin.goto(HERO);
+		await expect(
+			admin.getByRole("heading", { name: "Hero beranda", level: 2 }),
+		).toBeVisible();
+		await admin.getByLabel("Judul", { exact: true }).fill("Selamat datang");
+		await admin.getByLabel("Teks tombol").fill("Profil");
+		await admin.getByRole("button", { name: "Simpan", exact: true }).click();
+		// The same copy also shows as a toast, so look at the field's own error.
+		await expect(
+			admin.locator('[data-slot="field-error"]').filter({
+				hasText: "Isi teks tombol dan tujuannya, atau kosongkan keduanya.",
+			}),
+		).toBeVisible();
+
+		await admin.getByLabel("Tujuan tombol").fill("/halaman/profil");
+		await admin.getByLabel("Subjudul").fill("Desa yang rukun.");
+		await admin.getByRole("button", { name: "Simpan", exact: true }).click();
+		await expect(admin.getByText("Hero beranda disimpan.")).toBeVisible();
+
+		const village = await admin.request.get("/api/public/village");
+		expect(village.ok()).toBeTruthy();
+		const { home_hero: hero } = (await village.json()) as {
+			home_hero: {
+				heading: string;
+				lead: string;
+				button: { label: string; target: string };
+			};
+		};
+		expect(hero.heading).toBe("Selamat datang");
+		expect(hero.lead).toBe("Desa yang rukun.");
+		expect(hero.button).toEqual({ label: "Profil", target: "/halaman/profil" });
+	});
+
+	test("welcome warns when the head's tenure has ended", async () => {
+		const headers = await csrf();
+		const positions = (await (
+			await admin.request.get("/api/admin/positions")
+		).json()) as { id: string; kind: string }[];
+		const head = positions.find((p) => p.kind === "village_head");
+		expect(head, "the village head Position").toBeDefined();
+		const official = await admin.request.post("/api/admin/officials", {
+			headers,
+			data: { name: "Kepala Uji Sambutan", nipd: null, photo_asset_id: null },
+		});
+		expect(official.ok(), "create official").toBeTruthy();
+		const { id: officialId } = (await official.json()) as { id: string };
+		// Far in the past, so it overlaps no other Tenure of the Position.
+		const tenure = await admin.request.post("/api/admin/tenures", {
+			headers,
+			data: {
+				position_id: head?.id,
+				official_id: officialId,
+				kind: "definitive",
+				starts_on: "2000-01-01",
+				ends_on: "2000-12-31",
+				decree_number: null,
+			},
+		});
+		expect(tenure.ok(), "record the tenure").toBeTruthy();
+
+		// Whoever signed last is named: earlier specs may have recorded a head.
+		const current = await admin.request.get("/api/admin/welcome");
+		const { signer, warning } = (await current.json()) as {
+			signer: { name: string; ends_on: string };
+			warning: string;
+		};
+		expect(warning).toBe("head_tenure_ended");
+
+		await admin.goto(WELCOME);
+		await expect(
+			admin.getByRole("heading", { name: "Sambutan Kepala Desa", level: 2 }),
+		).toBeVisible();
+		const alert = admin.getByRole("alert").filter({
+			hasText: "Sambutan Kepala Desa perlu diperbarui",
+		});
+		await expect(alert).toBeVisible();
+		await expect(alert).toContainText(
+			`Teks masih ditandatangani ${signer.name}, yang masa jabatannya berakhir`,
+		);
+		await expect(
+			admin.getByText(`Penanda tangan: ${signer.name} · Kepala Desa`),
+		).toBeVisible();
+	});
+
+	test("the welcome is saved and read publicly", async () => {
+		await admin.goto(WELCOME);
+		await admin
+			.getByLabel("Sambutan", { exact: true })
+			.fill("Salam sejahtera.\n\nTerima kasih.");
+		await admin.getByRole("button", { name: "Simpan", exact: true }).click();
+		await expect(admin.getByText("Sambutan disimpan.")).toBeVisible();
+		const welcome = await admin.request.get("/api/public/welcome");
+		expect(welcome.ok()).toBeTruthy();
+		const body = (await welcome.json()) as { paragraphs: string[] };
+		expect(body.paragraphs).toEqual(["Salam sejahtera.", "Terima kasih."]);
+	});
+
+	test("both screens have no axe violations", async () => {
+		for (const path of [HERO, WELCOME]) {
+			await admin.goto(path);
+			await expect(admin.getByRole("heading", { level: 2 })).toBeVisible();
+			expect((await analyzeAxe(admin)).violations, path).toEqual([]);
+		}
+	});
+});

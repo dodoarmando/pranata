@@ -26,6 +26,8 @@ describe("visibleNav", () => {
 			{ label: "Pengaturan desa", to: "/admin/desa/pengaturan" },
 		]);
 		expect(groups[1]?.items).toEqual([
+			{ label: "Hero beranda", to: "/admin/situs/hero" },
+			{ label: "Sambutan Kepala Desa", to: "/admin/situs/sambutan" },
 			{ label: "Berita", to: "/admin/situs/berita" },
 			{ label: "Pengumuman", to: "/admin/situs/pengumuman" },
 			{ label: "Agenda", to: "/admin/situs/agenda" },

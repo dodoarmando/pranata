@@ -291,8 +291,8 @@ test.describe("admin profile", () => {
 	});
 
 	test("upload phone photo", async ({ browser }) => {
-		await page.goto("/admin/desa/profil");
-		await page.locator('input[type="file"]').last().setInputFiles(PHOTO);
+		await page.goto("/admin/situs/hero");
+		await page.locator('input[type="file"]').setInputFiles(PHOTO);
 		await expect(page.getByText("Selesai")).toBeVisible({ timeout: 45_000 });
 		await expect(page.getByAltText("Foto hero saat ini")).toBeVisible();
 		const saved = page.waitForResponse(
@@ -360,8 +360,8 @@ test.describe("admin profile", () => {
 	});
 
 	test("heic upload shows indonesian error", async () => {
-		await page.goto("/admin/desa/profil");
-		await page.locator('input[type="file"]').last().setInputFiles({
+		await page.goto("/admin/situs/hero");
+		await page.locator('input[type="file"]').setInputFiles({
 			name: "foto.heic",
 			mimeType: "image/heic",
 			buffer: FAKE_HEIC,
@@ -418,14 +418,12 @@ test.describe("admin profile", () => {
 			await api.get("/api/admin/village/profile")
 		).json()) as {
 			overview?: unknown;
-			hero?: { id: string } | null;
 			updated_at: string;
 		};
 		const bump = await api.put("/api/admin/village/profile", {
 			headers: { "x-csrf-token": csrf },
 			data: {
 				overview: current.overview ?? null,
-				hero_asset_id: current.hero?.id ?? null,
 				vision: `Visi dari sesi lain ${Date.now()}.`,
 				missions: [],
 				rpjmdes: null,
@@ -451,7 +449,7 @@ test.describe("admin profile", () => {
 	});
 
 	test("admin pages have no axe violations", async () => {
-		for (const path of ["/admin", "/admin/desa/profil"]) {
+		for (const path of ["/admin", "/admin/desa/profil", "/admin/situs/hero"]) {
 			await page.goto(path);
 			await expect(
 				page.getByRole("heading", { level: 2 }).first(),

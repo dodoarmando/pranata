@@ -217,8 +217,8 @@ export function AdminHome({ name }: Readonly<{ name: string }>) {
 		<div className="mx-auto flex max-w-2xl flex-col gap-4">
 			<h2 className="text-2xl font-semibold">Selamat datang, {name}.</h2>
 			<p className="text-muted-foreground">
-				Mulai dari profil desa untuk memperbarui gambaran umum dan foto hero
-				yang tampil di beranda situs.
+				Mulai dari profil desa untuk memperbarui gambaran umum yang tampil di
+				beranda situs.
 			</p>
 			<div>
 				<Button render={<Link to="/admin/desa/profil" />}>
