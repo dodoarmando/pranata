@@ -1,9 +1,10 @@
-//! Single-record contents of the public home page: the Home Hero and, later,
-//! the Head's Welcome. They live on the `village` row, have no status and are
+//! Single-record contents of the public home page: the Home Hero and the
+//! Head's Welcome. Both live on the `village` row, have no status and are
 //! live when saved (D-23); each write holds its change, Audit Entry and cache
 //! purge job in one transaction (D-35, D-12).
 
 pub mod hero;
+pub mod welcome;
 
 use anyhow::Context;
 use sqlx::PgConnection;

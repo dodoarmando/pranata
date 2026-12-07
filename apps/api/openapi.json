@@ -11701,6 +11701,175 @@
 				]
 			}
 		},
+		"/api/admin/welcome": {
+			"get": {
+				"tags": ["website"],
+				"summary": "The Head's Welcome as the editor sees it, with its signer and, when the\nsigner needs replacing, a warning.",
+				"description": "# Errors\n403 `permission_denied`; 404 `village_not_initialized`.",
+				"operationId": "getHeadsWelcome",
+				"responses": {
+					"200": {
+						"description": "The Head's Welcome",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/HeadsWelcome"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.write and content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"put": {
+				"tags": ["website"],
+				"summary": "Replace the Head's Welcome, then purge the public cache unless nothing\nchanged.",
+				"description": "# Errors\n403 `permission_denied`; 409 `stale_write`; 422 `validation_failed` (fields\n`text`, `portrait_asset_id`; codes `required`, `text_too_long`) or\n`photo_not_ready`; 404 `village_not_initialized`.",
+				"operationId": "putHeadsWelcome",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/HeadsWelcomeUpdate"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The saved Head's Welcome",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/HeadsWelcome"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The welcome changed since it was read (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes required, text_too_long) or a portrait that is not a ready image (code photo_not_ready)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/auth/access-links/redeem": {
 			"post": {
 				"tags": ["auth"],
@@ -13437,6 +13606,36 @@
 				}
 			}
 		},
+		"/api/public/welcome": {
+			"get": {
+				"tags": ["public"],
+				"summary": "The Head's Welcome of the home page.",
+				"description": "# Errors\n404 `village_not_initialized` before `pranata village init` has run, 404\n`welcome_empty` when there is no text.",
+				"operationId": "getPublicWelcome",
+				"responses": {
+					"200": {
+						"description": "The Head's Welcome",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PublicWelcome"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized) or the welcome has no text (code welcome_empty)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
 		"/api/readyz": {
 			"get": {
 				"tags": ["ops"],
@@ -14910,6 +15109,76 @@
 						"description": "Without the Hamlet term."
 					}
 				}
+			},
+			"HeadsWelcome": {
+				"type": "object",
+				"description": "The Head's Welcome as an Administrator edits it.",
+				"required": ["updated_at"],
+				"properties": {
+					"portrait": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/MediaRef",
+								"description": "`null` when there is no portrait, or it is not processed yet."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"signer": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/WelcomeSigner",
+								"description": "`null` when no village head has been recorded."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"text": {
+						"type": ["string", "null"],
+						"description": "Paragraphs separated by blank lines; `null` when empty."
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
+					},
+					"warning": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/WelcomeWarning"
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				}
+			},
+			"HeadsWelcomeUpdate": {
+				"type": "object",
+				"description": "Every field of the welcome. The nullable fields are required too: `null`\nclears one, a missing key is a 422 (`required`).",
+				"required": ["text", "portrait_asset_id", "updated_at"],
+				"properties": {
+					"portrait_asset_id": {
+						"type": ["string", "null"],
+						"format": "uuid",
+						"description": "A ready image asset, or `null` for no portrait."
+					},
+					"text": {
+						"type": ["string", "null"],
+						"description": "Trimmed, at most 3000 characters, or `null` for none."
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
+					}
+				},
+				"additionalProperties": false
 			},
 			"Health": {
 				"type": "object",
@@ -17874,6 +18143,41 @@
 					}
 				}
 			},
+			"PublicWelcome": {
+				"type": "object",
+				"description": "The Head's Welcome on the public home page.",
+				"required": ["paragraphs"],
+				"properties": {
+					"paragraphs": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "The text split on blank lines."
+					},
+					"portrait": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/MediaRef"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"signer": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/WelcomeSigner",
+								"description": "The signer of an ended Tenure keeps their name and period (D-24)."
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				}
+			},
 			"QuickLink": {
 				"type": "object",
 				"description": "A Quick Link as the admin screen shows it.",
@@ -19015,6 +19319,37 @@
 				"type": "string",
 				"description": "What a warning says about a line.",
 				"enum": ["overrun", "decreased"]
+			},
+			"WelcomeSigner": {
+				"type": "object",
+				"description": "Who signs the welcome: the village head's Tenure.",
+				"required": ["name", "title", "kind", "starts_on"],
+				"properties": {
+					"ends_on": {
+						"type": ["string", "null"],
+						"format": "date",
+						"description": "Null while the Tenure is active."
+					},
+					"kind": {
+						"$ref": "#/components/schemas/TenureKind"
+					},
+					"name": {
+						"type": "string"
+					},
+					"starts_on": {
+						"type": "string",
+						"format": "date"
+					},
+					"title": {
+						"type": "string",
+						"description": "The Position's title, such as \"Kepala Desa\"."
+					}
+				}
+			},
+			"WelcomeWarning": {
+				"type": "string",
+				"description": "Why the welcome needs an Administrator's attention.",
+				"enum": ["head_tenure_ended", "no_village_head"]
 			},
 			"When": {
 				"type": "string",

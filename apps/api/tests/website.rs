@@ -7,6 +7,8 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 
 const HERO: &str = "/api/admin/home-hero";
+const WELCOME: &str = "/api/admin/welcome";
+const PUBLIC_WELCOME: &str = "/api/public/welcome";
 
 impl Harness {
     async fn hero(&self) -> Value {
@@ -21,8 +23,58 @@ impl Harness {
         self.call(&self.admin, Method::PUT, HERO, Some(body)).await
     }
 
+    async fn welcome(&self) -> Value {
+        let reply = self.call(&self.admin, Method::GET, WELCOME, None).await;
+        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        reply.body
+    }
+
+    async fn save_welcome(&self, text: Value, portrait: Value) -> content_harness::Reply {
+        let updated_at = self.welcome().await["updated_at"].clone();
+        self.call(
+            &self.admin,
+            Method::PUT,
+            WELCOME,
+            Some(json!({"text": text, "portrait_asset_id": portrait, "updated_at": updated_at})),
+        )
+        .await
+    }
+
     async fn api(&self, method: Method, uri: &str, body: Value) -> content_harness::Reply {
         self.call(&self.admin, method, uri, Some(body)).await
+    }
+
+    /// Record a village head Tenure for a new Official; answers the Tenure id.
+    async fn head_tenure(&self, name: &str, starts_on: &str) -> String {
+        let position: String =
+            sqlx::query_scalar("SELECT id::text FROM positions WHERE kind = 'village_head'")
+                .fetch_one(&self.pool)
+                .await
+                .unwrap();
+        let official = self
+            .api(
+                Method::POST,
+                "/api/admin/officials",
+                json!({"name": name, "nipd": null, "photo_asset_id": null}),
+            )
+            .await;
+        assert_eq!(official.status, StatusCode::CREATED, "{}", official.body);
+        let tenure = self
+            .api(
+                Method::POST,
+                "/api/admin/tenures",
+                json!({
+                    "position_id": position,
+                    "official_id": official.str("id"),
+                    "kind": "definitive",
+                    "starts_on": starts_on,
+                    "ends_on": null,
+                    "decree_number": null,
+                }),
+            )
+            .await;
+        assert_eq!(tenure.status, StatusCode::CREATED, "{}", tenure.body);
+        tenure.str("id")
     }
 
     async fn audit_count(&self, summary: &str) -> i64 {
@@ -261,4 +313,200 @@ async fn hero_needs_content_publish(pool: PgPool) {
         StatusCode::FORBIDDEN
     );
     assert_eq!(h.audit_count("Home hero updated").await, 0);
+}
+
+#[sqlx::test]
+async fn welcome_is_signed_by_the_current_head(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    h.head_tenure("Budi Santoso", "2021-06-01").await;
+    let portrait = h.asset("image", "ready").await;
+    let before = h.purge_jobs().await;
+    let put = h
+        .save_welcome(json!("Salam.\n\nTerima kasih."), json!(portrait))
+        .await;
+    assert_eq!(put.status, StatusCode::OK, "{}", put.body);
+    assert_eq!(put.body["text"], "Salam.\n\nTerima kasih.");
+    assert_eq!(put.body["portrait"]["id"], portrait.to_string());
+    assert_eq!(put.body["warning"], Value::Null);
+    let signer = &put.body["signer"];
+    assert_eq!(signer["name"], "Budi Santoso");
+    assert_eq!(signer["title"], "Kepala Desa");
+    assert_eq!(signer["kind"], "definitive");
+    assert_eq!(signer["starts_on"], "2021-06-01");
+    assert_eq!(signer["ends_on"], Value::Null);
+    assert_eq!(h.audit_count("Head's welcome updated").await, 1);
+    assert_eq!(h.purge_jobs().await, before + 1);
+
+    let public = h.public(PUBLIC_WELCOME).await;
+    assert_eq!(public.status, StatusCode::OK, "{}", public.body);
+    assert_eq!(
+        public.body["paragraphs"],
+        json!(["Salam.", "Terima kasih."])
+    );
+    assert_eq!(public.body["portrait"]["id"], portrait.to_string());
+    assert_eq!(public.body["signer"]["name"], "Budi Santoso");
+
+    // Saving the same text again records nothing.
+    let same = h
+        .save_welcome(json!("  Salam.\n\nTerima kasih.  "), json!(portrait))
+        .await;
+    assert_eq!(same.status, StatusCode::OK, "{}", same.body);
+    assert_eq!(h.audit_count("Head's welcome updated").await, 1);
+    assert_eq!(h.purge_jobs().await, before + 1);
+}
+
+#[sqlx::test]
+async fn ended_head_warns_and_still_signs(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let tenure = h.head_tenure("Budi Santoso", "2021-06-01").await;
+    let put = h.save_welcome(json!("Salam."), Value::Null).await;
+    assert_eq!(put.status, StatusCode::OK, "{}", put.body);
+    let ended = h
+        .api(
+            Method::POST,
+            &format!("/api/admin/tenures/{tenure}/end"),
+            json!({"ends_on": "2026-06-30"}),
+        )
+        .await;
+    assert_eq!(ended.status, StatusCode::OK, "{}", ended.body);
+
+    let admin = h.welcome().await;
+    assert_eq!(admin["warning"], "head_tenure_ended");
+    assert_eq!(admin["signer"]["name"], "Budi Santoso");
+    assert_eq!(admin["signer"]["ends_on"], "2026-06-30");
+
+    let public = h.public(PUBLIC_WELCOME).await;
+    assert_eq!(public.status, StatusCode::OK, "{}", public.body);
+    assert_eq!(public.body["signer"]["name"], "Budi Santoso");
+    assert_eq!(public.body["signer"]["starts_on"], "2021-06-01");
+    assert_eq!(public.body["signer"]["ends_on"], "2026-06-30");
+
+    // A new head takes over the signature, and the warning goes.
+    h.head_tenure("Siti Aminah", "2026-07-01").await;
+    let admin = h.welcome().await;
+    assert_eq!(admin["warning"], Value::Null);
+    assert_eq!(admin["signer"]["name"], "Siti Aminah");
+}
+
+#[sqlx::test]
+async fn no_head_has_no_signer(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.welcome().await;
+    assert_eq!(admin["signer"], Value::Null);
+    assert_eq!(admin["warning"], "no_village_head");
+    assert_eq!(admin["text"], Value::Null);
+    assert_eq!(admin["portrait"], Value::Null);
+
+    let put = h.save_welcome(json!("Salam."), Value::Null).await;
+    assert_eq!(put.status, StatusCode::OK, "{}", put.body);
+    let public = h.public(PUBLIC_WELCOME).await;
+    assert_eq!(public.status, StatusCode::OK, "{}", public.body);
+    assert_eq!(public.body["signer"], Value::Null);
+    assert_eq!(public.body["paragraphs"], json!(["Salam."]));
+}
+
+#[sqlx::test]
+async fn empty_welcome_is_404_publicly(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let empty = h.public(PUBLIC_WELCOME).await;
+    assert_eq!(empty.status, StatusCode::NOT_FOUND);
+    assert_eq!(empty.code(), "welcome_empty");
+
+    // Blank text counts as empty.
+    let blank = h.save_welcome(json!("  \n "), Value::Null).await;
+    assert_eq!(blank.status, StatusCode::OK, "{}", blank.body);
+    assert_eq!(blank.body["text"], Value::Null);
+    assert_eq!(h.audit_count("Head's welcome updated").await, 0);
+    assert_eq!(h.public(PUBLIC_WELCOME).await.status, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test]
+async fn public_welcome_is_404_before_setup(pool: PgPool) {
+    let state = common::test_state(pool.clone());
+    let app = pranata::app(state);
+    let response = tower::ServiceExt::oneshot(
+        app,
+        axum::http::Request::builder()
+            .uri(PUBLIC_WELCOME)
+            .body(axum::body::Body::empty())
+            .unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    let bytes = http_body_util::BodyExt::collect(response.into_body())
+        .await
+        .unwrap()
+        .to_bytes();
+    let body: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(body["code"], "village_not_initialized");
+}
+
+#[sqlx::test]
+async fn welcome_checks_text_portrait_and_staleness(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let long = h.save_welcome(json!("a".repeat(3001)), Value::Null).await;
+    assert_eq!(long.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(long.field_error(), ("text", "text_too_long"));
+    let limit = h.save_welcome(json!("a".repeat(3000)), Value::Null).await;
+    assert_eq!(limit.status, StatusCode::OK, "{}", limit.body);
+
+    for portrait in [
+        h.asset("image", "pending").await,
+        h.asset("document", "ready").await,
+        uuid::Uuid::new_v4(),
+    ] {
+        let reply = h.save_welcome(json!("Salam."), json!(portrait)).await;
+        assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(reply.code(), "photo_not_ready", "{portrait}");
+    }
+
+    let current = h.welcome().await;
+    let body = |text: &str| json!({"text": text, "portrait_asset_id": null, "updated_at": current["updated_at"]});
+    assert_eq!(
+        h.api(Method::PUT, WELCOME, body("Satu")).await.status,
+        StatusCode::OK
+    );
+    let stale = h.api(Method::PUT, WELCOME, body("Dua")).await;
+    assert_eq!(stale.status, StatusCode::CONFLICT);
+    assert_eq!(stale.code(), "stale_write");
+
+    let missing = h
+        .api(
+            Method::PUT,
+            WELCOME,
+            json!({"text": null, "updated_at": h.welcome().await["updated_at"]}),
+        )
+        .await;
+    assert_eq!(
+        missing.status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "{}",
+        missing.body
+    );
+    assert_eq!(missing.field_error(), ("portrait_asset_id", "required"));
+}
+
+#[sqlx::test]
+async fn welcome_needs_content_publish(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let writer = h.writer().await;
+    let nobody = h.user_with("kosong", &[]).await;
+    let current = h.welcome().await;
+    let body = json!({"text": "X", "portrait_asset_id": null, "updated_at": current["updated_at"]});
+    assert_eq!(
+        h.call(&writer, Method::GET, WELCOME, None).await.status,
+        StatusCode::OK
+    );
+    assert_eq!(
+        h.call(&nobody, Method::GET, WELCOME, None).await.status,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        h.call(&writer, Method::PUT, WELCOME, Some(body))
+            .await
+            .status,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(h.audit_count("Head's welcome updated").await, 0);
 }
