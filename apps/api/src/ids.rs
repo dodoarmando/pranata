@@ -81,6 +81,22 @@ pub struct CategoryId(pub Uuid);
 #[sqlx(transparent)]
 pub struct ContactCategoryId(pub Uuid);
 
+/// Identifier of a Partner.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type, utoipa::ToSchema,
+)]
+#[serde(transparent)]
+#[sqlx(transparent)]
+pub struct PartnerId(pub Uuid);
+
+/// Identifier of a Quick Link.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type, utoipa::ToSchema,
+)]
+#[serde(transparent)]
+#[sqlx(transparent)]
+pub struct QuickLinkId(pub Uuid);
+
 /// Identifier of a Landmark.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type, utoipa::ToSchema,

@@ -20,6 +20,8 @@ pub mod jobs;
 pub mod media;
 pub mod openapi;
 pub mod ordering;
+pub mod partners;
+pub mod quick_links;
 pub mod region_codes;
 pub mod rich_text;
 pub mod village;

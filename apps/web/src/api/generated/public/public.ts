@@ -43,6 +43,8 @@ import type {
   PublicNewsPage,
   PublicPageLink,
   PublicPageLookup,
+  PublicPartner,
+  PublicQuickLink,
   PublicVillageMap,
   SignInPhoto,
   VillageProfile
@@ -2068,6 +2070,242 @@ export function useGetPublicPage<TData = Awaited<ReturnType<typeof getPublicPage
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetPublicPageQueryOptions(slug,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetPublicPartnersUrl = () => {
+
+
+
+
+  return `/api/public/partners`
+}
+
+/**
+ * # Errors
+ * 404 `village_not_initialized` before `pranata village init` has run.
+ * @summary The Partners of the home page, in order.
+ */
+export const getPublicPartners = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PublicPartner[]> => {
+
+  return apiFetch<PublicPartner[]>(getGetPublicPartnersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicPartnersQueryKey = () => {
+    return [
+    `/api/public/partners`
+    ] as const;
+    }
+
+
+export const getGetPublicPartnersQueryOptions = <TData = Awaited<ReturnType<typeof getPublicPartners>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPartners>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicPartnersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicPartners>>> = ({ signal }) => getPublicPartners({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicPartners>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicPartnersQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicPartners>>>
+export type GetPublicPartnersQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 404 `village_not_initialized` before `pranata village init` has run.
+ * @summary The Partners of the home page, in order.
+ */
+export function useGetPublicPartners<TData = Awaited<ReturnType<typeof getPublicPartners>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPartners>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicPartners>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicPartners>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` before `pranata village init` has run.
+ * @summary The Partners of the home page, in order.
+ */
+export function useGetPublicPartners<TData = Awaited<ReturnType<typeof getPublicPartners>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPartners>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicPartners>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicPartners>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` before `pranata village init` has run.
+ * @summary The Partners of the home page, in order.
+ */
+export function useGetPublicPartners<TData = Awaited<ReturnType<typeof getPublicPartners>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPartners>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` before `pranata village init` has run.
+ * @summary The Partners of the home page, in order.
+ */
+export function useGetPublicPartners<TData = Awaited<ReturnType<typeof getPublicPartners>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPartners>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicPartnersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetPublicQuickLinksUrl = () => {
+
+
+
+
+  return `/api/public/quick-links`
+}
+
+/**
+ * # Errors
+ * 404 `village_not_initialized` before `pranata village init` has run.
+ * @summary The Quick Links of the home page, in order.
+ */
+export const getPublicQuickLinks = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PublicQuickLink[]> => {
+
+  return apiFetch<PublicQuickLink[]>(getGetPublicQuickLinksUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicQuickLinksQueryKey = () => {
+    return [
+    `/api/public/quick-links`
+    ] as const;
+    }
+
+
+export const getGetPublicQuickLinksQueryOptions = <TData = Awaited<ReturnType<typeof getPublicQuickLinks>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicQuickLinks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicQuickLinksQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicQuickLinks>>> = ({ signal }) => getPublicQuickLinks({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicQuickLinks>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicQuickLinksQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicQuickLinks>>>
+export type GetPublicQuickLinksQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 404 `village_not_initialized` before `pranata village init` has run.
+ * @summary The Quick Links of the home page, in order.
+ */
+export function useGetPublicQuickLinks<TData = Awaited<ReturnType<typeof getPublicQuickLinks>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicQuickLinks>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicQuickLinks>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicQuickLinks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` before `pranata village init` has run.
+ * @summary The Quick Links of the home page, in order.
+ */
+export function useGetPublicQuickLinks<TData = Awaited<ReturnType<typeof getPublicQuickLinks>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicQuickLinks>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicQuickLinks>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicQuickLinks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` before `pranata village init` has run.
+ * @summary The Quick Links of the home page, in order.
+ */
+export function useGetPublicQuickLinks<TData = Awaited<ReturnType<typeof getPublicQuickLinks>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicQuickLinks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` before `pranata village init` has run.
+ * @summary The Quick Links of the home page, in order.
+ */
+export function useGetPublicQuickLinks<TData = Awaited<ReturnType<typeof getPublicQuickLinks>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicQuickLinks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicQuickLinksQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
