@@ -4,8 +4,8 @@
 --
 -- Both extensions are trusted, so the database owner that runs migrations may
 -- create them without being a superuser.
-CREATE EXTENSION IF NOT EXISTS unaccent;
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE EXTENSION IF NOT EXISTS unaccent SCHEMA public;
+CREATE EXTENSION IF NOT EXISTS pg_trgm SCHEMA public;
 
 -- unaccent() is only STABLE, which an index expression may not call; this
 -- wrapper pins the dictionary and so can be IMMUTABLE.
