@@ -114,14 +114,15 @@ function TenureForm({
 	const [kind, setKind] = useState<TenureKind>(tenure?.kind ?? "definitive");
 	const [startsOn, setStartsOn] = useState(tenure?.starts_on ?? today);
 	const [endsOn, setEndsOn] = useState(tenure?.ends_on ?? "");
-	// Set by "Kosongkan tanggal selesai": the saved Tenure runs again.
-	const [reopen, setReopen] = useState(false);
 	const [decree, setDecree] = useState(tenure?.decree_number ?? "");
 	const [addingOfficial, setAddingOfficial] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const pending = create.isPending || update.isPending;
 	// A running Tenure ends through "Akhiri masa jabatan", not here.
 	const endEditable = tenure === null || tenure.ends_on != null;
+	// An ended Tenure whose end date is empty runs again once saved, whether
+	// "Kosongkan tanggal selesai" or the keyboard emptied it.
+	const reopen = tenure !== null && endEditable && endsOn === "";
 	const incomplete =
 		startsOn === "" ||
 		(tenure === null && (positionId === "" || officialId === ""));
@@ -280,10 +281,7 @@ function TenureForm({
 								min={startsOn}
 								max={today}
 								value={endsOn}
-								onChange={(e) => {
-									setEndsOn(e.target.value);
-									setReopen(false);
-								}}
+								onChange={(e) => setEndsOn(e.target.value)}
 							/>
 							{tenure && endsOn !== "" ? (
 								<Button
@@ -291,10 +289,7 @@ function TenureForm({
 									variant="outline"
 									size="sm"
 									className="justify-self-start"
-									onClick={() => {
-										setEndsOn("");
-										setReopen(true);
-									}}
+									onClick={() => setEndsOn("")}
 								>
 									Kosongkan tanggal selesai
 								</Button>
