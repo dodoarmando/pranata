@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1
  */
 import type { MediaRef } from './mediaRef';
+import type { PublicHomeHero } from './publicHomeHero';
 import type { PublicVillageSettings } from './publicVillageSettings';
 import type { RpjmdesPeriod } from './rpjmdesPeriod';
 
@@ -17,6 +18,8 @@ export interface VillageProfile {
   code: string;
   district: string;
   hero?: MediaRef | null;
+  /** The text and photo at the top of the home page. */
+  home_hero: PublicHomeHero;
   /** In the order the Village lists them. */
   missions: string[];
   name: string;

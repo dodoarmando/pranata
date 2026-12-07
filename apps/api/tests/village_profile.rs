@@ -182,7 +182,6 @@ async fn job_count(pool: &PgPool) -> i64 {
 #[sqlx::test]
 async fn put_profile_updates_and_audits(pool: PgPool) {
     let h = Harness::new(pool).await;
-    let hero = h.asset("image", "ready").await;
     let current = h.get_profile().await;
     assert_eq!(current.status, StatusCode::OK, "{}", current.body);
     assert_eq!(current.body["overview"], Value::Null);
@@ -191,13 +190,13 @@ async fn put_profile_updates_and_audits(pool: PgPool) {
     let put = h
         .put_profile(&json!({
             "overview": doc("Selamat datang"),
-            "hero_asset_id": hero, "vision": null, "missions": [], "rpjmdes": null,
+            "vision": null, "missions": [], "rpjmdes": null,
             "updated_at": updated_at,
         }))
         .await;
     assert_eq!(put.status, StatusCode::OK, "{}", put.body);
     assert_eq!(put.body["overview"], doc("Selamat datang"));
-    assert_eq!(put.body["hero"]["id"], hero.to_string());
+    assert!(put.body.get("hero").is_none(), "{}", put.body);
     assert_ne!(put.body["updated_at"], json!(updated_at));
 
     let again = h.get_profile().await;
@@ -220,7 +219,7 @@ async fn put_profile_updates_and_audits(pool: PgPool) {
         .iter()
         .map(|c| c["field"].as_str().unwrap())
         .collect();
-    assert_eq!(fields, ["hero_asset_id", "overview"]);
+    assert_eq!(fields, ["overview"]);
 }
 
 #[sqlx::test]
@@ -229,7 +228,7 @@ async fn put_profile_enqueues_purge_in_same_tx(pool: PgPool) {
     let updated_at = h.get_profile().await.body["updated_at"].clone();
     let put = h
         .put_profile(
-            &json!({"overview": doc("Satu"), "hero_asset_id": null, "vision": null, "missions": [], "rpjmdes": null, "updated_at": updated_at}),
+            &json!({"overview": doc("Satu"), "vision": null, "missions": [], "rpjmdes": null, "updated_at": updated_at}),
         )
         .await;
     assert_eq!(put.status, StatusCode::OK, "{}", put.body);
@@ -248,7 +247,7 @@ async fn put_profile_enqueues_purge_in_same_tx(pool: PgPool) {
     let updated_at = h.get_profile().await.body["updated_at"].clone();
     let failed = h
         .put_profile(
-            &json!({"overview": doc("Zwei"), "hero_asset_id": null, "vision": null, "missions": [], "rpjmdes": null, "updated_at": updated_at}),
+            &json!({"overview": doc("Zwei"), "vision": null, "missions": [], "rpjmdes": null, "updated_at": updated_at}),
         )
         .await;
     assert_eq!(failed.status, StatusCode::INTERNAL_SERVER_ERROR);
@@ -280,7 +279,7 @@ async fn unchanged_profile_writes_nothing(pool: PgPool) {
     let updated_at = h.get_profile().await.body["updated_at"].clone();
     let saved = h
         .put_profile(&json!({
-            "overview": doc("Selamat datang"), "hero_asset_id": null,
+            "overview": doc("Selamat datang"),
             "vision": "Maju", "missions": ["Satu"], "rpjmdes": null,
             "updated_at": updated_at,
         }))
@@ -291,7 +290,7 @@ async fn unchanged_profile_writes_nothing(pool: PgPool) {
     let current = h.get_profile().await.body;
     let same = h
         .put_profile(&json!({
-            "overview": current["overview"], "hero_asset_id": null,
+            "overview": current["overview"],
             "vision": current["vision"], "missions": current["missions"],
             "rpjmdes": current["rpjmdes"], "updated_at": current["updated_at"],
         }))
@@ -311,11 +310,11 @@ async fn stale_update_is_409(pool: PgPool) {
     let h = Harness::new(pool).await;
     let first = h.get_profile().await.body["updated_at"].clone();
     let ok = h
-        .put_profile(&json!({"overview": doc("A"), "hero_asset_id": null, "vision": null, "missions": [], "rpjmdes": null, "updated_at": first}))
+        .put_profile(&json!({"overview": doc("A"), "vision": null, "missions": [], "rpjmdes": null, "updated_at": first}))
         .await;
     assert_eq!(ok.status, StatusCode::OK);
     let stale = h
-        .put_profile(&json!({"overview": doc("B"), "hero_asset_id": null, "vision": null, "missions": [], "rpjmdes": null, "updated_at": first}))
+        .put_profile(&json!({"overview": doc("B"), "vision": null, "missions": [], "rpjmdes": null, "updated_at": first}))
         .await;
     assert_eq!(stale.status, StatusCode::CONFLICT);
     assert_eq!(stale.body["code"], "stale_write");
@@ -324,37 +323,34 @@ async fn stale_update_is_409(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn unusable_heroes_are_422(pool: PgPool) {
+async fn profile_no_longer_takes_a_hero(pool: PgPool) {
     let h = Harness::new(pool).await;
-    let updated_at = h.get_profile().await.body["updated_at"].clone();
-    let candidates = [
-        h.asset("image", "pending").await,
-        h.asset("image", "failed").await,
-        h.asset("document", "ready").await,
-        Uuid::new_v4(),
-    ];
-    for hero in candidates {
-        let reply = h
-            .put_profile(
-                &json!({"overview": null, "hero_asset_id": hero, "vision": null, "missions": [], "rpjmdes": null, "updated_at": updated_at}),
-            )
-            .await;
-        assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY, "{hero}");
-        assert_eq!(reply.body["code"], "hero_not_ready");
-    }
-    assert_eq!(job_count(&h.pool).await, 0);
-}
+    // The hero photo belongs to the Home Hero now (Task 18).
+    let hero = h.asset("image", "ready").await;
+    sqlx::query("UPDATE village SET hero_asset_id = $1")
+        .bind(hero)
+        .execute(&h.pool)
+        .await
+        .unwrap();
+    let other = h.asset("image", "ready").await;
+    let current = h.get_profile().await;
+    assert!(current.body.get("hero").is_none(), "{}", current.body);
 
-#[sqlx::test]
-async fn pending_hero_is_422(pool: PgPool) {
-    let h = Harness::new(pool).await;
-    let hero = h.asset("image", "pending").await;
-    let updated_at = h.get_profile().await.body["updated_at"].clone();
-    let reply = h
-        .put_profile(&json!({"overview": null, "hero_asset_id": hero, "vision": null, "missions": [], "rpjmdes": null, "updated_at": updated_at}))
+    // A stray `hero_asset_id` is ignored: not an error, and the hero stays.
+    let put = h
+        .put_profile(&json!({
+            "overview": doc("A"), "hero_asset_id": other, "vision": null, "missions": [],
+            "rpjmdes": null, "updated_at": current.body["updated_at"],
+        }))
         .await;
-    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(reply.body["code"], "hero_not_ready");
+    assert_eq!(put.status, StatusCode::OK, "{}", put.body);
+    let public = h.public_village().await;
+    assert_eq!(public.body["hero"]["id"], hero.to_string());
+    let stored: Option<Uuid> = sqlx::query_scalar("SELECT hero_asset_id FROM village")
+        .fetch_one(&h.pool)
+        .await
+        .unwrap();
+    assert_eq!(stored, Some(hero));
 }
 
 #[sqlx::test]
@@ -362,7 +358,7 @@ async fn invalid_overview_is_a_field_error(pool: PgPool) {
     let h = Harness::new(pool).await;
     let updated_at = h.get_profile().await.body["updated_at"].clone();
     let reply = h
-        .put_profile(&json!({"overview": {"type": "paragraph"}, "hero_asset_id": null, "vision": null, "missions": [], "rpjmdes": null, "updated_at": updated_at}))
+        .put_profile(&json!({"overview": {"type": "paragraph"}, "vision": null, "missions": [], "rpjmdes": null, "updated_at": updated_at}))
         .await;
     assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(reply.body["code"], "validation_failed");
@@ -376,7 +372,7 @@ async fn invalid_overview_is_a_field_error(pool: PgPool) {
         deep = json!({"type": "blockquote", "content": [deep]});
     }
     let reply = h
-        .put_profile(&json!({"overview": {"type": "doc", "content": [deep]}, "hero_asset_id": null, "vision": null, "missions": [], "rpjmdes": null, "updated_at": updated_at}))
+        .put_profile(&json!({"overview": {"type": "doc", "content": [deep]}, "vision": null, "missions": [], "rpjmdes": null, "updated_at": updated_at}))
         .await;
     assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(
@@ -391,12 +387,12 @@ async fn null_overview_clears_it(pool: PgPool) {
     let updated_at = h.get_profile().await.body["updated_at"].clone();
     let put = h
         .put_profile(
-            &json!({"overview": doc("A"), "hero_asset_id": null, "vision": null, "missions": [], "rpjmdes": null, "updated_at": updated_at}),
+            &json!({"overview": doc("A"), "vision": null, "missions": [], "rpjmdes": null, "updated_at": updated_at}),
         )
         .await;
     let cleared = h
         .put_profile(
-            &json!({"overview": null, "hero_asset_id": null, "vision": null, "missions": [], "rpjmdes": null, "updated_at": put.body["updated_at"]}),
+            &json!({"overview": null, "vision": null, "missions": [], "rpjmdes": null, "updated_at": put.body["updated_at"]}),
         )
         .await;
     assert_eq!(cleared.status, StatusCode::OK, "{}", cleared.body);
@@ -438,6 +434,11 @@ async fn public_village_returns_rendered_html(pool: PgPool) {
     assert_eq!(before.body["hero"], Value::Null);
 
     let hero = h.asset("image", "ready").await;
+    sqlx::query("UPDATE village SET hero_asset_id = $1")
+        .bind(hero)
+        .execute(&h.pool)
+        .await
+        .unwrap();
     let inline = h.asset("image", "ready").await;
     let overview = json!({"type": "doc", "content": [
         {"type": "paragraph", "content": [{"type": "text", "text": "Desa <kami>"}]},
@@ -446,7 +447,7 @@ async fn public_village_returns_rendered_html(pool: PgPool) {
     let updated_at = h.get_profile().await.body["updated_at"].clone();
     let put = h
         .put_profile(
-            &json!({"overview": overview, "hero_asset_id": hero, "vision": null, "missions": [], "rpjmdes": null, "updated_at": updated_at}),
+            &json!({"overview": overview, "vision": null, "missions": [], "rpjmdes": null, "updated_at": updated_at}),
         )
         .await;
     assert_eq!(put.status, StatusCode::OK, "{}", put.body);
@@ -509,7 +510,7 @@ async fn profile_save_purges_before_responding(pool: PgPool) {
     let updated_at = h.get_profile().await.body["updated_at"].clone();
     let put = h
         .put_profile(
-            &json!({"overview": doc("A"), "hero_asset_id": null, "vision": null, "missions": [], "rpjmdes": null, "updated_at": updated_at}),
+            &json!({"overview": doc("A"), "vision": null, "missions": [], "rpjmdes": null, "updated_at": updated_at}),
         )
         .await;
     assert_eq!(put.status, StatusCode::OK, "{}", put.body);
@@ -543,7 +544,7 @@ async fn profile_save_only_completes_its_own_purge_job(pool: PgPool) {
     let updated_at = h.get_profile().await.body["updated_at"].clone();
     let put = h
         .put_profile(
-            &json!({"overview": doc("A"), "hero_asset_id": null, "vision": null, "missions": [], "rpjmdes": null, "updated_at": updated_at}),
+            &json!({"overview": doc("A"), "vision": null, "missions": [], "rpjmdes": null, "updated_at": updated_at}),
         )
         .await;
     assert_eq!(put.status, StatusCode::OK, "{}", put.body);
@@ -571,7 +572,7 @@ async fn profile_save_gives_up_on_a_silent_web_server_after_two_seconds(pool: Pg
     let started = std::time::Instant::now();
     let put = h
         .put_profile(
-            &json!({"overview": doc("A"), "hero_asset_id": null, "vision": null, "missions": [], "rpjmdes": null, "updated_at": updated_at}),
+            &json!({"overview": doc("A"), "vision": null, "missions": [], "rpjmdes": null, "updated_at": updated_at}),
         )
         .await;
     let took = started.elapsed();
@@ -599,7 +600,7 @@ async fn profile_save_keeps_the_purge_job_when_the_inline_purge_fails(pool: PgPo
     let updated_at = h.get_profile().await.body["updated_at"].clone();
     let put = h
         .put_profile(
-            &json!({"overview": doc("A"), "hero_asset_id": null, "vision": null, "missions": [], "rpjmdes": null, "updated_at": updated_at}),
+            &json!({"overview": doc("A"), "vision": null, "missions": [], "rpjmdes": null, "updated_at": updated_at}),
         )
         .await;
     assert_eq!(put.status, StatusCode::OK, "{}", put.body);
@@ -680,7 +681,6 @@ async fn purge_job_retries_on_a_non_2xx_answer(pool: PgPool) {
 fn body_with(updated_at: &Value, extra: &Value) -> Value {
     let mut body = json!({
         "overview": null,
-        "hero_asset_id": null,
         "vision": null,
         "missions": [],
         "rpjmdes": null,
@@ -851,7 +851,7 @@ async fn rpjmdes_end_before_start_is_422(pool: PgPool) {
     // Every key is required, like `overview`.
     let missing = h
         .put_profile(&json!({
-            "overview": null, "hero_asset_id": null, "updated_at": same.body["updated_at"],
+            "overview": null, "updated_at": same.body["updated_at"],
         }))
         .await;
     assert_eq!(missing.status, StatusCode::BAD_REQUEST);

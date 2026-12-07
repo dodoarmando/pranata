@@ -48,7 +48,7 @@ pub async fn get_public_village(
     tag = "village",
     security(("session" = [])),
     responses(
-        (status = 200, description = "The overview and hero photo", body = Profile),
+        (status = 200, description = "The overview, vision, missions and plan period", body = Profile),
         (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "The Village is not initialised yet (code village_not_initialized)", body = Problem, content_type = "application/problem+json"),
@@ -62,13 +62,12 @@ pub async fn get_village_profile(
     profile::get(&state.db).await.map(Json)
 }
 
-/// Replace the overview, hero photo, vision, missions and `RPJMDes` period, then
+/// Replace the overview, vision, missions and `RPJMDes` period, then
 /// purge the public cache.
 ///
 /// # Errors
 /// 409 `stale_write`; 422 `validation_failed` (fields `overview`, `vision`,
-/// `missions`, `rpjmdes`) or
-/// `hero_not_ready`; 404 `village_not_initialized`.
+/// `missions`, `rpjmdes`); 404 `village_not_initialized`.
 #[utoipa::path(
     put,
     path = "/admin/village/profile",
@@ -84,7 +83,7 @@ pub async fn get_village_profile(
         (status = 404, description = "The Village is not initialised yet (code village_not_initialized)", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The profile changed since it was read (code stale_write)", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Invalid overview (code validation_failed, with field errors) or a hero that is not a ready image (code hero_not_ready)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid fields (code validation_failed, with field errors)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn put_village_profile(

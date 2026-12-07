@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT overview, hero_asset_id, vision, missions, rpjmdes_start, rpjmdes_end,\n                updated_at\n         FROM village WHERE id = 1 FOR UPDATE",
+  "query": "SELECT overview, vision, missions, rpjmdes_start, rpjmdes_end, updated_at\n         FROM village WHERE id = 1 FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -16,17 +16,6 @@
       },
       {
         "ordinal": 1,
-        "name": "hero_asset_id",
-        "type_info": "Uuid",
-        "origin": {
-          "Table": {
-            "table": "village",
-            "name": "hero_asset_id"
-          }
-        }
-      },
-      {
-        "ordinal": 2,
         "name": "vision",
         "type_info": "Text",
         "origin": {
@@ -37,7 +26,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 2,
         "name": "missions",
         "type_info": "Jsonb",
         "origin": {
@@ -48,7 +37,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 3,
         "name": "rpjmdes_start",
         "type_info": "Int2",
         "origin": {
@@ -59,7 +48,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 4,
         "name": "rpjmdes_end",
         "type_info": "Int2",
         "origin": {
@@ -70,7 +59,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 5,
         "name": "updated_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -87,12 +76,11 @@
     "nullable": [
       true,
       true,
-      true,
       false,
       true,
       true,
       false
     ]
   },
-  "hash": "102664cdcea57ef11243685fef87ee001c40f9df6c16341ab0efb1b42f04647e"
+  "hash": "e8fa4ba2f3b4b89150d0b999dc8407169b71495bc516eccd0f83b9108e45edd9"
 }

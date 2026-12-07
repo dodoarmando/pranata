@@ -28,6 +28,7 @@ pub mod security_headers;
 pub mod setup;
 pub mod users;
 pub mod village;
+pub mod website;
 
 use axum::{Router, middleware};
 use utoipa::OpenApi;
@@ -57,6 +58,7 @@ pub fn api_router(limiter: &client_ip::AuthLimiter) -> OpenApiRouter<AppState> {
             .merge(categories::router())
             .merge(partners::router())
             .merge(quick_links::router())
+            .merge(website::router())
             .merge(content::router())
             .merge(contacts::router())
             .merge(documents::router())

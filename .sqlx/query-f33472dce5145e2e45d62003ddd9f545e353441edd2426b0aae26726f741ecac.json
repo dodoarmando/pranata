@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE village\n         SET hero_asset_id = $1, hero_heading = $2, hero_lead = $3,\n             hero_button_label = $4, hero_button_target = $5,\n             hero_updated_at = clock_timestamp()\n         WHERE id = 1\n         RETURNING hero_updated_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "hero_updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "hero_updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f33472dce5145e2e45d62003ddd9f545e353441edd2426b0aae26726f741ecac"
+}

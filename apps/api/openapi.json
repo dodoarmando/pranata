@@ -4115,6 +4115,175 @@
 				]
 			}
 		},
+		"/api/admin/home-hero": {
+			"get": {
+				"tags": ["website"],
+				"summary": "The Home Hero as the editor sees it.",
+				"description": "# Errors\n403 `permission_denied`; 404 `village_not_initialized`.",
+				"operationId": "getHomeHero",
+				"responses": {
+					"200": {
+						"description": "The Home Hero",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/HomeHero"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.write and content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"put": {
+				"tags": ["website"],
+				"summary": "Replace the Home Hero, then purge the public cache unless nothing changed.",
+				"description": "# Errors\n403 `permission_denied`; 409 `stale_write`; 422 `validation_failed` (fields\n`photo_asset_id`, `heading`, `lead`, `button_label`, `button_target`; codes\n`required`, `text_too_long`, `button_incomplete`, `link_target_invalid`) or\n`hero_not_ready`; 404 `village_not_initialized`.",
+				"operationId": "putHomeHero",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/HomeHeroUpdate"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The saved Home Hero",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/HomeHero"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Home Hero changed since it was read (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes required, text_too_long, button_incomplete, link_target_invalid) or a photo that is not a ready image (code hero_not_ready)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/important-contacts": {
 			"post": {
 				"tags": ["contacts"],
@@ -11224,7 +11393,7 @@
 				"operationId": "getVillageProfile",
 				"responses": {
 					"200": {
-						"description": "The overview and hero photo",
+						"description": "The overview, vision, missions and plan period",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -11272,8 +11441,8 @@
 			},
 			"put": {
 				"tags": ["village"],
-				"summary": "Replace the overview, hero photo, vision, missions and `RPJMDes` period, then\npurge the public cache.",
-				"description": "# Errors\n409 `stale_write`; 422 `validation_failed` (fields `overview`, `vision`,\n`missions`, `rpjmdes`) or\n`hero_not_ready`; 404 `village_not_initialized`.",
+				"summary": "Replace the overview, vision, missions and `RPJMDes` period, then\npurge the public cache.",
+				"description": "# Errors\n409 `stale_write`; 422 `validation_failed` (fields `overview`, `vision`,\n`missions`, `rpjmdes`); 404 `village_not_initialized`.",
 				"operationId": "putVillageProfile",
 				"requestBody": {
 					"content": {
@@ -11357,7 +11526,7 @@
 						}
 					},
 					"422": {
-						"description": "Invalid overview (code validation_failed, with field errors) or a hero that is not a ready image (code hero_not_ready)",
+						"description": "Invalid fields (code validation_failed, with field errors)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -14754,6 +14923,83 @@
 					}
 				}
 			},
+			"HomeHero": {
+				"type": "object",
+				"description": "The Home Hero as an Administrator edits it.",
+				"required": ["updated_at"],
+				"properties": {
+					"button_label": {
+						"type": ["string", "null"]
+					},
+					"button_target": {
+						"type": ["string", "null"],
+						"description": "A path of the public site or an `https` address."
+					},
+					"heading": {
+						"type": ["string", "null"]
+					},
+					"lead": {
+						"type": ["string", "null"]
+					},
+					"photo": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/MediaRef",
+								"description": "`null` when there is no photo, or it is not processed yet."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
+					}
+				}
+			},
+			"HomeHeroUpdate": {
+				"type": "object",
+				"description": "Every field of the Home Hero. The nullable fields are required too:\n`null` clears one, a missing key is a 422 (`required`), so a partial body\nnever resets a field.",
+				"required": [
+					"photo_asset_id",
+					"heading",
+					"lead",
+					"button_label",
+					"button_target",
+					"updated_at"
+				],
+				"properties": {
+					"button_label": {
+						"type": ["string", "null"],
+						"description": "At most 30 characters; set together with `button_target` or not at all."
+					},
+					"button_target": {
+						"type": ["string", "null"],
+						"description": "A site path (starts with `/`) or an `https` address, at most 500\ncharacters; set together with `button_label` or not at all."
+					},
+					"heading": {
+						"type": ["string", "null"],
+						"description": "Trimmed, at most 120 characters, or `null` for none."
+					},
+					"lead": {
+						"type": ["string", "null"],
+						"description": "Trimmed, at most 300 characters, or `null` for none."
+					},
+					"photo_asset_id": {
+						"type": ["string", "null"],
+						"format": "uuid",
+						"description": "A ready image asset, or `null` for no photo."
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
+					}
+				},
+				"additionalProperties": false
+			},
 			"ImportantContact": {
 				"type": "object",
 				"description": "An Important Contact as its editor shows it.",
@@ -16415,16 +16661,6 @@
 				"description": "What an Administrator edits.",
 				"required": ["missions", "updated_at"],
 				"properties": {
-					"hero": {
-						"oneOf": [
-							{
-								"$ref": "#/components/schemas/MediaRef"
-							},
-							{
-								"type": "null"
-							}
-						]
-					},
 					"missions": {
 						"type": "array",
 						"items": {
@@ -16459,20 +16695,8 @@
 			"ProfileUpdate": {
 				"type": "object",
 				"description": "The edit an Administrator submits.",
-				"required": [
-					"overview",
-					"hero_asset_id",
-					"vision",
-					"missions",
-					"rpjmdes",
-					"updated_at"
-				],
+				"required": ["overview", "vision", "missions", "rpjmdes", "updated_at"],
 				"properties": {
-					"hero_asset_id": {
-						"type": ["string", "null"],
-						"format": "uuid",
-						"description": "A ready image asset, or `null` for no hero photo."
-					},
 					"missions": {
 						"type": "array",
 						"items": {
@@ -17141,6 +17365,20 @@
 					}
 				}
 			},
+			"PublicHeroButton": {
+				"type": "object",
+				"description": "The button of the public Home Hero.",
+				"required": ["label", "target"],
+				"properties": {
+					"label": {
+						"type": "string"
+					},
+					"target": {
+						"type": "string",
+						"description": "A path of the public site or an `https` address."
+					}
+				}
+			},
 			"PublicHolder": {
 				"type": "object",
 				"description": "A Position and its holder; a vacant Position has no `official`.",
@@ -17172,6 +17410,39 @@
 					},
 					"title": {
 						"type": "string"
+					}
+				}
+			},
+			"PublicHomeHero": {
+				"type": "object",
+				"description": "The Home Hero on the public home page.",
+				"properties": {
+					"button": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/PublicHeroButton",
+								"description": "`null` unless both the label and the target are set."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"heading": {
+						"type": ["string", "null"]
+					},
+					"lead": {
+						"type": ["string", "null"]
+					},
+					"photo": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/MediaRef"
+							},
+							{
+								"type": "null"
+							}
+						]
 					}
 				}
 			},
@@ -18588,6 +18859,7 @@
 					"regency",
 					"province",
 					"time_zone",
+					"home_hero",
 					"missions",
 					"settings"
 				],
@@ -18603,12 +18875,16 @@
 						"oneOf": [
 							{
 								"$ref": "#/components/schemas/MediaRef",
-								"description": "Hero photo; `null` until an Administrator picks one."
+								"description": "Hero photo; `null` until an Administrator picks one. The same photo\nas `home_hero.photo`, kept for the home page of release 0.3.0."
 							},
 							{
 								"type": "null"
 							}
 						]
+					},
+					"home_hero": {
+						"$ref": "#/components/schemas/PublicHomeHero",
+						"description": "The text and photo at the top of the home page."
 					},
 					"missions": {
 						"type": "array",

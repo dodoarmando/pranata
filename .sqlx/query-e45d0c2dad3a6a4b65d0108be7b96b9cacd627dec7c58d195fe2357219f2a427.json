@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE village\n         SET overview = $1, hero_asset_id = $2, vision = $3, missions = $4,\n             rpjmdes_start = $5, rpjmdes_end = $6, updated_at = clock_timestamp()\n         WHERE id = 1 AND updated_at = $7\n         RETURNING updated_at",
+  "query": "UPDATE village\n         SET overview = $1, vision = $2, missions = $3,\n             rpjmdes_start = $4, rpjmdes_end = $5, updated_at = clock_timestamp()\n         WHERE id = 1 AND updated_at = $6\n         RETURNING updated_at",
   "describe": {
     "columns": [
       {
@@ -18,7 +18,6 @@
     "parameters": {
       "Left": [
         "Jsonb",
-        "Uuid",
         "Text",
         "Jsonb",
         "Int2",
@@ -30,5 +29,5 @@
       false
     ]
   },
-  "hash": "1cf5cd6ca8045c6af1077f66a8e85a010d6c9ca5001a27f2165eb983d4ce70ec"
+  "hash": "e45d0c2dad3a6a4b65d0108be7b96b9cacd627dec7c58d195fe2357219f2a427"
 }
