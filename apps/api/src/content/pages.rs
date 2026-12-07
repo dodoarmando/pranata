@@ -360,6 +360,9 @@ pub async fn update(
         .await
         .context("updating the page")?;
     }
+    if item.status == ContentStatus::Published {
+        publish_check(&mut tx, id).await?;
+    }
     audit::record(
         &mut tx,
         NewAuditEntry {

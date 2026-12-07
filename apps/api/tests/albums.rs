@@ -596,3 +596,20 @@ async fn public_albums_are_404_before_setup(pool: PgPool) {
         assert_eq!(response.status(), StatusCode::NOT_FOUND, "{uri}");
     }
 }
+
+#[sqlx::test]
+async fn the_last_ready_photo_of_a_published_album_stays(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let (id, photo) = h.published_album("Terbit").await;
+    let jobs = h.purge_jobs().await;
+    let reply = h.remove_photo(&h.admin, &id, photo).await;
+    assert_eq!(
+        reply.status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "{}",
+        reply.body
+    );
+    assert_eq!(reply.code(), "album_empty");
+    assert_eq!(photo_ids(&h.get_album(&id).await), ids(&[photo]));
+    assert_eq!(h.purge_jobs().await, jobs);
+}

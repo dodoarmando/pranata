@@ -740,6 +740,9 @@ pub async fn remove_photo(
     .await
     .context("counting the photos")?;
     let left = usize::try_from(left).context("photo count")?;
+    if item.status == ContentStatus::Published {
+        publish_check(&mut tx, id).await?;
+    }
     let purge_job = record_photo_write(
         &mut tx,
         actor,

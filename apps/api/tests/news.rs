@@ -361,3 +361,28 @@ async fn public_news_is_404_before_setup(pool: PgPool) {
         assert_eq!(body["code"], "village_not_initialized", "{uri}");
     }
 }
+
+#[sqlx::test]
+async fn a_published_post_cannot_be_saved_without_text(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let created = h.create(&h.admin, "Kabar", "Isi.").await;
+    let id = created["id"].as_str().unwrap().to_owned();
+    h.publish(&id).await;
+    let current = h.news(&h.admin, &id).await;
+    let jobs = h.purge_jobs().await;
+    let mut input = post("Kabar", "");
+    input["body"] = json!({"type": "doc", "content": [{"type": "paragraph"}]});
+    input["updated_at"] = current["updated_at"].clone();
+    let reply = h
+        .call(&h.admin, Method::PUT, &format!("{NEWS}/{id}"), Some(input))
+        .await;
+    assert_eq!(
+        reply.status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "{}",
+        reply.body
+    );
+    assert_eq!(reply.field_error(), ("body", "body_required"));
+    assert_eq!(h.news(&h.admin, &id).await["body"], current["body"]);
+    assert_eq!(h.purge_jobs().await, jobs);
+}

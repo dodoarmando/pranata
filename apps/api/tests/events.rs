@@ -577,3 +577,27 @@ async fn public_read_rechecks_the_status(pool: PgPool) {
     let deleted = events::public_event(&h.pool, content_id, "localhost").await;
     assert!(matches!(deleted, Err(ApiError::NotFound("not_found"))));
 }
+
+#[sqlx::test]
+async fn a_published_event_cannot_take_a_pending_cover(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let id = h.schedule_published("Berfoto", DAY, HOUR).await;
+    let current = h.event(&h.admin, &id).await;
+    let pending = h.asset("image", "pending").await;
+    let jobs = h.purge_jobs().await;
+    let mut body = event(&h, "Berfoto", DAY, HOUR);
+    body["cover_asset_id"] = json!(pending);
+    body["updated_at"] = current["updated_at"].clone();
+    let reply = h
+        .call(&h.admin, Method::PUT, &format!("{EVENTS}/{id}"), Some(body))
+        .await;
+    assert_eq!(
+        reply.status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "{}",
+        reply.body
+    );
+    assert_eq!(reply.code(), "cover_not_ready");
+    assert_eq!(h.event(&h.admin, &id).await["cover"], current["cover"]);
+    assert_eq!(h.purge_jobs().await, jobs);
+}

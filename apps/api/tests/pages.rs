@@ -460,3 +460,33 @@ async fn public_pages_are_404_before_setup(pool: PgPool) {
         assert_eq!(body["code"], "village_not_initialized", "{uri}");
     }
 }
+
+#[sqlx::test]
+async fn a_published_page_cannot_be_saved_without_text(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let id = h.page_published("Sejarah", "profile").await;
+    let current = h.get_page(&id).await;
+    let jobs = h.purge_jobs().await;
+    let reply = h
+        .call(
+            &h.admin,
+            Method::PUT,
+            &format!("{PAGES}/{id}"),
+            Some(json!({
+                "title": "Sejarah",
+                "body": {"type": "doc", "content": [{"type": "paragraph"}]},
+                "parent_menu": "profile",
+                "updated_at": current["updated_at"],
+            })),
+        )
+        .await;
+    assert_eq!(
+        reply.status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "{}",
+        reply.body
+    );
+    assert_eq!(reply.field_error(), ("body", "body_required"));
+    assert_eq!(h.get_page(&id).await["body"], current["body"]);
+    assert_eq!(h.purge_jobs().await, jobs);
+}
