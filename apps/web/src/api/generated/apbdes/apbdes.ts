@@ -205,7 +205,7 @@ export const getPutApbdesVersionUrl = (id: string,) => {
 
 /**
  * # Errors
- * 403 `permission_denied`; 422 `validation_failed` (as for creating); 404 `apbdes_version_not_found`; 409 `stale_write`.
+ * 403 `permission_denied`; 422 `validation_failed` (as for creating, and field `adopted_on`, code `adopted_after_next`); 404 `apbdes_version_not_found`; 409 `stale_write`.
  * @summary Correct a version's date and amounts, then purge the public cache.
  */
 export const putApbdesVersion = async (id: string,
@@ -260,7 +260,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * # Errors
- * 403 `permission_denied`; 422 `validation_failed` (as for creating); 404 `apbdes_version_not_found`; 409 `stale_write`.
+ * 403 `permission_denied`; 422 `validation_failed` (as for creating, and field `adopted_on`, code `adopted_after_next`); 404 `apbdes_version_not_found`; 409 `stale_write`.
  * @summary Correct a version's date and amounts, then purge the public cache.
  */
 export const usePutApbdesVersion = <TError = ErrorType<Problem>,

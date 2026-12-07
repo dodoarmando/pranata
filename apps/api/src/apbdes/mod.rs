@@ -22,9 +22,9 @@ use anyhow::Context;
 use sqlx::PgPool;
 
 use self::store::{
-    check_not_before, check_year_of_date, checked, insert_realisation, insert_version, iso,
-    lock_year, realisations_of, tracked, update_realisation, version_not_found, version_of,
-    versions_where, year_in, year_not_found,
+    check_not_after, check_not_before, check_year_of_date, checked, insert_realisation,
+    insert_version, iso, lock_year, realisations_of, tracked, update_realisation,
+    version_not_found, version_of, versions_where, year_in, year_not_found,
 };
 use crate::{
     ApiError,
@@ -87,7 +87,8 @@ pub async fn create_version(
 /// Correct a version's date and amounts.
 ///
 /// # Errors
-/// 422 `validation_failed` as for [`create_version`]; 404
+/// 422 `validation_failed` as for [`create_version`], and field `adopted_on`, code
+/// `adopted_after_next` when the date follows the next version's; 404
 /// `apbdes_version_not_found`; 409 `stale_write`.
 pub async fn update_version(
     db: &PgPool,
@@ -117,6 +118,8 @@ pub async fn update_version(
         .and_then(|index| siblings.get(index))
         .map(|row| row.adopted_on);
     check_not_before(previous, fields.adopted_on)?;
+    let next = siblings.get(position + 1).map(|row| row.adopted_on);
+    check_not_after(next, fields.adopted_on)?;
     if before.updated_at != input.updated_at {
         return Err(ApiError::Conflict("stale_write"));
     }

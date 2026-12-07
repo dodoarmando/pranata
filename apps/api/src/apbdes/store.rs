@@ -19,6 +19,31 @@ use super::{
 };
 use crate::{ApiError, FieldError, ids::ApbdesVersionId, writes::invalid};
 
+/// The [`Amounts`] of an sqlx record that selects the fourteen amount columns.
+/// The one place the column names meet the storage order of
+/// [`Amounts::from_values`]; the statements that write them bind
+/// [`Amounts::values`] in the same order.
+macro_rules! amounts_of {
+    ($r:ident) => {
+        Amounts::from_values([
+            $r.income_pad,
+            $r.income_dana_desa,
+            $r.income_tax_share,
+            $r.income_add,
+            $r.income_province_aid,
+            $r.income_regency_aid,
+            $r.income_other,
+            $r.spending_governance,
+            $r.spending_development,
+            $r.spending_community,
+            $r.spending_empowerment,
+            $r.spending_emergency,
+            $r.financing_receipts,
+            $r.financing_expenditures,
+        ])
+    };
+}
+
 pub(super) fn year_not_found() -> ApiError {
     ApiError::NotFound("apbdes_year_not_found")
 }
@@ -111,6 +136,16 @@ pub(super) fn check_year_of_date(year: i16, adopted_on: Date) -> Result<(), ApiE
     }
 }
 
+pub(super) fn check_not_after(next: Option<Date>, adopted_on: Date) -> Result<(), ApiError> {
+    if next.is_some_and(|next| adopted_on > next) {
+        return Err(ApiError::Validation(vec![invalid(
+            "adopted_on",
+            "adopted_after_next",
+        )]));
+    }
+    Ok(())
+}
+
 pub(super) fn check_not_before(previous: Option<Date>, adopted_on: Date) -> Result<(), ApiError> {
     if previous.is_some_and(|previous| adopted_on < previous) {
         return Err(ApiError::Validation(vec![invalid(
@@ -158,22 +193,7 @@ pub(super) async fn versions_where(
     Ok(rows
         .into_iter()
         .map(|r| {
-            let amounts = Amounts::from_values([
-                r.income_pad,
-                r.income_dana_desa,
-                r.income_tax_share,
-                r.income_add,
-                r.income_province_aid,
-                r.income_regency_aid,
-                r.income_other,
-                r.spending_governance,
-                r.spending_development,
-                r.spending_community,
-                r.spending_empowerment,
-                r.spending_emergency,
-                r.financing_receipts,
-                r.financing_expenditures,
-            ]);
+            let amounts = amounts_of!(r);
             VersionRow {
                 year: r.fiscal_year,
                 id: r.id,
@@ -218,22 +238,7 @@ pub(super) async fn realisations_of(
     Ok(rows
         .into_iter()
         .map(|r| {
-            let amounts = Amounts::from_values([
-                r.income_pad,
-                r.income_dana_desa,
-                r.income_tax_share,
-                r.income_add,
-                r.income_province_aid,
-                r.income_regency_aid,
-                r.income_other,
-                r.spending_governance,
-                r.spending_development,
-                r.spending_community,
-                r.spending_empowerment,
-                r.spending_emergency,
-                r.financing_receipts,
-                r.financing_expenditures,
-            ]);
+            let amounts = amounts_of!(r);
             ApbdesRealisation {
                 semester: r.semester,
                 amounts,
