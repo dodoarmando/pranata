@@ -280,7 +280,10 @@ fn iso_date<S: Serializer>(date: &Date, serializer: S) -> Result<S::Ok, S::Error
 
 // serde's `serialize_with` hands over a reference.
 #[allow(clippy::ref_option, clippy::trivially_copy_pass_by_ref)]
-fn iso_date_opt<S: Serializer>(date: &Option<Date>, serializer: S) -> Result<S::Ok, S::Error> {
+pub(crate) fn iso_date_opt<S: Serializer>(
+    date: &Option<Date>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
     match date {
         Some(date) => iso_date(date, serializer),
         None => serializer.serialize_none(),

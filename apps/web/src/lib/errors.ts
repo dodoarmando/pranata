@@ -98,6 +98,7 @@ const MESSAGES: Record<string, string> = {
 		"Anda tidak dapat mengubah konten ini. Konten yang sudah terbit atau milik orang lain hanya dapat diubah oleh penerbit.",
 	invalid_transition: "Status konten sudah berubah. Muat ulang halaman.",
 	title_length: "Judul 1–150 karakter.",
+	query_length: "Kata pencarian 2–100 karakter.",
 	body_required: "Isi tidak boleh kosong.",
 	body_invalid: "Isi tidak valid. Periksa kembali isiannya.",
 	body_too_large: "Isi terlalu besar.",

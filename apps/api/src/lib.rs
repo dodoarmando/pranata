@@ -24,6 +24,7 @@ pub mod partners;
 pub mod quick_links;
 pub mod region_codes;
 pub mod rich_text;
+pub mod search;
 pub mod village;
 pub mod website;
 pub mod writes;

@@ -1,0 +1,346 @@
+mod common;
+mod content_harness;
+
+use axum::{
+    body::Body,
+    http::{Method, Request, StatusCode, header},
+};
+use content_harness::{Harness, doc};
+use http_body_util::BodyExt;
+use pranata::media::document_public_path;
+use serde_json::{Value, json};
+use sqlx::PgPool;
+use time::{Duration, OffsetDateTime, format_description::well_known::Rfc3339};
+use tower::ServiceExt;
+
+const PUBLIC: &str = "/api/public/search";
+const BOUNDARY: &str = "pranata-test-boundary";
+
+fn pdf(tag: &str) -> Vec<u8> {
+    format!("%PDF-1.4\n% {tag}\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n")
+        .into_bytes()
+}
+
+fn rfc3339(at: OffsetDateTime) -> String {
+    at.format(&Rfc3339).unwrap()
+}
+
+impl Harness {
+    /// POST `body` to an admin collection and publish the result; answers the id.
+    async fn add_published(&self, path: &str, body: Value) -> String {
+        let created = self.call(&self.admin, Method::POST, path, Some(body)).await;
+        assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+        let id = created.str("id");
+        let reply = self
+            .transition(&self.admin, &id, "publish", &created.body["updated_at"])
+            .await;
+        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        id
+    }
+
+    async fn news_published(&self, title: &str, text: &str) -> String {
+        self.add_published("/api/admin/news-posts", content_harness::post(title, text))
+            .await
+    }
+
+    async fn page_published(&self, title: &str, text: &str) -> String {
+        self.add_published(
+            "/api/admin/pages",
+            json!({"title": title, "body": doc(text), "parent_menu": "profile"}),
+        )
+        .await
+    }
+
+    async fn announcement_published(&self, title: &str, starts_on: &str, ends_on: &str) -> String {
+        self.add_published(
+            "/api/admin/announcements",
+            json!({"title": title, "body": doc("Isi pengumuman."),
+                   "starts_on": starts_on, "ends_on": ends_on}),
+        )
+        .await
+    }
+
+    async fn event_published(&self, title: &str, location: &str) -> String {
+        let starts_at = self.clock.now_for_test() + Duration::days(3);
+        self.add_published(
+            "/api/admin/events",
+            json!({"title": title, "body": doc("Semua warga diundang."),
+                   "category_id": null, "cover_asset_id": null, "location": location,
+                   "starts_at": rfc3339(starts_at),
+                   "ends_at": rfc3339(starts_at + Duration::hours(2))}),
+        )
+        .await
+    }
+
+    async fn document_published(&self, title: &str, tag: &str) -> String {
+        let mut body = format!(
+            "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"kind\"\r\n\r\ndocument\r\n\
+             --{BOUNDARY}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.pdf\"\r\n\
+             Content-Type: application/pdf\r\n\r\n"
+        )
+        .into_bytes();
+        body.extend(pdf(tag));
+        body.extend(format!("\r\n--{BOUNDARY}--\r\n").into_bytes());
+        let request = Request::builder()
+            .method(Method::POST)
+            .uri("/api/admin/media")
+            .header(header::COOKIE, &self.admin.cookie)
+            .header("x-csrf-token", &self.admin.csrf)
+            .header(
+                header::CONTENT_TYPE,
+                format!("multipart/form-data; boundary={BOUNDARY}"),
+            )
+            .body(Body::from(body))
+            .unwrap();
+        let response = self.app.clone().oneshot(request).await.unwrap();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        let asset = serde_json::from_slice::<Value>(&bytes).unwrap()["id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        self.add_published(
+            "/api/admin/transparency-documents",
+            json!({"title": title, "document_type": "apbdes", "fiscal_year": 2027,
+                   "description": "Dokumen resmi.", "file_asset_id": asset}),
+        )
+        .await
+    }
+
+    async fn search(&self, query: &str) -> Value {
+        let reply = self.public(&format!("{PUBLIC}?{query}")).await;
+        assert_eq!(reply.status, StatusCode::OK, "{query}: {}", reply.body);
+        reply.body
+    }
+
+    /// The titles found for `q`, best first.
+    async fn found(&self, q: &str) -> Vec<String> {
+        titles(&self.search(&format!("q={}", q.replace(' ', "%20"))).await)
+    }
+}
+
+fn titles(result: &Value) -> Vec<String> {
+    result["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|hit| hit["title"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[sqlx::test]
+async fn finds_by_word(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    h.news_published(
+        "Musyawarah desa tetapkan 18 kegiatan prioritas",
+        "Warga hadir.",
+    )
+    .await;
+    h.news_published("Jadwal posyandu", "Setiap bulan.").await;
+    let result = h.search("q=musyawarah").await;
+    assert_eq!(result["total"], 1);
+    assert_eq!(
+        titles(&result),
+        ["Musyawarah desa tetapkan 18 kegiatan prioritas"]
+    );
+    let hit = &result["items"][0];
+    assert_eq!(hit["kind"], "news_post");
+    assert!(hit["slug"].is_string());
+    assert!(hit["file_url"].is_null());
+    assert!(hit["date"].is_string());
+}
+
+#[sqlx::test]
+async fn finds_with_a_typo(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    h.news_published(
+        "Musyawarah desa tetapkan 18 kegiatan prioritas",
+        "Warga hadir.",
+    )
+    .await;
+    h.news_published("Posyandu melati buka setiap Selasa", "Bawa buku KIA.")
+        .await;
+    assert_eq!(
+        h.found("musyawrah").await,
+        ["Musyawarah desa tetapkan 18 kegiatan prioritas"]
+    );
+    assert_eq!(
+        h.found("posyandu melatii").await,
+        ["Posyandu melati buka setiap Selasa"]
+    );
+}
+
+#[sqlx::test]
+async fn ignores_accents_and_case(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    h.news_published("Pelatihan UMKM", "Untuk pelaku usaha.")
+        .await;
+    assert_eq!(h.found("PELATIHAN").await, ["Pelatihan UMKM"]);
+    assert_eq!(h.found("pélatihan").await, ["Pelatihan UMKM"]);
+    h.news_published("Café desa dibuka", "Kopi lokal.").await;
+    assert_eq!(h.found("cafe").await, ["Café desa dibuka"]);
+}
+
+#[sqlx::test]
+async fn searches_bodies_and_documents(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    h.news_published(
+        "Kabar desa",
+        "Gotong royong membersihkan selokan pekan depan.",
+    )
+    .await;
+    h.document_published("RKPDes 2027", "a").await;
+    let result = h.search("q=selokan").await;
+    assert_eq!(titles(&result), ["Kabar desa"]);
+    let excerpt = result["items"][0]["excerpt"].as_str().unwrap();
+    assert!(excerpt.contains("selokan"), "{excerpt}");
+
+    let result = h.search("q=rkpdes%202027").await;
+    assert_eq!(titles(&result), ["RKPDes 2027"]);
+    let hit = &result["items"][0];
+    assert_eq!(hit["kind"], "transparency_document");
+    assert!(hit["slug"].is_null());
+    let path =
+        sqlx::query_scalar::<_, Vec<u8>>("SELECT sha256 FROM media_assets WHERE kind = 'document'")
+            .fetch_one(&h.pool)
+            .await
+            .unwrap();
+    let path = document_public_path(&pranata::media::hex(&path));
+    assert_eq!(
+        hit["file_url"],
+        format!("/media/{}", path.strip_prefix("public/").unwrap_or(&path))
+    );
+}
+
+#[sqlx::test]
+async fn finds_every_kind_with_its_date(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    h.page_published("Sejarah Sidomukti", "Dibuka tahun lampau.")
+        .await;
+    h.announcement_published("Sidomukti gotong royong", "2020-01-01", "2099-01-01")
+        .await;
+    h.event_published("Sidomukti bersih desa", "Lapangan").await;
+    let result = h.search("q=sidomukti").await;
+    assert_eq!(result["total"], 3);
+    let mut kinds: Vec<&str> = result["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|hit| hit["kind"].as_str().unwrap())
+        .collect();
+    kinds.sort_unstable();
+    assert_eq!(kinds, ["announcement", "event", "page"]);
+    for hit in result["items"].as_array().unwrap() {
+        let date = hit["date"].as_str().unwrap();
+        if hit["kind"] == "announcement" {
+            assert_eq!(date, "2020-01-01");
+        } else {
+            assert_eq!(date.len(), 10, "{hit}");
+        }
+    }
+}
+
+#[sqlx::test]
+async fn drafts_and_expired_announcements_are_not_found(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let draft = h
+        .call(
+            &h.admin,
+            Method::POST,
+            "/api/admin/news-posts",
+            Some(content_harness::post("Rahasia draf", "Belum terbit.")),
+        )
+        .await;
+    assert_eq!(draft.status, StatusCode::CREATED);
+    h.announcement_published("Pengumuman berakhir", "2020-01-01", "2020-01-31")
+        .await;
+    h.announcement_published("Pengumuman berlaku", "2020-01-01", "2099-01-01")
+        .await;
+    h.announcement_published("Pengumuman mendatang", "2098-01-01", "2099-01-01")
+        .await;
+    assert_eq!(h.found("rahasia").await, Vec::<String>::new());
+    assert_eq!(h.found("pengumuman").await, ["Pengumuman berlaku"]);
+    // Unpublishing removes a News Post from the results.
+    let id = h.news_published("Berita ditarik", "Isi.").await;
+    assert_eq!(h.found("ditarik").await.len(), 1);
+    h.moved(&h.admin, &id, "unpublish").await;
+    assert_eq!(h.found("ditarik").await, Vec::<String>::new());
+}
+
+#[sqlx::test]
+async fn kind_filter_narrows(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    h.news_published("Sidomukti berita", "Isi.").await;
+    h.page_published("Sidomukti profil", "Isi.").await;
+    assert_eq!(h.search("q=sidomukti").await["total"], 2);
+    let only = h.search("q=sidomukti&kind=page").await;
+    assert_eq!(titles(&only), ["Sidomukti profil"]);
+    assert_eq!(only["total"], 1);
+}
+
+#[sqlx::test]
+async fn search_tolerates_punctuation(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    h.news_published("Rapat desa", "Apbdes dibahas.").await;
+    for q in ["%22apbdes", "rapat%20%26%20desa", "!!!", "o%27neil"] {
+        assert_eq!(
+            h.public(&format!("{PUBLIC}?q={q}")).await.status,
+            StatusCode::OK,
+            "{q}"
+        );
+    }
+}
+
+#[sqlx::test]
+async fn short_or_long_query_is_422(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    for q in ["", "a", "%20a%20", &"a".repeat(101)] {
+        let reply = h.public(&format!("{PUBLIC}?q={q}")).await;
+        assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY, "{q}");
+        assert_eq!(reply.field_error(), ("q", "query_length"));
+    }
+    let missing = h.public(PUBLIC).await;
+    assert_eq!(missing.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(missing.field_error(), ("q", "query_length"));
+    let kind = h.public(&format!("{PUBLIC}?q=desa&kind=album")).await;
+    assert_eq!(kind.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(kind.field_error(), ("kind", "invalid"));
+    assert_eq!(
+        h.public(&format!("{PUBLIC}?q={}", "a".repeat(100)))
+            .await
+            .status,
+        StatusCode::OK
+    );
+}
+
+#[sqlx::test]
+async fn pages_by_ten_and_validates_page(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    for n in 0..12 {
+        h.news_published(&format!("Gotong royong {n}"), "Isi.")
+            .await;
+    }
+    let first = h.search("q=gotong").await;
+    assert_eq!(first["total"], 12);
+    assert_eq!(first["items"].as_array().unwrap().len(), 10);
+    let second = h.search("q=gotong&page=2").await;
+    assert_eq!(second["total"], 12);
+    assert_eq!(second["items"].as_array().unwrap().len(), 2);
+    let bad = h.public(&format!("{PUBLIC}?q=gotong&page=0")).await;
+    assert_eq!(bad.field_error(), ("page", "invalid"));
+}
+
+#[sqlx::test]
+async fn is_404_before_setup(pool: PgPool) {
+    let state = common::test_state(pool);
+    let app = pranata::app(state);
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri(format!("{PUBLIC}?q=a"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}

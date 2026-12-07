@@ -47,6 +47,8 @@ import type {
   PublicQuickLink,
   PublicVillageMap,
   PublicWelcome,
+  SearchPage,
+  SearchPublicParams,
   SignInPhoto,
   VillageProfile
 } from '../model';
@@ -2307,6 +2309,136 @@ export function useGetPublicQuickLinks<TData = Awaited<ReturnType<typeof getPubl
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetPublicQuickLinksQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getSearchPublicUrl = (params?: SearchPublicParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/public/search?${stringifiedParams}` : `/api/public/search`
+}
+
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (field `q`, code `query_length`; field `kind`, code `invalid`; field `page`, code `invalid`).
+ * @summary Search the Published content: News Posts, Pages, Announcements in effect,
+Events and Transparency Documents. Typos in titles still match.
+ */
+export const searchPublic = async (params?: SearchPublicParams, options?: Parameters<typeof apiFetch>[1]): Promise<SearchPage> => {
+
+  return apiFetch<SearchPage>(getSearchPublicUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getSearchPublicQueryKey = (params?: SearchPublicParams,) => {
+    return [
+    `/api/public/search`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getSearchPublicQueryOptions = <TData = Awaited<ReturnType<typeof searchPublic>>, TError = ErrorType<Problem>>(params?: SearchPublicParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchPublic>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSearchPublicQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof searchPublic>>> = ({ signal }) => searchPublic(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof searchPublic>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type SearchPublicQueryResult = NonNullable<Awaited<ReturnType<typeof searchPublic>>>
+export type SearchPublicQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (field `q`, code `query_length`; field `kind`, code `invalid`; field `page`, code `invalid`).
+ * @summary Search the Published content: News Posts, Pages, Announcements in effect,
+Events and Transparency Documents. Typos in titles still match.
+ */
+export function useSearchPublic<TData = Awaited<ReturnType<typeof searchPublic>>, TError = ErrorType<Problem>>(
+ params: undefined |  SearchPublicParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchPublic>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchPublic>>,
+          TError,
+          Awaited<ReturnType<typeof searchPublic>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (field `q`, code `query_length`; field `kind`, code `invalid`; field `page`, code `invalid`).
+ * @summary Search the Published content: News Posts, Pages, Announcements in effect,
+Events and Transparency Documents. Typos in titles still match.
+ */
+export function useSearchPublic<TData = Awaited<ReturnType<typeof searchPublic>>, TError = ErrorType<Problem>>(
+ params?: SearchPublicParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchPublic>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchPublic>>,
+          TError,
+          Awaited<ReturnType<typeof searchPublic>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (field `q`, code `query_length`; field `kind`, code `invalid`; field `page`, code `invalid`).
+ * @summary Search the Published content: News Posts, Pages, Announcements in effect,
+Events and Transparency Documents. Typos in titles still match.
+ */
+export function useSearchPublic<TData = Awaited<ReturnType<typeof searchPublic>>, TError = ErrorType<Problem>>(
+ params?: SearchPublicParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchPublic>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first); 422 `validation_failed` (field `q`, code `query_length`; field `kind`, code `invalid`; field `page`, code `invalid`).
+ * @summary Search the Published content: News Posts, Pages, Announcements in effect,
+Events and Transparency Documents. Typos in titles still match.
+ */
+export function useSearchPublic<TData = Awaited<ReturnType<typeof searchPublic>>, TError = ErrorType<Problem>>(
+ params?: SearchPublicParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchPublic>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSearchPublicQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

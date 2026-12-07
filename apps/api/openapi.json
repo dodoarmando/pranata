@@ -13513,6 +13513,79 @@
 				}
 			}
 		},
+		"/api/public/search": {
+			"get": {
+				"tags": ["public"],
+				"summary": "Search the Published content: News Posts, Pages, Announcements in effect,\nEvents and Transparency Documents. Typos in titles still match.",
+				"description": "# Errors\n404 `village_not_initialized` (checked first); 422 `validation_failed` (field `q`, code `query_length`; field `kind`, code `invalid`; field `page`, code `invalid`).",
+				"operationId": "searchPublic",
+				"parameters": [
+					{
+						"name": "q",
+						"in": "query",
+						"description": "The words to find, 2 to 100 characters after trimming.",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"maxLength": 100,
+							"minLength": 2
+						}
+					},
+					{
+						"name": "kind",
+						"in": "query",
+						"description": "Only this kind: `news_post`, `page`, `announcement`, `event` or\n`transparency_document`.",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "page",
+						"in": "query",
+						"description": "From 1; 10 hits per page.",
+						"required": false,
+						"schema": {
+							"type": "integer",
+							"format": "int64",
+							"minimum": 1
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "A page of hits, best first, and their total",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/SearchPage"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid query (code validation_failed; field codes query_length, invalid)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
 		"/api/public/sign-in-photos": {
 			"get": {
 				"tags": ["public"],
@@ -18499,6 +18572,54 @@
 				"type": "string",
 				"description": "The scale an Edition is scored on.",
 				"enum": ["idm", "indeks_desa"]
+			},
+			"SearchHit": {
+				"type": "object",
+				"description": "One search result.",
+				"required": ["kind", "title", "excerpt"],
+				"properties": {
+					"date": {
+						"type": ["string", "null"],
+						"format": "date",
+						"description": "The first publication, the Event's start day or the Announcement's\nstart day, in the Village's time zone."
+					},
+					"excerpt": {
+						"type": "string",
+						"description": "About 200 characters of the text, around the first word of the query\nthat appears in it."
+					},
+					"file_url": {
+						"type": ["string", "null"],
+						"description": "The PDF of a Transparency Document."
+					},
+					"kind": {
+						"$ref": "#/components/schemas/ContentKind"
+					},
+					"slug": {
+						"type": ["string", "null"],
+						"description": "The address of the detail page; none for Transparency Documents."
+					},
+					"title": {
+						"type": "string"
+					}
+				}
+			},
+			"SearchPage": {
+				"type": "object",
+				"description": "A page of results.",
+				"required": ["items", "total"],
+				"properties": {
+					"items": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/SearchHit"
+						}
+					},
+					"total": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Hits across pages."
+					}
+				}
 			},
 			"SessionInfo": {
 				"type": "object",
