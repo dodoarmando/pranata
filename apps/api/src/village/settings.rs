@@ -364,7 +364,7 @@ fn valid_hours(hours: &[OfficeHours]) -> bool {
     })
 }
 
-fn https_url(value: &str) -> Option<Url> {
+pub(crate) fn https_url(value: &str) -> Option<Url> {
     Url::parse(value)
         .ok()
         .filter(|url| url.scheme() == "https" && url.host_str().is_some())
@@ -487,7 +487,7 @@ async fn ensure_no_region_levels(conn: &mut sqlx::PgConnection) -> Result<(), Ap
 }
 
 /// The logo must be an image that finished processing.
-async fn ensure_logo_ready(conn: &mut PgConnection, id: Uuid) -> Result<(), ApiError> {
+pub(crate) async fn ensure_logo_ready(conn: &mut PgConnection, id: Uuid) -> Result<(), ApiError> {
     let ready = sqlx::query_scalar!(
         r#"SELECT EXISTS (
                SELECT 1 FROM media_assets

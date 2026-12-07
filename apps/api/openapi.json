@@ -6890,6 +6890,420 @@
 				]
 			}
 		},
+		"/api/admin/partners": {
+			"get": {
+				"tags": ["partners"],
+				"summary": "Every Partner, in order.",
+				"description": "# Errors\n403 `permission_denied`.",
+				"operationId": "listPartners",
+				"responses": {
+					"200": {
+						"description": "Every Partner",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"$ref": "#/components/schemas/Partner"
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.write and content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"post": {
+				"tags": ["partners"],
+				"summary": "Add a Partner after the others, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `name`, code `name_length` or `too_many_items`; field `url`, code `url_invalid`; or code `logo_not_ready`).",
+				"operationId": "createPartner",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/NewPartner"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"description": "The new Partner",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Partner"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields, or too many items (code validation_failed; field codes name_length, url_invalid, too_many_items; or code logo_not_ready)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/partners/order": {
+			"put": {
+				"tags": ["partners"],
+				"summary": "Put the Partners in the submitted order, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `order_mismatch` unless `ids` is exactly the current ones.",
+				"operationId": "reorderPartners",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/PartnerOrder"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"204": {
+						"description": "The new order is saved"
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The list is not exactly the current ones (code order_mismatch)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/partners/{id}": {
+			"delete": {
+				"tags": ["partners"],
+				"summary": "Delete a Partner, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 404 `partner_not_found`.",
+				"operationId": "deletePartner",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Partner id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "The Partner is deleted"
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Partner (code partner_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"patch": {
+				"tags": ["partners"],
+				"summary": "Replace a Partner's fields, then purge the public cache unless nothing changed.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed`; 404 `partner_not_found`.",
+				"operationId": "updatePartner",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Partner id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/PartnerUpdate"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The Partner as saved",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Partner"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Partner (code partner_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes name_length, url_invalid, too_many_items; or code logo_not_ready)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/positions": {
 			"get": {
 				"tags": ["government"],
@@ -7423,6 +7837,420 @@
 					},
 					"409": {
 						"description": "The Hamlet is inactive (code region_parent_inactive)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/quick-links": {
+			"get": {
+				"tags": ["quick_links"],
+				"summary": "Every Quick Link, in order.",
+				"description": "# Errors\n403 `permission_denied`.",
+				"operationId": "listQuickLinks",
+				"responses": {
+					"200": {
+						"description": "Every Quick Link",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"$ref": "#/components/schemas/QuickLink"
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.write and content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"post": {
+				"tags": ["quick_links"],
+				"summary": "Add a Quick Link after the others, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `label`, codes `required`, `text_too_long`, `too_many_items`; field `target`, code `link_target_invalid`).",
+				"operationId": "createQuickLink",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/NewQuickLink"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"description": "The new Quick Link",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/QuickLink"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields, or too many items (code validation_failed; field codes required, text_too_long, too_many_items, link_target_invalid)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/quick-links/order": {
+			"put": {
+				"tags": ["quick_links"],
+				"summary": "Put the Quick Links in the submitted order, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `order_mismatch` unless `ids` is exactly the current ones.",
+				"operationId": "reorderQuickLinks",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/QuickLinkOrder"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"204": {
+						"description": "The new order is saved"
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The list is not exactly the current ones (code order_mismatch)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/quick-links/{id}": {
+			"delete": {
+				"tags": ["quick_links"],
+				"summary": "Delete a Quick Link, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 404 `quick_link_not_found`.",
+				"operationId": "deleteQuickLink",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Quick Link id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "The Quick Link is deleted"
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Quick Link (code quick_link_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"patch": {
+				"tags": ["quick_links"],
+				"summary": "Replace a Quick Link's fields, then purge the public cache unless nothing changed.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed`; 404 `quick_link_not_found`.",
+				"operationId": "updateQuickLink",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Quick Link id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/QuickLinkUpdate"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The Quick Link as saved",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/QuickLink"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks content.publish (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Quick Link (code quick_link_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes required, text_too_long, too_many_items, link_target_invalid)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -12281,6 +13109,72 @@
 				}
 			}
 		},
+		"/api/public/partners": {
+			"get": {
+				"tags": ["public"],
+				"summary": "The Partners of the home page, in order.",
+				"description": "# Errors\n404 `village_not_initialized` before `pranata village init` has run.",
+				"operationId": "getPublicPartners",
+				"responses": {
+					"200": {
+						"description": "Every Partner, in order",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"$ref": "#/components/schemas/PublicPartner"
+									}
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/public/quick-links": {
+			"get": {
+				"tags": ["public"],
+				"summary": "The Quick Links of the home page, in order.",
+				"description": "# Errors\n404 `village_not_initialized` before `pranata village init` has run.",
+				"operationId": "getPublicQuickLinks",
+				"responses": {
+					"200": {
+						"description": "Every Quick Link, in order",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"$ref": "#/components/schemas/PublicQuickLink"
+									}
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
 		"/api/public/sign-in-photos": {
 			"get": {
 				"tags": ["public"],
@@ -14726,6 +15620,27 @@
 				},
 				"additionalProperties": false
 			},
+			"NewPartner": {
+				"type": "object",
+				"description": "A new Partner, placed after the others.",
+				"required": ["name", "logo_asset_id"],
+				"properties": {
+					"logo_asset_id": {
+						"type": "string",
+						"format": "uuid",
+						"description": "A ready image."
+					},
+					"name": {
+						"type": "string",
+						"description": "Trimmed, 1 to 100 characters."
+					},
+					"url": {
+						"type": ["string", "null"],
+						"description": "An `https` address of at most 500 characters, or `null` for none."
+					}
+				},
+				"additionalProperties": false
+			},
 			"NewPosition": {
 				"type": "object",
 				"description": "A new Position.",
@@ -14751,6 +15666,22 @@
 				"type": "string",
 				"description": "The kind a new Position is submitted as. The village head is built in, so\nit is accepted only to answer with a field error.",
 				"enum": ["village_head", "hamlet_head", "other"]
+			},
+			"NewQuickLink": {
+				"type": "object",
+				"description": "A new Quick Link, placed after the others.",
+				"required": ["label", "target"],
+				"properties": {
+					"label": {
+						"type": "string",
+						"description": "Trimmed, 1 to 30 characters."
+					},
+					"target": {
+						"type": "string",
+						"description": "A path of the public site: starts with `/`, at most 200 characters."
+					}
+				},
+				"additionalProperties": false
 			},
 			"NewRegionChild": {
 				"type": "object",
@@ -15191,6 +16122,63 @@
 						"type": "string",
 						"format": "date-time",
 						"description": "Opaque value; send back exactly as received."
+					}
+				},
+				"additionalProperties": false
+			},
+			"Partner": {
+				"type": "object",
+				"description": "A Partner as the admin screen shows it.",
+				"required": ["id", "name", "logo"],
+				"properties": {
+					"id": {
+						"$ref": "#/components/schemas/PartnerId"
+					},
+					"logo": {
+						"$ref": "#/components/schemas/MediaRef"
+					},
+					"name": {
+						"type": "string"
+					},
+					"url": {
+						"type": ["string", "null"]
+					}
+				}
+			},
+			"PartnerId": {
+				"type": "string",
+				"format": "uuid",
+				"description": "Identifier of a Partner."
+			},
+			"PartnerOrder": {
+				"type": "object",
+				"description": "The complete list of Partner ids, in the new order.",
+				"required": ["ids"],
+				"properties": {
+					"ids": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				},
+				"additionalProperties": false
+			},
+			"PartnerUpdate": {
+				"type": "object",
+				"description": "The whole Partner as an Administrator edited it.",
+				"required": ["name", "logo_asset_id"],
+				"properties": {
+					"logo_asset_id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"name": {
+						"type": "string"
+					},
+					"url": {
+						"type": ["string", "null"]
 					}
 				},
 				"additionalProperties": false
@@ -16433,6 +17421,22 @@
 				],
 				"description": "What a public address of a Page leads to: the Page, or its current Slug\nwhen the address is an old one (D-25)."
 			},
+			"PublicPartner": {
+				"type": "object",
+				"description": "A Partner on the home page.",
+				"required": ["name", "logo"],
+				"properties": {
+					"logo": {
+						"$ref": "#/components/schemas/MediaRef"
+					},
+					"name": {
+						"type": "string"
+					},
+					"url": {
+						"type": ["string", "null"]
+					}
+				}
+			},
 			"PublicPhoto": {
 				"type": "object",
 				"description": "A photo on a public page.",
@@ -16443,6 +17447,20 @@
 					},
 					"photo": {
 						"$ref": "#/components/schemas/MediaRef"
+					}
+				}
+			},
+			"PublicQuickLink": {
+				"type": "object",
+				"description": "A Quick Link on the home page.",
+				"required": ["label", "target"],
+				"properties": {
+					"label": {
+						"type": "string"
+					},
+					"target": {
+						"type": "string",
+						"description": "A path of the public site, such as `/berita`."
 					}
 				}
 			},
@@ -16584,6 +17602,56 @@
 						"$ref": "#/components/schemas/TileSource"
 					}
 				}
+			},
+			"QuickLink": {
+				"type": "object",
+				"description": "A Quick Link as the admin screen shows it.",
+				"required": ["id", "label", "target"],
+				"properties": {
+					"id": {
+						"$ref": "#/components/schemas/QuickLinkId"
+					},
+					"label": {
+						"type": "string"
+					},
+					"target": {
+						"type": "string"
+					}
+				}
+			},
+			"QuickLinkId": {
+				"type": "string",
+				"format": "uuid",
+				"description": "Identifier of a Quick Link."
+			},
+			"QuickLinkOrder": {
+				"type": "object",
+				"description": "The complete list of Quick Link ids, in the new order.",
+				"required": ["ids"],
+				"properties": {
+					"ids": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				},
+				"additionalProperties": false
+			},
+			"QuickLinkUpdate": {
+				"type": "object",
+				"description": "The whole Quick Link as an Administrator edited it.",
+				"required": ["label", "target"],
+				"properties": {
+					"label": {
+						"type": "string"
+					},
+					"target": {
+						"type": "string"
+					}
+				},
+				"additionalProperties": false
 			},
 			"Ready": {
 				"type": "object",
