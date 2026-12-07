@@ -32,6 +32,8 @@ describe("visibleNav", () => {
 			{ label: "Halaman", to: "/admin/situs/halaman" },
 			{ label: "Galeri", to: "/admin/situs/galeri" },
 			{ label: "Kontak penting", to: "/admin/situs/kontak" },
+			{ label: "Mitra", to: "/admin/situs/mitra" },
+			{ label: "Tautan cepat", to: "/admin/situs/tautan-cepat" },
 			{ label: "Dokumen transparansi", to: "/admin/situs/dokumen" },
 			{ label: "Ringkasan APBDes", to: "/admin/situs/apbdes" },
 		]);

@@ -88,6 +88,9 @@ const MESSAGES: Record<string, string> = {
 		"Kategori ini masih memiliki kontak, jadi tidak dapat dihapus.",
 	category_not_found: "Kategori tidak ditemukan.",
 	contact_category_not_found: "Kategori tidak ditemukan.",
+	partner_not_found: "Mitra tidak ditemukan.",
+	quick_link_not_found: "Tautan tidak ditemukan.",
+	link_target_invalid: "Tujuan harus alamat di situs ini, diawali /.",
 	content_not_found: "Konten tidak ditemukan.",
 	content_not_editable:
 		"Anda tidak dapat mengubah konten ini. Konten yang sudah terbit atau milik orang lain hanya dapat diubah oleh penerbit.",
