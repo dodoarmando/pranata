@@ -527,6 +527,23 @@ pub async fn create(db: &PgPool, actor: &Actor, input: NewEvent) -> Result<Event
     Ok(created)
 }
 
+/// A full replacement names the Category and the cover, even as `null`.
+fn require_keys(input: &EventUpdate) -> Result<(), ApiError> {
+    let missing: Vec<_> = [
+        ("category_id", input.category_id.is_some()),
+        ("cover_asset_id", input.cover_asset_id.is_some()),
+    ]
+    .into_iter()
+    .filter(|(_, present)| !present)
+    .map(|(field, _)| invalid(field, "required"))
+    .collect();
+    if missing.is_empty() {
+        Ok(())
+    } else {
+        Err(ApiError::Validation(missing))
+    }
+}
+
 /// Replace every field of an Event; a cancellation stays. The edit rule is
 /// checked under the row lock before the stale check. Purges only while the
 /// Event is Published.
@@ -541,17 +558,7 @@ pub async fn update(
     id: ContentId,
     input: EventUpdate,
 ) -> Result<Outcome<Event>, ApiError> {
-    let mut missing = Vec::new();
-    let mut given = |field: &str, present: bool| {
-        if !present {
-            missing.push(invalid(field, "required"));
-        }
-    };
-    given("category_id", input.category_id.is_some());
-    given("cover_asset_id", input.cover_asset_id.is_some());
-    if !missing.is_empty() {
-        return Err(ApiError::Validation(missing));
-    }
+    require_keys(&input)?;
     let mut tx = db.begin().await.context("starting transaction")?;
     let fields = validated(
         &mut tx,
