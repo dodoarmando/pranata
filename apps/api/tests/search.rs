@@ -214,12 +214,12 @@ async fn searches_bodies_and_documents(pool: PgPool) {
 #[sqlx::test]
 async fn finds_every_kind_with_its_date(pool: PgPool) {
     let h = Harness::new(pool).await;
-    h.page_published("Sejarah Sidomukti", "Dibuka tahun lampau.")
+    h.page_published("Sejarah Lembah", "Dibuka tahun lampau.")
         .await;
-    h.announcement_published("Sidomukti gotong royong", "2020-01-01", "2099-01-01")
+    h.announcement_published("Lembah gotong royong", "2020-01-01", "2099-01-01")
         .await;
-    h.event_published("Sidomukti bersih desa", "Lapangan").await;
-    let result = h.search("q=sidomukti").await;
+    h.event_published("Lembah bersih desa", "Lapangan").await;
+    let result = h.search("q=lembah").await;
     assert_eq!(result["total"], 3);
     let mut kinds: Vec<&str> = result["items"]
         .as_array()
@@ -269,11 +269,11 @@ async fn drafts_and_expired_announcements_are_not_found(pool: PgPool) {
 #[sqlx::test]
 async fn kind_filter_narrows(pool: PgPool) {
     let h = Harness::new(pool).await;
-    h.news_published("Sidomukti berita", "Isi.").await;
-    h.page_published("Sidomukti profil", "Isi.").await;
-    assert_eq!(h.search("q=sidomukti").await["total"], 2);
-    let only = h.search("q=sidomukti&kind=page").await;
-    assert_eq!(titles(&only), ["Sidomukti profil"]);
+    h.news_published("Lembah berita", "Isi.").await;
+    h.page_published("Lembah profil", "Isi.").await;
+    assert_eq!(h.search("q=lembah").await["total"], 2);
+    let only = h.search("q=lembah&kind=page").await;
+    assert_eq!(titles(&only), ["Lembah profil"]);
     assert_eq!(only["total"], 1);
 }
 
