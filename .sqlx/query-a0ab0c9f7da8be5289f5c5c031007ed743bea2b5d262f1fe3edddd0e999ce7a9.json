@@ -1,0 +1,131 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.kind, c.title, c.slug, c.search_text,\n                  pranata_unaccent(lower(c.search_text)) AS \"folded!\",\n                  pranata_unaccent(lower($3::text)) AS \"folded_query!\",\n                  c.first_published_at AS \"first_published_at!\",\n                  a.starts_on AS \"starts_on?\", e.starts_at AS \"starts_at?\",\n                  m.sha256 AS \"sha256?\"\n           FROM content_items c\n           LEFT JOIN announcements a ON a.item_id = c.id\n           LEFT JOIN events e ON e.item_id = c.id\n           LEFT JOIN transparency_documents d ON d.item_id = c.id\n           LEFT JOIN media_assets m ON m.id = d.file_asset_id\n           WHERE c.status = 'published' AND c.kind = ANY($1)\n             AND (c.kind <> 'announcement' OR (a.starts_on <= $2 AND a.ends_on >= $2))\n             AND (to_tsvector('simple', pranata_unaccent(c.search_text))\n                      @@ websearch_to_tsquery('simple', pranata_unaccent($3))\n                  OR word_similarity(pranata_unaccent(lower($3)), pranata_unaccent(lower(c.title))) >= $6)\n           ORDER BY ts_rank(to_tsvector('simple', pranata_unaccent(c.search_text)),\n                            websearch_to_tsquery('simple', pranata_unaccent($3)))\n                    + word_similarity(pranata_unaccent(lower($3)), pranata_unaccent(lower(c.title))) DESC,\n                    c.published_at DESC, c.id DESC\n           LIMIT $4 OFFSET $5",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_items",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_items",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "slug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_items",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "search_text",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_items",
+            "name": "search_text"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "folded!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "folded_query!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "first_published_at!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "content_items",
+            "name": "first_published_at"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "starts_on?",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "announcements",
+            "name": "starts_on"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "starts_at?",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "starts_at"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "sha256?",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "sha256"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Date",
+        "Text",
+        "Int8",
+        "Int8",
+        "Float4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      null,
+      null,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "a0ab0c9f7da8be5289f5c5c031007ed743bea2b5d262f1fe3edddd0e999ce7a9"
+}
