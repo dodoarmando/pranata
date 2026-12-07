@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { FilePicker } from "@/components/ui/file-picker";
 import { Progress } from "@/components/ui/progress";
+import { createAttachQueue } from "@/lib/attach-queue";
 import { downscaleImage } from "@/lib/downscale-image";
 import { waitUntilReady } from "@/lib/poll";
 import { uploadWithProgress } from "@/lib/upload-request";
@@ -21,17 +22,18 @@ const CONCURRENCY = 2;
 
 interface BatchItem extends UploadItem {
 	assetId: string | null;
-	// Handed to `onUploaded` already.
-	reported: boolean;
+	// Whether `onUploaded` has taken the finished photo.
+	attach: "idle" | "pending" | "done" | "failed";
 }
 
 // Picks many photos (the camera too, on a phone), shrinks and uploads them two
-// at a time with a progress bar each, and hands the ids of the finished ones
-// to `onUploaded` in the order picked once the whole batch has ended. A failed
-// photo offers "Coba lagi"; its retry is a batch of its own.
+// at a time with a progress bar each. Each photo is handed to `onUploaded` as
+// soon as it is ready, one call at a time, so a stalled photo holds back no
+// other and a lost signal loses none that finished. A photo that failed to
+// upload, or that `onUploaded` refused, offers "Coba lagi".
 export function PhotoBatchUpload({
 	onUploaded,
-}: Readonly<{ onUploaded: (assetIds: string[]) => void }>) {
+}: Readonly<{ onUploaded: (assetId: string) => Promise<unknown> }>) {
 	const [items, setItems] = useState<BatchItem[]>([]);
 	// The truth between renders: the end of a batch is decided from it.
 	const all = useRef<BatchItem[]>([]);
@@ -61,6 +63,20 @@ export function PhotoBatchUpload({
 		setItems(all.current);
 	}, []);
 
+	// Outlives the screen: a photo that finished is attached even if the
+	// admin has left meanwhile.
+	const attachQueue = useRef<ReturnType<typeof createAttachQueue> | null>(null);
+	attachQueue.current ??= createAttachQueue({
+		attach: (assetId) => onUploadedRef.current(assetId),
+		onSettled: (key, error) =>
+			patch(
+				key,
+				error === null
+					? { attach: "done", error: null }
+					: { attach: "failed", error: errorText(error) },
+			),
+	});
+
 	const process = useCallback(
 		async (item: BatchItem) => {
 			const signal = abort.current?.signal;
@@ -81,13 +97,17 @@ export function PhotoBatchUpload({
 				patch(item.key, { phase: "processing" });
 				const asset = await waitUntilReady(
 					created,
-					() => getMedia(created.id, { signal }),
+					(limit) => getMedia(created.id, { signal: limit }),
 					{ signal },
 				);
-				if (signal.aborted) return;
 				if (asset.status === "ready") {
-					patch(item.key, { phase: "ready", assetId: asset.id });
-				} else {
+					patch(item.key, {
+						phase: "ready",
+						assetId: asset.id,
+						attach: "pending",
+					});
+					attachQueue.current?.push({ key: item.key, assetId: asset.id });
+				} else if (!signal.aborted) {
 					patch(item.key, { phase: "failed", error: FAILED });
 				}
 			} catch (error) {
@@ -107,19 +127,9 @@ export function PhotoBatchUpload({
 				active.current -= 1;
 				if (!alive.current) return;
 				pump();
-				if (active.current > 0 || queue.current.length > 0) return;
-				// The batch has ended: the finished photos, in the order picked.
-				const done = all.current.filter(
-					(item) => item.phase === "ready" && !item.reported && item.assetId,
-				);
-				if (done.length === 0) return;
-				for (const item of done) patch(item.key, { reported: true });
-				onUploadedRef.current(
-					done.flatMap((item) => (item.assetId ? [item.assetId] : [])),
-				);
 			});
 		}
-	}, [process, patch]);
+	}, [process]);
 
 	function add(files: File[]) {
 		const added = files.map<BatchItem>((file) => ({
@@ -129,7 +139,7 @@ export function PhotoBatchUpload({
 			fraction: 0,
 			error: null,
 			assetId: null,
-			reported: false,
+			attach: "idle",
 		}));
 		all.current = [...all.current, ...added];
 		setItems(all.current);
@@ -138,6 +148,12 @@ export function PhotoBatchUpload({
 	}
 
 	function retry(item: BatchItem) {
+		if (item.assetId && item.attach === "failed") {
+			// Only the attaching failed; the photo is up.
+			patch(item.key, { attach: "pending", error: null });
+			attachQueue.current?.push({ key: item.key, assetId: item.assetId });
+			return;
+		}
 		patch(item.key, { phase: "queued", error: null });
 		queue.current.push({ ...item, phase: "queued", error: null });
 		pump();
@@ -163,10 +179,12 @@ export function PhotoBatchUpload({
 							<div className="flex items-center justify-between gap-2">
 								<span className="min-w-0 truncate">{item.file.name}</span>
 								<span className="flex shrink-0 items-center gap-1 text-muted-foreground">
-									{item.phase === "ready" ? (
+									{item.phase === "ready" && item.attach === "done" ? (
 										<CheckCircle2Icon className="size-4 text-primary" />
 									) : null}
-									{PHASE_LABEL[item.phase]}
+									{item.phase === "ready" && item.attach !== "done"
+										? "Menambahkan ke album…"
+										: PHASE_LABEL[item.phase]}
 								</span>
 							</div>
 							<Progress
