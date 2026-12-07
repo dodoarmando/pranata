@@ -67,6 +67,18 @@ describe("messageFor", () => {
 		expect(messageFor("constructor")).toBe("Terjadi kesalahan. Coba lagi.");
 	});
 
+	it("has copy for the amount codes the API returns from a helper", () => {
+		// The scan below cannot see these: they are not spelled at a call site.
+		for (const code of [
+			"amount_not_whole",
+			"amount_negative",
+			"amount_too_large",
+		]) {
+			expect(MESSAGE_CODES, code).toContain(code);
+			expect(messageFor(code)).not.toBe("Terjadi kesalahan. Coba lagi.");
+		}
+	});
+
 	it("has Indonesian copy for every code the API can emit", () => {
 		const codes = apiCodes();
 		// A sanity floor: the scan found the codes the API is known to emit.

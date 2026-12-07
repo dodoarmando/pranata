@@ -121,6 +121,7 @@ const MESSAGES: Record<string, string> = {
 		"Tanggal penetapan harus pada tahun anggaran ini atau tahun sebelumnya.",
 	adopted_before_previous:
 		"Tanggal penetapan tidak boleh sebelum versi sebelumnya.",
+	adopted_after_next: "Tanggal penetapan tidak boleh setelah versi berikutnya.",
 	version_not_latest: "Hanya versi terakhir yang dapat dihapus.",
 	apbdes_no_version: "Isi APBDes tahun ini dulu sebelum realisasinya.",
 	apbdes_version_not_found: "Versi APBDes tidak ditemukan.",

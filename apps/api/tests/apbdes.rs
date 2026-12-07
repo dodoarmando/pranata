@@ -617,3 +617,114 @@ async fn public_apbdes_before_setup_is_404(pool: PgPool) {
     let body: Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(body["code"], "village_not_initialized");
 }
+
+#[sqlx::test]
+async fn a_correction_keeps_the_version_order(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let first = h.created_version(2026, "2026-01-10", 100).await;
+    let second = h.created_version(2026, "2026-06-01", 100).await;
+    let correct = |version: &Value, date: &str| {
+        let id = version["id"].as_str().unwrap().to_owned();
+        let body = json!({
+            "adopted_on": date,
+            "amounts": amounts(100),
+            "updated_at": version["updated_at"],
+        });
+        (format!("{ADMIN}/versions/{id}"), body)
+    };
+    let (uri, body) = correct(&first, "2026-07-01");
+    let late = h.apbdes(Method::PUT, &uri, Some(body)).await;
+    assert_eq!(
+        late.status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "{}",
+        late.body
+    );
+    assert_eq!(late.field_error(), ("adopted_on", "adopted_after_next"));
+    let (uri, body) = correct(&second, "2026-01-09");
+    let early = h.apbdes(Method::PUT, &uri, Some(body)).await;
+    assert_eq!(
+        early.status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "{}",
+        early.body
+    );
+    assert_eq!(
+        early.field_error(),
+        ("adopted_on", "adopted_before_previous")
+    );
+    // The neighbours' own dates are still allowed.
+    let (uri, body) = correct(&first, "2026-06-01");
+    let ok = h.apbdes(Method::PUT, &uri, Some(body)).await;
+    assert_eq!(ok.status, StatusCode::OK, "{}", ok.body);
+    let (uri, body) = correct(&second, "2026-06-01");
+    let same = h.apbdes(Method::PUT, &uri, Some(body)).await;
+    assert_eq!(same.status, StatusCode::OK, "{}", same.body);
+}
+
+#[sqlx::test]
+async fn every_line_is_stored_in_its_own_column(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    // A different amount on every line, so a swapped column shows.
+    let distinct = json!({
+        "income": {"pad": 1, "dana_desa": 2, "tax_share": 3, "add": 4,
+                   "province_aid": 5, "regency_aid": 6, "other": 7},
+        "spending": {"governance": 8, "development": 9, "community": 10,
+                     "empowerment": 11, "emergency": 12},
+        "financing": {"receipts": 13, "expenditures": 14},
+    });
+    let created = h
+        .apbdes(
+            Method::POST,
+            &format!("{ADMIN}/2026/versions"),
+            Some(json!({"adopted_on": "2026-01-10", "amounts": distinct})),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    let saved = h
+        .apbdes(
+            Method::PUT,
+            &format!("{ADMIN}/2026/realisations/1"),
+            Some(json!({"amounts": distinct, "updated_at": null})),
+        )
+        .await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.body);
+    let year = h.year(2026).await;
+    assert_eq!(year["versions"][0]["amounts"], distinct);
+    assert_eq!(year["realisations"][0]["amounts"], distinct);
+    // Rewriting both with the lines reversed moves every line.
+    let reversed = json!({
+        "income": {"pad": 14, "dana_desa": 13, "tax_share": 12, "add": 11,
+                   "province_aid": 10, "regency_aid": 9, "other": 8},
+        "spending": {"governance": 7, "development": 6, "community": 5,
+                     "empowerment": 4, "emergency": 3},
+        "financing": {"receipts": 2, "expenditures": 1},
+    });
+    let id = year["versions"][0]["id"].as_str().unwrap();
+    let put = h
+        .apbdes(
+            Method::PUT,
+            &format!("{ADMIN}/versions/{id}"),
+            Some(json!({
+                "adopted_on": "2026-01-10",
+                "amounts": reversed,
+                "updated_at": year["versions"][0]["updated_at"],
+            })),
+        )
+        .await;
+    assert_eq!(put.status, StatusCode::OK, "{}", put.body);
+    let put_real = h
+        .apbdes(
+            Method::PUT,
+            &format!("{ADMIN}/2026/realisations/1"),
+            Some(json!({
+                "amounts": reversed,
+                "updated_at": year["realisations"][0]["updated_at"],
+            })),
+        )
+        .await;
+    assert_eq!(put_real.status, StatusCode::OK, "{}", put_real.body);
+    let year = h.year(2026).await;
+    assert_eq!(year["versions"][0]["amounts"], reversed);
+    assert_eq!(year["realisations"][0]["amounts"], reversed);
+}
