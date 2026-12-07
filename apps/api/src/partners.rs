@@ -138,11 +138,12 @@ fn validated(name: &str, logo_asset_id: Uuid, url: Option<&str>) -> Result<Field
 /// Attach the logos to stored Partners.
 async fn with_logos(db: &PgPool, rows: Vec<Row>) -> Result<Vec<Partner>, ApiError> {
     let assets: Vec<Uuid> = rows.iter().map(|row| row.logo_asset_id).collect();
-    let mut logos = media::refs(db, &assets).await?;
+    let logos = media::refs(db, &assets).await?;
     rows.into_iter()
         .map(|row| {
             let logo = logos
-                .remove(&row.logo_asset_id)
+                .get(&row.logo_asset_id)
+                .cloned()
                 .context("reading the logo of a partner")?;
             Ok(Partner {
                 id: PartnerId(row.id),

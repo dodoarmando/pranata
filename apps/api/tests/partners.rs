@@ -316,6 +316,25 @@ async fn partner_url_must_be_https(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn partners_may_share_a_logo(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let logo = h.logo("ready").await;
+    for name in ["BRI", "BNI"] {
+        let reply = h
+            .send(
+                Method::POST,
+                PARTNERS,
+                Some(json!({"name": name, "logo_asset_id": logo, "url": null})),
+            )
+            .await;
+        assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
+    }
+    let list = h.list(PARTNERS).await;
+    assert_eq!(list.len(), 2);
+    assert!(list.iter().all(|p| p["logo"]["id"] == logo.to_string()));
+}
+
+#[sqlx::test]
 async fn thirty_one_partners_is_422(pool: PgPool) {
     let h = Harness::new(pool).await;
     for n in 0..30 {
