@@ -28,8 +28,10 @@ import { Route as AdminSistemPenggunaRouteImport } from './routes/admin/sistem/p
 import { Route as AdminSistemPeranRouteImport } from './routes/admin/sistem/peran'
 import { Route as AdminSitusApbdesRouteImport } from './routes/admin/situs/apbdes'
 import { Route as AdminSitusDokumenRouteImport } from './routes/admin/situs/dokumen'
+import { Route as AdminSitusHeroRouteImport } from './routes/admin/situs/hero'
 import { Route as AdminSitusKontakRouteImport } from './routes/admin/situs/kontak'
 import { Route as AdminSitusMitraRouteImport } from './routes/admin/situs/mitra'
+import { Route as AdminSitusSambutanRouteImport } from './routes/admin/situs/sambutan'
 import { Route as AdminSitusTautanCepatRouteImport } from './routes/admin/situs/tautan-cepat'
 import { Route as AdminSitusAgendaIndexRouteImport } from './routes/admin/situs/agenda/index'
 import { Route as AdminSitusAgendaIdRouteImport } from './routes/admin/situs/agenda/$id'
@@ -142,6 +144,11 @@ const AdminSitusDokumenRoute = AdminSitusDokumenRouteImport.update({
   path: '/situs/dokumen',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminSitusHeroRoute = AdminSitusHeroRouteImport.update({
+  id: '/situs/hero',
+  path: '/situs/hero',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const AdminSitusKontakRoute = AdminSitusKontakRouteImport.update({
   id: '/situs/kontak',
   path: '/situs/kontak',
@@ -150,6 +157,11 @@ const AdminSitusKontakRoute = AdminSitusKontakRouteImport.update({
 const AdminSitusMitraRoute = AdminSitusMitraRouteImport.update({
   id: '/situs/mitra',
   path: '/situs/mitra',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminSitusSambutanRoute = AdminSitusSambutanRouteImport.update({
+  id: '/situs/sambutan',
+  path: '/situs/sambutan',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminSitusTautanCepatRoute = AdminSitusTautanCepatRouteImport.update({
@@ -255,8 +267,10 @@ export interface FileRoutesByFullPath {
   '/admin/sistem/peran': typeof AdminSistemPeranRoute
   '/admin/situs/apbdes': typeof AdminSitusApbdesRoute
   '/admin/situs/dokumen': typeof AdminSitusDokumenRoute
+  '/admin/situs/hero': typeof AdminSitusHeroRoute
   '/admin/situs/kontak': typeof AdminSitusKontakRoute
   '/admin/situs/mitra': typeof AdminSitusMitraRoute
+  '/admin/situs/sambutan': typeof AdminSitusSambutanRoute
   '/admin/situs/tautan-cepat': typeof AdminSitusTautanCepatRoute
   '/admin/situs/agenda/$id': typeof AdminSitusAgendaIdRoute
   '/admin/situs/agenda/baru': typeof AdminSitusAgendaBaruRoute
@@ -293,8 +307,10 @@ export interface FileRoutesByTo {
   '/admin/sistem/peran': typeof AdminSistemPeranRoute
   '/admin/situs/apbdes': typeof AdminSitusApbdesRoute
   '/admin/situs/dokumen': typeof AdminSitusDokumenRoute
+  '/admin/situs/hero': typeof AdminSitusHeroRoute
   '/admin/situs/kontak': typeof AdminSitusKontakRoute
   '/admin/situs/mitra': typeof AdminSitusMitraRoute
+  '/admin/situs/sambutan': typeof AdminSitusSambutanRoute
   '/admin/situs/tautan-cepat': typeof AdminSitusTautanCepatRoute
   '/admin/situs/agenda/$id': typeof AdminSitusAgendaIdRoute
   '/admin/situs/agenda/baru': typeof AdminSitusAgendaBaruRoute
@@ -333,8 +349,10 @@ export interface FileRoutesById {
   '/admin/sistem/peran': typeof AdminSistemPeranRoute
   '/admin/situs/apbdes': typeof AdminSitusApbdesRoute
   '/admin/situs/dokumen': typeof AdminSitusDokumenRoute
+  '/admin/situs/hero': typeof AdminSitusHeroRoute
   '/admin/situs/kontak': typeof AdminSitusKontakRoute
   '/admin/situs/mitra': typeof AdminSitusMitraRoute
+  '/admin/situs/sambutan': typeof AdminSitusSambutanRoute
   '/admin/situs/tautan-cepat': typeof AdminSitusTautanCepatRoute
   '/admin/situs/agenda/$id': typeof AdminSitusAgendaIdRoute
   '/admin/situs/agenda/baru': typeof AdminSitusAgendaBaruRoute
@@ -374,8 +392,10 @@ export interface FileRouteTypes {
     | '/admin/sistem/peran'
     | '/admin/situs/apbdes'
     | '/admin/situs/dokumen'
+    | '/admin/situs/hero'
     | '/admin/situs/kontak'
     | '/admin/situs/mitra'
+    | '/admin/situs/sambutan'
     | '/admin/situs/tautan-cepat'
     | '/admin/situs/agenda/$id'
     | '/admin/situs/agenda/baru'
@@ -412,8 +432,10 @@ export interface FileRouteTypes {
     | '/admin/sistem/peran'
     | '/admin/situs/apbdes'
     | '/admin/situs/dokumen'
+    | '/admin/situs/hero'
     | '/admin/situs/kontak'
     | '/admin/situs/mitra'
+    | '/admin/situs/sambutan'
     | '/admin/situs/tautan-cepat'
     | '/admin/situs/agenda/$id'
     | '/admin/situs/agenda/baru'
@@ -451,8 +473,10 @@ export interface FileRouteTypes {
     | '/admin/sistem/peran'
     | '/admin/situs/apbdes'
     | '/admin/situs/dokumen'
+    | '/admin/situs/hero'
     | '/admin/situs/kontak'
     | '/admin/situs/mitra'
+    | '/admin/situs/sambutan'
     | '/admin/situs/tautan-cepat'
     | '/admin/situs/agenda/$id'
     | '/admin/situs/agenda/baru'
@@ -613,6 +637,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSitusDokumenRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/situs/hero': {
+      id: '/admin/situs/hero'
+      path: '/situs/hero'
+      fullPath: '/admin/situs/hero'
+      preLoaderRoute: typeof AdminSitusHeroRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/admin/situs/kontak': {
       id: '/admin/situs/kontak'
       path: '/situs/kontak'
@@ -625,6 +656,13 @@ declare module '@tanstack/react-router' {
       path: '/situs/mitra'
       fullPath: '/admin/situs/mitra'
       preLoaderRoute: typeof AdminSitusMitraRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/situs/sambutan': {
+      id: '/admin/situs/sambutan'
+      path: '/situs/sambutan'
+      fullPath: '/admin/situs/sambutan'
+      preLoaderRoute: typeof AdminSitusSambutanRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/admin/situs/tautan-cepat': {
@@ -758,8 +796,10 @@ interface AdminRouteRouteChildren {
   AdminSistemPeranRoute: typeof AdminSistemPeranRoute
   AdminSitusApbdesRoute: typeof AdminSitusApbdesRoute
   AdminSitusDokumenRoute: typeof AdminSitusDokumenRoute
+  AdminSitusHeroRoute: typeof AdminSitusHeroRoute
   AdminSitusKontakRoute: typeof AdminSitusKontakRoute
   AdminSitusMitraRoute: typeof AdminSitusMitraRoute
+  AdminSitusSambutanRoute: typeof AdminSitusSambutanRoute
   AdminSitusTautanCepatRoute: typeof AdminSitusTautanCepatRoute
   AdminSitusAgendaIdRoute: typeof AdminSitusAgendaIdRoute
   AdminSitusAgendaBaruRoute: typeof AdminSitusAgendaBaruRoute
@@ -794,8 +834,10 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminSistemPeranRoute: AdminSistemPeranRoute,
   AdminSitusApbdesRoute: AdminSitusApbdesRoute,
   AdminSitusDokumenRoute: AdminSitusDokumenRoute,
+  AdminSitusHeroRoute: AdminSitusHeroRoute,
   AdminSitusKontakRoute: AdminSitusKontakRoute,
   AdminSitusMitraRoute: AdminSitusMitraRoute,
+  AdminSitusSambutanRoute: AdminSitusSambutanRoute,
   AdminSitusTautanCepatRoute: AdminSitusTautanCepatRoute,
   AdminSitusAgendaIdRoute: AdminSitusAgendaIdRoute,
   AdminSitusAgendaBaruRoute: AdminSitusAgendaBaruRoute,

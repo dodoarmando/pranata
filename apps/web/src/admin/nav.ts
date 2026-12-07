@@ -18,6 +18,8 @@ export type AdminPath =
 	| "/admin/desa/lembaga"
 	| "/admin/desa/indeks-desa"
 	| "/admin/desa/pengaturan"
+	| "/admin/situs/hero"
+	| "/admin/situs/sambutan"
 	| "/admin/situs/berita"
 	| "/admin/situs/berita/baru"
 	| "/admin/situs/pengumuman"
@@ -120,8 +122,16 @@ export const NAV: NavGroup[] = [
 		label: "Situs web",
 		icon: GlobeIcon,
 		items: [
-			{ label: "Hero beranda", to: null, permission: null },
-			{ label: "Sambutan Kepala Desa", to: null, permission: null },
+			{
+				label: "Hero beranda",
+				to: "/admin/situs/hero",
+				permission: "content.publish",
+			},
+			{
+				label: "Sambutan Kepala Desa",
+				to: "/admin/situs/sambutan",
+				permission: "content.publish",
+			},
 			{
 				label: "Berita",
 				to: "/admin/situs/berita",
