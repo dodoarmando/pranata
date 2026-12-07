@@ -614,6 +614,9 @@ pub async fn update(
     .execute(&mut *tx)
     .await
     .context("updating the event")?;
+    if item.status == ContentStatus::Published {
+        publish_check(&mut tx, id).await?;
+    }
     audit::record(
         &mut tx,
         NewAuditEntry {
