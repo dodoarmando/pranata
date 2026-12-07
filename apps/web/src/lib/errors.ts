@@ -122,6 +122,8 @@ const MESSAGES: Record<string, string> = {
 	adopted_before_previous:
 		"Tanggal penetapan tidak boleh sebelum versi sebelumnya.",
 	adopted_after_next: "Tanggal penetapan tidak boleh setelah versi berikutnya.",
+	// Web-only: the API never emits this one.
+	rupiah_invalid: "Tulis jumlah dalam rupiah penuh, mis. 2.420.000.000.",
 	version_not_latest: "Hanya versi terakhir yang dapat dihapus.",
 	apbdes_no_version: "Isi APBDes tahun ini dulu sebelum realisasinya.",
 	apbdes_version_not_found: "Versi APBDes tidak ditemukan.",
