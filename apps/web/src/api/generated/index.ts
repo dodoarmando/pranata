@@ -25,3 +25,4 @@ export * from './setup/setup';
 export * from './users/users';
 export * from './village/village';
 export * from './village-map/village-map';
+export * from './website/website';

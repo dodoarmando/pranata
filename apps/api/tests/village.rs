@@ -142,6 +142,7 @@ mod api {
                 "missions": [],
                 "rpjmdes": null,
                 "hero": null,
+                "home_hero": {"photo": null, "heading": null, "lead": null, "button": null},
                 "settings": {
                     "hamlet_term": "Dusun",
                     "region_has_rw": true,

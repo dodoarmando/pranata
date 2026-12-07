@@ -210,7 +210,7 @@ async fn role_without_village_manage_cannot_edit_profile(pool: PgPool) {
         .header("x-csrf-token", &csrf)
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
-            json!({"overview": null, "hero_asset_id": null, "vision": null, "missions": [], "rpjmdes": null, "updated_at": "2026-11-24T08:00:00Z"})
+            json!({"overview": null, "vision": null, "missions": [], "rpjmdes": null, "updated_at": "2026-11-24T08:00:00Z"})
                 .to_string(),
         ))
         .unwrap();

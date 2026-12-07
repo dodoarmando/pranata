@@ -548,7 +548,7 @@ async fn profile_edit_does_not_make_settings_stale(pool: PgPool) {
                 .header("x-csrf-token", &h.csrf)
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(
-                    json!({"overview": null, "hero_asset_id": null, "vision": null, "missions": [], "rpjmdes": null, "updated_at": profile.body["updated_at"]})
+                    json!({"overview": null, "vision": null, "missions": [], "rpjmdes": null, "updated_at": profile.body["updated_at"]})
                         .to_string(),
                 ))
                 .unwrap(),

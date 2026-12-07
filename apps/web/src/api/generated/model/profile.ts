@@ -5,7 +5,6 @@
  * Village website and administration API.
  * OpenAPI spec version: 1
  */
-import type { MediaRef } from './mediaRef';
 import type { ProfileOverview } from './profileOverview';
 import type { RpjmdesPeriod } from './rpjmdesPeriod';
 
@@ -13,7 +12,6 @@ import type { RpjmdesPeriod } from './rpjmdesPeriod';
  * What an Administrator edits.
  */
 export interface Profile {
-  hero?: MediaRef | null;
   /** In the order the Village lists them. */
   missions: string[];
   /**

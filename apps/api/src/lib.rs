@@ -25,6 +25,7 @@ pub mod quick_links;
 pub mod region_codes;
 pub mod rich_text;
 pub mod village;
+pub mod website;
 pub mod writes;
 
 use std::sync::Arc;

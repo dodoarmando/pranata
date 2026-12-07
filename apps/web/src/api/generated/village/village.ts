@@ -204,9 +204,8 @@ export const getPutVillageProfileUrl = () => {
 /**
  * # Errors
  * 409 `stale_write`; 422 `validation_failed` (fields `overview`, `vision`,
- * `missions`, `rpjmdes`) or
- * `hero_not_ready`; 404 `village_not_initialized`.
- * @summary Replace the overview, hero photo, vision, missions and `RPJMDes` period, then
+ * `missions`, `rpjmdes`); 404 `village_not_initialized`.
+ * @summary Replace the overview, vision, missions and `RPJMDes` period, then
 purge the public cache.
  */
 export const putVillageProfile = async (profileUpdate: ProfileUpdate, options?: Parameters<typeof apiFetch>[1]): Promise<Profile> => {
@@ -261,9 +260,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     /**
  * # Errors
  * 409 `stale_write`; 422 `validation_failed` (fields `overview`, `vision`,
- * `missions`, `rpjmdes`) or
- * `hero_not_ready`; 404 `village_not_initialized`.
- * @summary Replace the overview, hero photo, vision, missions and `RPJMDes` period, then
+ * `missions`, `rpjmdes`); 404 `village_not_initialized`.
+ * @summary Replace the overview, vision, missions and `RPJMDes` period, then
 purge the public cache.
  */
 export const usePutVillageProfile = <TError = ErrorType<Problem>,

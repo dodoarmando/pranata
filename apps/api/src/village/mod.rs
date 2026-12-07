@@ -24,6 +24,7 @@ use crate::ids::UserId;
 use crate::media::{self, MediaRef};
 use crate::region_codes::{self, TimeZone, VillageCode};
 use crate::rich_text;
+use crate::website::hero::{PublicHomeHero, Stored as HeroText};
 use profile::RpjmdesPeriod;
 use settings::PublicVillageSettings;
 
@@ -41,8 +42,11 @@ pub struct VillageProfile {
     /// The overview as sanitized HTML; `null` until an Administrator writes
     /// one.
     pub overview_html: Option<String>,
-    /// Hero photo; `null` until an Administrator picks one.
+    /// Hero photo; `null` until an Administrator picks one. The same photo
+    /// as `home_hero.photo`, kept for the home page of release 0.3.0.
     pub hero: Option<MediaRef>,
+    /// The text and photo at the top of the home page.
+    pub home_hero: PublicHomeHero,
     /// `null` until an Administrator writes one.
     pub vision: Option<String>,
     /// In the order the Village lists them.
@@ -153,6 +157,7 @@ pub(crate) async fn insert(
         },
         None,
         None,
+        PublicHomeHero::default(),
         Statements::default(),
         PublicVillageSettings::initial(choices),
     ))
@@ -194,6 +199,7 @@ fn profile_from(
     identity: Identity,
     overview_html: Option<String>,
     hero: Option<MediaRef>,
+    home_hero: PublicHomeHero,
     statements: Statements,
     settings: PublicVillageSettings,
 ) -> VillageProfile {
@@ -206,6 +212,7 @@ fn profile_from(
         time_zone: identity.time_zone,
         overview_html,
         hero,
+        home_hero,
         vision: statements.vision,
         missions: statements.missions,
         rpjmdes: statements.rpjmdes,
@@ -239,7 +246,8 @@ async fn load_images(
 pub async fn get(pool: &PgPool) -> anyhow::Result<Option<VillageProfile>> {
     let row = sqlx::query!(
         "SELECT code, name, district, regency, province, time_zone, overview, hero_asset_id,
-                vision, missions, rpjmdes_start, rpjmdes_end
+                vision, missions, rpjmdes_start, rpjmdes_end, hero_heading, hero_lead,
+                hero_button_label, hero_button_target
          FROM village WHERE id = 1"
     )
     .fetch_optional(pool)
@@ -265,6 +273,15 @@ pub async fn get(pool: &PgPool) -> anyhow::Result<Option<VillageProfile>> {
         })
         .transpose()?;
     let hero = row.hero_asset_id.and_then(|id| images.get(&id).cloned());
+    let home_hero = PublicHomeHero::from_columns(
+        hero.clone(),
+        HeroText {
+            heading: row.hero_heading,
+            lead: row.hero_lead,
+            button_label: row.hero_button_label,
+            button_target: row.hero_button_target,
+        },
+    );
     Ok(Some(profile_from(
         Identity {
             code: row.code,
@@ -276,6 +293,7 @@ pub async fn get(pool: &PgPool) -> anyhow::Result<Option<VillageProfile>> {
         },
         overview_html,
         hero,
+        home_hero,
         Statements {
             vision: row.vision,
             missions: profile::missions_from_column(row.missions)?,

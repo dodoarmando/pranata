@@ -6,14 +6,13 @@ import { toast } from "sonner";
 import { OrderButtons } from "@/admin/order-buttons";
 import { RequirePermission } from "@/admin/require-permission";
 import { useStaleWrite } from "@/admin/stale-write";
-import type { MediaRef, Profile } from "@/api/generated/model";
+import type { Profile } from "@/api/generated/model";
 import {
 	getGetVillageProfileQueryKey,
 	getVillageProfile,
 	useGetVillageProfile,
 	usePutVillageProfile,
 } from "@/api/generated/village/village";
-import { ImageUpload } from "@/components/image-upload";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,7 +29,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { DraftBanner } from "@/lib/draft-banner";
 import { messageFor } from "@/lib/errors";
 import { useLocalDraft } from "@/lib/local-draft";
-import { pickVariant } from "@/lib/media";
 import { move } from "@/lib/reorder";
 import { asDoc, isEmptyDoc, type RichTextDoc } from "@/lib/rich-text";
 
@@ -57,7 +55,6 @@ function periodFrom(
 // Everything the form edits, in the shape kept as a local draft.
 interface ProfileFields {
 	overview: RichTextDoc | null;
-	hero: MediaRef | null;
 	vision: string;
 	missions: string[];
 	periodStart: string;
@@ -67,7 +64,6 @@ interface ProfileFields {
 function fieldsOf(profile: Profile): ProfileFields {
 	return {
 		overview: asDoc(profile.overview),
-		hero: profile.hero ?? null,
 		vision: profile.vision ?? "",
 		missions: [...profile.missions],
 		periodStart: profile.rpjmdes ? String(profile.rpjmdes.start) : "",
@@ -112,7 +108,6 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 	const [overview, setOverview] = useState<RichTextDoc | null>(() =>
 		asDoc(profile.overview),
 	);
-	const [hero, setHero] = useState<MediaRef | null>(profile.hero ?? null);
 	const nextKey = useRef(0);
 	const draftsFrom = (texts: readonly string[]): MissionDraft[] =>
 		texts.map((text) => ({ key: nextKey.current++, text }));
@@ -134,13 +129,12 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 	const fields = useMemo<ProfileFields>(
 		() => ({
 			overview,
-			hero,
 			vision,
 			missions: missions.map((mission) => mission.text),
 			periodStart,
 			periodEnd,
 		}),
-		[overview, hero, vision, missions, periodStart, periodEnd],
+		[overview, vision, missions, periodStart, periodEnd],
 	);
 	// What the server holds, to tell whether there is anything unsaved.
 	const [saved, setSaved] = useState(() => JSON.stringify(fieldsOf(profile)));
@@ -189,7 +183,6 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 			return save.mutateAsync({
 				data: {
 					overview: overview && !isEmptyDoc(overview) ? { ...overview } : null,
-					hero_asset_id: hero?.id ?? null,
 					vision: vision.trim() === "" ? null : vision,
 					// A row added but left blank is dropped rather than refused.
 					missions: missions
@@ -200,7 +193,7 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 				},
 			});
 		},
-		[save.mutateAsync, fields, overview, hero, vision, missions, period],
+		[save.mutateAsync, fields, overview, vision, missions, period],
 	);
 
 	// Replaces the local edits with what is live now.
@@ -209,7 +202,6 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 		setUpdatedAt(latest.updated_at);
 		setSaved(JSON.stringify(fieldsOf(latest)));
 		setOverview(asDoc(latest.overview));
-		setHero(latest.hero ?? null);
 		setVision(latest.vision ?? "");
 		setMissions(draftsFrom(latest.missions));
 		setPeriodStart(latest.rpjmdes ? String(latest.rpjmdes.start) : "");
@@ -251,7 +243,6 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 		// written is then refused as stale instead of overwritten.
 		setUpdatedAt(baseToken);
 		setOverview(restored.overview);
-		setHero(restored.hero);
 		setVision(restored.vision);
 		setMissions(draftsFrom(restored.missions));
 		setPeriodStart(restored.periodStart);
@@ -259,8 +250,6 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 		setFieldErrors({});
 		setEditorKey((k) => k + 1);
 	}
-
-	const heroVariant = hero ? pickVariant(hero.variants) : undefined;
 
 	return (
 		<div className="mx-auto flex max-w-3xl flex-col gap-4">
@@ -436,47 +425,6 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 							{periodError}
 						</p>
 					</fieldset>
-				</CardContent>
-			</Card>
-
-			<Card>
-				<CardHeader>
-					<CardTitle>Foto hero</CardTitle>
-					<CardDescription>
-						Foto besar di bagian atas beranda. JPEG, PNG, atau WebP.
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="flex flex-col gap-4">
-					{heroVariant ? (
-						<img
-							src={heroVariant.url}
-							alt="Foto hero saat ini"
-							className="max-h-64 w-full rounded-lg object-cover"
-						/>
-					) : (
-						<p className="text-sm text-muted-foreground">
-							Belum ada foto hero.
-						</p>
-					)}
-					<ImageUpload
-						multiple={false}
-						label={hero ? "Ganti foto hero" : "Unggah foto hero"}
-						onUploaded={(asset) =>
-							setHero({ id: asset.id, variants: asset.variants })
-						}
-					/>
-					{hero ? (
-						<div>
-							<Button
-								type="button"
-								variant="ghost"
-								size="sm"
-								onClick={() => setHero(null)}
-							>
-								Hapus foto hero
-							</Button>
-						</div>
-					) : null}
 				</CardContent>
 			</Card>
 

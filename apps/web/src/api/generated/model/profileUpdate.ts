@@ -12,11 +12,6 @@ import type { RpjmdesPeriod } from './rpjmdesPeriod';
  * The edit an Administrator submits.
  */
 export interface ProfileUpdate {
-  /**
-     * A ready image asset, or `null` for no hero photo.
-     * @nullable
-     */
-  hero_asset_id: string | null;
   /** At most 20 missions of 1 to 300 characters each, in display order. */
   missions: string[];
   /**
