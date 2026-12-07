@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE apbdes_versions SET\n             adopted_on = $2,\n             income_pad = $3, income_dana_desa = $4, income_tax_share = $5, income_add = $6,\n             income_province_aid = $7, income_regency_aid = $8, income_other = $9,\n             spending_governance = $10, spending_development = $11, spending_community = $12,\n             spending_empowerment = $13, spending_emergency = $14,\n             financing_receipts = $15, financing_expenditures = $16,\n             updated_at = clock_timestamp()\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f5d625830c97db216d8516191d81f3fc5512f35ebf89c97a362ff5347da6ad93"
+}

@@ -39,6 +39,8 @@ export const OBJECT_LABELS: Record<string, string> = {
 	album: "Album",
 	important_contact: "Kontak penting",
 	transparency_document: "Dokumen transparansi",
+	apbdes_version: "APBDes",
+	apbdes_realisation: "Realisasi APBDes",
 };
 
 function labelFrom(table: Record<string, string>, key: string): string {

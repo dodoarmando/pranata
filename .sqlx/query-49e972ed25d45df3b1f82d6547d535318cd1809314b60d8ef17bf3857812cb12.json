@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM apbdes_realisations WHERE fiscal_year = $1 RETURNING semester",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "semester",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "apbdes_realisations",
+            "name": "semester"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int2"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "49e972ed25d45df3b1f82d6547d535318cd1809314b60d8ef17bf3857812cb12"
+}

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO apbdes_realisations (\n             fiscal_year, semester,\n             income_pad, income_dana_desa, income_tax_share, income_add,\n             income_province_aid, income_regency_aid, income_other,\n             spending_governance, spending_development, spending_community,\n             spending_empowerment, spending_emergency,\n             financing_receipts, financing_expenditures, updated_at)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,\n                 clock_timestamp())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int2",
+        "Int2",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c545ea031ed402a05606b77d0614d40a9730f4d3bdd3f2c416c4ca4896934e6f"
+}

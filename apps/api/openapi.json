@@ -1005,6 +1005,665 @@
 				]
 			}
 		},
+		"/api/admin/apbdes": {
+			"get": {
+				"tags": ["apbdes"],
+				"summary": "Every fiscal year with an `APBDes`, newest first.",
+				"description": "# Errors\n403 `permission_denied`.",
+				"operationId": "listApbdesYears",
+				"responses": {
+					"200": {
+						"description": "Every year with a version, newest first",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"$ref": "#/components/schemas/ApbdesYearSummary"
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks budget.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/apbdes/versions/{id}": {
+			"put": {
+				"tags": ["apbdes"],
+				"summary": "Correct a version's date and amounts, then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (as for creating); 404 `apbdes_version_not_found`; 409 `stale_write`.",
+				"operationId": "putApbdesVersion",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Version id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ApbdesVersionUpdate"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The corrected version",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApbdesVersion"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks budget.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such version (code apbdes_version_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "updated_at is not the stored one (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"delete": {
+				"tags": ["apbdes"],
+				"summary": "Delete the latest version of a year, in Sudo Mode. The last version of a\nyear takes the year's realisations with it.",
+				"description": "# Errors\n403 `permission_denied` or `sudo_required`; 404 `apbdes_version_not_found`; 409 `version_not_latest`.",
+				"operationId": "deleteApbdesVersion",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Version id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "The version is deleted"
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks budget.manage (code permission_denied) or Sudo Mode is closed (code sudo_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such version (code apbdes_version_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "A later version exists (code version_not_latest)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/apbdes/{year}": {
+			"get": {
+				"tags": ["apbdes"],
+				"summary": "One fiscal year: versions, realisations and warnings.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `year`, code `year_invalid`); 404 `apbdes_year_not_found`.",
+				"operationId": "getApbdesYear",
+				"parameters": [
+					{
+						"name": "year",
+						"in": "path",
+						"description": "Fiscal year, 2000 to 2100",
+						"required": true,
+						"schema": {
+							"type": "integer",
+							"format": "int64",
+							"maximum": 2100,
+							"minimum": 2000
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The year",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApbdesYear"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks budget.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The year has no version (code apbdes_year_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Bad year (code validation_failed; field code year_invalid)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/apbdes/{year}/realisations/{semester}": {
+			"put": {
+				"tags": ["apbdes"],
+				"summary": "Save the cumulative realisation of a semester, then purge the public\ncache. Answers the whole year, with the warnings the realisation raises.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `year`, code `year_invalid`; field `semester`, code `invalid`; fields `amounts.{group}.{line}`); 409 `apbdes_no_version` or `stale_write`.",
+				"operationId": "putApbdesRealisation",
+				"parameters": [
+					{
+						"name": "year",
+						"in": "path",
+						"description": "Fiscal year, 2000 to 2100",
+						"required": true,
+						"schema": {
+							"type": "integer",
+							"format": "int64",
+							"maximum": 2100,
+							"minimum": 2000
+						}
+					},
+					{
+						"name": "semester",
+						"in": "path",
+						"description": "1 (up to 30 June) or 2 (up to 31 December)",
+						"required": true,
+						"schema": {
+							"type": "integer",
+							"format": "int64",
+							"maximum": 2,
+							"minimum": 1
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ApbdesRealisationInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The year after the save",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApbdesYear"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks budget.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The year has no version (code apbdes_no_version), or updated_at is not the stored one (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"delete": {
+				"tags": ["apbdes"],
+				"summary": "Delete the realisation of a semester, in Sudo Mode.",
+				"description": "# Errors\n403 `permission_denied` or `sudo_required`; 422 `validation_failed` (field `year`, code `year_invalid`; field `semester`, code `invalid`); 404 `apbdes_realisation_not_found`.",
+				"operationId": "deleteApbdesRealisation",
+				"parameters": [
+					{
+						"name": "year",
+						"in": "path",
+						"description": "Fiscal year, 2000 to 2100",
+						"required": true,
+						"schema": {
+							"type": "integer",
+							"format": "int64",
+							"maximum": 2100,
+							"minimum": 2000
+						}
+					},
+					{
+						"name": "semester",
+						"in": "path",
+						"description": "1 or 2",
+						"required": true,
+						"schema": {
+							"type": "integer",
+							"format": "int64",
+							"maximum": 2,
+							"minimum": 1
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "The realisation is deleted"
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks budget.manage (code permission_denied) or Sudo Mode is closed (code sudo_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such realisation (code apbdes_realisation_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Bad year or semester (code validation_failed)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/apbdes/{year}/versions": {
+			"post": {
+				"tags": ["apbdes"],
+				"summary": "Add the next version of a year (number 1 is the initial `APBDes`, later\nnumbers are amendments), then purge the public cache.",
+				"description": "# Errors\n403 `permission_denied`; 422 `validation_failed` (field `year`, code `year_invalid`; field `adopted_on`, codes `invalid`, `adopted_on_outside_year`, `adopted_before_previous`; fields `amounts.{group}.{line}`, codes `amount_not_whole`, `amount_negative`, `amount_too_large`).",
+				"operationId": "createApbdesVersion",
+				"parameters": [
+					{
+						"name": "year",
+						"in": "path",
+						"description": "Fiscal year, 2000 to 2100",
+						"required": true,
+						"schema": {
+							"type": "integer",
+							"format": "int64",
+							"maximum": 2100,
+							"minimum": 2000
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/NewApbdesVersion"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"description": "The new version",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApbdesVersion"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The Role lacks budget.manage (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/audit": {
 			"get": {
 				"tags": ["audit"],
@@ -11090,6 +11749,60 @@
 				}
 			}
 		},
+		"/api/public/apbdes": {
+			"get": {
+				"tags": ["public"],
+				"summary": "The `APBDes` of a year for the public site: the latest version, spending\nshares and the latest recorded semester.",
+				"description": "# Errors\n404 `village_not_initialized` (checked first) or `apbdes_year_not_found`; 422 `validation_failed` (field `year`, code `year_invalid`).",
+				"operationId": "getPublicApbdes",
+				"parameters": [
+					{
+						"name": "year",
+						"in": "query",
+						"description": "The fiscal year, 2000 to 2100; the newest year with a version when absent.",
+						"required": false,
+						"schema": {
+							"type": "integer",
+							"format": "int64",
+							"maximum": 2100,
+							"minimum": 2000
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The year's APBDes",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PublicApbdes"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized), or no version exists (code apbdes_year_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Bad year (code validation_failed; field code year_invalid)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
 		"/api/public/categories": {
 			"get": {
 				"tags": ["public"],
@@ -11822,6 +12535,39 @@
 				},
 				"additionalProperties": false
 			},
+			"Amounts": {
+				"type": "object",
+				"description": "The amounts of one budget version or one realisation.",
+				"required": ["income", "spending", "financing"],
+				"properties": {
+					"financing": {
+						"$ref": "#/components/schemas/Financing"
+					},
+					"income": {
+						"$ref": "#/components/schemas/Income"
+					},
+					"spending": {
+						"$ref": "#/components/schemas/Spending"
+					}
+				}
+			},
+			"AmountsInput": {
+				"type": "object",
+				"description": "The amounts as submitted: whole rupiah from 0 to 10^15, each line.",
+				"required": ["income", "spending", "financing"],
+				"properties": {
+					"financing": {
+						"$ref": "#/components/schemas/FinancingInput"
+					},
+					"income": {
+						"$ref": "#/components/schemas/IncomeInput"
+					},
+					"spending": {
+						"$ref": "#/components/schemas/SpendingInput"
+					}
+				},
+				"additionalProperties": false
+			},
 			"Announcement": {
 				"type": "object",
 				"description": "An Announcement as its editor shows it.",
@@ -11910,6 +12656,183 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"ApbdesRealisation": {
+				"type": "object",
+				"description": "The cumulative realisation of one semester.",
+				"required": ["semester", "amounts", "totals", "updated_at"],
+				"properties": {
+					"amounts": {
+						"$ref": "#/components/schemas/Amounts"
+					},
+					"semester": {
+						"type": "integer",
+						"format": "int32",
+						"description": "1 (up to 30 June) or 2 (up to 31 December)."
+					},
+					"totals": {
+						"$ref": "#/components/schemas/Totals"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
+					}
+				}
+			},
+			"ApbdesRealisationInput": {
+				"type": "object",
+				"description": "The cumulative amounts of a semester.",
+				"required": ["amounts"],
+				"properties": {
+					"amounts": {
+						"$ref": "#/components/schemas/AmountsInput"
+					},
+					"updated_at": {
+						"type": ["string", "null"],
+						"format": "date-time",
+						"description": "`null` (or absent) creates the semester's realisation; otherwise the\nvalue received with it."
+					}
+				},
+				"additionalProperties": false
+			},
+			"ApbdesVersion": {
+				"type": "object",
+				"description": "One version of a fiscal year's budget.",
+				"required": [
+					"id",
+					"number",
+					"adopted_on",
+					"amounts",
+					"totals",
+					"updated_at"
+				],
+				"properties": {
+					"adopted_on": {
+						"type": "string",
+						"format": "date",
+						"description": "`YYYY-MM-DD`."
+					},
+					"amounts": {
+						"$ref": "#/components/schemas/Amounts"
+					},
+					"id": {
+						"$ref": "#/components/schemas/ApbdesVersionId"
+					},
+					"number": {
+						"type": "integer",
+						"format": "int32",
+						"description": "1 is the initial `APBDes`, later numbers are amendments (Perubahan)."
+					},
+					"totals": {
+						"$ref": "#/components/schemas/Totals"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
+					}
+				}
+			},
+			"ApbdesVersionId": {
+				"type": "string",
+				"format": "uuid",
+				"description": "Identifier of an `APBDes` version."
+			},
+			"ApbdesVersionUpdate": {
+				"type": "object",
+				"description": "The whole version as an Administrator edited it.",
+				"required": ["adopted_on", "amounts", "updated_at"],
+				"properties": {
+					"adopted_on": {
+						"type": "string",
+						"format": "date"
+					},
+					"amounts": {
+						"$ref": "#/components/schemas/AmountsInput"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
+					}
+				},
+				"additionalProperties": false
+			},
+			"ApbdesWarning": {
+				"type": "object",
+				"description": "A line that looks wrong. A warning, never an error (D-27).",
+				"required": ["semester", "line", "kind"],
+				"properties": {
+					"kind": {
+						"$ref": "#/components/schemas/WarningKind"
+					},
+					"line": {
+						"type": "string",
+						"description": "The line key, such as `income.pad`."
+					},
+					"semester": {
+						"type": "integer",
+						"format": "int32",
+						"description": "The semester whose realisation is suspect."
+					}
+				}
+			},
+			"ApbdesYear": {
+				"type": "object",
+				"description": "A fiscal year as the admin screen shows it.",
+				"required": ["fiscal_year", "versions", "realisations", "warnings"],
+				"properties": {
+					"fiscal_year": {
+						"type": "integer",
+						"format": "int32"
+					},
+					"realisations": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/ApbdesRealisation"
+						},
+						"description": "By semester."
+					},
+					"versions": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/ApbdesVersion"
+						},
+						"description": "By number."
+					},
+					"warnings": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/ApbdesWarning"
+						}
+					}
+				}
+			},
+			"ApbdesYearSummary": {
+				"type": "object",
+				"description": "A fiscal year in the admin list.",
+				"required": ["fiscal_year", "versions", "semesters"],
+				"properties": {
+					"fiscal_year": {
+						"type": "integer",
+						"format": "int32"
+					},
+					"semesters": {
+						"type": "array",
+						"items": {
+							"type": "integer",
+							"format": "int32"
+						},
+						"description": "The semesters with a realisation."
+					},
+					"versions": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/VersionRef"
+						}
+					}
+				}
 			},
 			"AuditPage": {
 				"type": "object",
@@ -12751,6 +13674,39 @@
 					}
 				}
 			},
+			"Financing": {
+				"type": "object",
+				"description": "Financing (Pembiayaan), in rupiah.",
+				"required": ["receipts", "expenditures"],
+				"properties": {
+					"expenditures": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Pengeluaran pembiayaan."
+					},
+					"receipts": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Penerimaan pembiayaan."
+					}
+				}
+			},
+			"FinancingInput": {
+				"type": "object",
+				"description": "Financing as submitted; see [`IncomeInput`].",
+				"required": ["receipts", "expenditures"],
+				"properties": {
+					"expenditures": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"receipts": {
+						"type": "integer",
+						"format": "int64"
+					}
+				},
+				"additionalProperties": false
+			},
 			"FinishPasskeyRegistrationRequest": {
 				"type": "object",
 				"description": "The answer to a registration challenge.",
@@ -12987,6 +13943,100 @@
 				},
 				"additionalProperties": false
 			},
+			"Income": {
+				"type": "object",
+				"description": "Income by source (Pendapatan), in rupiah.",
+				"required": [
+					"pad",
+					"dana_desa",
+					"tax_share",
+					"add",
+					"province_aid",
+					"regency_aid",
+					"other"
+				],
+				"properties": {
+					"add": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Alokasi Dana Desa."
+					},
+					"dana_desa": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Dana Desa."
+					},
+					"other": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Pendapatan lain-lain."
+					},
+					"pad": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Pendapatan Asli Desa."
+					},
+					"province_aid": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Bantuan keuangan provinsi."
+					},
+					"regency_aid": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Bantuan keuangan kabupaten."
+					},
+					"tax_share": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Bagi hasil pajak dan retribusi."
+					}
+				}
+			},
+			"IncomeInput": {
+				"type": "object",
+				"description": "Income as an Administrator submits it: every amount a JSON number, read\nand checked by [`AmountsInput::validate`] so every bad line is reported.",
+				"required": [
+					"pad",
+					"dana_desa",
+					"tax_share",
+					"add",
+					"province_aid",
+					"regency_aid",
+					"other"
+				],
+				"properties": {
+					"add": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"dana_desa": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"other": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"pad": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"province_aid": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"regency_aid": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"tax_share": {
+						"type": "integer",
+						"format": "int64"
+					}
+				},
+				"additionalProperties": false
+			},
 			"Institution": {
 				"type": "object",
 				"description": "An Institution as the admin screen shows it.",
@@ -13182,6 +14232,36 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"LineRealisation": {
+				"type": "object",
+				"description": "A line of the realisation with its percentage of the budget line.",
+				"required": ["line"],
+				"properties": {
+					"line": {
+						"type": "string"
+					},
+					"value": {
+						"type": ["integer", "null"],
+						"format": "int64",
+						"description": "Basis points of the budget line; null when the budget line is zero."
+					}
+				}
+			},
+			"LineShare": {
+				"type": "object",
+				"description": "A line of the public page with its share, in basis points.",
+				"required": ["line", "basis_points"],
+				"properties": {
+					"basis_points": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Hundredths of a percent."
+					},
+					"line": {
+						"type": "string"
+					}
+				}
 			},
 			"LinkedUser": {
 				"type": "object",
@@ -13385,6 +14465,22 @@
 					"title": {
 						"type": "string",
 						"description": "Trimmed, 1 to 150 characters."
+					}
+				},
+				"additionalProperties": false
+			},
+			"NewApbdesVersion": {
+				"type": "object",
+				"description": "A new version, or a correction of one.",
+				"required": ["adopted_on", "amounts"],
+				"properties": {
+					"adopted_on": {
+						"type": "string",
+						"format": "date",
+						"description": "`YYYY-MM-DD`: in the fiscal year or the year before, and not before the\nprevious version's date."
+					},
+					"amounts": {
+						"$ref": "#/components/schemas/AmountsInput"
 					}
 				},
 				"additionalProperties": false
@@ -14628,6 +15724,59 @@
 					}
 				}
 			},
+			"PublicApbdes": {
+				"type": "object",
+				"description": "A fiscal year on the public site.",
+				"required": [
+					"fiscal_year",
+					"years",
+					"version",
+					"amounts",
+					"totals",
+					"spending_shares"
+				],
+				"properties": {
+					"amounts": {
+						"$ref": "#/components/schemas/Amounts"
+					},
+					"fiscal_year": {
+						"type": "integer",
+						"format": "int32"
+					},
+					"realisation": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/PublicRealisation"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"spending_shares": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/LineShare"
+						},
+						"description": "Each spending line against total spending."
+					},
+					"totals": {
+						"$ref": "#/components/schemas/Totals"
+					},
+					"version": {
+						"$ref": "#/components/schemas/PublicVersion",
+						"description": "The latest version."
+					},
+					"years": {
+						"type": "array",
+						"items": {
+							"type": "integer",
+							"format": "int32"
+						},
+						"description": "Every year with a version, newest first."
+					}
+				}
+			},
 			"PublicCategory": {
 				"type": "object",
 				"description": "A Category on the public filters.",
@@ -15297,6 +16446,46 @@
 					}
 				}
 			},
+			"PublicRealisation": {
+				"type": "object",
+				"description": "The latest recorded semester on the public page.",
+				"required": ["semester", "amounts", "totals", "basis_points"],
+				"properties": {
+					"amounts": {
+						"$ref": "#/components/schemas/Amounts"
+					},
+					"basis_points": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/LineRealisation"
+						},
+						"description": "Each line against the version's budget."
+					},
+					"semester": {
+						"type": "integer",
+						"format": "int32"
+					},
+					"totals": {
+						"$ref": "#/components/schemas/Totals"
+					}
+				}
+			},
+			"PublicVersion": {
+				"type": "object",
+				"description": "The version on the public page.",
+				"required": ["number", "adopted_on"],
+				"properties": {
+					"adopted_on": {
+						"type": "string",
+						"format": "date",
+						"description": "`YYYY-MM-DD`."
+					},
+					"number": {
+						"type": "integer",
+						"format": "int32"
+					}
+				}
+			},
 			"PublicVillageMap": {
 				"type": "object",
 				"description": "The map on the public site.",
@@ -15758,6 +16947,78 @@
 					}
 				}
 			},
+			"Spending": {
+				"type": "object",
+				"description": "Spending by bidang (Belanja), in rupiah.",
+				"required": [
+					"governance",
+					"development",
+					"community",
+					"empowerment",
+					"emergency"
+				],
+				"properties": {
+					"community": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Pembinaan kemasyarakatan."
+					},
+					"development": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Pelaksanaan pembangunan desa."
+					},
+					"emergency": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Penanggulangan bencana, darurat dan mendesak."
+					},
+					"empowerment": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Pemberdayaan masyarakat."
+					},
+					"governance": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Penyelenggaraan pemerintahan desa."
+					}
+				}
+			},
+			"SpendingInput": {
+				"type": "object",
+				"description": "Spending as submitted; see [`IncomeInput`].",
+				"required": [
+					"governance",
+					"development",
+					"community",
+					"empowerment",
+					"emergency"
+				],
+				"properties": {
+					"community": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"development": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"emergency": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"empowerment": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"governance": {
+						"type": "integer",
+						"format": "int64"
+					}
+				},
+				"additionalProperties": false
+			},
 			"StatusCounts": {
 				"type": "object",
 				"description": "How many items of the listed kind (and title filter) are in each status.",
@@ -15911,6 +17172,42 @@
 				"type": "string",
 				"description": "Where the public map takes its tiles from.",
 				"enum": ["openstreetmap", "esri_world_imagery"]
+			},
+			"Totals": {
+				"type": "object",
+				"description": "The totals of one set of amounts, in rupiah.",
+				"required": [
+					"income",
+					"spending",
+					"surplus",
+					"net_financing",
+					"remaining"
+				],
+				"properties": {
+					"income": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"net_financing": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Receipts minus expenditures; may be negative."
+					},
+					"remaining": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Surplus plus net financing (`SiLPA`)."
+					},
+					"spending": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"surplus": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Income minus spending; negative for a deficit."
+					}
+				}
 			},
 			"TransparencyDocument": {
 				"type": "object",
@@ -16093,6 +17390,25 @@
 					},
 					"username": {
 						"type": "string"
+					}
+				}
+			},
+			"VersionRef": {
+				"type": "object",
+				"description": "A version in the list of years.",
+				"required": ["id", "number", "adopted_on"],
+				"properties": {
+					"adopted_on": {
+						"type": "string",
+						"format": "date",
+						"description": "`YYYY-MM-DD`."
+					},
+					"id": {
+						"$ref": "#/components/schemas/ApbdesVersionId"
+					},
+					"number": {
+						"type": "integer",
+						"format": "int32"
 					}
 				}
 			},
@@ -16350,6 +17666,11 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"WarningKind": {
+				"type": "string",
+				"description": "What a warning says about a line.",
+				"enum": ["overrun", "decreased"]
 			},
 			"When": {
 				"type": "string",

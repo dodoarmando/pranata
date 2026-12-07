@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE apbdes_realisations SET\n             income_pad = $3, income_dana_desa = $4, income_tax_share = $5,\n             income_add = $6, income_province_aid = $7, income_regency_aid = $8,\n             income_other = $9, spending_governance = $10, spending_development = $11,\n             spending_community = $12, spending_empowerment = $13,\n             spending_emergency = $14, financing_receipts = $15,\n             financing_expenditures = $16, updated_at = clock_timestamp()\n         WHERE fiscal_year = $1 AND semester = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int2",
+        "Int2",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "be178691380a538145bf655008537b625eecee50439ca2f42399c4c723039aaa"
+}

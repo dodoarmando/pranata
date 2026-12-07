@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT fiscal_year FROM apbdes_versions ORDER BY fiscal_year DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "fiscal_year",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "apbdes_versions",
+            "name": "fiscal_year"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "1670da1eae69dbf231447010a32959fd815a2a356c3b34899627e9320c8cd45d"
+}

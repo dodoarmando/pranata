@@ -114,6 +114,18 @@ const MESSAGES: Record<string, string> = {
 	score_invalid: "Skor di luar rentang skala.",
 	dimension_invalid: "Dimensi tidak sesuai dengan skala edisi.",
 	edition_not_found: "Edisi tidak ditemukan.",
+	amount_not_whole: "Jumlah harus dalam rupiah penuh, tanpa sen.",
+	amount_negative: "Jumlah tidak boleh negatif.",
+	amount_too_large: "Jumlah terlalu besar.",
+	adopted_on_outside_year:
+		"Tanggal penetapan harus pada tahun anggaran ini atau tahun sebelumnya.",
+	adopted_before_previous:
+		"Tanggal penetapan tidak boleh sebelum versi sebelumnya.",
+	version_not_latest: "Hanya versi terakhir yang dapat dihapus.",
+	apbdes_no_version: "Isi APBDes tahun ini dulu sebelum realisasinya.",
+	apbdes_version_not_found: "Versi APBDes tidak ditemukan.",
+	apbdes_year_not_found: "APBDes tahun ini belum diisi.",
+	apbdes_realisation_not_found: "Realisasi APBDes tidak ditemukan.",
 	official_linked: "Perangkat desa ini sudah terhubung dengan pengguna lain.",
 	position_inactive: "Jabatan ini nonaktif.",
 	official_inactive: "Perangkat desa ini nonaktif.",
