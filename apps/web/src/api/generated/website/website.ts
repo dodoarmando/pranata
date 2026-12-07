@@ -205,7 +205,7 @@ export const getPutHomeHeroUrl = () => {
  * # Errors
  * 403 `permission_denied`; 409 `stale_write`; 422 `validation_failed` (fields
  * `photo_asset_id`, `heading`, `lead`, `button_label`, `button_target`; codes
- * `required`, `text_too_long`, `button_incomplete`, `link_target_invalid`) or
+ * `required`, `text_too_long`, `button_incomplete`, `hero_target_invalid`) or
  * `hero_not_ready`; 404 `village_not_initialized`.
  * @summary Replace the Home Hero, then purge the public cache unless nothing changed.
  */
@@ -262,7 +262,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * # Errors
  * 403 `permission_denied`; 409 `stale_write`; 422 `validation_failed` (fields
  * `photo_asset_id`, `heading`, `lead`, `button_label`, `button_target`; codes
- * `required`, `text_too_long`, `button_incomplete`, `link_target_invalid`) or
+ * `required`, `text_too_long`, `button_incomplete`, `hero_target_invalid`) or
  * `hero_not_ready`; 404 `village_not_initialized`.
  * @summary Replace the Home Hero, then purge the public cache unless nothing changed.
  */

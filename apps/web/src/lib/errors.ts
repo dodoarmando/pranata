@@ -91,6 +91,8 @@ const MESSAGES: Record<string, string> = {
 	partner_not_found: "Mitra tidak ditemukan.",
 	quick_link_not_found: "Tautan tidak ditemukan.",
 	link_target_invalid: "Tujuan harus alamat di situs ini, diawali /.",
+	hero_target_invalid:
+		"Tujuan harus alamat di situs ini (diawali /) atau alamat https://.",
 	welcome_empty: "Sambutan belum diisi.",
 	button_incomplete: "Isi teks tombol dan tujuannya, atau kosongkan keduanya.",
 	content_not_found: "Konten tidak ditemukan.",
