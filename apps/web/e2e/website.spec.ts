@@ -19,6 +19,8 @@ const ALBUMS = "/admin/situs/galeri";
 const CONTACTS = "/admin/situs/kontak";
 const DOCUMENTS = "/admin/situs/dokumen";
 const APBDES = "/admin/situs/apbdes";
+const PARTNERS = "/admin/situs/mitra";
+const QUICK_LINKS = "/admin/situs/tautan-cepat";
 const PDF = resolve(import.meta.dirname, "fixtures/doc.pdf");
 const PHONE = { width: 390, height: 844 };
 const ID_PATH = /\/[0-9a-f-]{36}$/;
@@ -573,5 +575,92 @@ test.describe("apbdes", () => {
 		expect(body.fiscal_year).toBe(2026);
 		expect(body.version.number).toBe(2);
 		expect(body.amounts.income.dana_desa).toBe(1_300_000_000);
+	});
+});
+
+test.describe("home page lists", () => {
+	async function addPartner(name: string) {
+		await admin.getByRole("button", { name: "Tambah mitra" }).click();
+		const dialog = admin.getByRole("dialog");
+		await dialog.getByLabel("Nama mitra").fill(name);
+		await dialog.locator('input[type="file"]').setInputFiles(PHOTO);
+		await expect(dialog.getByAltText(`Logo ${name}`)).toBeVisible();
+		await dialog
+			.getByLabel("Situs web (opsional)")
+			.fill("http://bukan-https.id");
+		await dialog.getByRole("button", { name: "Simpan" }).click();
+		await expect(
+			dialog.getByText("Alamat tautan harus diawali https://."),
+		).toBeVisible();
+		await dialog.getByLabel("Situs web (opsional)").fill("");
+		await dialog.getByRole("button", { name: "Simpan" }).click();
+		await expect(dialog).toBeHidden();
+	}
+
+	async function addQuickLink(label: string, target: string) {
+		await admin.getByRole("button", { name: "Tambah tautan" }).click();
+		const dialog = admin.getByRole("dialog");
+		await dialog.getByLabel("Teks").fill(label);
+		await dialog.getByLabel("Tujuan").fill(target);
+		await dialog.getByRole("button", { name: "Simpan" }).click();
+		await expect(dialog).toBeHidden();
+	}
+
+	test("partner and quick link appear in order", async () => {
+		await admin.goto(PARTNERS);
+		await addPartner("Bank Rakyat");
+		await addPartner("Koperasi Maju");
+		await admin.getByRole("button", { name: "Naikkan Koperasi Maju" }).click();
+		await expect(
+			admin.getByRole("button", { name: "Naikkan Koperasi Maju" }),
+		).toBeDisabled();
+		const partners = await admin.request.get("/api/public/partners");
+		expect(partners.ok()).toBeTruthy();
+		expect(
+			((await partners.json()) as { name: string }[]).map((p) => p.name),
+		).toEqual(["Koperasi Maju", "Bank Rakyat"]);
+
+		await admin.goto(QUICK_LINKS);
+		await addQuickLink("Berita", "/berita");
+		await addQuickLink("Sejarah", "/halaman/sejarah");
+		await admin.getByRole("dialog").waitFor({ state: "hidden" });
+		await admin.getByRole("button", { name: "Tambah tautan" }).click();
+		const dialog = admin.getByRole("dialog");
+		await dialog.getByLabel("Teks").fill("Luar");
+		await dialog.getByLabel("Tujuan").fill("https://luar.id");
+		await dialog.getByRole("button", { name: "Simpan" }).click();
+		await expect(
+			dialog.getByText("Tujuan harus alamat di situs ini, diawali /."),
+		).toBeVisible();
+		await dialog.getByRole("button", { name: "Batal" }).click();
+		await admin.getByRole("button", { name: "Naikkan Sejarah" }).click();
+		await expect(
+			admin.getByRole("button", { name: "Naikkan Sejarah" }),
+		).toBeDisabled();
+		const links = await admin.request.get("/api/public/quick-links");
+		expect(links.ok()).toBeTruthy();
+		expect(
+			((await links.json()) as { label: string; target: string }[]).map((l) => [
+				l.label,
+				l.target,
+			]),
+		).toEqual([
+			["Sejarah", "/halaman/sejarah"],
+			["Berita", "/berita"],
+		]);
+	});
+
+	test("both screens have no axe violations with a dialog open", async () => {
+		await admin.goto(PARTNERS);
+		await expect(admin.getByAltText("Logo Koperasi Maju")).toBeVisible();
+		await admin.getByRole("button", { name: "Tambah mitra" }).click();
+		await expect(admin.getByRole("dialog")).toBeVisible();
+		expect((await analyzeAxe(admin)).violations).toEqual([]);
+		await admin.keyboard.press("Escape");
+		await admin.goto(QUICK_LINKS);
+		await expect(admin.getByRole("cell", { name: "/berita" })).toBeVisible();
+		await admin.getByRole("button", { name: "Tambah tautan" }).click();
+		await expect(admin.getByRole("dialog")).toBeVisible();
+		expect((await analyzeAxe(admin)).violations).toEqual([]);
 	});
 });

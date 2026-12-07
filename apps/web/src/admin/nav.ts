@@ -29,6 +29,8 @@ export type AdminPath =
 	| "/admin/situs/galeri"
 	| "/admin/situs/galeri/baru"
 	| "/admin/situs/kontak"
+	| "/admin/situs/mitra"
+	| "/admin/situs/tautan-cepat"
 	| "/admin/situs/dokumen"
 	| "/admin/situs/apbdes"
 	| "/admin/sistem/pengguna"
@@ -150,7 +152,16 @@ export const NAV: NavGroup[] = [
 				to: "/admin/situs/kontak",
 				permission: ["content.write", "content.publish"],
 			},
-			{ label: "Mitra", to: null, permission: null },
+			{
+				label: "Mitra",
+				to: "/admin/situs/mitra",
+				permission: "content.publish",
+			},
+			{
+				label: "Tautan cepat",
+				to: "/admin/situs/tautan-cepat",
+				permission: "content.publish",
+			},
 			{
 				label: "Dokumen transparansi",
 				to: "/admin/situs/dokumen",
