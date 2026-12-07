@@ -178,7 +178,7 @@ fn validated(input: &HomeHeroUpdate) -> Result<(Option<Uuid>, Stored), ApiError>
     if button_label.is_some() != button_target.is_some() {
         errors.push(invalid("button_label", "button_incomplete"));
     } else if button_target.as_deref().is_some_and(|t| !is_target(t)) {
-        errors.push(invalid("button_target", "link_target_invalid"));
+        errors.push(invalid("button_target", "hero_target_invalid"));
     }
     if errors.is_empty() {
         Ok((
@@ -225,7 +225,7 @@ pub async fn get(db: &PgPool) -> Result<HomeHero, ApiError> {
 ///
 /// # Errors
 /// 422 `validation_failed` (`required`, `text_too_long`, `button_incomplete`,
-/// `link_target_invalid`) or `hero_not_ready` for a photo that is not a ready
+/// `hero_target_invalid`) or `hero_not_ready` for a photo that is not a ready
 /// image; 409 `stale_write` when `updated_at` is not the stored one; 404
 /// `village_not_initialized`.
 pub async fn update(

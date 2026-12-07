@@ -197,7 +197,7 @@ async fn hero_target_must_be_a_site_path_or_https(pool: PgPool) {
         assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY, "{target}");
         assert_eq!(
             reply.field_error(),
-            ("button_target", "link_target_invalid"),
+            ("button_target", "hero_target_invalid"),
             "{target}"
         );
     }

@@ -62,6 +62,14 @@ describe("messageFor", () => {
 		}
 	});
 
+	it("tells the hero a link may also start with https://", () => {
+		expect(messageFor("hero_target_invalid")).toBe(
+			"Tujuan harus alamat di situs ini (diawali /) atau alamat https://.",
+		);
+		expect(messageFor("link_target_invalid")).toContain("diawali /");
+		expect(messageFor("link_target_invalid")).not.toContain("https");
+	});
+
 	it("falls back for unknown", () => {
 		expect(messageFor("nope")).toBe("Terjadi kesalahan. Coba lagi.");
 		expect(messageFor("constructor")).toBe("Terjadi kesalahan. Coba lagi.");

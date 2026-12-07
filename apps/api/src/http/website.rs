@@ -50,7 +50,7 @@ pub async fn get_home_hero(
 /// # Errors
 /// 403 `permission_denied`; 409 `stale_write`; 422 `validation_failed` (fields
 /// `photo_asset_id`, `heading`, `lead`, `button_label`, `button_target`; codes
-/// `required`, `text_too_long`, `button_incomplete`, `link_target_invalid`) or
+/// `required`, `text_too_long`, `button_incomplete`, `hero_target_invalid`) or
 /// `hero_not_ready`; 404 `village_not_initialized`.
 #[utoipa::path(
     put,
@@ -68,7 +68,7 @@ pub async fn get_home_hero(
         (status = 404, description = "The Village is not initialised yet (code village_not_initialized)", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The Home Hero changed since it was read (code stale_write)", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Invalid fields (code validation_failed; field codes required, text_too_long, button_incomplete, link_target_invalid) or a photo that is not a ready image (code hero_not_ready)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid fields (code validation_failed; field codes required, text_too_long, button_incomplete, hero_target_invalid) or a photo that is not a ready image (code hero_not_ready)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn put_home_hero(
