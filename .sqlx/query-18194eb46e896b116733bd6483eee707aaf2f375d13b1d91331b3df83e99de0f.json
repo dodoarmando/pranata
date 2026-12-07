@@ -1,0 +1,208 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT semester, updated_at,\n                income_pad, income_dana_desa, income_tax_share, income_add,\n                income_province_aid, income_regency_aid, income_other,\n                spending_governance, spending_development, spending_community,\n                spending_empowerment, spending_emergency,\n                financing_receipts, financing_expenditures\n         FROM apbdes_realisations WHERE fiscal_year = $1 ORDER BY semester",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "semester",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "apbdes_realisations",
+            "name": "semester"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "apbdes_realisations",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "income_pad",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "apbdes_realisations",
+            "name": "income_pad"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "income_dana_desa",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "apbdes_realisations",
+            "name": "income_dana_desa"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "income_tax_share",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "apbdes_realisations",
+            "name": "income_tax_share"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "income_add",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "apbdes_realisations",
+            "name": "income_add"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "income_province_aid",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "apbdes_realisations",
+            "name": "income_province_aid"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "income_regency_aid",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "apbdes_realisations",
+            "name": "income_regency_aid"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "income_other",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "apbdes_realisations",
+            "name": "income_other"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "spending_governance",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "apbdes_realisations",
+            "name": "spending_governance"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "spending_development",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "apbdes_realisations",
+            "name": "spending_development"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "spending_community",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "apbdes_realisations",
+            "name": "spending_community"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "spending_empowerment",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "apbdes_realisations",
+            "name": "spending_empowerment"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "spending_emergency",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "apbdes_realisations",
+            "name": "spending_emergency"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "financing_receipts",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "apbdes_realisations",
+            "name": "financing_receipts"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "financing_expenditures",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "apbdes_realisations",
+            "name": "financing_expenditures"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int2"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "18194eb46e896b116733bd6483eee707aaf2f375d13b1d91331b3df83e99de0f"
+}

@@ -1,10 +1,13 @@
 //! What follows from the amounts (D-27, D-39): totals, shares, overruns and
 //! decreases. Pure; nothing here reads the database.
 
+use serde::Serialize;
+use utoipa::ToSchema;
+
 use super::amounts::Amounts;
 
 /// The totals of one set of amounts, in rupiah.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
 pub struct Totals {
     pub income: i64,
     pub spending: i64,

@@ -21,6 +21,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  GetPublicApbdesParams,
   ListPublicAlbumsParams,
   ListPublicDocumentsParams,
   ListPublicEventsParams,
@@ -30,6 +31,7 @@ import type {
   PublicAlbumPage,
   PublicAnnouncementLookup,
   PublicAnnouncementSummary,
+  PublicApbdes,
   PublicCategory,
   PublicContactGroup,
   PublicDocumentPage,
@@ -567,6 +569,136 @@ export function useGetPublicAnnouncement<TData = Awaited<ReturnType<typeof getPu
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetPublicAnnouncementQueryOptions(slug,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetPublicApbdesUrl = (params?: GetPublicApbdesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/public/apbdes?${stringifiedParams}` : `/api/public/apbdes`
+}
+
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first) or `apbdes_year_not_found`; 422 `validation_failed` (field `year`, code `year_invalid`).
+ * @summary The `APBDes` of a year for the public site: the latest version, spending
+shares and the latest recorded semester.
+ */
+export const getPublicApbdes = async (params?: GetPublicApbdesParams, options?: Parameters<typeof apiFetch>[1]): Promise<PublicApbdes> => {
+
+  return apiFetch<PublicApbdes>(getGetPublicApbdesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicApbdesQueryKey = (params?: GetPublicApbdesParams,) => {
+    return [
+    `/api/public/apbdes`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetPublicApbdesQueryOptions = <TData = Awaited<ReturnType<typeof getPublicApbdes>>, TError = ErrorType<Problem>>(params?: GetPublicApbdesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicApbdes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicApbdesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicApbdes>>> = ({ signal }) => getPublicApbdes(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicApbdes>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicApbdesQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicApbdes>>>
+export type GetPublicApbdesQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first) or `apbdes_year_not_found`; 422 `validation_failed` (field `year`, code `year_invalid`).
+ * @summary The `APBDes` of a year for the public site: the latest version, spending
+shares and the latest recorded semester.
+ */
+export function useGetPublicApbdes<TData = Awaited<ReturnType<typeof getPublicApbdes>>, TError = ErrorType<Problem>>(
+ params: undefined |  GetPublicApbdesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicApbdes>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicApbdes>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicApbdes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first) or `apbdes_year_not_found`; 422 `validation_failed` (field `year`, code `year_invalid`).
+ * @summary The `APBDes` of a year for the public site: the latest version, spending
+shares and the latest recorded semester.
+ */
+export function useGetPublicApbdes<TData = Awaited<ReturnType<typeof getPublicApbdes>>, TError = ErrorType<Problem>>(
+ params?: GetPublicApbdesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicApbdes>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicApbdes>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicApbdes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first) or `apbdes_year_not_found`; 422 `validation_failed` (field `year`, code `year_invalid`).
+ * @summary The `APBDes` of a year for the public site: the latest version, spending
+shares and the latest recorded semester.
+ */
+export function useGetPublicApbdes<TData = Awaited<ReturnType<typeof getPublicApbdes>>, TError = ErrorType<Problem>>(
+ params?: GetPublicApbdesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicApbdes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized` (checked first) or `apbdes_year_not_found`; 422 `validation_failed` (field `year`, code `year_invalid`).
+ * @summary The `APBDes` of a year for the public site: the latest version, spending
+shares and the latest recorded semester.
+ */
+export function useGetPublicApbdes<TData = Awaited<ReturnType<typeof getPublicApbdes>>, TError = ErrorType<Problem>>(
+ params?: GetPublicApbdesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicApbdes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicApbdesQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

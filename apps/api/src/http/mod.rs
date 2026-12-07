@@ -1,5 +1,6 @@
 pub mod albums;
 pub mod announcements;
+pub mod apbdes;
 pub mod audit;
 pub mod auth;
 pub mod categories;
@@ -60,6 +61,7 @@ pub fn api_router(limiter: &client_ip::AuthLimiter) -> OpenApiRouter<AppState> {
             .merge(events::router())
             .merge(pages::router())
             .merge(albums::router())
+            .merge(apbdes::router())
             .merge(users::router())
             .merge(roles::router())
             .merge(region::router())
