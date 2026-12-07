@@ -25,6 +25,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  HeadsWelcome,
+  HeadsWelcomeUpdate,
   HomeHero,
   HomeHeroUpdate,
   Problem
@@ -273,4 +275,210 @@ export const usePutHomeHero = <TError = ErrorType<Problem>,
         TContext
       > => {
       return useMutation(getPutHomeHeroMutationOptions(options), queryClient);
+    }
+    export const getGetHeadsWelcomeUrl = () => {
+
+
+
+
+  return `/api/admin/welcome`
+}
+
+/**
+ * # Errors
+ * 403 `permission_denied`; 404 `village_not_initialized`.
+ * @summary The Head's Welcome as the editor sees it, with its signer and, when the
+signer needs replacing, a warning.
+ */
+export const getHeadsWelcome = async ( options?: Parameters<typeof apiFetch>[1]): Promise<HeadsWelcome> => {
+
+  return apiFetch<HeadsWelcome>(getGetHeadsWelcomeUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetHeadsWelcomeQueryKey = () => {
+    return [
+    `/api/admin/welcome`
+    ] as const;
+    }
+
+
+export const getGetHeadsWelcomeQueryOptions = <TData = Awaited<ReturnType<typeof getHeadsWelcome>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHeadsWelcome>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetHeadsWelcomeQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getHeadsWelcome>>> = ({ signal }) => getHeadsWelcome({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getHeadsWelcome>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetHeadsWelcomeQueryResult = NonNullable<Awaited<ReturnType<typeof getHeadsWelcome>>>
+export type GetHeadsWelcomeQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 403 `permission_denied`; 404 `village_not_initialized`.
+ * @summary The Head's Welcome as the editor sees it, with its signer and, when the
+signer needs replacing, a warning.
+ */
+export function useGetHeadsWelcome<TData = Awaited<ReturnType<typeof getHeadsWelcome>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHeadsWelcome>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getHeadsWelcome>>,
+          TError,
+          Awaited<ReturnType<typeof getHeadsWelcome>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `permission_denied`; 404 `village_not_initialized`.
+ * @summary The Head's Welcome as the editor sees it, with its signer and, when the
+signer needs replacing, a warning.
+ */
+export function useGetHeadsWelcome<TData = Awaited<ReturnType<typeof getHeadsWelcome>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHeadsWelcome>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getHeadsWelcome>>,
+          TError,
+          Awaited<ReturnType<typeof getHeadsWelcome>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `permission_denied`; 404 `village_not_initialized`.
+ * @summary The Head's Welcome as the editor sees it, with its signer and, when the
+signer needs replacing, a warning.
+ */
+export function useGetHeadsWelcome<TData = Awaited<ReturnType<typeof getHeadsWelcome>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHeadsWelcome>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `permission_denied`; 404 `village_not_initialized`.
+ * @summary The Head's Welcome as the editor sees it, with its signer and, when the
+signer needs replacing, a warning.
+ */
+export function useGetHeadsWelcome<TData = Awaited<ReturnType<typeof getHeadsWelcome>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHeadsWelcome>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetHeadsWelcomeQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getPutHeadsWelcomeUrl = () => {
+
+
+
+
+  return `/api/admin/welcome`
+}
+
+/**
+ * # Errors
+ * 403 `permission_denied`; 409 `stale_write`; 422 `validation_failed` (fields
+ * `text`, `portrait_asset_id`; codes `required`, `text_too_long`) or
+ * `photo_not_ready`; 404 `village_not_initialized`.
+ * @summary Replace the Head's Welcome, then purge the public cache unless nothing
+changed.
+ */
+export const putHeadsWelcome = async (headsWelcomeUpdate: HeadsWelcomeUpdate, options?: Parameters<typeof apiFetch>[1]): Promise<HeadsWelcome> => {
+
+  return apiFetch<HeadsWelcome>(getPutHeadsWelcomeUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(headsWelcomeUpdate)
+  }
+);}
+
+
+
+
+
+export const getPutHeadsWelcomeMutationKey = () => ['putHeadsWelcome'] as const;
+
+export const getPutHeadsWelcomeMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putHeadsWelcome>>, TError,PutHeadsWelcomeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putHeadsWelcome>>, TError,PutHeadsWelcomeMutationVariables, TContext> => {
+
+const mutationKey = getPutHeadsWelcomeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putHeadsWelcome>>, PutHeadsWelcomeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  putHeadsWelcome(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutHeadsWelcomeMutationResult = NonNullable<Awaited<ReturnType<typeof putHeadsWelcome>>>
+    export type PutHeadsWelcomeMutationBody = BodyType<HeadsWelcomeUpdate>
+    export type PutHeadsWelcomeMutationError = ErrorType<Problem>
+    export type PutHeadsWelcomeMutationVariables = {data: BodyType<HeadsWelcomeUpdate>}
+
+    /**
+ * # Errors
+ * 403 `permission_denied`; 409 `stale_write`; 422 `validation_failed` (fields
+ * `text`, `portrait_asset_id`; codes `required`, `text_too_long`) or
+ * `photo_not_ready`; 404 `village_not_initialized`.
+ * @summary Replace the Head's Welcome, then purge the public cache unless nothing
+changed.
+ */
+export const usePutHeadsWelcome = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putHeadsWelcome>>, TError,PutHeadsWelcomeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putHeadsWelcome>>,
+        TError,
+        PutHeadsWelcomeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutHeadsWelcomeMutationOptions(options), queryClient);
     }

@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT welcome_text, welcome_portrait_asset_id, welcome_updated_at\n         FROM village WHERE id = 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "welcome_text",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "welcome_text"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "welcome_portrait_asset_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "welcome_portrait_asset_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "welcome_updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "village",
+            "name": "welcome_updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "980f26439aef9dbdc3bb33518c4a8a9c3591363b73d52de1404996768c55a396"
+}
