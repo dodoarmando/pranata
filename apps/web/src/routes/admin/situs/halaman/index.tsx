@@ -24,8 +24,10 @@ import { PAGE_MENU_LABELS } from "@/lib/content-labels";
 import { messageFor } from "@/lib/errors";
 import { can } from "@/lib/permissions";
 import { move } from "@/lib/reorder";
+import { tabSearch } from "@/lib/tab-search";
 
 export const Route = createFileRoute("/admin/situs/halaman/")({
+	validateSearch: tabSearch,
 	head: () => ({ meta: [{ title: "Halaman · Admin Pranata" }] }),
 	component: PageList,
 });

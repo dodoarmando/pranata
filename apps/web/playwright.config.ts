@@ -3,7 +3,9 @@ import { ORIGIN } from "./e2e/stack";
 
 // The stack (infra/dev/stack.sh) must be running; `just e2e` manages it.
 // One worker, files in name order: admin-profile.spec.ts writes the overview
-// that public-home.spec.ts then reads.
+// that public-home.spec.ts then reads. admin-menu.spec.ts signs in as the
+// Administrator whose password admin-profile.spec.ts sets, so it runs as a
+// second project, after every other file.
 export default defineConfig({
 	testDir: "./e2e",
 	workers: 1,
@@ -20,5 +22,17 @@ export default defineConfig({
 		locale: "id-ID",
 		trace: "retain-on-failure",
 	},
-	projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+	projects: [
+		{
+			name: "chromium",
+			testIgnore: /admin-menu\.spec\.ts/,
+			use: { ...devices["Desktop Chrome"] },
+		},
+		{
+			name: "admin-menu",
+			testMatch: /admin-menu\.spec\.ts/,
+			dependencies: ["chromium"],
+			use: { ...devices["Desktop Chrome"] },
+		},
+	],
 });

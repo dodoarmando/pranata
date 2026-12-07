@@ -1,5 +1,5 @@
 import { keepPreviousData } from "@tanstack/react-query";
-import { Link, useRouteContext } from "@tanstack/react-router";
+import { Link, useRouteContext, useSearch } from "@tanstack/react-router";
 import { EllipsisIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import {
@@ -181,7 +181,10 @@ export function ContentListScreen({
 	) => ReactNode;
 }>) {
 	const timeZone = useTimeZone();
-	const [tabValue, setTabValue] = useState(tabs[0]?.value ?? "");
+	const { tab: wanted } = useSearch({ strict: false }) as { tab?: string };
+	const [tabValue, setTabValue] = useState(
+		tabs.find((t) => t.value === wanted)?.value ?? tabs[0]?.value ?? "",
+	);
 	const [search, setSearch] = useState("");
 	const [q, setQ] = useState("");
 	const [page, setPage] = useState(1);

@@ -8,12 +8,12 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { toast } from "sonner";
+import { DashboardScreen } from "@/admin/dashboard";
 import { type VisibleGroup, visibleNav } from "@/admin/nav";
 import { initials } from "@/admin/session";
 import { SudoProvider } from "@/admin/sudo";
 import { useLogout } from "@/api/generated/auth/auth";
 import type { CurrentUser } from "@/api/generated/model";
-import { Button } from "@/components/ui/button";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -213,18 +213,5 @@ export function AdminLayout({
 }
 
 export function AdminHome({ name }: Readonly<{ name: string }>) {
-	return (
-		<div className="mx-auto flex max-w-2xl flex-col gap-4">
-			<h2 className="text-2xl font-semibold">Selamat datang, {name}.</h2>
-			<p className="text-muted-foreground">
-				Mulai dari profil desa untuk memperbarui gambaran umum yang tampil di
-				beranda situs.
-			</p>
-			<div>
-				<Button render={<Link to="/admin/desa/profil" />}>
-					Buka profil desa
-				</Button>
-			</div>
-		</div>
-	);
+	return <DashboardScreen name={name} />;
 }

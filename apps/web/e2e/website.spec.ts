@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { analyzeAxe } from "./axe";
+import { createContributor } from "./helpers/contributor";
 import {
 	WEBSITE_ADMIN2_PASSWORD,
 	WEBSITE_ADMIN2_USERNAME,
@@ -780,5 +781,71 @@ test.describe("home hero and head's welcome", () => {
 			await expect(admin.getByRole("heading", { level: 2 })).toBeVisible();
 			expect((await analyzeAxe(admin)).violations, path).toEqual([]);
 		}
+	});
+});
+
+test.describe("dashboard", () => {
+	test("dashboard shows pending content", async ({ browser }) => {
+		const pending = async () =>
+			(
+				(await (await admin.request.get("/api/admin/dashboard")).json()) as {
+					pending_content: { total: number };
+				}
+			).pending_content.total;
+		const before = await pending();
+
+		const account = await createContributor(admin.request, {
+			username: "penulis-dasbor",
+			permissions: ["content.write"],
+			adminPassword: WEBSITE_ADMIN2_PASSWORD,
+		});
+		const writerContext = await browser.newContext({
+			ignoreHTTPSErrors: true,
+			viewport: DESKTOP,
+		});
+		try {
+			const writer = await writerContext.newPage();
+			const login = await writer.request.post("/api/auth/login", {
+				data: { username: account.username, password: account.password },
+			});
+			expect(login.ok()).toBeTruthy();
+			await writer.goto("/admin/situs/berita/baru");
+			await writer
+				.getByLabel("Judul", { exact: true })
+				.fill("Berita dari dasbor");
+			await writer.getByRole("textbox", { name: "Isi" }).fill("Isi berita.");
+			await writer.locator('input[type="file"]').first().setInputFiles(PHOTO);
+			await expect(writer.getByAltText("Foto sampul saat ini")).toBeVisible();
+			await writer.getByLabel("Keterangan foto").fill("Sawah");
+			await writer.getByRole("button", { name: "Ajukan" }).click();
+			await expect(writer).toHaveURL(ID_PATH);
+
+			// The contributor's own card counts it.
+			await writer.goto("/admin");
+			await expect(writer.getByText("Konten saya")).toBeVisible();
+			await expect(writer.getByText("0 draf · 1 diajukan")).toBeVisible();
+			await expect(writer.getByText("Konten menunggu terbit")).toHaveCount(0);
+		} finally {
+			await writerContext.close();
+		}
+
+		await admin.goto("/admin");
+		await expect(admin.getByText("Konten menunggu terbit")).toBeVisible();
+		expect(await pending()).toBe(before + 1);
+		await admin.getByRole("link", { name: /^\d+ berita$/ }).click();
+		await expect(admin).toHaveURL(/\/admin\/situs\/berita\?tab=submitted$/);
+		await expect(
+			admin.getByRole("tab", { name: /^Diajukan/, selected: true }),
+		).toBeVisible();
+		await expect(admin.getByText("Berita dari dasbor")).toBeVisible();
+	});
+
+	test("the dashboard has no axe violations", async () => {
+		await admin.goto("/admin");
+		await expect(
+			admin.getByRole("heading", { name: /^Selamat datang, / }),
+		).toBeVisible();
+		await expect(admin.getByText("Perubahan terbaru")).toBeVisible();
+		expect((await analyzeAxe(admin)).violations).toEqual([]);
 	});
 });

@@ -6,8 +6,10 @@ import {
 	titleColumn,
 } from "@/admin/content/content-list";
 import { Badge } from "@/components/ui/badge";
+import { tabSearch } from "@/lib/tab-search";
 
 export const Route = createFileRoute("/admin/situs/berita/")({
+	validateSearch: tabSearch,
 	head: () => ({ meta: [{ title: "Berita · Admin Pranata" }] }),
 	component: NewsList,
 });
