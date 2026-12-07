@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT h.name AS \"name!\" FROM region_units h\n           WHERE h.level = 'hamlet' AND h.is_active\n             AND NOT EXISTS (\n                 SELECT 1 FROM positions p\n                 JOIN tenures t ON t.position_id = p.id AND t.ends_on IS NULL\n                 WHERE p.hamlet_id = h.id AND p.kind = 'hamlet_head' AND p.is_active)\n           ORDER BY h.position, h.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "region_units",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "771e4edb6b24b2f5756a728039802c6df27d5b61da109a61a8a0c30d7e079b41"
+}

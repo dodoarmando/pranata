@@ -116,6 +116,14 @@ async fn signer(db: &PgPool) -> anyhow::Result<(Option<WelcomeSigner>, Option<We
     Ok((signer, warning))
 }
 
+/// Why the welcome needs attention, if it does (the dashboard shows it).
+///
+/// # Errors
+/// Fails when a query fails.
+pub async fn warning(db: &PgPool) -> anyhow::Result<Option<WelcomeWarning>> {
+    Ok(signer(db).await?.1)
+}
+
 async fn portrait_ref(db: &PgPool, portrait: Option<Uuid>) -> anyhow::Result<Option<MediaRef>> {
     let Some(id) = portrait else {
         return Ok(None);

@@ -3586,6 +3586,41 @@
 				]
 			}
 		},
+		"/api/admin/dashboard": {
+			"get": {
+				"tags": ["dashboard"],
+				"summary": "What needs the User's attention, one section per Permission.",
+				"description": "# Errors\n401 `unauthenticated` without a session.",
+				"operationId": "getDashboard",
+				"responses": {
+					"200": {
+						"description": "The dashboard; a section is null without its Permission",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Dashboard"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/events": {
 			"post": {
 				"tags": ["events"],
@@ -13757,6 +13792,20 @@
 					}
 				}
 			},
+			"ActiveUsers": {
+				"type": "object",
+				"required": ["active", "total"],
+				"properties": {
+					"active": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"total": {
+						"type": "integer",
+						"format": "int64"
+					}
+				}
+			},
 			"ActorRef": {
 				"type": "object",
 				"description": "The User who made a change.",
@@ -14639,6 +14688,80 @@
 					}
 				}
 			},
+			"Dashboard": {
+				"type": "object",
+				"description": "The dashboard; each section is present only with its Permission.",
+				"properties": {
+					"active_users": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/ActiveUsers"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"ending_announcements": {
+						"type": ["array", "null"],
+						"items": {
+							"$ref": "#/components/schemas/EndingAnnouncement"
+						}
+					},
+					"incomplete_village": {
+						"type": ["array", "null"],
+						"items": {
+							"$ref": "#/components/schemas/IncompleteItem"
+						}
+					},
+					"my_content": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/MyContent"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"pending_content": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/PendingContent"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"recent_changes": {
+						"type": ["array", "null"],
+						"items": {
+							"$ref": "#/components/schemas/AuditRow"
+						}
+					},
+					"village": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/VillageCard"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"welcome_warning": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/WelcomeWarning"
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				}
+			},
 			"Dimension": {
 				"type": "string",
 				"description": "A dimension the ministry scores separately.",
@@ -14827,6 +14950,28 @@
 				"type": "string",
 				"description": "Where an Announcement's period lies relative to today.",
 				"enum": ["upcoming", "current", "ended"]
+			},
+			"EndingAnnouncement": {
+				"type": "object",
+				"description": "A Published Announcement that ends soon.",
+				"required": ["id", "title", "ends_on", "days_left"],
+				"properties": {
+					"days_left": {
+						"type": "integer",
+						"format": "int64",
+						"description": "0 on the last day."
+					},
+					"ends_on": {
+						"type": "string",
+						"format": "date"
+					},
+					"id": {
+						"$ref": "#/components/schemas/ContentId"
+					},
+					"title": {
+						"type": "string"
+					}
+				}
 			},
 			"Event": {
 				"type": "object",
@@ -15519,6 +15664,30 @@
 				},
 				"additionalProperties": false
 			},
+			"IncompleteCode": {
+				"type": "string",
+				"description": "What is missing from the Village's data.",
+				"enum": [
+					"logo_missing",
+					"missions_missing",
+					"hamlet_head_missing",
+					"village_head_missing",
+					"office_location_missing"
+				]
+			},
+			"IncompleteItem": {
+				"type": "object",
+				"required": ["code"],
+				"properties": {
+					"code": {
+						"$ref": "#/components/schemas/IncompleteCode"
+					},
+					"hamlet": {
+						"type": ["string", "null"],
+						"description": "The Hamlet's name, for `hamlet_head_missing`."
+					}
+				}
+			},
 			"Institution": {
 				"type": "object",
 				"description": "An Institution as the admin screen shows it.",
@@ -15598,6 +15767,20 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"KindCount": {
+				"type": "object",
+				"description": "Submitted items of one kind.",
+				"required": ["kind", "count"],
+				"properties": {
+					"count": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"kind": {
+						"$ref": "#/components/schemas/ContentKind"
+					}
+				}
 			},
 			"Landmark": {
 				"type": "object",
@@ -15890,6 +16073,21 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"MyContent": {
+				"type": "object",
+				"description": "The signed-in User's own items.",
+				"required": ["draft", "submitted"],
+				"properties": {
+					"draft": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"submitted": {
+						"type": "integer",
+						"format": "int64"
+					}
+				}
 			},
 			"NewAlbum": {
 				"type": "object",
@@ -16828,6 +17026,24 @@
 					"starts_on": {
 						"type": "string",
 						"format": "date"
+					}
+				}
+			},
+			"PendingContent": {
+				"type": "object",
+				"description": "Submitted items waiting for a publisher.",
+				"required": ["total", "by_kind"],
+				"properties": {
+					"by_kind": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/KindCount"
+						},
+						"description": "Only kinds with at least one item."
+					},
+					"total": {
+						"type": "integer",
+						"format": "int64"
 					}
 				}
 			},
@@ -19173,6 +19389,54 @@
 					"number": {
 						"type": "integer",
 						"format": "int32"
+					}
+				}
+			},
+			"VillageCard": {
+				"type": "object",
+				"description": "The Village card.",
+				"required": [
+					"name",
+					"code",
+					"district",
+					"regency",
+					"province",
+					"hamlet_term"
+				],
+				"properties": {
+					"code": {
+						"type": "string"
+					},
+					"district": {
+						"type": "string"
+					},
+					"hamlet_term": {
+						"type": "string",
+						"description": "How the Village calls a Hamlet, such as \"Dusun\"."
+					},
+					"head_name": {
+						"type": ["string", "null"],
+						"description": "The village head now; `null` while nobody holds the Position."
+					},
+					"logo": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/MediaRef",
+								"description": "The logo, when one is uploaded and ready."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"name": {
+						"type": "string"
+					},
+					"province": {
+						"type": "string"
+					},
+					"regency": {
+						"type": "string"
 					}
 				}
 			},

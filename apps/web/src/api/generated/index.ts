@@ -6,6 +6,7 @@ export * from './auth/auth';
 export * from './categories/categories';
 export * from './contacts/contacts';
 export * from './content/content';
+export * from './dashboard/dashboard';
 export * from './documents/documents';
 export * from './events/events';
 export * from './government/government';

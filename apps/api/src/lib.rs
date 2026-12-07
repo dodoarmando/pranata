@@ -8,6 +8,7 @@ pub mod cache_purge;
 pub mod categories;
 pub mod config;
 pub mod content;
+pub mod dashboard;
 pub mod db;
 pub mod error;
 pub mod government;

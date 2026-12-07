@@ -7,6 +7,7 @@ pub mod categories;
 pub mod client_ip;
 pub mod contacts;
 pub mod content;
+pub mod dashboard;
 pub mod documents;
 pub mod events;
 pub mod government;
@@ -61,6 +62,7 @@ pub fn api_router(limiter: &client_ip::AuthLimiter) -> OpenApiRouter<AppState> {
             .merge(quick_links::router())
             .merge(website::router())
             .merge(content::router())
+            .merge(dashboard::router())
             .merge(contacts::router())
             .merge(documents::router())
             .merge(news::router())
