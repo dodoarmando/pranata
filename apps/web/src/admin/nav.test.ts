@@ -33,6 +33,7 @@ describe("visibleNav", () => {
 			{ label: "Galeri", to: "/admin/situs/galeri" },
 			{ label: "Kontak penting", to: "/admin/situs/kontak" },
 			{ label: "Dokumen transparansi", to: "/admin/situs/dokumen" },
+			{ label: "Ringkasan APBDes", to: "/admin/situs/apbdes" },
 		]);
 		expect(groups[2]?.items).toEqual([
 			{ label: "Pengguna", to: "/admin/sistem/pengguna" },
@@ -43,7 +44,13 @@ describe("visibleNav", () => {
 
 	it("hides items whose permission the user lacks", () => {
 		expect(visibleNav(["audit.read"]).map((g) => g.label)).toEqual(["Sistem"]);
-		expect(visibleNav(["budget.manage"])).toEqual([]);
+		expect(visibleNav(["budget.manage"])).toEqual([
+			{
+				label: "Situs web",
+				icon: visibleNav(ALL)[1]?.icon,
+				items: [{ label: "Ringkasan APBDes", to: "/admin/situs/apbdes" }],
+			},
+		]);
 	});
 
 	it("shows an any-of item for either of its permissions", () => {

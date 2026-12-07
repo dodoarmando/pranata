@@ -18,6 +18,7 @@ const PAGES = "/admin/situs/halaman";
 const ALBUMS = "/admin/situs/galeri";
 const CONTACTS = "/admin/situs/kontak";
 const DOCUMENTS = "/admin/situs/dokumen";
+const APBDES = "/admin/situs/apbdes";
 const PDF = resolve(import.meta.dirname, "fixtures/doc.pdf");
 const PHONE = { width: 390, height: 844 };
 const ID_PATH = /\/[0-9a-f-]{36}$/;
@@ -477,5 +478,100 @@ test.describe("transparency documents", () => {
 		await expect(row).toContainText("APBDes");
 		await expect(row).toContainText("2027");
 		await expect(row).toContainText("Draf");
+	});
+});
+
+test.describe("apbdes", () => {
+	const FIGURES: Record<string, string> = {
+		"Pendapatan Asli Desa (PAD)": "120.000.000",
+		"Dana Desa": "Rp 1.200.000.000",
+		"Alokasi Dana Desa (ADD)": "800000000",
+		"Pendapatan lain-lain": "300.000.000,00",
+		"Penyelenggaraan Pemerintahan Desa": "792.000.000",
+		"Pelaksanaan Pembangunan Desa": "1.000.000.000",
+		"Pembinaan Kemasyarakatan": "200.000.000",
+		"Pemberdayaan Masyarakat": "385.000.000",
+		"Penerimaan pembiayaan": "45.000.000",
+	};
+
+	test("apbdes year with an amendment and realisation", async () => {
+		await admin.goto(APBDES);
+		await admin.getByRole("button", { name: "Tahun anggaran baru" }).click();
+		const ask = admin.getByRole("dialog");
+		await ask.getByLabel("Tahun anggaran").fill("2026");
+		await ask.getByRole("button", { name: "Lanjut" }).click();
+		await admin.getByRole("button", { name: "Isi APBDes awal" }).click();
+
+		await admin.getByLabel("Tanggal penetapan").fill("2026-01-15");
+		for (const [label, text] of Object.entries(FIGURES)) {
+			const input = admin.getByLabel(label, { exact: true });
+			await input.fill(text);
+			await input.blur();
+		}
+		await expect(
+			admin.getByLabel("Pendapatan Asli Desa (PAD)", { exact: true }),
+		).toHaveValue("120.000.000");
+		// The totals follow what is typed.
+		const summary = admin
+			.locator("dl")
+			.filter({ hasText: "Jumlah pendapatan" });
+		await expect(summary).toContainText("Rp 2.420.000.000");
+		await expect(summary).toContainText("Rp 2.377.000.000");
+		await expect(summary).toContainText("Rp 43.000.000");
+		await expect(summary).toContainText("Rp 88.000.000");
+		await expect(admin.getByText("33,32%")).toBeVisible();
+
+		const pad = admin.getByLabel("Pendapatan Asli Desa (PAD)", { exact: true });
+		await pad.fill("1.500,50");
+		await pad.blur();
+		await expect(
+			admin.getByText("Tulis jumlah dalam rupiah penuh, mis. 2.420.000.000."),
+		).toBeVisible();
+		await pad.fill("120.000.000");
+		await pad.blur();
+
+		await admin.getByRole("button", { name: "Simpan", exact: true }).click();
+		await expect(admin.getByText("Ditetapkan 15 Jan 2026")).toBeVisible();
+		await expect(
+			admin.getByRole("tab", { name: "APBDes", exact: true }),
+		).toBeVisible();
+		expect((await analyzeAxe(admin)).violations).toEqual([]);
+
+		await admin
+			.getByRole("button", { name: "Tambah perubahan APBDes" })
+			.click();
+		await expect(admin.getByLabel("Dana Desa", { exact: true })).toHaveValue(
+			"1.200.000.000",
+		);
+		await admin.getByLabel("Tanggal penetapan").fill("2026-08-20");
+		await admin.getByLabel("Dana Desa", { exact: true }).fill("1.300.000.000");
+		await admin.getByRole("button", { name: "Simpan", exact: true }).click();
+		await expect(admin.getByText("Ditetapkan 20 Agu 2026")).toBeVisible();
+		await expect(admin.getByRole("tab", { name: "Perubahan" })).toBeVisible();
+		await expect(
+			admin.getByRole("button", { name: "Hapus versi ini" }),
+		).toBeVisible();
+
+		await admin.getByRole("tab", { name: "Realisasi" }).click();
+		const income = admin.getByLabel("Pendapatan Asli Desa (PAD)", {
+			exact: true,
+		});
+		await income.fill("150.000.000");
+		await income.blur();
+		await admin.getByRole("button", { name: "Simpan", exact: true }).click();
+		await expect(admin.getByText("Melebihi anggaran")).toBeVisible();
+		await expect(admin.getByText("125,00%")).toBeVisible();
+		expect((await analyzeAxe(admin)).violations).toEqual([]);
+
+		const response = await admin.request.get("/api/public/apbdes?year=2026");
+		expect(response.ok()).toBeTruthy();
+		const body = (await response.json()) as {
+			fiscal_year: number;
+			version: { number: number };
+			amounts: { income: { dana_desa: number } };
+		};
+		expect(body.fiscal_year).toBe(2026);
+		expect(body.version.number).toBe(2);
+		expect(body.amounts.income.dana_desa).toBe(1_300_000_000);
 	});
 });

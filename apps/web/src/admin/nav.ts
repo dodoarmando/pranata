@@ -30,6 +30,7 @@ export type AdminPath =
 	| "/admin/situs/galeri/baru"
 	| "/admin/situs/kontak"
 	| "/admin/situs/dokumen"
+	| "/admin/situs/apbdes"
 	| "/admin/sistem/pengguna"
 	| "/admin/sistem/peran"
 	| "/admin/sistem/log-audit";
@@ -155,7 +156,11 @@ export const NAV: NavGroup[] = [
 				to: "/admin/situs/dokumen",
 				permission: ["content.write", "content.publish"],
 			},
-			{ label: "Ringkasan APBDes", to: null, permission: null },
+			{
+				label: "Ringkasan APBDes",
+				to: "/admin/situs/apbdes",
+				permission: "budget.manage",
+			},
 		],
 	},
 	{
