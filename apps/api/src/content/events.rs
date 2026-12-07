@@ -273,13 +273,52 @@ impl Fields {
     }
 
     fn search_text(&self) -> String {
-        search_text(&[
-            &self.title,
-            &rich_text::plain_text(&self.body),
-            &self.location,
-            &self.category.name,
-        ])
+        item_search_text(&self.title, &self.body, &self.location, &self.category.name)
     }
+}
+
+/// The text search finds an Event by.
+fn item_search_text(
+    title: &str,
+    body: &RichTextDoc,
+    location: &str,
+    category_name: &str,
+) -> String {
+    search_text(&[title, &rich_text::plain_text(body), location, category_name])
+}
+
+/// Rewrite the search text of every Event in the Category, after it was
+/// renamed to `name`, in the caller's transaction. Leaves `updated_at` alone:
+/// nothing an editor sees changed.
+///
+/// # Errors
+/// Fails when reading or writing fails, or a stored body is invalid.
+pub async fn refresh_category_search_text(
+    conn: &mut PgConnection,
+    category: CategoryId,
+    name: &str,
+) -> anyhow::Result<()> {
+    let rows = sqlx::query!(
+        "SELECT c.id, c.title, e.body, e.location
+         FROM content_items c JOIN events e ON e.item_id = c.id
+         WHERE e.category_id = $1",
+        category.0,
+    )
+    .fetch_all(&mut *conn)
+    .await
+    .context("reading the events of a category")?;
+    for row in rows {
+        let body = rich_text::validate(&row.body).context("stored event body is invalid")?;
+        sqlx::query!(
+            "UPDATE content_items SET search_text = $2 WHERE id = $1",
+            row.id,
+            item_search_text(&row.title, &body, &row.location, name),
+        )
+        .execute(&mut *conn)
+        .await
+        .context("refreshing the search text of an event")?;
+    }
+    Ok(())
 }
 
 /// Check every field; the Category and the cover are looked up in the
