@@ -189,7 +189,7 @@ function SlideImages({
 				src={s.image.src}
 				srcSet={s.image.srcset}
 				alt=""
-				loading={i === 0 ? "eager" : "lazy"}
+				loading="lazy"
 				className={cn(
 					"absolute inset-0 z-0 size-full object-cover",
 					i === current ? "block" : "hidden",
