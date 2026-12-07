@@ -14,8 +14,10 @@ import {
 	statusColumn,
 } from "@/admin/content/content-list";
 import { can } from "@/lib/permissions";
+import { tabSearch } from "@/lib/tab-search";
 
 export const Route = createFileRoute("/admin/situs/kontak")({
+	validateSearch: tabSearch,
 	head: () => ({ meta: [{ title: "Kontak penting · Admin Pranata" }] }),
 	component: ContactList,
 });

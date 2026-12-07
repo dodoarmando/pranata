@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@rstest/core";
 import type { Permission } from "@/api/generated/model";
-import { type NavGroup, visibleNav } from "./nav";
+import { NAV, type NavGroup, visibleNav } from "./nav";
 
 const ALL: Permission[] = [
 	"village.manage",
@@ -11,6 +11,14 @@ const ALL: Permission[] = [
 	"user.manage",
 	"role.manage",
 ];
+
+describe("NAV", () => {
+	it("leaves no Situs web item without a route", () => {
+		const site = NAV.find((group) => group.label === "Situs web");
+		expect(site?.items.length).toBeGreaterThan(0);
+		expect(site?.items.filter((item) => item.to === null)).toEqual([]);
+	});
+});
 
 describe("visibleNav", () => {
 	it("shows only the groups that have an enabled item", () => {

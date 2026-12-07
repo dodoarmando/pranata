@@ -18,8 +18,10 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { DOCUMENT_TYPE_LABELS, formatBytes } from "@/lib/document-types";
+import { tabSearch } from "@/lib/tab-search";
 
 export const Route = createFileRoute("/admin/situs/dokumen")({
+	validateSearch: tabSearch,
 	head: () => ({ meta: [{ title: "Dokumen transparansi · Admin Pranata" }] }),
 	component: DocumentList,
 });
@@ -28,6 +30,7 @@ const TABS: ContentTab[] = [
 	{ value: "all", label: "Semua", params: {} },
 	{ value: "published", label: "Terbit", params: { status: "published" } },
 	{ value: "draft", label: "Draf", params: { status: "draft" } },
+	{ value: "submitted", label: "Diajukan", params: { status: "submitted" } },
 ];
 
 const ANY_YEAR = "all";

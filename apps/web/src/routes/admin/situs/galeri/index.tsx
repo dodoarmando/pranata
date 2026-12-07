@@ -8,8 +8,10 @@ import { StatusBadge } from "@/admin/content/status-badge";
 import { Card } from "@/components/ui/card";
 import { STATUS_LABELS } from "@/lib/content-labels";
 import { pickVariant } from "@/lib/media";
+import { tabSearch } from "@/lib/tab-search";
 
 export const Route = createFileRoute("/admin/situs/galeri/")({
+	validateSearch: tabSearch,
 	head: () => ({ meta: [{ title: "Galeri · Admin Pranata" }] }),
 	component: AlbumList,
 });
@@ -32,6 +34,12 @@ const TABS: ContentTab[] = [
 		label: STATUS_LABELS.draft,
 		params: { status: "draft" },
 		count: (c) => c.draft,
+	},
+	{
+		value: "submitted",
+		label: "Diajukan",
+		params: { status: "submitted" },
+		count: (c) => c.submitted,
 	},
 ];
 

@@ -7,9 +7,11 @@ import {
 import { StatusBadge } from "@/admin/content/status-badge";
 import { useEventCancel } from "@/admin/content/use-event-cancel";
 import { Badge } from "@/components/ui/badge";
+import { tabSearch } from "@/lib/tab-search";
 import { formatEventTime } from "@/lib/village-time";
 
 export const Route = createFileRoute("/admin/situs/agenda/")({
+	validateSearch: tabSearch,
 	head: () => ({ meta: [{ title: "Agenda · Admin Pranata" }] }),
 	component: EventList,
 });
@@ -24,6 +26,12 @@ const TABS: ContentTab[] = [
 		label: "Draf",
 		params: { status: "draft" },
 		count: (c) => c.draft,
+	},
+	{
+		value: "submitted",
+		label: "Diajukan",
+		params: { status: "submitted" },
+		count: (c) => c.submitted,
 	},
 ];
 

@@ -7,9 +7,11 @@ import {
 } from "@/admin/content/content-list";
 import { StatusBadge } from "@/admin/content/status-badge";
 import { Badge } from "@/components/ui/badge";
+import { tabSearch } from "@/lib/tab-search";
 import { formatPeriod, periodEffect } from "@/lib/village-time";
 
 export const Route = createFileRoute("/admin/situs/pengumuman/")({
+	validateSearch: tabSearch,
 	head: () => ({ meta: [{ title: "Pengumuman · Admin Pranata" }] }),
 	component: AnnouncementList,
 });
@@ -37,6 +39,12 @@ const TABS: ContentTab[] = [
 		label: "Draf",
 		params: { status: "draft" },
 		count: (c) => c.draft,
+	},
+	{
+		value: "submitted",
+		label: "Diajukan",
+		params: { status: "submitted" },
+		count: (c) => c.submitted,
 	},
 ];
 
