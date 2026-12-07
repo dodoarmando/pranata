@@ -15,6 +15,7 @@ use crate::writes::{self, Outcome, enqueue_purge, invalid, lock_village};
 use crate::{
     ApiError,
     audit::{self, AuditAction, NewAuditEntry},
+    content::{events, news},
     ids::{CategoryId, ContactCategoryId, UserId},
     ordering,
 };
@@ -154,6 +155,19 @@ fn is_in_use(error: &sqlx::Error) -> bool {
         .is_some_and(|error| matches!(error.code().as_deref(), Some("23001" | "23503")))
 }
 
+/// News Posts and Events carry their Category's name in their search text, so
+/// a rename rewrites it (in the rename's transaction).
+async fn refresh_search_text(conn: &mut PgConnection, id: Uuid, name: &str) -> anyhow::Result<()> {
+    news::refresh_category_search_text(conn, CategoryId(id), name).await?;
+    events::refresh_category_search_text(conn, CategoryId(id), name).await
+}
+
+/// Nothing carries a Contact Category's name in its search text.
+#[allow(clippy::unused_async)]
+async fn nothing_to_refresh(_: &mut PgConnection, _: Uuid, _: &str) -> anyhow::Result<()> {
+    Ok(())
+}
+
 /// Generates the operations of one list. SQL differs only in the table name
 /// and in how the built-in flag is read (`contact_categories` has none).
 macro_rules! label_list {
@@ -165,6 +179,7 @@ macro_rules! label_list {
         count: $count:literal,
         insert: $insert:literal,
         rename: $rename:literal,
+        renamed: $renamed:path,
         delete: $delete:literal,
         ids: $ids:literal,
         order: $order:literal,
@@ -287,6 +302,7 @@ macro_rules! label_list {
                     .fetch_one(&mut *tx)
                     .await
                     .map_err(taken)?;
+                $renamed(&mut tx, id.0, &after.name).await?;
                 audit::record(
                     &mut tx,
                     NewAuditEntry {
@@ -399,6 +415,7 @@ label_list!(
              VALUES ($1, (SELECT COALESCE(MAX(position), 0) + 1 FROM categories))
              RETURNING id, name, is_builtin",
     rename: "UPDATE categories SET name = $2 WHERE id = $1 RETURNING id, name, is_builtin",
+    renamed: refresh_search_text,
     delete: "DELETE FROM categories WHERE id = $1",
     ids: "SELECT id FROM categories ORDER BY position, id",
     order: "UPDATE categories SET position = t.position
@@ -423,6 +440,7 @@ label_list!(
               RETURNING id, name, false AS "is_builtin!""#,
     rename: r#"UPDATE contact_categories SET name = $2 WHERE id = $1
               RETURNING id, name, false AS "is_builtin!""#,
+    renamed: nothing_to_refresh,
     delete: "DELETE FROM contact_categories WHERE id = $1",
     ids: "SELECT id FROM contact_categories ORDER BY position, id",
     order: "UPDATE contact_categories SET position = t.position

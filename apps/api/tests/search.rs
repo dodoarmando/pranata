@@ -344,3 +344,46 @@ async fn is_404_before_setup(pool: PgPool) {
         .unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
 }
+
+#[sqlx::test]
+async fn renaming_a_category_refreshes_the_search_text(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let created = h
+        .call(
+            &h.admin,
+            Method::POST,
+            "/api/admin/categories",
+            Some(json!({"name": "Kesehatan"})),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    let category = created.str("id");
+    let mut news = content_harness::post("Jadwal kegiatan", "Isi berita.");
+    news["category_id"] = json!(category);
+    h.add_published("/api/admin/news-posts", news).await;
+    let starts_at = h.clock.now_for_test() + Duration::days(3);
+    h.add_published(
+        "/api/admin/events",
+        json!({"title": "Senam pagi", "body": doc("Semua hadir."),
+               "category_id": category, "cover_asset_id": null, "location": "Lapangan",
+               "starts_at": rfc3339(starts_at),
+               "ends_at": rfc3339(starts_at + Duration::hours(1))}),
+    )
+    .await;
+    h.news_published("Berita lain", "Tanpa kategori itu.").await;
+    assert_eq!(h.found("kesehatan").await.len(), 2);
+
+    let renamed = h
+        .call(
+            &h.admin,
+            Method::PATCH,
+            &format!("/api/admin/categories/{category}"),
+            Some(json!({"name": "Kebugaran"})),
+        )
+        .await;
+    assert_eq!(renamed.status, StatusCode::OK, "{}", renamed.body);
+    let mut found = h.found("kebugaran").await;
+    found.sort();
+    assert_eq!(found, ["Jadwal kegiatan", "Senam pagi"]);
+    assert_eq!(h.found("kesehatan").await, Vec::<String>::new());
+}
