@@ -6,11 +6,14 @@ export function OrderButtons({
 	index,
 	count,
 	label,
+	disabled = false,
 	onMove,
 }: Readonly<{
 	index: number;
 	count: number;
 	label: string;
+	// While a change is on its way.
+	disabled?: boolean;
 	onMove: (to: number) => void;
 }>) {
 	return (
@@ -20,7 +23,7 @@ export function OrderButtons({
 				variant="ghost"
 				size="icon"
 				aria-label={`Naikkan ${label}`}
-				disabled={index <= 0}
+				disabled={disabled || index <= 0}
 				onClick={() => onMove(index - 1)}
 			>
 				<ArrowUp aria-hidden="true" />
@@ -30,7 +33,7 @@ export function OrderButtons({
 				variant="ghost"
 				size="icon"
 				aria-label={`Turunkan ${label}`}
-				disabled={index >= count - 1}
+				disabled={disabled || index >= count - 1}
 				onClick={() => onMove(index + 1)}
 			>
 				<ArrowDown aria-hidden="true" />

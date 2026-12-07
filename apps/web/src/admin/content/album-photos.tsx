@@ -62,6 +62,19 @@ export function AlbumPhotos({
 		}
 	}
 
+	// One photo at a time; a refusal goes back to the photo's own row, which
+	// offers "Coba lagi".
+	async function attach(assetId: string) {
+		try {
+			await add.mutateAsync({ id: album.id, data: { asset_ids: [assetId] } });
+		} finally {
+			await refresh();
+		}
+	}
+
+	// A photo cannot move or go while another change is on its way.
+	const busy = add.isPending || remove.isPending || reorder.isPending;
+
 	return (
 		<Card>
 			<CardHeader>
@@ -73,18 +86,7 @@ export function AlbumPhotos({
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">
-				{readOnly ? null : (
-					<PhotoBatchUpload
-						onUploaded={(assetIds) =>
-							void run(() =>
-								add.mutateAsync({
-									id: album.id,
-									data: { asset_ids: assetIds },
-								}),
-							)
-						}
-					/>
-				)}
+				{readOnly ? null : <PhotoBatchUpload onUploaded={attach} />}
 				{photos.length > 0 ? (
 					<ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
 						{photos.map((photo, index) => (
@@ -95,7 +97,7 @@ export function AlbumPhotos({
 								index={index}
 								count={photos.length}
 								readOnly={readOnly}
-								removing={remove.isPending}
+								busy={busy}
 								onRemove={() =>
 									void run(() =>
 										remove.mutateAsync({
@@ -134,7 +136,7 @@ function PhotoCard({
 	index,
 	count,
 	readOnly,
-	removing,
+	busy,
 	onRemove,
 	onMove,
 	onFailed,
@@ -144,7 +146,7 @@ function PhotoCard({
 	index: number;
 	count: number;
 	readOnly: boolean;
-	removing: boolean;
+	busy: boolean;
 	onRemove: () => void;
 	onMove: (to: number) => void;
 	onFailed: () => void;
@@ -215,6 +217,7 @@ function PhotoCard({
 							index={index}
 							count={count}
 							label={`foto ${number}`}
+							disabled={busy}
 							onMove={onMove}
 						/>
 					</div>
@@ -223,7 +226,7 @@ function PhotoCard({
 						variant="ghost"
 						size="sm"
 						aria-label={`Hapus foto ${number}`}
-						disabled={removing}
+						disabled={busy}
 						onClick={onRemove}
 					>
 						Hapus foto
