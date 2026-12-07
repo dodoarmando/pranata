@@ -131,17 +131,15 @@ export function totals(a: Amounts): Totals {
 }
 
 // `part` as basis points (hundredths of a percent) of `whole`, rounded half
-// up; null without a whole. BigInt, because 10^15 times 20 000 passes 2^53.
+// up; null without a whole. Inputs are non-negative, as every amount is (like
+// `compute.rs`). BigInt, because 10^15 times 20 000 passes 2^53.
 export function basisPoints(part: number, whole: number): number | null {
 	if (whole === 0) return null;
 	const p = BigInt(part);
 	const w = BigInt(whole);
 	const numerator = p * 20_000n + w;
 	const denominator = w * 2n;
-	let quotient = numerator / denominator;
-	// Floor, like `div_euclid` for a positive divisor.
-	if (numerator % denominator < 0n) quotient -= 1n;
-	return Number(quotient);
+	return Number(numerator / denominator);
 }
 
 // 3332 -> "33,32%".
