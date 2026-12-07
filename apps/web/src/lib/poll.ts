@@ -1,6 +1,8 @@
 import { ApiError } from "@/api/fetcher";
 
 export const POLL_TIMEOUT_MS = 2 * 60 * 1000;
+// One status read that has not answered by now counts as a dropped connection.
+export const READ_TIMEOUT_MS = 15_000;
 
 // 1 s for the first few polls, then backing off to 3 s.
 export function pollDelay(attempt: number): number {
@@ -42,14 +44,31 @@ export function sleepUnlessAborted(
 	});
 }
 
+// Settles with `read`, or rejects when `signal` fires, even if `read` ignores
+// the signal and hangs.
+function bounded<T>(
+	read: (signal: AbortSignal) => Promise<T>,
+	signal: AbortSignal,
+): Promise<T> {
+	return new Promise<T>((resolve, reject) => {
+		const fail = () => reject(new TypeError("status read timed out"));
+		if (signal.aborted) return fail();
+		signal.addEventListener("abort", fail, { once: true });
+		read(signal)
+			.then(resolve, reject)
+			.finally(() => signal.removeEventListener("abort", fail));
+	});
+}
+
 // Polls `read` until the item leaves "pending". Dropped connections are
 // retried (the signal on a phone comes and goes); an API problem is not. An
 // aborted signal returns whatever was last seen.
 export async function waitUntilReady<T extends { status: string }>(
 	first: T,
-	read: () => Promise<T>,
+	read: (signal?: AbortSignal) => Promise<T>,
 	opts: {
 		signal?: AbortSignal;
+		readTimeoutMs?: number;
 		sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
 		now?: () => number;
 		timeoutMs?: number;
@@ -60,6 +79,7 @@ export async function waitUntilReady<T extends { status: string }>(
 		sleep = sleepUnlessAborted,
 		now = Date.now,
 		timeoutMs = POLL_TIMEOUT_MS,
+		readTimeoutMs = READ_TIMEOUT_MS,
 	} = opts;
 	let item = first;
 	let offline = false;
@@ -72,7 +92,11 @@ export async function waitUntilReady<T extends { status: string }>(
 		await sleep(pollDelay(attempt), signal);
 		if (signal?.aborted) return item;
 		try {
-			item = await read();
+			const limit = AbortSignal.timeout(readTimeoutMs);
+			item = await bounded(
+				read,
+				signal ? AbortSignal.any([signal, limit]) : limit,
+			);
 			offline = false;
 		} catch (error) {
 			if (signal?.aborted) return item;

@@ -127,7 +127,7 @@ export function ImageUpload({
 				patch(item.key, { phase: "processing" });
 				const asset = await waitUntilReady(
 					created,
-					() => getMedia(created.id, { signal }),
+					(limit) => getMedia(created.id, { signal: limit }),
 					{ signal },
 				);
 				if (signal.aborted) return;

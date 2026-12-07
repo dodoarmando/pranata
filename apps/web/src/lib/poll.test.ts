@@ -65,4 +65,36 @@ describe("waitUntilReady", () => {
 			waitUntilReady(pending, () => Promise.reject(problem), clock()),
 		).rejects.toBe(problem);
 	});
+
+	it("bounds a read that never answers and tries again", async () => {
+		const answers: Array<
+			(signal?: AbortSignal) => Promise<{ status: string }>
+		> = [() => new Promise(() => {}), () => Promise.resolve(ready)];
+		const result = await waitUntilReady(
+			pending,
+			(signal) =>
+				(
+					answers.shift() as (
+						signal?: AbortSignal,
+					) => Promise<{ status: string }>
+				)(signal),
+			{ ...clock(), readTimeoutMs: 20 },
+		);
+		expect(result).toBe(ready);
+	});
+
+	it("aborts the signal of a read that hangs", async () => {
+		const seen: AbortSignal[] = [];
+		const answers = [() => new Promise<{ status: string }>(() => {})];
+		await waitUntilReady(
+			pending,
+			(signal) => {
+				if (signal) seen.push(signal);
+				return (answers.shift() ?? (() => Promise.resolve(ready)))();
+			},
+			{ ...clock(), readTimeoutMs: 20 },
+		);
+		expect(seen[0]?.aborted).toBe(true);
+		expect(seen[1]?.aborted).toBe(false);
+	});
 });
