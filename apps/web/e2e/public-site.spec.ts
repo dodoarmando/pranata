@@ -159,3 +159,22 @@ test("largest text keeps pages within the viewport", async ({ page }) => {
 	await page.getByRole("button", { name: "Tutup menu" }).click();
 	await expect(menu).toBeHidden();
 });
+
+test("unknown address is a 404 inside the layout", async ({ page }) => {
+	const res = await page.goto("/tidak-ada", { waitUntil: "networkidle" });
+	expect(res?.status()).toBe(404);
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+		"Halaman tidak ditemukan",
+	);
+	await expect(
+		page.getByText("Alamat yang Anda buka tidak ada atau sudah dipindahkan."),
+	).toBeVisible();
+	await expect(page.locator('nav[aria-label="Menu utama"]')).toHaveCount(1);
+	await expect(page.getByRole("search")).toBeVisible();
+	await expect(page).toHaveTitle(/^Halaman tidak ditemukan · Desa /);
+	await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+		"content",
+		"noindex",
+	);
+	expect((await analyzeAxe(page)).violations).toEqual([]);
+});
