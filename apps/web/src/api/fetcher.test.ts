@@ -139,6 +139,55 @@ describe("apiFetch", () => {
 		expect(spy.mock.calls[0]?.[0]).toBe("http://api.internal:9000/api/healthz");
 	});
 
+	it("server fetch times out after 5 s", async () => {
+		rs.useFakeTimers();
+		try {
+			rs.spyOn(globalThis, "fetch").mockImplementation(
+				(_url, init) =>
+					new Promise((_resolve, reject) => {
+						init?.signal?.addEventListener("abort", () =>
+							reject(init.signal?.reason),
+						);
+					}),
+			);
+			const pending = apiFetch("/api/x").catch((e: unknown) => e);
+			await rs.advanceTimersByTimeAsync(5_000);
+			const err = (await pending) as ApiError;
+			expect(err).toBeInstanceOf(ApiError);
+			expect(err.status).toBe(504);
+			expect(errorCode(err)).toBe("api_unavailable");
+		} finally {
+			rs.useRealTimers();
+		}
+	});
+
+	it("maps a refused connection to api_unavailable on the server", async () => {
+		rs.spyOn(globalThis, "fetch").mockRejectedValue(
+			new TypeError("fetch failed"),
+		);
+		const err = (await apiFetch("/api/x").catch((e: unknown) => e)) as ApiError;
+		expect(err.status).toBe(504);
+		expect(err.code).toBe("api_unavailable");
+	});
+
+	it("keeps a caller's own signal on the server", async () => {
+		const spy = mockFetch(Response.json({}));
+		const signal = new AbortController().signal;
+		await apiFetch("/api/x", { signal });
+		expect((spy.mock.calls[0]?.[1] as RequestInit | undefined)?.signal).toBe(
+			signal,
+		);
+	});
+
+	it("sets no timeout in the browser", async () => {
+		asBrowser();
+		const spy = mockFetch(Response.json({}));
+		await apiFetch("/api/x");
+		expect(
+			(spy.mock.calls[0]?.[1] as RequestInit | undefined)?.signal,
+		).toBeUndefined();
+	});
+
 	it("never stores a csrf token during SSR", () => {
 		setCsrfToken("tok");
 		expect(getCsrfToken()).toBeNull();
