@@ -23,7 +23,9 @@ const round6 = (value: number) => Math.round(value * 1e6) / 1e6;
 
 /**
  * A Leaflet map of the village. Leaflet and its stylesheet load on demand in
- * an effect, so no route's initial bundle carries them (D-08, D-57).
+ * an effect, so no route's initial bundle carries them (D-08, D-57). The
+ * stylesheet's chunk is named "leaflet", so the public e2e can tell when the
+ * map loads.
  */
 export function VillageMap({
 	tile,
@@ -53,7 +55,7 @@ export function VillageMap({
 		let created: LeafletMap | null = null;
 		void Promise.all([
 			import("leaflet"),
-			import("leaflet/dist/leaflet.css"),
+			import(/* webpackChunkName: "leaflet" */ "leaflet/dist/leaflet.css"),
 		]).then(([module]) => {
 			if (cancelled) return;
 			const L = module.default ?? module;
