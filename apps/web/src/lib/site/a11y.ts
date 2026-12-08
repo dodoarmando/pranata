@@ -1,7 +1,9 @@
 // The accessibility panel's settings (D-09). They live on <html> as a font
 // size and four classes, and persist per device in localStorage.
 
-export const A11Y_STORAGE_KEY = "a11y";
+import { A11Y_FLAGS, A11Y_SIZES, A11Y_STORAGE_KEY } from "./a11y-prepaint";
+
+export { A11Y_FLAGS, A11Y_SIZES, A11Y_STORAGE_KEY };
 
 export type A11yState = {
 	size?: "87.5%" | "112.5%" | "125%";
@@ -12,14 +14,6 @@ export type A11yState = {
 };
 
 export type A11yFlag = Exclude<keyof A11yState, "size">;
-
-export const A11Y_SIZES = ["87.5%", "112.5%", "125%"] as const;
-export const A11Y_FLAGS: readonly A11yFlag[] = [
-	"contrast",
-	"solid",
-	"underline",
-	"spacing",
-];
 
 export function applyA11y(state: A11yState, root: HTMLElement): void {
 	root.style.fontSize = state.size ?? "";
@@ -55,6 +49,6 @@ export function saveA11y(state: A11yState): void {
 	}
 }
 
-// Inlined first in <head> (with the CSP nonce, D-36), so a stored setting
-// applies before the first paint. It mirrors readA11y and applyA11y.
-export const A11Y_PREPAINT = `try{var s=JSON.parse(localStorage.getItem("${A11Y_STORAGE_KEY}")||"{}")||{},h=document.documentElement;if(${JSON.stringify(A11Y_SIZES)}.indexOf(s.size)>=0)h.style.fontSize=s.size;${JSON.stringify(A11Y_FLAGS)}.forEach(function(k){if(s[k]===true)h.classList.toggle("a11y-"+k,true)})}catch(e){}`;
+// The pre-paint script lives in its own module, so the entry chunk, which
+// inlines it from __root, does not carry the panel's helpers (D-08).
+export { A11Y_PREPAINT } from "./a11y-prepaint";
