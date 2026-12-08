@@ -1,6 +1,7 @@
 import type { Map as LeafletMap } from "leaflet";
 import { useEffect, useRef, useState } from "react";
 import type { Landmark, LatLng, TileInfo } from "@/api/public/model";
+import { CATEGORY_LABELS } from "@/lib/landmark-labels";
 
 type Leaflet = typeof import("leaflet");
 
@@ -14,10 +15,28 @@ const FALLBACK_CENTRE: [number, number] = [-2.5, 118];
 const FALLBACK_ZOOM = 4;
 const OFFICE_ZOOM = 15;
 
-const OFFICE_SVG =
-	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 32" width="30" height="40" aria-hidden="true"><path d="M12 1C6 1 1.5 5.5 1.5 11.2 1.5 19 12 31 12 31s10.5-12 10.5-19.8C22.5 5.5 18 1 12 1z" fill="#006d4b" stroke="#fff" stroke-width="2"/><circle cx="12" cy="11" r="4" fill="#fff"/></svg>';
-const LANDMARK_SVG =
-	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="#1d4ed8" stroke="#fff" stroke-width="2.5"/></svg>';
+// Fallback when the page sets no --primary (the product colour).
+const PRIMARY = "#006d4b";
+
+const officeSvg = (fill: string) =>
+	`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 32" width="30" height="40" aria-hidden="true"><path d="M12 1C6 1 1.5 5.5 1.5 11.2 1.5 19 12 31 12 31s10.5-12 10.5-19.8C22.5 5.5 18 1 12 1z" fill="${fill}" stroke="#fff" stroke-width="2"/><circle cx="12" cy="11" r="4" fill="#fff"/></svg>`;
+// 24 px: a Landmark marker is a touch target (WCAG 2.5.8).
+const landmarkSvg = (fill: string) =>
+	`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" width="24" height="24" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="${fill}" stroke="#fff" stroke-width="2.5"/></svg>`;
+
+// A Landmark's popup: its name over its category. Built from text nodes, so a
+// name is never read as HTML.
+function landmarkPopup(landmark: Landmark): HTMLElement {
+	const box = document.createElement("div");
+	const name = document.createElement("strong");
+	name.textContent = landmark.name;
+	box.append(
+		name,
+		document.createElement("br"),
+		CATEGORY_LABELS[landmark.category],
+	);
+	return box;
+}
 
 const round6 = (value: number) => Math.round(value * 1e6) / 1e6;
 
@@ -44,6 +63,7 @@ export function VillageMap({
 }>) {
 	const container = useRef<HTMLDivElement>(null);
 	const [ready, setReady] = useState<Ready | null>(null);
+	const pickable = Boolean(onPick);
 	const onPickRef = useRef(onPick);
 	onPickRef.current = onPick;
 	const fitted = useRef(false);
@@ -104,17 +124,28 @@ export function VillageMap({
 				iconSize: size,
 				iconAnchor: [size[0] / 2, size[1]],
 			});
+		// The markers take the Village's colour from the page (the site layout
+		// sets --primary).
+		const fill =
+			getComputedStyle(map.getContainer())
+				.getPropertyValue("--primary")
+				.trim() || PRIMARY;
 		const group = L.layerGroup().addTo(map);
 		for (const landmark of landmarks) {
-			L.marker([landmark.latitude, landmark.longitude], {
-				icon: icon(LANDMARK_SVG, [20, 20], !landmark.is_active),
-				interactive: false,
-				keyboard: false,
+			const marker = L.marker([landmark.latitude, landmark.longitude], {
+				icon: icon(landmarkSvg(fill), [24, 24], !landmark.is_active),
+				title: landmark.name,
+				alt: landmark.name,
+				// Where a click picks a point (the admin screen, which lists the
+				// Landmarks beside the map), a marker must not catch it.
+				interactive: !pickable,
+				keyboard: !pickable,
 			}).addTo(group);
+			if (!pickable) marker.bindPopup(landmarkPopup(landmark));
 		}
 		if (office) {
 			L.marker([office.latitude, office.longitude], {
-				icon: icon(OFFICE_SVG, [30, 40], false),
+				icon: icon(officeSvg(fill), [30, 40], false),
 				interactive: false,
 				keyboard: false,
 			}).addTo(group);
@@ -122,7 +153,7 @@ export function VillageMap({
 		return () => {
 			group.remove();
 		};
-	}, [ready, office, landmarks]);
+	}, [ready, office, landmarks, pickable]);
 
 	useEffect(() => {
 		if (!ready) return;

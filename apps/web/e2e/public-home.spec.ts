@@ -117,6 +117,30 @@ test("map loads only on interaction", async ({ page, request }) => {
 	expect(urls.some((url) => /leaflet/i.test(url))).toBe(true);
 });
 
+test("map markers take the village colour and name landmarks", async ({
+	page,
+	request,
+}) => {
+	const map = await publicMap(request);
+	const tileHost = new URL(map.tile.url_template).host;
+	await page.route(
+		(url) => url.host === tileHost,
+		(route) => route.abort(),
+	);
+	await page.goto(ORIGIN);
+	await page.getByRole("button", { name: "Tampilkan peta interaktif" }).click();
+
+	// The seed's colour, #7a2e0e, as the layout's --primary computes.
+	const office = page.locator(".leaflet-marker-icon path").first();
+	await expect(office).toHaveAttribute("fill", "rgb(122, 46, 14)");
+
+	const [school] = SEED.map.landmarks;
+	await page.getByRole("button", { name: school?.name }).click();
+	const popup = page.locator(".leaflet-popup-content");
+	await expect(popup.locator("strong")).toHaveText(school?.name ?? "");
+	await expect(popup).toContainText("Pendidikan");
+});
+
 test("directions link has the office coordinates", async ({ page }) => {
 	await page.goto(ORIGIN);
 	const link = homeSection(page, "Wilayah desa").getByRole("link", {
