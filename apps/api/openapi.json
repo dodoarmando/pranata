@@ -592,6 +592,16 @@
 								}
 							}
 						}
+					},
+					"422": {
+						"description": "The photo is the last ready one of a Published Album (code album_empty)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
 					}
 				},
 				"security": [
@@ -3891,7 +3901,7 @@
 						}
 					},
 					"422": {
-						"description": "Invalid fields (code validation_failed; field codes as for creating, and required)",
+						"description": "Invalid fields (code validation_failed; field codes as for creating, and required), or the cover is not a ready image (code cover_not_ready, Published Event)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -6281,7 +6291,7 @@
 						}
 					},
 					"422": {
-						"description": "Invalid fields (code validation_failed; field codes as for creating)",
+						"description": "Invalid fields (code validation_failed; field codes as for creating, and body_required for a Published post without body text), or the cover is not a ready image (code cover_not_ready, Published post)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -7077,7 +7087,7 @@
 						}
 					},
 					"422": {
-						"description": "Invalid fields (code validation_failed; field codes as for creating)",
+						"description": "Invalid fields (code validation_failed; field codes as for creating, and body_required for a Published Page without body text)",
 						"content": {
 							"application/problem+json": {
 								"schema": {

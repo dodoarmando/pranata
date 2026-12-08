@@ -711,7 +711,8 @@ pub async fn set_caption(
 ///
 /// # Errors
 /// 404 `content_not_found` or `album_photo_not_found`; 403
-/// `content_not_editable`.
+/// `content_not_editable`; 422 `album_empty` when the photo is the last ready
+/// one of a Published Album.
 pub async fn remove_photo(
     db: &PgPool,
     actor: &Actor,
