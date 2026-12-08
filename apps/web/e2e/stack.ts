@@ -78,6 +78,41 @@ export function websiteAdmin2AccessLink(): string {
 	).trim();
 }
 
+// A seventh, for the site seed (e2e/seed/run.ts): it signs in once and leaves
+// the other Administrators' sign-in bursts alone.
+export const SEED_ADMIN_USERNAME = "isi";
+export const SEED_ADMIN_PASSWORD = "isi-password-123";
+
+export function seedAdminAccessLink(): string {
+	return readFileSync(
+		resolve(repoRoot, "target/e2e/access-link-seed.txt"),
+		"utf8",
+	).trim();
+}
+
+// What e2e/seed/run.ts records for the specs: the slugs of the content it made.
+export type SiteSeedFile = {
+	newsSlug: string;
+	newsNoCoverSlug: string;
+	movedNewsSlug: string;
+	movedNewsTarget: string;
+	newsSlugs: string[];
+	announcementSlug: string;
+	endedAnnouncementOldSlug: string;
+	eventSlug: string;
+	cancelledEventSlug: string;
+	pastEventSlug: string;
+	pageSlugs: { history: string; information: string };
+	albumSlug: string;
+	categoryId: string;
+};
+
+export function siteSeed(): SiteSeedFile {
+	return JSON.parse(
+		readFileSync(resolve(repoRoot, "target/e2e/site-seed.json"), "utf8"),
+	) as SiteSeedFile;
+}
+
 // The first Administrator of the --no-init pod, which has no Village yet.
 export const SETUP_ADMIN_USERNAME = "siap";
 export const SETUP_ADMIN_PASSWORD = "siap-password-123";

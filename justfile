@@ -235,6 +235,7 @@ e2e: images
     root="{{ justfile_directory() }}"
     trap '"$root/infra/dev/stack.sh" down --no-init; "$root/infra/dev/stack.sh" down' EXIT
     "$root/infra/dev/stack.sh" up
+    "$root/load/seed.sh"
     cd "$root/apps/web"
     bunx playwright install chromium
     bunx playwright test
