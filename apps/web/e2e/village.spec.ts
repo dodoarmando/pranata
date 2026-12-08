@@ -129,9 +129,8 @@ test.describe("village", () => {
 
 		await page.getByRole("button", { name: "Banjar", exact: true }).click();
 		await page.getByLabel("Warna utama").fill("#7A1F2B");
-		for (const day of ["Senin", "Selasa"]) {
-			await page.getByRole("checkbox", { name: `Buka ${day}` }).click();
-		}
+		// The site seed opens Monday to Friday; closing Wednesday is the change.
+		await page.getByRole("checkbox", { name: "Buka Rabu" }).click();
 		await page.getByLabel("Jam tutup Selasa").fill("11:00");
 		await page.getByLabel("Instagram").fill("https://instagram.com/desa.e2e");
 		await expect(page.getByTestId("hours-preview")).toContainText(
@@ -315,20 +314,38 @@ test.describe("village", () => {
 			page.getByRole("heading", { name: "Perangkat desa", level: 2 }),
 		).toBeVisible();
 
-		const recorded = await recordTenure(page, /^Kepala Desa/, {
+		// The site seed already holds the village head and the secretary, so the
+		// test adds a Position of its own and counts the tabs relative to it.
+		await page.getByRole("button", { name: "Tambah jabatan" }).click();
+		const added = page.getByRole("dialog", { name: "Tambah jabatan" });
+		await added.getByLabel("Nama jabatan").fill("Kaur Umum");
+		await added.getByRole("button", { name: "Simpan", exact: true }).click();
+		await expect(added).toBeHidden();
+		const countOf = async (tab: RegExp) =>
+			Number(
+				/\((\d+)\)/.exec(
+					(await page.getByRole("tab", { name: tab }).textContent()) ?? "",
+				)?.[1],
+			);
+		const serving = await countOf(/^Menjabat/);
+		const history = await countOf(/^Riwayat/);
+
+		const recorded = await recordTenure(page, "Kaur Umum", {
 			newName: "Budi Santoso",
 		});
 		await expect(recorded).toBeHidden();
-		await expect(page.getByRole("tab", { name: "Menjabat (1)" })).toBeVisible();
+		await expect(
+			page.getByRole("tab", { name: `Menjabat (${serving + 1})` }),
+		).toBeVisible();
 		const row = page.getByRole("row", { name: /Budi Santoso/ });
-		await expect(row).toContainText("Kepala Desa");
+		await expect(row).toContainText("Kaur Umum");
 		await expect(row).toContainText("Tanpa NIPD");
 		await expect(row).toContainText("Definitif");
 
 		// The Position is held, so a second Official cannot take it.
 		await page.getByRole("button", { name: "Catat masa jabatan" }).click();
 		const second = page.getByRole("dialog", { name: "Catat masa jabatan" });
-		await choose(second, "Jabatan", /^Kepala Desa · dipegang Budi Santoso/);
+		await choose(second, "Jabatan", /^Kaur Umum · dipegang Budi Santoso/);
 		await choose(second, "Perangkat desa", "Tambah perangkat desa baru…");
 		const nested = page.getByRole("dialog", { name: "Tambah perangkat desa" });
 		await nested.getByLabel("Nama lengkap").fill("Siti Aminah");
@@ -342,14 +359,16 @@ test.describe("village", () => {
 		await expect(second).toBeHidden();
 
 		await page
-			.getByRole("button", { name: "Menu Budi Santoso, Kepala Desa" })
+			.getByRole("button", { name: "Menu Budi Santoso, Kaur Umum" })
 			.click();
 		await page.getByRole("menuitem", { name: "Akhiri masa jabatan" }).click();
 		const end = page.getByRole("dialog", { name: "Akhiri masa jabatan" });
 		await end.getByRole("button", { name: "Akhiri", exact: true }).click();
 		await expect(end).toBeHidden();
 
-		await expect(page.getByRole("tab", { name: "Riwayat (1)" })).toBeVisible();
+		await expect(
+			page.getByRole("tab", { name: `Riwayat (${history + 1})` }),
+		).toBeVisible();
 		await page.getByRole("tab", { name: /^Riwayat/ }).click();
 		await expect(page.getByRole("row", { name: /Budi Santoso/ })).toBeVisible();
 		await page.getByRole("tab", { name: /^Menjabat/ }).click();
@@ -629,8 +648,9 @@ test.describe("village", () => {
 		).toBeVisible();
 
 		await page.getByRole("button", { name: "Tambah lembaga" }).click();
-		await page.getByLabel("Nama lembaga").fill("BPD");
-		await page.getByLabel("Singkatan").fill("BPD");
+		// The site seed already has the BPD, so this one is another Institution.
+		await page.getByLabel("Nama lembaga").fill("Karang Taruna");
+		await page.getByLabel("Singkatan").fill("KT");
 		for (const [index, [name, role]] of [
 			["Ani", "Ketua"],
 			["Budi", "Wakil ketua"],
@@ -649,6 +669,7 @@ test.describe("village", () => {
 		await expect(page.getByText("Lembaga disimpan.")).toBeVisible();
 
 		await page.reload();
+		await page.getByRole("button", { name: /^Karang Taruna/ }).click();
 		await expect(page.getByText("3 orang")).toBeVisible();
 		for (const [index, name] of ["Ani", "Citra", "Budi"].entries()) {
 			await expect(page.getByLabel(`Nama pengurus ${index + 1}`)).toHaveValue(
@@ -659,6 +680,7 @@ test.describe("village", () => {
 		await page.getByRole("button", { name: "Naikkan pengurus 3" }).click();
 		await save(page);
 		await page.reload();
+		await page.getByRole("button", { name: /^Karang Taruna/ }).click();
 		for (const [index, name] of ["Ani", "Budi", "Citra"].entries()) {
 			await expect(page.getByLabel(`Nama pengurus ${index + 1}`)).toHaveValue(
 				name,
@@ -702,6 +724,7 @@ test.describe("village", () => {
 		expect(asked).toBe(false);
 
 		await page.goto(INSTITUTIONS);
+		await page.getByRole("button", { name: /^Karang Taruna/ }).click();
 		await page.getByRole("button", { name: "Tambah pengurus" }).click();
 		await page.getByLabel("Nama pengurus 4").fill("Dewi");
 		expect(await unloadBlocked()).toBe(true);
@@ -731,24 +754,37 @@ test.describe("village", () => {
 		await page.getByRole("button", { name: "Simpan", exact: true }).click();
 		await expect(page.getByText("Lembaga disimpan.")).toBeVisible();
 
-		// Reorder: the new institution goes above BPD.
+		// Reorder: the new institution goes above Karang Taruna (the site seed's
+		// Badan Permusyawaratan Desa stays first).
 		const names = page.locator("button[aria-current] .truncate");
-		await expect(names).toHaveText(["BPD", "LPM"]);
+		await expect(names).toHaveText([
+			"Badan Permusyawaratan Desa",
+			"Karang Taruna",
+			"LPM",
+		]);
 		await page.getByRole("button", { name: "Naikkan LPM" }).click();
-		await expect(names).toHaveText(["LPM", "BPD"]);
+		await expect(names).toHaveText([
+			"Badan Permusyawaratan Desa",
+			"LPM",
+			"Karang Taruna",
+		]);
 		await page.reload();
-		await expect(names).toHaveText(["LPM", "BPD"]);
+		await expect(names).toHaveText([
+			"Badan Permusyawaratan Desa",
+			"LPM",
+			"Karang Taruna",
+		]);
 
 		// Edit.
-		await page.getByRole("button", { name: /^BPD/ }).click();
-		await page.getByLabel("Singkatan").fill("BPD-X");
-		await page.getByLabel("Deskripsi").fill("Badan permusyawaratan.");
+		await page.getByRole("button", { name: /^Karang Taruna/ }).click();
+		await page.getByLabel("Singkatan").fill("KT-X");
+		await page.getByLabel("Deskripsi").fill("Wadah kegiatan pemuda.");
 		await save(page);
 		await page.reload();
-		await page.getByRole("button", { name: /^BPD/ }).click();
-		await expect(page.getByLabel("Singkatan")).toHaveValue("BPD-X");
+		await page.getByRole("button", { name: /^Karang Taruna/ }).click();
+		await expect(page.getByLabel("Singkatan")).toHaveValue("KT-X");
 		await expect(page.getByLabel("Deskripsi")).toHaveValue(
-			"Badan permusyawaratan.",
+			"Wadah kegiatan pemuda.",
 		);
 
 		// Delete asks first.
@@ -757,7 +793,10 @@ test.describe("village", () => {
 		const dialog = page.getByRole("dialog", { name: "Hapus lembaga" });
 		await dialog.getByRole("button", { name: "Hapus", exact: true }).click();
 		await expect(page.getByText("Lembaga dihapus.")).toBeVisible();
-		await expect(names).toHaveText(["BPD"]);
+		await expect(names).toHaveText([
+			"Badan Permusyawaratan Desa",
+			"Karang Taruna",
+		]);
 	});
 
 	test("editions on both scales", async () => {
@@ -768,7 +807,7 @@ test.describe("village", () => {
 
 		await page.getByRole("button", { name: "Tambah edisi" }).click();
 		const idm = page.getByRole("dialog", { name: "Tambah edisi" });
-		await idm.getByLabel("Tahun", { exact: true }).fill("2023");
+		await idm.getByLabel("Tahun", { exact: true }).fill("2022");
 		await idm.getByLabel("Skor", { exact: true }).fill("0,7142");
 		await choose(idm, "Status", "Maju");
 		await expect(idm.getByLabel("Ketahanan Sosial")).toBeVisible();
@@ -778,7 +817,7 @@ test.describe("village", () => {
 
 		await page.getByRole("button", { name: "Tambah edisi" }).click();
 		const current = page.getByRole("dialog", { name: "Tambah edisi" });
-		await current.getByLabel("Tahun", { exact: true }).fill("2025");
+		await current.getByLabel("Tahun", { exact: true }).fill("2026");
 		await current.getByLabel("Skor", { exact: true }).fill("72.48");
 		await choose(current, "Status", "Berkembang");
 		await expect(current.getByLabel("Layanan Dasar")).toBeVisible();
@@ -789,16 +828,17 @@ test.describe("village", () => {
 		await expect(current).toBeHidden();
 
 		await page.reload();
+		// The site seed holds 2024 and 2023, so the new ones sit around them.
 		const rows = page.getByRole("row");
-		await expect(rows.nth(1)).toContainText("2025");
+		await expect(rows.nth(1)).toContainText("2026");
 		await expect(rows.nth(1)).toContainText("72,48");
 		await expect(rows.nth(1)).toContainText("Berkembang");
-		await expect(rows.nth(2)).toContainText("2023 · IDM");
-		await expect(rows.nth(2)).toContainText("0,7142");
-		await expect(rows.nth(2)).toContainText("Maju");
+		await expect(rows.nth(4)).toContainText("2022 · IDM");
+		await expect(rows.nth(4)).toContainText("0,7142");
+		await expect(rows.nth(4)).toContainText("Maju");
 
 		// The newest edition is selected and shows the dimensions typed.
-		await expect(page.getByText("Edisi 2025")).toBeVisible();
+		await expect(page.getByText("Edisi 2026")).toBeVisible();
 		await expect(
 			page.getByRole("progressbar", { name: "Layanan Dasar" }),
 		).toBeVisible();
@@ -861,7 +901,8 @@ test.describe("village", () => {
 		await expect(page.getByRole("alert")).toHaveText(
 			"Koordinat berada di luar wilayah Indonesia.",
 		);
-		await expect(page.locator(".leaflet-overlay-pane path")).toHaveCount(0);
+		// The rejected file leaves the boundary the site seed drew in place.
+		await expect(page.locator(".leaflet-overlay-pane path")).toHaveCount(1);
 
 		await picker.setInputFiles(POLYGON);
 		await expect(page.getByText("Batas wilayah disimpan.")).toBeVisible();
