@@ -119,7 +119,7 @@ check-contract:
     #!/usr/bin/env bash
     set -euo pipefail
     just gen
-    paths=(apps/api/openapi.json apps/web/src/api/generated)
+    paths=(apps/api/openapi.json apps/web/src/api/generated apps/web/src/api/public)
     if [ -n "$(git status --porcelain -- "${paths[@]}")" ]; then
         echo "check-contract: generated output differs from what is committed; run 'just gen' and commit the result" >&2
         git status --short -- "${paths[@]}" >&2
