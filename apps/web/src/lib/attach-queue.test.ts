@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@rstest/core";
-import { createAttachQueue } from "./attach-queue";
+import { albumOrderAfterBatch, createAttachQueue } from "./attach-queue";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -81,5 +81,31 @@ describe("createAttachQueue", () => {
 		queue.push({ key: 1, assetId: "a" });
 		await flush();
 		expect(results.at(-1)).toEqual([1, true]);
+	});
+});
+
+describe("albumOrderAfterBatch", () => {
+	it("puts a batch that became ready as 2,1,3 back in pick order after the existing photos", () => {
+		// Attached in readiness order: pick 2, pick 1, pick 3.
+		const current = ["e1", "e2", "p2", "p1", "p3"];
+		expect(albumOrderAfterBatch(current, ["p1", "p2", "p3"])).toEqual([
+			"e1",
+			"e2",
+			"p1",
+			"p2",
+			"p3",
+		]);
+	});
+
+	it("asks for nothing when the batch is already in pick order", () => {
+		expect(
+			albumOrderAfterBatch(["e1", "p1", "p2", "p3"], ["p1", "p2", "p3"]),
+		).toBeNull();
+	});
+
+	it("leaves out a picked photo that never got attached", () => {
+		expect(
+			albumOrderAfterBatch(["e1", "p3", "p1"], ["p1", "p2", "p3"]),
+		).toEqual(["e1", "p1", "p3"]);
 	});
 });

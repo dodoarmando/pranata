@@ -33,7 +33,13 @@ interface BatchItem extends UploadItem {
 // upload, or that `onUploaded` refused, offers "Coba lagi".
 export function PhotoBatchUpload({
 	onUploaded,
-}: Readonly<{ onUploaded: (assetId: string) => Promise<unknown> }>) {
+	onBatchDone,
+}: Readonly<{
+	onUploaded: (assetId: string) => Promise<unknown>;
+	// Called when every photo of a batch has settled, with the ones that were
+	// attached in the order they were picked (not the order they got ready).
+	onBatchDone?: (assetIds: string[]) => Promise<unknown>;
+}>) {
 	const [items, setItems] = useState<BatchItem[]>([]);
 	// The truth between renders: the end of a batch is decided from it.
 	const all = useRef<BatchItem[]>([]);
@@ -44,6 +50,10 @@ export function PhotoBatchUpload({
 	const abort = useRef<AbortController | null>(null);
 	const onUploadedRef = useRef(onUploaded);
 	onUploadedRef.current = onUploaded;
+	const onBatchDoneRef = useRef(onBatchDone);
+	onBatchDoneRef.current = onBatchDone;
+	// Photos already counted in a finished batch.
+	const reported = useRef(new Set<number>());
 
 	useEffect(() => {
 		alive.current = true;
@@ -54,6 +64,22 @@ export function PhotoBatchUpload({
 			abort.current?.abort();
 		};
 	}, []);
+
+	useEffect(() => {
+		const open = items.filter((item) => !reported.current.has(item.key));
+		const settled = open.every(
+			(item) =>
+				item.phase === "failed" ||
+				(item.phase === "ready" && item.attach !== "pending"),
+		);
+		if (open.length === 0 || !settled) return;
+		for (const item of open) reported.current.add(item.key);
+		const attached = open
+			.filter((item) => item.attach === "done" && item.assetId)
+			.sort((a, b) => a.key - b.key)
+			.map((item) => item.assetId as string);
+		if (attached.length > 1) void onBatchDoneRef.current?.(attached);
+	}, [items]);
 
 	const patch = useCallback((key: number, change: Partial<BatchItem>) => {
 		if (!alive.current) return;
@@ -148,6 +174,7 @@ export function PhotoBatchUpload({
 	}
 
 	function retry(item: BatchItem) {
+		reported.current.delete(item.key);
 		if (item.assetId && item.attach === "failed") {
 			// Only the attaching failed; the photo is up.
 			patch(item.key, { attach: "pending", error: null });
