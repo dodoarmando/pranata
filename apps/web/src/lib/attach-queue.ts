@@ -42,3 +42,18 @@ export function createAttachQueue(options: {
 		},
 	};
 }
+
+// The complete id list that puts a finished batch in the order it was picked,
+// after the photos the Album already had (which keep their relative order).
+// `current` is what the server holds; `picked` is the batch's attached photos
+// in pick order. Null when the Album is already in that order.
+export function albumOrderAfterBatch(
+	current: string[],
+	picked: string[],
+): string[] | null {
+	const inAlbum = new Set(current);
+	const batch = picked.filter((id) => inAlbum.has(id));
+	const inBatch = new Set(batch);
+	const wanted = [...current.filter((id) => !inBatch.has(id)), ...batch];
+	return wanted.every((id, index) => id === current[index]) ? null : wanted;
+}

@@ -5,6 +5,7 @@ import { PhotoBatchUpload } from "@/admin/content/photo-batch-upload";
 import { OrderButtons } from "@/admin/order-buttons";
 import { errorCode } from "@/api/fetcher";
 import {
+	getAlbum,
 	getGetAlbumQueryKey,
 	useAddAlbumPhotos,
 	useRemoveAlbumPhoto,
@@ -22,6 +23,7 @@ import {
 	CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { albumOrderAfterBatch } from "@/lib/attach-queue";
 import { messageFor } from "@/lib/errors";
 import { pickVariant } from "@/lib/media";
 import { move } from "@/lib/reorder";
@@ -72,6 +74,24 @@ export function AlbumPhotos({
 		}
 	}
 
+	// Photos are attached as they get ready, so a small photo picked later can
+	// land before a large one. Once the batch is in, put it in pick order after
+	// the photos the Album already had. A failure leaves the photos attached.
+	async function keepPickOrder(picked: string[]) {
+		try {
+			const current = await getAlbum(album.id);
+			const ids = albumOrderAfterBatch(
+				current.photos.map((photo) => photo.asset.id),
+				picked,
+			);
+			if (ids) await reorder.mutateAsync({ id: album.id, data: { ids } });
+		} catch (error) {
+			toast.error(messageFor(errorCode(error) ?? "internal_error"));
+		} finally {
+			await refresh();
+		}
+	}
+
 	// A photo cannot move or go while another change is on its way.
 	const busy = add.isPending || remove.isPending || reorder.isPending;
 
@@ -86,7 +106,9 @@ export function AlbumPhotos({
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">
-				{readOnly ? null : <PhotoBatchUpload onUploaded={attach} />}
+				{readOnly ? null : (
+					<PhotoBatchUpload onUploaded={attach} onBatchDone={keepPickOrder} />
+				)}
 				{photos.length > 0 ? (
 					<ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
 						{photos.map((photo, index) => (
