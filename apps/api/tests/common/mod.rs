@@ -242,6 +242,10 @@ impl Storage for RecordingStorage {
         self.inner.delete(rel).await
     }
 
+    async fn modified(&self, rel: &str) -> anyhow::Result<Option<time::OffsetDateTime>> {
+        self.inner.modified(rel).await
+    }
+
     async fn list(&self, prefix: &str) -> anyhow::Result<Vec<StoredFile>> {
         self.inner.list(prefix).await
     }

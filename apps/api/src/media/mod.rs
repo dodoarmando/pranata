@@ -185,27 +185,39 @@ pub async fn sweep_orphans(state: &AppState) -> Result<()> {
             }
         }
     }
-    if old.is_empty() {
-        return Ok(());
-    }
-    let hexes: Vec<String> = old.iter().map(|(hex, _)| hex.clone()).collect();
-    let owned: std::collections::HashSet<String> = sqlx::query_scalar!(
-        r#"SELECT encode(sha256, 'hex') AS "hex!" FROM media_assets
-           WHERE encode(sha256, 'hex') = ANY($1)"#,
-        &hexes
-    )
-    .fetch_all(&state.db)
-    .await
-    .context("looking up the owners of stored files")?
-    .into_iter()
-    .collect();
     for (hex, path) in old {
-        if !owned.contains(&hex) {
+        if still_orphaned(state, &hex, &path, cutoff).await? {
             tracing::info!(%path, "deleting an orphaned media file");
             state.storage.delete(&path).await?;
         }
     }
     Ok(())
+}
+
+/// Decide again, right before a deletion, whether a candidate is still an
+/// orphan: the listing is stale by now, and an identical upload since then has
+/// the same path. The file must still be older than the cutoff (a gone file
+/// needs no deletion) and no asset may own its hex.
+async fn still_orphaned(
+    state: &AppState,
+    hex: &str,
+    path: &str,
+    cutoff: time::OffsetDateTime,
+) -> Result<bool> {
+    let Some(modified) = state.storage.modified(path).await? else {
+        return Ok(false);
+    };
+    if modified >= cutoff {
+        return Ok(false);
+    }
+    let owned = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM media_assets WHERE sha256 = decode($1, 'hex')) AS "owned!""#,
+        hex
+    )
+    .fetch_one(&state.db)
+    .await
+    .context("looking up the owner of a stored file")?;
+    Ok(!owned)
 }
 
 /// The SHA-256 hex a stored path belongs to: `{hex}.{ext}` or
