@@ -8,6 +8,7 @@ import {
 	statusColumn,
 	titleColumn,
 } from "@/admin/content/content-list";
+import { useDocumentTitle } from "@/admin/document-title";
 import { OrderButtons } from "@/admin/order-buttons";
 import { errorCode } from "@/api/fetcher";
 import { getListContentQueryKey } from "@/api/generated/content/content";
@@ -28,7 +29,6 @@ import { tabSearch } from "@/lib/tab-search";
 
 export const Route = createFileRoute("/admin/situs/halaman/")({
 	validateSearch: tabSearch,
-	head: () => ({ meta: [{ title: "Halaman · Admin Pranata" }] }),
 	component: PageList,
 });
 
@@ -51,6 +51,7 @@ const TABS: ContentTab[] = [
 ];
 
 function PageList() {
+	useDocumentTitle("Halaman");
 	const { session } = useRouteContext({ from: "/admin" });
 	const queryClient = useQueryClient();
 	const reorder = useReorderPages();

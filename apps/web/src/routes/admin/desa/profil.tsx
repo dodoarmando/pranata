@@ -3,6 +3,7 @@ import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useDocumentTitle } from "@/admin/document-title";
 import { OrderButtons } from "@/admin/order-buttons";
 import { RequirePermission } from "@/admin/require-permission";
 import { useStaleWrite } from "@/admin/stale-write";
@@ -74,12 +75,14 @@ function fieldsOf(profile: Profile): ProfileFields {
 const DRAFT_KEY = "pranata:draft:profil:desa";
 
 export const Route = createFileRoute("/admin/desa/profil")({
-	head: () => ({ meta: [{ title: "Profil desa · Admin Pranata" }] }),
-	component: () => (
-		<RequirePermission permission="village.manage">
-			<ProfilePage />
-		</RequirePermission>
-	),
+	component: () => {
+		useDocumentTitle("Profil desa");
+		return (
+			<RequirePermission permission="village.manage">
+				<ProfilePage />
+			</RequirePermission>
+		);
+	},
 });
 
 function ProfilePage() {

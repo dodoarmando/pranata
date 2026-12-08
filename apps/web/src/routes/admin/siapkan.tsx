@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useDocumentTitle } from "@/admin/document-title";
 import { useLogout } from "@/api/generated/auth/auth";
 import type { VillageCodeLookup } from "@/api/generated/model";
 import {
@@ -23,7 +24,6 @@ import { clearUserDrafts } from "@/lib/local-draft";
 import { can } from "@/lib/permissions";
 
 export const Route = createFileRoute("/admin/siapkan")({
-	head: () => ({ meta: [{ title: "Siapkan desa · Admin Pranata" }] }),
 	component: SetupPage,
 });
 
@@ -46,6 +46,7 @@ function zoneLabel(timeZone: string): string {
 }
 
 function SetupPage() {
+	useDocumentTitle("Siapkan desa");
 	const { session } = useRouteContext({ from: "/admin" });
 	return (
 		<AuthShell title="Siapkan desa" subtitle="Penyiapan awal situs desa">
