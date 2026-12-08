@@ -5,6 +5,7 @@ import {
 	type ContentTab,
 } from "@/admin/content/content-list";
 import { StatusBadge } from "@/admin/content/status-badge";
+import { useDocumentTitle } from "@/admin/document-title";
 import { Card } from "@/components/ui/card";
 import { STATUS_LABELS } from "@/lib/content-labels";
 import { pickVariant } from "@/lib/media";
@@ -12,7 +13,6 @@ import { tabSearch } from "@/lib/tab-search";
 
 export const Route = createFileRoute("/admin/situs/galeri/")({
 	validateSearch: tabSearch,
-	head: () => ({ meta: [{ title: "Galeri · Admin Pranata" }] }),
 	component: AlbumList,
 });
 
@@ -46,6 +46,7 @@ const TABS: ContentTab[] = [
 const COVER_WIDTH = 480;
 
 function AlbumList() {
+	useDocumentTitle("Galeri");
 	return (
 		<ContentListScreen
 			kind="album"

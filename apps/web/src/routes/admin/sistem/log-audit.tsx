@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { ChevronDownIcon, DownloadIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { useDocumentTitle } from "@/admin/document-title";
 import { RequirePermission } from "@/admin/require-permission";
 import { errorCode } from "@/api/fetcher";
 import {
@@ -44,12 +45,14 @@ import { messageFor } from "@/lib/errors";
 import { can } from "@/lib/permissions";
 
 export const Route = createFileRoute("/admin/sistem/log-audit")({
-	head: () => ({ meta: [{ title: "Log audit · Admin Pranata" }] }),
-	component: () => (
-		<RequirePermission permission="audit.read">
-			<AuditLogPage />
-		</RequirePermission>
-	),
+	component: () => {
+		useDocumentTitle("Log audit");
+		return (
+			<RequirePermission permission="audit.read">
+				<AuditLogPage />
+			</RequirePermission>
+		);
+	},
 });
 
 const ALL = "all";
