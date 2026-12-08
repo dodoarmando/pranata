@@ -152,3 +152,16 @@ export function notFoundHead(village: SeoVillage | null): Head {
 		scripts: [],
 	};
 }
+
+// For the site before its Village exists, answered with 503: its own title,
+// never indexed, nothing that names or links a site that does not exist.
+export function unpreparedHead(): Head {
+	return {
+		meta: [
+			{ title: "Situs desa belum disiapkan" },
+			{ name: "robots", content: "noindex" },
+		],
+		links: [],
+		scripts: [],
+	};
+}

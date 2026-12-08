@@ -21,6 +21,18 @@ const village = {
 	vision: null,
 	missions: [],
 	rpjmdes: null,
+	home_hero: { heading: null, lead: null, button: null, photo: null },
+	settings: {
+		hamlet_term: "Dusun",
+		logo: null,
+		office: {},
+		office_hours: [],
+		primary_colour: null,
+		region_has_rw: true,
+		service_url: null,
+		social_links: [],
+		tile_source: "openstreetmap",
+	},
 };
 
 // Runs the real built Start handler (through our entry) in a Bun child process.
@@ -35,9 +47,10 @@ console.log(JSON.stringify({
 `;
 
 describe("start ssr smoke", () => {
-	const api = createServer((_req, res) => {
+	// The site layout loads the Village and the menu's Pages.
+	const api = createServer((req, res) => {
 		res.setHeader("content-type", "application/json");
-		res.end(JSON.stringify(village));
+		res.end(JSON.stringify(req.url === "/api/public/pages" ? [] : village));
 	});
 	let apiUrl = "";
 
