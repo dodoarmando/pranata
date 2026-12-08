@@ -17,6 +17,12 @@ const markUnavailable = createIsomorphicFn().server(() => {
 });
 
 const SEO: Seo = { title: "Beranda", path: "/" };
+// Served with 503 until the Village exists.
+const UNPREPARED_SEO: Seo = {
+	title: "Situs desa belum disiapkan",
+	path: "/",
+	noindex: true,
+};
 
 export const Route = createFileRoute("/")({
 	loader: async () => {
@@ -25,7 +31,7 @@ export const Route = createFileRoute("/")({
 		} catch (error) {
 			if (errorCode(error) === "village_not_initialized") {
 				markUnavailable();
-				return { village: null, seo: SEO };
+				return { village: null, seo: UNPREPARED_SEO };
 			}
 			throw error;
 		}

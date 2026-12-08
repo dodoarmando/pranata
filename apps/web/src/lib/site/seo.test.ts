@@ -160,6 +160,18 @@ describe("buildHead", () => {
 			scripts: [],
 		});
 	});
+
+	it("without a village the title stays bare", () => {
+		const head = buildHead(
+			{ title: "Situs desa belum disiapkan", path: "/", noindex: true },
+			null,
+			ORIGIN,
+		);
+		expect(title(head)).toBe("Situs desa belum disiapkan");
+		expect(meta(head, "robots")).toBe("noindex");
+		expect(canonical(head)).toBeUndefined();
+		expect(meta(head, "og:url")).toBeUndefined();
+	});
 });
 
 describe("notFoundHead", () => {
