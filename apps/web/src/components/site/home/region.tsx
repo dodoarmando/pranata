@@ -1,5 +1,6 @@
 import type { PublicVillageMap } from "@/api/public/model";
 import { IconExternal } from "@/components/site/icons";
+import { LazyVillageMap } from "@/components/site/lazy-village-map";
 import { decimal } from "@/lib/site/format";
 import { HomeSection } from "./section";
 
@@ -12,12 +13,13 @@ const SIDES = [
 
 type RegionProps = {
 	map: PublicVillageMap | null;
+	name: string;
 	hasRw: boolean;
 };
 
-// The village's facts and borders; hidden while it has
+// The village's facts and borders beside its map; hidden while it has
 // neither facts nor an office point.
-export function Region({ map, hasRw }: RegionProps) {
+export function Region({ map, name, hasRw }: RegionProps) {
 	if (!map) return null;
 	const { facts, region, office } = map;
 	const borders = SIDES.filter(([side]) => facts.borders?.[side]?.trim());
@@ -49,6 +51,7 @@ export function Region({ map, hasRw }: RegionProps) {
 			more={["/wilayah", "Selengkapnya"]}
 		>
 			<div className="home-region">
+				<LazyVillageMap map={map} label={`Peta wilayah Desa ${name}`} />
 				<div>
 					{rows.length ? (
 						<dl className="home-card home-facts">
