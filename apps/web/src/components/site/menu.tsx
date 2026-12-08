@@ -1,0 +1,221 @@
+import { useLocation } from "@tanstack/react-router";
+import {
+	type MouseEvent,
+	type SyntheticEvent,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
+import {
+	IconChevron,
+	IconClose,
+	IconExternal,
+	IconMenu,
+	IconSearch,
+} from "@/components/site/icons";
+import { SiteButton } from "@/components/ui/site";
+import type { MenuEntry } from "@/lib/site/menu";
+
+// The width from which the menu is a bar instead of a drawer (styles.css).
+const DESKTOP = "(min-width: 64rem)";
+
+const OUTLINE_LINK =
+	"site-btn inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium whitespace-nowrap hover:bg-muted [&_svg]:size-4";
+
+type SiteMenuProps = {
+	menu: MenuEntry[];
+	// The office hours line, shown at the foot of the drawer.
+	hours: string | null;
+	// The village services site (D-04): no button without one.
+	serviceUrl: string | null;
+};
+
+// The main menu: a drawer behind a button on small screens, a bar with
+// dropdowns from 64 rem. Groups are <details>, so they open without
+// JavaScript; the script keeps one open at a time and closes them on an
+// outside click or Escape.
+export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
+	const pathname = useLocation({ select: (location) => location.pathname });
+	const [open, setOpen] = useState(false);
+	// Where the drawer starts: the bottom of the header, measured on opening.
+	const [top, setTop] = useState(0);
+	const nav = useRef<HTMLElement>(null);
+	const button = useRef<HTMLButtonElement>(null);
+
+	const closeDrawer = useCallback((focusButton: boolean) => {
+		setOpen(false);
+		if (focusButton) button.current?.focus();
+	}, []);
+
+	// The page behind the open drawer does not scroll.
+	useEffect(() => {
+		if (!open) return;
+		const previous = document.body.style.overflow;
+		document.body.style.overflow = "hidden";
+		return () => {
+			document.body.style.overflow = previous;
+		};
+	}, [open]);
+
+	// Growing past the drawer's width leaves no drawer to close.
+	useEffect(() => {
+		const desktop = window.matchMedia(DESKTOP);
+		const onChange = () => {
+			if (desktop.matches) setOpen(false);
+		};
+		desktop.addEventListener("change", onChange);
+		return () => desktop.removeEventListener("change", onChange);
+	}, []);
+
+	useEffect(() => {
+		const groups = () => [...(nav.current?.querySelectorAll("details") ?? [])];
+		const onClick = (event: globalThis.MouseEvent) => {
+			const target = event.target as Node;
+			for (const group of groups()) {
+				if (group.open && !group.contains(target)) group.open = false;
+			}
+		};
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== "Escape") return;
+			for (const group of groups()) {
+				if (!group.open) continue;
+				const hadFocus = group.contains(document.activeElement);
+				group.open = false;
+				if (hadFocus) group.querySelector("summary")?.focus();
+			}
+			if (button.current?.getAttribute("aria-expanded") === "true") {
+				closeDrawer(true);
+			}
+		};
+		document.addEventListener("click", onClick);
+		document.addEventListener("keydown", onKeyDown);
+		return () => {
+			document.removeEventListener("click", onClick);
+			document.removeEventListener("keydown", onKeyDown);
+		};
+	}, [closeDrawer]);
+
+	const onToggle = (event: SyntheticEvent<HTMLDetailsElement>) => {
+		const opened = event.currentTarget;
+		if (!opened.open) return;
+		for (const group of nav.current?.querySelectorAll("details") ?? []) {
+			if (group !== opened) group.open = false;
+		}
+	};
+
+	const onNavClick = (event: MouseEvent<HTMLElement>) => {
+		if ((event.target as Element).closest("a")) closeDrawer(false);
+	};
+
+	const toggleDrawer = () => {
+		if (!open) {
+			setTop(
+				button.current?.closest("header")?.getBoundingClientRect().bottom ?? 0,
+			);
+		}
+		setOpen(!open);
+	};
+
+	const current = (to: string) => (to === pathname ? "page" : undefined);
+
+	return (
+		<>
+			{/* biome-ignore lint/a11y/useKeyWithClickEvents: closes the drawer after a link is followed; links have their own keyboard handling. */}
+			<nav
+				id="menu"
+				ref={nav}
+				aria-label="Menu utama"
+				className="site-nav"
+				data-open={open ? "" : undefined}
+				style={open ? { top } : undefined}
+				onClick={onNavClick}
+			>
+				<ul className="site-nav-list">
+					{menu.map((entry) =>
+						entry.children ? (
+							<li key={entry.label}>
+								<details onToggle={onToggle}>
+									<summary
+										className={
+											entry.children.some((link) => current(link.to))
+												? "is-current"
+												: undefined
+										}
+									>
+										{entry.label}
+										<IconChevron />
+									</summary>
+									<ul className="site-submenu">
+										{entry.children.map((link) => (
+											<li key={link.to}>
+												<a href={link.to} aria-current={current(link.to)}>
+													{link.label}
+													{link.hint ? <small>{link.hint}</small> : null}
+												</a>
+											</li>
+										))}
+									</ul>
+								</details>
+							</li>
+						) : (
+							<li key={entry.label}>
+								<a
+									href={entry.to}
+									aria-current={entry.to ? current(entry.to) : undefined}
+								>
+									{entry.label}
+								</a>
+							</li>
+						),
+					)}
+				</ul>
+				{serviceUrl || hours ? (
+					<div className="site-nav-foot">
+						{serviceUrl ? (
+							<a
+								href={serviceUrl}
+								target="_blank"
+								rel="noopener"
+								className="site-btn inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 font-medium text-primary-foreground [&_svg]:size-4"
+							>
+								Buka Layanan Desa <IconExternal />
+							</a>
+						) : null}
+						{hours ? <p>Pelayanan kantor desa: {hours}</p> : null}
+					</div>
+				) : null}
+			</nav>
+			<div className="flex shrink-0 items-center gap-2">
+				{serviceUrl ? (
+					<a
+						href={serviceUrl}
+						target="_blank"
+						rel="noopener"
+						className={`hidden md:inline-flex ${OUTLINE_LINK}`}
+					>
+						Layanan Desa <IconExternal />
+					</a>
+				) : null}
+				<a
+					href="/cari"
+					aria-label="Cari"
+					className="site-btn grid size-11 place-items-center rounded-lg border border-border bg-background hover:bg-muted [&_svg]:size-5"
+				>
+					<IconSearch />
+				</a>
+				<SiteButton
+					ref={button}
+					variant="icon"
+					className="border border-border lg:hidden"
+					aria-expanded={open}
+					aria-controls="menu"
+					aria-label={open ? "Tutup menu" : "Buka menu"}
+					onClick={toggleDrawer}
+				>
+					{open ? <IconClose /> : <IconMenu />}
+				</SiteButton>
+			</div>
+		</>
+	);
+}

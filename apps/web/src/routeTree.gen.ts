@@ -9,10 +9,11 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as SiteRouteRouteImport } from './routes/_site/route'
 import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as AksesRouteImport } from './routes/akses'
 import { Route as MasukRouteImport } from './routes/masuk'
+import { Route as SiteIndexRouteImport } from './routes/_site/index'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminAkunRouteImport } from './routes/admin/akun'
 import { Route as AdminSiapkanRouteImport } from './routes/admin/siapkan'
@@ -49,9 +50,8 @@ import { Route as AdminSitusPengumumanIndexRouteImport } from './routes/admin/si
 import { Route as AdminSitusPengumumanIdRouteImport } from './routes/admin/situs/pengumuman/$id'
 import { Route as AdminSitusPengumumanBaruRouteImport } from './routes/admin/situs/pengumuman/baru'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const SiteRouteRoute = SiteRouteRouteImport.update({
+  id: '/_site',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRouteRoute = AdminRouteRouteImport.update({
@@ -68,6 +68,11 @@ const MasukRoute = MasukRouteImport.update({
   id: '/masuk',
   path: '/masuk',
   getParentRoute: () => rootRouteImport,
+} as any)
+const SiteIndexRoute = SiteIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SiteRouteRoute,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/',
@@ -248,7 +253,7 @@ const AdminSitusPengumumanBaruRoute =
   } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/': typeof SiteIndexRoute
   '/admin': typeof AdminRouteRouteWithChildren
   '/akses': typeof AksesRoute
   '/masuk': typeof MasukRoute
@@ -289,11 +294,11 @@ export interface FileRoutesByFullPath {
   '/admin/situs/pengumuman/': typeof AdminSitusPengumumanIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
   '/akses': typeof AksesRoute
   '/masuk': typeof MasukRoute
   '/admin/akun': typeof AdminAkunRoute
   '/admin/siapkan': typeof AdminSiapkanRoute
+  '/': typeof SiteIndexRoute
   '/admin': typeof AdminIndexRoute
   '/admin/desa/indeks-desa': typeof AdminDesaIndeksDesaRoute
   '/admin/desa/lembaga': typeof AdminDesaLembagaRoute
@@ -330,12 +335,13 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
+  '/_site': typeof SiteRouteRouteWithChildren
   '/admin': typeof AdminRouteRouteWithChildren
   '/akses': typeof AksesRoute
   '/masuk': typeof MasukRoute
   '/admin/akun': typeof AdminAkunRoute
   '/admin/siapkan': typeof AdminSiapkanRoute
+  '/_site/': typeof SiteIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/admin/desa/indeks-desa': typeof AdminDesaIndeksDesaRoute
   '/admin/desa/lembaga': typeof AdminDesaLembagaRoute
@@ -414,11 +420,11 @@ export interface FileRouteTypes {
     | '/admin/situs/pengumuman/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
     | '/akses'
     | '/masuk'
     | '/admin/akun'
     | '/admin/siapkan'
+    | '/'
     | '/admin'
     | '/admin/desa/indeks-desa'
     | '/admin/desa/lembaga'
@@ -454,12 +460,13 @@ export interface FileRouteTypes {
     | '/admin/situs/pengumuman'
   id:
     | '__root__'
-    | '/'
+    | '/_site'
     | '/admin'
     | '/akses'
     | '/masuk'
     | '/admin/akun'
     | '/admin/siapkan'
+    | '/_site/'
     | '/admin/'
     | '/admin/desa/indeks-desa'
     | '/admin/desa/lembaga'
@@ -496,7 +503,7 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
+  SiteRouteRoute: typeof SiteRouteRouteWithChildren
   AdminRouteRoute: typeof AdminRouteRouteWithChildren
   AksesRoute: typeof AksesRoute
   MasukRoute: typeof MasukRoute
@@ -504,11 +511,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
+    '/_site': {
+      id: '/_site'
+      path: ''
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+      preLoaderRoute: typeof SiteRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -531,6 +538,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/masuk'
       preLoaderRoute: typeof MasukRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_site/': {
+      id: '/_site/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof SiteIndexRouteImport
+      parentRoute: typeof SiteRouteRoute
     }
     '/admin/': {
       id: '/admin/'
@@ -780,6 +794,18 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface SiteRouteRouteChildren {
+  SiteIndexRoute: typeof SiteIndexRoute
+}
+
+const SiteRouteRouteChildren: SiteRouteRouteChildren = {
+  SiteIndexRoute: SiteIndexRoute,
+}
+
+const SiteRouteRouteWithChildren = SiteRouteRoute._addFileChildren(
+  SiteRouteRouteChildren,
+)
+
 interface AdminRouteRouteChildren {
   AdminAkunRoute: typeof AdminAkunRoute
   AdminSiapkanRoute: typeof AdminSiapkanRoute
@@ -861,7 +887,7 @@ const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
 )
 
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+  SiteRouteRoute: SiteRouteRouteWithChildren,
   AdminRouteRoute: AdminRouteRouteWithChildren,
   AksesRoute: AksesRoute,
   MasukRoute: MasukRoute,

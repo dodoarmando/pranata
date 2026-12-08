@@ -1,0 +1,80 @@
+import type { PageMenu, PublicPageLink } from "@/api/public/model";
+
+export type MenuLink = { label: string; hint?: string; to: string };
+export type MenuEntry = { label: string; to?: string; children?: MenuLink[] };
+
+const pageLink = (page: PublicPageLink): MenuLink => ({
+	label: page.title,
+	to: `/halaman/${page.slug}`,
+});
+
+// The public menu: the fixed entries of the prototype, with each Published
+// Page appended to its menu group in the order the API lists them. There is
+// no population entry (D-04).
+export function buildMenu(pages: PublicPageLink[]): MenuEntry[] {
+	const under = (menu: PageMenu) =>
+		pages.filter((p) => p.parent_menu === menu).map(pageLink);
+	const government = under("government");
+
+	return [
+		{ label: "Beranda", to: "/" },
+		{
+			label: "Profil",
+			children: [
+				{
+					label: "Profil Desa",
+					hint: "Gambaran umum dan identitas desa",
+					to: "/profil",
+				},
+				{
+					label: "Visi & Misi",
+					hint: "Arah pembangunan desa",
+					to: "/profil#visi-misi",
+				},
+				{
+					label: "Wilayah & Peta",
+					hint: "Luas, batas, dan peta wilayah",
+					to: "/wilayah",
+				},
+				...under("profile"),
+			],
+		},
+		government.length > 0
+			? {
+					label: "Pemerintahan",
+					children: [
+						{ label: "Struktur pemerintahan", to: "/pemerintahan" },
+						...government,
+					],
+				}
+			: { label: "Pemerintahan", to: "/pemerintahan" },
+		{
+			label: "Data Desa",
+			children: [
+				{ label: "APBDes", hint: "Anggaran dan realisasinya", to: "/apbdes" },
+				{
+					label: "Indeks Desa",
+					hint: "Status dan skor dari kementerian",
+					to: "/indeks-desa",
+				},
+				...under("village_data"),
+			],
+		},
+		{
+			label: "Informasi",
+			children: [
+				{ label: "Berita", hint: "Kabar terbaru dari desa", to: "/berita" },
+				{
+					label: "Pengumuman",
+					hint: "Informasi penting untuk warga",
+					to: "/pengumuman",
+				},
+				{ label: "Agenda", hint: "Jadwal kegiatan desa", to: "/agenda" },
+				{ label: "Galeri", hint: "Album foto kegiatan", to: "/galeri" },
+				...under("information"),
+			],
+		},
+		{ label: "Dokumen", to: "/dokumen" },
+		{ label: "Kontak", to: "/kontak" },
+	];
+}
