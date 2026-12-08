@@ -30,8 +30,8 @@ const get = (path: string, headers?: Record<string, string>) =>
 describe("server handler", () => {
 	it("serves MISS then HIT with a fresh nonce each time", async () => {
 		const { handler, renders } = setup();
-		const first = await handler(get("/?a=1"));
-		const second = await handler(get("/?a=1"));
+		const first = await handler(get("/?halaman=1"));
+		const second = await handler(get("/?halaman=1"));
 		expect(first.headers.get("x-cache")).toBe("MISS");
 		expect(second.headers.get("x-cache")).toBe("HIT");
 		expect(renders()).toBe(1);
@@ -46,11 +46,41 @@ describe("server handler", () => {
 		expect(await second.text()).toContain(`nonce="${n2}"`);
 	});
 
-	it("keys on path and query", async () => {
+	it("keys on path and the parameters pages read", async () => {
 		const { handler, renders } = setup();
-		await handler(get("/?a=1"));
-		await handler(get("/?a=2"));
+		await handler(get("/?halaman=1"));
+		await handler(get("/?halaman=2"));
+		await handler(get("/berita"));
+		expect(renders()).toBe(3);
+	});
+
+	it("tracking parameters share the canonical key", async () => {
+		const { handler, renders } = setup();
+		await handler(get("/berita"));
+		const shared = await handler(get("/berita?utm_source=wa"));
+		const fbclid = await handler(get("/berita?fbclid=abc&utm_medium=x"));
+		expect(shared.headers.get("x-cache")).toBe("HIT");
+		expect(fbclid.headers.get("x-cache")).toBe("HIT");
+		expect(renders()).toBe(1);
+	});
+
+	it("a malformed page parameter bypasses the cache", async () => {
+		const { handler, cache, renders } = setup();
+		for (const n of [1, 2]) {
+			const res = await handler(get(`/berita?halaman=${n}0000`));
+			expect(res.headers.get("x-cache")).toBe("BYPASS");
+		}
 		expect(renders()).toBe(2);
+		expect(cache.size()).toBe(0);
+	});
+
+	it("search bypasses the cache", async () => {
+		const { handler, cache, renders } = setup();
+		await handler(get("/cari?q=desa"));
+		const again = await handler(get("/cari?q=desa"));
+		expect(again.headers.get("x-cache")).toBe("BYPASS");
+		expect(renders()).toBe(2);
+		expect(cache.size()).toBe(0);
 	});
 
 	it("bypasses admin, auth, internal paths, sessions and non-GET", async () => {
