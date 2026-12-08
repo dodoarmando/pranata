@@ -47,10 +47,18 @@ console.log(JSON.stringify({
 `;
 
 describe("start ssr smoke", () => {
-	// The site layout loads the Village and the menu's Pages.
+	// The site layout loads the Village and the menu's Pages; the home page's
+	// sections find nothing (404 hides a section).
 	const api = createServer((req, res) => {
 		res.setHeader("content-type", "application/json");
-		res.end(JSON.stringify(req.url === "/api/public/pages" ? [] : village));
+		if (req.url === "/api/public/village") {
+			res.end(JSON.stringify(village));
+		} else if (req.url === "/api/public/pages") {
+			res.end("[]");
+		} else {
+			res.statusCode = 404;
+			res.end(JSON.stringify({ status: 404, code: "not_found" }));
+		}
 	});
 	let apiUrl = "";
 
