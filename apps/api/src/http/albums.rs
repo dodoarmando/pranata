@@ -244,6 +244,7 @@ pub async fn update_album_photo(
         (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "The Role lacks content.write and content.publish (code permission_denied), or the User may not edit the Album (code content_not_editable)", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Album (code content_not_found) or photo (code album_photo_not_found)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The photo is the last ready one of a Published Album (code album_empty)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn remove_album_photo(

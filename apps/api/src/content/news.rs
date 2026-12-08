@@ -441,7 +441,9 @@ pub async fn create(db: &PgPool, actor: &Actor, input: NewNewsPost) -> Result<Ne
 ///
 /// # Errors
 /// 422 as for [`create`], and `required` for a missing `category_id`,
-/// `cover_asset_id` or `cover_caption`; 404 `content_not_found`; 403
+/// `cover_asset_id` or `cover_caption`; while the post is Published also the
+/// publish rules: 422 `validation_failed` (field `body`, code `body_required`)
+/// and 422 `cover_not_ready`; 404 `content_not_found`; 403
 /// `content_not_editable`; 409 `stale_write`.
 pub async fn update(
     db: &PgPool,

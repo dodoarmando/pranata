@@ -293,8 +293,9 @@ pub async fn create(db: &PgPool, actor: &Actor, input: NewPage) -> Result<Page, 
 /// before the stale check. Purges only while it is Published.
 ///
 /// # Errors
-/// 422 as for [`create`]; 404 `content_not_found`; 403 `content_not_editable`;
-/// 409 `stale_write`.
+/// 422 as for [`create`]; while the Page is Published also the publish rule:
+/// 422 `validation_failed` (field `body`, code `body_required`); 404
+/// `content_not_found`; 403 `content_not_editable`; 409 `stale_write`.
 pub async fn update(
     db: &PgPool,
     actor: &Actor,

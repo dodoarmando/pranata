@@ -550,8 +550,8 @@ fn require_keys(input: &EventUpdate) -> Result<(), ApiError> {
 ///
 /// # Errors
 /// 422 as for [`create`], and `required` for a missing `category_id` or
-/// `cover_asset_id`; 404 `content_not_found`; 403 `content_not_editable`; 409
-/// `stale_write`.
+/// `cover_asset_id`; while the Event is Published also 422 `cover_not_ready`;
+/// 404 `content_not_found`; 403 `content_not_editable`; 409 `stale_write`.
 pub async fn update(
     db: &PgPool,
     actor: &Actor,

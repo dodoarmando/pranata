@@ -116,7 +116,7 @@ pub async fn get_news_post(
         (status = 404, description = "No such News Post (code content_not_found)", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "updated_at is not the stored one (code stale_write)", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Invalid fields (code validation_failed; field codes as for creating)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid fields (code validation_failed; field codes as for creating, and body_required for a Published post without body text), or the cover is not a ready image (code cover_not_ready, Published post)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn put_news_post(
