@@ -3,7 +3,7 @@ import { SiteMenu } from "@/components/site/menu";
 import { pickVariant } from "@/lib/media";
 import { summariseOfficeHours } from "@/lib/office-hours";
 import type { MenuEntry } from "@/lib/site/menu";
-import { zoneAbbreviation } from "@/lib/village-time";
+import { zoneAbbreviation } from "@/lib/zone";
 
 // Two letters for the round mark when the Village has no logo: the first
 // letters of the first two words, or the first two of a one-word name.
@@ -27,15 +27,12 @@ export function VillageMark({
 				alt=""
 				width={44}
 				height={44}
-				className="size-10 shrink-0 rounded-full object-cover md:size-11"
+				className="site-mark"
 			/>
 		);
 	}
 	return (
-		<span
-			aria-hidden="true"
-			className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-[0.8125rem] font-bold text-primary-foreground md:size-11 md:text-[0.9375rem]"
-		>
+		<span aria-hidden="true" className="site-mark">
 			{initials(name)}
 		</span>
 	);
@@ -55,23 +52,19 @@ export function SiteHeader({ village, menu }: SiteHeaderProps) {
 
 	return (
 		<>
-			<div className="site-topbar hidden text-[0.8125rem] md:block">
-				<div className="mx-auto flex w-[min(100%-4rem,75rem)] items-center justify-between gap-6 py-2">
+			<div className="site-topbar">
+				<div className="site-wrap">
 					<span>Situs Resmi Pemerintah Desa {name}</span>
-					{hours ? (
-						<span className="hidden xl:inline">Pelayanan: {hours}</span>
-					) : null}
+					{hours ? <span>Pelayanan: {hours}</span> : null}
 				</div>
 			</div>
 			<header className="site-header">
-				<div className="mx-auto flex min-h-16 w-[min(100%-2rem,75rem)] items-center justify-between gap-3 py-2 md:min-h-19 md:w-[min(100%-4rem,75rem)] lg:gap-6">
-					<a href="/" className="flex min-w-0 items-center gap-3 rounded-lg">
+				<div className="site-wrap site-bar">
+					<a href="/" className="site-brand">
 						<VillageMark name={name} logo={settings.logo} />
-						<span className="min-w-0 leading-tight break-words">
-							<strong className="block text-[1.0625rem] md:text-[1.1875rem]">
-								Desa {name}
-							</strong>
-							<small className="block text-xs text-muted-foreground md:text-[0.8125rem]">
+						<span>
+							<strong>Desa {name}</strong>
+							<small>
 								Kab. {regency}, {province}
 							</small>
 						</span>

@@ -9,7 +9,6 @@ import { A11yLauncher } from "@/components/site/a11y-launcher";
 import { BareSiteHeader } from "@/components/site/error-page";
 import { SiteFooter } from "@/components/site/footer";
 import { SiteHeader } from "@/components/site/header";
-import { NotFound } from "@/components/site/not-found";
 import { buildMenu } from "@/lib/site/menu";
 import { seoHead } from "@/lib/site/route-options";
 
@@ -22,6 +21,10 @@ type SiteData = { village: VillageProfile | null; menuPages: PublicPageLink[] };
 
 // Every public page sits in this layout: it loads the Village and the menu's
 // Pages once, and renders the header, the footer and the accessibility panel.
+// It has no notFoundComponent: the router modulepreloads a route's split
+// not-found chunk on every page it matches, and as the boundary it would
+// replace the whole layout anyway. Routes that throw notFound() set their own
+// (see $.tsx); anything else falls to the router's lazy default.
 export const Route = createFileRoute("/_site")({
 	loader: async (): Promise<SiteData> => {
 		try {
@@ -40,11 +43,7 @@ export const Route = createFileRoute("/_site")({
 	},
 	head: seoHead,
 	component: SiteLayout,
-	notFoundComponent: NotFound,
 });
-
-const SKIP_LINK =
-	"sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-4 focus:z-[70] focus:rounded-sm focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground";
 
 function SiteLayout() {
 	const { village, menuPages } = Route.useLoaderData();
@@ -55,14 +54,14 @@ function SiteLayout() {
 	const colour = village.settings.primary_colour;
 	return (
 		<div
-			className="site flex min-h-dvh flex-col bg-background text-foreground"
+			className="site"
 			style={colour ? ({ "--primary": colour } as CSSProperties) : undefined}
 		>
-			<a href="#konten" className={SKIP_LINK}>
+			<a href="#konten" className="site-skip">
 				Langsung ke konten
 			</a>
 			<SiteHeader village={village} menu={menu} />
-			<main id="konten" className="flex-1">
+			<main id="konten">
 				<Outlet />
 			</main>
 			<SiteFooter village={village} />

@@ -7,7 +7,7 @@ import {
 import type { ReactNode } from "react";
 import { ErrorPage } from "@/components/site/error-page";
 import { NONCE_PLACEHOLDER } from "@/lib/nonce";
-import { A11Y_PREPAINT } from "@/lib/site/a11y";
+import { A11Y_PREPAINT } from "@/lib/site/a11y-prepaint";
 import "@/styles.css";
 
 export const Route = createRootRoute({
@@ -42,7 +42,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
 				<script
 					nonce={NONCE_PLACEHOLDER}
 					suppressHydrationWarning
-					// biome-ignore lint/security/noDangerouslySetInnerHtml: a constant from lib/site/a11y, no user input.
+					// biome-ignore lint/security/noDangerouslySetInnerHtml: a constant from lib/site/a11y-prepaint, no user input.
 					dangerouslySetInnerHTML={{ __html: A11Y_PREPAINT }}
 				/>
 				<HeadContent />

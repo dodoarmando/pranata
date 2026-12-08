@@ -1,4 +1,7 @@
 import { MONTHS } from "./audit-time";
+import { zoneAbbreviation } from "./zone";
+
+export { zoneAbbreviation };
 
 // Times of an Event are typed and shown in the Village's time zone, one of
 // the three Indonesian zones (none has daylight saving), and travel as UTC.
@@ -70,13 +73,6 @@ export function fromZonedInput(
 	const wall = Date.UTC(year, month - 1, day, hour, minute);
 	const ms = wall - offsetMinutes(wall, zone) * MINUTE_MS;
 	return `${new Date(ms).toISOString().slice(0, 19)}Z`;
-}
-
-export function zoneAbbreviation(zone: string): "WIB" | "WITA" | "WIT" {
-	const hours = offsetMinutes(Date.now(), zone) / 60;
-	if (hours === 8) return "WITA";
-	if (hours === 9) return "WIT";
-	return "WIB";
 }
 
 // Where a period of days lies relative to today in the zone, as the API
