@@ -1,5 +1,11 @@
 import { describe, expect, it } from "@rstest/core";
-import { buildHead, notFoundHead, type Seo, textFromHtml } from "./seo";
+import {
+	buildHead,
+	notFoundHead,
+	type Seo,
+	textFromHtml,
+	unpreparedHead,
+} from "./seo";
 
 const ORIGIN = "https://desa.example";
 const VILLAGE = { name: "Contoh", overview_html: "<p>Desa &amp; warga</p>" };
@@ -179,6 +185,15 @@ describe("notFoundHead", () => {
 		const head = notFoundHead(VILLAGE);
 		expect(title(head)).toBe("Halaman tidak ditemukan · Desa Contoh");
 		expect(meta(head, "robots")).toBe("noindex");
+	});
+});
+
+describe("unpreparedHead", () => {
+	it("unprepared site keeps its own title and is noindex", () => {
+		const head = unpreparedHead();
+		expect(title(head)).toBe("Situs desa belum disiapkan");
+		expect(meta(head, "robots")).toBe("noindex");
+		expect(head.links).toEqual([]);
 	});
 });
 
