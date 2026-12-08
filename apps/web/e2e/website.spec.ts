@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { analyzeAxe } from "./axe";
 import { createContributor } from "./helpers/contributor";
+import { SEED } from "./seed/site-seed";
 import {
 	WEBSITE_ADMIN2_PASSWORD,
 	WEBSITE_ADMIN2_USERNAME,
@@ -194,8 +196,9 @@ test.describe("events", () => {
 });
 
 test.describe("pages", () => {
-	const FIRST = "Sejarah desa";
-	const SECOND = "Visi dan misi";
+	// Under "Pemerintahan": the site seed already fills "Profil" and "Informasi".
+	const FIRST = "Struktur pemerintahan";
+	const SECOND = "Tugas perangkat desa";
 
 	async function publishPage(title: string, menu: string) {
 		await admin.goto(`${PAGES}/baru`);
@@ -209,16 +212,18 @@ test.describe("pages", () => {
 	}
 
 	test("page is placed and ordered under its menu", async () => {
-		await publishPage(FIRST, "Profil");
-		await publishPage(SECOND, "Profil");
+		await publishPage(FIRST, "Pemerintahan");
+		await publishPage(SECOND, "Pemerintahan");
 
 		await admin.goto(PAGES);
 		await admin.getByRole("combobox", { name: "Menu induk" }).click();
-		await admin.getByRole("option", { name: "Profil", exact: true }).click();
+		await admin
+			.getByRole("option", { name: "Pemerintahan", exact: true })
+			.click();
 		const rows = admin.getByRole("row");
 		await expect(rows.nth(1)).toContainText(FIRST);
 		await expect(rows.nth(2)).toContainText(SECOND);
-		await expect(rows.nth(1)).toContainText(`/halaman/sejarah-desa`);
+		await expect(rows.nth(1)).toContainText(`/halaman/struktur-pemerintahan`);
 
 		await admin.getByRole("button", { name: `Naikkan ${SECOND}` }).click();
 		await expect(rows.nth(1)).toContainText(SECOND);
@@ -232,7 +237,7 @@ test.describe("pages", () => {
 		}[];
 		expect(
 			links
-				.filter((link) => link.parent_menu === "profile")
+				.filter((link) => link.parent_menu === "government")
 				.map((link) => link.title),
 		).toEqual([SECOND, FIRST]);
 	});
@@ -390,6 +395,9 @@ test.describe("important contacts", () => {
 		await admin.getByRole("button", { name: "Tambah kontak" }).click();
 		const dialog = admin.getByRole("dialog");
 		await dialog.getByLabel("Nama", { exact: true }).fill(NAME);
+		// The site seed's "Darurat" comes first, so pick the new category.
+		await dialog.getByRole("combobox", { name: "Kategori" }).click();
+		await admin.getByRole("option", { name: CATEGORY, exact: true }).click();
 		await dialog.getByLabel("Telepon").fill("0761 123 456");
 		await dialog.getByLabel("Keterangan").fill("Layanan kesehatan desa.");
 		await dialog.getByRole("button", { name: "Terbitkan" }).click();
@@ -442,7 +450,14 @@ test.describe("transparency documents", () => {
 		const dialog = admin.getByRole("dialog");
 		await dialog.getByRole("button", { name: "Pilih berkas PDF" }).click();
 		// The picker's input is hidden; set the file on it directly.
-		await dialog.locator('input[type="file"]').setInputFiles(PDF);
+		// An upload is stored once per content, and the site seed published
+		// doc.pdf already; one more byte makes this a file of its own, so
+		// unpublishing it really takes the download away.
+		await dialog.locator('input[type="file"]').setInputFiles({
+			name: "doc.pdf",
+			mimeType: "application/pdf",
+			buffer: Buffer.concat([readFileSync(PDF), Buffer.from("\n% e2e")]),
+		});
 		await expect(dialog.getByText("doc.pdf")).toBeVisible();
 		await dialog.getByLabel("Judul", { exact: true }).fill(TITLE);
 		await dialog.getByLabel("Tahun anggaran").fill("2027");
@@ -497,15 +512,16 @@ test.describe("apbdes", () => {
 		"Penerimaan pembiayaan": "45.000.000",
 	};
 
+	// 2025: the site seed already holds the figures of 2026.
 	test("apbdes year with an amendment and realisation", async () => {
 		await admin.goto(APBDES);
 		await admin.getByRole("button", { name: "Tahun anggaran baru" }).click();
 		const ask = admin.getByRole("dialog");
-		await ask.getByLabel("Tahun anggaran").fill("2026");
+		await ask.getByLabel("Tahun anggaran").fill("2025");
 		await ask.getByRole("button", { name: "Lanjut" }).click();
 		await admin.getByRole("button", { name: "Isi APBDes awal" }).click();
 
-		await admin.getByLabel("Tanggal penetapan").fill("2026-01-15");
+		await admin.getByLabel("Tanggal penetapan").fill("2025-01-15");
 		for (const [label, text] of Object.entries(FIGURES)) {
 			const input = admin.getByLabel(label, { exact: true });
 			await input.fill(text);
@@ -534,7 +550,7 @@ test.describe("apbdes", () => {
 		await pad.blur();
 
 		await admin.getByRole("button", { name: "Simpan", exact: true }).click();
-		await expect(admin.getByText("Ditetapkan 15 Jan 2026")).toBeVisible();
+		await expect(admin.getByText("Ditetapkan 15 Jan 2025")).toBeVisible();
 		await expect(
 			admin.getByRole("tab", { name: "APBDes", exact: true }),
 		).toBeVisible();
@@ -546,10 +562,10 @@ test.describe("apbdes", () => {
 		await expect(admin.getByLabel("Dana Desa", { exact: true })).toHaveValue(
 			"1.200.000.000",
 		);
-		await admin.getByLabel("Tanggal penetapan").fill("2026-08-20");
+		await admin.getByLabel("Tanggal penetapan").fill("2025-08-20");
 		await admin.getByLabel("Dana Desa", { exact: true }).fill("1.300.000.000");
 		await admin.getByRole("button", { name: "Simpan", exact: true }).click();
-		await expect(admin.getByText("Ditetapkan 20 Agu 2026")).toBeVisible();
+		await expect(admin.getByText("Ditetapkan 20 Agu 2025")).toBeVisible();
 		await expect(admin.getByRole("tab", { name: "Perubahan" })).toBeVisible();
 		await expect(
 			admin.getByRole("button", { name: "Hapus versi ini" }),
@@ -566,14 +582,14 @@ test.describe("apbdes", () => {
 		await expect(admin.getByText("125,00%")).toBeVisible();
 		expect((await analyzeAxe(admin)).violations).toEqual([]);
 
-		const response = await admin.request.get("/api/public/apbdes?year=2026");
+		const response = await admin.request.get("/api/public/apbdes?year=2025");
 		expect(response.ok()).toBeTruthy();
 		const body = (await response.json()) as {
 			fiscal_year: number;
 			version: { number: number };
 			amounts: { income: { dana_desa: number } };
 		};
-		expect(body.fiscal_year).toBe(2026);
+		expect(body.fiscal_year).toBe(2025);
 		expect(body.version.number).toBe(2);
 		expect(body.amounts.income.dana_desa).toBe(1_300_000_000);
 	});
@@ -611,15 +627,18 @@ test.describe("home page lists", () => {
 		await admin.goto(PARTNERS);
 		await addPartner("Bank Rakyat");
 		await addPartner("Koperasi Maju");
+		// Moving the second added partner up one place puts it above the first;
+		// the site seed's partners stay at the top.
 		await admin.getByRole("button", { name: "Naikkan Koperasi Maju" }).click();
-		await expect(
-			admin.getByRole("button", { name: "Naikkan Koperasi Maju" }),
-		).toBeDisabled();
 		const partners = await admin.request.get("/api/public/partners");
 		expect(partners.ok()).toBeTruthy();
 		expect(
 			((await partners.json()) as { name: string }[]).map((p) => p.name),
-		).toEqual(["Koperasi Maju", "Bank Rakyat"]);
+		).toEqual([
+			...SEED.partners.map((partner) => partner.name),
+			"Koperasi Maju",
+			"Bank Rakyat",
+		]);
 
 		await admin.goto(QUICK_LINKS);
 		await addQuickLink("Berita", "/berita");
@@ -635,9 +654,6 @@ test.describe("home page lists", () => {
 		).toBeVisible();
 		await dialog.getByRole("button", { name: "Batal" }).click();
 		await admin.getByRole("button", { name: "Naikkan Sejarah" }).click();
-		await expect(
-			admin.getByRole("button", { name: "Naikkan Sejarah" }),
-		).toBeDisabled();
 		const links = await admin.request.get("/api/public/quick-links");
 		expect(links.ok()).toBeTruthy();
 		expect(
@@ -646,6 +662,7 @@ test.describe("home page lists", () => {
 				l.target,
 			]),
 		).toEqual([
+			...SEED.quickLinks.map((link) => [link.label, link.target]),
 			["Sejarah", "/halaman/sejarah"],
 			["Berita", "/berita"],
 		]);
@@ -718,48 +735,69 @@ test.describe("home hero and head's welcome", () => {
 		).json()) as { id: string; kind: string }[];
 		const head = positions.find((p) => p.kind === "village_head");
 		expect(head, "the village head Position").toBeDefined();
-		const official = await admin.request.post("/api/admin/officials", {
+		// The site seed gives the village an active head; end that Tenure for this
+		// scenario and reopen it at the end, so the seed is as it was found.
+		const active = (await (
+			await admin.request.get("/api/admin/tenures?status=active")
+		).json()) as { id: string; position: { id: string } }[];
+		const seeded = active.find((entry) => entry.position.id === head?.id);
+		expect(seeded, "the seeded head's Tenure").toBeDefined();
+		const url = `/api/admin/tenures/${seeded?.id}`;
+		const ended = await admin.request.post(`${url}/end`, {
 			headers,
-			data: { name: "Kepala Uji Sambutan", nipd: null, photo_asset_id: null },
+			data: { ends_on: "2024-12-31" },
 		});
-		expect(official.ok(), "create official").toBeTruthy();
-		const { id: officialId } = (await official.json()) as { id: string };
-		// Far in the past, so it overlaps no other Tenure of the Position.
-		const tenure = await admin.request.post("/api/admin/tenures", {
-			headers,
-			data: {
-				position_id: head?.id,
-				official_id: officialId,
-				kind: "definitive",
-				starts_on: "2000-01-01",
-				ends_on: "2000-12-31",
-				decree_number: null,
-			},
-		});
-		expect(tenure.ok(), "record the tenure").toBeTruthy();
+		expect(ended.ok(), "end the seeded Tenure").toBeTruthy();
+		try {
+			const official = await admin.request.post("/api/admin/officials", {
+				headers,
+				data: { name: "Kepala Uji Sambutan", nipd: null, photo_asset_id: null },
+			});
+			expect(official.ok(), "create official").toBeTruthy();
+			const { id: officialId } = (await official.json()) as { id: string };
+			// Far in the past, so it overlaps no other Tenure of the Position.
+			const tenure = await admin.request.post("/api/admin/tenures", {
+				headers,
+				data: {
+					position_id: head?.id,
+					official_id: officialId,
+					kind: "definitive",
+					starts_on: "2000-01-01",
+					ends_on: "2000-12-31",
+					decree_number: null,
+				},
+			});
+			expect(tenure.ok(), "record the tenure").toBeTruthy();
 
-		// Whoever signed last is named: earlier specs may have recorded a head.
-		const current = await admin.request.get("/api/admin/welcome");
-		const { signer, warning } = (await current.json()) as {
-			signer: { name: string; ends_on: string };
-			warning: string;
-		};
-		expect(warning).toBe("head_tenure_ended");
+			// Whoever signed last is named: earlier specs may have recorded a head.
+			const current = await admin.request.get("/api/admin/welcome");
+			const { signer, warning } = (await current.json()) as {
+				signer: { name: string; ends_on: string };
+				warning: string;
+			};
+			expect(warning).toBe("head_tenure_ended");
 
-		await admin.goto(WELCOME);
-		await expect(
-			admin.getByRole("heading", { name: "Sambutan Kepala Desa", level: 2 }),
-		).toBeVisible();
-		const alert = admin.getByRole("alert").filter({
-			hasText: "Sambutan Kepala Desa perlu diperbarui",
-		});
-		await expect(alert).toBeVisible();
-		await expect(alert).toContainText(
-			`Teks masih ditandatangani ${signer.name}, yang masa jabatannya berakhir`,
-		);
-		await expect(
-			admin.getByText(`Penanda tangan: ${signer.name} · Kepala Desa`),
-		).toBeVisible();
+			await admin.goto(WELCOME);
+			await expect(
+				admin.getByRole("heading", { name: "Sambutan Kepala Desa", level: 2 }),
+			).toBeVisible();
+			const alert = admin.getByRole("alert").filter({
+				hasText: "Sambutan Kepala Desa perlu diperbarui",
+			});
+			await expect(alert).toBeVisible();
+			await expect(alert).toContainText(
+				`Teks masih ditandatangani ${signer.name}, yang masa jabatannya berakhir`,
+			);
+			await expect(
+				admin.getByText(`Penanda tangan: ${signer.name} · Kepala Desa`),
+			).toBeVisible();
+		} finally {
+			const reopened = await admin.request.patch(url, {
+				headers,
+				data: { ends_on: null },
+			});
+			expect(reopened.ok(), "reopen the seeded Tenure").toBeTruthy();
+		}
 	});
 
 	test("the welcome is saved and read publicly", async () => {
