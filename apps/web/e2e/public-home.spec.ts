@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
+import type { PublicNewsLookup } from "../src/api/public/model";
 import { analyzeAxe } from "./axe";
-import { ORIGIN, OVERVIEW_TEXT, VILLAGE_HEADING } from "./stack";
+import { SEED } from "./seed/site-seed";
+import { ORIGIN, OVERVIEW_TEXT, siteSeed, VILLAGE_HEADING } from "./stack";
 
 // D-06: the public site is built for a phone first, so every test here runs
 // at 390x844.
@@ -26,6 +28,16 @@ test("renders content without javascript", async ({ browser }) => {
 	);
 	await expect(page.getByText(OVERVIEW_TEXT)).toBeVisible();
 	await context.close();
+});
+
+test("seeded news post is public", async ({ request }) => {
+	const res = await request.get(`/api/public/news/${siteSeed().newsSlug}`);
+	expect(res.status()).toBe(200);
+	const lookup = (await res.json()) as PublicNewsLookup;
+	expect(lookup).toMatchObject({
+		result: "found",
+		item: { title: SEED.news[0]?.title },
+	});
 });
 
 test("makes no third-party requests", async ({ page }) => {
