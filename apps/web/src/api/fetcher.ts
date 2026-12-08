@@ -39,6 +39,19 @@ function resolveUrl(url: string): string {
 	return typeof window === "undefined" ? `${serverApiOrigin()}${url}` : url;
 }
 
+const SERVER_TIMEOUT_MS = 5_000;
+
+// A slow or unreachable API on the server. The synthetic problem keeps
+// `errorCode()` answering `api_unavailable`.
+function unavailable(): ApiError {
+	return new ApiError(504, {
+		type: "about:blank",
+		title: "API unavailable",
+		status: 504,
+		code: "api_unavailable",
+	});
+}
+
 async function readProblem(response: Response): Promise<Problem | null> {
 	try {
 		return (await response.json()) as Problem;
@@ -61,21 +74,46 @@ export async function apiFetch<T>(
 		headers.set("x-csrf-token", csrf);
 	}
 
-	const response = await fetch(resolveUrl(url), {
-		...options,
-		headers,
-		credentials: "include",
-	});
+	const server = typeof window === "undefined";
+	// During SSR a hung API must not hang the page: give up after five seconds.
+	const timeout = server && !options.signal ? new AbortController() : null;
+	const timer = timeout
+		? setTimeout(() => timeout.abort(), SERVER_TIMEOUT_MS)
+		: null;
+	const signal = options.signal ?? timeout?.signal ?? null;
 
-	if (!response.ok) {
-		throw new ApiError(response.status, await readProblem(response));
+	try {
+		let response: Response;
+		try {
+			response = await fetch(resolveUrl(url), {
+				...options,
+				headers,
+				...(signal ? { signal } : {}),
+				credentials: "include",
+			});
+		} catch (error) {
+			// A caller that brought its own signal handles its own aborts.
+			if (!server || options.signal) {
+				throw error;
+			}
+			throw unavailable();
+		}
+
+		if (!response.ok) {
+			throw new ApiError(response.status, await readProblem(response));
+		}
+		if (response.status === 204) {
+			return undefined as T;
+		}
+		const type = response.headers.get("content-type") ?? "";
+		// `updated_at` and other strings pass through untouched: no Date parsing.
+		return (
+			type.includes("json") ? await response.json() : await response.blob()
+		) as T;
+	} finally {
+		// The timer also bounds reading the body.
+		if (timer) {
+			clearTimeout(timer);
+		}
 	}
-	if (response.status === 204) {
-		return undefined as T;
-	}
-	const type = response.headers.get("content-type") ?? "";
-	// `updated_at` and other strings pass through untouched: no Date parsing.
-	return (
-		type.includes("json") ? await response.json() : await response.blob()
-	) as T;
 }
