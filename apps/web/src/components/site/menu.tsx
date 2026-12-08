@@ -20,9 +20,6 @@ import type { MenuEntry } from "@/lib/site/menu";
 // The width from which the menu is a bar instead of a drawer (styles.css).
 const DESKTOP = "(min-width: 64rem)";
 
-const OUTLINE_LINK =
-	"site-btn inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium whitespace-nowrap hover:bg-muted [&_svg]:size-4";
-
 type SiteMenuProps = {
 	menu: MenuEntry[];
 	// The office hours line, shown at the foot of the drawer.
@@ -177,7 +174,7 @@ export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 								href={serviceUrl}
 								target="_blank"
 								rel="noopener"
-								className="site-btn inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 font-medium text-primary-foreground [&_svg]:size-4"
+								className="site-btn site-btn-primary"
 							>
 								Buka Layanan Desa <IconExternal />
 							</a>
@@ -186,13 +183,13 @@ export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 					</div>
 				) : null}
 			</nav>
-			<div className="flex shrink-0 items-center gap-2">
+			<div className="site-actions">
 				{serviceUrl ? (
 					<a
 						href={serviceUrl}
 						target="_blank"
 						rel="noopener"
-						className={`hidden md:inline-flex ${OUTLINE_LINK}`}
+						className="site-btn site-btn-outline site-service"
 					>
 						Layanan Desa <IconExternal />
 					</a>
@@ -200,14 +197,14 @@ export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 				<a
 					href="/cari"
 					aria-label="Cari"
-					className="site-btn grid size-11 place-items-center rounded-lg border border-border bg-background hover:bg-muted [&_svg]:size-5"
+					className="site-btn site-btn-outline site-icon-link"
 				>
 					<IconSearch />
 				</a>
 				<SiteButton
 					ref={button}
 					variant="icon"
-					className="border border-border lg:hidden"
+					className="site-menu-btn"
 					aria-expanded={open}
 					aria-controls="menu"
 					aria-label={open ? "Tutup menu" : "Buka menu"}
