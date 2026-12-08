@@ -1,4 +1,3 @@
-import https from "node:https";
 import { expect, test } from "@playwright/test";
 import { analyzeAxe } from "./axe";
 import { ORIGIN, OVERVIEW_TEXT, VILLAGE_HEADING } from "./stack";
@@ -7,32 +6,6 @@ import { ORIGIN, OVERVIEW_TEXT, VILLAGE_HEADING } from "./stack";
 // at 390x844.
 const PHONE = { width: 390, height: 844 };
 test.use({ viewport: PHONE });
-
-// size-limit counts 1 KB as 1000 bytes; use the same unit for both gates.
-const JS_BUDGET_BYTES = 120_000;
-
-// Bytes on the wire for a gzip-capable client (the budget is stated in gzip).
-function gzipBytes(url: string): Promise<number> {
-	return new Promise((resolve, reject) => {
-		https
-			.get(
-				url,
-				{ rejectUnauthorized: false, headers: { "accept-encoding": "gzip" } },
-				(res) => {
-					if (res.headers["content-encoding"] !== "gzip") {
-						reject(new Error(`${url} was not gzip encoded`));
-						return;
-					}
-					let size = 0;
-					res.on("data", (chunk: Buffer) => {
-						size += chunk.length;
-					});
-					res.on("end", () => resolve(size));
-				},
-			)
-			.on("error", reject);
-	});
-}
 
 function nonceOf(csp: string | undefined): string {
 	const match = /script-src [^;]*'nonce-([^']+)'/.exec(csp ?? "");
@@ -99,16 +72,3 @@ for (const path of ["/", "/api/healthz"]) {
 		}
 	});
 }
-
-test("public js budget", async ({ page }) => {
-	const scripts = new Set<string>();
-	page.on("response", (res) => {
-		if (res.request().resourceType() === "script") scripts.add(res.url());
-	});
-	await page.goto(ORIGIN, { waitUntil: "networkidle" });
-	expect(scripts.size).toBeGreaterThan(0);
-	let total = 0;
-	for (const url of scripts) total += await gzipBytes(url);
-	console.log(`public js: ${total} bytes gzip in ${scripts.size} files`);
-	expect(total).toBeLessThanOrEqual(JS_BUDGET_BYTES);
-});

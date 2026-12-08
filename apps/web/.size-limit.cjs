@@ -1,5 +1,7 @@
-// Public entry chunk budget (D-08): what a visitor's first page load must run.
-// The Playwright "public js budget" test checks the sum of all scripts too.
+// Public JavaScript budget (D-08), in two tiers:
+// 1. the shared entry chunk every public page runs, at most 120 KB gzip (here);
+// 2. each public route's whole first load, entry plus route chunks and
+//    modulepreloads, at most 130 KB gzip (e2e/public-smoke.spec.ts).
 module.exports = [
 	{
 		name: "public entry chunk",
