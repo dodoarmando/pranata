@@ -3,6 +3,7 @@ import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { LockIcon, PlusIcon, TrashIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
+import { useDocumentTitle } from "@/admin/document-title";
 import { RequirePermission } from "@/admin/require-permission";
 import { useSudo } from "@/admin/sudo";
 import { SudoCancelled } from "@/admin/sudo-retry";
@@ -52,12 +53,14 @@ import { PERMISSION_GROUPS, PERMISSION_LABELS } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/sistem/peran")({
-	head: () => ({ meta: [{ title: "Peran · Admin Pranata" }] }),
-	component: () => (
-		<RequirePermission permission="role.manage">
-			<RolesPage />
-		</RequirePermission>
-	),
+	component: () => {
+		useDocumentTitle("Peran");
+		return (
+			<RequirePermission permission="role.manage">
+				<RolesPage />
+			</RequirePermission>
+		);
+	},
 });
 
 const NEW_ROLE = "new";

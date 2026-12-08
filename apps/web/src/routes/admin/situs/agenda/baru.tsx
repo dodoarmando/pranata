@@ -1,7 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { EventForm } from "@/admin/content/event-form";
+import { useDocumentTitle } from "@/admin/document-title";
 
 export const Route = createFileRoute("/admin/situs/agenda/baru")({
-	head: () => ({ meta: [{ title: "Tambah agenda · Admin Pranata" }] }),
-	component: () => <EventForm event={null} />,
+	component: () => {
+		useDocumentTitle("Tambah agenda");
+		return <EventForm event={null} />;
+	},
 });

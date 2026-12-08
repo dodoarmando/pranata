@@ -1,12 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useDocumentTitle } from "@/admin/document-title";
 import { QuickLinksScreen } from "@/admin/home-lists/quick-links-screen";
 import { RequirePermission } from "@/admin/require-permission";
 
 export const Route = createFileRoute("/admin/situs/tautan-cepat")({
-	head: () => ({ meta: [{ title: "Tautan cepat · Admin Pranata" }] }),
-	component: () => (
-		<RequirePermission permission="content.publish">
-			<QuickLinksScreen />
-		</RequirePermission>
-	),
+	component: () => {
+		useDocumentTitle("Tautan cepat");
+		return (
+			<RequirePermission permission="content.publish">
+				<QuickLinksScreen />
+			</RequirePermission>
+		);
+	},
 });

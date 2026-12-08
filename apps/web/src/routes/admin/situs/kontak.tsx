@@ -13,12 +13,12 @@ import {
 	type ContentTab,
 	statusColumn,
 } from "@/admin/content/content-list";
+import { useDocumentTitle } from "@/admin/document-title";
 import { can } from "@/lib/permissions";
 import { tabSearch } from "@/lib/tab-search";
 
 export const Route = createFileRoute("/admin/situs/kontak")({
 	validateSearch: tabSearch,
-	head: () => ({ meta: [{ title: "Kontak penting · Admin Pranata" }] }),
 	component: ContactList,
 });
 
@@ -31,6 +31,7 @@ const TABS: ContentTab[] = [
 ];
 
 function ContactList() {
+	useDocumentTitle("Kontak penting");
 	const { session } = useRouteContext({ from: "/admin" });
 	const [target, setTarget] = useState<ContactTarget | null>(null);
 	const canManage = can(session, "content.publish");

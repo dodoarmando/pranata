@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { KeyRoundIcon, PlusIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
+import { useDocumentTitle } from "@/admin/document-title";
 import { useSudo } from "@/admin/sudo";
 import { SudoCancelled } from "@/admin/sudo-retry";
 import { errorCode } from "@/api/fetcher";
@@ -39,7 +40,6 @@ import { messageFor } from "@/lib/errors";
 import { passkeysSupported, registerPasskey } from "@/lib/passkey";
 
 export const Route = createFileRoute("/admin/akun")({
-	head: () => ({ meta: [{ title: "Keamanan akun · Admin Pranata" }] }),
 	component: AccountPage,
 });
 
@@ -57,6 +57,7 @@ function formatDay(iso: string, timeZone: string): string {
 }
 
 function AccountPage() {
+	useDocumentTitle("Keamanan akun");
 	const passkeys = useListPasskeys();
 	// Not the generated hook, as on the audit log: keeps the query light.
 	const village = useQuery({

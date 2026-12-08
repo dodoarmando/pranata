@@ -10,6 +10,7 @@ import {
 	DocumentDialog,
 	type DocumentTarget,
 } from "@/admin/content/document-dialog";
+import { useDocumentTitle } from "@/admin/document-title";
 import {
 	Select,
 	SelectContent,
@@ -22,7 +23,6 @@ import { tabSearch } from "@/lib/tab-search";
 
 export const Route = createFileRoute("/admin/situs/dokumen")({
 	validateSearch: tabSearch,
-	head: () => ({ meta: [{ title: "Dokumen transparansi · Admin Pranata" }] }),
 	component: DocumentList,
 });
 
@@ -49,6 +49,7 @@ function yearItems() {
 }
 
 function DocumentList() {
+	useDocumentTitle("Dokumen transparansi");
 	const [target, setTarget] = useState<DocumentTarget | null>(null);
 	const [year, setYear] = useState(ANY_YEAR);
 	const items = yearItems();

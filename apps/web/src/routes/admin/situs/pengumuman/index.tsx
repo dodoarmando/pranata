@@ -6,13 +6,13 @@ import {
 	titleColumn,
 } from "@/admin/content/content-list";
 import { StatusBadge } from "@/admin/content/status-badge";
+import { useDocumentTitle } from "@/admin/document-title";
 import { Badge } from "@/components/ui/badge";
 import { tabSearch } from "@/lib/tab-search";
 import { formatPeriod, periodEffect } from "@/lib/village-time";
 
 export const Route = createFileRoute("/admin/situs/pengumuman/")({
 	validateSearch: tabSearch,
-	head: () => ({ meta: [{ title: "Pengumuman · Admin Pranata" }] }),
 	component: AnnouncementList,
 });
 
@@ -49,6 +49,7 @@ const TABS: ContentTab[] = [
 ];
 
 function AnnouncementList() {
+	useDocumentTitle("Pengumuman");
 	return (
 		<ContentListScreen
 			kind="announcement"

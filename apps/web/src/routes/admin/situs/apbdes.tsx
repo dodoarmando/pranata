@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { RealisationEditor } from "@/admin/apbdes/realisation-editor";
 import { NEW_VERSION } from "@/admin/apbdes/shared";
 import { VersionEditor } from "@/admin/apbdes/version-editor";
+import { useDocumentTitle } from "@/admin/document-title";
 import { RequirePermission } from "@/admin/require-permission";
 import {
 	useGetApbdesYear,
@@ -40,12 +41,14 @@ import { versionTabLabel } from "@/lib/apbdes";
 import { messageFor } from "@/lib/errors";
 
 export const Route = createFileRoute("/admin/situs/apbdes")({
-	head: () => ({ meta: [{ title: "Ringkasan APBDes · Admin Pranata" }] }),
-	component: () => (
-		<RequirePermission permission="budget.manage">
-			<ApbdesPage />
-		</RequirePermission>
-	),
+	component: () => {
+		useDocumentTitle("Ringkasan APBDes");
+		return (
+			<RequirePermission permission="budget.manage">
+				<ApbdesPage />
+			</RequirePermission>
+		);
+	},
 });
 
 const REALISATION = "realisasi";

@@ -6,13 +6,13 @@ import {
 } from "@/admin/content/content-list";
 import { StatusBadge } from "@/admin/content/status-badge";
 import { useEventCancel } from "@/admin/content/use-event-cancel";
+import { useDocumentTitle } from "@/admin/document-title";
 import { Badge } from "@/components/ui/badge";
 import { tabSearch } from "@/lib/tab-search";
 import { formatEventTime } from "@/lib/village-time";
 
 export const Route = createFileRoute("/admin/situs/agenda/")({
 	validateSearch: tabSearch,
-	head: () => ({ meta: [{ title: "Agenda · Admin Pranata" }] }),
 	component: EventList,
 });
 
@@ -36,6 +36,7 @@ const TABS: ContentTab[] = [
 ];
 
 function EventList() {
+	useDocumentTitle("Agenda");
 	const cancellation = useEventCancel();
 	return (
 		<ContentListScreen

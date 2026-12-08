@@ -1,7 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { NewsPostForm } from "@/admin/content/news-post-form";
+import { useDocumentTitle } from "@/admin/document-title";
 
 export const Route = createFileRoute("/admin/situs/berita/baru")({
-	head: () => ({ meta: [{ title: "Tulis berita · Admin Pranata" }] }),
-	component: () => <NewsPostForm post={null} />,
+	component: () => {
+		useDocumentTitle("Tulis berita");
+		return <NewsPostForm post={null} />;
+	},
 });

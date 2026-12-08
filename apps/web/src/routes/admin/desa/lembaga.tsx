@@ -3,6 +3,7 @@ import { createFileRoute, useBlocker } from "@tanstack/react-router";
 import { PlusIcon, TrashIcon } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useDocumentTitle } from "@/admin/document-title";
 import { errorMessage } from "@/admin/government/error-message";
 import { Empty, RefreshFailed } from "@/admin/government/shared";
 import { OrderButtons } from "@/admin/order-buttons";
@@ -48,12 +49,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { move } from "@/lib/reorder";
 
 export const Route = createFileRoute("/admin/desa/lembaga")({
-	head: () => ({ meta: [{ title: "Lembaga desa · Admin Pranata" }] }),
-	component: () => (
-		<RequirePermission permission="village.manage">
-			<InstitutionsPage />
-		</RequirePermission>
-	),
+	component: () => {
+		useDocumentTitle("Lembaga desa");
+		return (
+			<RequirePermission permission="village.manage">
+				<InstitutionsPage />
+			</RequirePermission>
+		);
+	},
 });
 
 const NEW_INSTITUTION = "new";

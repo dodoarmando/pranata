@@ -5,7 +5,6 @@ import {
 	useLocation,
 } from "@tanstack/react-router";
 import { AdminLayout } from "@/admin/layout";
-import { loadSession } from "@/admin/session";
 import { Toaster } from "@/components/ui/sonner";
 import { AppQueryProvider } from "@/lib/query-client-provider";
 
@@ -20,6 +19,8 @@ function isSetupPath(pathname: string): boolean {
 export const Route = createFileRoute("/admin")({
 	ssr: false,
 	beforeLoad: async ({ location }) => {
+		// Imported here so the session module stays out of the entry chunk.
+		const { loadSession } = await import("@/admin/session");
 		const session = await loadSession();
 		if (!session) {
 			throw redirect({ to: "/masuk", search: { ke: location.href } });
