@@ -1,8 +1,8 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import type { PublicNewsLookup } from "../src/api/public/model";
 import { analyzeAxe } from "./axe";
 import { SEED } from "./seed/site-seed";
-import { ORIGIN, siteSeed, VILLAGE_HEADING } from "./stack";
+import { ORIGIN, siteSeed } from "./stack";
 
 // D-06: the public site is built for a phone first, so every test here runs
 // at 390x844.
@@ -24,9 +24,114 @@ test("renders content without javascript", async ({ browser }) => {
 	const page = await context.newPage();
 	await page.goto(ORIGIN);
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-		VILLAGE_HEADING,
+		SEED.hero.heading,
 	);
+	await expect(page.getByText(SEED.news[0]?.title ?? "")).toBeVisible();
 	await context.close();
+});
+
+// D-58: the sections in their fixed order; every one has seed content.
+const SECTION_HEADINGS = [
+	"Pengumuman",
+	"Akses cepat",
+	"Berita terbaru",
+	"Agenda mendatang",
+	"Galeri",
+	"APBDes 2026",
+	"Wilayah desa",
+	"Sambutan Kepala Desa",
+	"Dokumen terbaru",
+	"Kontak penting",
+	"Mitra desa",
+];
+
+test("sections appear in order", async ({ page }) => {
+	await page.goto(ORIGIN);
+	// The hero's h1 comes first, then each section's h2.
+	await expect(page.locator("main :is(h1, section h2)")).toHaveText([
+		SEED.hero.heading,
+		...SECTION_HEADINGS,
+	]);
+	await expect(page.locator("main section h2")).toHaveText(SECTION_HEADINGS);
+	// The tiles' heading is there for screen readers only.
+	const tiles = page.getByRole("heading", { level: 2, name: "Akses cepat" });
+	const box = await tiles.boundingBox();
+	expect(box?.width ?? 0).toBeLessThanOrEqual(1);
+	expect(box?.height ?? 0).toBeLessThanOrEqual(1);
+});
+
+function homeSection(page: Page, heading: string) {
+	return page.locator("main section", {
+		has: page.getByRole("heading", { level: 2, name: heading }),
+	});
+}
+
+test("cancelled event is labelled", async ({ page }) => {
+	// D-26: a cancelled Event stays listed with its label.
+	await page.goto(ORIGIN);
+	const card = homeSection(page, "Agenda mendatang").locator("li", {
+		hasText: SEED.events.cancelled.title,
+	});
+	await expect(card.getByText("Dibatalkan", { exact: true })).toBeVisible();
+	const upcoming = homeSection(page, "Agenda mendatang").locator("li", {
+		hasText: SEED.events.upcoming.title,
+	});
+	await expect(upcoming.getByText("Dibatalkan", { exact: true })).toHaveCount(
+		0,
+	);
+});
+
+test("directions link has the office coordinates", async ({ page }) => {
+	await page.goto(ORIGIN);
+	const link = homeSection(page, "Wilayah desa").getByRole("link", {
+		name: "Petunjuk arah",
+	});
+	const { latitude, longitude } = SEED.map.office;
+	await expect(link).toHaveAttribute(
+		"href",
+		`https://www.google.com/maps/dir/?api=1&destination=${latitude.toFixed(6)},${longitude.toFixed(6)}`,
+	);
+	await expect(link).toHaveAttribute("target", "_blank");
+});
+
+test("welcome keeps a single line break", async ({ page }) => {
+	await page.goto(ORIGIN);
+	const [firstLine = ""] = (SEED.welcome.paragraphs[1] ?? "").split("\n");
+	const paragraph = homeSection(page, "Sambutan Kepala Desa")
+		.locator("p")
+		.filter({ hasText: firstLine });
+	// innerText follows the rendering: the break shows only with pre-line.
+	// biome-ignore lint/performance/useDomNodeTextContent: textContent would keep the newline whatever the CSS.
+	expect(await paragraph.innerText()).toContain("\n");
+});
+
+test("welcome is signed by the seeded village head", async ({ page }) => {
+	// D-24: the active Tenure of the village head signs the welcome.
+	await page.goto(ORIGIN);
+	await expect(
+		homeSection(page, "Sambutan Kepala Desa").getByText(
+			`${SEED.government.head.name} · Kepala Desa`,
+		),
+	).toBeVisible();
+});
+
+test("contacts call their numbers", async ({ page }) => {
+	await page.goto(ORIGIN);
+	const [ambulance] = SEED.contacts.items;
+	const link = homeSection(page, "Kontak penting").getByRole("link", {
+		name: `Telepon ${ambulance?.title}, ${ambulance?.phone}`,
+	});
+	await expect(link).toHaveAttribute("href", /^tel:/);
+});
+
+test("no population section", async ({ page }) => {
+	// D-04: no population figures anywhere until R2.
+	await page.goto(ORIGIN);
+	await expect(page.locator("main section h2")).toHaveCount(
+		SECTION_HEADINGS.length,
+	);
+	await expect(page.getByText(/data penduduk/i)).toHaveCount(0);
+	await expect(page.locator("#penduduk")).toHaveCount(0);
 });
 
 test("seeded news post is public", async ({ request }) => {
