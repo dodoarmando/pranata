@@ -54,6 +54,16 @@ test("mobile menu opens, closes on escape and returns focus to its button", asyn
 	);
 	expect((await analyzeAxe(page)).violations).toEqual([]);
 
+	// Focus starts in the drawer, and Tab never reaches the page it covers.
+	await expect(menu.getByRole("link", { name: "Beranda" })).toBeFocused();
+	for (let i = 0; i < 15; i++) {
+		await page.keyboard.press("Tab");
+		const covered = await page.evaluate(
+			() => document.activeElement?.closest("main, footer, .a11y") !== null,
+		);
+		expect(covered, `Tab ${i + 1} reached covered content`).toBe(false);
+	}
+
 	await page.keyboard.press("Escape");
 	await expect(menu).toBeHidden();
 	const open = page.getByRole("button", { name: "Buka menu" });
