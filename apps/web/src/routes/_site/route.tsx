@@ -9,6 +9,7 @@ import { A11yLauncher } from "@/components/site/a11y-launcher";
 import { BareSiteHeader } from "@/components/site/error-page";
 import { SiteFooter } from "@/components/site/footer";
 import { SiteHeader } from "@/components/site/header";
+import { NotFound } from "@/components/site/not-found";
 import { buildMenu } from "@/lib/site/menu";
 import { seoHead } from "@/lib/site/route-options";
 
@@ -39,6 +40,7 @@ export const Route = createFileRoute("/_site")({
 	},
 	head: seoHead,
 	component: SiteLayout,
+	notFoundComponent: NotFound,
 });
 
 const SKIP_LINK =
