@@ -1,4 +1,4 @@
-import { VILLAGE_HEADING } from "./stack";
+import { SEED } from "./seed/site-seed";
 
 export type PublicRoute = {
 	path: string;
@@ -10,5 +10,5 @@ export type PublicRoute = {
 // Every public route the smoke spec gates. Each public-site task appends its
 // routes here, so a new page cannot skip the budget, axe or no-JS checks.
 export function publicRoutes(): PublicRoute[] {
-	return [{ path: "/", heading: VILLAGE_HEADING }];
+	return [{ path: "/", heading: SEED.hero.heading }];
 }

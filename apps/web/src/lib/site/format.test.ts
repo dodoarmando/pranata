@@ -1,0 +1,39 @@
+import { describe, expect, it } from "@rstest/core";
+import { clock, decimal, fileSize, longDate } from "./format";
+
+describe("longDate", () => {
+	it("an instant is dated in the Village's zone", () => {
+		// 00:30 on 9 December in WIB.
+		expect(longDate("2026-12-08T17:30:00Z", "Asia/Jakarta")).toBe(
+			"9 Desember 2026",
+		);
+		expect(longDate("2026-12-08T17:30:00Z", "UTC")).toBe("8 Desember 2026");
+	});
+
+	it("a calendar day keeps its day in every zone", () => {
+		expect(longDate("2026-01-10", "Asia/Jayapura")).toBe("10 Januari 2026");
+		expect(longDate("2026-01-10", "Asia/Jakarta")).toBe("10 Januari 2026");
+	});
+});
+
+describe("clock", () => {
+	it("reads the zone's clock with its abbreviation", () => {
+		expect(clock("2026-12-20T02:00:00Z", "Asia/Jakarta")).toBe("09.00 WIB");
+		expect(clock("2026-12-20T02:00:00Z", "Asia/Makassar")).toBe("10.00 WITA");
+		expect(clock("2026-12-20T15:05:00Z", "Asia/Jayapura")).toBe("00.05 WIT");
+	});
+});
+
+describe("numbers", () => {
+	it("decimal uses an Indonesian comma", () => {
+		expect(decimal(18.4)).toBe("18,4");
+		expect(decimal(14.56)).toBe("14,6");
+		expect(decimal(1234)).toBe("1.234");
+	});
+
+	it("file sizes in KB or MB", () => {
+		expect(fileSize(900)).toBe("1 KB");
+		expect(fileSize(123_456)).toBe("123 KB");
+		expect(fileSize(2_500_000)).toBe("2,5 MB");
+	});
+});

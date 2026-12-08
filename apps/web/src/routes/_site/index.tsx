@@ -1,32 +1,130 @@
 import { createFileRoute, useLoaderData } from "@tanstack/react-router";
-import { useEffect } from "react";
-import { Hero } from "@/components/site/hero";
+import {
+	getPublicApbdes,
+	getPublicContacts,
+	getPublicGovernment,
+	getPublicPartners,
+	getPublicQuickLinks,
+	getPublicVillageMap,
+	getPublicWelcome,
+	listPublicAlbums,
+	listPublicAnnouncements,
+	listPublicDocuments,
+	listPublicEvents,
+	listPublicNews,
+} from "@/api/public/client";
+import type { PublicHolder } from "@/api/public/model";
+import { AnnouncementBar } from "@/components/site/home/announcement-bar";
+import { ApbdesSummary } from "@/components/site/home/apbdes";
+import { ImportantContacts } from "@/components/site/home/contacts";
+import { LatestDocuments } from "@/components/site/home/documents";
+import { UpcomingEvents } from "@/components/site/home/events";
+import { Gallery } from "@/components/site/home/gallery";
+import { HomeHero } from "@/components/site/home/hero";
+import { LatestNews } from "@/components/site/home/news";
+import { Partners } from "@/components/site/home/partners";
+import { Region } from "@/components/site/home/region";
+import { Tiles } from "@/components/site/home/tiles";
+import { Welcome } from "@/components/site/home/welcome";
+import { optional } from "@/lib/site/optional";
 import { seoHead } from "@/lib/site/route-options";
 import type { Seo } from "@/lib/site/seo";
-import { installYoutubeFacade } from "@/lib/youtube-facade";
 
 const SEO: Seo = { title: "Beranda", path: "/" };
 
+const held = (
+	holder: PublicHolder | null | undefined,
+): holder is PublicHolder => Boolean(holder?.official);
+
+// Every section's data at once. A 404 or an empty list hides the section
+// (D-58); any other error fails the page. The Village comes from the layout.
+async function loadHome() {
+	const [
+		announcements,
+		news,
+		events,
+		albums,
+		apbdes,
+		map,
+		government,
+		welcome,
+		documents,
+		contacts,
+		partners,
+		links,
+	] = await Promise.all([
+		optional(listPublicAnnouncements()),
+		optional(listPublicNews({ page: "1" })),
+		optional(listPublicEvents({ when: "upcoming" })),
+		optional(listPublicAlbums({ page: "1" })),
+		optional(getPublicApbdes()),
+		optional(getPublicVillageMap()),
+		optional(getPublicGovernment()),
+		optional(getPublicWelcome()),
+		optional(listPublicDocuments({ page: 1 })),
+		optional(getPublicContacts()),
+		optional(getPublicPartners()),
+		optional(getPublicQuickLinks()),
+	]);
+	return {
+		seo: SEO,
+		announcement: announcements?.[0] ?? null,
+		news: news?.items.slice(0, 4) ?? [],
+		events: events?.items.slice(0, 3) ?? [],
+		albums: albums?.items.slice(0, 4) ?? [],
+		apbdes,
+		map,
+		// The head and up to three officials; vacant Positions are left out.
+		officials: government
+			? [
+					government.head,
+					...government.officials.filter(held).slice(0, 3),
+				].filter(held)
+			: [],
+		welcome,
+		documents: documents?.items.slice(0, 3) ?? [],
+		contacts:
+			contacts
+				?.flatMap((group) =>
+					group.contacts.map((c) => ({ ...c, category: group.category.name })),
+				)
+				.slice(0, 4) ?? [],
+		partners: partners ?? [],
+		links: links ?? [],
+	};
+}
+
 export const Route = createFileRoute("/_site/")({
-	loader: () => ({ seo: SEO }),
+	loader: loadHome,
 	head: seoHead,
 	component: Home,
 });
 
+// The home page's sections in their fixed order (D-58).
 function Home() {
 	// The layout renders its pages only once the Village exists.
 	const village = useLoaderData({
 		from: "/_site",
 		select: (data) => data.village,
 	});
-	useEffect(() => installYoutubeFacade(), []);
+	const data = Route.useLoaderData();
 	if (!village) return null;
+	const zone = village.time_zone;
 
 	return (
-		<Hero
-			name={village.name}
-			hero={village.hero}
-			overviewHtml={village.overview_html}
-		/>
+		<>
+			<HomeHero village={village} links={data.links} />
+			<AnnouncementBar item={data.announcement} />
+			<Tiles />
+			<LatestNews items={data.news} zone={zone} />
+			<UpcomingEvents items={data.events} zone={zone} />
+			<Gallery items={data.albums} />
+			<ApbdesSummary apbdes={data.apbdes} zone={zone} />
+			<Region map={data.map} hasRw={village.settings.region_has_rw} />
+			<Welcome welcome={data.welcome} officials={data.officials} zone={zone} />
+			<LatestDocuments items={data.documents} />
+			<ImportantContacts items={data.contacts} />
+			<Partners items={data.partners} />
+		</>
 	);
 }

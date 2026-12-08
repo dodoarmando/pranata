@@ -14,14 +14,14 @@ test.afterAll(() => {
 test("fresh site shows only the hero and no population or service button", async ({
 	page,
 }) => {
-	// D-58: empty sections are hidden; D-04: no service button without a
-	// service address, and no population data at all.
+	// D-58: empty sections are hidden, and the fixed tiles always show; D-04:
+	// no service button without a service address, and no population data.
 	const res = await page.goto("/", { waitUntil: "networkidle" });
 	expect(res?.status()).toBe(200);
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
 		VILLAGE_HEADING,
 	);
-	await expect(page.locator("main section h2")).toHaveCount(0);
+	await expect(page.locator("main section h2")).toHaveText(["Akses cepat"]);
 	await expect(page.getByRole("link", { name: /Layanan Desa/i })).toHaveCount(
 		0,
 	);

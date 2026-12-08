@@ -12,13 +12,13 @@ import {
 } from "@playwright/test";
 import exifr from "exifr";
 import { analyzeAxe } from "./axe";
+import { SEED } from "./seed/site-seed";
 import {
 	ADMIN_PASSWORD,
 	ADMIN_USERNAME,
 	accessLink,
 	ORIGIN,
 	OVERVIEW_TEXT,
-	VILLAGE_HEADING,
 } from "./stack";
 
 const PHOTO = resolve(import.meta.dirname, "fixtures/gps-photo.jpg");
@@ -223,9 +223,13 @@ test.describe("admin profile", () => {
 		const home = await visitor.newPage();
 		await home.goto(ORIGIN);
 		await expect(home.getByRole("heading", { level: 1 })).toHaveText(
-			VILLAGE_HEADING,
+			SEED.hero.heading,
 		);
-		await expect(home.getByText(OVERVIEW_TEXT)).toBeVisible();
+		// The home page has no overview section (D-58); it describes the page.
+		await expect(home.locator('meta[name="description"]')).toHaveAttribute(
+			"content",
+			new RegExp(OVERVIEW_TEXT),
+		);
 		await visitor.close();
 	});
 
@@ -318,7 +322,9 @@ test.describe("admin profile", () => {
 		await expectHomeToContain(visitor.request, "/media/");
 		const home = await visitor.newPage();
 		await home.goto(ORIGIN);
-		const hero = home.locator("section img[srcset]");
+		const hero = home
+			.locator("section", { has: home.getByRole("heading", { level: 1 }) })
+			.locator("img[srcset]");
 		await expect(hero).toBeVisible();
 		const url = await hero.getAttribute("src");
 		expect(url).toMatch(/^\/media\//);
