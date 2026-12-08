@@ -3,10 +3,12 @@ import { createIsomorphicFn } from "@tanstack/react-start";
 import { setResponseStatus } from "@tanstack/react-start/server";
 import { useEffect } from "react";
 import { errorCode } from "@/api/fetcher";
-import { getPublicVillage } from "@/api/generated/public/public";
+import { getPublicVillage } from "@/api/public/client";
 import { SiteFooter } from "@/components/site/footer";
 import { SiteHeader } from "@/components/site/header";
 import { Hero } from "@/components/site/hero";
+import { seoHead } from "@/lib/site/route-options";
+import type { Seo } from "@/lib/site/seo";
 import { installYoutubeFacade } from "@/lib/youtube-facade";
 
 // During SSR the response must carry 503 so crawlers and the HTML cache skip it.
@@ -14,30 +16,21 @@ const markUnavailable = createIsomorphicFn().server(() => {
 	setResponseStatus(503);
 });
 
+const SEO: Seo = { title: "Beranda", path: "/" };
+
 export const Route = createFileRoute("/")({
 	loader: async () => {
 		try {
-			return { village: await getPublicVillage() };
+			return { village: await getPublicVillage(), seo: SEO };
 		} catch (error) {
 			if (errorCode(error) === "village_not_initialized") {
 				markUnavailable();
-				return { village: null };
+				return { village: null, seo: SEO };
 			}
 			throw error;
 		}
 	},
-	head: ({ loaderData }) => {
-		const village = loaderData?.village;
-		return {
-			meta: [
-				{
-					title: village
-						? `Desa ${village.name} — Situs Resmi Pemerintah Desa`
-						: "Situs desa belum disiapkan",
-				},
-			],
-		};
-	},
+	head: seoHead,
 	component: Home,
 });
 

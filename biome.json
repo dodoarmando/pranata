@@ -51,7 +51,69 @@
 			"includes": [
 				"apps/web/src/routes/**",
 				"!apps/web/src/routes/admin/**",
-				"!apps/web/src/routes/admin.tsx"
+				"!apps/web/src/routes/admin.tsx",
+				"!apps/web/src/routes/masuk.tsx",
+				"!apps/web/src/routes/akses.tsx",
+				"apps/web/src/components/site/**",
+				"apps/web/src/lib/site/**"
+			],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"@/admin",
+											"@/admin/**",
+											"@/routes/admin",
+											"@/routes/admin/**",
+											"./admin",
+											"./admin/**"
+										],
+										"message": "Public code must not import admin modules (D-08)"
+									},
+									{
+										"group": ["..", "../**"],
+										"message": "Public code imports other modules via @/ (D-08)"
+									},
+									{
+										"group": ["@/api/generated", "@/api/generated/**"],
+										"message": "Public code stays lean (D-08); see plan R1-D Task 1"
+									},
+									{
+										"group": ["@tanstack/react-query"],
+										"message": "Public code stays lean (D-08); see plan R1-D Task 1"
+									},
+									{
+										"group": ["@base-ui/**"],
+										"message": "Public code stays lean (D-08); see plan R1-D Task 1"
+									},
+									{
+										"group": ["lucide-react"],
+										"message": "Public code stays lean (D-08); see plan R1-D Task 1"
+									},
+									{
+										"group": ["@/lib/utils"],
+										"message": "Public code stays lean (D-08); see plan R1-D Task 1"
+									},
+									{
+										"group": ["@/components/ui/*", "!@/components/ui/site"],
+										"message": "Public code stays lean (D-08); see plan R1-D Task 1"
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": [
+				"apps/web/src/routes/masuk.tsx",
+				"apps/web/src/routes/akses.tsx"
 			],
 			"linter": {
 				"rules": {

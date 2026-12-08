@@ -6,6 +6,9 @@ export function getRouter() {
 	return createRouter({
 		routeTree,
 		scrollRestoration: true,
+		// Fetch a route's lazy chunk and its loader data on hover or touch, so
+		// the split loader costs no extra round trip on client navigation.
+		defaultPreload: "intent",
 		// The server entry swaps this token for a per-response nonce (see server/handler.ts).
 		ssr:
 			typeof window === "undefined" ? { nonce: NONCE_PLACEHOLDER } : undefined,

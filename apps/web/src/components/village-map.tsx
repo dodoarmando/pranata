@@ -1,6 +1,6 @@
 import type { Map as LeafletMap } from "leaflet";
 import { useEffect, useRef, useState } from "react";
-import type { Landmark, LatLng, TileInfo } from "@/api/generated/model";
+import type { Landmark, LatLng, TileInfo } from "@/api/public/model";
 
 type Leaflet = typeof import("leaflet");
 
