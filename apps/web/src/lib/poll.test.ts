@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@rstest/core";
+import { afterEach, describe, expect, it } from "@rstest/core";
 import { ApiError } from "@/api/fetcher";
 import { PollGaveUp, PollTimedOut, pollDelay, waitUntilReady } from "./poll";
 
@@ -96,5 +96,72 @@ describe("waitUntilReady", () => {
 		);
 		expect(seen[0]?.aborted).toBe(true);
 		expect(seen[1]?.aborted).toBe(false);
+	});
+});
+
+describe("waitUntilReady without AbortSignal.any", () => {
+	const pending = { status: "pending" };
+	const ready = { status: "ready" };
+	const original = AbortSignal.any;
+	const clock = () => {
+		let now = 0;
+		return {
+			now: () => now,
+			sleep: async (ms: number) => {
+				now += ms;
+			},
+		};
+	};
+
+	function withoutAny() {
+		(AbortSignal as { any?: unknown }).any = undefined;
+	}
+
+	afterEach(() => {
+		AbortSignal.any = original;
+	});
+
+	it("still resolves a read when a signal is given", async () => {
+		withoutAny();
+		const result = await waitUntilReady(pending, () => Promise.resolve(ready), {
+			...clock(),
+			signal: new AbortController().signal,
+		});
+		expect(result).toBe(ready);
+	});
+
+	it("still bounds a read that never answers", async () => {
+		withoutAny();
+		const answers = [
+			() => new Promise<{ status: string }>(() => {}),
+			() => Promise.resolve(ready),
+		];
+		const result = await waitUntilReady(
+			pending,
+			() => (answers.shift() as () => Promise<{ status: string }>)(),
+			{
+				...clock(),
+				readTimeoutMs: 20,
+				signal: new AbortController().signal,
+			},
+		);
+		expect(result).toBe(ready);
+	});
+
+	it("still stops polling when the caller aborts", async () => {
+		withoutAny();
+		const controller = new AbortController();
+		let reads = 0;
+		const result = await waitUntilReady(
+			pending,
+			() => {
+				reads += 1;
+				controller.abort();
+				return new Promise<{ status: string }>(() => {});
+			},
+			{ ...clock(), signal: controller.signal },
+		);
+		expect(result).toBe(pending);
+		expect(reads).toBe(1);
 	});
 });
