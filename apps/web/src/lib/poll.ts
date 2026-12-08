@@ -44,6 +44,32 @@ export function sleepUnlessAborted(
 	});
 }
 
+// One signal that fires when either does. `AbortSignal.any` is Chrome 116 /
+// Safari 17.4 and later, older browsers get the hand-made version.
+function either(
+	a: AbortSignal,
+	b: AbortSignal,
+): {
+	signal: AbortSignal;
+	release: () => void;
+} {
+	if (typeof AbortSignal.any === "function") {
+		return { signal: AbortSignal.any([a, b]), release: () => {} };
+	}
+	const controller = new AbortController();
+	const fire = () => controller.abort();
+	if (a.aborted || b.aborted) fire();
+	a.addEventListener("abort", fire, { once: true });
+	b.addEventListener("abort", fire, { once: true });
+	return {
+		signal: controller.signal,
+		release: () => {
+			a.removeEventListener("abort", fire);
+			b.removeEventListener("abort", fire);
+		},
+	};
+}
+
 // Settles with `read`, or rejects when `signal` fires, even if `read` ignores
 // the signal and hangs.
 function bounded<T>(
@@ -91,17 +117,23 @@ export async function waitUntilReady<T extends { status: string }>(
 		}
 		await sleep(pollDelay(attempt), signal);
 		if (signal?.aborted) return item;
+		let release = () => {};
 		try {
 			const limit = AbortSignal.timeout(readTimeoutMs);
-			item = await bounded(
-				read,
-				signal ? AbortSignal.any([signal, limit]) : limit,
-			);
+			let combined = limit;
+			if (signal) {
+				const both = either(signal, limit);
+				combined = both.signal;
+				release = both.release;
+			}
+			item = await bounded(read, combined);
 			offline = false;
 		} catch (error) {
 			if (signal?.aborted) return item;
 			if (error instanceof ApiError) throw error;
 			offline = true;
+		} finally {
+			release();
 		}
 	}
 	return item;
