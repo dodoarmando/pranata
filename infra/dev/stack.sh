@@ -185,6 +185,7 @@ up() {
         -v "$media_dir:/media:z" "localhost/pranata-api:$tag" serve >/dev/null
     podman run -d --pod "$pod" --label "$owner_label" --name "$pod-web" \
         -e "PRANATA_API_INTERNAL_URL=http://127.0.0.1:8080" \
+        -e "PRANATA_PUBLIC_ORIGIN=$origin" \
         -e "PRANATA_PURGE_TOKEN=$purge_token" \
         "localhost/pranata-web:$tag" >/dev/null
     podman run -d --pod "$pod" --label "$owner_label" --name "$pod-caddy" \
