@@ -42,6 +42,12 @@ pub trait Storage: Send + Sync {
     /// Fails when `rel` is not a plain relative path or the removal fails.
     async fn delete(&self, rel: &str) -> Result<()>;
 
+    /// When the file under `rel` was last written, or `None` when it is gone.
+    ///
+    /// # Errors
+    /// Fails when `rel` is not a plain relative path or the lookup fails.
+    async fn modified(&self, rel: &str) -> Result<Option<OffsetDateTime>>;
+
     /// Every file stored under the directory `prefix`, at any depth. A prefix
     /// that holds nothing yields an empty list.
     ///
@@ -110,6 +116,15 @@ impl Storage for LocalStorage {
             Ok(()) => Ok(()),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
             Err(error) => Err(error).with_context(|| format!("removing {}", path.display())),
+        }
+    }
+
+    async fn modified(&self, rel: &str) -> Result<Option<OffsetDateTime>> {
+        let path = self.resolve(rel)?;
+        match tokio::fs::metadata(&path).await {
+            Ok(meta) => Ok(Some(meta.modified()?.into())),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error).with_context(|| format!("reading {}", path.display())),
         }
     }
 

@@ -1085,6 +1085,109 @@ async fn sweep_removes_orphans_only(pool: PgPool) {
     assert!((next - 86_400.0).abs() < 60.0, "next sweep in {next} s");
 }
 
+/// Storage that, at the sweep's re-check of a candidate, lets an identical upload land: the
+/// file is rewritten and an asset row owns its hex, as it happens when an
+/// upload runs between the sweep's listing and its deletion. It fires once, on the first
+/// modified-time lookup.
+struct UploadsAfterListing {
+    inner: LocalStorage,
+    pool: PgPool,
+    rel: String,
+    hex: String,
+    insert_owner: bool,
+    rewrite: bool,
+    fired: std::sync::atomic::AtomicBool,
+}
+
+#[async_trait::async_trait]
+impl pranata::media::Storage for UploadsAfterListing {
+    async fn put(&self, rel: &str, bytes: bytes::Bytes) -> anyhow::Result<()> {
+        self.inner.put(rel, bytes).await
+    }
+
+    async fn get(&self, rel: &str) -> anyhow::Result<bytes::Bytes> {
+        self.inner.get(rel).await
+    }
+
+    async fn delete(&self, rel: &str) -> anyhow::Result<()> {
+        self.inner.delete(rel).await
+    }
+
+    async fn list(&self, prefix: &str) -> anyhow::Result<Vec<pranata::media::StoredFile>> {
+        self.inner.list(prefix).await
+    }
+
+    async fn modified(&self, rel: &str) -> anyhow::Result<Option<time::OffsetDateTime>> {
+        if !self.fired.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            if self.insert_owner {
+                sqlx::query(
+                    "INSERT INTO media_assets (sha256, kind, mime, original_name, bytes, status, created_by)
+                     SELECT decode($1, 'hex'), 'image', 'image/jpeg', 'again.jpg', 1, 'pending', id
+                     FROM users LIMIT 1",
+                )
+                .bind(&self.hex)
+                .execute(&self.pool)
+                .await?;
+            }
+            if self.rewrite {
+                self.inner
+                    .put(&self.rel, bytes::Bytes::from_static(b"x"))
+                    .await?;
+            }
+        }
+        self.inner.modified(rel).await
+    }
+}
+
+async fn sweep_with_late_upload(
+    pool: PgPool,
+    insert_owner: bool,
+    rewrite: bool,
+) -> (Harness, String) {
+    let hex = "ab".repeat(32);
+    let rel = format!("originals/ab/{hex}.jpg");
+    let h = Harness::with_state(pool.clone(), |mut state| {
+        let inner = LocalStorage::new(state.config.media_dir.clone());
+        state.storage = std::sync::Arc::new(UploadsAfterListing {
+            inner,
+            pool,
+            rel: rel.clone(),
+            hex: hex.clone(),
+            insert_owner,
+            rewrite,
+            fired: std::sync::atomic::AtomicBool::new(false),
+        });
+        state
+    })
+    .await;
+    h.state
+        .storage
+        .put(&rel, bytes::Bytes::from_static(b"x"))
+        .await
+        .unwrap();
+    age_file(&h, &rel, std::time::Duration::from_hours(2));
+    pranata::media::sweep_orphans(&h.state).await.unwrap();
+    (h, rel)
+}
+
+#[sqlx::test]
+async fn sweep_keeps_a_file_that_gained_an_owner_after_the_listing(pool: PgPool) {
+    let (h, rel) = sweep_with_late_upload(pool, true, false).await;
+    assert!(h.state.storage.get(&rel).await.is_ok(), "owned by now");
+}
+
+#[sqlx::test]
+async fn sweep_keeps_a_file_rewritten_after_the_listing(pool: PgPool) {
+    let (h, rel) = sweep_with_late_upload(pool, false, true).await;
+    assert!(h.state.storage.get(&rel).await.is_ok(), "fresh by now");
+}
+
+#[sqlx::test]
+async fn sweep_still_deletes_an_untouched_orphan(pool: PgPool) {
+    let (h, rel) = sweep_with_late_upload(pool, false, false).await;
+    assert!(h.state.storage.get(&rel).await.is_err());
+}
+
 fn centre_pixel(bytes: &[u8]) -> [u8; 3] {
     let image = image::load_from_memory(bytes).unwrap().to_rgb8();
     image.get_pixel(image.width() / 2, image.height() / 2).0
@@ -1161,6 +1264,10 @@ impl pranata::media::Storage for FailsOnRead {
 
     async fn delete(&self, rel: &str) -> anyhow::Result<()> {
         self.inner.delete(rel).await
+    }
+
+    async fn modified(&self, rel: &str) -> anyhow::Result<Option<time::OffsetDateTime>> {
+        self.inner.modified(rel).await
     }
 
     async fn list(&self, prefix: &str) -> anyhow::Result<Vec<pranata::media::StoredFile>> {
