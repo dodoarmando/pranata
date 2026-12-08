@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { cacheKey } from "./cache-key";
 import { cspHeader, nonce, withNonce } from "./csp";
 import type { CachedPage, HtmlCache } from "./html-cache";
 
@@ -151,11 +152,12 @@ export function createHandler<Ctx = undefined>(deps: HandlerDeps<Ctx>) {
 			!PRIVATE_SEGMENTS.has(segment) &&
 			!SESSION_COOKIE.test(request.headers.get("cookie") ?? "");
 
-		if (!cacheable) {
+		// Null for search and for parameters that are not what a page reads.
+		const key = cacheable ? cacheKey(url) : null;
+		if (key === null) {
 			return toResponse(await renderBuffered(request, context), "BYPASS");
 		}
 
-		const key = `${url.pathname}${url.search}`;
 		const hit = deps.cache.get(key);
 		if (hit !== undefined) {
 			return toResponse(renderedFrom(hit), "HIT");
