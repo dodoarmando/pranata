@@ -1,5 +1,13 @@
-import { expect, type Page, test } from "@playwright/test";
-import type { PublicNewsLookup } from "../src/api/public/model";
+import {
+	type APIRequestContext,
+	expect,
+	type Page,
+	test,
+} from "@playwright/test";
+import type {
+	PublicNewsLookup,
+	PublicVillageMap,
+} from "../src/api/public/model";
 import { analyzeAxe } from "./axe";
 import { SEED } from "./seed/site-seed";
 import { ORIGIN, siteSeed } from "./stack";
@@ -79,6 +87,34 @@ test("cancelled event is labelled", async ({ page }) => {
 	await expect(upcoming.getByText("Dibatalkan", { exact: true })).toHaveCount(
 		0,
 	);
+});
+
+async function publicMap(request: APIRequestContext) {
+	const res = await request.get("/api/public/village/map");
+	expect(res.ok()).toBeTruthy();
+	return (await res.json()) as PublicVillageMap;
+}
+
+test("map loads only on interaction", async ({ page, request }) => {
+	// D-57, D-20, D-08: no Leaflet and no tile until the visitor asks.
+	const map = await publicMap(request);
+	const tileHost = new URL(map.tile.url_template).host;
+	const urls: string[] = [];
+	page.on("request", (req) => urls.push(req.url()));
+	// The tiles themselves are not needed: only that the browser asks for them.
+	await page.route(
+		(url) => url.host === tileHost,
+		(route) => route.abort(),
+	);
+	await page.goto(ORIGIN, { waitUntil: "networkidle" });
+	expect(urls.filter((url) => /leaflet|village-map/i.test(url))).toEqual([]);
+	expect(urls.filter((url) => new URL(url).host === tileHost)).toEqual([]);
+
+	await page.getByRole("button", { name: "Tampilkan peta interaktif" }).click();
+	await expect
+		.poll(() => urls.filter((url) => new URL(url).host === tileHost).length)
+		.toBeGreaterThan(0);
+	expect(urls.some((url) => /leaflet/i.test(url))).toBe(true);
 });
 
 test("directions link has the office coordinates", async ({ page }) => {

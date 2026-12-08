@@ -120,7 +120,11 @@ function Home() {
 			<UpcomingEvents items={data.events} zone={zone} />
 			<Gallery items={data.albums} />
 			<ApbdesSummary apbdes={data.apbdes} zone={zone} />
-			<Region map={data.map} hasRw={village.settings.region_has_rw} />
+			<Region
+				map={data.map}
+				name={village.name}
+				hasRw={village.settings.region_has_rw}
+			/>
 			<Welcome welcome={data.welcome} officials={data.officials} zone={zone} />
 			<LatestDocuments items={data.documents} />
 			<ImportantContacts items={data.contacts} />

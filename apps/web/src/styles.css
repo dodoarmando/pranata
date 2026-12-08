@@ -1291,6 +1291,39 @@ a.home-card:hover h3 {
 	gap: 1rem;
 	justify-items: start;
 }
+.home-map {
+	display: grid;
+	place-content: center;
+	justify-items: center;
+	gap: 1rem;
+	min-height: 20rem;
+	padding: 1.5rem;
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	background: var(--primary-tint);
+	text-align: center;
+}
+.home-map:has(section) {
+	display: block;
+	padding: 0;
+	border: 0;
+}
+.home-map p {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-weight: 500;
+}
+.home-map p svg {
+	flex: none;
+	width: 1.25rem;
+	height: 1.25rem;
+	color: var(--primary);
+}
+.home-map small {
+	color: var(--muted-foreground);
+	font-size: 0.75rem;
+}
 .home-facts {
 	display: grid;
 	width: 100%;
