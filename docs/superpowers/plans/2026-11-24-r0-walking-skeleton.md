@@ -678,6 +678,8 @@ The final whole-branch review of R0 deferred these items, and each later plan ad
 - Shared admin code is repeated: `enqueue_purge`, `invalid` and `lock_village` in `village/map.rs`, `village/landmarks.rs` and `institutions.rs`; the web `errorCode` helper repeats the `ApiError` check (R1-B Tasks 8 and 15, final review).
 - Untested R1-B paths: the wizard without `village.manage`, a Hamlet with no RW, concurrent RW creates and Official renames, a Landmark outside the bounding box, the purge job in `tests/institutions.rs`, the Official label on the Users screen, and the e2e edit, toggle, reorder and photo steps of the Government and Institutions screens (R1-B task reviews).
 
+- All picked up by the R1-C plan (`docs/superpowers/plans/2026-12-02-r1-c-website-content.md`, see its mapping table); released after #61–#82.
+
 ### Carry-over to the Public site plan (R1-D)
 
 - API down gives a 500 with the English Start error page; add stale-if-error and an Indonesian error page (final review).
@@ -705,6 +707,10 @@ The final whole-branch review of R0 deferred these items, and each later plan ad
 - Page addresses are `/halaman/{slug}`, placed under their menu by `listPublicPages`; document links carry `download="{file.name}"` (R1-C plan, Tasks 11 and 14).
 - The home loader calls the section endpoints in parallel; add a `getPublicHome` aggregate only if the D-07 load test needs it (R1-C plan).
 - Search result pages vary by `?q=`; decide how the HTML cache treats them, together with the cache-busting item above (R1-C plan, Task 19).
+
+- Public JS headroom first: the entry chunk is about 115.7 KB of the 120 KB budget (the Playwright total about 118.5 KB); every admin route's `head` and `validateSearch` definitions sit in it, so put the admin route tree behind a lazy boundary or keep those schemas trivial before adding public routes (R1-C final review).
+- An Announcement out of its period still answers `moved` for an old Slug, then 404 at the target; build the 301 only for an Announcement in effect, or make the lookup check the period (R1-C Task 9).
+- `getPublicWelcome` splits paragraphs on blank lines and keeps single newlines inside a paragraph; decide how they render (R1-C Task 18).
 
 ### Carry-over to the Operations and release plan (R1-E)
 
@@ -761,3 +767,13 @@ The final whole-branch review of R0 deferred these items, and each later plan ad
 - The demo seed (D-56) fills the R1-C content: Categories, News Posts in several states, current and ended Announcements, upcoming, past and cancelled Events, Pages under each menu, Albums with photos, Important Contacts by category, Transparency Documents with PDFs, two APBDes years with an amendment and realisations, Partners, Quick Links, the Home Hero and the Head's Welcome (R1-C plan).
 - The install guide notes that migrations create the trusted extensions `unaccent` and `pg_trgm` as the database owner (R1-C plan, Task 19).
 - The N/N-1 test covers that 0.3.0 still reads `village.hero_asset_id` and ignores the R1-C tables (R1-C plan, Task 18).
+- e2e independence: the access.spec axe test depends on the previous serial test, access.spec uses fixed 500 ms waits, and access, village and content specs flaked under load during R1-C; make specs independent and drop fixed waits (R1-C reviews).
+- Orphan sweep scheduling: the next sweep is enqueued before the current job is marked done (a crash in between starts a second daily chain), and a sweep that fails 8 times is not rescheduled until the worker restarts; enqueue in the completion transaction and re-check periodically (R1-C final review).
+- A failed post-commit PDF withdrawal is only logged, so the PDF stays public until the next sweep (up to about 25 h); add an alert, and tests for a failed publish commit and a concurrent publish and withdrawal of a shared file (R1-C Task 14).
+- Search: the typo arm (`word_similarity() >= 0.5` in an OR) prevents index use, so every search scans the published rows; let the D-07 load test decide, and consider the `<%` operator with `pg_trgm.word_similarity_threshold` (R1-C Task 19).
+- Colour management: `has_srgb_colorants` checks colorants only, so a profile with sRGB primaries and another tone curve is not converted; compare the tone-response curves too (R1-C, review of #62).
+- A SIGSEGV was seen once in `tests/rich_text.rs` during a full `cargo test --workspace` (it passes alone at a 128 KB stack; the 200 001-node test peaks near 290 MB RSS); if it recurs, capture a core and the test name, and consider testing `MAX_NODES` through a smaller limit (R1-C final review).
+- Accessibility sweep: axe on `/admin/situs/*/baru` and the read-only editor, and an e2e of the 390 px publication bar menu (R1-C Task 8).
+- The N/N-1 test lists that release 0.3.0 runs on the R1-C schema, and that an unknown `sweep_orphan_files` job fails after its 8 attempts under 0.3.0 (harmless) (R1-C final review).
+- Album uploads: a photo retried after a failed attach keeps its readiness position, and the pick-order reorder is skipped when the admin leaves the album screen mid-batch (R1-C final fix wave).
+- Tidy-ups from R1-C: one helper for status-less ordered lists (`partners.rs`, `quick_links.rs`, `categories.rs`); `slug::change` repeats its caller's checks; `ContentListScreen` reads `?tab=` only at mount; `separator.tsx` and `field.tsx` still use the never-matching `data-horizontal` variants; the Contact Category reference is typed `CategoryId`; deeper audit assertions in the categories, partners, website and APBDes tests (R1-C reviews).
