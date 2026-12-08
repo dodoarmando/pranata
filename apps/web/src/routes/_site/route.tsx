@@ -5,6 +5,7 @@ import { type CSSProperties, useMemo } from "react";
 import { errorCode } from "@/api/fetcher";
 import { getPublicVillage, listPublicPages } from "@/api/public/client";
 import type { PublicPageLink, VillageProfile } from "@/api/public/model";
+import { A11yLauncher } from "@/components/site/a11y-launcher";
 import { BareSiteHeader } from "@/components/site/error-page";
 import { SiteFooter } from "@/components/site/footer";
 import { SiteHeader } from "@/components/site/header";
@@ -19,7 +20,7 @@ const markUnavailable = createIsomorphicFn().server(() => {
 type SiteData = { village: VillageProfile | null; menuPages: PublicPageLink[] };
 
 // Every public page sits in this layout: it loads the Village and the menu's
-// Pages once, and renders the header and the footer.
+// Pages once, and renders the header, the footer and the accessibility panel.
 export const Route = createFileRoute("/_site")({
 	loader: async (): Promise<SiteData> => {
 		try {
@@ -63,6 +64,7 @@ function SiteLayout() {
 				<Outlet />
 			</main>
 			<SiteFooter village={village} />
+			<A11yLauncher />
 		</div>
 	);
 }

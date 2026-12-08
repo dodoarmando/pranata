@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { analyzeAxe } from "./axe";
 
 // D-06: the public site is built for a phone first, so every test here runs
@@ -8,6 +8,17 @@ test.use({ viewport: PHONE });
 
 // The seed sets the Village colour to #7a2e0e (e2e/seed/site-seed.ts).
 const SEED_PRIMARY = "rgb(122, 46, 14)";
+
+// The panel's lazy chunk, named in a11y-launcher.tsx.
+const PANEL_CHUNK = /a11y-panel/;
+
+async function fitsViewport(page: Page): Promise<boolean> {
+	return page.evaluate(
+		() =>
+			document.documentElement.scrollWidth <=
+			document.documentElement.clientWidth,
+	);
+}
 
 test("primary colour comes from settings", async ({ page }) => {
 	await page.goto("/");
@@ -87,4 +98,64 @@ test.describe("desktop", () => {
 		await page.getByRole("heading", { level: 1 }).click();
 		await expect(berita).toBeHidden();
 	});
+});
+
+test("accessibility panel loads on demand and persists before first paint", async ({
+	page,
+}) => {
+	const scripts: string[] = [];
+	page.on("request", (req) => {
+		if (req.resourceType() === "script") scripts.push(req.url());
+	});
+	await page.goto("/", { waitUntil: "networkidle" });
+	expect(scripts.filter((url) => PANEL_CHUNK.test(url))).toEqual([]);
+
+	const launcher = page.getByRole("button", {
+		name: "Buka pengaturan aksesibilitas",
+	});
+	await launcher.click();
+	const panel = page.getByRole("region", { name: "Aksesibilitas" });
+	await expect(panel).toBeVisible();
+	expect(scripts.some((url) => PANEL_CHUNK.test(url))).toBe(true);
+	await expect(
+		page.getByRole("button", { name: "Tutup pengaturan aksesibilitas" }),
+	).toBeFocused();
+	expect((await analyzeAxe(page)).violations).toEqual([]);
+
+	await page.getByRole("button", { name: "Teks sangat besar" }).click();
+	const contrast = page.getByRole("switch", { name: /Kontras tinggi/ });
+	await contrast.click();
+	await expect(contrast).toHaveAttribute("aria-checked", "true");
+
+	await page.keyboard.press("Escape");
+	await expect(panel).toBeHidden();
+	await expect(launcher).toBeFocused();
+
+	await page.reload({ waitUntil: "domcontentloaded" });
+	const applied = await page.evaluate(() => ({
+		size: document.documentElement.style.fontSize,
+		contrast: document.documentElement.classList.contains("a11y-contrast"),
+	}));
+	expect(applied).toEqual({ size: "125%", contrast: true });
+});
+
+test("largest text keeps pages within the viewport", async ({ page }) => {
+	await page.addInitScript(() => {
+		localStorage.setItem(
+			"a11y",
+			JSON.stringify({ size: "125%", contrast: true }),
+		);
+	});
+	await page.goto("/", { waitUntil: "networkidle" });
+	expect(
+		await page.evaluate(() => document.documentElement.style.fontSize),
+	).toBe("125%");
+	expect(await fitsViewport(page)).toBe(true);
+
+	await page.getByRole("button", { name: "Buka menu" }).click();
+	const menu = page.getByRole("navigation", { name: "Menu utama" });
+	await expect(menu).toBeVisible();
+	expect(await fitsViewport(page)).toBe(true);
+	await page.getByRole("button", { name: "Tutup menu" }).click();
+	await expect(menu).toBeHidden();
 });
