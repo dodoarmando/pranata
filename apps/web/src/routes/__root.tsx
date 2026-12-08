@@ -6,6 +6,8 @@ import {
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ErrorPage } from "@/components/site/error-page";
+import { NONCE_PLACEHOLDER } from "@/lib/nonce";
+import { A11Y_PREPAINT } from "@/lib/site/a11y";
 import "@/styles.css";
 
 export const Route = createRootRoute({
@@ -30,8 +32,19 @@ function RootComponent() {
 
 function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
 	return (
-		<html lang="id">
+		// The pre-paint script sets a font size and classes on <html> before
+		// React hydrates it.
+		<html lang="id" suppressHydrationWarning>
 			<head>
+				{/* First in <head>, so stored accessibility settings apply before the
+				    first paint (D-09). The server swaps in the response nonce (D-36);
+				    browsers hide a nonce from the DOM, hence suppressHydrationWarning. */}
+				<script
+					nonce={NONCE_PLACEHOLDER}
+					suppressHydrationWarning
+					// biome-ignore lint/security/noDangerouslySetInnerHtml: a constant from lib/site/a11y, no user input.
+					dangerouslySetInnerHTML={{ __html: A11Y_PREPAINT }}
+				/>
 				<HeadContent />
 			</head>
 			<body>
