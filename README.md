@@ -56,14 +56,16 @@ cargo install sqlx-cli --locked --no-default-features --features rustls,postgres
 
 4. Open the Access Link in a browser and set a password (10 to 128 characters). Then sign in at `/masuk`. While no Village exists, the admin sends you to **Siapkan desa** (the Setup Wizard): enter a 10-digit code from the bundled region dataset (`apps/api/data/region-codes.csv.gz`), for example `14.05.03.2002`, press **Periksa** to check the names it finds, choose what the village calls its Hamlets, and press **Siapkan desa**. `just dev-village-init 14.05.03.2002` does the same from the command line.
 
-5. Describe the village under **Desa**: **Profil desa** (overview, hero photo, Vision and Mission), **Wilayah** (Hamlets, RW and RT), **Peta** (office location, village facts, boundary and Landmarks), **Perangkat desa** (Positions, Officials and Tenures), **Lembaga desa** (Institutions), **Indeks Desa** (yearly Editions) and **Pengaturan desa** (logo, colour, contacts, office hours, social links). After you save, `http://localhost:3000/` shows the profile changes.
+5. Describe the village under **Desa**: **Profil desa** (overview, Vision and Mission), **Wilayah** (Hamlets, RW and RT), **Peta** (office location, village facts, boundary and Landmarks), **Perangkat desa** (Positions, Officials and Tenures), **Lembaga desa** (Institutions), **Indeks Desa** (yearly Editions) and **Pengaturan desa** (logo, colour, contacts, office hours, social links). After you save, `http://localhost:3000/` shows the profile changes.
 
-6. Try the access screens under **Sistem**: **Pengguna** (Users, with Access Links for new Users and the Official each User is linked to), **Peran** (Roles built from the Permission catalogue) and **Log audit** (Audit Log). Sensitive actions ask for your password again when you have not confirmed it in the last 10 minutes. Add a passkey under **Keamanan akun** in the account menu; browsers allow passkeys on `http://localhost`.
+6. Fill the website under **Situs web**: **Hero beranda** (home photo and heading), **Sambutan Kepala Desa** (signed from the village head's Tenure), **Berita**, **Pengumuman**, **Agenda**, **Halaman**, **Galeri**, **Kontak penting**, **Mitra**, **Tautan cepat**, **Dokumen transparansi** (PDFs) and **Ringkasan APBDes** (needs the `budget.manage` Permission). News Posts, Announcements, Events, Pages, Albums, Important Contacts and Transparency Documents move from **Draf** to **Diajukan** to **Terbit**: a User with only `content.write` writes and submits, a User with `content.publish` publishes. The admin home (`/admin`) is a dashboard of what waits for you, such as content to publish and village data still missing. The public pages for this content come in the next release; until then, `/api/public/*` (for example `/api/public/news`, `/api/public/search?q=…`) returns what is published.
 
-To start over with an empty database, remove the container and the uploaded files, then repeat from step 1:
+7. Try the access screens under **Sistem**: **Pengguna** (Users, with Access Links for new Users and the Official each User is linked to), **Peran** (Roles built from the Permission catalogue) and **Log audit** (Audit Log). Sensitive actions ask for your password again when you have not confirmed it in the last 10 minutes. Add a passkey under **Keamanan akun** in the account menu; browsers allow passkeys on `http://localhost`.
+
+To start over with an empty database, remove the container with its volume and the uploaded files, then repeat from step 1. Do the same if `just db-migrate` reports that an applied migration changed:
 
 ```sh
-podman rm -f pranata-db
+podman rm -fv pranata-db
 rm -rf target/dev-media
 ```
 
