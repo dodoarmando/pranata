@@ -1,7 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PageForm } from "@/admin/content/page-form";
+import { useDocumentTitle } from "@/admin/document-title";
 
 export const Route = createFileRoute("/admin/situs/halaman/baru")({
-	head: () => ({ meta: [{ title: "Buat halaman · Admin Pranata" }] }),
-	component: () => <PageForm item={null} />,
+	component: () => {
+		useDocumentTitle("Buat halaman");
+		return <PageForm item={null} />;
+	},
 });

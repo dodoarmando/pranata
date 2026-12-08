@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { MoreHorizontalIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useDocumentTitle } from "@/admin/document-title";
 import { errorMessage } from "@/admin/government/error-message";
 import { RefreshFailed } from "@/admin/government/shared";
 import { OrderButtons } from "@/admin/order-buttons";
@@ -44,12 +45,14 @@ import { hamletLabel, headTitle, unitNumber } from "@/lib/region-labels";
 import { move } from "@/lib/reorder";
 
 export const Route = createFileRoute("/admin/desa/wilayah")({
-	head: () => ({ meta: [{ title: "Wilayah · Admin Pranata" }] }),
-	component: () => (
-		<RequirePermission permission="village.manage">
-			<RegionPage />
-		</RequirePermission>
-	),
+	component: () => {
+		useDocumentTitle("Wilayah");
+		return (
+			<RequirePermission permission="village.manage">
+				<RegionPage />
+			</RequirePermission>
+		);
+	},
 });
 
 // A unit the menu and dialogs act on. `name` is set for a Hamlet, `number` for

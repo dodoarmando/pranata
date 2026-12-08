@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useDocumentTitle } from "@/admin/document-title";
 import { errorMessage } from "@/admin/government/error-message";
 import { Empty, RowMenu } from "@/admin/government/shared";
 import { RequirePermission } from "@/admin/require-permission";
@@ -67,12 +68,14 @@ import {
 } from "@/lib/indeks-desa";
 
 export const Route = createFileRoute("/admin/desa/indeks-desa")({
-	head: () => ({ meta: [{ title: "Indeks Desa · Admin Pranata" }] }),
-	component: () => (
-		<RequirePermission permission="village.manage">
-			<IndeksDesaPage />
-		</RequirePermission>
-	),
+	component: () => {
+		useDocumentTitle("Indeks Desa");
+		return (
+			<RequirePermission permission="village.manage">
+				<IndeksDesaPage />
+			</RequirePermission>
+		);
+	},
 });
 
 const STATUS_ITEMS = (Object.keys(STATUS_LABELS) as EditionStatus[]).map(

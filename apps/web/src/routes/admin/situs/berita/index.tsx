@@ -5,16 +5,17 @@ import {
 	statusColumn,
 	titleColumn,
 } from "@/admin/content/content-list";
+import { useDocumentTitle } from "@/admin/document-title";
 import { Badge } from "@/components/ui/badge";
 import { tabSearch } from "@/lib/tab-search";
 
 export const Route = createFileRoute("/admin/situs/berita/")({
 	validateSearch: tabSearch,
-	head: () => ({ meta: [{ title: "Berita · Admin Pranata" }] }),
 	component: NewsList,
 });
 
 function NewsList() {
+	useDocumentTitle("Berita");
 	return (
 		<ContentListScreen
 			kind="news_post"

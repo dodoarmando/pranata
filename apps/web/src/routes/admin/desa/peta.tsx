@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
+import { useDocumentTitle } from "@/admin/document-title";
 import { errorMessage } from "@/admin/government/error-message";
 import { BoundaryCard } from "@/admin/map/boundary-card";
 import {
@@ -48,12 +49,14 @@ import {
 import { move } from "@/lib/reorder";
 
 export const Route = createFileRoute("/admin/desa/peta")({
-	head: () => ({ meta: [{ title: "Peta desa · Admin Pranata" }] }),
-	component: () => (
-		<RequirePermission permission="village.manage">
-			<MapPage />
-		</RequirePermission>
-	),
+	component: () => {
+		useDocumentTitle("Peta desa");
+		return (
+			<RequirePermission permission="village.manage">
+				<MapPage />
+			</RequirePermission>
+		);
+	},
 });
 
 const COORDINATE_COPY =

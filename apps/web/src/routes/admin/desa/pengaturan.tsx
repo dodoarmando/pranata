@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
+import { useDocumentTitle } from "@/admin/document-title";
 import { RequirePermission } from "@/admin/require-permission";
 import { useStaleWrite } from "@/admin/stale-write";
 import type {
@@ -48,12 +49,14 @@ import { pickVariant } from "@/lib/media";
 import { DAY_LABELS, groupOfficeHours } from "@/lib/office-hours";
 
 export const Route = createFileRoute("/admin/desa/pengaturan")({
-	head: () => ({ meta: [{ title: "Pengaturan desa · Admin Pranata" }] }),
-	component: () => (
-		<RequirePermission permission="village.manage">
-			<SettingsPage />
-		</RequirePermission>
-	),
+	component: () => {
+		useDocumentTitle("Pengaturan desa");
+		return (
+			<RequirePermission permission="village.manage">
+				<SettingsPage />
+			</RequirePermission>
+		);
+	},
 });
 
 const PRODUCT_COLOUR = "#006d4b";

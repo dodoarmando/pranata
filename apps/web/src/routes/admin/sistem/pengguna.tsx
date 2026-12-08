@@ -3,6 +3,7 @@ import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { MoreHorizontalIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useDocumentTitle } from "@/admin/document-title";
 import { RequirePermission } from "@/admin/require-permission";
 import { initials } from "@/admin/session";
 import { useSudo } from "@/admin/sudo";
@@ -60,12 +61,14 @@ import {
 import { messageFor } from "@/lib/errors";
 
 export const Route = createFileRoute("/admin/sistem/pengguna")({
-	head: () => ({ meta: [{ title: "Pengguna · Admin Pranata" }] }),
-	component: () => (
-		<RequirePermission permission="user.manage">
-			<UsersPage />
-		</RequirePermission>
-	),
+	component: () => {
+		useDocumentTitle("Pengguna");
+		return (
+			<RequirePermission permission="user.manage">
+				<UsersPage />
+			</RequirePermission>
+		);
+	},
 });
 
 function errorMessage(error: unknown): string {

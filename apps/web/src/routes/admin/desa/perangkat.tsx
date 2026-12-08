@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useDocumentTitle } from "@/admin/document-title";
 import { errorMessage } from "@/admin/government/error-message";
 import {
 	OfficialDialog,
@@ -60,12 +61,14 @@ import { move } from "@/lib/reorder";
 import { formatDate, TENURE_KIND_LABELS, todayIn } from "@/lib/tenure-labels";
 
 export const Route = createFileRoute("/admin/desa/perangkat")({
-	head: () => ({ meta: [{ title: "Perangkat desa · Admin Pranata" }] }),
-	component: () => (
-		<RequirePermission permission="village.manage">
-			<GovernmentPage />
-		</RequirePermission>
-	),
+	component: () => {
+		useDocumentTitle("Perangkat desa");
+		return (
+			<RequirePermission permission="village.manage">
+				<GovernmentPage />
+			</RequirePermission>
+		);
+	},
 });
 
 function GovernmentPage() {
