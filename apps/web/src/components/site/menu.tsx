@@ -45,13 +45,24 @@ export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 		if (focusButton) button.current?.focus();
 	}, []);
 
-	// The page behind the open drawer does not scroll.
+	// The page behind the open drawer neither scrolls nor takes focus (WCAG
+	// 2.4.3, 2.4.11): it is inert, and focus moves to the drawer's first item.
 	useEffect(() => {
 		if (!open) return;
 		const previous = document.body.style.overflow;
 		document.body.style.overflow = "hidden";
+		const behind = [
+			...(nav.current
+				?.closest(".site")
+				?.querySelectorAll<HTMLElement>(
+					":scope > main, :scope > footer, :scope > .a11y",
+				) ?? []),
+		];
+		for (const element of behind) element.inert = true;
+		nav.current?.querySelector<HTMLElement>("a, summary")?.focus();
 		return () => {
 			document.body.style.overflow = previous;
+			for (const element of behind) element.inert = false;
 		};
 	}, [open]);
 
