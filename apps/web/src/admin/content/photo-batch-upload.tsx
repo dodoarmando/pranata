@@ -209,9 +209,11 @@ export function PhotoBatchUpload({
 									{item.phase === "ready" && item.attach === "done" ? (
 										<CheckCircle2Icon className="size-4 text-primary" />
 									) : null}
-									{item.phase === "ready" && item.attach !== "done"
-										? "Menambahkan ke album…"
-										: PHASE_LABEL[item.phase]}
+									{item.phase === "ready" && item.attach === "failed"
+										? null
+										: item.phase === "ready" && item.attach === "pending"
+											? "Menambahkan ke album…"
+											: PHASE_LABEL[item.phase]}
 								</span>
 							</div>
 							<Progress
