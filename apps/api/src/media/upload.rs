@@ -244,18 +244,13 @@ pub async fn upload_media(
         )
         .fetch_one(&mut *tx)
         .await?;
-        let mut retried = None;
         if existing.status == "failed" {
             let original = original_path(&hex, sniffed);
             retry_failed(&state, &mut tx, &user, existing.id, &original, file, &name).await?;
-            retried = Some(original);
         }
-        if let Err(error) = tx.commit().await {
-            if let Some(original) = retried {
-                discard_original(&state, &original).await;
-            }
-            return Err(error.into());
-        }
+        // A commit error can be ambiguous (the connection may drop after the
+        // database committed), so the original stays; the sweep removes it if the transaction rolled back.
+        tx.commit().await?;
         let asset = load(&state.db, existing.id)
             .await?
             .ok_or_else(|| ApiError::Internal(anyhow::anyhow!("asset vanished")))?;
@@ -273,10 +268,12 @@ pub async fn upload_media(
         discard_original(&state, &original).await;
         return Err(error);
     }
-    if let Err(error) = tx.commit().await {
-        discard_original(&state, &original).await;
-        return Err(error.into());
-    }
+    // A commit error can be ambiguous: the connection may drop after the
+    // database committed, and then the asset and its job need the original.
+    // So the file stays; if the transaction did roll back, the daily orphan
+    // sweep removes it. Only a failure before the commit is a definite
+    // rollback.
+    tx.commit().await?;
 
     let asset = load(&state.db, id)
         .await?
@@ -284,8 +281,9 @@ pub async fn upload_media(
     Ok((StatusCode::CREATED, Json(asset)))
 }
 
-/// Best-effort removal of an original whose upload did not commit; whatever
-/// stays is swept later by `Job::SweepOrphanFiles`.
+/// Best-effort removal of an original whose upload definitely rolled back
+/// (a failure before the commit was attempted); whatever stays is swept later
+/// by `Job::SweepOrphanFiles`. Never call it after a commit error.
 async fn discard_original(state: &AppState, original: &str) {
     if let Err(error) = state.storage.delete(original).await {
         tracing::warn!(%original, error = ?error, "could not remove the original of a failed upload");
