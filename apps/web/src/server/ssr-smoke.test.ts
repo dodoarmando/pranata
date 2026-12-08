@@ -56,7 +56,11 @@ describe("start ssr smoke", () => {
 
 	it("puts the response nonce on every inline script", async () => {
 		const { stdout } = await run("bun", ["-e", script], {
-			env: { ...process.env, PRANATA_API_INTERNAL_URL: apiUrl },
+			env: {
+				...process.env,
+				PRANATA_API_INTERNAL_URL: apiUrl,
+				PRANATA_PUBLIC_ORIGIN: "https://desa.example",
+			},
 		});
 		const out = JSON.parse(stdout.trim().split("\n").at(-1) ?? "{}") as {
 			status: number;

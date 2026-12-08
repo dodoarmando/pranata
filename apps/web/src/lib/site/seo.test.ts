@@ -1,0 +1,185 @@
+import { describe, expect, it } from "@rstest/core";
+import { buildHead, notFoundHead, type Seo, textFromHtml } from "./seo";
+
+const ORIGIN = "https://desa.example";
+const VILLAGE = { name: "Contoh", overview_html: "<p>Desa &amp; warga</p>" };
+
+type Tag = Record<string, unknown>;
+
+function meta(head: { meta: Tag[] }, key: string): string | undefined {
+	const tag = head.meta.find((m) => m.name === key || m.property === key);
+	return tag?.content as string | undefined;
+}
+
+function title(head: { meta: Tag[] }): unknown {
+	return head.meta.find((m) => "title" in m)?.title;
+}
+
+function canonical(head: { links: Tag[] }): unknown {
+	return head.links.find((l) => l.rel === "canonical")?.href;
+}
+
+describe("buildHead", () => {
+	it("home title names the village", () => {
+		const head = buildHead({ title: "Beranda", path: "/" }, VILLAGE, ORIGIN);
+		expect(title(head)).toBe("Desa Contoh — Situs Resmi Pemerintah Desa");
+		expect(canonical(head)).toBe("https://desa.example/");
+		expect(meta(head, "og:url")).toBe("https://desa.example/");
+		expect(meta(head, "og:site_name")).toBe("Desa Contoh");
+		expect(meta(head, "og:locale")).toBe("id_ID");
+		expect(meta(head, "og:type")).toBe("website");
+	});
+
+	it("page title gets the village suffix", () => {
+		const head = buildHead(
+			{ title: "Berita", path: "/berita" },
+			VILLAGE,
+			ORIGIN,
+		);
+		expect(title(head)).toBe("Berita · Desa Contoh");
+		expect(meta(head, "og:title")).toBe("Berita · Desa Contoh");
+	});
+
+	it("canonical keeps only the page's own parameters", () => {
+		const head = buildHead(
+			{ title: "Berita", path: "/berita", query: { halaman: "2" } },
+			VILLAGE,
+			ORIGIN,
+		);
+		expect(canonical(head)).toBe("https://desa.example/berita?halaman=2");
+		const sorted = buildHead(
+			{
+				title: "Berita",
+				path: "/berita",
+				query: { tahun: "2026", halaman: "2" },
+			},
+			VILLAGE,
+			ORIGIN,
+		);
+		expect(canonical(sorted)).toBe(
+			"https://desa.example/berita?halaman=2&tahun=2026",
+		);
+	});
+
+	it("description is cut at a word boundary to 160", () => {
+		const long = Array.from({ length: 60 }, (_, i) => `kata${i}`).join(" ");
+		const head = buildHead(
+			{ title: "Berita", path: "/berita", description: long },
+			VILLAGE,
+			ORIGIN,
+		);
+		const description = meta(head, "description") ?? "";
+		expect(description.length).toBeLessThanOrEqual(160);
+		const kept = description.replace(/…$/, "");
+		expect(long.startsWith(kept)).toBe(true);
+		expect(long[kept.length]).toBe(" ");
+		expect(meta(head, "og:description")).toBe(description);
+
+		const short = buildHead(
+			{ title: "Berita", path: "/berita", description: "Pendek saja." },
+			VILLAGE,
+			ORIGIN,
+		);
+		expect(meta(short, "description")).toBe("Pendek saja.");
+	});
+
+	it("og image picks the variant closest to 1200 and is absolute", () => {
+		const seo: Seo = {
+			title: "Berita",
+			path: "/berita/a",
+			type: "article",
+			image: {
+				id: "m1",
+				alt: null,
+				variants: [
+					{ url: "/media/ab/abc-640.webp", width: 640 },
+					{ url: "/media/ab/abc-1280.webp", width: 1280 },
+					{ url: "/media/ab/abc-1920.webp", width: 1920 },
+				],
+			},
+		};
+		const head = buildHead(seo, VILLAGE, ORIGIN);
+		expect(meta(head, "og:image")).toBe(
+			"https://desa.example/media/ab/abc-1280.webp",
+		);
+		expect(meta(head, "og:image:width")).toBe("1280");
+		expect(meta(head, "twitter:card")).toBe("summary_large_image");
+		expect(meta(head, "og:type")).toBe("article");
+
+		const plain = buildHead(
+			{ title: "Berita", path: "/berita" },
+			VILLAGE,
+			ORIGIN,
+		);
+		expect(meta(plain, "og:image")).toBeUndefined();
+		expect(meta(plain, "twitter:card")).toBe("summary");
+	});
+
+	it("json-ld escapes the closing script tag", () => {
+		const head = buildHead(
+			{
+				title: "Berita",
+				path: "/berita/a",
+				jsonLd: [{ "@type": "NewsArticle", headline: "</script><b>x</b>" }],
+			},
+			VILLAGE,
+			ORIGIN,
+		);
+		expect(head.scripts).toHaveLength(1);
+		const script = head.scripts[0] as { type: string; children: string };
+		expect(script.type).toBe("application/ld+json");
+		expect(script.children).not.toContain("</script>");
+		expect(script.children).not.toContain("<");
+		expect(JSON.parse(script.children).headline).toBe("</script><b>x</b>");
+	});
+
+	it("description falls back to the overview text", () => {
+		const head = buildHead({ title: "Beranda", path: "/" }, VILLAGE, ORIGIN);
+		expect(meta(head, "description")).toBe("Desa & warga");
+	});
+
+	it("noindex adds the robots tag", () => {
+		const head = buildHead(
+			{ title: "Cari", path: "/cari", noindex: true },
+			VILLAGE,
+			ORIGIN,
+		);
+		expect(meta(head, "robots")).toBe("noindex");
+		const indexed = buildHead(
+			{ title: "Berita", path: "/berita" },
+			VILLAGE,
+			ORIGIN,
+		);
+		expect(meta(indexed, "robots")).toBeUndefined();
+	});
+
+	it("missing seo gives only the default title", () => {
+		expect(buildHead(undefined, null, ORIGIN)).toEqual({
+			meta: [{ title: "Pranata" }],
+			links: [],
+			scripts: [],
+		});
+	});
+});
+
+describe("notFoundHead", () => {
+	it("not found head is noindex", () => {
+		const head = notFoundHead(VILLAGE);
+		expect(title(head)).toBe("Halaman tidak ditemukan · Desa Contoh");
+		expect(meta(head, "robots")).toBe("noindex");
+	});
+});
+
+describe("textFromHtml", () => {
+	it("strips tags, decodes entities and collapses whitespace", () => {
+		expect(
+			textFromHtml("<p>A &lt;b&gt; &quot;c&quot;</p>\n<p>d&#39;e   f</p>"),
+		).toBe(`A <b> "c" d'e f`);
+	});
+
+	it("is null when empty", () => {
+		expect(textFromHtml("<p> </p>")).toBeNull();
+		expect(textFromHtml(null)).toBeNull();
+		expect(textFromHtml(undefined)).toBeNull();
+	});
+});

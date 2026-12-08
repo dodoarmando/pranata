@@ -1,4 +1,4 @@
-import type { MediaRef } from "@/api/generated/model";
+import type { MediaRef } from "@/api/public/model";
 
 type HeroProps = {
 	name: string;

@@ -21,6 +21,19 @@ export default defineConfig({
 	resolve: { alias: { "@": "./src" } },
 	plugins: [
 		pluginReact(),
-		tanstackStart({ server: { entry: "./server/entry.ts" } }),
+		tanstackStart({
+			server: { entry: "./server/entry.ts" },
+			// Each route's loader joins its component in one lazy chunk, so the
+			// entry chunk keeps only route paths and shared options (D-08).
+			router: {
+				codeSplittingOptions: {
+					defaultBehavior: [
+						["loader", "component"],
+						["errorComponent"],
+						["notFoundComponent"],
+					],
+				},
+			},
+		}),
 	],
 });
