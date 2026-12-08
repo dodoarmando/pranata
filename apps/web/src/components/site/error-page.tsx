@@ -11,7 +11,7 @@ export function BareSiteHeader() {
 	return (
 		<>
 			<a href="#konten" className={SKIP_LINK}>
-				Lewati ke konten
+				Langsung ke konten
 			</a>
 			<header className="border-b bg-background">
 				<div className="mx-auto flex min-h-16 w-[min(100%-2rem,75rem)] items-center py-2">

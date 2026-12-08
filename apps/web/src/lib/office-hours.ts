@@ -42,3 +42,14 @@ export function groupOfficeHours(
 		hours: text,
 	}));
 }
+
+/**
+ * The open runs on one line ("Senin–Kamis 08.00–15.00, Jumat 08.00–11.00"),
+ * for the site header; null when no day has hours.
+ */
+export function summariseOfficeHours(hours: OfficeHours[]): string | null {
+	const open = groupOfficeHours(hours).filter((run) => run.hours !== CLOSED);
+	return open.length > 0
+		? open.map((run) => `${run.days} ${run.hours}`).join(", ")
+		: null;
+}

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "@rstest/core";
-import { DAY_LABELS, groupOfficeHours } from "./office-hours";
+import {
+	DAY_LABELS,
+	groupOfficeHours,
+	summariseOfficeHours,
+} from "./office-hours";
 
 const open = (day: number, opens: string, closes: string) => ({
 	day,
@@ -44,5 +48,23 @@ describe("groupOfficeHours", () => {
 	it("labels the days", () => {
 		expect(DAY_LABELS[1]).toBe("Senin");
 		expect(DAY_LABELS[7]).toBe("Minggu");
+	});
+});
+
+describe("summariseOfficeHours", () => {
+	it("lists the open runs on one line", () => {
+		expect(
+			summariseOfficeHours([
+				open(1, "08:00", "15:00"),
+				open(2, "08:00", "15:00"),
+				open(3, "08:00", "15:00"),
+				open(4, "08:00", "15:00"),
+				open(5, "08:00", "11:00"),
+			]),
+		).toBe("Senin–Kamis 08.00–15.00, Jumat 08.00–11.00");
+	});
+
+	it("has nothing to say for a week with no hours", () => {
+		expect(summariseOfficeHours([])).toBeNull();
 	});
 });

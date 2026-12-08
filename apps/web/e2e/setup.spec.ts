@@ -64,9 +64,10 @@ test.describe("setup wizard", () => {
 		page = await context.newPage();
 	});
 
+	// The pod stays up: fresh-site.spec.ts checks the new Village's public
+	// site after every chromium spec and takes it down (`just e2e` also does).
 	test.afterAll(async () => {
 		await context.close();
-		stackScript("down", true);
 	});
 
 	test("shows unprepared message before init", async ({ request }) => {
