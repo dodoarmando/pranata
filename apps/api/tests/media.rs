@@ -936,6 +936,90 @@ async fn rolled_back_upload_leaves_no_file(pool: PgPool) {
     assert_eq!(assets, 0);
 }
 
+/// Fails the transaction of an audit entry marked "explode" only when it
+/// commits, so the upload's original is written and nothing fails before.
+async fn fail_marked_audit_at_commit(pool: &PgPool) {
+    sqlx::query(
+        "CREATE FUNCTION fail_marked_commit() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN
+             IF NEW.summary LIKE '%explode%' THEN RAISE EXCEPTION 'marked at commit'; END IF;
+             RETURN NEW;
+         END $$",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "CREATE CONSTRAINT TRIGGER fail_marked_commit AFTER INSERT ON audit_entries
+         DEFERRABLE INITIALLY DEFERRED
+         FOR EACH ROW EXECUTE FUNCTION fail_marked_commit()",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+#[sqlx::test]
+async fn commit_error_keeps_the_original(pool: PgPool) {
+    let recorder = std::sync::OnceLock::new();
+    let h = Harness::with_state(pool, |mut state| {
+        let local = LocalStorage::new(state.config.media_dir.clone());
+        let storage = RecordingStorage::new(local);
+        recorder.set(storage.clone()).ok();
+        state.storage = storage;
+        state
+    })
+    .await;
+    fail_marked_audit_at_commit(&h.pool).await;
+
+    let reply = h.upload("explode.jpg", &jpeg(120, 90), None).await;
+    assert_eq!(reply.status, StatusCode::INTERNAL_SERVER_ERROR);
+
+    // The commit failed here, but a commit error can also mean the database
+    // committed; the original must stay for that case.
+    let written = recorder.get().unwrap().puts();
+    assert_eq!(written.len(), 1, "{written:?}");
+    assert!(
+        h.state.storage.get(&written[0]).await.is_ok(),
+        "a commit error must keep {}",
+        written[0]
+    );
+}
+
+#[sqlx::test]
+async fn commit_error_of_a_retry_keeps_the_original(pool: PgPool) {
+    let recorder = std::sync::OnceLock::new();
+    let h = Harness::with_state(pool, |mut state| {
+        let local = LocalStorage::new(state.config.media_dir.clone());
+        let storage = RecordingStorage::new(local);
+        recorder.set(storage.clone()).ok();
+        state.storage = storage;
+        state
+    })
+    .await;
+    let file = jpeg(120, 90);
+    let first = h.upload("explode.jpg", &file, None).await;
+    assert_eq!(first.status, StatusCode::CREATED, "{}", first.body);
+    sqlx::query("UPDATE media_assets SET status = 'failed'")
+        .execute(&h.pool)
+        .await
+        .unwrap();
+    fail_marked_audit_at_commit(&h.pool).await;
+    let recorder = recorder.get().unwrap();
+    let before = recorder.puts().len();
+
+    let reply = h.upload("explode.jpg", &file, None).await;
+    assert_eq!(reply.status, StatusCode::INTERNAL_SERVER_ERROR);
+
+    let written = recorder.puts();
+    assert_eq!(written.len(), before + 1, "{written:?}");
+    let rewritten = written.last().unwrap();
+    assert!(
+        h.state.storage.get(rewritten).await.is_ok(),
+        "a commit error must keep {rewritten}"
+    );
+}
+
 fn age_file(h: &Harness, rel: &str, age: std::time::Duration) {
     let path = h.state.config.media_dir.join(rel);
     let file = std::fs::File::options().write(true).open(path).unwrap();
