@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { cspHeader, nonce, withNonce } from "./csp";
-import type { HtmlCache } from "./html-cache";
+import type { CachedPage, HtmlCache } from "./html-cache";
 
 export type HandlerDeps<Ctx> = {
 	cache: HtmlCache;
@@ -13,6 +13,9 @@ const PURGE_PATH = "/_internal/cache/purge";
 const PRIVATE_SEGMENTS = new Set(["admin", "masuk", "akses", "_internal"]);
 const SESSION_COOKIE = /(?:^|;\s*)pranata_session=/;
 const UNCACHEABLE_CONTROL = /\b(private|no-store|no-cache)\b/i;
+
+// Response headers stored with a page and replayed on a HIT or STALE answer.
+const KEPT_HEADERS = ["link", "cache-control"];
 
 type Rendered = {
 	status: number;
@@ -55,6 +58,27 @@ function shareable(result: Rendered): boolean {
 	);
 }
 
+function pageOf(result: Rendered, html: string): CachedPage {
+	const headers: [string, string][] = [];
+	for (const name of KEPT_HEADERS) {
+		const value = result.headers.get(name);
+		if (value !== null) {
+			headers.push([name, value]);
+		}
+	}
+	return { html, headers };
+}
+
+function renderedFrom(page: CachedPage): Rendered {
+	return {
+		status: 200,
+		statusText: "",
+		headers: new Headers(page.headers),
+		html: page.html,
+		body: null,
+	};
+}
+
 function storable(result: Rendered): boolean {
 	return result.status === 200 && result.html !== null && shareable(result);
 }
@@ -74,7 +98,7 @@ async function buffer(response: Response): Promise<Rendered> {
 
 function toResponse(
 	result: Rendered,
-	cacheState: "HIT" | "MISS" | "BYPASS",
+	cacheState: "HIT" | "MISS" | "BYPASS" | "STALE",
 ): Response {
 	const headers = new Headers(result.headers);
 	headers.set("x-cache", cacheState);
@@ -134,22 +158,31 @@ export function createHandler<Ctx = undefined>(deps: HandlerDeps<Ctx>) {
 		const key = `${url.pathname}${url.search}`;
 		const hit = deps.cache.get(key);
 		if (hit !== undefined) {
-			return toResponse(
-				{
-					status: 200,
-					statusText: "",
-					headers: new Headers(),
-					html: hit,
-					body: null,
-				},
-				"HIT",
-			);
+			return toResponse(renderedFrom(hit), "HIT");
 		}
+
+		// When rendering fails, an expired copy beats an error page.
+		const stale = (): Response | null => {
+			const copy = deps.cache.getStale(key);
+			return copy ? toResponse(renderedFrom(copy), "STALE") : null;
+		};
 
 		// Single flight: concurrent misses for one key share a single render.
 		const joined = inflight.get(key);
 		if (joined) {
-			const shared = await joined;
+			let shared: Rendered;
+			try {
+				shared = await joined;
+			} catch (error) {
+				const fallback = stale();
+				if (fallback) {
+					return fallback;
+				}
+				throw error;
+			}
+			if (shared.status >= 500) {
+				return stale() ?? toResponse(shared, "MISS");
+			}
 			if (shareable(shared)) {
 				return toResponse(shared, "MISS");
 			}
@@ -162,10 +195,19 @@ export function createHandler<Ctx = undefined>(deps: HandlerDeps<Ctx>) {
 		inflight.set(key, flight);
 		try {
 			const result = await flight;
+			if (result.status >= 500) {
+				return stale() ?? toResponse(result, "MISS");
+			}
 			if (storable(result) && generation === startedAt && result.html) {
-				deps.cache.set(key, result.html);
+				deps.cache.set(key, pageOf(result, result.html));
 			}
 			return toResponse(result, "MISS");
+		} catch (error) {
+			const fallback = stale();
+			if (fallback) {
+				return fallback;
+			}
+			throw error;
 		} finally {
 			if (inflight.get(key) === flight) {
 				inflight.delete(key);

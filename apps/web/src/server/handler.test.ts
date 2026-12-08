@@ -255,4 +255,161 @@ describe("server handler", () => {
 		]);
 		expect(renders).toBe(3);
 	});
+
+	it("hit keeps link and cache-control", async () => {
+		const { handler } = setup(
+			() =>
+				new Response("<p>x</p>", {
+					headers: {
+						"content-type": "text/html",
+						link: "</a.css>; rel=preload; as=style",
+						"cache-control": "public, max-age=60",
+						"x-secret": "no",
+					},
+				}),
+		);
+		await handler(get("/berita"));
+		const hit = await handler(get("/berita"));
+		expect(hit.headers.get("x-cache")).toBe("HIT");
+		expect(hit.headers.get("link")).toBe("</a.css>; rel=preload; as=style");
+		expect(hit.headers.get("cache-control")).toBe("public, max-age=60");
+		expect(hit.headers.has("x-secret")).toBe(false);
+	});
+
+	describe("when rendering fails", () => {
+		// A page rendered once, then the cache expires, then the render fails.
+		function failing(mode: "500" | "throw") {
+			let now = 0;
+			let healthy = true;
+			let renders = 0;
+			const cache = createHtmlCache({
+				max: 10,
+				ttlMs: 100,
+				staleMs: 10_000,
+				now: () => now,
+			});
+			const handler = createHandler({
+				cache,
+				purgeToken: TOKEN,
+				render: async () => {
+					renders += 1;
+					if (healthy) {
+						return new Response(
+							`<script nonce="${NONCE_PLACEHOLDER}">1</script>`,
+							{
+								headers: {
+									"content-type": "text/html",
+									link: "</a.css>; rel=preload",
+								},
+							},
+						);
+					}
+					if (mode === "throw") {
+						throw new Error("api down");
+					}
+					return new Response("<p>error page</p>", {
+						status: 500,
+						headers: { "content-type": "text/html" },
+					});
+				},
+			});
+			return {
+				handler,
+				cache,
+				renders: () => renders,
+				expire: () => {
+					now += 200;
+				},
+				breakApi: () => {
+					healthy = false;
+				},
+			};
+		}
+
+		for (const mode of ["500", "throw"] as const) {
+			it(`serves the stale copy when the render fails (${mode})`, async () => {
+				const f = failing(mode);
+				await f.handler(get("/berita"));
+				f.expire();
+				f.breakApi();
+				const res = await f.handler(get("/berita"));
+				expect(res.status).toBe(200);
+				expect(res.headers.get("x-cache")).toBe("STALE");
+				expect(res.headers.get("link")).toBe("</a.css>; rel=preload");
+				const n = /nonce-([^']+)'/.exec(
+					res.headers.get("content-security-policy") ?? "",
+				)?.[1];
+				expect(await res.text()).toContain(`nonce="${n}"`);
+			});
+		}
+
+		it("serves the error page when there is no stale copy", async () => {
+			const f = failing("500");
+			f.breakApi();
+			const res = await f.handler(get("/berita"));
+			expect(res.status).toBe(500);
+			expect(res.headers.get("x-cache")).toBe("MISS");
+			expect(await res.text()).toContain("error page");
+			expect(f.cache.size()).toBe(0);
+		});
+
+		it("never serves a stale copy to a signed-in visitor", async () => {
+			const f = failing("500");
+			await f.handler(get("/berita"));
+			f.expire();
+			f.breakApi();
+			const res = await f.handler(
+				get("/berita", { cookie: "pranata_session=xyz" }),
+			);
+			expect(res.status).toBe(500);
+			expect(res.headers.get("x-cache")).toBe("BYPASS");
+		});
+
+		it("does not serve a purged stale copy", async () => {
+			const f = failing("500");
+			await f.handler(get("/berita"));
+			f.expire();
+			f.breakApi();
+			await f.handler(
+				new Request("http://localhost/_internal/cache/purge", {
+					method: "POST",
+					headers: { "x-pranata-purge-token": TOKEN },
+				}),
+			);
+			expect((await f.handler(get("/berita"))).status).toBe(500);
+		});
+	});
+
+	it("a throwing leader render rejects followers and clears inflight", async () => {
+		let renders = 0;
+		const handler = createHandler({
+			cache: createHtmlCache({}),
+			purgeToken: TOKEN,
+			render: async () => {
+				renders += 1;
+				if (renders === 1) {
+					await new Promise((r) => setTimeout(r, 10));
+					throw new Error("boom");
+				}
+				return new Response("<p>ok</p>", {
+					headers: { "content-type": "text/html" },
+				});
+			},
+		});
+		const settled = await Promise.allSettled([
+			handler(get("/")),
+			handler(get("/")),
+			handler(get("/")),
+		]);
+		expect(settled.map((r) => r.status)).toEqual([
+			"rejected",
+			"rejected",
+			"rejected",
+		]);
+		expect(renders).toBe(1);
+		// The in-flight entry is gone: the next request renders afresh.
+		const next = await handler(get("/"));
+		expect(next.status).toBe(200);
+		expect(renders).toBe(2);
+	});
 });
