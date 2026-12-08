@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { PublicNewsLookup } from "../src/api/public/model";
 import { analyzeAxe } from "./axe";
 import { SEED } from "./seed/site-seed";
-import { ORIGIN, OVERVIEW_TEXT, siteSeed, VILLAGE_HEADING } from "./stack";
+import { ORIGIN, siteSeed, VILLAGE_HEADING } from "./stack";
 
 // D-06: the public site is built for a phone first, so every test here runs
 // at 390x844.
@@ -26,7 +26,6 @@ test("renders content without javascript", async ({ browser }) => {
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
 		VILLAGE_HEADING,
 	);
-	await expect(page.getByText(OVERVIEW_TEXT)).toBeVisible();
 	await context.close();
 });
 

@@ -11,7 +11,7 @@ export const NOINIT_ORIGIN = `https://localhost:${process.env.PRANATA_E2E_NOINIT
 
 export const ADMIN_USERNAME = "e2e";
 export const ADMIN_PASSWORD = "e2e-password-123";
-// Written by the admin spec, read back by the public spec.
+// Written by the admin spec (admin-profile.spec.ts); no other spec reads it.
 export const OVERVIEW_TEXT = "Ringkasan desa dari pengujian ujung ke ujung.";
 export const VILLAGE_HEADING = "Desa Sorek II";
 

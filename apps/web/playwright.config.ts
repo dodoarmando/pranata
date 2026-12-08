@@ -2,8 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 import { ORIGIN } from "./e2e/stack";
 
 // The stack (infra/dev/stack.sh) must be running; `just e2e` manages it.
-// One worker, files in name order: admin-profile.spec.ts writes the overview
-// that public-home.spec.ts then reads. admin-menu.spec.ts signs in as the
+// One worker, files in name order. admin-menu.spec.ts signs in as the
 // Administrator whose password admin-profile.spec.ts sets, so it runs as a
 // second project, after every other file.
 export default defineConfig({
