@@ -13,6 +13,7 @@
 			"!**/*.md",
 			"!**/routeTree.gen.ts",
 			"!**/generated",
+			"!apps/web/src/api/public",
 			"!.sqlx"
 		]
 	},
