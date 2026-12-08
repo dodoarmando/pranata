@@ -129,7 +129,7 @@ Every decision has an ID. The implementation plan must reference each ID from at
 
 **D-07 Performance under load.** With the web and API containers limited to 2 vCPU / 2 GB together with PostgreSQL, a k6 scenario of 300 concurrent visitors browsing public pages keeps p95 under 1 s and the error rate under 1 %. *Check:* CI job `load` (k6) against built images, failing the build.
 
-**D-08 Page weight.** Lighthouse mobile performance ≥ 90 on home, news detail and gallery album. Initial JavaScript for public routes ≤ 120 KB gzip (provisional; may be tightened in R0 with a note in the PR). Public routes may not import admin modules. *Check:* Lighthouse CI; size-limit; import-boundary lint rule.
+**D-08 Page weight.** Lighthouse mobile performance ≥ 90 on home, news detail and gallery album. The shared entry chunk stays at or below 120 KB gzip, and the first load of each public route, counting every script it loads, at or below 130 KB gzip (amended 2026-12-08 in plan R1-D: the framework alone is about 110 KB of the entry chunk). Public routes may not import admin modules. *Check:* Lighthouse CI; size-limit on the entry chunk; a Playwright budget test per public route; import-boundary lint rule.
 
 **D-09 Accessibility.** WCAG 2.2 AA. An accessibility panel on public pages (text size, high contrast, solid backgrounds, underlined links, wider spacing) is applied before first paint, as in the prototype. *Check:* axe in Playwright with zero violations on every public route and admin screen; e2e test of the panel.
 
@@ -394,7 +394,7 @@ These are settled during planning or R0, and recorded in the PR (or an ADR if th
 
 The maintainer did not discuss these points directly. They are the author's proposals and can be corrected:
 
-- D-08 budget numbers, D-31's 10-minute window, D-51 retention counts, D-16 size limits.
+- D-08 budget numbers (the JavaScript budget was amended to two tiers by the maintainer on 2026-12-08), D-31's 10-minute window, D-51 retention counts, D-16 size limits.
 - D-04: the "Layanan Desa" button shown only when an external URL is set.
 - D-57: OpenStreetMap via Leaflet chosen by the maintainer; the configurable tile source and the boundary sources are the author's proposal.
 - D-58: the order of home page sections, taken from the prototype.
