@@ -4,6 +4,7 @@ import { setResponseStatus } from "@tanstack/react-start/server";
 import { useEffect } from "react";
 import { errorCode } from "@/api/fetcher";
 import { getPublicVillage } from "@/api/public/client";
+import { BareSiteHeader } from "@/components/site/error-page";
 import { SiteFooter } from "@/components/site/footer";
 import { SiteHeader } from "@/components/site/header";
 import { Hero } from "@/components/site/hero";
@@ -46,9 +47,14 @@ function Home() {
 
 	if (!village) {
 		return (
-			<main id="konten" className="mx-auto w-[min(100%-2rem,40rem)] py-24">
-				<h1 className="text-2xl font-semibold">Situs desa belum disiapkan.</h1>
-			</main>
+			<>
+				<BareSiteHeader />
+				<main id="konten" className="mx-auto w-[min(100%-2rem,40rem)] py-16">
+					<h1 className="text-2xl font-semibold">
+						Situs desa belum disiapkan.
+					</h1>
+				</main>
+			</>
 		);
 	}
 

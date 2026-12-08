@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
 	type APIRequestContext,
+	type APIResponse,
 	type Browser,
 	type BrowserContext,
 	expect,
@@ -75,11 +76,16 @@ async function overviewEditor(page: Page) {
 // polling: the API purges before it answers the PUT. The web cache TTL is 300 s
 // and `/` was cached by earlier requests (stack.sh's readiness check, the
 // previous test), so without the purge this would read the stale page.
-async function expectHomeToContain(visitor: APIRequestContext, text: string) {
-	const html = await (await visitor.get(ORIGIN)).text();
-	expect(html, `the next request after saving should show "${text}"`).toContain(
-		text,
-	);
+async function expectHomeToContain(
+	visitor: APIRequestContext,
+	text: string,
+): Promise<APIResponse> {
+	const response = await visitor.get(ORIGIN);
+	expect(
+		await response.text(),
+		`the next request after saving should show "${text}"`,
+	).toContain(text);
+	return response;
 }
 
 function largestVariant(variants: Variant[]): Variant {
@@ -194,6 +200,12 @@ test.describe("admin profile", () => {
 	});
 
 	test("edit overview with tiptap and save", async ({ browser }) => {
+		// The page is cached before the save, so the purge has work to do.
+		const visitor = await browser.newContext({ ignoreHTTPSErrors: true });
+		await visitor.request.get(ORIGIN);
+		const cached = await visitor.request.get(ORIGIN);
+		expect(cached.headers()["x-cache"]).toBe("HIT");
+
 		await page.goto("/admin/desa/profil");
 		await overviewEditor(page);
 		await page.keyboard.type(OVERVIEW_TEXT);
@@ -205,8 +217,9 @@ test.describe("admin profile", () => {
 		await expect(page.getByText("Profil desa disimpan.")).toBeVisible();
 
 		// A visitor sees it at once: the save purged the cached page.
-		const visitor = await browser.newContext({ ignoreHTTPSErrors: true });
-		await expectHomeToContain(visitor.request, OVERVIEW_TEXT);
+		const fresh = await expectHomeToContain(visitor.request, OVERVIEW_TEXT);
+		// The purge emptied the cache, so this one was rendered, not replayed.
+		expect(fresh.headers()["x-cache"]).toBe("MISS");
 		const home = await visitor.newPage();
 		await home.goto(ORIGIN);
 		await expect(home.getByRole("heading", { level: 1 })).toHaveText(
