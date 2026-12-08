@@ -45,7 +45,9 @@ const CONTRAST_COPY =
 	"Warna terlalu terang: teks putih di atasnya sulit dibaca. Pilih warna yang lebih gelap.";
 
 test.use({ viewport: { width: 1280, height: 800 } });
-test.describe.configure({ mode: "serial" });
+// A retry of a serial block starts in the middle of its state, so it would fail
+// for the wrong reason or pass by accident: it must fail once, loudly.
+test.describe.configure({ mode: "serial", retries: 0 });
 
 async function save(page: Page) {
 	const saved = page.waitForResponse(
