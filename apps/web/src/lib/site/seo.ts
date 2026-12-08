@@ -90,8 +90,15 @@ export function buildHead(
 	village: SeoVillage | null,
 	origin: string,
 ): Head {
-	if (!seo || !village) {
+	if (!seo) {
 		return { meta: [{ title: DEFAULT_TITLE }], links: [], scripts: [] };
+	}
+	// No Village yet (the unprepared site): the page's own title, nothing
+	// that names or links a site that does not exist.
+	if (!village) {
+		const meta: Meta[] = [{ title: seo.title }];
+		if (seo.noindex) meta.push({ name: "robots", content: "noindex" });
+		return { meta, links: [], scripts: [] };
 	}
 	const siteName = `Desa ${village.name}`;
 	const title =
