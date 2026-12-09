@@ -240,7 +240,7 @@ e2e: images
     bunx playwright install chromium
     bunx playwright test
 
-# Run Lighthouse CI (mobile, `/`) and the bundle size limit against the images.
+# Run Lighthouse CI (mobile: home, a news post, an album) and the bundle size limit against the images.
 perf: images
     #!/usr/bin/env bash
     set -euo pipefail
