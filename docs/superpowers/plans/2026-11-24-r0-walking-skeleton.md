@@ -712,6 +712,8 @@ The final whole-branch review of R0 deferred these items, and each later plan ad
 - An Announcement out of its period still answers `moved` for an old Slug, then 404 at the target; build the 301 only for an Announcement in effect, or make the lookup check the period (R1-C Task 9).
 - `getPublicWelcome` splits paragraphs on blank lines and keeps single newlines inside a paragraph; decide how they render (R1-C Task 18).
 
+- All picked up by the R1-D plan (`docs/superpowers/plans/2026-12-08-r1-d-public-site.md`, see its mapping table); SSR cookie forwarding stays open until the first authenticated SSR route.
+
 ### Carry-over to the Operations and release plan (R1-E)
 
 - The trace parser ignores `### Task N` without a colon, ignores fenced blocks, and reads D-1234 as D-123; fix this before `check-trace-strict` gates R1 (final review).
@@ -781,3 +783,44 @@ The final whole-branch review of R0 deferred these items, and each later plan ad
 - The demo seed (D-56) and the e2e site seed (`apps/web/e2e/seed`) fill the same kinds; consider building the demo seed on the same order and fixtures (R1-D plan, Task 2).
 - The N/N-1 test covers that 0.4.0 ignores the `getPublicSitemap` endpoint and still serves its own home (R1-D plan, Task 10).
 - `/sitemap.xml` and `/rss.xml` are not kept in the HTML cache (they are not HTML); if crawler traffic shows up in monitoring, cache them in Caddy or the handler (R1-D plan, Task 10).
+- Before planning R2, decide how entry-chunk growth is handled: every route stub (admin included) adds about 110–150 B to the shared entry chunk, which is at 118.54 of 120 KB after R1-D; options include a lazy admin route subtree (R1-D final review).
+- `/apbdes?tahun=<odd year>` answers 500 because the API's 422 is not absorbed by `optional()`; treat it as "no data", and in the same change give `e2e/route-errors.spec.ts` a stable child-failure source (it relies on this bug today) (R1-D final review).
+- The home official cards lack the Pj./Plt. mark that `/pemerintahan` shows (D-24); reusing `OfficialCard` costs about 446 B on `/` (R1-D final review).
+- `/masuk` and `/akses` fall back to the bare public error block on a render failure; give them `AdminRouteError` or `ErrorPage` (R1-D final-fix re-review).
+- The e2e web container crashed twice mid-run with Bun srvx static `ERR_INVALID_STATE: FileHandle closed during garbage collection`; investigate with the e2e container logs item above (R1-D Task 6).
+- Public-site hardening (R1-D task reviews):
+  - `LazyVillageMap`: busy state, retry and focus on failure, a live region rendered empty up front;
+  - the a11y persistence e2e should block module scripts to prove pre-paint;
+  - one document Escape handler closes the drawer and the panel together;
+  - the drawer's `top` goes stale on rotation;
+  - STALE responses replay the original `cache-control`;
+  - an aborted body read escapes as `AbortError` instead of `api_unavailable`;
+  - HEAD requests bypass the HTML cache;
+  - `siteOrigin()` throws per request when `PRANATA_PUBLIC_ORIGIN` is missing (check it at start);
+  - `/kontak` and `/wilayah` fetch the boundary only to drop it (an API option without the boundary);
+  - unknown Landmark categories render "undefined";
+  - the boundary stroke is hard-coded;
+  - React keys taken from text, names or titles may collide.
+- Public-site tidy-ups (R1-D task and final reviews):
+  - four image-variant pickers (`seo.ts`, `structured-data.ts`, `media-image.tsx`, `lib/media.ts`);
+  - category and year helpers repeated across routes;
+  - `coordinates` lives in `lazy-village-map.tsx`;
+  - `profil.tsx` finds its menu group by the label "Profil";
+  - `lib/content-labels.ts` imports `@/api/generated/model` into public code (type-only);
+  - `searchQuery` trims before it cuts;
+  - the sitemap orders by kind when it cuts at 5000;
+  - RSS has no `atom:link` self;
+  - `robots.txt` calls the Village API;
+  - the description `clip` drops a word ending at character 159;
+  - `textFromHtml` spaces mid-word tags;
+  - no `og:image:alt`.
+- Public-site test gaps (R1-D reviews):
+  - a follower of a failing leader and a leader started before a purge (`handler.test.ts`);
+  - the sitemap API test has no Submitted, album or unpublished case;
+  - no seeded Pj./Plt. Tenure;
+  - no modifier-click e2e for the lightbox;
+  - the lightbox-chunk e2e accepts any new script;
+  - `public-news.spec.ts` assumes at most 18 published posts;
+  - the seed's `alreadySeeded` should also require `site-seed.json`, and `stack.sh up` should delete a stale one;
+  - `moveUp` matches any write response;
+  - the k6 image picker ignores `srcset`.
