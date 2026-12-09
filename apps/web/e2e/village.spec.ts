@@ -131,12 +131,19 @@ test.describe("village", () => {
 
 		await page.getByRole("button", { name: "Banjar", exact: true }).click();
 		await page.getByLabel("Warna utama").fill("#7A1F2B");
-		// The site seed opens Monday to Friday; closing Wednesday is the change.
+		// The site seed opens Monday to Friday: closing Wednesday and opening
+		// Saturday are the changes. An unticked day opens with the default hours.
 		await page.getByRole("checkbox", { name: "Buka Rabu" }).click();
+		await page.getByRole("checkbox", { name: "Buka Sabtu" }).click();
+		await expect(page.getByLabel("Jam buka Sabtu")).toHaveValue("08:00");
+		await expect(page.getByLabel("Jam tutup Sabtu")).toHaveValue("15:00");
 		await page.getByLabel("Jam tutup Selasa").fill("11:00");
 		await page.getByLabel("Instagram").fill("https://instagram.com/desa.e2e");
 		await expect(page.getByTestId("hours-preview")).toContainText(
 			"Senin: 08.00–15.00",
+		);
+		await expect(page.getByTestId("hours-preview")).toContainText(
+			"Sabtu: 08.00–15.00",
 		);
 		await save(page);
 		await expect(page.getByText("Pengaturan desa disimpan.")).toBeVisible();
@@ -150,6 +157,10 @@ test.describe("village", () => {
 		await expect(
 			page.getByRole("checkbox", { name: "Buka Rabu" }),
 		).not.toBeChecked();
+		await expect(
+			page.getByRole("checkbox", { name: "Buka Sabtu" }),
+		).toBeChecked();
+		await expect(page.getByLabel("Jam tutup Sabtu")).toHaveValue("15:00");
 		await expect(page.getByLabel("Instagram")).toHaveValue(
 			"https://instagram.com/desa.e2e",
 		);
@@ -898,13 +909,18 @@ test.describe("village", () => {
 
 	test("boundary upload rejects a projected file", async () => {
 		await page.goto(MAP);
+		const drawn = page.locator(".leaflet-overlay-pane path");
+		await expect(drawn).toHaveCount(1);
+		const before = await drawn.getAttribute("d");
+		expect(before).toBeTruthy();
 		const picker = page.locator('input[type="file"]');
 		await picker.setInputFiles(UTM);
 		await expect(page.getByRole("alert")).toHaveText(
 			"Koordinat berada di luar wilayah Indonesia.",
 		);
 		// The rejected file leaves the boundary the site seed drew in place.
-		await expect(page.locator(".leaflet-overlay-pane path")).toHaveCount(1);
+		await expect(drawn).toHaveCount(1);
+		await expect(drawn).toHaveAttribute("d", before ?? "");
 
 		await picker.setInputFiles(POLYGON);
 		await expect(page.getByText("Batas wilayah disimpan.")).toBeVisible();
