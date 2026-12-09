@@ -1,12 +1,13 @@
 import { expect, test } from "@playwright/test";
 import type { PublicVillageMap } from "../src/api/public/model";
 import { SEED } from "./seed/site-seed";
+import { siteSeed } from "./stack";
 
 // D-06: the public site is built for a phone first, so every test here runs
 // at 390x844.
 test.use({ viewport: { width: 390, height: 844 } });
 
-const { indeksDesa, pages, map } = SEED;
+const { government, indeksDesa, pages, map } = SEED;
 
 test("profile shows vision, missions and the latest index", async ({
 	page,
@@ -61,6 +62,48 @@ test("profile shows vision, missions and the latest index", async ({
 	).toBeVisible();
 });
 
+test("government lists current officials, past heads and institutions", async ({
+	page,
+}) => {
+	await page.goto("/pemerintahan");
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+		"Pemerintahan desa",
+	);
+	await expect(page.locator("main blockquote")).toBeVisible();
+
+	const officials = page.locator("#perangkat");
+	await expect(
+		officials.getByRole("heading", { name: "Perangkat desa yang menjabat" }),
+	).toBeVisible();
+	await expect(officials).toContainText(government.head.name);
+	await expect(officials).toContainText(government.secretary.name);
+	await expect(officials).toContainText(government.secretary.position);
+	// Only the active head is a current official.
+	await expect(officials).not.toContainText(government.formerHead.name);
+
+	const past = page.locator("#kepala-desa-terdahulu");
+	await expect(
+		past.getByRole("heading", { name: "Kepala desa dari masa ke masa" }),
+	).toBeVisible();
+	await expect(past).toContainText(government.formerHead.name);
+	await expect(past).toContainText("1 Maret 2016–28 Februari 2022");
+	await expect(past).not.toContainText(government.head.name);
+
+	const bodies = page.locator("#lembaga");
+	await expect(
+		bodies.getByRole("heading", { name: "Lembaga desa" }),
+	).toBeVisible();
+	const bpd = bodies.getByRole("listitem").filter({
+		hasText: government.institution.name,
+	});
+	await expect(bpd.first()).toContainText(government.institution.abbreviation);
+	await expect(bpd.first()).toContainText(government.institution.description);
+	for (const member of government.institution.members) {
+		await expect(bpd.first()).toContainText(member.name);
+		await expect(bpd.first()).toContainText(member.role);
+	}
+});
+
 test("indeks desa labels both scales", async ({ page }) => {
 	await page.goto("/indeks-desa");
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -82,6 +125,34 @@ test("indeks desa labels both scales", async ({ page }) => {
 	await expect(editions.last().locator(".site-bar-track")).toHaveCount(
 		indeksDesa.idm.dimensions.length,
 	);
+});
+
+test("page sits under its menu", async ({ page }) => {
+	const { pageSlugs } = siteSeed();
+	await page.goto(`/halaman/${pageSlugs.history}`);
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+		pages.history.title,
+	);
+	const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
+	await expect(crumbs.getByRole("listitem")).toHaveText([
+		"Beranda",
+		"Profil",
+		pages.history.title,
+	]);
+	await expect(page.locator("main .site-prose")).toContainText(
+		pages.history.paragraphs[0] ?? "",
+	);
+	const side = page.getByRole("navigation", { name: "Halaman profil" });
+	await expect(
+		side.getByRole("link", { name: pages.history.title }),
+	).toHaveAttribute("aria-current", "page");
+	await expect(side.getByRole("link", { name: "Profil Desa" })).toHaveAttribute(
+		"href",
+		"/profil",
+	);
+	await expect(
+		side.getByRole("link", { name: pages.information.title }),
+	).toHaveCount(0);
 });
 
 test("region map loads on tap and lists hamlets", async ({ page, request }) => {
@@ -112,4 +183,37 @@ test("region map loads on tap and lists hamlets", async ({ page, request }) => {
 	await expect(page.locator(".leaflet-container")).toHaveCount(0);
 	await page.getByRole("button", { name: "Tampilkan peta interaktif" }).click();
 	await expect(page.locator(".leaflet-container")).toBeVisible();
+});
+
+test("menu lists the seeded pages", async ({ page }) => {
+	const { pageSlugs } = siteSeed();
+	await page.goto("/");
+	const menu = page.locator("header nav");
+	const link = (title: string) =>
+		menu.getByRole("link", { name: title, includeHidden: true });
+	await expect(link(pages.history.title)).toHaveAttribute(
+		"href",
+		`/halaman/${pageSlugs.history}`,
+	);
+	await expect(link(pages.information.title)).toHaveAttribute(
+		"href",
+		`/halaman/${pageSlugs.information}`,
+	);
+	// Each page sits under its own group.
+	const group = (label: string) =>
+		menu.locator("details", {
+			has: page.locator("summary", { hasText: label }),
+		});
+	await expect(
+		group("Profil").getByRole("link", {
+			name: pages.history.title,
+			includeHidden: true,
+		}),
+	).toHaveCount(1);
+	await expect(
+		group("Informasi").getByRole("link", {
+			name: pages.information.title,
+			includeHidden: true,
+		}),
+	).toHaveCount(1);
 });

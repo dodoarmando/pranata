@@ -16,6 +16,7 @@ import { Route as MasukRouteImport } from './routes/masuk'
 import { Route as SiteIndexRouteImport } from './routes/_site/index'
 import { Route as SiteSplatRouteImport } from './routes/_site/$'
 import { Route as SiteIndeksDesaRouteImport } from './routes/_site/indeks-desa'
+import { Route as SitePemerintahanRouteImport } from './routes/_site/pemerintahan'
 import { Route as SiteProfilRouteImport } from './routes/_site/profil'
 import { Route as SiteWilayahRouteImport } from './routes/_site/wilayah'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
@@ -27,6 +28,7 @@ import { Route as SiteBeritaIndexRouteImport } from './routes/_site/berita/index
 import { Route as SiteBeritaSlugRouteImport } from './routes/_site/berita/$slug'
 import { Route as SiteGaleriIndexRouteImport } from './routes/_site/galeri/index'
 import { Route as SiteGaleriSlugRouteImport } from './routes/_site/galeri/$slug'
+import { Route as SiteHalamanSlugRouteImport } from './routes/_site/halaman/$slug'
 import { Route as SitePengumumanIndexRouteImport } from './routes/_site/pengumuman/index'
 import { Route as SitePengumumanSlugRouteImport } from './routes/_site/pengumuman/$slug'
 import { Route as AdminDesaIndeksDesaRouteImport } from './routes/admin/desa/indeks-desa'
@@ -96,6 +98,11 @@ const SiteIndeksDesaRoute = SiteIndeksDesaRouteImport.update({
   path: '/indeks-desa',
   getParentRoute: () => SiteRouteRoute,
 } as any)
+const SitePemerintahanRoute = SitePemerintahanRouteImport.update({
+  id: '/pemerintahan',
+  path: '/pemerintahan',
+  getParentRoute: () => SiteRouteRoute,
+} as any)
 const SiteProfilRoute = SiteProfilRouteImport.update({
   id: '/profil',
   path: '/profil',
@@ -149,6 +156,11 @@ const SiteGaleriIndexRoute = SiteGaleriIndexRouteImport.update({
 const SiteGaleriSlugRoute = SiteGaleriSlugRouteImport.update({
   id: '/galeri/$slug',
   path: '/galeri/$slug',
+  getParentRoute: () => SiteRouteRoute,
+} as any)
+const SiteHalamanSlugRoute = SiteHalamanSlugRouteImport.update({
+  id: '/halaman/$slug',
+  path: '/halaman/$slug',
   getParentRoute: () => SiteRouteRoute,
 } as any)
 const SitePengumumanIndexRoute = SitePengumumanIndexRouteImport.update({
@@ -331,6 +343,7 @@ export interface FileRoutesByFullPath {
   '/masuk': typeof MasukRoute
   '/$': typeof SiteSplatRoute
   '/indeks-desa': typeof SiteIndeksDesaRoute
+  '/pemerintahan': typeof SitePemerintahanRoute
   '/profil': typeof SiteProfilRoute
   '/wilayah': typeof SiteWilayahRoute
   '/admin/akun': typeof AdminAkunRoute
@@ -339,6 +352,7 @@ export interface FileRoutesByFullPath {
   '/agenda/$slug': typeof SiteAgendaSlugRoute
   '/berita/$slug': typeof SiteBeritaSlugRoute
   '/galeri/$slug': typeof SiteGaleriSlugRoute
+  '/halaman/$slug': typeof SiteHalamanSlugRoute
   '/pengumuman/$slug': typeof SitePengumumanSlugRoute
   '/admin/desa/indeks-desa': typeof AdminDesaIndeksDesaRoute
   '/admin/desa/lembaga': typeof AdminDesaLembagaRoute
@@ -382,6 +396,7 @@ export interface FileRoutesByTo {
   '/masuk': typeof MasukRoute
   '/$': typeof SiteSplatRoute
   '/indeks-desa': typeof SiteIndeksDesaRoute
+  '/pemerintahan': typeof SitePemerintahanRoute
   '/profil': typeof SiteProfilRoute
   '/wilayah': typeof SiteWilayahRoute
   '/admin/akun': typeof AdminAkunRoute
@@ -391,6 +406,7 @@ export interface FileRoutesByTo {
   '/agenda/$slug': typeof SiteAgendaSlugRoute
   '/berita/$slug': typeof SiteBeritaSlugRoute
   '/galeri/$slug': typeof SiteGaleriSlugRoute
+  '/halaman/$slug': typeof SiteHalamanSlugRoute
   '/pengumuman/$slug': typeof SitePengumumanSlugRoute
   '/admin/desa/indeks-desa': typeof AdminDesaIndeksDesaRoute
   '/admin/desa/lembaga': typeof AdminDesaLembagaRoute
@@ -437,6 +453,7 @@ export interface FileRoutesById {
   '/masuk': typeof MasukRoute
   '/_site/$': typeof SiteSplatRoute
   '/_site/indeks-desa': typeof SiteIndeksDesaRoute
+  '/_site/pemerintahan': typeof SitePemerintahanRoute
   '/_site/profil': typeof SiteProfilRoute
   '/_site/wilayah': typeof SiteWilayahRoute
   '/admin/akun': typeof AdminAkunRoute
@@ -446,6 +463,7 @@ export interface FileRoutesById {
   '/_site/agenda/$slug': typeof SiteAgendaSlugRoute
   '/_site/berita/$slug': typeof SiteBeritaSlugRoute
   '/_site/galeri/$slug': typeof SiteGaleriSlugRoute
+  '/_site/halaman/$slug': typeof SiteHalamanSlugRoute
   '/_site/pengumuman/$slug': typeof SitePengumumanSlugRoute
   '/admin/desa/indeks-desa': typeof AdminDesaIndeksDesaRoute
   '/admin/desa/lembaga': typeof AdminDesaLembagaRoute
@@ -493,6 +511,7 @@ export interface FileRouteTypes {
     | '/masuk'
     | '/$'
     | '/indeks-desa'
+    | '/pemerintahan'
     | '/profil'
     | '/wilayah'
     | '/admin/akun'
@@ -501,6 +520,7 @@ export interface FileRouteTypes {
     | '/agenda/$slug'
     | '/berita/$slug'
     | '/galeri/$slug'
+    | '/halaman/$slug'
     | '/pengumuman/$slug'
     | '/admin/desa/indeks-desa'
     | '/admin/desa/lembaga'
@@ -544,6 +564,7 @@ export interface FileRouteTypes {
     | '/masuk'
     | '/$'
     | '/indeks-desa'
+    | '/pemerintahan'
     | '/profil'
     | '/wilayah'
     | '/admin/akun'
@@ -553,6 +574,7 @@ export interface FileRouteTypes {
     | '/agenda/$slug'
     | '/berita/$slug'
     | '/galeri/$slug'
+    | '/halaman/$slug'
     | '/pengumuman/$slug'
     | '/admin/desa/indeks-desa'
     | '/admin/desa/lembaga'
@@ -598,6 +620,7 @@ export interface FileRouteTypes {
     | '/masuk'
     | '/_site/$'
     | '/_site/indeks-desa'
+    | '/_site/pemerintahan'
     | '/_site/profil'
     | '/_site/wilayah'
     | '/admin/akun'
@@ -607,6 +630,7 @@ export interface FileRouteTypes {
     | '/_site/agenda/$slug'
     | '/_site/berita/$slug'
     | '/_site/galeri/$slug'
+    | '/_site/halaman/$slug'
     | '/_site/pengumuman/$slug'
     | '/admin/desa/indeks-desa'
     | '/admin/desa/lembaga'
@@ -704,6 +728,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SiteIndeksDesaRouteImport
       parentRoute: typeof SiteRouteRoute
     }
+    '/_site/pemerintahan': {
+      id: '/_site/pemerintahan'
+      path: '/pemerintahan'
+      fullPath: '/pemerintahan'
+      preLoaderRoute: typeof SitePemerintahanRouteImport
+      parentRoute: typeof SiteRouteRoute
+    }
     '/_site/profil': {
       id: '/_site/profil'
       path: '/profil'
@@ -779,6 +810,13 @@ declare module '@tanstack/react-router' {
       path: '/galeri/$slug'
       fullPath: '/galeri/$slug'
       preLoaderRoute: typeof SiteGaleriSlugRouteImport
+      parentRoute: typeof SiteRouteRoute
+    }
+    '/_site/halaman/$slug': {
+      id: '/_site/halaman/$slug'
+      path: '/halaman/$slug'
+      fullPath: '/halaman/$slug'
+      preLoaderRoute: typeof SiteHalamanSlugRouteImport
       parentRoute: typeof SiteRouteRoute
     }
     '/_site/pengumuman/': {
@@ -1025,12 +1063,14 @@ declare module '@tanstack/react-router' {
 interface SiteRouteRouteChildren {
   SiteSplatRoute: typeof SiteSplatRoute
   SiteIndeksDesaRoute: typeof SiteIndeksDesaRoute
+  SitePemerintahanRoute: typeof SitePemerintahanRoute
   SiteProfilRoute: typeof SiteProfilRoute
   SiteWilayahRoute: typeof SiteWilayahRoute
   SiteIndexRoute: typeof SiteIndexRoute
   SiteAgendaSlugRoute: typeof SiteAgendaSlugRoute
   SiteBeritaSlugRoute: typeof SiteBeritaSlugRoute
   SiteGaleriSlugRoute: typeof SiteGaleriSlugRoute
+  SiteHalamanSlugRoute: typeof SiteHalamanSlugRoute
   SitePengumumanSlugRoute: typeof SitePengumumanSlugRoute
   SiteAgendaIndexRoute: typeof SiteAgendaIndexRoute
   SiteBeritaIndexRoute: typeof SiteBeritaIndexRoute
@@ -1041,12 +1081,14 @@ interface SiteRouteRouteChildren {
 const SiteRouteRouteChildren: SiteRouteRouteChildren = {
   SiteSplatRoute: SiteSplatRoute,
   SiteIndeksDesaRoute: SiteIndeksDesaRoute,
+  SitePemerintahanRoute: SitePemerintahanRoute,
   SiteProfilRoute: SiteProfilRoute,
   SiteWilayahRoute: SiteWilayahRoute,
   SiteIndexRoute: SiteIndexRoute,
   SiteAgendaSlugRoute: SiteAgendaSlugRoute,
   SiteBeritaSlugRoute: SiteBeritaSlugRoute,
   SiteGaleriSlugRoute: SiteGaleriSlugRoute,
+  SiteHalamanSlugRoute: SiteHalamanSlugRoute,
   SitePengumumanSlugRoute: SitePengumumanSlugRoute,
   SiteAgendaIndexRoute: SiteAgendaIndexRoute,
   SiteBeritaIndexRoute: SiteBeritaIndexRoute,
