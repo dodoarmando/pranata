@@ -13,10 +13,12 @@ export function ShareLinks({ title, url }: ShareLinksProps) {
 	const facebook = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`;
 
 	const copy = () => {
-		navigator.clipboard.writeText(url).then(
-			() => setMessage("Tautan disalin."),
-			() => setMessage("Tautan tidak dapat disalin."),
-		);
+		const failed = () => setMessage("Tautan tidak dapat disalin.");
+		// Browsers offer no clipboard on an insecure origin.
+		if (!navigator.clipboard) return failed();
+		navigator.clipboard
+			.writeText(url)
+			.then(() => setMessage("Tautan disalin."), failed);
 	};
 
 	return (
