@@ -45,6 +45,7 @@ import type {
   PublicPageLookup,
   PublicPartner,
   PublicQuickLink,
+  PublicSitemap,
   PublicVillageMap,
   PublicWelcome,
   SearchPage,
@@ -2567,6 +2568,134 @@ export function useGetSignInPhotos<TData = Awaited<ReturnType<typeof getSignInPh
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetSignInPhotosQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetPublicSitemapUrl = () => {
+
+
+
+
+  return `/api/public/sitemap`
+}
+
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The Published items that have a detail page: News Posts, Pages, Albums,
+Events and Announcements in effect, by kind and then last change, newest
+first, at most 5000.
+ */
+export const getPublicSitemap = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PublicSitemap> => {
+
+  return apiFetch<PublicSitemap>(getGetPublicSitemapUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicSitemapQueryKey = () => {
+    return [
+    `/api/public/sitemap`
+    ] as const;
+    }
+
+
+export const getGetPublicSitemapQueryOptions = <TData = Awaited<ReturnType<typeof getPublicSitemap>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicSitemap>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicSitemapQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicSitemap>>> = ({ signal }) => getPublicSitemap({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicSitemap>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicSitemapQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicSitemap>>>
+export type GetPublicSitemapQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The Published items that have a detail page: News Posts, Pages, Albums,
+Events and Announcements in effect, by kind and then last change, newest
+first, at most 5000.
+ */
+export function useGetPublicSitemap<TData = Awaited<ReturnType<typeof getPublicSitemap>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicSitemap>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicSitemap>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicSitemap>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The Published items that have a detail page: News Posts, Pages, Albums,
+Events and Announcements in effect, by kind and then last change, newest
+first, at most 5000.
+ */
+export function useGetPublicSitemap<TData = Awaited<ReturnType<typeof getPublicSitemap>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicSitemap>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicSitemap>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicSitemap>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The Published items that have a detail page: News Posts, Pages, Albums,
+Events and Announcements in effect, by kind and then last change, newest
+first, at most 5000.
+ */
+export function useGetPublicSitemap<TData = Awaited<ReturnType<typeof getPublicSitemap>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicSitemap>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The Published items that have a detail page: News Posts, Pages, Albums,
+Events and Announcements in effect, by kind and then last change, newest
+first, at most 5000.
+ */
+export function useGetPublicSitemap<TData = Awaited<ReturnType<typeof getPublicSitemap>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicSitemap>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicSitemapQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
