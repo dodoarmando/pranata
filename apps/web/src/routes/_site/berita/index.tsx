@@ -68,7 +68,8 @@ function NewsList() {
 		from: "/_site",
 		select: (data) => data.village,
 	});
-	const { page, category, categories, items, total } = Route.useLoaderData();
+	const { seo, page, category, categories, items, total } =
+		Route.useLoaderData();
 	if (!village) return null;
 
 	const chips: Chip[] = [
@@ -143,6 +144,8 @@ function NewsList() {
 						current={page}
 						total={total}
 						perPage={PER_PAGE}
+						path={seo.path}
+						query={seo.query}
 						label="Halaman berita"
 					/>
 				</div>

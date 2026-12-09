@@ -172,6 +172,8 @@ function SearchResults() {
 						current={page}
 						total={total}
 						perPage={PER_PAGE}
+						path="/cari"
+						query={kind ? { q, jenis: SEARCH_KIND_SLUGS[kind] } : { q }}
 						label="Halaman hasil"
 					/>
 				</div>

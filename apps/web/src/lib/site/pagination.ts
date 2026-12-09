@@ -27,3 +27,18 @@ export function pageLinks(
 	}
 	return out;
 }
+
+// The address of one page of a list: the list's own parameters, as its
+// loader read them (never the location, so a cached page carries no
+// visitor's words), with `halaman` set (absent for page 1).
+export function pageHref(
+	path: string,
+	query: Record<string, string>,
+	page: number,
+): string {
+	const params = new URLSearchParams(query);
+	params.delete("halaman");
+	if (page > 1) params.set("halaman", String(page));
+	const search = params.toString();
+	return search ? `${path}?${search}` : path;
+}

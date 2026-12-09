@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@rstest/core";
-import { pageLinks, pageParam } from "./pagination";
+import { pageHref, pageLinks, pageParam } from "./pagination";
 
 describe("pageParam", () => {
 	it("reads a plain page number", () => {
@@ -36,5 +36,15 @@ describe("pageLinks", () => {
 
 	it("a page past the end still lists the real pages", () => {
 		expect(pageLinks(50, 27, 9)).toEqual([1, 2, 3]);
+	});
+});
+
+describe("pageHref", () => {
+	it("keeps the list's own parameters and sets halaman", () => {
+		const query = { halaman: "3", kategori: "c1" };
+		expect(pageHref("/berita", query, 2)).toBe("/berita?kategori=c1&halaman=2");
+		expect(pageHref("/berita", query, 1)).toBe("/berita?kategori=c1");
+		expect(pageHref("/galeri", {}, 1)).toBe("/galeri");
+		expect(pageHref("/galeri", {}, 4)).toBe("/galeri?halaman=4");
 	});
 });
