@@ -2208,4 +2208,117 @@ a.site-album:hover {
 		gap: 2rem;
 	}
 }
+/* apbdes, documents, contacts and search */
+.site-h2 {
+	font-size: 1.5rem;
+	font-weight: 600;
+	line-height: 1.3;
+}
+.site-budget {
+	display: grid;
+	gap: 1.5rem;
+	margin-top: 1.5rem;
+}
+.site-table {
+	width: 100%;
+	border-collapse: collapse;
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	background: var(--background);
+}
+.site-table caption {
+	padding: 0.75rem 1rem;
+	text-align: left;
+	font-weight: 600;
+	background: var(--muted);
+}
+.site-table th,
+.site-table td {
+	padding: 0.625rem 1rem;
+	border-top: 1px solid var(--border);
+	text-align: left;
+	vertical-align: top;
+}
+.site-table th {
+	font-weight: 400;
+}
+.site-table td {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.site-table td small {
+	display: block;
+	color: var(--muted-foreground);
+	font-size: 0.8125rem;
+}
+.site-sum th,
+.site-sum td {
+	font-weight: 700;
+}
+.site-rows {
+	display: grid;
+	gap: 1rem;
+}
+.site-rows h2,
+.site-hits h2 {
+	font-size: 1.0625rem;
+	font-weight: 600;
+	line-height: 1.35;
+}
+.site-groups {
+	display: grid;
+	gap: 2rem;
+}
+.site-groups .site-rows {
+	margin-top: 0.75rem;
+}
+.site-office {
+	display: grid;
+	gap: 1rem;
+}
+.site-office h2 {
+	font-size: 1.125rem;
+	font-weight: 600;
+}
+.site-info {
+	display: grid;
+	gap: 0.75rem;
+}
+.site-info li {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.625rem;
+}
+.site-info svg {
+	flex: none;
+	width: 1.125rem;
+	height: 1.125rem;
+	margin-top: 0.125rem;
+	color: var(--muted-foreground);
+}
+.site-info address {
+	font-style: normal;
+}
+.site-info a {
+	word-break: break-all;
+}
+.site-facts {
+	display: grid;
+	gap: 0.5rem;
+	font-size: 0.9375rem;
+}
+.site-facts div {
+	display: flex;
+	justify-content: space-between;
+	gap: 0.75rem;
+}
+.site-facts dd {
+	font-weight: 500;
+}
+@media (min-width: 48rem) {
+	.site-budget {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
 /* biome-ignore-end lint/style/noDescendingSpecificity: end of the inner pages. */

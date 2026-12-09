@@ -1,0 +1,172 @@
+import { createFileRoute, useLoaderData } from "@tanstack/react-router";
+import { createIsomorphicFn } from "@tanstack/react-start";
+import { getPublicContacts, getPublicVillageMap } from "@/api/public/client";
+import type { VillageProfile } from "@/api/public/model";
+import { IconExternal } from "@/components/site/icons/external";
+import { IconMail } from "@/components/site/icons/mail";
+import { IconPhone } from "@/components/site/icons/phone";
+import { IconPin } from "@/components/site/icons/pin";
+import { PageHero } from "@/components/site/page-hero";
+import { groupOfficeHours } from "@/lib/office-hours";
+import { loadDocument } from "@/lib/site/document-load";
+import { optional } from "@/lib/site/optional";
+import { seoHead } from "@/lib/site/route-options";
+import type { Seo } from "@/lib/site/seo";
+import { zoneAbbreviation } from "@/lib/zone";
+
+const LEAD =
+	"Nomor telepon yang mungkin warga butuhkan, dari keadaan darurat hingga layanan umum.";
+const SEO: Seo = {
+	title: "Kontak penting",
+	description: LEAD,
+	path: "/kontak",
+};
+
+// The Contact groups and the map's directions link. Server only (D-08).
+const loadContacts = createIsomorphicFn()
+	.server(async (_href: string) => {
+		const [groups, map] = await Promise.all([
+			optional(getPublicContacts()),
+			optional(getPublicVillageMap()),
+		]);
+		return {
+			seo: SEO,
+			groups: groups ?? [],
+			directionsUrl: map?.directions_url ?? null,
+		};
+	})
+	.client(loadDocument);
+
+export const Route = createFileRoute("/_site/kontak")({
+	loader: ({ location }) => loadContacts(location.href),
+	head: seoHead,
+	component: Contacts,
+});
+
+function OfficeCard({
+	village,
+	directionsUrl,
+}: Readonly<{ village: VillageProfile; directionsUrl: string | null }>) {
+	const { office, office_hours } = village.settings;
+	const zone = zoneAbbreviation(village.time_zone);
+	const place = [
+		office.address,
+		`Kec. ${village.district}`,
+		`Kab. ${village.regency}`,
+		`${village.province}${office.postal_code ? ` ${office.postal_code}` : ""}`,
+	]
+		.filter(Boolean)
+		.join(", ");
+	const hours = office_hours.length ? groupOfficeHours(office_hours) : [];
+	return (
+		<section className="home-card site-office" aria-labelledby="kantor-judul">
+			<h2 id="kantor-judul">Kantor Desa {village.name}</h2>
+			<ul className="site-info">
+				<li>
+					<IconPin />
+					<address>{place}</address>
+				</li>
+				{office.phone ? (
+					<li>
+						<IconPhone />
+						<a href={`tel:${office.phone.replace(/[^\d+]/g, "")}`}>
+							{office.phone}
+						</a>
+					</li>
+				) : null}
+				{office.email ? (
+					<li>
+						<IconMail />
+						<a href={`mailto:${office.email}`}>{office.email}</a>
+					</li>
+				) : null}
+			</ul>
+			{hours.length ? (
+				<dl className="site-facts">
+					{hours.map((run) => (
+						<div key={run.days}>
+							<dt>{run.days}</dt>
+							<dd>
+								{run.hours === "Tutup" ? run.hours : `${run.hours} ${zone}`}
+							</dd>
+						</div>
+					))}
+				</dl>
+			) : null}
+			{directionsUrl ? (
+				<a
+					href={directionsUrl}
+					target="_blank"
+					rel="noopener"
+					className="site-btn site-btn-outline"
+				>
+					<IconPin />
+					Buka di peta
+					<IconExternal />
+				</a>
+			) : null}
+		</section>
+	);
+}
+
+function Contacts() {
+	const village = useLoaderData({
+		from: "/_site",
+		select: (data) => data.village,
+	});
+	const { groups, directionsUrl } = Route.useLoaderData();
+	if (!village) return null;
+
+	return (
+		<>
+			<PageHero
+				title="Kontak penting"
+				crumbs={[{ label: "Beranda", to: "/" }, { label: "Kontak" }]}
+				lead={LEAD}
+			/>
+			<section className="site-sec" aria-label="Kontak">
+				<div className="site-wrap site-side-layout">
+					<div className="site-groups">
+						{groups.length ? (
+							groups.map(({ category, contacts }) => (
+								<section key={category.id} aria-labelledby={`g-${category.id}`}>
+									<h2 id={`g-${category.id}`} className="site-h2">
+										{category.name}
+									</h2>
+									<ul className="home-rows site-rows">
+										{contacts.map((contact) => (
+											<li
+												key={`${contact.name}${contact.tel}`}
+												className="home-card"
+											>
+												<div>
+													<h3>{contact.name}</h3>
+													{contact.description ? (
+														<p>{contact.description}</p>
+													) : null}
+												</div>
+												<a
+													href={contact.tel}
+													aria-label={`Telepon ${contact.name}, ${contact.phone}`}
+													className="site-btn site-btn-outline"
+												>
+													<IconPhone />
+													{contact.phone}
+												</a>
+											</li>
+										))}
+									</ul>
+								</section>
+							))
+						) : (
+							<p className="site-empty">Belum ada kontak penting.</p>
+						)}
+					</div>
+					<aside aria-label="Kantor desa">
+						<OfficeCard village={village} directionsUrl={directionsUrl} />
+					</aside>
+				</div>
+			</section>
+		</>
+	);
+}
