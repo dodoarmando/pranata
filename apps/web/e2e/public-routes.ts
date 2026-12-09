@@ -55,5 +55,11 @@ export function publicRoutes(): PublicRoute[] {
 			heading: SEED.events.cancelled.title,
 			text: SEED.events.cancelled.note,
 		},
+		{ path: "/galeri", heading: "Galeri", text: SEED.album.title },
+		{
+			path: `/galeri/${seed.albumSlug}`,
+			heading: SEED.album.title,
+			text: SEED.album.description,
+		},
 	];
 }
