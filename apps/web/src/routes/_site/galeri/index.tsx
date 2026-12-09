@@ -53,7 +53,7 @@ function Gallery() {
 		from: "/_site",
 		select: (data) => data.village,
 	});
-	const { page, items, total } = Route.useLoaderData();
+	const { seo, page, items, total } = Route.useLoaderData();
 	if (!village) return null;
 	const pastEnd = items.length === 0 && page > 1 && total > 0;
 
@@ -106,6 +106,8 @@ function Gallery() {
 						current={page}
 						total={total}
 						perPage={PER_PAGE}
+						path={seo.path}
+						query={seo.query}
 						label="Halaman album"
 					/>
 				</div>

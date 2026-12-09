@@ -75,7 +75,7 @@ function Agenda() {
 		from: "/_site",
 		select: (data) => data.village,
 	});
-	const { page, past, category, categories, items, total } =
+	const { seo, page, past, category, categories, items, total } =
 		Route.useLoaderData();
 	if (!village) return null;
 
@@ -180,6 +180,8 @@ function Agenda() {
 						current={page}
 						total={total}
 						perPage={PER_PAGE}
+						path={seo.path}
+						query={seo.query}
 						label="Halaman agenda"
 					/>
 				</div>

@@ -86,7 +86,7 @@ function Documents() {
 		from: "/_site",
 		select: (data) => data.village,
 	});
-	const { page, type, year, items, total, years } = Route.useLoaderData();
+	const { seo, page, type, year, items, total, years } = Route.useLoaderData();
 	if (!village) return null;
 
 	const types = Object.keys(DOCUMENT_TYPE_LABELS) as DocumentType[];
@@ -177,6 +177,8 @@ function Documents() {
 						current={page}
 						total={total}
 						perPage={PER_PAGE}
+						path={seo.path}
+						query={seo.query}
 						label="Halaman dokumen"
 					/>
 				</div>

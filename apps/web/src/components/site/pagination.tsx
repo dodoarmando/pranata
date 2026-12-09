@@ -1,8 +1,6 @@
-import { useLocation } from "@tanstack/react-router";
 import { IconArrow } from "@/components/site/icons/arrow";
 import { IconLeft } from "@/components/site/icons/left";
-import { pageLinks } from "@/lib/site/pagination";
-import { siteSearch } from "@/lib/site/route-options";
+import { pageHref, pageLinks } from "@/lib/site/pagination";
 
 type PaginationProps = {
 	current: number;
@@ -10,6 +8,11 @@ type PaginationProps = {
 	perPage: number;
 	// The nav landmark's name, for example "Halaman berita".
 	label: string;
+	// The list's address and the parameters its loader kept (`seo.path` and
+	// `seo.query`), never the location's: a cached page must not link with
+	// the words of whoever rendered it.
+	path: string;
+	query: Record<string, string> | undefined;
 };
 
 // Numbered page links, plain anchors that keep the page's other parameters
@@ -19,20 +22,12 @@ export function Pagination({
 	total,
 	perPage,
 	label,
+	path,
+	query = {},
 }: PaginationProps) {
-	const { pathname, search } = useLocation();
 	const pages = Math.ceil(total / perPage);
 	if (pages < 2) return null;
-
-	const kept = Object.entries(siteSearch(search)).filter(
-		([key, value]) => key !== "halaman" && value,
-	);
-	const href = (page: number) => {
-		const params = new URLSearchParams(kept as [string, string][]);
-		if (page > 1) params.set("halaman", String(page));
-		const query = params.toString();
-		return query ? `${pathname}?${query}` : pathname;
-	};
+	const href = (page: number) => pageHref(path, query, page);
 
 	return (
 		<nav className="site-pager" aria-label={label}>
