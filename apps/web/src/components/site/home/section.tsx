@@ -4,6 +4,8 @@ import { IconArrow } from "@/components/site/icons/arrow";
 type HomeSectionProps = {
 	// The heading's id, which labels the section.
 	id: string;
+	// The section's own id, as the target of a link such as /profil#visi-misi.
+	anchor?: string;
 	title: string;
 	// The "Semua …" link to the full list: [href, label].
 	more?: [string, string];
@@ -17,6 +19,7 @@ type HomeSectionProps = {
 // link to the page that lists everything.
 export function HomeSection({
 	id,
+	anchor,
 	title,
 	more,
 	hiddenTitle,
@@ -25,6 +28,7 @@ export function HomeSection({
 }: HomeSectionProps) {
 	return (
 		<section
+			id={anchor}
 			className={className ? `home-sec ${className}` : "home-sec"}
 			aria-labelledby={id}
 		>
