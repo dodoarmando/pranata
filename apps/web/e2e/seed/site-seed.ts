@@ -135,6 +135,7 @@ export const SEED = {
 		},
 	},
 	map: {
+		hamlets: ["Cempaka", "Melati"],
 		office: { latitude: -0.45, longitude: 101.65 },
 		facts: {
 			area_m2: 18_400_000,
