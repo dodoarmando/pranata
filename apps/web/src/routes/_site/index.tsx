@@ -1,4 +1,5 @@
 import { createFileRoute, useLoaderData } from "@tanstack/react-router";
+import { createIsomorphicFn } from "@tanstack/react-start";
 import {
 	getPublicApbdes,
 	getPublicContacts,
@@ -26,6 +27,7 @@ import { Partners } from "@/components/site/home/partners";
 import { Region } from "@/components/site/home/region";
 import { Tiles } from "@/components/site/home/tiles";
 import { Welcome } from "@/components/site/home/welcome";
+import { loadDocument } from "@/lib/site/document-load";
 import { optional } from "@/lib/site/optional";
 import { seoHead } from "@/lib/site/route-options";
 import type { Seo } from "@/lib/site/seo";
@@ -38,66 +40,73 @@ const held = (
 
 // Every section's data at once. A 404 or an empty list hides the section
 // (D-58); any other error fails the page. The Village comes from the layout.
-async function loadHome() {
-	const [
-		announcements,
-		news,
-		events,
-		albums,
-		apbdes,
-		map,
-		government,
-		welcome,
-		documents,
-		contacts,
-		partners,
-		links,
-	] = await Promise.all([
-		optional(listPublicAnnouncements()),
-		optional(listPublicNews({ page: "1" })),
-		optional(listPublicEvents({ when: "upcoming" })),
-		optional(listPublicAlbums({ page: "1" })),
-		optional(getPublicApbdes()),
-		optional(getPublicVillageMap()),
-		optional(getPublicGovernment()),
-		optional(getPublicWelcome()),
-		optional(listPublicDocuments({ page: 1 })),
-		optional(getPublicContacts()),
-		optional(getPublicPartners()),
-		optional(getPublicQuickLinks()),
-	]);
-	return {
-		seo: SEO,
-		announcement: announcements?.[0] ?? null,
-		news: news?.items.slice(0, 4) ?? [],
-		events: events?.items.slice(0, 3) ?? [],
-		albums: albums?.items.slice(0, 4) ?? [],
-		apbdes,
-		// Never the boundary: it can be megabytes of GeoJSON, and loader data is
-		// dehydrated into every cached home page. The map fetches it on demand.
-		map: map && { ...map, boundary: null },
-		// The head and up to three officials; vacant Positions are left out.
-		officials: government
-			? [
-					government.head,
-					...government.officials.filter(held).slice(0, 3),
-				].filter(held)
-			: [],
-		welcome,
-		documents: documents?.items.slice(0, 3) ?? [],
-		contacts:
-			contacts
-				?.flatMap((group) =>
-					group.contacts.map((c) => ({ ...c, category: group.category.name })),
-				)
-				.slice(0, 4) ?? [],
-		partners: partners ?? [],
-		links: links ?? [],
-	};
-}
+// Server only (D-08): neither the API client nor this logic ships to the
+// browser (lib/site/document-load.ts).
+const loadHome = createIsomorphicFn()
+	.server(async (_href: string) => {
+		const [
+			announcements,
+			news,
+			events,
+			albums,
+			apbdes,
+			map,
+			government,
+			welcome,
+			documents,
+			contacts,
+			partners,
+			links,
+		] = await Promise.all([
+			optional(listPublicAnnouncements()),
+			optional(listPublicNews({ page: "1" })),
+			optional(listPublicEvents({ when: "upcoming" })),
+			optional(listPublicAlbums({ page: "1" })),
+			optional(getPublicApbdes()),
+			optional(getPublicVillageMap()),
+			optional(getPublicGovernment()),
+			optional(getPublicWelcome()),
+			optional(listPublicDocuments({ page: 1 })),
+			optional(getPublicContacts()),
+			optional(getPublicPartners()),
+			optional(getPublicQuickLinks()),
+		]);
+		return {
+			seo: SEO,
+			announcement: announcements?.[0] ?? null,
+			news: news?.items.slice(0, 4) ?? [],
+			events: events?.items.slice(0, 3) ?? [],
+			albums: albums?.items.slice(0, 4) ?? [],
+			apbdes,
+			// Never the boundary: it can be megabytes of GeoJSON, and loader data is
+			// dehydrated into every cached home page. The map fetches it on demand.
+			map: map && { ...map, boundary: null },
+			// The head and up to three officials; vacant Positions are left out.
+			officials: government
+				? [
+						government.head,
+						...government.officials.filter(held).slice(0, 3),
+					].filter(held)
+				: [],
+			welcome,
+			documents: documents?.items.slice(0, 3) ?? [],
+			contacts:
+				contacts
+					?.flatMap((group) =>
+						group.contacts.map((c) => ({
+							...c,
+							category: group.category.name,
+						})),
+					)
+					.slice(0, 4) ?? [],
+			partners: partners ?? [],
+			links: links ?? [],
+		};
+	})
+	.client(loadDocument);
 
 export const Route = createFileRoute("/_site/")({
-	loader: loadHome,
+	loader: ({ location }) => loadHome(location.href),
 	head: seoHead,
 	component: Home,
 });
