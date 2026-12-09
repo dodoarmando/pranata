@@ -1,4 +1,10 @@
 import { describe, expect, it } from "@rstest/core";
+import {
+	searchPageDeps,
+	searchPageSearch,
+	siteSearch,
+	siteSearchDeps,
+} from "@/lib/site/route-options";
 import { cacheKey } from "./cache-key";
 
 const key = (path: string) => cacheKey(new URL(`http://localhost${path}`));
@@ -67,5 +73,42 @@ describe("cacheKey", () => {
 
 	it("bypasses a repeated allowlisted parameter", () => {
 		expect(key("/berita?halaman=1&halaman=2")).toBeNull();
+	});
+
+	// What a cached route's loader reads (its loaderDeps, also part of the
+	// dehydrated match id) must be exactly what the key keeps; otherwise one
+	// visitor's address renders the entry every other visitor gets.
+	it("keeps every parameter a cached route's loader reads", () => {
+		const values: Record<string, string> = {
+			halaman: "2",
+			kategori: UUID,
+			waktu: "lalu",
+			jenis: "perdes",
+			tahun: "2026",
+			q: "desa",
+			utm_source: "wa",
+			fbclid: "abc",
+		};
+		const all = new URLSearchParams(values).toString();
+		const queries = [
+			...Object.entries(values).map(([name, value]) => `${name}=${value}`),
+			all,
+		];
+		for (const query of queries) {
+			const url = new URL(`http://localhost/berita?${query}`);
+			const search = siteSearch(Object.fromEntries(url.searchParams));
+			const deps = siteSearchDeps({ search });
+			const kept = (cacheKey(url) ?? "").split("?")[1] ?? "";
+			expect(Object.fromEntries(new URLSearchParams(kept)), query).toEqual(
+				deps,
+			);
+		}
+	});
+
+	it("leaves the words to the search page, which it bypasses", () => {
+		const url = new URL("http://localhost/cari?q=desa&jenis=berita&x=1");
+		const search = searchPageSearch(Object.fromEntries(url.searchParams));
+		expect(searchPageDeps({ search })).toEqual({ q: "desa", jenis: "berita" });
+		expect(cacheKey(url)).toBeNull();
 	});
 });
