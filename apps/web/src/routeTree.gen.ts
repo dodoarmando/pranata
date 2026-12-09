@@ -15,6 +15,9 @@ import { Route as AksesRouteImport } from './routes/akses'
 import { Route as MasukRouteImport } from './routes/masuk'
 import { Route as SiteIndexRouteImport } from './routes/_site/index'
 import { Route as SiteSplatRouteImport } from './routes/_site/$'
+import { Route as SiteIndeksDesaRouteImport } from './routes/_site/indeks-desa'
+import { Route as SiteProfilRouteImport } from './routes/_site/profil'
+import { Route as SiteWilayahRouteImport } from './routes/_site/wilayah'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminAkunRouteImport } from './routes/admin/akun'
 import { Route as AdminSiapkanRouteImport } from './routes/admin/siapkan'
@@ -86,6 +89,21 @@ const SiteIndexRoute = SiteIndexRouteImport.update({
 const SiteSplatRoute = SiteSplatRouteImport.update({
   id: '/$',
   path: '/$',
+  getParentRoute: () => SiteRouteRoute,
+} as any)
+const SiteIndeksDesaRoute = SiteIndeksDesaRouteImport.update({
+  id: '/indeks-desa',
+  path: '/indeks-desa',
+  getParentRoute: () => SiteRouteRoute,
+} as any)
+const SiteProfilRoute = SiteProfilRouteImport.update({
+  id: '/profil',
+  path: '/profil',
+  getParentRoute: () => SiteRouteRoute,
+} as any)
+const SiteWilayahRoute = SiteWilayahRouteImport.update({
+  id: '/wilayah',
+  path: '/wilayah',
   getParentRoute: () => SiteRouteRoute,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -312,6 +330,9 @@ export interface FileRoutesByFullPath {
   '/akses': typeof AksesRoute
   '/masuk': typeof MasukRoute
   '/$': typeof SiteSplatRoute
+  '/indeks-desa': typeof SiteIndeksDesaRoute
+  '/profil': typeof SiteProfilRoute
+  '/wilayah': typeof SiteWilayahRoute
   '/admin/akun': typeof AdminAkunRoute
   '/admin/siapkan': typeof AdminSiapkanRoute
   '/admin/': typeof AdminIndexRoute
@@ -360,6 +381,9 @@ export interface FileRoutesByTo {
   '/akses': typeof AksesRoute
   '/masuk': typeof MasukRoute
   '/$': typeof SiteSplatRoute
+  '/indeks-desa': typeof SiteIndeksDesaRoute
+  '/profil': typeof SiteProfilRoute
+  '/wilayah': typeof SiteWilayahRoute
   '/admin/akun': typeof AdminAkunRoute
   '/admin/siapkan': typeof AdminSiapkanRoute
   '/': typeof SiteIndexRoute
@@ -412,6 +436,9 @@ export interface FileRoutesById {
   '/akses': typeof AksesRoute
   '/masuk': typeof MasukRoute
   '/_site/$': typeof SiteSplatRoute
+  '/_site/indeks-desa': typeof SiteIndeksDesaRoute
+  '/_site/profil': typeof SiteProfilRoute
+  '/_site/wilayah': typeof SiteWilayahRoute
   '/admin/akun': typeof AdminAkunRoute
   '/admin/siapkan': typeof AdminSiapkanRoute
   '/_site/': typeof SiteIndexRoute
@@ -465,6 +492,9 @@ export interface FileRouteTypes {
     | '/akses'
     | '/masuk'
     | '/$'
+    | '/indeks-desa'
+    | '/profil'
+    | '/wilayah'
     | '/admin/akun'
     | '/admin/siapkan'
     | '/admin/'
@@ -513,6 +543,9 @@ export interface FileRouteTypes {
     | '/akses'
     | '/masuk'
     | '/$'
+    | '/indeks-desa'
+    | '/profil'
+    | '/wilayah'
     | '/admin/akun'
     | '/admin/siapkan'
     | '/'
@@ -564,6 +597,9 @@ export interface FileRouteTypes {
     | '/akses'
     | '/masuk'
     | '/_site/$'
+    | '/_site/indeks-desa'
+    | '/_site/profil'
+    | '/_site/wilayah'
     | '/admin/akun'
     | '/admin/siapkan'
     | '/_site/'
@@ -659,6 +695,27 @@ declare module '@tanstack/react-router' {
       path: '/$'
       fullPath: '/$'
       preLoaderRoute: typeof SiteSplatRouteImport
+      parentRoute: typeof SiteRouteRoute
+    }
+    '/_site/indeks-desa': {
+      id: '/_site/indeks-desa'
+      path: '/indeks-desa'
+      fullPath: '/indeks-desa'
+      preLoaderRoute: typeof SiteIndeksDesaRouteImport
+      parentRoute: typeof SiteRouteRoute
+    }
+    '/_site/profil': {
+      id: '/_site/profil'
+      path: '/profil'
+      fullPath: '/profil'
+      preLoaderRoute: typeof SiteProfilRouteImport
+      parentRoute: typeof SiteRouteRoute
+    }
+    '/_site/wilayah': {
+      id: '/_site/wilayah'
+      path: '/wilayah'
+      fullPath: '/wilayah'
+      preLoaderRoute: typeof SiteWilayahRouteImport
       parentRoute: typeof SiteRouteRoute
     }
     '/admin/': {
@@ -967,6 +1024,9 @@ declare module '@tanstack/react-router' {
 
 interface SiteRouteRouteChildren {
   SiteSplatRoute: typeof SiteSplatRoute
+  SiteIndeksDesaRoute: typeof SiteIndeksDesaRoute
+  SiteProfilRoute: typeof SiteProfilRoute
+  SiteWilayahRoute: typeof SiteWilayahRoute
   SiteIndexRoute: typeof SiteIndexRoute
   SiteAgendaSlugRoute: typeof SiteAgendaSlugRoute
   SiteBeritaSlugRoute: typeof SiteBeritaSlugRoute
@@ -980,6 +1040,9 @@ interface SiteRouteRouteChildren {
 
 const SiteRouteRouteChildren: SiteRouteRouteChildren = {
   SiteSplatRoute: SiteSplatRoute,
+  SiteIndeksDesaRoute: SiteIndeksDesaRoute,
+  SiteProfilRoute: SiteProfilRoute,
+  SiteWilayahRoute: SiteWilayahRoute,
   SiteIndexRoute: SiteIndexRoute,
   SiteAgendaSlugRoute: SiteAgendaSlugRoute,
   SiteBeritaSlugRoute: SiteBeritaSlugRoute,

@@ -1,0 +1,115 @@
+import { expect, test } from "@playwright/test";
+import type { PublicVillageMap } from "../src/api/public/model";
+import { SEED } from "./seed/site-seed";
+
+// D-06: the public site is built for a phone first, so every test here runs
+// at 390x844.
+test.use({ viewport: { width: 390, height: 844 } });
+
+const { indeksDesa, pages, map } = SEED;
+
+test("profile shows vision, missions and the latest index", async ({
+	page,
+	request,
+}) => {
+	// Another spec rewrites the vision and clears the missions, so what the
+	// page shows is compared with what the API holds now.
+	const village = (await (await request.get("/api/public/village")).json()) as {
+		vision?: string | null;
+		missions: string[];
+	};
+	await page.goto("/profil");
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+		"Profil Desa",
+	);
+	// The overview's text may change too: only its presence is asserted.
+	await expect(page.locator("main .site-prose").first()).not.toBeEmpty();
+
+	const mission = page.locator("#visi-misi");
+	if (village.vision || village.missions.length > 0) {
+		await expect(
+			mission.getByRole("heading", { name: "Visi & Misi" }),
+		).toBeVisible();
+		if (village.vision) await expect(mission).toContainText(village.vision);
+		const items = mission.getByRole("listitem");
+		await expect(items).toHaveCount(village.missions.length);
+		for (const [index, text] of village.missions.entries())
+			await expect(items.nth(index)).toHaveText(text);
+	} else {
+		await expect(mission).toHaveCount(0);
+	}
+
+	// The latest Edition is the 2024 Indeks Desa: its score, status and bars.
+	const index = page.locator("#indeks-desa");
+	await expect(index).toContainText("64,20");
+	await expect(index).toContainText("Berkembang");
+	await expect(index.locator(".site-bar-track")).toHaveCount(
+		indeksDesa.indeksDesa.dimensions.length,
+	);
+	await expect(index).toContainText("Tata Kelola Pemerintahan");
+	await expect(
+		index.getByRole("link", { name: "Riwayat Indeks Desa" }),
+	).toHaveAttribute("href", "/indeks-desa");
+
+	const side = page.getByRole("navigation", { name: "Halaman profil" });
+	await expect(side.getByRole("link", { name: "Profil Desa" })).toHaveAttribute(
+		"aria-current",
+		"page",
+	);
+	await expect(
+		side.getByRole("link", { name: pages.history.title }),
+	).toBeVisible();
+});
+
+test("indeks desa labels both scales", async ({ page }) => {
+	await page.goto("/indeks-desa");
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+		"Indeks Desa",
+	);
+	const editions = page.locator("main .site-edition");
+	await expect(editions).toHaveCount(2);
+	// Newest first.
+	await expect(editions.first()).toContainText("2024");
+	await expect(editions.first()).toContainText("Indeks Desa (0–100)");
+	await expect(editions.first()).toContainText("Berkembang");
+	await expect(editions.first()).toContainText("64,20");
+	await expect(editions.last()).toContainText("2023");
+	await expect(editions.last()).toContainText("IDM (0–1)");
+	await expect(editions.last()).toContainText("Maju");
+	await expect(editions.last()).toContainText("0,7312");
+	// The scales differ: no change is shown across them.
+	await expect(editions.first()).not.toContainText("dari edisi");
+	await expect(editions.last().locator(".site-bar-track")).toHaveCount(
+		indeksDesa.idm.dimensions.length,
+	);
+});
+
+test("region map loads on tap and lists hamlets", async ({ page, request }) => {
+	// The tiles are another host's: only the map's own request matters here.
+	const tile = await request.get("/api/public/village/map");
+	const tileHost = new URL(
+		((await tile.json()) as PublicVillageMap).tile.url_template,
+	).host;
+	await page.route(
+		(url) => url.host === tileHost,
+		(route) => route.abort(),
+	);
+	await page.goto("/wilayah");
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+		"Wilayah & Peta",
+	);
+	const facts = page.locator("#fakta");
+	await expect(facts).toContainText("Luas wilayah");
+	await expect(facts).toContainText("Koordinat kantor desa");
+	await expect(facts).toContainText(map.facts.borders.north);
+	await expect(
+		page.getByRole("link", { name: /Petunjuk arah/ }),
+	).toHaveAttribute("href", /./);
+
+	const hamlets = page.locator("#dusun");
+	for (const name of map.hamlets) await expect(hamlets).toContainText(name);
+
+	await expect(page.locator(".leaflet-container")).toHaveCount(0);
+	await page.getByRole("button", { name: "Tampilkan peta interaktif" }).click();
+	await expect(page.locator(".leaflet-container")).toBeVisible();
+});
