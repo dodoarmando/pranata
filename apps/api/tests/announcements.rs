@@ -399,3 +399,35 @@ async fn public_read_rechecks_status_and_period(pool: PgPool) {
         announcements::public_announcement(&h.pool, content_id, "localhost", day(25)).await;
     assert!(matches!(deleted, Err(ApiError::NotFound("not_found"))));
 }
+
+#[sqlx::test]
+async fn ended_announcement_old_slug_is_not_moved(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let id = h
+        .announce_published("Kerja bakti", "2026-12-01", "2026-12-03")
+        .await;
+    sqlx::query(
+        "INSERT INTO slug_redirects (kind, slug, item_id) VALUES ('announcement', 'kerja-lama', $1::uuid)",
+    )
+    .bind(&id)
+    .execute(&h.pool)
+    .await
+    .unwrap();
+
+    // In effect: the old address moves to the current one.
+    set_clock(&h, "2026-12-02T05:00:00Z");
+    let moved = h.public(&format!("{PUBLIC}/kerja-lama")).await;
+    assert_eq!(moved.status, StatusCode::OK, "{}", moved.body);
+    assert_eq!(
+        moved.body,
+        json!({"result": "moved", "slug": "kerja-bakti"})
+    );
+
+    // Ended or not yet started: a redirect would lead to a 404.
+    for now in ["2026-11-30T05:00:00Z", "2026-12-04T05:00:00Z"] {
+        set_clock(&h, now);
+        let old = h.public(&format!("{PUBLIC}/kerja-lama")).await;
+        assert_eq!(old.status, StatusCode::NOT_FOUND, "{now}: {}", old.body);
+        assert_eq!(old.code(), "not_found");
+    }
+}
