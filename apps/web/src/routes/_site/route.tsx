@@ -9,24 +9,17 @@ import { A11yLauncher } from "@/components/site/a11y-launcher";
 import { BareSiteHeader } from "@/components/site/error-page";
 import { SiteFooter } from "@/components/site/footer";
 import { SiteHeader } from "@/components/site/header";
+import { loadDocument } from "@/lib/site/document-load";
 import { buildMenu } from "@/lib/site/menu";
 import { seoHead } from "@/lib/site/route-options";
 
-// During SSR the response must carry 503 so crawlers and the HTML cache skip it.
-const markUnavailable = createIsomorphicFn().server(() => {
-	setResponseStatus(503);
-});
-
 type SiteData = { village: VillageProfile | null; menuPages: PublicPageLink[] };
 
-// Every public page sits in this layout: it loads the Village and the menu's
-// Pages once, and renders the header, the footer and the accessibility panel.
-// It has no notFoundComponent: the router modulepreloads a route's split
-// not-found chunk on every page it matches, and as the boundary it would
-// replace the whole layout anyway. Routes that throw notFound() set their own
-// (see $.tsx); anything else falls to the router's lazy default.
-export const Route = createFileRoute("/_site")({
-	loader: async (): Promise<SiteData> => {
+// The Village and the menu's Pages; an unprepared site answers 503, so
+// crawlers and the HTML cache skip it. Server only (D-08): neither the API
+// client nor this logic ships to the browser (lib/site/document-load.ts).
+const loadSite = createIsomorphicFn()
+	.server(async (_href: string): Promise<SiteData> => {
 		try {
 			const [village, menuPages] = await Promise.all([
 				getPublicVillage(),
@@ -35,12 +28,23 @@ export const Route = createFileRoute("/_site")({
 			return { village, menuPages };
 		} catch (error) {
 			if (errorCode(error) === "village_not_initialized") {
-				markUnavailable();
+				setResponseStatus(503);
 				return { village: null, menuPages: [] };
 			}
 			throw error;
 		}
-	},
+	})
+	.client(loadDocument);
+
+// Every public page sits in this layout: it loads the Village and the menu's
+// Pages once (an unprepared site answers 503, so crawlers and the HTML cache
+// skip it), and renders the header, the footer and the accessibility panel.
+// It has no notFoundComponent: the router modulepreloads a route's split
+// not-found chunk on every page it matches, and as the boundary it would
+// replace the whole layout anyway. Routes that throw notFound() set their own
+// (see $.tsx); anything else falls to the router's lazy default.
+export const Route = createFileRoute("/_site")({
+	loader: ({ location }) => loadSite(location.href),
 	head: seoHead,
 	component: SiteLayout,
 });

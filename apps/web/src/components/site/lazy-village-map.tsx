@@ -1,5 +1,4 @@
 import { type ComponentType, useEffect, useRef, useState } from "react";
-import { getPublicVillageMap } from "@/api/public/client";
 import type { PublicVillageMap } from "@/api/public/model";
 import { IconPin } from "@/components/site/icons/pin";
 import { SiteButton } from "@/components/ui/site";
@@ -12,11 +11,14 @@ type Loaded = {
 };
 
 // Leaflet's component and the full map data, boundary included: loader data
-// never carries the boundary, which can be megabytes of GeoJSON.
+// never carries the boundary, which can be megabytes of GeoJSON. The API
+// client loads here too, as the page itself fetches nothing in the browser.
 const loadMap = (): Promise<Loaded> =>
 	Promise.all([
 		import(/* webpackChunkName: "village-map" */ "@/components/village-map"),
-		getPublicVillageMap(),
+		import("@/api/public/client").then((client) =>
+			client.getPublicVillageMap(),
+		),
 	]).then(([module, data]) => ({ MapView: module.VillageMap, data }));
 
 // "0,4500° LS, 101,6500° BT".

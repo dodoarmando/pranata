@@ -19,6 +19,23 @@ export default defineConfig({
 		},
 	},
 	resolve: { alias: { "@": "./src" } },
+	splitChunks: {
+		cacheGroups: {
+			// The public site's own shared modules (the lean controls, the icons,
+			// site components and helpers) go into a chunk per set of chunks that
+			// share them, however small, instead of a copy in each; unnamed, so a
+			// page loads only what its own chunks share (D-08). The paths are
+			// public-only, so admin pages never load these chunks.
+			siteShared: {
+				test: /[\\/]src[\\/](components[\\/](ui[\\/]site\.tsx|site[\\/])|lib[\\/]site[\\/])/,
+				chunks: "async",
+				minChunks: 2,
+				minSize: 0,
+				priority: 20,
+				reuseExistingChunk: true,
+			},
+		},
+	},
 	plugins: [
 		pluginReact(),
 		tanstackStart({

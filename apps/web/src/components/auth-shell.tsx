@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { ArrowLeftIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { LoginCarousel, type Slide } from "@/components/login-carousel";
@@ -70,13 +69,14 @@ export function AuthShell({
 					{children}
 				</div>
 				<footer className="flex flex-col items-center gap-2 text-sm">
-					<Link
-						to="/"
+					{/* A document load: the public site is served whole by the server. */}
+					<a
+						href="/"
 						className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline"
 					>
 						<ArrowLeftIcon className="size-4" />
 						Kembali ke situs desa
-					</Link>
+					</a>
 					<small className="text-muted-foreground">
 						Dikelola dengan Pranata
 					</small>
