@@ -42,3 +42,19 @@ export function fileSize(bytes: number): string {
 export function period(from: string, to: string): string {
 	return `${longDate(from, "UTC")}–${longDate(to, "UTC")}`;
 }
+
+// The date block of an Event card: the day and the short month ("20", "NOV"),
+// in the Village's zone.
+export function dayBlock(
+	value: string,
+	zone: string,
+): { day: string; month: string } {
+	const parts = new Intl.DateTimeFormat("id-ID", {
+		day: "numeric",
+		month: "short",
+		timeZone: zone,
+	}).formatToParts(new Date(value));
+	const part = (type: string) =>
+		parts.find((p) => p.type === type)?.value ?? "";
+	return { day: part("day"), month: part("month").toUpperCase() };
+}
