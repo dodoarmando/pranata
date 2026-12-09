@@ -1,0 +1,104 @@
+import { createFileRoute, useLoaderData } from "@tanstack/react-router";
+import { createIsomorphicFn } from "@tanstack/react-start";
+import { getPublicVillageMap } from "@/api/public/client";
+import { HomeSection } from "@/components/site/home/section";
+import { LazyVillageMap } from "@/components/site/lazy-village-map";
+import { PageHero } from "@/components/site/page-hero";
+import { RegionFacts } from "@/components/site/region-facts";
+import { loadDocument } from "@/lib/site/document-load";
+import { optional } from "@/lib/site/optional";
+import { seoHead } from "@/lib/site/route-options";
+import type { Seo } from "@/lib/site/seo";
+
+const LEAD = "Luas, batas dan peta wilayah desa.";
+const SEO: Seo = {
+	title: "Wilayah & Peta",
+	description: LEAD,
+	path: "/wilayah",
+};
+
+// The region's facts, Hamlets and Landmarks. Never the boundary: it can be
+// megabytes of GeoJSON, and the map fetches it itself when it activates.
+// Server only (D-08).
+const loadRegion = createIsomorphicFn()
+	.server(async (_href: string) => {
+		const map = await optional(getPublicVillageMap());
+		return { seo: SEO, map: map && { ...map, boundary: null } };
+	})
+	.client(loadDocument);
+
+export const Route = createFileRoute("/_site/wilayah")({
+	loader: ({ location }) => loadRegion(location.href),
+	head: seoHead,
+	component: Region,
+});
+
+function Region() {
+	const village = useLoaderData({
+		from: "/_site",
+		select: (data) => data.village,
+	});
+	const { map } = Route.useLoaderData();
+	if (!village) return null;
+	const hasRw = village.settings.region_has_rw;
+
+	return (
+		<>
+			<PageHero
+				title="Wilayah & Peta"
+				crumbs={[{ label: "Beranda", to: "/" }, { label: "Wilayah & Peta" }]}
+				lead={LEAD}
+			/>
+			{map ? (
+				<>
+					<HomeSection
+						id="fakta-judul"
+						anchor="fakta"
+						title="Peta dan fakta wilayah"
+					>
+						<div className="home-region">
+							<LazyVillageMap
+								map={map}
+								label={`Peta wilayah Desa ${village.name}`}
+								tapOnly
+							/>
+							<RegionFacts map={map} hasRw={hasRw} withCoordinates />
+						</div>
+					</HomeSection>
+					{map.region.hamlet_list.length ? (
+						<HomeSection
+							id="dusun-judul"
+							anchor="dusun"
+							title={`Daftar ${map.region.hamlet_term}`}
+						>
+							<ul className="site-hamlets">
+								{map.region.hamlet_list.map((hamlet) => (
+									<li key={hamlet.name} className="home-card">
+										<div>
+											<h3>
+												{map.region.hamlet_term} {hamlet.name}
+											</h3>
+											{hamlet.head ? (
+												<p>
+													Kepala {map.region.hamlet_term.toLowerCase()}:{" "}
+													{hamlet.head}
+												</p>
+											) : null}
+										</div>
+									</li>
+								))}
+							</ul>
+							<p className="site-sub">
+								{hasRw
+									? `${map.region.rws} RW dan ${map.region.rts} RT`
+									: `${map.region.rts} RT`}
+							</p>
+						</HomeSection>
+					) : null}
+				</>
+			) : (
+				<p className="site-wrap site-empty">Data wilayah belum tersedia.</p>
+			)}
+		</>
+	);
+}

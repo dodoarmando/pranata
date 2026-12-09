@@ -55,6 +55,9 @@ export function publicRoutes(): PublicRoute[] {
 			heading: SEED.events.cancelled.title,
 			text: SEED.events.cancelled.note,
 		},
+		{ path: "/profil", heading: "Profil Desa", text: "Riwayat Indeks Desa" },
+		{ path: "/wilayah", heading: "Wilayah & Peta", text: SEED.map.hamlets[0] },
+		{ path: "/indeks-desa", heading: "Indeks Desa", text: "Berkembang" },
 		{ path: "/galeri", heading: "Galeri", text: SEED.album.title },
 		{
 			path: `/galeri/${seed.albumSlug}`,

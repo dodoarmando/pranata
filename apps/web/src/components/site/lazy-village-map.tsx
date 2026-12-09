@@ -22,18 +22,24 @@ const loadMap = (): Promise<Loaded> =>
 	]).then(([module, data]) => ({ MapView: module.VillageMap, data }));
 
 // "0,4500° LS, 101,6500° BT".
-function coordinates(lat: number, lng: number): string {
+export function coordinates(lat: number, lng: number): string {
 	const part = (n: number) => Math.abs(n).toFixed(4).replace(".", ",");
 	return `${part(lat)}° ${lat < 0 ? "LS" : "LU"}, ${part(lng)}° BT`;
 }
 
-type LazyVillageMapProps = { map: PublicVillageMap; label: string };
+type LazyVillageMapProps = {
+	map: PublicVillageMap;
+	label: string;
+	// Load only on a tap: for a map that is already on screen at first paint,
+	// which would otherwise load at once (D-20).
+	tapOnly?: boolean;
+};
 
-// A static placeholder until the visitor taps it or scrolls near it; only
-// then do Leaflet, the map data and the tiles load, so the map adds nothing
-// to the first load and makes no third-party request before that (D-57,
-// D-20, D-08).
-export function LazyVillageMap({ map, label }: LazyVillageMapProps) {
+// A static placeholder until the visitor taps it or scrolls near it (only a
+// tap with `tapOnly`); only then do Leaflet, the map data and the tiles load,
+// so the map adds nothing to the first load and makes no third-party request
+// before that (D-57, D-20, D-08).
+export function LazyVillageMap({ map, label, tapOnly }: LazyVillageMapProps) {
 	const box = useRef<HTMLDivElement>(null);
 	const asked = useRef(false);
 	const [active, setActive] = useState(false);
@@ -42,7 +48,7 @@ export function LazyVillageMap({ map, label }: LazyVillageMapProps) {
 
 	useEffect(() => {
 		const node = box.current;
-		if (!node || typeof IntersectionObserver === "undefined") return;
+		if (tapOnly || !node || typeof IntersectionObserver === "undefined") return;
 		const observer = new IntersectionObserver(
 			(entries) => {
 				if (entries.some((entry) => entry.isIntersecting)) {
@@ -54,7 +60,7 @@ export function LazyVillageMap({ map, label }: LazyVillageMapProps) {
 		);
 		observer.observe(node);
 		return () => observer.disconnect();
-	}, []);
+	}, [tapOnly]);
 
 	useEffect(() => {
 		if (!active) return;
