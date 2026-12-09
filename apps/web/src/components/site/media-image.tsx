@@ -10,6 +10,14 @@ type MediaImageProps = {
 	className?: string;
 };
 
+// The widest variant of an image.
+export function largestVariant(media: MediaRef) {
+	return media.variants.reduce<MediaRef["variants"][number] | undefined>(
+		(best, v) => (!best || v.width > best.width ? v : best),
+		undefined,
+	);
+}
+
 // A public image with every WebP variant in `srcset`. Lazy unless `eager`.
 export function MediaImage({
 	media,
