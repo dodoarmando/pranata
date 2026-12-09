@@ -5,6 +5,7 @@ import {
 	useLocation,
 } from "@tanstack/react-router";
 import { AdminLayout } from "@/admin/layout";
+import { AdminRouteError } from "@/admin/route-error";
 import { Toaster } from "@/components/ui/sonner";
 import { AppQueryProvider } from "@/lib/query-client-provider";
 
@@ -36,6 +37,8 @@ export const Route = createFileRoute("/admin")({
 		return { session };
 	},
 	component: AdminShell,
+	// The session check failed: the admin's own screen, not the public site's.
+	errorComponent: AdminRouteError,
 });
 
 function AdminShell() {
