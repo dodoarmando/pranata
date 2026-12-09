@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { analyzeAxe } from "./axe";
+import { siteSeed } from "./stack";
 
 // D-06: the public site is built for a phone first, so every test here runs
 // at 390x844 unless it says otherwise.
@@ -168,6 +169,12 @@ test("largest text keeps pages within the viewport", async ({ page }) => {
 	expect(await fitsViewport(page)).toBe(true);
 	await page.getByRole("button", { name: "Tutup menu" }).click();
 	await expect(menu).toBeHidden();
+
+	// A News Post: its title, the video and the share links stay inside.
+	await page.goto(`/berita/${siteSeed().newsSlug}`, {
+		waitUntil: "networkidle",
+	});
+	expect(await fitsViewport(page)).toBe(true);
 });
 
 test("unknown address is a 404 inside the layout", async ({ page }) => {
