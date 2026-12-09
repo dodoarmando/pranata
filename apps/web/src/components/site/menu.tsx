@@ -44,7 +44,8 @@ export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 	}, []);
 
 	// The page behind the open drawer neither scrolls nor takes focus (WCAG
-	// 2.4.3, 2.4.11): it is inert, and focus moves to the drawer's first item.
+	// 2.4.3, 2.4.11): it is inert, the skip link to it too, and focus moves to
+	// the drawer's first item.
 	useEffect(() => {
 		if (!open) return;
 		const previous = document.body.style.overflow;
@@ -53,7 +54,7 @@ export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 			...(nav.current
 				?.closest(".site")
 				?.querySelectorAll<HTMLElement>(
-					":scope > main, :scope > footer, :scope > .a11y",
+					":scope > .site-skip, :scope > main, :scope > footer, :scope > .a11y",
 				) ?? []),
 		];
 		for (const element of behind) element.inert = true;
