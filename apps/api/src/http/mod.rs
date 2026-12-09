@@ -28,6 +28,7 @@ pub mod roles;
 pub mod search;
 pub mod security_headers;
 pub mod setup;
+pub mod sitemap;
 pub mod users;
 pub mod village;
 pub mod website;
@@ -75,6 +76,7 @@ pub fn api_router(limiter: &client_ip::AuthLimiter) -> OpenApiRouter<AppState> {
             .merge(roles::router())
             .merge(region::router())
             .merge(search::router())
+            .merge(sitemap::router())
             .merge(government::router())
             .merge(indeks_desa::router())
             .merge(institutions::router())

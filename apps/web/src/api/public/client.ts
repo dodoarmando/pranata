@@ -29,6 +29,7 @@ import type {
   PublicPageLookup,
   PublicPartner,
   PublicQuickLink,
+  PublicSitemap,
   PublicVillageMap,
   PublicWelcome,
   SearchPage,
@@ -610,6 +611,34 @@ Album's title. Empty when there is none.
 export const getSignInPhotos = async ( options?: Parameters<typeof apiFetch>[1]): Promise<SignInPhoto[]> => {
 
   return apiFetch<SignInPhoto[]>(getGetSignInPhotosUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getGetPublicSitemapUrl = () => {
+
+
+
+
+  return `/api/public/sitemap`
+}
+
+/**
+ * # Errors
+ * 404 `village_not_initialized`.
+ * @summary The Published items that have a detail page: News Posts, Pages, Albums,
+Events and Announcements in effect, by kind and then last change, newest
+first, at most 5000.
+ */
+export const getPublicSitemap = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PublicSitemap> => {
+
+  return apiFetch<PublicSitemap>(getGetPublicSitemapUrl(),
   {
     ...options,
     method: 'GET'
