@@ -20,7 +20,7 @@ type Meta =
 	| { title: string }
 	| { name: string; content: string }
 	| { property: string; content: string };
-type Link = { rel: string; href: string };
+type Link = { rel: string; href: string; type?: string; title?: string };
 type Script = { type: string; children: string };
 export type Head = { meta: Meta[]; links: Link[]; scripts: Script[] };
 
@@ -136,7 +136,15 @@ export function buildHead(
 
 	return {
 		meta,
-		links: [{ rel: "canonical", href: url }],
+		links: [
+			{ rel: "canonical", href: url },
+			{
+				rel: "alternate",
+				type: "application/rss+xml",
+				title: `Berita ${siteName}`,
+				href: "/rss.xml",
+			},
+		],
 		scripts: (seo.jsonLd ?? []).map(jsonLdScript),
 	};
 }

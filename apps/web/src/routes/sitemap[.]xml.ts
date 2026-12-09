@@ -1,0 +1,56 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { getPublicSitemap } from "@/api/public/client";
+import { siteOrigin } from "@/lib/site/origin";
+import { ifPrepared, unprepared } from "@/lib/site/unprepared";
+import { xmlEscape } from "@/lib/site/xml";
+
+const FIXED = [
+	"/",
+	"/profil",
+	"/wilayah",
+	"/pemerintahan",
+	"/apbdes",
+	"/indeks-desa",
+	"/berita",
+	"/pengumuman",
+	"/agenda",
+	"/galeri",
+	"/dokumen",
+	"/kontak",
+];
+
+const DETAIL_PATHS: Record<string, string> = {
+	news_post: "/berita/",
+	page: "/halaman/",
+	album: "/galeri/",
+	event: "/agenda/",
+	announcement: "/pengumuman/",
+};
+
+export const Route = createFileRoute("/sitemap.xml")({
+	server: {
+		handlers: {
+			GET: async () => {
+				const sitemap = await ifPrepared(getPublicSitemap);
+				if (!sitemap) return unprepared();
+				const origin = siteOrigin();
+				const urls = [
+					...FIXED.map((path) => `<url><loc>${origin}${path}</loc></url>`),
+					...sitemap.entries.flatMap((entry) => {
+						const prefix = DETAIL_PATHS[entry.kind];
+						if (!prefix) return [];
+						const loc = xmlEscape(`${origin}${prefix}${entry.slug}`);
+						return `<url><loc>${loc}</loc><lastmod>${entry.updated_at}</lastmod></url>`;
+					}),
+				];
+				const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
+				return new Response(xml, {
+					headers: {
+						"content-type": "application/xml; charset=utf-8",
+						"cache-control": "public, max-age=300",
+					},
+				});
+			},
+		},
+	},
+});

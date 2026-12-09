@@ -36,6 +36,20 @@ describe("buildHead", () => {
 		expect(meta(head, "og:type")).toBe("website");
 	});
 
+	it("every page links the news feed", () => {
+		const head = buildHead(
+			{ title: "Profil", path: "/profil" },
+			VILLAGE,
+			ORIGIN,
+		);
+		expect(head.links).toContainEqual({
+			rel: "alternate",
+			type: "application/rss+xml",
+			title: "Berita Desa Contoh",
+			href: "/rss.xml",
+		});
+	});
+
 	it("page title gets the village suffix", () => {
 		const head = buildHead(
 			{ title: "Berita", path: "/berita" },
