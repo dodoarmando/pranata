@@ -44,7 +44,13 @@ export function Lightbox({ photos, start, open, onClose }: LightboxProps) {
 		>
 			{photo && image ? (
 				<figure>
-					<img src={image.url} alt={photo.caption ?? photo.photo.alt ?? ""} />
+					{/* A new element per photo, so the previous one never shows while the
+					    next loads. */}
+					<img
+						key={image.url}
+						src={image.url}
+						alt={photo.caption ?? photo.photo.alt ?? ""}
+					/>
 					{photo.caption ? <figcaption>{photo.caption}</figcaption> : null}
 				</figure>
 			) : null}
@@ -57,7 +63,7 @@ export function Lightbox({ photos, start, open, onClose }: LightboxProps) {
 				>
 					<IconLeft />
 				</SiteButton>
-				<span>
+				<span aria-live="polite">
 					{index + 1} dari {photos.length}
 				</span>
 				<SiteButton
