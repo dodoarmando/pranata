@@ -35,5 +35,25 @@ export function publicRoutes(): PublicRoute[] {
 			heading: SEED.announcements.current.title,
 			text: SEED.announcements.current.paragraphs[0],
 		},
+		{
+			path: "/agenda",
+			heading: "Agenda kegiatan",
+			text: SEED.events.upcoming.title,
+		},
+		{
+			path: "/agenda?waktu=lalu",
+			heading: "Agenda kegiatan",
+			text: SEED.events.past.title,
+		},
+		{
+			path: `/agenda/${seed.eventSlug}`,
+			heading: SEED.events.upcoming.title,
+			text: SEED.events.upcoming.paragraphs[0],
+		},
+		{
+			path: `/agenda/${seed.cancelledEventSlug}`,
+			heading: SEED.events.cancelled.title,
+			text: SEED.events.cancelled.note,
+		},
 	];
 }
