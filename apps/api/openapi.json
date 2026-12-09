@@ -13664,6 +13664,36 @@
 				}
 			}
 		},
+		"/api/public/sitemap": {
+			"get": {
+				"tags": ["public"],
+				"summary": "The Published items that have a detail page: News Posts, Pages, Albums,\nEvents and Announcements in effect, by kind and then last change, newest\nfirst, at most 5000.",
+				"description": "# Errors\n404 `village_not_initialized`.",
+				"operationId": "getPublicSitemap",
+				"responses": {
+					"200": {
+						"description": "The sitemap entries",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PublicSitemap"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
 		"/api/public/village": {
 			"get": {
 				"tags": ["public"],
@@ -18327,6 +18357,19 @@
 					}
 				}
 			},
+			"PublicSitemap": {
+				"type": "object",
+				"description": "Every entry of the sitemap.",
+				"required": ["entries"],
+				"properties": {
+					"entries": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/SitemapEntry"
+						}
+					}
+				}
+			},
 			"PublicVersion": {
 				"type": "object",
 				"description": "The version on the public page.",
@@ -18899,6 +18942,23 @@
 					},
 					"photo": {
 						"$ref": "#/components/schemas/MediaRef"
+					}
+				}
+			},
+			"SitemapEntry": {
+				"type": "object",
+				"description": "One item with a detail page.",
+				"required": ["kind", "slug", "updated_at"],
+				"properties": {
+					"kind": {
+						"$ref": "#/components/schemas/ContentKind"
+					},
+					"slug": {
+						"type": "string"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time"
 					}
 				}
 			},

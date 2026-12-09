@@ -1,0 +1,54 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.kind, c.slug AS \"slug!\", c.updated_at\n           FROM content_items c\n           LEFT JOIN announcements a ON a.item_id = c.id\n           WHERE c.status = 'published' AND c.kind = ANY($1) AND c.slug IS NOT NULL\n             AND (c.kind <> 'announcement' OR (a.starts_on <= $2 AND a.ends_on >= $2))\n           ORDER BY c.kind, c.updated_at DESC, c.id DESC\n           LIMIT $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_items",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "slug!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_items",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "content_items",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Date",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "23973185888c9105735b2d2b6c9b4d6ca0b67358d4c8cdfe8a6bf55b0adfdb74"
+}
