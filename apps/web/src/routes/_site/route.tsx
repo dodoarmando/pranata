@@ -6,7 +6,7 @@ import { errorCode } from "@/api/fetcher";
 import { getPublicVillage, listPublicPages } from "@/api/public/client";
 import type { PublicPageLink, VillageProfile } from "@/api/public/model";
 import { A11yLauncher } from "@/components/site/a11y-launcher";
-import { BareSiteHeader } from "@/components/site/error-page";
+import { BareSiteHeader, ErrorPage } from "@/components/site/error-page";
 import { SiteFooter } from "@/components/site/footer";
 import { SiteHeader } from "@/components/site/header";
 import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
@@ -44,9 +44,15 @@ const loadSite = createIsomorphicFn()
 // replace the whole layout anyway. Routes that throw notFound() set their own
 // (see $.tsx); anything else falls to the router's lazy default.
 export const Route = createFileRoute("/_site")({
+	// The error page joins the loader and the layout in one chunk, so no page
+	// modulepreloads a chunk for it.
+	codeSplitGroupings: [["loader", "component", "errorComponent"]],
 	loader: (ctx) => loadSite(ctx),
 	head: seoHead,
 	component: SiteLayout,
+	// A failed layout has no header to show the error under: the whole page.
+	// A page that fails inside the layout gets the router's default instead.
+	errorComponent: ErrorPage,
 });
 
 function SiteLayout() {
