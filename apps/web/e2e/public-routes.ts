@@ -73,6 +73,17 @@ export function publicRoutes(): PublicRoute[] {
 			heading: SEED.pages.information.title,
 			text: SEED.pages.information.paragraphs[0],
 		},
+		{
+			path: "/apbdes",
+			heading: /^APBDes Tahun \d{4}$/,
+			text: "Pembiayaan netto",
+		},
+		{ path: "/dokumen", heading: "Dokumen", text: SEED.document.title },
+		{
+			path: "/kontak",
+			heading: "Kontak penting",
+			text: SEED.contacts.items[0]?.title,
+		},
 		{ path: "/galeri", heading: "Galeri", text: SEED.album.title },
 		{
 			path: `/galeri/${seed.albumSlug}`,
