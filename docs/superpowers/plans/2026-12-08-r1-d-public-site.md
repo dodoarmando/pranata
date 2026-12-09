@@ -21,7 +21,7 @@
 - One task is one PR, branched from `main`. Run the full `just check` before pushing.
 - **Public JavaScript budget (D-08, amended):**
   - The shared entry chunk stays at or below 120 KB gzip (`bun run size`, `.size-limit.cjs`).
-  - The first load of every public route stays at or below 130 KB gzip, counting every script it loads, modulepreloads included (`e2e/public-smoke.spec.ts`).
+  - The first load of every public route stays at or below 135 KB gzip, counting every script it loads, modulepreloads included (`e2e/public-smoke.spec.ts`). This was 130 KB until the maintainer raised it on 2026-12-09, during Task 6.
   - Lighthouse mobile performance stays at or above 0.9 on home, a News Post and an Album (Task 11).
   - Every task that adds a public route adds it to `e2e/public-routes.ts`, and records the entry size and the largest per-route total in its PR description.
 - **Entry-chunk rules (Task 1).** Each one is checked by review, and the result shows in the size gate:
@@ -843,7 +843,7 @@ It also replaces D-08's text in the spec with the amended budget (see "Calls mad
 
 The spec leaves these open, or the maintainer decided them while this plan was written. Correct them before execution if they are wrong.
 
-- **D-08 is amended (maintainer's decision, 2026-12-08).** The framework alone is about 110 KB of the 120 KB entry chunk. So the budget becomes two tiers: the entry chunk stays at or below 120 KB, the first load of every public route at or below 130 KB, and Lighthouse mobile performance at or above 0.9 remains the gate a visitor feels.
+- **D-08 is amended (maintainer's decision, 2026-12-08).** The framework alone is about 110 KB of the 120 KB entry chunk. So the budget becomes two tiers: the entry chunk stays at or below 120 KB, the first load of every public route at or below 130 KB, and Lighthouse mobile performance at or above 0.9 remains the gate a visitor feels. On 2026-12-09, during Task 6, the maintainer raised the per-route tier to 135 KB. Every route stub lives in the entry chunk, so the remaining routes would have pushed the home page past 130 KB, while its Lighthouse score was 0.99–1.0.
 - **React Server Components are not used.** TanStack Start supports them on Rsbuild, but through `@tanstack/react-start-rsc` 0.1.x, which is not a stable release (the "latest stable" rule). Revisit when it reaches 1.0, since static sections would then ship no component code.
 - **Loaders are split with their component** into one lazy chunk. This keeps the entry chunk from growing with every route. The cost is one chunk round trip before the loader runs on client navigation, which `defaultPreload: "intent"` hides on hover and touch. The first load, which is what D-07 and Lighthouse measure, is unaffected.
 - **The admin route tree is not put behind a lazy boundary.** Removing every admin route from the entry would save only about 1.7 KB and would need a second router. Dropping the admin `head` titles saves about 0.4 KB at no risk, so only that is done.
