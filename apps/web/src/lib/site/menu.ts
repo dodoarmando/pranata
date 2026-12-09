@@ -78,3 +78,16 @@ export function buildMenu(pages: PublicPageLink[]): MenuEntry[] {
 		{ label: "Kontak", to: "/kontak" },
 	];
 }
+
+// The menu group that lists a Page, for its breadcrumb and side navigation.
+export function pageGroup(
+	menu: MenuEntry[],
+	slug: string,
+): (MenuEntry & { children: MenuLink[] }) | undefined {
+	const to = `/halaman/${slug}`;
+	for (const entry of menu) {
+		if (entry.children?.some((link) => link.to === to))
+			return entry as MenuEntry & { children: MenuLink[] };
+	}
+	return undefined;
+}
