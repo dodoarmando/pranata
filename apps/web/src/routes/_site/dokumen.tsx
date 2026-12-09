@@ -10,7 +10,7 @@ import { PageHero } from "@/components/site/page-hero";
 import { Pagination } from "@/components/site/pagination";
 import { SiteButton, SiteInput } from "@/components/ui/site";
 import { DOCUMENT_TYPE_LABELS } from "@/lib/document-types";
-import { loadDocument } from "@/lib/site/document-load";
+import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { fileSize } from "@/lib/site/format";
 import { optional } from "@/lib/site/optional";
 import { pageParam } from "@/lib/site/pagination";
@@ -31,7 +31,7 @@ const YEAR = /^\d{4}$/;
 // One page of Published documents, filtered by type and year. A slug or year
 // that means nothing is ignored. Server only (D-08).
 const loadDocuments = createIsomorphicFn()
-	.server(async (_href: string, search: SiteSearch) => {
+	.server(async (_ctx: DocumentTarget, search: SiteSearch) => {
 		const page = pageParam(search.halaman);
 		const type = fromSlug(DOCUMENT_TYPE_SLUGS, search.jenis);
 		const year = search.tahun && YEAR.test(search.tahun) ? search.tahun : "";
@@ -67,7 +67,7 @@ const loadDocuments = createIsomorphicFn()
 export const Route = createFileRoute("/_site/dokumen")({
 	validateSearch: siteSearch,
 	loaderDeps: siteSearchDeps,
-	loader: ({ location, deps }) => loadDocuments(location.href, deps),
+	loader: (ctx) => loadDocuments(ctx, ctx.deps),
 	head: seoHead,
 	component: Documents,
 });

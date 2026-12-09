@@ -10,7 +10,7 @@ import type {
 import { type Chip, Chips } from "@/components/site/chips";
 import { PageHero } from "@/components/site/page-hero";
 import { formatRupiah } from "@/lib/rupiah";
-import { loadDocument } from "@/lib/site/document-load";
+import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { decimal, longDate } from "@/lib/site/format";
 import { optional } from "@/lib/site/optional";
 import {
@@ -60,7 +60,7 @@ function amountOf(amounts: Amounts, key: string): number {
 // One year's APBDes; the newest year without `tahun`. A year that is not a
 // plain four-digit one is ignored. Server only (D-08).
 const loadApbdes = createIsomorphicFn()
-	.server(async (_href: string, search: SiteSearch) => {
+	.server(async (_ctx: DocumentTarget, search: SiteSearch) => {
 		const year = search.tahun && YEAR.test(search.tahun) ? search.tahun : "";
 		const apbdes = await optional(
 			getPublicApbdes(year ? { year: Number(year) } : undefined),
@@ -78,7 +78,7 @@ const loadApbdes = createIsomorphicFn()
 export const Route = createFileRoute("/_site/apbdes")({
 	validateSearch: siteSearch,
 	loaderDeps: siteSearchDeps,
-	loader: ({ location, deps }) => loadApbdes(location.href, deps),
+	loader: (ctx) => loadApbdes(ctx, ctx.deps),
 	head: seoHead,
 	component: Apbdes,
 });

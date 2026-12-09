@@ -5,7 +5,7 @@ import { HomeSection } from "@/components/site/home/section";
 import { LazyVillageMap } from "@/components/site/lazy-village-map";
 import { PageHero } from "@/components/site/page-hero";
 import { RegionFacts } from "@/components/site/region-facts";
-import { loadDocument } from "@/lib/site/document-load";
+import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { optional } from "@/lib/site/optional";
 import { seoHead } from "@/lib/site/route-options";
 import type { Seo } from "@/lib/site/seo";
@@ -21,14 +21,14 @@ const SEO: Seo = {
 // megabytes of GeoJSON, and the map fetches it itself when it activates.
 // Server only (D-08).
 const loadRegion = createIsomorphicFn()
-	.server(async (_href: string) => {
+	.server(async (_ctx: DocumentTarget) => {
 		const map = await optional(getPublicVillageMap());
 		return { seo: SEO, map: map && { ...map, boundary: null } };
 	})
 	.client(loadDocument);
 
 export const Route = createFileRoute("/_site/wilayah")({
-	loader: ({ location }) => loadRegion(location.href),
+	loader: (ctx) => loadRegion(ctx),
 	head: seoHead,
 	component: Region,
 });

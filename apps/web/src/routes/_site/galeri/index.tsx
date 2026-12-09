@@ -5,7 +5,7 @@ import { IconImage } from "@/components/site/icons/image";
 import { MediaImage } from "@/components/site/media-image";
 import { PageHero } from "@/components/site/page-hero";
 import { Pagination } from "@/components/site/pagination";
-import { loadDocument } from "@/lib/site/document-load";
+import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { longDate } from "@/lib/site/format";
 import { optional } from "@/lib/site/optional";
 import { pageParam } from "@/lib/site/pagination";
@@ -22,7 +22,7 @@ const LEAD = "Foto kegiatan dan pembangunan desa.";
 
 // One page of Albums, newest first. Server only (D-08).
 const loadAlbums = createIsomorphicFn()
-	.server(async (_href: string, search: SiteSearch) => {
+	.server(async (_ctx: DocumentTarget, search: SiteSearch) => {
 		const page = pageParam(search.halaman);
 		const albums = await optional(listPublicAlbums({ page: String(page) }));
 		const seo: Seo = {
@@ -43,7 +43,7 @@ const loadAlbums = createIsomorphicFn()
 export const Route = createFileRoute("/_site/galeri/")({
 	validateSearch: siteSearch,
 	loaderDeps: siteSearchDeps,
-	loader: ({ location, deps }) => loadAlbums(location.href, deps),
+	loader: (ctx) => loadAlbums(ctx, ctx.deps),
 	head: seoHead,
 	component: Gallery,
 });

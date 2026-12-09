@@ -3,7 +3,7 @@ import { createIsomorphicFn } from "@tanstack/react-start";
 import { listPublicAnnouncements } from "@/api/public/client";
 import { IconCalendar } from "@/components/site/icons/calendar";
 import { PageHero } from "@/components/site/page-hero";
-import { loadDocument } from "@/lib/site/document-load";
+import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { period } from "@/lib/site/format";
 import { optional } from "@/lib/site/optional";
 import { seoHead } from "@/lib/site/route-options";
@@ -17,14 +17,14 @@ const SEO: Seo = {
 
 // The Announcements in effect. Server only (D-08).
 const loadAnnouncements = createIsomorphicFn()
-	.server(async (_href: string) => ({
+	.server(async (_ctx: DocumentTarget) => ({
 		seo: SEO,
 		items: (await optional(listPublicAnnouncements())) ?? [],
 	}))
 	.client(loadDocument);
 
 export const Route = createFileRoute("/_site/pengumuman/")({
-	loader: ({ location }) => loadAnnouncements(location.href),
+	loader: (ctx) => loadAnnouncements(ctx),
 	head: seoHead,
 	component: Announcements,
 });

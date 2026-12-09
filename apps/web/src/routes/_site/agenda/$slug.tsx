@@ -10,7 +10,7 @@ import { NotFound } from "@/components/site/not-found";
 import { PageHero } from "@/components/site/page-hero";
 import { RichText } from "@/components/site/rich-text";
 import { ShareLinks } from "@/components/site/share-links";
-import { loadDocument } from "@/lib/site/document-load";
+import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { clock, longDate } from "@/lib/site/format";
 import { loadDetail } from "@/lib/site/load-detail";
 import { siteOrigin } from "@/lib/site/origin";
@@ -20,7 +20,7 @@ import { eventJsonLd } from "@/lib/site/structured-data";
 
 // The Event, or a 301 for an old Slug (D-25) or a 404. Server only (D-08).
 const loadEvent = createIsomorphicFn()
-	.server(async (_href: string, slug: string) => {
+	.server(async (_ctx: DocumentTarget, slug: string) => {
 		const event = await loadDetail(() => getPublicEvent(slug), "/agenda/$slug");
 		const path = `/agenda/${event.slug}`;
 		const url = `${siteOrigin()}${path}`;
@@ -38,7 +38,7 @@ const loadEvent = createIsomorphicFn()
 export const Route = createFileRoute("/_site/agenda/$slug")({
 	// The loader, the page and its 404 share one chunk: no separate preload.
 	codeSplitGroupings: [["loader", "component", "notFoundComponent"]],
-	loader: ({ location, params }) => loadEvent(location.href, params.slug),
+	loader: (ctx) => loadEvent(ctx, ctx.params.slug),
 	head: seoHead,
 	component: EventPage,
 	notFoundComponent: NotFound,

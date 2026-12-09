@@ -8,7 +8,7 @@ import { IconPhone } from "@/components/site/icons/phone";
 import { IconPin } from "@/components/site/icons/pin";
 import { PageHero } from "@/components/site/page-hero";
 import { groupOfficeHours } from "@/lib/office-hours";
-import { loadDocument } from "@/lib/site/document-load";
+import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { optional } from "@/lib/site/optional";
 import { seoHead } from "@/lib/site/route-options";
 import type { Seo } from "@/lib/site/seo";
@@ -24,7 +24,7 @@ const SEO: Seo = {
 
 // The Contact groups and the map's directions link. Server only (D-08).
 const loadContacts = createIsomorphicFn()
-	.server(async (_href: string) => {
+	.server(async (_ctx: DocumentTarget) => {
 		const [groups, map] = await Promise.all([
 			optional(getPublicContacts()),
 			optional(getPublicVillageMap()),
@@ -38,7 +38,7 @@ const loadContacts = createIsomorphicFn()
 	.client(loadDocument);
 
 export const Route = createFileRoute("/_site/kontak")({
-	loader: ({ location }) => loadContacts(location.href),
+	loader: (ctx) => loadContacts(ctx),
 	head: seoHead,
 	component: Contacts,
 });

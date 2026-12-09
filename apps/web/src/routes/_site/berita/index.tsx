@@ -7,7 +7,7 @@ import { NewsCard } from "@/components/site/news-card";
 import { PageHero } from "@/components/site/page-hero";
 import { Pagination } from "@/components/site/pagination";
 import { SiteButton, SiteInput } from "@/components/ui/site";
-import { loadDocument } from "@/lib/site/document-load";
+import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { optional } from "@/lib/site/optional";
 import { pageParam } from "@/lib/site/pagination";
 import {
@@ -24,7 +24,7 @@ const PER_PAGE = 9;
 // Category shows nothing (the API would answer 422 for it). Server only
 // (D-08): neither the API client nor this logic ships to the browser.
 const loadNews = createIsomorphicFn()
-	.server(async (_href: string, search: SiteSearch) => {
+	.server(async (_ctx: DocumentTarget, search: SiteSearch) => {
 		const page = pageParam(search.halaman);
 		const categories = (await optional(getPublicCategories())) ?? [];
 		const category = search.kategori;
@@ -56,7 +56,7 @@ const loadNews = createIsomorphicFn()
 export const Route = createFileRoute("/_site/berita/")({
 	validateSearch: siteSearch,
 	loaderDeps: siteSearchDeps,
-	loader: ({ location, deps }) => loadNews(location.href, deps),
+	loader: (ctx) => loadNews(ctx, ctx.deps),
 	head: seoHead,
 	component: NewsList,
 });

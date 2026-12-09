@@ -3,7 +3,7 @@ import { createIsomorphicFn } from "@tanstack/react-start";
 import { getPublicIndeksDesa } from "@/api/public/client";
 import { EditionCard } from "@/components/site/edition";
 import { PageHero } from "@/components/site/page-hero";
-import { loadDocument } from "@/lib/site/document-load";
+import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { optional } from "@/lib/site/optional";
 import { seoHead } from "@/lib/site/route-options";
 import type { Seo } from "@/lib/site/seo";
@@ -18,14 +18,14 @@ const SEO: Seo = {
 
 // Every Edition, newest first. Server only (D-08).
 const loadEditions = createIsomorphicFn()
-	.server(async (_href: string) => {
+	.server(async (_ctx: DocumentTarget) => {
 		const editions = await optional(getPublicIndeksDesa());
 		return { seo: SEO, editions: editions ?? [] };
 	})
 	.client(loadDocument);
 
 export const Route = createFileRoute("/_site/indeks-desa")({
-	loader: ({ location }) => loadEditions(location.href),
+	loader: (ctx) => loadEditions(ctx),
 	head: seoHead,
 	component: IndeksDesa,
 });

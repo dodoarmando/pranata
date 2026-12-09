@@ -7,7 +7,7 @@ import { NotFound } from "@/components/site/not-found";
 import { PageHero } from "@/components/site/page-hero";
 import { RichText } from "@/components/site/rich-text";
 import { ShareLinks } from "@/components/site/share-links";
-import { loadDocument } from "@/lib/site/document-load";
+import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { longDate } from "@/lib/site/format";
 import { loadDetail } from "@/lib/site/load-detail";
 import { optional } from "@/lib/site/optional";
@@ -19,7 +19,7 @@ import { articleJsonLd } from "@/lib/site/structured-data";
 // The News Post, or a 301 for an old Slug (D-25) or a 404, and three other
 // posts. Server only (D-08). The Village's name comes from the layout.
 const loadPost = createIsomorphicFn()
-	.server(async (_href: string, slug: string, village: string) => {
+	.server(async (_ctx: DocumentTarget, slug: string, village: string) => {
 		const post = await loadDetail(() => getPublicNews(slug), "/berita/$slug");
 		const latest = await optional(listPublicNews({ page: "1" }));
 		const path = `/berita/${post.slug}`;
@@ -46,11 +46,11 @@ const loadPost = createIsomorphicFn()
 export const Route = createFileRoute("/_site/berita/$slug")({
 	// The loader, the page and its 404 share one chunk: no separate preload.
 	codeSplitGroupings: [["loader", "component", "notFoundComponent"]],
-	loader: async ({ location, params, parentMatchPromise }) => {
-		const parent = await parentMatchPromise;
+	loader: async (ctx) => {
+		const parent = await ctx.parentMatchPromise;
 		return loadPost(
-			location.href,
-			params.slug,
+			ctx,
+			ctx.params.slug,
 			parent.loaderData?.village?.name ?? "",
 		);
 	},
