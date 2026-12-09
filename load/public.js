@@ -5,7 +5,6 @@
 // so the next visits miss too.
 
 import { check, sleep } from "k6";
-import exec from "k6/execution";
 import http from "k6/http";
 import { Counter } from "k6/metrics";
 
@@ -47,6 +46,7 @@ const PAGES = [
 ];
 
 const cacheResponses = new Counter("cache_responses");
+const purges = new Counter("purges");
 
 // Never failing: they put the share of each X-Cache answer in the summary.
 const pageThresholds = {};
@@ -85,6 +85,9 @@ export const options = {
 	thresholds: {
 		"http_req_duration{expected_response:true}": ["p(95)<1000"],
 		http_req_failed: ["rate<0.01"],
+		// A failed publisher write would otherwise hide among 29 000 requests.
+		"checks{page:publish}": ["rate==1"],
+		purges: ["count>=10"],
 		...pageThresholds,
 	},
 };
@@ -139,7 +142,7 @@ export function visit() {
 	sleep(1 + Math.random() * 2);
 }
 
-// One write every 15 s: toggles the Home Hero lead between two texts with the
+// One write every 15 s: switches the Home Hero lead between two texts with the
 // `updated_at` it just read, which purges the HTML cache.
 export function publish(data) {
 	const headers = {
@@ -148,10 +151,17 @@ export function publish(data) {
 		"content-type": "application/json",
 	};
 	const tags = { page: "publish" };
-	const hero = http
-		.get(`${BASE_URL}/api/admin/home-hero`, { headers, tags })
-		.json();
-	const lead = LEADS[exec.scenario.iterationInTest % LEADS.length];
+	const read = http.get(`${BASE_URL}/api/admin/home-hero`, { headers, tags });
+	const readable = check(
+		read,
+		{ "hero is read": (r) => r.status === 200 },
+		tags,
+	);
+	if (!readable) return;
+	const hero = read.json();
+	// The lead that differs from the saved one, so every write changes
+	// something and purges the cache.
+	const lead = LEADS.find((l) => l !== hero.lead) ?? LEADS[0];
 	const saved = http.put(
 		`${BASE_URL}/api/admin/home-hero`,
 		JSON.stringify({
@@ -164,5 +174,7 @@ export function publish(data) {
 		}),
 		{ headers, tags },
 	);
-	check(saved, { "hero is saved": (r) => r.status === 200 });
+	if (check(saved, { "hero is saved": (r) => r.status === 200 }, tags)) {
+		purges.add(1);
+	}
 }
