@@ -73,7 +73,9 @@ async function loadHome() {
 		events: events?.items.slice(0, 3) ?? [],
 		albums: albums?.items.slice(0, 4) ?? [],
 		apbdes,
-		map,
+		// Never the boundary: it can be megabytes of GeoJSON, and loader data is
+		// dehydrated into every cached home page. The map fetches it on demand.
+		map: map && { ...map, boundary: null },
 		// The head and up to three officials; vacant Positions are left out.
 		officials: government
 			? [

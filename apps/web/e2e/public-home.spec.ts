@@ -89,8 +89,10 @@ test("cancelled event is labelled", async ({ page }) => {
 	);
 });
 
+const MAP_API = "/api/public/village/map";
+
 async function publicMap(request: APIRequestContext) {
-	const res = await request.get("/api/public/village/map");
+	const res = await request.get(MAP_API);
 	expect(res.ok()).toBeTruthy();
 	return (await res.json()) as PublicVillageMap;
 }
@@ -108,6 +110,7 @@ test("map loads only on interaction", async ({ page, request }) => {
 	);
 	await page.goto(ORIGIN, { waitUntil: "networkidle" });
 	expect(urls.filter((url) => /leaflet|village-map/i.test(url))).toEqual([]);
+	expect(urls.filter((url) => url.includes(MAP_API))).toEqual([]);
 	expect(urls.filter((url) => new URL(url).host === tileHost)).toEqual([]);
 
 	await page.getByRole("button", { name: "Tampilkan peta interaktif" }).click();
@@ -115,6 +118,27 @@ test("map loads only on interaction", async ({ page, request }) => {
 		.poll(() => urls.filter((url) => new URL(url).host === tileHost).length)
 		.toBeGreaterThan(0);
 	expect(urls.some((url) => /leaflet/i.test(url))).toBe(true);
+	// The boundary comes with the map data, fetched only now.
+	expect(urls.some((url) => url.includes(MAP_API))).toBe(true);
+});
+
+test("home html leaves the boundary out", async ({ request }) => {
+	// The seed uploaded a boundary, but the cached home page never carries it.
+	const map = await publicMap(request);
+	expect(map.boundary).toMatchObject({ type: "Polygon" });
+	const html = await (await request.get("/")).text();
+	expect(html).not.toContain("Polygon");
+	expect(html).not.toContain("101.600001");
+});
+
+test("map that cannot load says so", async ({ page }) => {
+	await page.route(`**${MAP_API}`, (route) => route.abort());
+	await page.goto(ORIGIN);
+	await page.getByRole("button", { name: "Tampilkan peta interaktif" }).click();
+	await expect(page.getByText("Peta tidak dapat dimuat.")).toBeVisible();
+	await expect(
+		page.getByRole("heading", { level: 2, name: "Wilayah desa" }),
+	).toBeVisible();
 });
 
 test("map markers take the village colour and name landmarks", async ({
