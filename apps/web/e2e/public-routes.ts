@@ -84,6 +84,11 @@ export function publicRoutes(): PublicRoute[] {
 			heading: "Kontak penting",
 			text: SEED.contacts.items[0]?.title,
 		},
+		{
+			path: "/cari?q=musyawarah",
+			heading: "Hasil pencarian",
+			text: SEED.news[0]?.paragraphs[0],
+		},
 		{ path: "/galeri", heading: "Galeri", text: SEED.album.title },
 		{
 			path: `/galeri/${seed.albumSlug}`,

@@ -8,6 +8,8 @@ test.use({ viewport: { width: 390, height: 844 } });
 const { apbdes, document: doc, contacts, settings } = SEED;
 // Another spec may add an APBDes year, so the seeded year is asked for.
 const YEAR = String(apbdes.year);
+// A word that occurs in the title of the first seeded News Post.
+const WORD = "musyawarah";
 
 test("apbdes shows version, totals and realisation", async ({ page }) => {
 	await page.goto(`/apbdes?tahun=${YEAR}`);
@@ -84,4 +86,52 @@ test("contacts call by tel and open the map", async ({ page, request }) => {
 	if (map.directions_url)
 		await expect(directions).toHaveAttribute("href", map.directions_url);
 	else await expect(directions).toHaveCount(0);
+});
+
+test("search finds the seeded news", async ({ page }) => {
+	await page.goto("/cari");
+	await page.getByRole("searchbox", { name: "Kata yang dicari" }).fill(WORD);
+	await page.getByRole("button", { name: "Cari" }).click();
+	await expect(page).toHaveURL(/\/cari\?q=musyawarah/);
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+		"Hasil pencarian",
+	);
+	await expect(
+		page.getByRole("searchbox", { name: "Kata yang dicari" }),
+	).toHaveValue(WORD);
+	const hit = page
+		.locator("main .site-hits > li")
+		.filter({ hasText: SEED.news[0]?.title });
+	await expect(hit).toHaveCount(1);
+	await expect(hit).toContainText("Berita");
+	await expect(hit.getByRole("link")).toHaveAttribute(
+		"href",
+		/^\/berita\/[a-z0-9-]+$/,
+	);
+});
+
+test("search tolerates odd input", async ({ request }) => {
+	for (const q of ["", "a", "a".repeat(101), "!!!", '"apbdes']) {
+		const response = await request.get(`/cari?q=${encodeURIComponent(q)}`);
+		expect(response.status(), `q=${q}`).toBe(200);
+		expect(response.headers()["x-cache"], `q=${q}`).not.toBe("HIT");
+	}
+	const short = await request.get("/cari?q=a");
+	expect(await short.text()).toContain("Ketik minimal 2 huruf.");
+});
+
+test("search kind chip narrows to documents", async ({ page }) => {
+	await page.goto(`/cari?q=${encodeURIComponent(doc.title)}`);
+	const hits = page.locator("main .site-hits > li");
+	await expect(hits.filter({ hasText: doc.title }).first()).toBeVisible();
+	const chips = page.getByRole("navigation", { name: "Saring jenis" });
+	await chips.getByRole("link", { name: "Dokumen transparansi" }).click();
+	await expect(page).toHaveURL(/jenis=dokumen/);
+	const filtered = page.locator("main .site-hits > li");
+	await expect(filtered.first()).toContainText(doc.title);
+	for (const hit of await filtered.all())
+		await expect(hit).toContainText("Dokumen transparansi");
+	await expect(
+		filtered.first().getByRole("link", { name: doc.title }),
+	).toHaveAttribute("href", /^\/media\/.+\.pdf$/);
 });
