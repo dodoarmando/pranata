@@ -16,7 +16,9 @@ export function PageHero({ title, crumbs, lead }: PageHeroProps) {
 					<ol className="flex flex-wrap gap-1.5 text-[0.8125rem] text-muted-foreground">
 						{crumbs.map((crumb, index) => (
 							<li
-								key={crumb.label}
+								// Labels may repeat (a page named like its section); a crumb
+								// is its address, or its place when it has none.
+								key={crumb.to ?? `at-${index}`}
 								className="flex gap-1.5 before:text-muted-foreground first:before:hidden before:content-['/']"
 							>
 								{crumb.to ? (
