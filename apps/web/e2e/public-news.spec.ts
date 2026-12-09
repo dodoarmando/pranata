@@ -169,6 +169,30 @@ test("article has open graph and json-ld", async ({ page }) => {
 	expect(ld.publisher.name).toMatch(/^Desa /);
 });
 
+test("ended announcement is not listed", async ({ page, request }) => {
+	const seed = siteSeed();
+	await page.goto("/pengumuman");
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+		"Pengumuman",
+	);
+	await expect(
+		page.getByRole("link", { name: SEED.announcements.current.title }),
+	).toBeVisible();
+	await expect(
+		page.getByText("Berlaku", { exact: false }).first(),
+	).toBeVisible();
+	await expect(page.getByText(SEED.announcements.ended.title)).toHaveCount(0);
+	// Neither the current address of the ended one nor its old address
+	// leads anywhere: no redirect to a 404.
+	for (const slug of [
+		seed.endedAnnouncementOldSlug,
+		SEED.announcements.ended.newSlug,
+	]) {
+		const res = await request.get(`/pengumuman/${slug}`, { maxRedirects: 0 });
+		expect(res.status()).toBe(404);
+	}
+});
+
 test("page past the end shows the empty message", async ({ page }) => {
 	const res = await page.goto("/berita?halaman=99");
 	expect(res?.status()).toBe(200);
