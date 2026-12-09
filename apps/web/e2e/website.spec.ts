@@ -643,6 +643,12 @@ test.describe("home page lists", () => {
 		// Moving the second added partner up one place puts it above the first;
 		// the site seed's partners stay at the top.
 		await moveUp("Naikkan Koperasi Maju");
+		// The first item cannot move up.
+		await expect(
+			admin.getByRole("button", {
+				name: `Naikkan ${SEED.partners[0]?.name}`,
+			}),
+		).toBeDisabled();
 		const partners = await admin.request.get("/api/public/partners");
 		expect(partners.ok()).toBeTruthy();
 		expect(
@@ -667,6 +673,11 @@ test.describe("home page lists", () => {
 		).toBeVisible();
 		await dialog.getByRole("button", { name: "Batal" }).click();
 		await moveUp("Naikkan Sejarah");
+		await expect(
+			admin.getByRole("button", {
+				name: `Naikkan ${SEED.quickLinks[0]?.label}`,
+			}),
+		).toBeDisabled();
 		const links = await admin.request.get("/api/public/quick-links");
 		expect(links.ok()).toBeTruthy();
 		expect(
