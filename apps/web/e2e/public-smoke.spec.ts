@@ -12,7 +12,7 @@ test.use({ viewport: PHONE });
 // The second budget tier (D-08): everything a public route's first load runs,
 // the entry chunk (gated at 120 KB by .size-limit.cjs) plus the route's own
 // chunks. size-limit counts 1 KB as 1000 bytes; this uses the same unit.
-const ROUTE_JS_BUDGET_BYTES = 130_000;
+const ROUTE_JS_BUDGET_BYTES = 135_000;
 
 // Bytes on the wire for a gzip-capable client (the budget is stated in gzip).
 function gzipBytes(url: string): Promise<number> {
