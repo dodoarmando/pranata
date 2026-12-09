@@ -227,9 +227,11 @@ for (const name of ["q", "fbclid"]) {
 			viewport: { width: 390, height: 844 },
 		});
 		const page = await context.newPage();
+		// Document requests, not frame navigations: hydration replaces the
+		// history entry, which counts as a (same-document) navigation.
 		let loads = 0;
-		page.on("framenavigated", (frame) => {
-			if (frame === page.mainFrame()) loads += 1;
+		page.on("request", (req) => {
+			if (req.resourceType() === "document") loads += 1;
 		});
 		const res = await page.goto(`/berita?halaman=${halaman}`);
 		expect(res?.status()).toBe(200);
