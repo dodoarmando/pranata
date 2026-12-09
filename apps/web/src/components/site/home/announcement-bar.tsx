@@ -1,5 +1,6 @@
 import type { PublicAnnouncementSummary } from "@/api/public/model";
-import { IconArrow, IconMegaphone } from "@/components/site/icons";
+import { IconArrow } from "@/components/site/icons/arrow";
+import { IconMegaphone } from "@/components/site/icons/megaphone";
 
 // The first Announcement in effect, under the hero.
 export function AnnouncementBar({

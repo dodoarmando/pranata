@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { IconClose } from "@/components/site/icons";
+import { IconClose } from "@/components/site/icons/close";
 import { SiteButton } from "@/components/ui/site";
 import {
 	type A11yFlag,
