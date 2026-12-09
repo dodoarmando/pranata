@@ -50,6 +50,7 @@ import { getCreateNewsPostUrl } from "../../src/api/generated/news/news";
 import { getCreatePageUrl } from "../../src/api/generated/pages/pages";
 import { getCreatePartnerUrl } from "../../src/api/generated/partners/partners";
 import { getCreateQuickLinkUrl } from "../../src/api/generated/quick-links/quick-links";
+import { getCreateHamletUrl } from "../../src/api/generated/region/region";
 import {
 	getGetVillageProfileUrl,
 	getGetVillageSettingsUrl,
@@ -250,6 +251,10 @@ async function seed(
 	// Indeks Desa: one Edition on each scale.
 	await create(getCreateIndeksDesaEditionUrl(), SEED.indeksDesa.idm);
 	await create(getCreateIndeksDesaEditionUrl(), SEED.indeksDesa.indeksDesa);
+
+	// Region: two Hamlets, listed on the region page.
+	for (const name of SEED.map.hamlets)
+		await create(getCreateHamletUrl(), { name });
 
 	// Map: Landmarks, the office point and facts, then the boundary.
 	for (const landmark of SEED.map.landmarks)
