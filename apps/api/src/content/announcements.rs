@@ -497,12 +497,12 @@ pub async fn public_list(
 }
 
 /// The Announcement at `slug` while it is in effect on `today`, or where an
-/// old Slug moved to. Links to `own_host` count as internal. The route checks
+/// old Slug moved to while the Announcement there is in effect. Links to `own_host` count as internal. The route checks
 /// for the Village first ([`writes::ensure_village`]).
 ///
 /// # Errors
 /// 404 `not_found` when no Published Announcement has or had the Slug, or the
-/// one that has it is outside its period.
+/// one that has it is outside its period (also for an old Slug).
 pub async fn public_detail(
     db: &PgPool,
     slug: &str,
@@ -511,7 +511,29 @@ pub async fn public_detail(
 ) -> Result<PublicAnnouncementLookup, ApiError> {
     match slug::resolve(db, KIND, slug).await? {
         None => Err(ApiError::NotFound("not_found")),
-        Some(slug::Resolved::Moved { slug }) => Ok(PublicAnnouncementLookup::Moved { slug }),
+        Some(slug::Resolved::Moved { slug }) => {
+            // A redirect to an Announcement that is not in effect would lead
+            // to a 404, so the old address answers 404 itself.
+            let in_effect = sqlx::query_scalar!(
+                r#"SELECT EXISTS (
+                       SELECT 1 FROM content_items c
+                       JOIN announcements a ON a.item_id = c.id
+                       WHERE c.kind = 'announcement' AND c.slug = $1
+                         AND c.status = 'published'
+                         AND a.starts_on <= $2 AND a.ends_on >= $2
+                   ) AS "in_effect!""#,
+                slug,
+                today,
+            )
+            .fetch_one(db)
+            .await
+            .context("checking the moved announcement")?;
+            if in_effect {
+                Ok(PublicAnnouncementLookup::Moved { slug })
+            } else {
+                Err(ApiError::NotFound("not_found"))
+            }
+        }
         Some(slug::Resolved::Current(id)) => Ok(PublicAnnouncementLookup::Found {
             item: Box::new(public_announcement(db, id, own_host, today).await?),
         }),
