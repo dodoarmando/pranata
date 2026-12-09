@@ -1,0 +1,32 @@
+language js
+
+// D-08 / D-12, plan R1-D: the public site navigates by document loads and
+// renders its data on the server only. The plugin scope (public routes,
+// components/site, lib/site) is set in biome.json, which also bans importing
+// `Link` and `useNavigate` from @tanstack/react-router there.
+//
+// 1. No client-side navigation: `router.navigate(...)` (from useRouter() or a
+//    loader context) is banned; links are plain <a href>.
+// 2. The public API client is called only inside a server-only body. Biome
+//    cannot tell which import bindings a function body uses, so this bans
+//    the call instead of the import: a call to a client function (getPublic*,
+//    listPublic*, searchPublic, getSignInPhotos) must sit within a
+//    `.server(...)` argument (createIsomorphicFn) or a `server:` property (a
+//    server route's handlers). Code that needs the API in the browser imports
+//    the client lazily and calls it as `client.fn()` (see LazyVillageMap).
+or {
+	`$router.navigate($args)` as $call where {
+		register_diagnostic(span=$call, message="Public pages link with plain <a href>: every page loads as a document from the HTML cache (D-08, D-12)", severity="error")
+	},
+	`$fn($args)` as $call where {
+		$fn <: or {
+			r"^get\w*Public\w*$",
+			r"^list\w*Public\w*$",
+			r"^searchPublic$",
+			r"^getSignInPhotos$"
+		},
+		not $call <: within `$_.server($_)`,
+		not $call <: within `server: $_`,
+		register_diagnostic(span=$call, message="Call the public API client only in a server-only body (createIsomorphicFn().server, or a server route handler), so it never ships to the browser (D-08)", severity="error")
+	}
+}

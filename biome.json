@@ -44,6 +44,18 @@
 		{
 			"path": "./biome-plugins/no-raw-controls.grit",
 			"includes": ["apps/web/src/**", "!apps/web/src/components/ui/**"]
+		},
+		{
+			"path": "./biome-plugins/public-document-loads.grit",
+			"includes": [
+				"apps/web/src/routes/**",
+				"!apps/web/src/routes/admin/**",
+				"!apps/web/src/routes/admin.tsx",
+				"!apps/web/src/routes/masuk.tsx",
+				"!apps/web/src/routes/akses.tsx",
+				"apps/web/src/components/site/**",
+				"apps/web/src/lib/site/**"
+			]
 		}
 	],
 	"overrides": [
@@ -63,6 +75,12 @@
 						"noRestrictedImports": {
 							"level": "error",
 							"options": {
+								"paths": {
+									"@tanstack/react-router": {
+										"importNames": ["Link", "useNavigate"],
+										"message": "Public pages link with plain <a href>: every page loads as a document from the HTML cache (D-08, D-12)"
+									}
+								},
 								"patterns": [
 									{
 										"group": [
