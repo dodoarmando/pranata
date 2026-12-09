@@ -1761,4 +1761,45 @@ a.home-card:hover h3 {
 	font-size: 1.5rem;
 	font-weight: 600;
 }
+.site-notices {
+	display: grid;
+	gap: 1rem;
+	max-width: 52rem;
+}
+.site-notice {
+	display: grid;
+	gap: 0.5rem;
+	padding: 1.25rem;
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	background: var(--background);
+	overflow-wrap: anywhere;
+}
+a.site-notice:hover {
+	border-color: var(--primary);
+}
+a.site-notice:hover h2 {
+	color: var(--primary);
+}
+.site-notice h2 {
+	font-size: 1.1875rem;
+	font-weight: 600;
+	line-height: 1.35;
+}
+.site-notice p {
+	color: var(--muted-foreground);
+}
+.site-notice-period {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	color: var(--muted-foreground);
+	font-size: 0.875rem;
+	font-weight: 500;
+}
+.site-notice-period svg {
+	flex: none;
+	width: 1rem;
+	height: 1rem;
+}
 /* biome-ignore-end lint/style/noDescendingSpecificity: end of the inner pages. */
