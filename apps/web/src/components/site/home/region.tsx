@@ -1,5 +1,5 @@
 import type { PublicVillageMap } from "@/api/public/model";
-import { IconExternal } from "@/components/site/icons";
+import { IconExternal } from "@/components/site/icons/external";
 import { LazyVillageMap } from "@/components/site/lazy-village-map";
 import { decimal } from "@/lib/site/format";
 import { HomeSection } from "./section";

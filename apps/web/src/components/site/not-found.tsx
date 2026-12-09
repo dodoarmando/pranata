@@ -1,4 +1,4 @@
-import { IconSearch } from "@/components/site/icons";
+import { IconSearch } from "@/components/site/icons/search";
 import { PageHero } from "@/components/site/page-hero";
 import { SiteButton, SiteInput } from "@/components/ui/site";
 

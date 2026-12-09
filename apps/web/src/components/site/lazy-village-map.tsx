@@ -1,7 +1,7 @@
 import { type ComponentType, useEffect, useRef, useState } from "react";
 import { getPublicVillageMap } from "@/api/public/client";
 import type { PublicVillageMap } from "@/api/public/model";
-import { IconPin } from "@/components/site/icons";
+import { IconPin } from "@/components/site/icons/pin";
 import { SiteButton } from "@/components/ui/site";
 import type { VillageMap } from "@/components/village-map";
 import { textFromHtml } from "@/lib/site/seo";

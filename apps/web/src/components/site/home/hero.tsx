@@ -1,5 +1,5 @@
 import type { PublicQuickLink, VillageProfile } from "@/api/public/model";
-import { IconSearch } from "@/components/site/icons";
+import { IconSearch } from "@/components/site/icons/search";
 import { MediaImage } from "@/components/site/media-image";
 import { SiteButton, SiteInput } from "@/components/ui/site";
 

@@ -1,5 +1,6 @@
 import type { PublicEventSummary } from "@/api/public/model";
-import { IconCalendar, IconPin } from "@/components/site/icons";
+import { IconCalendar } from "@/components/site/icons/calendar";
+import { IconPin } from "@/components/site/icons/pin";
 import { clock, longDate } from "@/lib/site/format";
 import { HomeSection } from "./section";
 

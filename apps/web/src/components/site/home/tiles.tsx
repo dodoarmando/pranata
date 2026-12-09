@@ -1,10 +1,8 @@
-import {
-	IconBuilding,
-	IconCalendar,
-	IconFile,
-	IconNews,
-	IconUsers,
-} from "@/components/site/icons";
+import { IconBuilding } from "@/components/site/icons/building";
+import { IconCalendar } from "@/components/site/icons/calendar";
+import { IconFile } from "@/components/site/icons/file";
+import { IconNews } from "@/components/site/icons/news";
+import { IconUsers } from "@/components/site/icons/users";
 import { HomeSection } from "./section";
 
 // The prototype's fixed tiles, always shown.

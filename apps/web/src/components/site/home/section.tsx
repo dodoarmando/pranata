@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { IconArrow } from "@/components/site/icons";
+import { IconArrow } from "@/components/site/icons/arrow";
 
 type HomeSectionProps = {
 	// The heading's id, which labels the section.

@@ -1,5 +1,6 @@
 import type { PublicDocument } from "@/api/public/model";
-import { IconDownload, IconFile } from "@/components/site/icons";
+import { IconDownload } from "@/components/site/icons/download";
+import { IconFile } from "@/components/site/icons/file";
 import { fileSize } from "@/lib/site/format";
 import { HomeSection } from "./section";
 
