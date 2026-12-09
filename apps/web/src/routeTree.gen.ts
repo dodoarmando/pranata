@@ -16,6 +16,7 @@ import { Route as MasukRouteImport } from './routes/masuk'
 import { Route as SiteIndexRouteImport } from './routes/_site/index'
 import { Route as SiteSplatRouteImport } from './routes/_site/$'
 import { Route as SiteApbdesRouteImport } from './routes/_site/apbdes'
+import { Route as SiteCariRouteImport } from './routes/_site/cari'
 import { Route as SiteDokumenRouteImport } from './routes/_site/dokumen'
 import { Route as SiteIndeksDesaRouteImport } from './routes/_site/indeks-desa'
 import { Route as SiteKontakRouteImport } from './routes/_site/kontak'
@@ -99,6 +100,11 @@ const SiteSplatRoute = SiteSplatRouteImport.update({
 const SiteApbdesRoute = SiteApbdesRouteImport.update({
   id: '/apbdes',
   path: '/apbdes',
+  getParentRoute: () => SiteRouteRoute,
+} as any)
+const SiteCariRoute = SiteCariRouteImport.update({
+  id: '/cari',
+  path: '/cari',
   getParentRoute: () => SiteRouteRoute,
 } as any)
 const SiteDokumenRoute = SiteDokumenRouteImport.update({
@@ -361,6 +367,7 @@ export interface FileRoutesByFullPath {
   '/masuk': typeof MasukRoute
   '/$': typeof SiteSplatRoute
   '/apbdes': typeof SiteApbdesRoute
+  '/cari': typeof SiteCariRoute
   '/dokumen': typeof SiteDokumenRoute
   '/indeks-desa': typeof SiteIndeksDesaRoute
   '/kontak': typeof SiteKontakRoute
@@ -417,6 +424,7 @@ export interface FileRoutesByTo {
   '/masuk': typeof MasukRoute
   '/$': typeof SiteSplatRoute
   '/apbdes': typeof SiteApbdesRoute
+  '/cari': typeof SiteCariRoute
   '/dokumen': typeof SiteDokumenRoute
   '/indeks-desa': typeof SiteIndeksDesaRoute
   '/kontak': typeof SiteKontakRoute
@@ -477,6 +485,7 @@ export interface FileRoutesById {
   '/masuk': typeof MasukRoute
   '/_site/$': typeof SiteSplatRoute
   '/_site/apbdes': typeof SiteApbdesRoute
+  '/_site/cari': typeof SiteCariRoute
   '/_site/dokumen': typeof SiteDokumenRoute
   '/_site/indeks-desa': typeof SiteIndeksDesaRoute
   '/_site/kontak': typeof SiteKontakRoute
@@ -538,6 +547,7 @@ export interface FileRouteTypes {
     | '/masuk'
     | '/$'
     | '/apbdes'
+    | '/cari'
     | '/dokumen'
     | '/indeks-desa'
     | '/kontak'
@@ -594,6 +604,7 @@ export interface FileRouteTypes {
     | '/masuk'
     | '/$'
     | '/apbdes'
+    | '/cari'
     | '/dokumen'
     | '/indeks-desa'
     | '/kontak'
@@ -653,6 +664,7 @@ export interface FileRouteTypes {
     | '/masuk'
     | '/_site/$'
     | '/_site/apbdes'
+    | '/_site/cari'
     | '/_site/dokumen'
     | '/_site/indeks-desa'
     | '/_site/kontak'
@@ -762,6 +774,13 @@ declare module '@tanstack/react-router' {
       path: '/apbdes'
       fullPath: '/apbdes'
       preLoaderRoute: typeof SiteApbdesRouteImport
+      parentRoute: typeof SiteRouteRoute
+    }
+    '/_site/cari': {
+      id: '/_site/cari'
+      path: '/cari'
+      fullPath: '/cari'
+      preLoaderRoute: typeof SiteCariRouteImport
       parentRoute: typeof SiteRouteRoute
     }
     '/_site/dokumen': {
@@ -1120,6 +1139,7 @@ declare module '@tanstack/react-router' {
 interface SiteRouteRouteChildren {
   SiteSplatRoute: typeof SiteSplatRoute
   SiteApbdesRoute: typeof SiteApbdesRoute
+  SiteCariRoute: typeof SiteCariRoute
   SiteDokumenRoute: typeof SiteDokumenRoute
   SiteIndeksDesaRoute: typeof SiteIndeksDesaRoute
   SiteKontakRoute: typeof SiteKontakRoute
@@ -1141,6 +1161,7 @@ interface SiteRouteRouteChildren {
 const SiteRouteRouteChildren: SiteRouteRouteChildren = {
   SiteSplatRoute: SiteSplatRoute,
   SiteApbdesRoute: SiteApbdesRoute,
+  SiteCariRoute: SiteCariRoute,
   SiteDokumenRoute: SiteDokumenRoute,
   SiteIndeksDesaRoute: SiteIndeksDesaRoute,
   SiteKontakRoute: SiteKontakRoute,
