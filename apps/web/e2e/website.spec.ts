@@ -614,6 +614,19 @@ test.describe("home page lists", () => {
 		await expect(dialog).toBeHidden();
 	}
 
+	// Clicks a Naikkan button and waits for the reorder to be saved: the
+	// click returns at once, and a read straight after it can beat the write.
+	async function moveUp(name: string) {
+		const saved = admin.waitForResponse(
+			(response) =>
+				response.request().method() !== "GET" &&
+				response.url().includes("/api/") &&
+				response.ok(),
+		);
+		await admin.getByRole("button", { name }).click();
+		await saved;
+	}
+
 	async function addQuickLink(label: string, target: string) {
 		await admin.getByRole("button", { name: "Tambah tautan" }).click();
 		const dialog = admin.getByRole("dialog");
@@ -629,7 +642,7 @@ test.describe("home page lists", () => {
 		await addPartner("Koperasi Maju");
 		// Moving the second added partner up one place puts it above the first;
 		// the site seed's partners stay at the top.
-		await admin.getByRole("button", { name: "Naikkan Koperasi Maju" }).click();
+		await moveUp("Naikkan Koperasi Maju");
 		const partners = await admin.request.get("/api/public/partners");
 		expect(partners.ok()).toBeTruthy();
 		expect(
@@ -653,7 +666,7 @@ test.describe("home page lists", () => {
 			dialog.getByText("Tujuan harus alamat di situs ini, diawali /."),
 		).toBeVisible();
 		await dialog.getByRole("button", { name: "Batal" }).click();
-		await admin.getByRole("button", { name: "Naikkan Sejarah" }).click();
+		await moveUp("Naikkan Sejarah");
 		const links = await admin.request.get("/api/public/quick-links");
 		expect(links.ok()).toBeTruthy();
 		expect(
