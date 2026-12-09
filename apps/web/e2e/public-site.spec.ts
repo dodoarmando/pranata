@@ -115,6 +115,33 @@ test.describe("desktop", () => {
 		await page.getByRole("heading", { level: 1 }).click();
 		await expect(berita).toBeHidden();
 	});
+
+	// WCAG 2.4.11: an open dropdown covers the page under the header, so it
+	// closes once keyboard focus moves past it.
+	test("dropdown closes when focus leaves it", async ({ page }) => {
+		await page.goto("/", { waitUntil: "networkidle" });
+		const menu = page.getByRole("navigation", { name: "Menu utama" });
+		const informasi = menu.locator("details", { hasText: "Informasi" });
+		const summary = informasi.locator("summary");
+		for (let i = 0; i < 15; i++) {
+			await page.keyboard.press("Tab");
+			if (await summary.evaluate((el) => el === document.activeElement)) break;
+		}
+		await expect(summary).toBeFocused();
+		await page.keyboard.press("Enter");
+		await expect(informasi).toHaveJSProperty("open", true);
+
+		const links = informasi.locator(".site-submenu a");
+		const count = await links.count();
+		expect(count).toBeGreaterThan(0);
+		for (let i = 0; i < count; i++) await page.keyboard.press("Tab");
+		await expect(links.last()).toBeFocused();
+		await page.keyboard.press("Tab");
+		await expect(informasi).toHaveJSProperty("open", false);
+		expect(
+			await informasi.evaluate((el) => el.contains(document.activeElement)),
+		).toBe(false);
+	});
 });
 
 test("accessibility panel loads on demand and persists before first paint", async ({

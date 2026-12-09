@@ -29,7 +29,7 @@ type SiteMenuProps = {
 // The main menu: a drawer behind a button on small screens, a bar with
 // dropdowns from 64 rem. Groups are <details>, so they open without
 // JavaScript; the script keeps one open at a time and closes them on an
-// outside click or Escape.
+// outside click, Escape, or when keyboard focus leaves them.
 export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 	const pathname = useLocation({ select: (location) => location.pathname });
 	const [open, setOpen] = useState(false);
@@ -95,11 +95,22 @@ export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 				closeDrawer(true);
 			}
 		};
+		// An open dropdown covers the page under the header (WCAG 2.4.11): it
+		// closes once keyboard focus moves to something outside it.
+		const onFocusOut = (event: FocusEvent) => {
+			const next = event.relatedTarget as Node | null;
+			for (const group of groups()) {
+				if (group.open && next && !group.contains(next)) group.open = false;
+			}
+		};
+		const element = nav.current;
 		document.addEventListener("click", onClick);
 		document.addEventListener("keydown", onKeyDown);
+		element?.addEventListener("focusout", onFocusOut);
 		return () => {
 			document.removeEventListener("click", onClick);
 			document.removeEventListener("keydown", onKeyDown);
+			element?.removeEventListener("focusout", onFocusOut);
 		};
 	}, [closeDrawer]);
 
