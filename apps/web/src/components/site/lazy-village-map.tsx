@@ -1,16 +1,23 @@
 import { type ComponentType, useEffect, useRef, useState } from "react";
+import { getPublicVillageMap } from "@/api/public/client";
 import type { PublicVillageMap } from "@/api/public/model";
 import { IconPin } from "@/components/site/icons";
 import { SiteButton } from "@/components/ui/site";
 import type { VillageMap } from "@/components/village-map";
 import { textFromHtml } from "@/lib/site/seo";
 
-type MapComponent = ComponentType<Parameters<typeof VillageMap>[0]>;
+type Loaded = {
+	MapView: ComponentType<Parameters<typeof VillageMap>[0]>;
+	data: PublicVillageMap;
+};
 
-const loadMap = () =>
-	import(/* webpackChunkName: "village-map" */ "@/components/village-map").then(
-		(module) => module.VillageMap,
-	);
+// Leaflet's component and the full map data, boundary included: loader data
+// never carries the boundary, which can be megabytes of GeoJSON.
+const loadMap = (): Promise<Loaded> =>
+	Promise.all([
+		import(/* webpackChunkName: "village-map" */ "@/components/village-map"),
+		getPublicVillageMap(),
+	]).then(([module, data]) => ({ MapView: module.VillageMap, data }));
 
 // "0,4500° LS, 101,6500° BT".
 function coordinates(lat: number, lng: number): string {
@@ -21,12 +28,15 @@ function coordinates(lat: number, lng: number): string {
 type LazyVillageMapProps = { map: PublicVillageMap; label: string };
 
 // A static placeholder until the visitor taps it or scrolls near it; only
-// then do Leaflet and the tiles load, so the map adds nothing to the first
-// load and makes no third-party request before that (D-57, D-20, D-08).
+// then do Leaflet, the map data and the tiles load, so the map adds nothing
+// to the first load and makes no third-party request before that (D-57,
+// D-20, D-08).
 export function LazyVillageMap({ map, label }: LazyVillageMapProps) {
 	const box = useRef<HTMLDivElement>(null);
 	const asked = useRef(false);
-	const [MapView, setMapView] = useState<MapComponent | null>(null);
+	const [active, setActive] = useState(false);
+	const [loaded, setLoaded] = useState<Loaded | null>(null);
+	const [failed, setFailed] = useState(false);
 
 	useEffect(() => {
 		const node = box.current;
@@ -35,7 +45,7 @@ export function LazyVillageMap({ map, label }: LazyVillageMapProps) {
 			(entries) => {
 				if (entries.some((entry) => entry.isIntersecting)) {
 					observer.disconnect();
-					void loadMap().then((map) => setMapView(() => map));
+					setActive(true);
 				}
 			},
 			{ rootMargin: "200px" },
@@ -44,46 +54,64 @@ export function LazyVillageMap({ map, label }: LazyVillageMapProps) {
 		return () => observer.disconnect();
 	}, []);
 
+	useEffect(() => {
+		if (!active) return;
+		let live = true;
+		loadMap().then(
+			(result) => live && setLoaded(result),
+			() => live && setFailed(true),
+		);
+		return () => {
+			live = false;
+		};
+	}, [active]);
+
 	// A tap removed the button: keep the keyboard on the map instead (Leaflet
 	// later puts the map in the tab order).
 	useEffect(() => {
-		const map = box.current?.querySelector("section");
-		if (!MapView || !asked.current || !map) return;
-		map.tabIndex = -1;
-		map.focus();
-	}, [MapView]);
+		const node = box.current?.querySelector("section");
+		if (!loaded || !asked.current || !node) return;
+		node.tabIndex = -1;
+		node.focus();
+	}, [loaded]);
 
+	if (loaded) {
+		const { MapView, data } = loaded;
+		return (
+			<div ref={box} className="home-map">
+				<MapView
+					tile={data.tile}
+					office={data.office ?? null}
+					landmarks={data.landmarks}
+					boundary={data.boundary ?? null}
+					label={label}
+				/>
+			</div>
+		);
+	}
 	const { office, tile } = map;
 	return (
 		<div ref={box} className="home-map">
-			{MapView ? (
-				<MapView
-					tile={tile}
-					office={office ?? null}
-					landmarks={map.landmarks}
-					boundary={map.boundary ?? null}
-					label={label}
-				/>
+			<p>
+				<IconPin />
+				{office
+					? `Kantor desa: ${coordinates(office.latitude, office.longitude)}`
+					: label}
+			</p>
+			{failed ? (
+				<p role="status">Peta tidak dapat dimuat.</p>
 			) : (
-				<>
-					<p>
-						<IconPin />
-						{office
-							? `Kantor desa: ${coordinates(office.latitude, office.longitude)}`
-							: label}
-					</p>
-					<SiteButton
-						variant="outline"
-						onClick={() => {
-							asked.current = true;
-							void loadMap().then((map) => setMapView(() => map));
-						}}
-					>
-						Tampilkan peta interaktif
-					</SiteButton>
-					<small>{textFromHtml(tile.attribution)}</small>
-				</>
+				<SiteButton
+					variant="outline"
+					onClick={() => {
+						asked.current = true;
+						setActive(true);
+					}}
+				>
+					Tampilkan peta interaktif
+				</SiteButton>
 			)}
+			<small>{textFromHtml(tile.attribution)}</small>
 		</div>
 	);
 }
