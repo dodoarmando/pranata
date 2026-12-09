@@ -15,7 +15,10 @@ import { Route as AksesRouteImport } from './routes/akses'
 import { Route as MasukRouteImport } from './routes/masuk'
 import { Route as SiteIndexRouteImport } from './routes/_site/index'
 import { Route as SiteSplatRouteImport } from './routes/_site/$'
+import { Route as SiteApbdesRouteImport } from './routes/_site/apbdes'
+import { Route as SiteDokumenRouteImport } from './routes/_site/dokumen'
 import { Route as SiteIndeksDesaRouteImport } from './routes/_site/indeks-desa'
+import { Route as SiteKontakRouteImport } from './routes/_site/kontak'
 import { Route as SitePemerintahanRouteImport } from './routes/_site/pemerintahan'
 import { Route as SiteProfilRouteImport } from './routes/_site/profil'
 import { Route as SiteWilayahRouteImport } from './routes/_site/wilayah'
@@ -93,9 +96,24 @@ const SiteSplatRoute = SiteSplatRouteImport.update({
   path: '/$',
   getParentRoute: () => SiteRouteRoute,
 } as any)
+const SiteApbdesRoute = SiteApbdesRouteImport.update({
+  id: '/apbdes',
+  path: '/apbdes',
+  getParentRoute: () => SiteRouteRoute,
+} as any)
+const SiteDokumenRoute = SiteDokumenRouteImport.update({
+  id: '/dokumen',
+  path: '/dokumen',
+  getParentRoute: () => SiteRouteRoute,
+} as any)
 const SiteIndeksDesaRoute = SiteIndeksDesaRouteImport.update({
   id: '/indeks-desa',
   path: '/indeks-desa',
+  getParentRoute: () => SiteRouteRoute,
+} as any)
+const SiteKontakRoute = SiteKontakRouteImport.update({
+  id: '/kontak',
+  path: '/kontak',
   getParentRoute: () => SiteRouteRoute,
 } as any)
 const SitePemerintahanRoute = SitePemerintahanRouteImport.update({
@@ -342,7 +360,10 @@ export interface FileRoutesByFullPath {
   '/akses': typeof AksesRoute
   '/masuk': typeof MasukRoute
   '/$': typeof SiteSplatRoute
+  '/apbdes': typeof SiteApbdesRoute
+  '/dokumen': typeof SiteDokumenRoute
   '/indeks-desa': typeof SiteIndeksDesaRoute
+  '/kontak': typeof SiteKontakRoute
   '/pemerintahan': typeof SitePemerintahanRoute
   '/profil': typeof SiteProfilRoute
   '/wilayah': typeof SiteWilayahRoute
@@ -395,7 +416,10 @@ export interface FileRoutesByTo {
   '/akses': typeof AksesRoute
   '/masuk': typeof MasukRoute
   '/$': typeof SiteSplatRoute
+  '/apbdes': typeof SiteApbdesRoute
+  '/dokumen': typeof SiteDokumenRoute
   '/indeks-desa': typeof SiteIndeksDesaRoute
+  '/kontak': typeof SiteKontakRoute
   '/pemerintahan': typeof SitePemerintahanRoute
   '/profil': typeof SiteProfilRoute
   '/wilayah': typeof SiteWilayahRoute
@@ -452,7 +476,10 @@ export interface FileRoutesById {
   '/akses': typeof AksesRoute
   '/masuk': typeof MasukRoute
   '/_site/$': typeof SiteSplatRoute
+  '/_site/apbdes': typeof SiteApbdesRoute
+  '/_site/dokumen': typeof SiteDokumenRoute
   '/_site/indeks-desa': typeof SiteIndeksDesaRoute
+  '/_site/kontak': typeof SiteKontakRoute
   '/_site/pemerintahan': typeof SitePemerintahanRoute
   '/_site/profil': typeof SiteProfilRoute
   '/_site/wilayah': typeof SiteWilayahRoute
@@ -510,7 +537,10 @@ export interface FileRouteTypes {
     | '/akses'
     | '/masuk'
     | '/$'
+    | '/apbdes'
+    | '/dokumen'
     | '/indeks-desa'
+    | '/kontak'
     | '/pemerintahan'
     | '/profil'
     | '/wilayah'
@@ -563,7 +593,10 @@ export interface FileRouteTypes {
     | '/akses'
     | '/masuk'
     | '/$'
+    | '/apbdes'
+    | '/dokumen'
     | '/indeks-desa'
+    | '/kontak'
     | '/pemerintahan'
     | '/profil'
     | '/wilayah'
@@ -619,7 +652,10 @@ export interface FileRouteTypes {
     | '/akses'
     | '/masuk'
     | '/_site/$'
+    | '/_site/apbdes'
+    | '/_site/dokumen'
     | '/_site/indeks-desa'
+    | '/_site/kontak'
     | '/_site/pemerintahan'
     | '/_site/profil'
     | '/_site/wilayah'
@@ -721,11 +757,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SiteSplatRouteImport
       parentRoute: typeof SiteRouteRoute
     }
+    '/_site/apbdes': {
+      id: '/_site/apbdes'
+      path: '/apbdes'
+      fullPath: '/apbdes'
+      preLoaderRoute: typeof SiteApbdesRouteImport
+      parentRoute: typeof SiteRouteRoute
+    }
+    '/_site/dokumen': {
+      id: '/_site/dokumen'
+      path: '/dokumen'
+      fullPath: '/dokumen'
+      preLoaderRoute: typeof SiteDokumenRouteImport
+      parentRoute: typeof SiteRouteRoute
+    }
     '/_site/indeks-desa': {
       id: '/_site/indeks-desa'
       path: '/indeks-desa'
       fullPath: '/indeks-desa'
       preLoaderRoute: typeof SiteIndeksDesaRouteImport
+      parentRoute: typeof SiteRouteRoute
+    }
+    '/_site/kontak': {
+      id: '/_site/kontak'
+      path: '/kontak'
+      fullPath: '/kontak'
+      preLoaderRoute: typeof SiteKontakRouteImport
       parentRoute: typeof SiteRouteRoute
     }
     '/_site/pemerintahan': {
@@ -1062,7 +1119,10 @@ declare module '@tanstack/react-router' {
 
 interface SiteRouteRouteChildren {
   SiteSplatRoute: typeof SiteSplatRoute
+  SiteApbdesRoute: typeof SiteApbdesRoute
+  SiteDokumenRoute: typeof SiteDokumenRoute
   SiteIndeksDesaRoute: typeof SiteIndeksDesaRoute
+  SiteKontakRoute: typeof SiteKontakRoute
   SitePemerintahanRoute: typeof SitePemerintahanRoute
   SiteProfilRoute: typeof SiteProfilRoute
   SiteWilayahRoute: typeof SiteWilayahRoute
@@ -1080,7 +1140,10 @@ interface SiteRouteRouteChildren {
 
 const SiteRouteRouteChildren: SiteRouteRouteChildren = {
   SiteSplatRoute: SiteSplatRoute,
+  SiteApbdesRoute: SiteApbdesRoute,
+  SiteDokumenRoute: SiteDokumenRoute,
   SiteIndeksDesaRoute: SiteIndeksDesaRoute,
+  SiteKontakRoute: SiteKontakRoute,
   SitePemerintahanRoute: SitePemerintahanRoute,
   SiteProfilRoute: SiteProfilRoute,
   SiteWilayahRoute: SiteWilayahRoute,
