@@ -1,17 +1,70 @@
 // Public-page load test (D-07): 300 concurrent visitors on the VPS budget.
 // Run with `just load`, which starts the stack and a pinned k6 image.
-// R1 extends the scenario with news, gallery and search.
+// Visitors browse every kind of public page, search words always miss the HTML
+// cache, and a publisher edits the Home Hero every 15 s, which purges the cache
+// so the next visits miss too.
 
 import { check, sleep } from "k6";
+import exec from "k6/execution";
 import http from "k6/http";
+import { Counter } from "k6/metrics";
 
 const BASE_URL = __ENV.BASE_URL || "https://localhost:8443";
+
+// The publisher is the e2e site seed's administrator.
+const PUBLISHER = { username: "isi", password: "isi-password-123" };
+const LEADS = [
+	"Kabar, layanan dan data desa dalam satu tempat.",
+	"Layanan desa lebih dekat, kabar desa lebih cepat.",
+];
+// Words that occur in the seeded content, so a search runs the real query.
+const SEARCH_WORDS = [
+	"musyawarah",
+	"posyandu",
+	"gotong",
+	"pelatihan",
+	"bantuan",
+];
+
+const seed = JSON.parse(open("/seed/site-seed.json"));
+
+// Page kinds with their share of visits (percent), in a fixed order.
+const PAGES = [
+	["home", 30, () => "/"],
+	[
+		"news-list",
+		10,
+		() => (Math.random() < 0.5 ? "/berita" : "/berita?halaman=2"),
+	],
+	["news", 20, () => `/berita/${pick(seed.newsSlugs)}`],
+	["album", 10, () => `/galeri/${seed.albumSlug}`],
+	["search", 10, () => `/cari?q=${pick(SEARCH_WORDS)}`],
+	["events", 4, () => "/agenda"],
+	["profile", 4, () => "/profil"],
+	["government", 4, () => "/pemerintahan"],
+	["documents", 4, () => "/dokumen"],
+	["contacts", 4, () => "/kontak"],
+];
+
+const cacheResponses = new Counter("cache_responses");
+
+// Never failing: they put the share of each X-Cache answer in the summary.
+const pageThresholds = {};
+for (const status of ["HIT", "MISS", "STALE", "BYPASS", "NONE"]) {
+	pageThresholds[`cache_responses{status:${status}}`] = ["count>=0"];
+}
+for (const [name] of PAGES) {
+	pageThresholds[`http_req_duration{page:${name},expected_response:true}`] = [
+		"p(95)<1000",
+	];
+}
 
 export const options = {
 	insecureSkipTLSVerify: true, // Caddy's internal CA
 	scenarios: {
 		visitors: {
 			executor: "ramping-vus",
+			exec: "visit",
 			startVUs: 0,
 			stages: [
 				{ duration: "30s", target: 300 },
@@ -20,31 +73,96 @@ export const options = {
 			],
 			gracefulRampDown: "10s",
 		},
+		publisher: {
+			executor: "constant-arrival-rate",
+			exec: "publish",
+			rate: 1,
+			timeUnit: "15s",
+			duration: "170s",
+			preAllocatedVUs: 1,
+		},
 	},
 	thresholds: {
 		"http_req_duration{expected_response:true}": ["p(95)<1000"],
 		http_req_failed: ["rate<0.01"],
+		...pageThresholds,
 	},
 };
 
-// One hero variant for every visitor: the browser would pick one from srcset.
-export function setup() {
-	const village = http.get(`${BASE_URL}/api/public/village`).json();
-	const variants = village.hero?.variants || [];
-	if (variants.length === 0) {
-		throw new Error("the village has no hero photo; run load/seed.sh first");
-	}
-	const sorted = variants.slice().sort((a, b) => a.width - b.width);
-	return { hero: sorted[Math.floor(sorted.length / 2)].url };
+function pick(list) {
+	return list[Math.floor(Math.random() * list.length)];
 }
 
-export default function (data) {
-	const home = http.get(`${BASE_URL}/`);
-	check(home, {
-		"home is 200": (r) => r.status === 200,
-		"home has the village heading": (r) => r.body.includes("<h1"),
+function pickPage() {
+	let roll = Math.random() * 100;
+	for (const page of PAGES) {
+		roll -= page[1];
+		if (roll < 0) return page;
+	}
+	return PAGES[0];
+}
+
+// Signs the publisher in once; every write reuses the session and CSRF token.
+export function setup() {
+	const login = http.post(
+		`${BASE_URL}/api/auth/login`,
+		JSON.stringify(PUBLISHER),
+		{ headers: { "content-type": "application/json" } },
+	);
+	if (login.status !== 200) {
+		throw new Error(
+			`publisher sign-in failed (${login.status}); run load/seed.sh first`,
+		);
+	}
+	const cookie = Object.entries(login.cookies)
+		.map(([name, list]) => `${name}=${list[0].value}`)
+		.join("; ");
+	return { cookie, csrf: login.json().csrf_token };
+}
+
+export function visit() {
+	const [name, , path] = pickPage();
+	const res = http.get(`${BASE_URL}${path()}`, { tags: { page: name } });
+	cacheResponses.add(1, { status: res.headers["X-Cache"] || "NONE" });
+	check(res, {
+		[`${name} is 200`]: (r) => r.status === 200,
+		[`${name} has a heading`]: (r) => r.body.includes("<h1"),
 	});
-	const hero = http.get(`${BASE_URL}${data.hero}`);
-	check(hero, { "hero is 200": (r) => r.status === 200 });
+	// The browser would fetch one image variant of the page, half of the time.
+	const images = res.body.match(/src="(\/media\/[^"]+)"/);
+	if (images && Math.random() < 0.5) {
+		const image = http.get(`${BASE_URL}${images[1]}`, {
+			tags: { page: "image" },
+		});
+		check(image, { "image is 200": (r) => r.status === 200 });
+	}
 	sleep(1 + Math.random() * 2);
+}
+
+// One write every 15 s: toggles the Home Hero lead between two texts with the
+// `updated_at` it just read, which purges the HTML cache.
+export function publish(data) {
+	const headers = {
+		cookie: data.cookie,
+		"x-csrf-token": data.csrf,
+		"content-type": "application/json",
+	};
+	const tags = { page: "publish" };
+	const hero = http
+		.get(`${BASE_URL}/api/admin/home-hero`, { headers, tags })
+		.json();
+	const lead = LEADS[exec.scenario.iterationInTest % LEADS.length];
+	const saved = http.put(
+		`${BASE_URL}/api/admin/home-hero`,
+		JSON.stringify({
+			photo_asset_id: hero.photo ? hero.photo.id : null,
+			heading: hero.heading,
+			lead,
+			button_label: hero.button_label,
+			button_target: hero.button_target,
+			updated_at: hero.updated_at,
+		}),
+		{ headers, tags },
+	);
+	check(saved, { "hero is saved": (r) => r.status === 200 });
 }
