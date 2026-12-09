@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@rstest/core";
-import { clock, decimal, fileSize, longDate, period } from "./format";
+import { clock, dayBlock, decimal, fileSize, longDate, period } from "./format";
 
 describe("longDate", () => {
 	it("an instant is dated in the Village's zone", () => {
@@ -43,5 +43,19 @@ describe("period", () => {
 		expect(period("2026-12-01", "2026-12-25")).toBe(
 			"1 Desember 2026–25 Desember 2026",
 		);
+	});
+});
+
+describe("dayBlock", () => {
+	it("gives the day and the short month in the zone", () => {
+		// 00:30 on 9 December in WIB.
+		expect(dayBlock("2026-12-08T17:30:00Z", "Asia/Jakarta")).toEqual({
+			day: "9",
+			month: "DES",
+		});
+		expect(dayBlock("2026-12-08T17:30:00Z", "UTC")).toEqual({
+			day: "8",
+			month: "DES",
+		});
 	});
 });
