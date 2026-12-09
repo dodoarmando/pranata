@@ -35,7 +35,9 @@ export const Route = createFileRoute("/sitemap.xml")({
 				if (!sitemap) return unprepared();
 				const origin = siteOrigin();
 				const urls = [
-					...FIXED.map((path) => `<url><loc>${origin}${path}</loc></url>`),
+					...FIXED.map(
+						(path) => `<url><loc>${xmlEscape(`${origin}${path}`)}</loc></url>`,
+					),
 					...sitemap.entries.flatMap((entry) => {
 						const prefix = DETAIL_PATHS[entry.kind];
 						if (!prefix) return [];
