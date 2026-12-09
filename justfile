@@ -269,6 +269,7 @@ load: images
     mkdir -p "$root/target/load"
     podman run --rm --network=host --user 0:0 \
         -v "{{ justfile_directory() }}/load:/load:ro,z" \
+        -v "{{ justfile_directory() }}/target/e2e:/seed:ro,z" \
         -v "{{ justfile_directory() }}/target/load:/out:z" \
         -e BASE_URL="https://localhost:${PRANATA_E2E_PORT:-8443}" \
         docker.io/grafana/k6:2.4.0 run --summary-export=/out/summary.json /load/public.js
