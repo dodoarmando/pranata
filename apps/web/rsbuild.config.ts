@@ -23,14 +23,16 @@ export default defineConfig({
 		cacheGroups: {
 			// The public site's own shared modules (the lean controls, the icons,
 			// site components and helpers) go into a chunk per set of chunks that
-			// share them, however small, instead of a copy in each; unnamed, so a
-			// page loads only what its own chunks share (D-08). The paths are
-			// public-only, so admin pages never load these chunks.
+			// share them instead of a copy in each; unnamed, so a page loads only
+			// what its own chunks share (D-08). The paths are public-only, so
+			// admin pages never load these chunks. A shared set under 4 KB stays
+			// a copy in each chunk: a chunk of its own costs a request and a
+			// module wrapper, more than the copies (measured).
 			siteShared: {
 				test: /[\\/]src[\\/](components[\\/](ui[\\/]site\.tsx|site[\\/])|lib[\\/]site[\\/])/,
 				chunks: "async",
 				minChunks: 2,
-				minSize: 0,
+				minSize: 4000,
 				priority: 20,
 				reuseExistingChunk: true,
 			},

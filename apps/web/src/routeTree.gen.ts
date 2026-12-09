@@ -18,6 +18,8 @@ import { Route as SiteSplatRouteImport } from './routes/_site/$'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminAkunRouteImport } from './routes/admin/akun'
 import { Route as AdminSiapkanRouteImport } from './routes/admin/siapkan'
+import { Route as SiteBeritaIndexRouteImport } from './routes/_site/berita/index'
+import { Route as SiteBeritaSlugRouteImport } from './routes/_site/berita/$slug'
 import { Route as AdminDesaIndeksDesaRouteImport } from './routes/admin/desa/indeks-desa'
 import { Route as AdminDesaLembagaRouteImport } from './routes/admin/desa/lembaga'
 import { Route as AdminDesaPengaturanRouteImport } from './routes/admin/desa/pengaturan'
@@ -94,6 +96,16 @@ const AdminSiapkanRoute = AdminSiapkanRouteImport.update({
   id: '/siapkan',
   path: '/siapkan',
   getParentRoute: () => AdminRouteRoute,
+} as any)
+const SiteBeritaIndexRoute = SiteBeritaIndexRouteImport.update({
+  id: '/berita/',
+  path: '/berita/',
+  getParentRoute: () => SiteRouteRoute,
+} as any)
+const SiteBeritaSlugRoute = SiteBeritaSlugRouteImport.update({
+  id: '/berita/$slug',
+  path: '/berita/$slug',
+  getParentRoute: () => SiteRouteRoute,
 } as any)
 const AdminDesaIndeksDesaRoute = AdminDesaIndeksDesaRouteImport.update({
   id: '/desa/indeks-desa',
@@ -267,6 +279,7 @@ export interface FileRoutesByFullPath {
   '/admin/akun': typeof AdminAkunRoute
   '/admin/siapkan': typeof AdminSiapkanRoute
   '/admin/': typeof AdminIndexRoute
+  '/berita/$slug': typeof SiteBeritaSlugRoute
   '/admin/desa/indeks-desa': typeof AdminDesaIndeksDesaRoute
   '/admin/desa/lembaga': typeof AdminDesaLembagaRoute
   '/admin/desa/pengaturan': typeof AdminDesaPengaturanRoute
@@ -284,6 +297,7 @@ export interface FileRoutesByFullPath {
   '/admin/situs/mitra': typeof AdminSitusMitraRoute
   '/admin/situs/sambutan': typeof AdminSitusSambutanRoute
   '/admin/situs/tautan-cepat': typeof AdminSitusTautanCepatRoute
+  '/berita/': typeof SiteBeritaIndexRoute
   '/admin/situs/agenda/$id': typeof AdminSitusAgendaIdRoute
   '/admin/situs/agenda/baru': typeof AdminSitusAgendaBaruRoute
   '/admin/situs/berita/$id': typeof AdminSitusBeritaIdRoute
@@ -308,6 +322,7 @@ export interface FileRoutesByTo {
   '/admin/siapkan': typeof AdminSiapkanRoute
   '/': typeof SiteIndexRoute
   '/admin': typeof AdminIndexRoute
+  '/berita/$slug': typeof SiteBeritaSlugRoute
   '/admin/desa/indeks-desa': typeof AdminDesaIndeksDesaRoute
   '/admin/desa/lembaga': typeof AdminDesaLembagaRoute
   '/admin/desa/pengaturan': typeof AdminDesaPengaturanRoute
@@ -325,6 +340,7 @@ export interface FileRoutesByTo {
   '/admin/situs/mitra': typeof AdminSitusMitraRoute
   '/admin/situs/sambutan': typeof AdminSitusSambutanRoute
   '/admin/situs/tautan-cepat': typeof AdminSitusTautanCepatRoute
+  '/berita': typeof SiteBeritaIndexRoute
   '/admin/situs/agenda/$id': typeof AdminSitusAgendaIdRoute
   '/admin/situs/agenda/baru': typeof AdminSitusAgendaBaruRoute
   '/admin/situs/berita/$id': typeof AdminSitusBeritaIdRoute
@@ -352,6 +368,7 @@ export interface FileRoutesById {
   '/admin/siapkan': typeof AdminSiapkanRoute
   '/_site/': typeof SiteIndexRoute
   '/admin/': typeof AdminIndexRoute
+  '/_site/berita/$slug': typeof SiteBeritaSlugRoute
   '/admin/desa/indeks-desa': typeof AdminDesaIndeksDesaRoute
   '/admin/desa/lembaga': typeof AdminDesaLembagaRoute
   '/admin/desa/pengaturan': typeof AdminDesaPengaturanRoute
@@ -369,6 +386,7 @@ export interface FileRoutesById {
   '/admin/situs/mitra': typeof AdminSitusMitraRoute
   '/admin/situs/sambutan': typeof AdminSitusSambutanRoute
   '/admin/situs/tautan-cepat': typeof AdminSitusTautanCepatRoute
+  '/_site/berita/': typeof SiteBeritaIndexRoute
   '/admin/situs/agenda/$id': typeof AdminSitusAgendaIdRoute
   '/admin/situs/agenda/baru': typeof AdminSitusAgendaBaruRoute
   '/admin/situs/berita/$id': typeof AdminSitusBeritaIdRoute
@@ -396,6 +414,7 @@ export interface FileRouteTypes {
     | '/admin/akun'
     | '/admin/siapkan'
     | '/admin/'
+    | '/berita/$slug'
     | '/admin/desa/indeks-desa'
     | '/admin/desa/lembaga'
     | '/admin/desa/pengaturan'
@@ -413,6 +432,7 @@ export interface FileRouteTypes {
     | '/admin/situs/mitra'
     | '/admin/situs/sambutan'
     | '/admin/situs/tautan-cepat'
+    | '/berita/'
     | '/admin/situs/agenda/$id'
     | '/admin/situs/agenda/baru'
     | '/admin/situs/berita/$id'
@@ -437,6 +457,7 @@ export interface FileRouteTypes {
     | '/admin/siapkan'
     | '/'
     | '/admin'
+    | '/berita/$slug'
     | '/admin/desa/indeks-desa'
     | '/admin/desa/lembaga'
     | '/admin/desa/pengaturan'
@@ -454,6 +475,7 @@ export interface FileRouteTypes {
     | '/admin/situs/mitra'
     | '/admin/situs/sambutan'
     | '/admin/situs/tautan-cepat'
+    | '/berita'
     | '/admin/situs/agenda/$id'
     | '/admin/situs/agenda/baru'
     | '/admin/situs/berita/$id'
@@ -480,6 +502,7 @@ export interface FileRouteTypes {
     | '/admin/siapkan'
     | '/_site/'
     | '/admin/'
+    | '/_site/berita/$slug'
     | '/admin/desa/indeks-desa'
     | '/admin/desa/lembaga'
     | '/admin/desa/pengaturan'
@@ -497,6 +520,7 @@ export interface FileRouteTypes {
     | '/admin/situs/mitra'
     | '/admin/situs/sambutan'
     | '/admin/situs/tautan-cepat'
+    | '/_site/berita/'
     | '/admin/situs/agenda/$id'
     | '/admin/situs/agenda/baru'
     | '/admin/situs/berita/$id'
@@ -585,6 +609,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/siapkan'
       preLoaderRoute: typeof AdminSiapkanRouteImport
       parentRoute: typeof AdminRouteRoute
+    }
+    '/_site/berita/': {
+      id: '/_site/berita/'
+      path: '/berita'
+      fullPath: '/berita/'
+      preLoaderRoute: typeof SiteBeritaIndexRouteImport
+      parentRoute: typeof SiteRouteRoute
+    }
+    '/_site/berita/$slug': {
+      id: '/_site/berita/$slug'
+      path: '/berita/$slug'
+      fullPath: '/berita/$slug'
+      preLoaderRoute: typeof SiteBeritaSlugRouteImport
+      parentRoute: typeof SiteRouteRoute
     }
     '/admin/desa/indeks-desa': {
       id: '/admin/desa/indeks-desa'
@@ -816,11 +854,15 @@ declare module '@tanstack/react-router' {
 interface SiteRouteRouteChildren {
   SiteSplatRoute: typeof SiteSplatRoute
   SiteIndexRoute: typeof SiteIndexRoute
+  SiteBeritaSlugRoute: typeof SiteBeritaSlugRoute
+  SiteBeritaIndexRoute: typeof SiteBeritaIndexRoute
 }
 
 const SiteRouteRouteChildren: SiteRouteRouteChildren = {
   SiteSplatRoute: SiteSplatRoute,
   SiteIndexRoute: SiteIndexRoute,
+  SiteBeritaSlugRoute: SiteBeritaSlugRoute,
+  SiteBeritaIndexRoute: SiteBeritaIndexRoute,
 }
 
 const SiteRouteRouteWithChildren = SiteRouteRoute._addFileChildren(
