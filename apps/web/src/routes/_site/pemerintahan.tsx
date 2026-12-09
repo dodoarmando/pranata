@@ -6,7 +6,7 @@ import { HeadWelcome, initials } from "@/components/site/head-welcome";
 import { HomeSection } from "@/components/site/home/section";
 import { MediaImage } from "@/components/site/media-image";
 import { PageHero } from "@/components/site/page-hero";
-import { loadDocument } from "@/lib/site/document-load";
+import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { period } from "@/lib/site/format";
 import { optional } from "@/lib/site/optional";
 import { seoHead } from "@/lib/site/route-options";
@@ -30,7 +30,7 @@ const KIND_MARKS: Record<TenureKind, string | null> = {
 
 // The government and the Head's Welcome. Server only (D-08).
 const loadGovernment = createIsomorphicFn()
-	.server(async (_href: string) => {
+	.server(async (_ctx: DocumentTarget) => {
 		const [government, welcome] = await Promise.all([
 			optional(getPublicGovernment()),
 			optional(getPublicWelcome()),
@@ -40,7 +40,7 @@ const loadGovernment = createIsomorphicFn()
 	.client(loadDocument);
 
 export const Route = createFileRoute("/_site/pemerintahan")({
-	loader: ({ location }) => loadGovernment(location.href),
+	loader: (ctx) => loadGovernment(ctx),
 	head: seoHead,
 	component: Government,
 });

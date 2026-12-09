@@ -7,7 +7,7 @@ import { HomeSection } from "@/components/site/home/section";
 import { PageHero } from "@/components/site/page-hero";
 import { RichText } from "@/components/site/rich-text";
 import { SideNav } from "@/components/site/side-nav";
-import { loadDocument } from "@/lib/site/document-load";
+import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { buildMenu } from "@/lib/site/menu";
 import { optional } from "@/lib/site/optional";
 import { seoHead } from "@/lib/site/route-options";
@@ -22,14 +22,14 @@ const SEO: Seo = {
 // The latest Edition; the Village itself comes from the layout. Server only
 // (D-08).
 const loadProfile = createIsomorphicFn()
-	.server(async (_href: string) => {
+	.server(async (_ctx: DocumentTarget) => {
 		const editions = await optional(getPublicIndeksDesa());
 		return { seo: SEO, edition: editions?.[0] ?? null };
 	})
 	.client(loadDocument);
 
 export const Route = createFileRoute("/_site/profil")({
-	loader: ({ location }) => loadProfile(location.href),
+	loader: (ctx) => loadProfile(ctx),
 	head: seoHead,
 	component: Profile,
 });

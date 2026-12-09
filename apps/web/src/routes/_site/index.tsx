@@ -27,7 +27,7 @@ import { Partners } from "@/components/site/home/partners";
 import { Region } from "@/components/site/home/region";
 import { Tiles } from "@/components/site/home/tiles";
 import { Welcome } from "@/components/site/home/welcome";
-import { loadDocument } from "@/lib/site/document-load";
+import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { optional } from "@/lib/site/optional";
 import { seoHead } from "@/lib/site/route-options";
 import type { Seo } from "@/lib/site/seo";
@@ -43,7 +43,7 @@ const held = (
 // Server only (D-08): neither the API client nor this logic ships to the
 // browser (lib/site/document-load.ts).
 const loadHome = createIsomorphicFn()
-	.server(async (_href: string) => {
+	.server(async (_ctx: DocumentTarget) => {
 		const [
 			announcements,
 			news,
@@ -106,7 +106,7 @@ const loadHome = createIsomorphicFn()
 	.client(loadDocument);
 
 export const Route = createFileRoute("/_site/")({
-	loader: ({ location }) => loadHome(location.href),
+	loader: (ctx) => loadHome(ctx),
 	head: seoHead,
 	component: Home,
 });

@@ -9,7 +9,7 @@ import { A11yLauncher } from "@/components/site/a11y-launcher";
 import { BareSiteHeader } from "@/components/site/error-page";
 import { SiteFooter } from "@/components/site/footer";
 import { SiteHeader } from "@/components/site/header";
-import { loadDocument } from "@/lib/site/document-load";
+import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { buildMenu } from "@/lib/site/menu";
 import { seoHead } from "@/lib/site/route-options";
 
@@ -19,7 +19,7 @@ type SiteData = { village: VillageProfile | null; menuPages: PublicPageLink[] };
 // crawlers and the HTML cache skip it. Server only (D-08): neither the API
 // client nor this logic ships to the browser (lib/site/document-load.ts).
 const loadSite = createIsomorphicFn()
-	.server(async (_href: string): Promise<SiteData> => {
+	.server(async (_ctx: DocumentTarget): Promise<SiteData> => {
 		try {
 			const [village, menuPages] = await Promise.all([
 				getPublicVillage(),
@@ -44,7 +44,7 @@ const loadSite = createIsomorphicFn()
 // replace the whole layout anyway. Routes that throw notFound() set their own
 // (see $.tsx); anything else falls to the router's lazy default.
 export const Route = createFileRoute("/_site")({
-	loader: ({ location }) => loadSite(location.href),
+	loader: (ctx) => loadSite(ctx),
 	head: seoHead,
 	component: SiteLayout,
 });

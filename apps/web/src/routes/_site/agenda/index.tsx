@@ -6,7 +6,7 @@ import { IconClock } from "@/components/site/icons/clock";
 import { IconPin } from "@/components/site/icons/pin";
 import { PageHero } from "@/components/site/page-hero";
 import { Pagination } from "@/components/site/pagination";
-import { loadDocument } from "@/lib/site/document-load";
+import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { clock, dayBlock } from "@/lib/site/format";
 import { optional } from "@/lib/site/optional";
 import { pageParam } from "@/lib/site/pagination";
@@ -25,7 +25,7 @@ const LEAD = "Jadwal kegiatan pemerintah desa. Warga dipersilakan hadir.";
 // chips. An unknown Category shows nothing (the API would answer 422 for
 // it). Server only (D-08).
 const loadEvents = createIsomorphicFn()
-	.server(async (_href: string, search: SiteSearch) => {
+	.server(async (_ctx: DocumentTarget, search: SiteSearch) => {
 		const page = pageParam(search.halaman);
 		const past = search.waktu === "lalu";
 		const categories = (await optional(getPublicCategories())) ?? [];
@@ -65,7 +65,7 @@ const loadEvents = createIsomorphicFn()
 export const Route = createFileRoute("/_site/agenda/")({
 	validateSearch: siteSearch,
 	loaderDeps: siteSearchDeps,
-	loader: ({ location, deps }) => loadEvents(location.href, deps),
+	loader: (ctx) => loadEvents(ctx, ctx.deps),
 	head: seoHead,
 	component: Agenda,
 });

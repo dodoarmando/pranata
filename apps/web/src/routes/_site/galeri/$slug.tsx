@@ -7,7 +7,7 @@ import { IconCalendar } from "@/components/site/icons/calendar";
 import { largestVariant, MediaImage } from "@/components/site/media-image";
 import { NotFound } from "@/components/site/not-found";
 import { PageHero } from "@/components/site/page-hero";
-import { loadDocument } from "@/lib/site/document-load";
+import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { longDate } from "@/lib/site/format";
 import { loadDetail } from "@/lib/site/load-detail";
 import { seoHead } from "@/lib/site/route-options";
@@ -15,7 +15,7 @@ import type { Seo } from "@/lib/site/seo";
 
 // The Album, or a 301 for an old Slug (D-25) or a 404. Server only (D-08).
 const loadAlbum = createIsomorphicFn()
-	.server(async (_href: string, slug: string) => {
+	.server(async (_ctx: DocumentTarget, slug: string) => {
 		const album = await loadDetail(() => getPublicAlbum(slug), "/galeri/$slug");
 		const seo: Seo = {
 			title: album.title,
@@ -30,7 +30,7 @@ const loadAlbum = createIsomorphicFn()
 export const Route = createFileRoute("/_site/galeri/$slug")({
 	// The loader, the page and its 404 share one chunk: no separate preload.
 	codeSplitGroupings: [["loader", "component", "notFoundComponent"]],
-	loader: ({ location, params }) => loadAlbum(location.href, params.slug),
+	loader: (ctx) => loadAlbum(ctx, ctx.params.slug),
 	head: seoHead,
 	component: AlbumPage,
 	notFoundComponent: NotFound,

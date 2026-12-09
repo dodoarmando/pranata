@@ -9,7 +9,7 @@ import { PageHero } from "@/components/site/page-hero";
 import { Pagination } from "@/components/site/pagination";
 import { SiteButton, SiteInput } from "@/components/ui/site";
 import { KIND_LABELS, SLUG_PREFIX } from "@/lib/content-labels";
-import { loadDocument } from "@/lib/site/document-load";
+import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { longDate } from "@/lib/site/format";
 import { pageParam } from "@/lib/site/pagination";
 import {
@@ -32,7 +32,7 @@ const PER_PAGE = 10;
 // refuse them (422), the page shows no hits instead of an error. Server only
 // (D-08). The HTML cache bypasses this route (Task 3).
 const loadSearch = createIsomorphicFn()
-	.server(async (_href: string, search: SearchPageSearch) => {
+	.server(async (_ctx: DocumentTarget, search: SearchPageSearch) => {
 		const { q, tooShort } = searchQuery(search.q);
 		const page = pageParam(search.halaman);
 		const kind = fromSlug(SEARCH_KIND_SLUGS, search.jenis);
@@ -66,7 +66,7 @@ const loadSearch = createIsomorphicFn()
 export const Route = createFileRoute("/_site/cari")({
 	validateSearch: searchPageSearch,
 	loaderDeps: searchPageDeps,
-	loader: ({ location, deps }) => loadSearch(location.href, deps),
+	loader: (ctx) => loadSearch(ctx, ctx.deps),
 	head: seoHead,
 	component: SearchResults,
 });
