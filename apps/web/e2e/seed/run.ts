@@ -16,6 +16,8 @@ import { fileURLToPath } from "node:url";
 import {
 	getAddAlbumPhotosUrl,
 	getCreateAlbumUrl,
+	getGetAlbumUrl,
+	getUpdateAlbumPhotoUrl,
 } from "../../src/api/generated/albums/albums";
 import { getCreateAnnouncementUrl } from "../../src/api/generated/announcements/announcements";
 import {
@@ -338,6 +340,7 @@ async function seed(
 			title: spec.title,
 			body: doc(...spec.paragraphs),
 			location: spec.location,
+			category_id: category.id,
 			starts_at: stampFrom(now, days, "09:00"),
 			ends_at: stampFrom(now, days, "12:00"),
 		});
@@ -367,10 +370,20 @@ async function seed(
 		description: SEED.album.description,
 		held_on: dayFrom(now, -14),
 	});
-	const filled = await api.post<Item>(getAddAlbumPhotosUrl(album.id), {
+	await api.post(getAddAlbumPhotosUrl(album.id), {
 		asset_ids: albumPhotos,
 	});
-	const publishedAlbum = await publish(album.id, filled.updated_at);
+	for (const [index, caption] of SEED.album.captions.entries()) {
+		await api.patch(
+			getUpdateAlbumPhotoUrl(album.id, albumPhotos[index] ?? ""),
+			{
+				caption,
+			},
+		);
+	}
+	// Captions move the Album's version, so read it again before publishing.
+	const captioned = await api.get<Item>(getGetAlbumUrl(album.id));
+	const publishedAlbum = await publish(album.id, captioned.updated_at);
 
 	// Important Contacts in the Category "Darurat".
 	const contactCategory = await create(getCreateContactCategoryUrl(), {
