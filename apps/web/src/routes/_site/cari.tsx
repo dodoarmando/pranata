@@ -13,10 +13,10 @@ import { loadDocument } from "@/lib/site/document-load";
 import { longDate } from "@/lib/site/format";
 import { pageParam } from "@/lib/site/pagination";
 import {
-	type SiteSearch,
+	type SearchPageSearch,
+	searchPageDeps,
+	searchPageSearch,
 	seoHead,
-	siteSearch,
-	siteSearchDeps,
 } from "@/lib/site/route-options";
 import {
 	fromSlug,
@@ -32,7 +32,7 @@ const PER_PAGE = 10;
 // refuse them (422), the page shows no hits instead of an error. Server only
 // (D-08). The HTML cache bypasses this route (Task 3).
 const loadSearch = createIsomorphicFn()
-	.server(async (_href: string, search: SiteSearch) => {
+	.server(async (_href: string, search: SearchPageSearch) => {
 		const { q, tooShort } = searchQuery(search.q);
 		const page = pageParam(search.halaman);
 		const kind = fromSlug(SEARCH_KIND_SLUGS, search.jenis);
@@ -64,8 +64,8 @@ const loadSearch = createIsomorphicFn()
 	.client(loadDocument);
 
 export const Route = createFileRoute("/_site/cari")({
-	validateSearch: siteSearch,
-	loaderDeps: siteSearchDeps,
+	validateSearch: searchPageSearch,
+	loaderDeps: searchPageDeps,
 	loader: ({ location, deps }) => loadSearch(location.href, deps),
 	head: seoHead,
 	component: SearchResults,

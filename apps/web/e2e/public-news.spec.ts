@@ -203,3 +203,37 @@ test("page past the end shows the empty message", async ({ page }) => {
 	await expect(page).toHaveURL(/\/berita$/);
 	await expect(page.locator(CARDS)).toHaveCount(PER_PAGE);
 });
+
+test("a search word does not poison the cached list", async ({
+	browser,
+	request,
+}) => {
+	// A page number no other spec opens, so the first request renders the
+	// page (MISS) and the second is served from what it cached.
+	const halaman = String(5000 + Math.floor(Math.random() * 4000));
+	const word = "kataracun";
+	const first = await request.get(`/berita?halaman=${halaman}&q=${word}`);
+	expect(first.status()).toBe(200);
+	expect(first.headers()["x-cache"]).toBe("MISS");
+
+	const context = await browser.newContext({
+		viewport: { width: 390, height: 844 },
+	});
+	const page = await context.newPage();
+	let loads = 0;
+	page.on("framenavigated", (frame) => {
+		if (frame === page.mainFrame()) loads += 1;
+	});
+	const res = await page.goto(`/berita?halaman=${halaman}`);
+	expect(res?.status()).toBe(200);
+	expect(res?.headers()["x-cache"]).toBe("HIT");
+	await expect(
+		page.getByText("Tidak ada berita di halaman ini."),
+	).toBeVisible();
+	// Hydration runs after load; a mismatch would load the page again (and
+	// again). Nothing to wait for but time, since nothing should happen.
+	await page.waitForTimeout(3000);
+	expect(loads).toBe(1);
+	await expect(page.locator(`a[href*="${word}"]`)).toHaveCount(0);
+	await context.close();
+});

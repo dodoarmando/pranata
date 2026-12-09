@@ -1,4 +1,5 @@
 import { siteOrigin } from "./origin";
+import { CACHED_SEARCH_KEYS, type CachedSearchKey } from "./search-keys";
 import {
 	buildHead,
 	notFoundHead,
@@ -53,22 +54,17 @@ export function seoHead(ctx: HeadContext) {
 	return buildHead(field<Seo>(ctx.loaderData, "seo"), village, siteOrigin());
 }
 
-const SEARCH_KEYS = [
-	"halaman",
-	"kategori",
-	"waktu",
-	"jenis",
-	"tahun",
-	"q",
-] as const;
+export type SiteSearch = Partial<Record<CachedSearchKey, string>>;
 
-export type SiteSearch = Partial<Record<(typeof SEARCH_KEYS)[number], string>>;
+// The search page also reads the words; the HTML cache bypasses it.
+export type SearchPageSearch = SiteSearch & { q?: string };
 
-// validateSearch for every public route: the page's own string parameters
-// only, so tracking parameters never reach loaders or canonical URLs.
+// validateSearch for every cached public route: the page's own string
+// parameters only, so tracking parameters never reach loaders or canonical
+// URLs, and every parameter that reaches loaderDeps is in the cache key.
 export function siteSearch(search: Record<string, unknown>): SiteSearch {
 	const out: SiteSearch = {};
-	for (const key of SEARCH_KEYS) {
+	for (const key of CACHED_SEARCH_KEYS) {
 		const value = search[key];
 		if (typeof value === "string") out[key] = value;
 	}
@@ -76,5 +72,23 @@ export function siteSearch(search: Record<string, unknown>): SiteSearch {
 }
 
 export function siteSearchDeps({ search }: { search: SiteSearch }): SiteSearch {
+	return search;
+}
+
+// validateSearch and loaderDeps for /cari: the cached routes' parameters and
+// the words.
+export function searchPageSearch(
+	search: Record<string, unknown>,
+): SearchPageSearch {
+	const out: SearchPageSearch = siteSearch(search);
+	if (typeof search.q === "string") out.q = search.q;
+	return out;
+}
+
+export function searchPageDeps({
+	search,
+}: {
+	search: SearchPageSearch;
+}): SearchPageSearch {
 	return search;
 }
