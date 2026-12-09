@@ -25,5 +25,15 @@ export function publicRoutes(): PublicRoute[] {
 			heading: SEED.news[1]?.title ?? "",
 			text: SEED.news[1]?.paragraphs[0],
 		},
+		{
+			path: "/pengumuman",
+			heading: "Pengumuman",
+			text: SEED.announcements.current.title,
+		},
+		{
+			path: `/pengumuman/${seed.announcementSlug}`,
+			heading: SEED.announcements.current.title,
+			text: SEED.announcements.current.paragraphs[0],
+		},
 	];
 }

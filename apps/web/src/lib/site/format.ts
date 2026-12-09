@@ -36,3 +36,9 @@ export function fileSize(bytes: number): string {
 		? `${Math.max(1, Math.round(bytes / 1e3))} KB`
 		: `${decimal(bytes / 1e6)} MB`;
 }
+
+// "12 November 2026–25 Desember 2026": a period of calendar days (`YYYY-MM-DD`),
+// each end as a long date.
+export function period(from: string, to: string): string {
+	return `${longDate(from, "UTC")}–${longDate(to, "UTC")}`;
+}

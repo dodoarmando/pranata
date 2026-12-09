@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@rstest/core";
-import { clock, decimal, fileSize, longDate } from "./format";
+import { clock, decimal, fileSize, longDate, period } from "./format";
 
 describe("longDate", () => {
 	it("an instant is dated in the Village's zone", () => {
@@ -35,5 +35,13 @@ describe("numbers", () => {
 		expect(fileSize(900)).toBe("1 KB");
 		expect(fileSize(123_456)).toBe("123 KB");
 		expect(fileSize(2_500_000)).toBe("2,5 MB");
+	});
+});
+
+describe("period", () => {
+	it("shows both days as long dates", () => {
+		expect(period("2026-12-01", "2026-12-25")).toBe(
+			"1 Desember 2026–25 Desember 2026",
+		);
 	});
 });

@@ -20,6 +20,8 @@ import { Route as AdminAkunRouteImport } from './routes/admin/akun'
 import { Route as AdminSiapkanRouteImport } from './routes/admin/siapkan'
 import { Route as SiteBeritaIndexRouteImport } from './routes/_site/berita/index'
 import { Route as SiteBeritaSlugRouteImport } from './routes/_site/berita/$slug'
+import { Route as SitePengumumanIndexRouteImport } from './routes/_site/pengumuman/index'
+import { Route as SitePengumumanSlugRouteImport } from './routes/_site/pengumuman/$slug'
 import { Route as AdminDesaIndeksDesaRouteImport } from './routes/admin/desa/indeks-desa'
 import { Route as AdminDesaLembagaRouteImport } from './routes/admin/desa/lembaga'
 import { Route as AdminDesaPengaturanRouteImport } from './routes/admin/desa/pengaturan'
@@ -105,6 +107,16 @@ const SiteBeritaIndexRoute = SiteBeritaIndexRouteImport.update({
 const SiteBeritaSlugRoute = SiteBeritaSlugRouteImport.update({
   id: '/berita/$slug',
   path: '/berita/$slug',
+  getParentRoute: () => SiteRouteRoute,
+} as any)
+const SitePengumumanIndexRoute = SitePengumumanIndexRouteImport.update({
+  id: '/pengumuman/',
+  path: '/pengumuman/',
+  getParentRoute: () => SiteRouteRoute,
+} as any)
+const SitePengumumanSlugRoute = SitePengumumanSlugRouteImport.update({
+  id: '/pengumuman/$slug',
+  path: '/pengumuman/$slug',
   getParentRoute: () => SiteRouteRoute,
 } as any)
 const AdminDesaIndeksDesaRoute = AdminDesaIndeksDesaRouteImport.update({
@@ -280,6 +292,7 @@ export interface FileRoutesByFullPath {
   '/admin/siapkan': typeof AdminSiapkanRoute
   '/admin/': typeof AdminIndexRoute
   '/berita/$slug': typeof SiteBeritaSlugRoute
+  '/pengumuman/$slug': typeof SitePengumumanSlugRoute
   '/admin/desa/indeks-desa': typeof AdminDesaIndeksDesaRoute
   '/admin/desa/lembaga': typeof AdminDesaLembagaRoute
   '/admin/desa/pengaturan': typeof AdminDesaPengaturanRoute
@@ -298,6 +311,7 @@ export interface FileRoutesByFullPath {
   '/admin/situs/sambutan': typeof AdminSitusSambutanRoute
   '/admin/situs/tautan-cepat': typeof AdminSitusTautanCepatRoute
   '/berita/': typeof SiteBeritaIndexRoute
+  '/pengumuman/': typeof SitePengumumanIndexRoute
   '/admin/situs/agenda/$id': typeof AdminSitusAgendaIdRoute
   '/admin/situs/agenda/baru': typeof AdminSitusAgendaBaruRoute
   '/admin/situs/berita/$id': typeof AdminSitusBeritaIdRoute
@@ -323,6 +337,7 @@ export interface FileRoutesByTo {
   '/': typeof SiteIndexRoute
   '/admin': typeof AdminIndexRoute
   '/berita/$slug': typeof SiteBeritaSlugRoute
+  '/pengumuman/$slug': typeof SitePengumumanSlugRoute
   '/admin/desa/indeks-desa': typeof AdminDesaIndeksDesaRoute
   '/admin/desa/lembaga': typeof AdminDesaLembagaRoute
   '/admin/desa/pengaturan': typeof AdminDesaPengaturanRoute
@@ -341,6 +356,7 @@ export interface FileRoutesByTo {
   '/admin/situs/sambutan': typeof AdminSitusSambutanRoute
   '/admin/situs/tautan-cepat': typeof AdminSitusTautanCepatRoute
   '/berita': typeof SiteBeritaIndexRoute
+  '/pengumuman': typeof SitePengumumanIndexRoute
   '/admin/situs/agenda/$id': typeof AdminSitusAgendaIdRoute
   '/admin/situs/agenda/baru': typeof AdminSitusAgendaBaruRoute
   '/admin/situs/berita/$id': typeof AdminSitusBeritaIdRoute
@@ -369,6 +385,7 @@ export interface FileRoutesById {
   '/_site/': typeof SiteIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/_site/berita/$slug': typeof SiteBeritaSlugRoute
+  '/_site/pengumuman/$slug': typeof SitePengumumanSlugRoute
   '/admin/desa/indeks-desa': typeof AdminDesaIndeksDesaRoute
   '/admin/desa/lembaga': typeof AdminDesaLembagaRoute
   '/admin/desa/pengaturan': typeof AdminDesaPengaturanRoute
@@ -387,6 +404,7 @@ export interface FileRoutesById {
   '/admin/situs/sambutan': typeof AdminSitusSambutanRoute
   '/admin/situs/tautan-cepat': typeof AdminSitusTautanCepatRoute
   '/_site/berita/': typeof SiteBeritaIndexRoute
+  '/_site/pengumuman/': typeof SitePengumumanIndexRoute
   '/admin/situs/agenda/$id': typeof AdminSitusAgendaIdRoute
   '/admin/situs/agenda/baru': typeof AdminSitusAgendaBaruRoute
   '/admin/situs/berita/$id': typeof AdminSitusBeritaIdRoute
@@ -415,6 +433,7 @@ export interface FileRouteTypes {
     | '/admin/siapkan'
     | '/admin/'
     | '/berita/$slug'
+    | '/pengumuman/$slug'
     | '/admin/desa/indeks-desa'
     | '/admin/desa/lembaga'
     | '/admin/desa/pengaturan'
@@ -433,6 +452,7 @@ export interface FileRouteTypes {
     | '/admin/situs/sambutan'
     | '/admin/situs/tautan-cepat'
     | '/berita/'
+    | '/pengumuman/'
     | '/admin/situs/agenda/$id'
     | '/admin/situs/agenda/baru'
     | '/admin/situs/berita/$id'
@@ -458,6 +478,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/berita/$slug'
+    | '/pengumuman/$slug'
     | '/admin/desa/indeks-desa'
     | '/admin/desa/lembaga'
     | '/admin/desa/pengaturan'
@@ -476,6 +497,7 @@ export interface FileRouteTypes {
     | '/admin/situs/sambutan'
     | '/admin/situs/tautan-cepat'
     | '/berita'
+    | '/pengumuman'
     | '/admin/situs/agenda/$id'
     | '/admin/situs/agenda/baru'
     | '/admin/situs/berita/$id'
@@ -503,6 +525,7 @@ export interface FileRouteTypes {
     | '/_site/'
     | '/admin/'
     | '/_site/berita/$slug'
+    | '/_site/pengumuman/$slug'
     | '/admin/desa/indeks-desa'
     | '/admin/desa/lembaga'
     | '/admin/desa/pengaturan'
@@ -521,6 +544,7 @@ export interface FileRouteTypes {
     | '/admin/situs/sambutan'
     | '/admin/situs/tautan-cepat'
     | '/_site/berita/'
+    | '/_site/pengumuman/'
     | '/admin/situs/agenda/$id'
     | '/admin/situs/agenda/baru'
     | '/admin/situs/berita/$id'
@@ -622,6 +646,20 @@ declare module '@tanstack/react-router' {
       path: '/berita/$slug'
       fullPath: '/berita/$slug'
       preLoaderRoute: typeof SiteBeritaSlugRouteImport
+      parentRoute: typeof SiteRouteRoute
+    }
+    '/_site/pengumuman/': {
+      id: '/_site/pengumuman/'
+      path: '/pengumuman'
+      fullPath: '/pengumuman/'
+      preLoaderRoute: typeof SitePengumumanIndexRouteImport
+      parentRoute: typeof SiteRouteRoute
+    }
+    '/_site/pengumuman/$slug': {
+      id: '/_site/pengumuman/$slug'
+      path: '/pengumuman/$slug'
+      fullPath: '/pengumuman/$slug'
+      preLoaderRoute: typeof SitePengumumanSlugRouteImport
       parentRoute: typeof SiteRouteRoute
     }
     '/admin/desa/indeks-desa': {
@@ -855,14 +893,18 @@ interface SiteRouteRouteChildren {
   SiteSplatRoute: typeof SiteSplatRoute
   SiteIndexRoute: typeof SiteIndexRoute
   SiteBeritaSlugRoute: typeof SiteBeritaSlugRoute
+  SitePengumumanSlugRoute: typeof SitePengumumanSlugRoute
   SiteBeritaIndexRoute: typeof SiteBeritaIndexRoute
+  SitePengumumanIndexRoute: typeof SitePengumumanIndexRoute
 }
 
 const SiteRouteRouteChildren: SiteRouteRouteChildren = {
   SiteSplatRoute: SiteSplatRoute,
   SiteIndexRoute: SiteIndexRoute,
   SiteBeritaSlugRoute: SiteBeritaSlugRoute,
+  SitePengumumanSlugRoute: SitePengumumanSlugRoute,
   SiteBeritaIndexRoute: SiteBeritaIndexRoute,
+  SitePengumumanIndexRoute: SitePengumumanIndexRoute,
 }
 
 const SiteRouteRouteWithChildren = SiteRouteRoute._addFileChildren(
