@@ -1523,3 +1523,242 @@ a.home-card:hover h3 {
 	}
 }
 /* biome-ignore-end lint/style/noDescendingSpecificity: end of the home sections. */
+
+/* ---------- Inner pages: lists, chips, pager, articles (D-03) ---------- */
+/* biome-ignore-start lint/style/noDescendingSpecificity: each rule is scoped to its own inner-page block, so selectors that end alike never style the same element. */
+.site-sec {
+	padding-bottom: 4rem;
+}
+.site-bar-tools {
+	display: grid;
+	gap: 1rem;
+	margin-bottom: 1.5rem;
+}
+.site-search {
+	display: flex;
+	gap: 0.5rem;
+	max-width: 28rem;
+}
+.site-chips ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+.site-chips a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 2.75rem;
+	padding-inline: 1rem;
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	background: var(--background);
+	font-size: 0.875rem;
+	font-weight: 500;
+}
+.site-chips a:hover {
+	background: var(--muted);
+}
+.site-chips a[aria-current="true"] {
+	border-color: var(--foreground);
+	background: var(--foreground);
+	color: var(--background);
+}
+.site-news-list {
+	display: grid;
+	gap: 1rem;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+}
+.site-news-list .home-card {
+	flex-direction: column;
+	gap: 0;
+	height: 100%;
+	padding: 0;
+	overflow: hidden;
+}
+.site-news-list .home-card img {
+	width: 100%;
+	height: auto;
+	aspect-ratio: 16 / 9;
+	border-radius: 0;
+}
+.site-news-list .home-card > div {
+	display: grid;
+	align-content: start;
+	gap: 0.375rem;
+	padding: 1rem;
+}
+.site-news-list h3 {
+	font-weight: 600;
+	line-height: 1.35;
+}
+.site-empty {
+	display: grid;
+	justify-items: start;
+	gap: 0.75rem;
+	padding: 2rem 0;
+	color: var(--muted-foreground);
+}
+.site-pager {
+	margin-top: 2rem;
+}
+.site-pager ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+.site-pager a,
+.site-pager span {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 2.75rem;
+	min-height: 2.75rem;
+	padding-inline: 0.5rem;
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	background: var(--background);
+	font-weight: 500;
+}
+.site-pager span {
+	border-color: transparent;
+	background: none;
+}
+.site-pager a:hover {
+	background: var(--muted);
+}
+.site-pager a[aria-current="page"] {
+	border-color: var(--primary);
+	background: var(--primary);
+	color: var(--primary-foreground);
+}
+.site-pager svg {
+	width: 1rem;
+	height: 1rem;
+}
+.site-article {
+	width: min(100% - 2rem, 48rem);
+	margin-inline: auto;
+	padding-bottom: 3rem;
+}
+.site-article-meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 1rem;
+	margin-bottom: 1.5rem;
+	color: var(--muted-foreground);
+	font-size: 0.9375rem;
+}
+.site-article-meta a {
+	color: var(--primary);
+	font-weight: 500;
+}
+.site-cover {
+	margin-bottom: 1.5rem;
+}
+.site-cover img {
+	width: 100%;
+	height: auto;
+	border-radius: var(--radius);
+	background: var(--muted);
+}
+.site-cover figcaption {
+	margin-top: 0.5rem;
+	color: var(--muted-foreground);
+	font-size: 0.875rem;
+}
+.site-prose {
+	font-size: 1.0625rem;
+	line-height: 1.7;
+	overflow-wrap: anywhere;
+}
+.site-prose > * + * {
+	margin-top: 1rem;
+}
+.site-prose h2 {
+	font-size: 1.5rem;
+	font-weight: 600;
+	line-height: 1.3;
+}
+.site-prose h3 {
+	font-size: 1.25rem;
+	font-weight: 600;
+	line-height: 1.3;
+}
+.site-prose h4 {
+	font-weight: 600;
+}
+.site-prose ul {
+	list-style: disc;
+	padding-left: 1.5rem;
+}
+.site-prose ol {
+	list-style: decimal;
+	padding-left: 1.5rem;
+}
+.site-prose blockquote {
+	border-left: 3px solid var(--border);
+	padding-left: 1rem;
+	color: var(--muted-foreground);
+}
+.site-prose a {
+	color: var(--primary);
+	text-decoration: underline;
+}
+.site-prose img {
+	max-width: 100%;
+	height: auto;
+	border-radius: var(--radius);
+}
+.site-prose table {
+	display: block;
+	max-width: 100%;
+	overflow-x: auto;
+	border-collapse: collapse;
+}
+.site-prose th,
+.site-prose td {
+	border: 1px solid var(--border);
+	padding: 0.375rem 0.625rem;
+	vertical-align: top;
+}
+.site-prose th {
+	background: var(--muted);
+	text-align: left;
+}
+.site-prose .yt-facade {
+	display: block;
+	position: relative;
+	aspect-ratio: 16 / 9;
+	text-decoration: none;
+}
+.site-prose .yt-facade img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.site-prose .yt-frame {
+	display: block;
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	border: 0;
+	border-radius: var(--radius);
+}
+.site-share {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	margin-top: 2.5rem;
+	padding-top: 1.5rem;
+	border-top: 1px solid var(--border);
+	font-weight: 500;
+}
+.site-share > span:first-child {
+	margin-right: 0.25rem;
+}
+.site-more h2 {
+	margin-bottom: 1rem;
+	font-size: 1.5rem;
+	font-weight: 600;
+}
+/* biome-ignore-end lint/style/noDescendingSpecificity: end of the inner pages. */

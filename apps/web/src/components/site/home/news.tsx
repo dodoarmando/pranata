@@ -1,6 +1,5 @@
 import type { PublicNewsSummary } from "@/api/public/model";
-import { MediaImage } from "@/components/site/media-image";
-import { longDate } from "@/lib/site/format";
+import { NewsCard } from "@/components/site/news-card";
 import { HomeSection } from "./section";
 
 type LatestNewsProps = { items: PublicNewsSummary[]; zone: string };
@@ -18,21 +17,12 @@ export function LatestNews({ items, zone }: LatestNewsProps) {
 			<ul className="home-news">
 				{items.map((post, index) => (
 					<li key={post.slug}>
-						<a href={`/berita/${post.slug}`} className="home-card">
-							{post.cover ? (
-								<MediaImage
-									media={post.cover}
-									sizes={index ? "8rem" : "(min-width: 75rem) 42rem, 100vw"}
-								/>
-							) : null}
-							<div>
-								<time dateTime={post.published_at}>
-									{longDate(post.published_at, zone)}
-								</time>
-								<h3>{post.title}</h3>
-								{index ? null : <p>{post.excerpt}</p>}
-							</div>
-						</a>
+						<NewsCard
+							post={post}
+							zone={zone}
+							sizes={index ? "8rem" : "(min-width: 75rem) 42rem, 100vw"}
+							excerpt={!index}
+						/>
 					</li>
 				))}
 			</ul>

@@ -1,4 +1,5 @@
 import { SEED } from "./seed/site-seed";
+import { siteSeed } from "./stack";
 
 export type PublicRoute = {
 	path: string;
@@ -10,5 +11,19 @@ export type PublicRoute = {
 // Every public route the smoke spec gates. Each public-site task appends its
 // routes here, so a new page cannot skip the budget, axe or no-JS checks.
 export function publicRoutes(): PublicRoute[] {
-	return [{ path: "/", heading: SEED.hero.heading }];
+	const seed = siteSeed();
+	return [
+		{ path: "/", heading: SEED.hero.heading },
+		{ path: "/berita", heading: "Berita desa", text: SEED.news[0]?.title },
+		{
+			path: `/berita/${seed.newsSlug}`,
+			heading: SEED.news[0]?.title ?? "",
+			text: SEED.news[0]?.paragraphs[0],
+		},
+		{
+			path: `/berita/${seed.newsNoCoverSlug}`,
+			heading: SEED.news[1]?.title ?? "",
+			text: SEED.news[1]?.paragraphs[0],
+		},
+	];
 }
