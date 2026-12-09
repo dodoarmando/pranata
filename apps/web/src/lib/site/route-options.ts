@@ -71,8 +71,11 @@ export function siteSearch(search: Record<string, unknown>): SiteSearch {
 	return out;
 }
 
+// loaderDeps picks again: router-core hands it the raw search merged with
+// the validated one, so returning `search` would put tracking parameters
+// into the loader deps and the match id the HTML cache key leaves out.
 export function siteSearchDeps({ search }: { search: SiteSearch }): SiteSearch {
-	return search;
+	return siteSearch(search);
 }
 
 // validateSearch and loaderDeps for /cari: the cached routes' parameters and
@@ -90,5 +93,5 @@ export function searchPageDeps({
 }: {
 	search: SearchPageSearch;
 }): SearchPageSearch {
-	return search;
+	return searchPageSearch(search);
 }

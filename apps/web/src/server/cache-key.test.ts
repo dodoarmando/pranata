@@ -96,8 +96,9 @@ describe("cacheKey", () => {
 		];
 		for (const query of queries) {
 			const url = new URL(`http://localhost/berita?${query}`);
-			const search = siteSearch(Object.fromEntries(url.searchParams));
-			const deps = siteSearchDeps({ search });
+			// As router-core builds it: the raw search, then the validated one.
+			const raw = Object.fromEntries(url.searchParams);
+			const deps = siteSearchDeps({ search: { ...raw, ...siteSearch(raw) } });
 			const kept = (cacheKey(url) ?? "").split("?")[1] ?? "";
 			expect(Object.fromEntries(new URLSearchParams(kept)), query).toEqual(
 				deps,
@@ -107,7 +108,8 @@ describe("cacheKey", () => {
 
 	it("leaves the words to the search page, which it bypasses", () => {
 		const url = new URL("http://localhost/cari?q=desa&jenis=berita&x=1");
-		const search = searchPageSearch(Object.fromEntries(url.searchParams));
+		const raw = Object.fromEntries(url.searchParams);
+		const search = { ...raw, ...searchPageSearch(raw) };
 		expect(searchPageDeps({ search })).toEqual({ q: "desa", jenis: "berita" });
 		expect(cacheKey(url)).toBeNull();
 	});
