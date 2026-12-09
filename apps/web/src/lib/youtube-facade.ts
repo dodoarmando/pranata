@@ -3,7 +3,16 @@
 const VIDEO_ID = /^[\w-]{6,20}$/;
 
 function onClick(event: MouseEvent) {
-	if (event.defaultPrevented || event.button !== 0) {
+	// A click that asks the browser for a new tab or window, or any button but
+	// the primary one, keeps its link's meaning.
+	if (
+		event.defaultPrevented ||
+		event.button !== 0 ||
+		event.ctrlKey ||
+		event.metaKey ||
+		event.shiftKey ||
+		event.altKey
+	) {
 		return;
 	}
 	const target = event.target;
@@ -23,7 +32,10 @@ function onClick(event: MouseEvent) {
 	frame.allowFullscreen = true;
 	frame.referrerPolicy = "strict-origin-when-cross-origin";
 	frame.className = "yt-frame";
+	// Keyboard users pressed the link, so the player takes over its focus.
+	frame.tabIndex = 0;
 	facade.replaceWith(frame);
+	frame.focus();
 }
 
 let installed = false;
