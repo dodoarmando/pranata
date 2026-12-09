@@ -1,5 +1,5 @@
 import type { PublicContact } from "@/api/public/model";
-import { IconPhone } from "@/components/site/icons";
+import { IconPhone } from "@/components/site/icons/phone";
 import { HomeSection } from "./section";
 
 export type HomeContact = PublicContact & { category: string };

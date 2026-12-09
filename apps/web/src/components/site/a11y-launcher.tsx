@@ -6,7 +6,7 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { IconAccess } from "@/components/site/icons";
+import { IconAccess } from "@/components/site/icons/access";
 import { SiteButton } from "@/components/ui/site";
 
 // The panel's code loads on the first click (D-08): most visitors never open

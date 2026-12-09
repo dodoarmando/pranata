@@ -7,13 +7,11 @@ import {
 	useRef,
 	useState,
 } from "react";
-import {
-	IconChevron,
-	IconClose,
-	IconExternal,
-	IconMenu,
-	IconSearch,
-} from "@/components/site/icons";
+import { IconChevron } from "@/components/site/icons/chevron";
+import { IconClose } from "@/components/site/icons/close";
+import { IconExternal } from "@/components/site/icons/external";
+import { IconMenu } from "@/components/site/icons/menu";
+import { IconSearch } from "@/components/site/icons/search";
 import { SiteButton } from "@/components/ui/site";
 import type { MenuEntry } from "@/lib/site/menu";
 

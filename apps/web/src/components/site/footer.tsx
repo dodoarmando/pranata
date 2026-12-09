@@ -1,11 +1,9 @@
 import type { SocialKind, VillageProfile } from "@/api/public/model";
 import { VillageMark } from "@/components/site/header";
-import {
-	IconExternal,
-	IconMail,
-	IconPhone,
-	IconPin,
-} from "@/components/site/icons";
+import { IconExternal } from "@/components/site/icons/external";
+import { IconMail } from "@/components/site/icons/mail";
+import { IconPhone } from "@/components/site/icons/phone";
+import { IconPin } from "@/components/site/icons/pin";
 import { groupOfficeHours } from "@/lib/office-hours";
 import { zoneAbbreviation } from "@/lib/zone";
 
