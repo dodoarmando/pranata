@@ -20,13 +20,11 @@ export async function loadDetail<T>(
 	try {
 		const answer = await lookup();
 		if (answer.result === "moved") {
-			// `as never`: the router's types only know the routes that exist so
-			// far; the agenda, gallery and page detail routes come later.
 			throw redirect({
 				to,
 				params: { slug: answer.slug },
 				statusCode: 301,
-			} as never);
+			});
 		}
 		return answer.item;
 	} catch (error) {

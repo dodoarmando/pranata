@@ -2148,6 +2148,56 @@ a.site-album:hover {
 .site-hamlets {
 	grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
 }
+.site-officials {
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+}
+.site-officials .home-card > div {
+	flex: 1;
+	min-width: 0;
+}
+.site-mark-tag {
+	align-self: start;
+	padding: 0.125rem 0.5rem;
+	border-radius: var(--radius);
+	background: var(--primary-tint);
+	color: var(--primary);
+	font-size: 0.8125rem;
+	font-weight: 600;
+}
+.site-heads .home-card {
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: baseline;
+}
+.site-heads span {
+	color: var(--muted-foreground);
+	font-size: 0.9375rem;
+}
+.site-bodies {
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+}
+.site-bodies .home-card {
+	display: grid;
+	align-content: start;
+	gap: 0.5rem;
+}
+.site-members {
+	margin-top: 0.25rem;
+	padding-top: 0.5rem;
+	border-top: 1px solid var(--border);
+	font-size: 0.9375rem;
+}
+.home-sec .site-members {
+	gap: 0.375rem;
+}
+.site-members li {
+	display: flex;
+	justify-content: space-between;
+	gap: 1rem;
+}
+.site-members span {
+	color: var(--muted-foreground);
+}
 @media (min-width: 64rem) {
 	.site-side-layout {
 		grid-template-columns: minmax(0, 1fr) 16rem;

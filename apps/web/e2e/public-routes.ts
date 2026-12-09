@@ -57,7 +57,22 @@ export function publicRoutes(): PublicRoute[] {
 		},
 		{ path: "/profil", heading: "Profil Desa", text: "Riwayat Indeks Desa" },
 		{ path: "/wilayah", heading: "Wilayah & Peta", text: SEED.map.hamlets[0] },
+		{
+			path: "/pemerintahan",
+			heading: "Pemerintahan desa",
+			text: SEED.government.secretary.name,
+		},
 		{ path: "/indeks-desa", heading: "Indeks Desa", text: "Berkembang" },
+		{
+			path: `/halaman/${seed.pageSlugs.history}`,
+			heading: SEED.pages.history.title,
+			text: SEED.pages.history.paragraphs[0],
+		},
+		{
+			path: `/halaman/${seed.pageSlugs.information}`,
+			heading: SEED.pages.information.title,
+			text: SEED.pages.information.paragraphs[0],
+		},
 		{ path: "/galeri", heading: "Galeri", text: SEED.album.title },
 		{
 			path: `/galeri/${seed.albumSlug}`,

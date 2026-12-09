@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@rstest/core";
 import type { PublicPageLink } from "@/api/public/model";
-import { buildMenu, type MenuEntry } from "./menu";
+import { buildMenu, type MenuEntry, pageGroup } from "./menu";
 
 const page = (
 	parent_menu: PublicPageLink["parent_menu"],
@@ -110,5 +110,21 @@ describe("buildMenu", () => {
 			...(e.children ?? []).map((c) => c.label),
 		]);
 		expect(labels.some((label) => /penduduk/i.test(label))).toBe(false);
+	});
+});
+
+describe("pageGroup", () => {
+	const menu = buildMenu([
+		page("profile", "sejarah", "Sejarah Desa"),
+		page("information", "layanan", "Layanan Kependudukan"),
+	]);
+
+	it("finds the group that lists the page", () => {
+		expect(pageGroup(menu, "sejarah")?.label).toBe("Profil");
+		expect(pageGroup(menu, "layanan")?.label).toBe("Informasi");
+	});
+
+	it("is undefined for a page the menu does not list", () => {
+		expect(pageGroup(menu, "tidak-ada")).toBeUndefined();
 	});
 });
