@@ -103,7 +103,7 @@ lint:
     cargo fmt --all --check
     SQLX_OFFLINE=true cargo clippy --workspace --all-targets --locked -- -D warnings
     tools/no-village-data.sh
-    tools/ci/check-workflows.sh .github/workflows/ci.yml
+    tools/ci/check-workflows.sh .github/workflows/ci.yml .github/actions/*/action.yml
 
 # Verify the committed sqlx offline data matches the queries (needs a migrated database).
 check-sqlx:
@@ -240,6 +240,14 @@ podman-rootless:
 
 # No --with-deps: the CI runner image already carries Chrome's libraries, and the
 # apt mirrors failed the job twice.
+# CI: install the toolchain pinned by rust-toolchain.toml.
+setup-rust:
+    rustup toolchain install
+
+# CI: install sqlx-cli at $SQLX_CLI_VERSION (the setup action sets it).
+setup-sqlx-cli:
+    cargo install sqlx-cli --version "${SQLX_CLI_VERSION:?set SQLX_CLI_VERSION}" --locked --no-default-features --features rustls,postgres
+
 # Install the Chromium that Playwright drives.
 playwright-install:
     cd apps/web && bunx playwright install chromium
