@@ -5,6 +5,8 @@
 #
 #   infra/dev/stack.sh up [--no-init]    start (--no-init: no Village, one Admin, "siap")
 #   infra/dev/stack.sh down [--no-init]  remove the pod and its media directory
+#   infra/dev/stack.sh logs <dir> [--no-init]  write `podman ps -a --pod` (<pod>.ps.txt) and each
+#                                        container's log (timestamps) into <dir>
 #
 # Env: PRANATA_IMAGE_TAG (default local), PRANATA_E2E_PORT (default 8443;
 # 8444 with --no-init).
@@ -13,7 +15,10 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cmd="${1:-}"
 variant="main"
-[ "${2:-}" = "--no-init" ] && variant="noinit"
+# `logs` takes a directory first; the variant flag is then the third argument.
+flag="${2:-}"
+[ "$cmd" = "logs" ] && flag="${3:-}"
+[ "$flag" = "--no-init" ] && variant="noinit"
 
 tag="${PRANATA_IMAGE_TAG:-local}"
 if [ "$variant" = "noinit" ]; then
@@ -145,6 +150,8 @@ up() {
         rm -f "$out_dir/access-link-setup.txt"
     fi
 
+    # The budget is D-07's: 2 CPUs and 2 GiB, and no restart policy. A crashed
+    # container must fail the run visibly, so nothing restarts it here.
     podman pod create --name "$pod" --label "$owner_label" --cpus=2 --memory=2g \
         -p "127.0.0.1:$port:443" >/dev/null
 
@@ -207,16 +214,34 @@ up() {
     echo "stack: $pod ready at $origin"
 }
 
+# Keep what the pod's containers said, for a failed run. Called before `down`,
+# which removes them. Safe when the pod is gone: it then writes what it can.
+logs() {
+    local dir="$1" c
+    mkdir -p "$dir"
+    podman ps -a --pod >"$dir/$pod.ps.txt" 2>&1 || true
+    while read -r c; do
+        [ -n "$c" ] || continue
+        podman logs --timestamps "$c" >"$dir/$c.log" 2>&1 || true
+    done < <(podman ps -a --format '{{.Names}}' --filter "label=$owner_label" --filter "name=^$pod-")
+    echo "stack: logs of $pod written to $dir"
+}
+
 case "$cmd" in
     up)
         trap 'status=$?; if [ $status -ne 0 ] && [ $status -ne 3 ]; then
             for c in db api web caddy; do echo "--- $pod-$c" >&2; podman logs --tail 30 "$pod-$c" >&2 || true; done
+            logs "$out_dir/logs"
             down; fi' EXIT
         up
         ;;
     down) down ;;
+    logs)
+        [ -n "${2:-}" ] || { echo "usage: $0 logs <dir> [--no-init]" >&2; exit 2; }
+        logs "$2"
+        ;;
     *)
-        echo "usage: $0 up|down [--no-init]" >&2
+        echo "usage: $0 up|down [--no-init] | logs <dir> [--no-init]" >&2
         exit 2
         ;;
 esac
