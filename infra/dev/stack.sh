@@ -215,15 +215,20 @@ up() {
 }
 
 # Keep what the pod's containers said, for a failed run. Called before `down`,
-# which removes them. Safe when the pod is gone: it then writes what it can.
+# which removes them. Writes nothing when the pod has no containers left.
 logs() {
-    local dir="$1" c
+    local dir="$1" c names
+    names="$(podman ps -a --format '{{.Names}}' --filter "label=$owner_label" --filter "name=^$pod-(db|api|web|caddy)\$")"
+    if [ -z "$names" ]; then
+        echo "stack: no containers of $pod to log"
+        return 0
+    fi
     mkdir -p "$dir"
     podman ps -a --pod >"$dir/$pod.ps.txt" 2>&1 || true
     while read -r c; do
         [ -n "$c" ] || continue
         podman logs --timestamps "$c" >"$dir/$c.log" 2>&1 || true
-    done < <(podman ps -a --format '{{.Names}}' --filter "label=$owner_label" --filter "name=^$pod-")
+    done <<<"$names"
     echo "stack: logs of $pod written to $dir"
 }
 
