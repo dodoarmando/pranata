@@ -43,7 +43,7 @@
 		"@rstest/core": "^0.12.6",
 		"@size-limit/file": "^14.3.0",
 		"@tailwindcss/postcss": "^4.3.5",
-		"@tanstack/router-plugin": "^1.169.0",
+		"@tanstack/router-plugin": "^1.170.0",
 		"@types/leaflet": "^1.9.23",
 		"@types/node": "^26.6.6",
 		"@types/react": "^19.3.0",
