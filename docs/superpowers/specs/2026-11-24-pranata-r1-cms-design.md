@@ -137,7 +137,7 @@ Every decision has an ID. The implementation plan must reference each ID from at
 
 **D-10 The API owns data and rules.** Rust/Axum is the only component with database access; all business rules live there. *Check:* the web image has no database credentials; review.
 
-**D-11 Rendering split.** Public routes are server-rendered by TanStack Start; admin routes use `ssr: false`. *Check:* e2e asserts public HTML contains content without JavaScript; review.
+**D-11 Rendering split.** Public routes are server-rendered by TanStack Start. The admin, `/masuk` and `/akses` are rendered in the browser only, as a separate client-only TanStack Router app that the web server answers with one HTML shell (amended 2026-12-15 in plan R1-E, ADR 0010; they used `ssr: false` inside the Start app before). *Check:* e2e asserts public HTML contains content without JavaScript, and that admin addresses get the admin shell, uncached (`e2e/admin-shell.spec.ts`); review.
 
 **D-12 Public HTML cache.** The SSR server keeps rendered public HTML in a bounded in-memory cache. The API sends a purge signal after any write that affects public pages; a short TTL caps staleness if a signal is lost. Responses for signed-in users are never cached. *Check:* integration test: publish → next public request shows the change; load test (D-07).
 
