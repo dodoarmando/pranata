@@ -11101,7 +11101,7 @@
 			"put": {
 				"tags": ["village-map"],
 				"summary": "Replace the village boundary with the uploaded `GeoJSON` (a Polygon or\n`MultiPolygon`, as a geometry, a Feature or a one-Feature collection, in WGS\n84), then purge the public cache. The body is limited to 5 MB.",
-				"description": "# Errors\n403 `permission_denied`; 422 `boundary_invalid`, `outside_indonesia` or `boundary_too_complex`.",
+				"description": "# Errors\n403 `permission_denied`; 413 `file_too_large`; 422 `boundary_invalid`, `outside_indonesia` or `boundary_too_complex`.",
 				"operationId": "putVillageBoundary",
 				"parameters": [
 					{
@@ -11137,7 +11137,7 @@
 						}
 					},
 					"400": {
-						"description": "Body is not valid JSON, or is over 5 MB (code invalid_json)",
+						"description": "Body is not valid JSON (code invalid_json)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -11168,6 +11168,16 @@
 					},
 					"404": {
 						"description": "The Village is not initialised yet (code village_not_initialized)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"413": {
+						"description": "Body is over 5 MB (code file_too_large)",
 						"content": {
 							"application/problem+json": {
 								"schema": {

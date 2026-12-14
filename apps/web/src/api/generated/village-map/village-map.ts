@@ -474,7 +474,7 @@ export const useReactivateLandmark = <TError = ErrorType<Problem>,
 
 /**
  * # Errors
- * 403 `permission_denied`; 422 `boundary_invalid`, `outside_indonesia` or `boundary_too_complex`.
+ * 403 `permission_denied`; 413 `file_too_large`; 422 `boundary_invalid`, `outside_indonesia` or `boundary_too_complex`.
  * @summary Replace the village boundary with the uploaded `GeoJSON` (a Polygon or
 `MultiPolygon`, as a geometry, a Feature or a one-Feature collection, in WGS
 84), then purge the public cache. The body is limited to 5 MB.
@@ -530,7 +530,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * # Errors
- * 403 `permission_denied`; 422 `boundary_invalid`, `outside_indonesia` or `boundary_too_complex`.
+ * 403 `permission_denied`; 413 `file_too_large`; 422 `boundary_invalid`, `outside_indonesia` or `boundary_too_complex`.
  * @summary Replace the village boundary with the uploaded `GeoJSON` (a Polygon or
 `MultiPolygon`, as a geometry, a Feature or a one-Feature collection, in WGS
 84), then purge the public cache. The body is limited to 5 MB.
