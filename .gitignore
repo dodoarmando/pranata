@@ -23,3 +23,4 @@ test-results/
 
 # Lighthouse CI scratch
 .lighthouseci/
+images.tar.gz
