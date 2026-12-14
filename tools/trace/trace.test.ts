@@ -117,4 +117,47 @@ describe("check", () => {
 		expect(result.errors).toContain("no tasks found in plans");
 		expect(result.ok).toBe(false);
 	});
+
+	test("task heading without a colon still needs decisions", () => {
+		const plan = [
+			"### Task 1: Foo",
+			"**Decisions:** D-01",
+			"### Task 2 Foo",
+		].join("\n");
+		const result = check([spec], [plan], false);
+		expect(result.tasksWithoutDecisions).toEqual(["Task 2 Foo"]);
+		expect(result.ok).toBe(false);
+	});
+
+	test("headings inside a fence are not tasks", () => {
+		const plan = [
+			"### Task 1: Foo",
+			"**Decisions:** D-01, D-02",
+			"```md",
+			"### Task 9: Example",
+			"```",
+		].join("\n");
+		const result = check([spec], [plan], false);
+		expect(result.tasksWithoutDecisions).toEqual([]);
+		expect(result.ok).toBe(true);
+	});
+
+	test("decisions inside a fence are not citations", () => {
+		const plan = [
+			"### Task 1: Foo",
+			"**Decisions:** D-02",
+			"~~~md",
+			"**Decisions:** D-01",
+			"~~~",
+		].join("\n");
+		expect(check([spec], [plan], false).missing).toContain("D-01");
+	});
+
+	test("four-digit ids are not read as three-digit ones", () => {
+		const longSpec = `${spec}\n**D-123 Third.** text\n`;
+		const plan = "### Task 1: Foo\n**Decisions:** D-01, D-02, D-1234\n";
+		const result = check([longSpec], [plan], false);
+		expect(result.missing).toContain("D-123");
+		expect(result.unknown).toContain("D-1234");
+	});
 });
