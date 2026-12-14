@@ -235,6 +235,10 @@ images-save tag="local":
 publish-images version:
     tools/ci/publish-images.sh {{ version }}
 
+# Offline test of publish-images.sh with a gh shim and stand-in images in an isolated podman store.
+test-publish-images:
+    tools/ci/publish-images.test.sh
+
 # CI: load the images written by images-save.
 images-load:
     podman load --input images.tar.gz

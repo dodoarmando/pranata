@@ -26,7 +26,7 @@ die() {
 find_run() {
     local sha="$1" id attempt
     for attempt in $(seq 1 24); do
-        id="$(gh run list --workflow ci.yml --commit "$sha" --event push \
+        id="$(gh run list --workflow ci.yml --branch main --commit "$sha" --event push \
             --json databaseId,status,conclusion --jq '.[0].databaseId // empty')"
         if [ -n "$id" ]; then
             echo "$id"
@@ -61,6 +61,8 @@ main() {
     [ -n "${GH_TOKEN:-}" ] || gh auth status >/dev/null 2>&1 || die "GH_TOKEN is not set"
     local dry="${PRANATA_PUBLISH_DRY_RUN:-}"
     if [ "$dry" != "1" ]; then
+        # Never push `latest` for a pre-release or a dry-run version.
+        [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "version '$version' is not X.Y.Z; nothing published"
         [ -n "${GHCR_USER:-}" ] || die "GHCR_USER is not set"
         [ -n "${GHCR_TOKEN:-}" ] || die "GHCR_TOKEN is not set"
     fi
@@ -73,7 +75,8 @@ main() {
 
     local dir
     dir="$(mktemp -d)"
-    trap 'rm -rf "$dir"' EXIT
+    # Expanded now: the trap runs after main returns, when dir is out of scope.
+    trap "rm -rf '$dir'" EXIT
     gh run download "$run" -n images -D "$dir" ||
         die "cannot download the images artifact of run $run (expired?); nothing published"
     podman load --quiet --input "$dir/images.tar.gz" >/dev/null
