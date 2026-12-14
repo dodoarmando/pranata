@@ -215,12 +215,16 @@ images tag="local":
         echo "images: PRANATA_SKIP_IMAGES=1, reusing the images already in podman"
         exit 0
     fi
-    labels=()
+    labels=(--build-arg "VERSION={{ tag }}" --build-arg "REVISION=$(git rev-parse HEAD)")
     if [ -n "${PRANATA_IMAGE_SOURCE:-}" ]; then
         labels+=(--label "org.opencontainers.image.source=$PRANATA_IMAGE_SOURCE")
     fi
     podman build --platform linux/amd64 "${labels[@]}" -f apps/api/Containerfile -t pranata-api:{{ tag }} .
     podman build --platform linux/amd64 "${labels[@]}" -f apps/web/Containerfile -t pranata-web:{{ tag }} .
+
+# Verify both images run as 65532:65532, expose their port and carry the OCI labels.
+check-images tag="local":
+    tools/ci/check-images.sh {{ tag }}
 
 # CI: write the local images to images.tar.gz for the jobs that need them.
 images-save tag="local":
