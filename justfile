@@ -103,7 +103,7 @@ lint:
     cargo fmt --all --check
     SQLX_OFFLINE=true cargo clippy --workspace --all-targets --locked -- -D warnings
     tools/no-village-data.sh
-    tools/ci/check-workflows.sh .github/workflows/ci.yml .github/actions/*/action.yml
+    tools/ci/check-workflows.sh .github/workflows/ci.yml .github/workflows/release.yml .github/actions/*/action.yml
 
 # Verify the committed sqlx offline data matches the queries (needs a migrated database).
 check-sqlx:
@@ -229,6 +229,11 @@ check-images tag="local":
 # CI: write the local images to images.tar.gz for the jobs that need them.
 images-save tag="local":
     podman save --multi-image-archive localhost/pranata-api:{{ tag }} localhost/pranata-web:{{ tag }} | gzip -1 > images.tar.gz
+
+# Release: publish the images CI tested for GITHUB_SHA to ghcr.io (D-46). Needs GH_TOKEN,
+# GITHUB_SHA, GHCR_USER, GHCR_TOKEN; PRANATA_PUBLISH_DRY_RUN=1 stops before any login or push.
+publish-images version:
+    tools/ci/publish-images.sh {{ version }}
 
 # CI: load the images written by images-save.
 images-load:
