@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { isAdminPath } from "./admin-shell";
+import { isAdminPath } from "./admin-paths";
 import { cacheKey } from "./cache-key";
 import { cspHeader, nonce, withNonce } from "./csp";
 import type { CachedPage, HtmlCache } from "./html-cache";
