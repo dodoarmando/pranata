@@ -17,7 +17,7 @@ use crate::{
         self, CurrentUser, Identified, access_link, password,
         session::{self, AuthSession},
         sudo::{self, SUDO_WINDOW},
-        throttle,
+        throttle::{self, FailureKind},
     },
     error::Problem,
     http::{json::ApiJson, passkeys},
@@ -149,7 +149,7 @@ pub async fn login(
     let invalid = ApiError::Unauthorized("invalid_credentials");
     let username = request.username.trim().to_lowercase();
     // Before argon2: a locked account costs nothing to refuse.
-    throttle::check(&state.db, &username, state.clock.now()).await?;
+    throttle::check(&state.db, &username, FailureKind::SignIn, state.clock.now()).await?;
     let account = sqlx::query_as!(
         Account,
         r#"SELECT id AS "id: UserId", username, display_name, password_hash, is_active
@@ -171,13 +171,14 @@ pub async fn login(
         .verify(verification_input(&request.password).to_owned(), hash)
         .await?;
     let Some(account) = account.filter(|_| verified) else {
-        throttle::record_failure(&state.db, &username, state.clock.now()).await?;
+        throttle::record_failure(&state.db, &username, FailureKind::SignIn, state.clock.now())
+            .await?;
         return Err(invalid);
     };
 
     let now = state.clock.now();
     let mut tx = state.db.begin().await?;
-    throttle::clear(&mut tx, &account.username).await?;
+    throttle::clear(&mut tx, &account.username, FailureKind::SignIn).await?;
     let summary = format!("{} signed in", account.username);
     let user = Identified {
         id: account.id,
@@ -358,8 +359,15 @@ pub async fn confirm_sudo(
     session: AuthSession,
     ApiJson(request): ApiJson<SudoRequest>,
 ) -> Result<StatusCode, ApiError> {
-    // Sudo checks the same password, so it shares the account's failure count.
-    throttle::check(&state.db, &session.user.username, state.clock.now()).await?;
+    // Sudo checks the same password but counts its failures apart from sign-in
+    // ones, so a locked sign-in does not lock a signed-in User out of Sudo.
+    throttle::check(
+        &state.db,
+        &session.user.username,
+        FailureKind::Sudo,
+        state.clock.now(),
+    )
+    .await?;
     let hash = sqlx::query_scalar!(
         "SELECT password_hash FROM users WHERE id = $1",
         session.user.id.0,
@@ -371,11 +379,18 @@ pub async fn confirm_sudo(
         .verify(verification_input(&request.password).to_owned(), hash)
         .await?;
     if !verified {
-        throttle::record_failure(&state.db, &session.user.username, state.clock.now()).await?;
+        throttle::record_failure(
+            &state.db,
+            &session.user.username,
+            FailureKind::Sudo,
+            state.clock.now(),
+        )
+        .await?;
         return Err(ApiError::Unauthorized("invalid_credentials"));
     }
 
     let mut tx = state.db.begin().await?;
+    throttle::clear(&mut tx, &session.user.username, FailureKind::Sudo).await?;
     sudo::reopen(
         &mut tx,
         &session,

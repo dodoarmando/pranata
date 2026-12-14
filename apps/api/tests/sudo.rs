@@ -283,3 +283,79 @@ async fn write_routes_need_sudo(pool: PgPool) {
         .collect();
     common::assert_needs_sudo(&h.app, &signed.token, &signed.csrf, &routes).await;
 }
+
+/// Ten wrong passwords against `username`, through the sign-in route.
+async fn fail_sign_in_ten_times(h: &Harness) {
+    for _ in 0..10 {
+        let reply = h
+            .send(
+                Method::POST,
+                "/api/auth/login",
+                None,
+                Some(json!({"username": "budi", "password": "wrong password"})),
+            )
+            .await;
+        assert_eq!(reply.status, StatusCode::UNAUTHORIZED);
+    }
+}
+
+#[sqlx::test]
+async fn sign_in_failures_do_not_lock_sudo(pool: PgPool) {
+    let h = Harness::new(pool);
+    h.seed_user().await;
+    let signed = h.sign_in().await;
+    h.clock.advance(Duration::minutes(11));
+    fail_sign_in_ten_times(&h).await;
+    let locked = h
+        .send(
+            Method::POST,
+            "/api/auth/login",
+            None,
+            Some(json!({"username": "budi", "password": PASSWORD})),
+        )
+        .await;
+    assert_eq!(locked.status, StatusCode::TOO_MANY_REQUESTS);
+
+    let reply = h.confirm(&signed, Some(&signed.csrf), PASSWORD).await;
+    assert_eq!(reply.status, StatusCode::NO_CONTENT, "{}", reply.body);
+}
+
+#[sqlx::test]
+async fn sudo_failures_do_not_lock_sign_in(pool: PgPool) {
+    let h = Harness::new(pool);
+    h.seed_user().await;
+    let signed = h.sign_in().await;
+    for _ in 0..10 {
+        let reply = h
+            .confirm(&signed, Some(&signed.csrf), "wrong password")
+            .await;
+        assert_eq!(reply.status, StatusCode::UNAUTHORIZED);
+    }
+    let reply = h
+        .send(
+            Method::POST,
+            "/api/auth/login",
+            None,
+            Some(json!({"username": "budi", "password": PASSWORD})),
+        )
+        .await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+}
+
+#[sqlx::test]
+async fn ten_sudo_failures_lock_sudo(pool: PgPool) {
+    let h = Harness::new(pool);
+    h.seed_user().await;
+    let signed = h.sign_in().await;
+    for _ in 0..10 {
+        h.confirm(&signed, Some(&signed.csrf), "wrong password")
+            .await;
+    }
+    let locked = h.confirm(&signed, Some(&signed.csrf), PASSWORD).await;
+    assert_eq!(locked.status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(locked.body["code"], "too_many_attempts");
+
+    h.clock.advance(Duration::minutes(15));
+    let reply = h.confirm(&signed, Some(&signed.csrf), PASSWORD).await;
+    assert_eq!(reply.status, StatusCode::NO_CONTENT, "{}", reply.body);
+}

@@ -282,6 +282,11 @@ says there were too many attempts. To get back in, do one of these:
   with `just create-admin <host> <username> "<Display Name>"` (see the section
   above), then use that account.
 
+Sudo Mode (the password confirmation before sensitive changes) has its own
+counter: ten wrong Sudo passwords lock only Sudo, and a locked sign-in does not
+block a signed-in Administrator's admin writes. Each counter clears when its own
+check succeeds.
+
 ## A taken-over account
 
 If someone else may be using a User's account, for example with a stolen
