@@ -45,7 +45,7 @@ runs:
       run: just install
     - if: inputs.rust == 'true' || inputs.sqlx-cli == 'true' || inputs.deny == 'true'
       shell: bash
-      run: rustup toolchain install
+      run: just setup-rust
     - if: inputs.rust == 'true' || inputs.sqlx-cli == 'true'
       uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
     - if: inputs.deny == 'true'
@@ -64,4 +64,4 @@ runs:
       shell: bash
       env:
         SQLX_CLI_VERSION: ${{ inputs.sqlx-cli-version }}
-      run: cargo install sqlx-cli --version "$SQLX_CLI_VERSION" --locked --no-default-features --features rustls,postgres
+      run: just setup-sqlx-cli
