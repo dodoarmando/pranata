@@ -16,7 +16,14 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     && install -D target/release/pranata /out/pranata
 
 FROM gcr.io/distroless/cc-debian13:nonroot
+ARG VERSION=dev
+ARG REVISION=unknown
+LABEL org.opencontainers.image.title="pranata-api" \
+      org.opencontainers.image.version="$VERSION" \
+      org.opencontainers.image.revision="$REVISION" \
+      org.opencontainers.image.licenses="AGPL-3.0-or-later"
 COPY --from=build /out/pranata /pranata
-USER nonroot:nonroot
+USER 65532:65532
+EXPOSE 8080
 ENTRYPOINT ["/pranata"]
 CMD ["serve"]
