@@ -1,15 +1,6 @@
 import { NONCE_PLACEHOLDER } from "@/lib/nonce";
 import { cspHeader } from "./csp";
 
-// The addresses of the admin app (ADR 0010): the admin itself, sign-in and the
-// Access Link page. Anything below /admin is the admin router's to answer,
-// its own 404 included.
-const ADMIN_PATH = /^\/(?:admin(?:\/.*)?|masuk\/?|akses\/?)$/;
-
-export function isAdminPath(pathname: string): boolean {
-	return ADMIN_PATH.test(pathname);
-}
-
 // The admin app's HTML (dist/admin/index.html) carries the placeholder on every
 // script Rsbuild injects (security.nonce). Each answer swaps in its own nonce,
 // sends the same CSP as the public pages, and is never stored by anyone: the
