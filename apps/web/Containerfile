@@ -24,8 +24,8 @@ COPY --from=build --chown=65532:65532 /out/node_modules ./node_modules
 COPY --from=build --chown=65532:65532 /src/apps/web/dist/server ./dist/server
 COPY --from=build --chown=65532:65532 /src/apps/web/dist/client ./dist/client
 # The admin app's HTML shell, outside the static root: the server answers admin
-# addresses with it, with a nonce and its CSP (ADR 0010). Read from the working
-# directory at start.
+# addresses with it, with a nonce and its CSP (ADR 0010). Read at start from
+# beside the server bundle.
 COPY --from=build --chown=65532:65532 /src/apps/web/dist/admin/index.html ./dist/admin/index.html
 USER 65532:65532
 ENV PORT=3000 NODE_ENV=production
