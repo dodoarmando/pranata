@@ -604,7 +604,7 @@ These are outward-facing actions. The executor runs each command only after the 
 
 ## R1 roadmap (plans written after R0 lands)
 
-Plans are named after their release. This plan is R0 (the walking skeleton). The R1 plans are R1-A to R1-E, in the order below. Each plan below is written with the writing-plans skill once R0's code exists, so its file paths and interfaces are exact. A decision listed here is considered planned, not built; `just check-trace-strict`, which gates the R1 release, requires each one to appear on a task's `**Decisions:**` line.
+Plans are named after their release. This plan is R0 (the walking skeleton). The R1 plans are R1-A to R1-F, in the order below. Each plan below is written with the writing-plans skill once R0's code exists, so its file paths and interfaces are exact. A decision listed here is considered planned, not built; `just check-trace-strict`, which gates the R1 release, requires each one to appear on a task's `**Decisions:**` line.
 
 | Plan | Scope | Decisions |
 |---|---|---|
@@ -613,6 +613,7 @@ Plans are named after their release. This plan is R0 (the walking skeleton). The
 | R1-C Website content | Publication workflow, News Posts, Announcements, Events, Pages, Albums, Important Contacts and Contact Categories, Partners, Transparency Documents, APBDes Summaries, Quick Links, Categories, Home Hero, Head's Welcome, search API, slugs and redirects, dashboard | D-23, D-25, D-26, D-27, D-28, D-17, D-18, D-24, D-12, D-14, D-39 |
 | R1-D Public site | Every public page of D-03, home sections in order, hidden sections and the external service button, accessibility panel, SEO (sitemap, RSS, structured data, Open Graph), 404, mobile-first layouts, extended k6 scenario | D-03, D-04, D-06, D-07, D-08, D-09, D-19, D-20, D-58, D-57, D-11 |
 | R1-E Operations and release | N/N-1 migration compatibility test, multi-Installation deploy, monitoring docs, demo seed, the stranger install test, R1 release checklist with strict trace | D-50, D-51, D-52, D-53, D-54, D-56, D-01, D-46, D-55, D-10, D-15, D-16, D-36, D-37, D-40, D-41, D-42, D-43, D-44, D-45, D-47, D-48, D-49, D-59, D-60, D-13 |
+| R1-F Hardening | The R1-A to R1-D follow-ups that are not operations: domain and UI fixes, tidy-ups, untested paths, e2e independence, public-site hardening | D-09, D-14, D-16, D-17, D-18, D-21, D-23, D-24, D-25, D-31, D-33, D-38, D-39, D-40, D-57 |
 
 **Not built:** D-05 (WordPress import is a non-goal).
 
@@ -745,15 +746,12 @@ The final whole-branch review of R0 deferred these items, and each later plan ad
   - rehearse the disaster restore.
 - Remove `release-as` from `release-please-config.json` after the 0.1.0 release (final fix wave).
 - Two HIGH findings with no fix in the api base image (libssl3t64, CVE-2026-107494 and CVE-2026-124709) are skipped by `just scan-images`; re-check them when the base image updates (final fix wave).
-- A job that exhausts its retries on a transient error leaves the raw upload on disk; only a permanent rejection deletes it (final fix wave).
 - Caddy runs with host networking and the api and web containers publish on 127.0.0.1 only (ADR 0009, R1-A plan, Task 6); cover this in the install guide, the stranger install test and the multi-Installation deploy (R1-A plan).
 - Rolling back to 0.1.0 breaks only `pranata user create-admin`, because `users.role_id` is NOT NULL; the N/N-1 compatibility test must list this as its one accepted exception (R1-A plan, Task 3).
 - On a rollback to 0.1.0 every active User, whatever their Role, gets 0.1.0's full admin surface (village profile and media) (R1-A final review).
 - On a rollback to 0.1.0 Passkeys and the per-account sign-in throttle stop working (R1-A final review).
 - Sudo Mode shares the per-account sign-in failure counter, so anyone who knows an Administrator's username can keep a password-only Administrator from every admin write, not only from signing in; give Sudo failures their own counter (or stop sign-in failures from locking Sudo) and update `infra/README.md` (R1-A final review).
 - A passkey registration that took its challenge before "Hapus semua passkey" committed can still insert its passkey, because `finish_registration` re-checks `is_active` but not the session; check that the session still exists after locking the User (R1-A final review).
-- Password-free Sudo checks the signature counter against the copy taken when the ceremony started, not the locked row (documented in `auth/passkey.rs` as an accepted limit) (R1-A Task 13 review).
-- Untested paths: the lock-order fixes (redeem against deactivation, issuing a link against deactivation), passkey sign-in past the per-IP limit, registration finish after a mid-ceremony deactivation, and Sudo finish after its passkey was deleted (R1-A Task 7 and 13 reviews).
 - `infra/test/run.sh` sends no forged `X-Forwarded-For`; add one, so Caddy overwriting the header is tested as behaviour and not only by the `trusted_proxies` grep (R1-A Task 6 review).
 - ADR 0009 should name the web cache purge hook, now reachable on 127.0.0.1:3000 by local VPS users (it still needs the purge token) (R1-A Task 6 review).
 - `sqlx::migrate!` has no `build.rs` with `rerun-if-changed=migrations`, so a local build can keep an old migration set after a migration file changes or is renamed (R1-A final review).
@@ -761,14 +759,30 @@ The final whole-branch review of R0 deferred these items, and each later plan ad
 - The e2e job keeps no container logs, and twice the web or API process died mid-run (responses without HSTS or CSP, every later test failing); save `podman ps -a` and the pod's logs on failure, and review the pod's `--memory=2g` and missing restart policy in `infra/dev/stack.sh` (R1-B merges, #44 and #53).
 - CI installs Playwright with `--with-deps`, which fetches fonts from `security.ubuntu.com`; an archive outage failed the e2e and perf jobs; cache the browsers and their packages or run in the Playwright image (R1-B merges, #44 and #45).
 - Check Esri's terms of use before any village selects the `esri_world_imagery` tile source, and add an attribution note to the install guide (R1-B plan, Task 15).
-- The region dataset counts (75,266 villages and 8,496 urban villages, 83,762 in all) were checked only against secondary sources; verify them against the official Kepmendagri annex (R1-B Task 1).
 - The demo seed (D-56) fills the R1-B data: settings, Vision and Mission, region tree, Positions, Officials and Tenures (including past village heads), Institutions, Indeks Desa Editions on both scales, map, boundary and Landmarks (R1-B plan).
 - The stranger install test follows the new first run: Ansible creates only the first Administrator, and the Setup Wizard creates the Village (R1-B plan, Task 4).
-- Tidy-ups: Role and Permission loading is written in four places (`access::load_for_user`, `access::load_role`, `session::find`, `roles::details`); `lock_active_user` repeats `lock_target`'s query; `http/auth.rs` and `http/passkeys.rs` import each other; `ListQuery` and `ExportQuery` in `http/audit.rs` duplicate their fields, which types `limit` as a string in the contract (R1-A reviews).
-- Tidy-ups from R1-B: the User–Official link helpers in `users.rs` could move to their own module, and `government::current()` and `held_titles()` reuse the full list query (R1-B Tasks 10 and 12).
 - The demo seed (D-56) fills the R1-C content: Categories, News Posts in several states, current and ended Announcements, upcoming, past and cancelled Events, Pages under each menu, Albums with photos, Important Contacts by category, Transparency Documents with PDFs, two APBDes years with an amendment and realisations, Partners, Quick Links, the Home Hero and the Head's Welcome (R1-C plan).
 - The install guide notes that migrations create the trusted extensions `unaccent` and `pg_trgm` as the database owner (R1-C plan, Task 19).
 - The N/N-1 test covers that 0.3.0 still reads `village.hero_asset_id` and ignores the R1-C tables (R1-C plan, Task 18).
+- The N/N-1 test lists that release 0.3.0 runs on the R1-C schema, and that an unknown `sweep_orphan_files` job fails after its 8 attempts under 0.3.0 (harmless) (R1-C final review).
+- The install guide names the web container's new `PRANATA_PUBLIC_ORIGIN` (canonical URLs, sitemap and RSS); the multi-Installation deploy sets it from `pranata_domain` (R1-D plan, Task 1).
+- The demo seed (D-56) and the e2e site seed (`apps/web/e2e/seed`) fill the same kinds; consider building the demo seed on the same order and fixtures (R1-D plan, Task 2).
+- The N/N-1 test covers that 0.4.0 ignores the `getPublicSitemap` endpoint and still serves its own home (R1-D plan, Task 10).
+- Before planning R2, decide how entry-chunk growth is handled: every route stub (admin included) adds about 110–150 B to the shared entry chunk, which is at 118.54 of 120 KB after R1-D; options include a lazy admin route subtree (R1-D final review).
+- `/masuk` and `/akses` fall back to the bare public error block on a render failure; give them `AdminRouteError` or `ErrorPage` (R1-D final-fix re-review).
+
+- Picked up by the R1-E plan (`docs/superpowers/plans/2026-12-15-r1-e-operations-and-release.md`, see its mapping table); the items below moved to R1-F.
+
+### Carry-over to the Hardening plan (R1-F)
+
+Moved here from the R1-E list by the R1-E plan (2026-12-15): the follow-ups that are not operations, release, security or CI.
+
+- A job that exhausts its retries on a transient error leaves the raw upload on disk; only a permanent rejection deletes it (final fix wave).
+- Password-free Sudo checks the signature counter against the copy taken when the ceremony started, not the locked row (documented in `auth/passkey.rs` as an accepted limit) (R1-A Task 13 review).
+- Untested paths: the lock-order fixes (redeem against deactivation, issuing a link against deactivation), passkey sign-in past the per-IP limit, registration finish after a mid-ceremony deactivation, and Sudo finish after its passkey was deleted (R1-A Task 7 and 13 reviews).
+- The region dataset counts (75,266 villages and 8,496 urban villages, 83,762 in all) were checked only against secondary sources; verify them against the official Kepmendagri annex (R1-B Task 1).
+- Tidy-ups: Role and Permission loading is written in four places (`access::load_for_user`, `access::load_role`, `session::find`, `roles::details`); `lock_active_user` repeats `lock_target`'s query; `http/auth.rs` and `http/passkeys.rs` import each other; `ListQuery` and `ExportQuery` in `http/audit.rs` duplicate their fields, which types `limit` as a string in the contract (R1-A reviews).
+- Tidy-ups from R1-B: the User–Official link helpers in `users.rs` could move to their own module, and `government::current()` and `held_titles()` reuse the full list query (R1-B Tasks 10 and 12).
 - e2e independence: the access.spec axe test depends on the previous serial test, access.spec uses fixed 500 ms waits, and access, village and content specs flaked under load during R1-C; make specs independent and drop fixed waits (R1-C reviews).
 - Orphan sweep scheduling: the next sweep is enqueued before the current job is marked done (a crash in between starts a second daily chain), and a sweep that fails 8 times is not rescheduled until the worker restarts; enqueue in the completion transaction and re-check periodically (R1-C final review).
 - A failed post-commit PDF withdrawal is only logged, so the PDF stays public until the next sweep (up to about 25 h); add an alert, and tests for a failed publish commit and a concurrent publish and withdrawal of a shared file (R1-C Task 14).
@@ -776,17 +790,11 @@ The final whole-branch review of R0 deferred these items, and each later plan ad
 - Colour management: `has_srgb_colorants` checks colorants only, so a profile with sRGB primaries and another tone curve is not converted; compare the tone-response curves too (R1-C, review of #62).
 - A SIGSEGV was seen once in `tests/rich_text.rs` during a full `cargo test --workspace` (it passes alone at a 128 KB stack; the 200 001-node test peaks near 290 MB RSS); if it recurs, capture a core and the test name, and consider testing `MAX_NODES` through a smaller limit (R1-C final review).
 - Accessibility sweep: axe on `/admin/situs/*/baru` and the read-only editor, and an e2e of the 390 px publication bar menu (R1-C Task 8).
-- The N/N-1 test lists that release 0.3.0 runs on the R1-C schema, and that an unknown `sweep_orphan_files` job fails after its 8 attempts under 0.3.0 (harmless) (R1-C final review).
 - Album uploads: a photo retried after a failed attach keeps its readiness position, and the pick-order reorder is skipped when the admin leaves the album screen mid-batch (R1-C final fix wave).
 - Tidy-ups from R1-C: one helper for status-less ordered lists (`partners.rs`, `quick_links.rs`, `categories.rs`); `slug::change` repeats its caller's checks; `ContentListScreen` reads `?tab=` only at mount; `separator.tsx` and `field.tsx` still use the never-matching `data-horizontal` variants; the Contact Category reference is typed `CategoryId`; deeper audit assertions in the categories, partners, website and APBDes tests (R1-C reviews).
-- The install guide names the web container's new `PRANATA_PUBLIC_ORIGIN` (canonical URLs, sitemap and RSS); the multi-Installation deploy sets it from `pranata_domain` (R1-D plan, Task 1).
-- The demo seed (D-56) and the e2e site seed (`apps/web/e2e/seed`) fill the same kinds; consider building the demo seed on the same order and fixtures (R1-D plan, Task 2).
-- The N/N-1 test covers that 0.4.0 ignores the `getPublicSitemap` endpoint and still serves its own home (R1-D plan, Task 10).
 - `/sitemap.xml` and `/rss.xml` are not kept in the HTML cache (they are not HTML); if crawler traffic shows up in monitoring, cache them in Caddy or the handler (R1-D plan, Task 10).
-- Before planning R2, decide how entry-chunk growth is handled: every route stub (admin included) adds about 110–150 B to the shared entry chunk, which is at 118.54 of 120 KB after R1-D; options include a lazy admin route subtree (R1-D final review).
 - `/apbdes?tahun=<odd year>` answers 500 because the API's 422 is not absorbed by `optional()`; treat it as "no data", and in the same change give `e2e/route-errors.spec.ts` a stable child-failure source (it relies on this bug today) (R1-D final review).
 - The home official cards lack the Pj./Plt. mark that `/pemerintahan` shows (D-24); reusing `OfficialCard` costs about 446 B on `/` (R1-D final review).
-- `/masuk` and `/akses` fall back to the bare public error block on a render failure; give them `AdminRouteError` or `ErrorPage` (R1-D final-fix re-review).
 - The e2e web container crashed twice mid-run with Bun srvx static `ERR_INVALID_STATE: FileHandle closed during garbage collection`; investigate with the e2e container logs item above (R1-D Task 6).
 - Public-site hardening (R1-D task reviews):
   - `LazyVillageMap`: busy state, retry and focus on failure, a live region rendered empty up front;
