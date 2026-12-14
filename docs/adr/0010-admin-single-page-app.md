@@ -1,0 +1,15 @@
+# The admin is a separate single-page app
+
+The admin (`/admin`), sign-in (`/masuk`) and the Access Link page (`/akses`) are a client-only TanStack Router app of their own, in the same `apps/web` package and the same web image as the public site. A second Rsbuild build (`rsbuild.admin.config.ts`) turns `src/admin-routes` and `src/admin-app` into `dist/admin`: the app's files go to `dist/client/admin-app/`, where the web server serves them as static files, and its one HTML page stays at `dist/admin/index.html`, outside the static root. The TanStack Start server answers every admin address with that page, with a fresh nonce on each script and the same Content-Security-Policy as the public pages (D-36), and `cache-control: no-store`. It does so before it looks at the HTML cache, so the page never enters it.
+
+The reason is the public JavaScript budget (D-08). The shared entry chunk that every public page runs is a budget of 120 KB gzip, and TanStack Start puts every route's stub in it, the admin's included. Before this change the entry chunk was at 118.54 KB, and R2 to R4 add many admin screens. Admin growth must not spend a budget that public visitors pay for. With the admin in its own app, the public router knows no admin route, and the entry chunk dropped to 115.03 KB.
+
+## Considered Options
+
+- **A lazy admin subtree in the one router** (one route stub that loads the admin's routes on demand): it saves the stubs only in part, since the stub and the switch between the two sets of routes and error screens stay in the entry chunk, and the code that ties them together still grows with the admin.
+- **Raise the D-08 tier**: the budget then protects nothing; the next admin screens would need the next raise.
+- **A second package or image for the admin**: the same separation, but two images to build, scan, publish and roll back for one Installation, and the shared UI components, API client and helpers would have to become a library.
+
+## Consequences
+
+The rendering split (D-11) still holds: public pages are server-rendered, admin pages are rendered only in the browser; the admin's routes no longer need `ssr: false`, because the Start server never routes them. Crossing between the public site and the admin is a document load: links between them are plain `<a href>`, and Biome forbids imports across the boundary (public code may not import `src/admin*`, admin code may not import `src/routes`, `src/router.tsx` or `src/server`). Each app has its own router `Register`, so `bun run typecheck` checks each with its own tsconfig (`tsconfig.json`, `tsconfig.admin.json`). `bun run build` runs both builds and copies the admin's files into place; `bun run dev` runs both dev servers, the admin's on port 3001 behind the public dev server's proxy. The web server reads `dist/admin/index.html` once at start and does not start without it. Dynamic chunks of the admin carry the nonce placeholder, not the response nonce, since they are static files; the CSP admits them by `'self'`, as it does the public site's chunks.
