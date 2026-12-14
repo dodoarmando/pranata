@@ -15,10 +15,9 @@ function isSetupPath(pathname: string): boolean {
 	return pathname.replace(/\/+$/, "") === SETUP_PATH;
 }
 
-// Admin is a client-rendered app: the session cookie is HttpOnly and the CSRF
-// token comes from /api/auth/me, so nothing here can be rendered on the server.
+// The session cookie is HttpOnly and the CSRF token comes from /api/auth/me,
+// so the admin app checks the session in the browser before every screen.
 export const Route = createFileRoute("/admin")({
-	ssr: false,
 	beforeLoad: async ({ location }) => {
 		// Imported here so the session module stays out of the entry chunk.
 		const { loadSession } = await import("@/admin/session");

@@ -10,9 +10,6 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SiteRouteRouteImport } from './routes/_site/route'
-import { Route as AdminRouteRouteImport } from './routes/admin/route'
-import { Route as AksesRouteImport } from './routes/akses'
-import { Route as MasukRouteImport } from './routes/masuk'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as RssDotxmlRouteImport } from './routes/rss[.]xml'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
@@ -26,9 +23,6 @@ import { Route as SiteKontakRouteImport } from './routes/_site/kontak'
 import { Route as SitePemerintahanRouteImport } from './routes/_site/pemerintahan'
 import { Route as SiteProfilRouteImport } from './routes/_site/profil'
 import { Route as SiteWilayahRouteImport } from './routes/_site/wilayah'
-import { Route as AdminIndexRouteImport } from './routes/admin/index'
-import { Route as AdminAkunRouteImport } from './routes/admin/akun'
-import { Route as AdminSiapkanRouteImport } from './routes/admin/siapkan'
 import { Route as SiteAgendaIndexRouteImport } from './routes/_site/agenda/index'
 import { Route as SiteAgendaSlugRouteImport } from './routes/_site/agenda/$slug'
 import { Route as SiteBeritaIndexRouteImport } from './routes/_site/berita/index'
@@ -38,56 +32,9 @@ import { Route as SiteGaleriSlugRouteImport } from './routes/_site/galeri/$slug'
 import { Route as SiteHalamanSlugRouteImport } from './routes/_site/halaman/$slug'
 import { Route as SitePengumumanIndexRouteImport } from './routes/_site/pengumuman/index'
 import { Route as SitePengumumanSlugRouteImport } from './routes/_site/pengumuman/$slug'
-import { Route as AdminDesaIndeksDesaRouteImport } from './routes/admin/desa/indeks-desa'
-import { Route as AdminDesaLembagaRouteImport } from './routes/admin/desa/lembaga'
-import { Route as AdminDesaPengaturanRouteImport } from './routes/admin/desa/pengaturan'
-import { Route as AdminDesaPerangkatRouteImport } from './routes/admin/desa/perangkat'
-import { Route as AdminDesaPetaRouteImport } from './routes/admin/desa/peta'
-import { Route as AdminDesaProfilRouteImport } from './routes/admin/desa/profil'
-import { Route as AdminDesaWilayahRouteImport } from './routes/admin/desa/wilayah'
-import { Route as AdminSistemLogAuditRouteImport } from './routes/admin/sistem/log-audit'
-import { Route as AdminSistemPenggunaRouteImport } from './routes/admin/sistem/pengguna'
-import { Route as AdminSistemPeranRouteImport } from './routes/admin/sistem/peran'
-import { Route as AdminSitusApbdesRouteImport } from './routes/admin/situs/apbdes'
-import { Route as AdminSitusDokumenRouteImport } from './routes/admin/situs/dokumen'
-import { Route as AdminSitusHeroRouteImport } from './routes/admin/situs/hero'
-import { Route as AdminSitusKontakRouteImport } from './routes/admin/situs/kontak'
-import { Route as AdminSitusMitraRouteImport } from './routes/admin/situs/mitra'
-import { Route as AdminSitusSambutanRouteImport } from './routes/admin/situs/sambutan'
-import { Route as AdminSitusTautanCepatRouteImport } from './routes/admin/situs/tautan-cepat'
-import { Route as AdminSitusAgendaIndexRouteImport } from './routes/admin/situs/agenda/index'
-import { Route as AdminSitusAgendaIdRouteImport } from './routes/admin/situs/agenda/$id'
-import { Route as AdminSitusAgendaBaruRouteImport } from './routes/admin/situs/agenda/baru'
-import { Route as AdminSitusBeritaIndexRouteImport } from './routes/admin/situs/berita/index'
-import { Route as AdminSitusBeritaIdRouteImport } from './routes/admin/situs/berita/$id'
-import { Route as AdminSitusBeritaBaruRouteImport } from './routes/admin/situs/berita/baru'
-import { Route as AdminSitusGaleriIndexRouteImport } from './routes/admin/situs/galeri/index'
-import { Route as AdminSitusGaleriIdRouteImport } from './routes/admin/situs/galeri/$id'
-import { Route as AdminSitusGaleriBaruRouteImport } from './routes/admin/situs/galeri/baru'
-import { Route as AdminSitusHalamanIndexRouteImport } from './routes/admin/situs/halaman/index'
-import { Route as AdminSitusHalamanIdRouteImport } from './routes/admin/situs/halaman/$id'
-import { Route as AdminSitusHalamanBaruRouteImport } from './routes/admin/situs/halaman/baru'
-import { Route as AdminSitusPengumumanIndexRouteImport } from './routes/admin/situs/pengumuman/index'
-import { Route as AdminSitusPengumumanIdRouteImport } from './routes/admin/situs/pengumuman/$id'
-import { Route as AdminSitusPengumumanBaruRouteImport } from './routes/admin/situs/pengumuman/baru'
 
 const SiteRouteRoute = SiteRouteRouteImport.update({
   id: '/_site',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminRouteRoute = AdminRouteRouteImport.update({
-  id: '/admin',
-  path: '/admin',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AksesRoute = AksesRouteImport.update({
-  id: '/akses',
-  path: '/akses',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MasukRoute = MasukRouteImport.update({
-  id: '/masuk',
-  path: '/masuk',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
@@ -155,21 +102,6 @@ const SiteWilayahRoute = SiteWilayahRouteImport.update({
   path: '/wilayah',
   getParentRoute: () => SiteRouteRoute,
 } as any)
-const AdminIndexRoute = AdminIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminAkunRoute = AdminAkunRouteImport.update({
-  id: '/akun',
-  path: '/akun',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSiapkanRoute = AdminSiapkanRouteImport.update({
-  id: '/siapkan',
-  path: '/siapkan',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
 const SiteAgendaIndexRoute = SiteAgendaIndexRouteImport.update({
   id: '/agenda/',
   path: '/agenda/',
@@ -215,174 +147,9 @@ const SitePengumumanSlugRoute = SitePengumumanSlugRouteImport.update({
   path: '/pengumuman/$slug',
   getParentRoute: () => SiteRouteRoute,
 } as any)
-const AdminDesaIndeksDesaRoute = AdminDesaIndeksDesaRouteImport.update({
-  id: '/desa/indeks-desa',
-  path: '/desa/indeks-desa',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminDesaLembagaRoute = AdminDesaLembagaRouteImport.update({
-  id: '/desa/lembaga',
-  path: '/desa/lembaga',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminDesaPengaturanRoute = AdminDesaPengaturanRouteImport.update({
-  id: '/desa/pengaturan',
-  path: '/desa/pengaturan',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminDesaPerangkatRoute = AdminDesaPerangkatRouteImport.update({
-  id: '/desa/perangkat',
-  path: '/desa/perangkat',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminDesaPetaRoute = AdminDesaPetaRouteImport.update({
-  id: '/desa/peta',
-  path: '/desa/peta',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminDesaProfilRoute = AdminDesaProfilRouteImport.update({
-  id: '/desa/profil',
-  path: '/desa/profil',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminDesaWilayahRoute = AdminDesaWilayahRouteImport.update({
-  id: '/desa/wilayah',
-  path: '/desa/wilayah',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSistemLogAuditRoute = AdminSistemLogAuditRouteImport.update({
-  id: '/sistem/log-audit',
-  path: '/sistem/log-audit',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSistemPenggunaRoute = AdminSistemPenggunaRouteImport.update({
-  id: '/sistem/pengguna',
-  path: '/sistem/pengguna',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSistemPeranRoute = AdminSistemPeranRouteImport.update({
-  id: '/sistem/peran',
-  path: '/sistem/peran',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSitusApbdesRoute = AdminSitusApbdesRouteImport.update({
-  id: '/situs/apbdes',
-  path: '/situs/apbdes',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSitusDokumenRoute = AdminSitusDokumenRouteImport.update({
-  id: '/situs/dokumen',
-  path: '/situs/dokumen',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSitusHeroRoute = AdminSitusHeroRouteImport.update({
-  id: '/situs/hero',
-  path: '/situs/hero',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSitusKontakRoute = AdminSitusKontakRouteImport.update({
-  id: '/situs/kontak',
-  path: '/situs/kontak',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSitusMitraRoute = AdminSitusMitraRouteImport.update({
-  id: '/situs/mitra',
-  path: '/situs/mitra',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSitusSambutanRoute = AdminSitusSambutanRouteImport.update({
-  id: '/situs/sambutan',
-  path: '/situs/sambutan',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSitusTautanCepatRoute = AdminSitusTautanCepatRouteImport.update({
-  id: '/situs/tautan-cepat',
-  path: '/situs/tautan-cepat',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSitusAgendaIndexRoute = AdminSitusAgendaIndexRouteImport.update({
-  id: '/situs/agenda/',
-  path: '/situs/agenda/',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSitusAgendaIdRoute = AdminSitusAgendaIdRouteImport.update({
-  id: '/situs/agenda/$id',
-  path: '/situs/agenda/$id',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSitusAgendaBaruRoute = AdminSitusAgendaBaruRouteImport.update({
-  id: '/situs/agenda/baru',
-  path: '/situs/agenda/baru',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSitusBeritaIndexRoute = AdminSitusBeritaIndexRouteImport.update({
-  id: '/situs/berita/',
-  path: '/situs/berita/',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSitusBeritaIdRoute = AdminSitusBeritaIdRouteImport.update({
-  id: '/situs/berita/$id',
-  path: '/situs/berita/$id',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSitusBeritaBaruRoute = AdminSitusBeritaBaruRouteImport.update({
-  id: '/situs/berita/baru',
-  path: '/situs/berita/baru',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSitusGaleriIndexRoute = AdminSitusGaleriIndexRouteImport.update({
-  id: '/situs/galeri/',
-  path: '/situs/galeri/',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSitusGaleriIdRoute = AdminSitusGaleriIdRouteImport.update({
-  id: '/situs/galeri/$id',
-  path: '/situs/galeri/$id',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSitusGaleriBaruRoute = AdminSitusGaleriBaruRouteImport.update({
-  id: '/situs/galeri/baru',
-  path: '/situs/galeri/baru',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSitusHalamanIndexRoute = AdminSitusHalamanIndexRouteImport.update({
-  id: '/situs/halaman/',
-  path: '/situs/halaman/',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSitusHalamanIdRoute = AdminSitusHalamanIdRouteImport.update({
-  id: '/situs/halaman/$id',
-  path: '/situs/halaman/$id',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSitusHalamanBaruRoute = AdminSitusHalamanBaruRouteImport.update({
-  id: '/situs/halaman/baru',
-  path: '/situs/halaman/baru',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSitusPengumumanIndexRoute =
-  AdminSitusPengumumanIndexRouteImport.update({
-    id: '/situs/pengumuman/',
-    path: '/situs/pengumuman/',
-    getParentRoute: () => AdminRouteRoute,
-  } as any)
-const AdminSitusPengumumanIdRoute = AdminSitusPengumumanIdRouteImport.update({
-  id: '/situs/pengumuman/$id',
-  path: '/situs/pengumuman/$id',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSitusPengumumanBaruRoute =
-  AdminSitusPengumumanBaruRouteImport.update({
-    id: '/situs/pengumuman/baru',
-    path: '/situs/pengumuman/baru',
-    getParentRoute: () => AdminRouteRoute,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof SiteIndexRoute
-  '/admin': typeof AdminRouteRouteWithChildren
-  '/akses': typeof AksesRoute
-  '/masuk': typeof MasukRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/rss.xml': typeof RssDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -395,54 +162,17 @@ export interface FileRoutesByFullPath {
   '/pemerintahan': typeof SitePemerintahanRoute
   '/profil': typeof SiteProfilRoute
   '/wilayah': typeof SiteWilayahRoute
-  '/admin/akun': typeof AdminAkunRoute
-  '/admin/siapkan': typeof AdminSiapkanRoute
-  '/admin/': typeof AdminIndexRoute
   '/agenda/$slug': typeof SiteAgendaSlugRoute
   '/berita/$slug': typeof SiteBeritaSlugRoute
   '/galeri/$slug': typeof SiteGaleriSlugRoute
   '/halaman/$slug': typeof SiteHalamanSlugRoute
   '/pengumuman/$slug': typeof SitePengumumanSlugRoute
-  '/admin/desa/indeks-desa': typeof AdminDesaIndeksDesaRoute
-  '/admin/desa/lembaga': typeof AdminDesaLembagaRoute
-  '/admin/desa/pengaturan': typeof AdminDesaPengaturanRoute
-  '/admin/desa/perangkat': typeof AdminDesaPerangkatRoute
-  '/admin/desa/peta': typeof AdminDesaPetaRoute
-  '/admin/desa/profil': typeof AdminDesaProfilRoute
-  '/admin/desa/wilayah': typeof AdminDesaWilayahRoute
-  '/admin/sistem/log-audit': typeof AdminSistemLogAuditRoute
-  '/admin/sistem/pengguna': typeof AdminSistemPenggunaRoute
-  '/admin/sistem/peran': typeof AdminSistemPeranRoute
-  '/admin/situs/apbdes': typeof AdminSitusApbdesRoute
-  '/admin/situs/dokumen': typeof AdminSitusDokumenRoute
-  '/admin/situs/hero': typeof AdminSitusHeroRoute
-  '/admin/situs/kontak': typeof AdminSitusKontakRoute
-  '/admin/situs/mitra': typeof AdminSitusMitraRoute
-  '/admin/situs/sambutan': typeof AdminSitusSambutanRoute
-  '/admin/situs/tautan-cepat': typeof AdminSitusTautanCepatRoute
   '/agenda/': typeof SiteAgendaIndexRoute
   '/berita/': typeof SiteBeritaIndexRoute
   '/galeri/': typeof SiteGaleriIndexRoute
   '/pengumuman/': typeof SitePengumumanIndexRoute
-  '/admin/situs/agenda/$id': typeof AdminSitusAgendaIdRoute
-  '/admin/situs/agenda/baru': typeof AdminSitusAgendaBaruRoute
-  '/admin/situs/berita/$id': typeof AdminSitusBeritaIdRoute
-  '/admin/situs/berita/baru': typeof AdminSitusBeritaBaruRoute
-  '/admin/situs/galeri/$id': typeof AdminSitusGaleriIdRoute
-  '/admin/situs/galeri/baru': typeof AdminSitusGaleriBaruRoute
-  '/admin/situs/halaman/$id': typeof AdminSitusHalamanIdRoute
-  '/admin/situs/halaman/baru': typeof AdminSitusHalamanBaruRoute
-  '/admin/situs/pengumuman/$id': typeof AdminSitusPengumumanIdRoute
-  '/admin/situs/pengumuman/baru': typeof AdminSitusPengumumanBaruRoute
-  '/admin/situs/agenda/': typeof AdminSitusAgendaIndexRoute
-  '/admin/situs/berita/': typeof AdminSitusBeritaIndexRoute
-  '/admin/situs/galeri/': typeof AdminSitusGaleriIndexRoute
-  '/admin/situs/halaman/': typeof AdminSitusHalamanIndexRoute
-  '/admin/situs/pengumuman/': typeof AdminSitusPengumumanIndexRoute
 }
 export interface FileRoutesByTo {
-  '/akses': typeof AksesRoute
-  '/masuk': typeof MasukRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/rss.xml': typeof RssDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -455,58 +185,20 @@ export interface FileRoutesByTo {
   '/pemerintahan': typeof SitePemerintahanRoute
   '/profil': typeof SiteProfilRoute
   '/wilayah': typeof SiteWilayahRoute
-  '/admin/akun': typeof AdminAkunRoute
-  '/admin/siapkan': typeof AdminSiapkanRoute
   '/': typeof SiteIndexRoute
-  '/admin': typeof AdminIndexRoute
   '/agenda/$slug': typeof SiteAgendaSlugRoute
   '/berita/$slug': typeof SiteBeritaSlugRoute
   '/galeri/$slug': typeof SiteGaleriSlugRoute
   '/halaman/$slug': typeof SiteHalamanSlugRoute
   '/pengumuman/$slug': typeof SitePengumumanSlugRoute
-  '/admin/desa/indeks-desa': typeof AdminDesaIndeksDesaRoute
-  '/admin/desa/lembaga': typeof AdminDesaLembagaRoute
-  '/admin/desa/pengaturan': typeof AdminDesaPengaturanRoute
-  '/admin/desa/perangkat': typeof AdminDesaPerangkatRoute
-  '/admin/desa/peta': typeof AdminDesaPetaRoute
-  '/admin/desa/profil': typeof AdminDesaProfilRoute
-  '/admin/desa/wilayah': typeof AdminDesaWilayahRoute
-  '/admin/sistem/log-audit': typeof AdminSistemLogAuditRoute
-  '/admin/sistem/pengguna': typeof AdminSistemPenggunaRoute
-  '/admin/sistem/peran': typeof AdminSistemPeranRoute
-  '/admin/situs/apbdes': typeof AdminSitusApbdesRoute
-  '/admin/situs/dokumen': typeof AdminSitusDokumenRoute
-  '/admin/situs/hero': typeof AdminSitusHeroRoute
-  '/admin/situs/kontak': typeof AdminSitusKontakRoute
-  '/admin/situs/mitra': typeof AdminSitusMitraRoute
-  '/admin/situs/sambutan': typeof AdminSitusSambutanRoute
-  '/admin/situs/tautan-cepat': typeof AdminSitusTautanCepatRoute
   '/agenda': typeof SiteAgendaIndexRoute
   '/berita': typeof SiteBeritaIndexRoute
   '/galeri': typeof SiteGaleriIndexRoute
   '/pengumuman': typeof SitePengumumanIndexRoute
-  '/admin/situs/agenda/$id': typeof AdminSitusAgendaIdRoute
-  '/admin/situs/agenda/baru': typeof AdminSitusAgendaBaruRoute
-  '/admin/situs/berita/$id': typeof AdminSitusBeritaIdRoute
-  '/admin/situs/berita/baru': typeof AdminSitusBeritaBaruRoute
-  '/admin/situs/galeri/$id': typeof AdminSitusGaleriIdRoute
-  '/admin/situs/galeri/baru': typeof AdminSitusGaleriBaruRoute
-  '/admin/situs/halaman/$id': typeof AdminSitusHalamanIdRoute
-  '/admin/situs/halaman/baru': typeof AdminSitusHalamanBaruRoute
-  '/admin/situs/pengumuman/$id': typeof AdminSitusPengumumanIdRoute
-  '/admin/situs/pengumuman/baru': typeof AdminSitusPengumumanBaruRoute
-  '/admin/situs/agenda': typeof AdminSitusAgendaIndexRoute
-  '/admin/situs/berita': typeof AdminSitusBeritaIndexRoute
-  '/admin/situs/galeri': typeof AdminSitusGaleriIndexRoute
-  '/admin/situs/halaman': typeof AdminSitusHalamanIndexRoute
-  '/admin/situs/pengumuman': typeof AdminSitusPengumumanIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_site': typeof SiteRouteRouteWithChildren
-  '/admin': typeof AdminRouteRouteWithChildren
-  '/akses': typeof AksesRoute
-  '/masuk': typeof MasukRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/rss.xml': typeof RssDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -519,59 +211,21 @@ export interface FileRoutesById {
   '/_site/pemerintahan': typeof SitePemerintahanRoute
   '/_site/profil': typeof SiteProfilRoute
   '/_site/wilayah': typeof SiteWilayahRoute
-  '/admin/akun': typeof AdminAkunRoute
-  '/admin/siapkan': typeof AdminSiapkanRoute
   '/_site/': typeof SiteIndexRoute
-  '/admin/': typeof AdminIndexRoute
   '/_site/agenda/$slug': typeof SiteAgendaSlugRoute
   '/_site/berita/$slug': typeof SiteBeritaSlugRoute
   '/_site/galeri/$slug': typeof SiteGaleriSlugRoute
   '/_site/halaman/$slug': typeof SiteHalamanSlugRoute
   '/_site/pengumuman/$slug': typeof SitePengumumanSlugRoute
-  '/admin/desa/indeks-desa': typeof AdminDesaIndeksDesaRoute
-  '/admin/desa/lembaga': typeof AdminDesaLembagaRoute
-  '/admin/desa/pengaturan': typeof AdminDesaPengaturanRoute
-  '/admin/desa/perangkat': typeof AdminDesaPerangkatRoute
-  '/admin/desa/peta': typeof AdminDesaPetaRoute
-  '/admin/desa/profil': typeof AdminDesaProfilRoute
-  '/admin/desa/wilayah': typeof AdminDesaWilayahRoute
-  '/admin/sistem/log-audit': typeof AdminSistemLogAuditRoute
-  '/admin/sistem/pengguna': typeof AdminSistemPenggunaRoute
-  '/admin/sistem/peran': typeof AdminSistemPeranRoute
-  '/admin/situs/apbdes': typeof AdminSitusApbdesRoute
-  '/admin/situs/dokumen': typeof AdminSitusDokumenRoute
-  '/admin/situs/hero': typeof AdminSitusHeroRoute
-  '/admin/situs/kontak': typeof AdminSitusKontakRoute
-  '/admin/situs/mitra': typeof AdminSitusMitraRoute
-  '/admin/situs/sambutan': typeof AdminSitusSambutanRoute
-  '/admin/situs/tautan-cepat': typeof AdminSitusTautanCepatRoute
   '/_site/agenda/': typeof SiteAgendaIndexRoute
   '/_site/berita/': typeof SiteBeritaIndexRoute
   '/_site/galeri/': typeof SiteGaleriIndexRoute
   '/_site/pengumuman/': typeof SitePengumumanIndexRoute
-  '/admin/situs/agenda/$id': typeof AdminSitusAgendaIdRoute
-  '/admin/situs/agenda/baru': typeof AdminSitusAgendaBaruRoute
-  '/admin/situs/berita/$id': typeof AdminSitusBeritaIdRoute
-  '/admin/situs/berita/baru': typeof AdminSitusBeritaBaruRoute
-  '/admin/situs/galeri/$id': typeof AdminSitusGaleriIdRoute
-  '/admin/situs/galeri/baru': typeof AdminSitusGaleriBaruRoute
-  '/admin/situs/halaman/$id': typeof AdminSitusHalamanIdRoute
-  '/admin/situs/halaman/baru': typeof AdminSitusHalamanBaruRoute
-  '/admin/situs/pengumuman/$id': typeof AdminSitusPengumumanIdRoute
-  '/admin/situs/pengumuman/baru': typeof AdminSitusPengumumanBaruRoute
-  '/admin/situs/agenda/': typeof AdminSitusAgendaIndexRoute
-  '/admin/situs/berita/': typeof AdminSitusBeritaIndexRoute
-  '/admin/situs/galeri/': typeof AdminSitusGaleriIndexRoute
-  '/admin/situs/halaman/': typeof AdminSitusHalamanIndexRoute
-  '/admin/situs/pengumuman/': typeof AdminSitusPengumumanIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/admin'
-    | '/akses'
-    | '/masuk'
     | '/robots.txt'
     | '/rss.xml'
     | '/sitemap.xml'
@@ -584,54 +238,17 @@ export interface FileRouteTypes {
     | '/pemerintahan'
     | '/profil'
     | '/wilayah'
-    | '/admin/akun'
-    | '/admin/siapkan'
-    | '/admin/'
     | '/agenda/$slug'
     | '/berita/$slug'
     | '/galeri/$slug'
     | '/halaman/$slug'
     | '/pengumuman/$slug'
-    | '/admin/desa/indeks-desa'
-    | '/admin/desa/lembaga'
-    | '/admin/desa/pengaturan'
-    | '/admin/desa/perangkat'
-    | '/admin/desa/peta'
-    | '/admin/desa/profil'
-    | '/admin/desa/wilayah'
-    | '/admin/sistem/log-audit'
-    | '/admin/sistem/pengguna'
-    | '/admin/sistem/peran'
-    | '/admin/situs/apbdes'
-    | '/admin/situs/dokumen'
-    | '/admin/situs/hero'
-    | '/admin/situs/kontak'
-    | '/admin/situs/mitra'
-    | '/admin/situs/sambutan'
-    | '/admin/situs/tautan-cepat'
     | '/agenda/'
     | '/berita/'
     | '/galeri/'
     | '/pengumuman/'
-    | '/admin/situs/agenda/$id'
-    | '/admin/situs/agenda/baru'
-    | '/admin/situs/berita/$id'
-    | '/admin/situs/berita/baru'
-    | '/admin/situs/galeri/$id'
-    | '/admin/situs/galeri/baru'
-    | '/admin/situs/halaman/$id'
-    | '/admin/situs/halaman/baru'
-    | '/admin/situs/pengumuman/$id'
-    | '/admin/situs/pengumuman/baru'
-    | '/admin/situs/agenda/'
-    | '/admin/situs/berita/'
-    | '/admin/situs/galeri/'
-    | '/admin/situs/halaman/'
-    | '/admin/situs/pengumuman/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/akses'
-    | '/masuk'
     | '/robots.txt'
     | '/rss.xml'
     | '/sitemap.xml'
@@ -644,57 +261,19 @@ export interface FileRouteTypes {
     | '/pemerintahan'
     | '/profil'
     | '/wilayah'
-    | '/admin/akun'
-    | '/admin/siapkan'
     | '/'
-    | '/admin'
     | '/agenda/$slug'
     | '/berita/$slug'
     | '/galeri/$slug'
     | '/halaman/$slug'
     | '/pengumuman/$slug'
-    | '/admin/desa/indeks-desa'
-    | '/admin/desa/lembaga'
-    | '/admin/desa/pengaturan'
-    | '/admin/desa/perangkat'
-    | '/admin/desa/peta'
-    | '/admin/desa/profil'
-    | '/admin/desa/wilayah'
-    | '/admin/sistem/log-audit'
-    | '/admin/sistem/pengguna'
-    | '/admin/sistem/peran'
-    | '/admin/situs/apbdes'
-    | '/admin/situs/dokumen'
-    | '/admin/situs/hero'
-    | '/admin/situs/kontak'
-    | '/admin/situs/mitra'
-    | '/admin/situs/sambutan'
-    | '/admin/situs/tautan-cepat'
     | '/agenda'
     | '/berita'
     | '/galeri'
     | '/pengumuman'
-    | '/admin/situs/agenda/$id'
-    | '/admin/situs/agenda/baru'
-    | '/admin/situs/berita/$id'
-    | '/admin/situs/berita/baru'
-    | '/admin/situs/galeri/$id'
-    | '/admin/situs/galeri/baru'
-    | '/admin/situs/halaman/$id'
-    | '/admin/situs/halaman/baru'
-    | '/admin/situs/pengumuman/$id'
-    | '/admin/situs/pengumuman/baru'
-    | '/admin/situs/agenda'
-    | '/admin/situs/berita'
-    | '/admin/situs/galeri'
-    | '/admin/situs/halaman'
-    | '/admin/situs/pengumuman'
   id:
     | '__root__'
     | '/_site'
-    | '/admin'
-    | '/akses'
-    | '/masuk'
     | '/robots.txt'
     | '/rss.xml'
     | '/sitemap.xml'
@@ -707,58 +286,20 @@ export interface FileRouteTypes {
     | '/_site/pemerintahan'
     | '/_site/profil'
     | '/_site/wilayah'
-    | '/admin/akun'
-    | '/admin/siapkan'
     | '/_site/'
-    | '/admin/'
     | '/_site/agenda/$slug'
     | '/_site/berita/$slug'
     | '/_site/galeri/$slug'
     | '/_site/halaman/$slug'
     | '/_site/pengumuman/$slug'
-    | '/admin/desa/indeks-desa'
-    | '/admin/desa/lembaga'
-    | '/admin/desa/pengaturan'
-    | '/admin/desa/perangkat'
-    | '/admin/desa/peta'
-    | '/admin/desa/profil'
-    | '/admin/desa/wilayah'
-    | '/admin/sistem/log-audit'
-    | '/admin/sistem/pengguna'
-    | '/admin/sistem/peran'
-    | '/admin/situs/apbdes'
-    | '/admin/situs/dokumen'
-    | '/admin/situs/hero'
-    | '/admin/situs/kontak'
-    | '/admin/situs/mitra'
-    | '/admin/situs/sambutan'
-    | '/admin/situs/tautan-cepat'
     | '/_site/agenda/'
     | '/_site/berita/'
     | '/_site/galeri/'
     | '/_site/pengumuman/'
-    | '/admin/situs/agenda/$id'
-    | '/admin/situs/agenda/baru'
-    | '/admin/situs/berita/$id'
-    | '/admin/situs/berita/baru'
-    | '/admin/situs/galeri/$id'
-    | '/admin/situs/galeri/baru'
-    | '/admin/situs/halaman/$id'
-    | '/admin/situs/halaman/baru'
-    | '/admin/situs/pengumuman/$id'
-    | '/admin/situs/pengumuman/baru'
-    | '/admin/situs/agenda/'
-    | '/admin/situs/berita/'
-    | '/admin/situs/galeri/'
-    | '/admin/situs/halaman/'
-    | '/admin/situs/pengumuman/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   SiteRouteRoute: typeof SiteRouteRouteWithChildren
-  AdminRouteRoute: typeof AdminRouteRouteWithChildren
-  AksesRoute: typeof AksesRoute
-  MasukRoute: typeof MasukRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   RssDotxmlRoute: typeof RssDotxmlRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -771,27 +312,6 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof SiteRouteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin': {
-      id: '/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AdminRouteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/akses': {
-      id: '/akses'
-      path: '/akses'
-      fullPath: '/akses'
-      preLoaderRoute: typeof AksesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/masuk': {
-      id: '/masuk'
-      path: '/masuk'
-      fullPath: '/masuk'
-      preLoaderRoute: typeof MasukRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/robots.txt': {
@@ -885,27 +405,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SiteWilayahRouteImport
       parentRoute: typeof SiteRouteRoute
     }
-    '/admin/': {
-      id: '/admin/'
-      path: '/'
-      fullPath: '/admin/'
-      preLoaderRoute: typeof AdminIndexRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/akun': {
-      id: '/admin/akun'
-      path: '/akun'
-      fullPath: '/admin/akun'
-      preLoaderRoute: typeof AdminAkunRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/siapkan': {
-      id: '/admin/siapkan'
-      path: '/siapkan'
-      fullPath: '/admin/siapkan'
-      preLoaderRoute: typeof AdminSiapkanRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
     '/_site/agenda/': {
       id: '/_site/agenda/'
       path: '/agenda'
@@ -969,230 +468,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitePengumumanSlugRouteImport
       parentRoute: typeof SiteRouteRoute
     }
-    '/admin/desa/indeks-desa': {
-      id: '/admin/desa/indeks-desa'
-      path: '/desa/indeks-desa'
-      fullPath: '/admin/desa/indeks-desa'
-      preLoaderRoute: typeof AdminDesaIndeksDesaRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/desa/lembaga': {
-      id: '/admin/desa/lembaga'
-      path: '/desa/lembaga'
-      fullPath: '/admin/desa/lembaga'
-      preLoaderRoute: typeof AdminDesaLembagaRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/desa/pengaturan': {
-      id: '/admin/desa/pengaturan'
-      path: '/desa/pengaturan'
-      fullPath: '/admin/desa/pengaturan'
-      preLoaderRoute: typeof AdminDesaPengaturanRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/desa/perangkat': {
-      id: '/admin/desa/perangkat'
-      path: '/desa/perangkat'
-      fullPath: '/admin/desa/perangkat'
-      preLoaderRoute: typeof AdminDesaPerangkatRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/desa/peta': {
-      id: '/admin/desa/peta'
-      path: '/desa/peta'
-      fullPath: '/admin/desa/peta'
-      preLoaderRoute: typeof AdminDesaPetaRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/desa/profil': {
-      id: '/admin/desa/profil'
-      path: '/desa/profil'
-      fullPath: '/admin/desa/profil'
-      preLoaderRoute: typeof AdminDesaProfilRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/desa/wilayah': {
-      id: '/admin/desa/wilayah'
-      path: '/desa/wilayah'
-      fullPath: '/admin/desa/wilayah'
-      preLoaderRoute: typeof AdminDesaWilayahRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/sistem/log-audit': {
-      id: '/admin/sistem/log-audit'
-      path: '/sistem/log-audit'
-      fullPath: '/admin/sistem/log-audit'
-      preLoaderRoute: typeof AdminSistemLogAuditRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/sistem/pengguna': {
-      id: '/admin/sistem/pengguna'
-      path: '/sistem/pengguna'
-      fullPath: '/admin/sistem/pengguna'
-      preLoaderRoute: typeof AdminSistemPenggunaRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/sistem/peran': {
-      id: '/admin/sistem/peran'
-      path: '/sistem/peran'
-      fullPath: '/admin/sistem/peran'
-      preLoaderRoute: typeof AdminSistemPeranRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/situs/apbdes': {
-      id: '/admin/situs/apbdes'
-      path: '/situs/apbdes'
-      fullPath: '/admin/situs/apbdes'
-      preLoaderRoute: typeof AdminSitusApbdesRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/situs/dokumen': {
-      id: '/admin/situs/dokumen'
-      path: '/situs/dokumen'
-      fullPath: '/admin/situs/dokumen'
-      preLoaderRoute: typeof AdminSitusDokumenRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/situs/hero': {
-      id: '/admin/situs/hero'
-      path: '/situs/hero'
-      fullPath: '/admin/situs/hero'
-      preLoaderRoute: typeof AdminSitusHeroRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/situs/kontak': {
-      id: '/admin/situs/kontak'
-      path: '/situs/kontak'
-      fullPath: '/admin/situs/kontak'
-      preLoaderRoute: typeof AdminSitusKontakRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/situs/mitra': {
-      id: '/admin/situs/mitra'
-      path: '/situs/mitra'
-      fullPath: '/admin/situs/mitra'
-      preLoaderRoute: typeof AdminSitusMitraRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/situs/sambutan': {
-      id: '/admin/situs/sambutan'
-      path: '/situs/sambutan'
-      fullPath: '/admin/situs/sambutan'
-      preLoaderRoute: typeof AdminSitusSambutanRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/situs/tautan-cepat': {
-      id: '/admin/situs/tautan-cepat'
-      path: '/situs/tautan-cepat'
-      fullPath: '/admin/situs/tautan-cepat'
-      preLoaderRoute: typeof AdminSitusTautanCepatRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/situs/agenda/': {
-      id: '/admin/situs/agenda/'
-      path: '/situs/agenda'
-      fullPath: '/admin/situs/agenda/'
-      preLoaderRoute: typeof AdminSitusAgendaIndexRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/situs/agenda/$id': {
-      id: '/admin/situs/agenda/$id'
-      path: '/situs/agenda/$id'
-      fullPath: '/admin/situs/agenda/$id'
-      preLoaderRoute: typeof AdminSitusAgendaIdRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/situs/agenda/baru': {
-      id: '/admin/situs/agenda/baru'
-      path: '/situs/agenda/baru'
-      fullPath: '/admin/situs/agenda/baru'
-      preLoaderRoute: typeof AdminSitusAgendaBaruRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/situs/berita/': {
-      id: '/admin/situs/berita/'
-      path: '/situs/berita'
-      fullPath: '/admin/situs/berita/'
-      preLoaderRoute: typeof AdminSitusBeritaIndexRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/situs/berita/$id': {
-      id: '/admin/situs/berita/$id'
-      path: '/situs/berita/$id'
-      fullPath: '/admin/situs/berita/$id'
-      preLoaderRoute: typeof AdminSitusBeritaIdRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/situs/berita/baru': {
-      id: '/admin/situs/berita/baru'
-      path: '/situs/berita/baru'
-      fullPath: '/admin/situs/berita/baru'
-      preLoaderRoute: typeof AdminSitusBeritaBaruRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/situs/galeri/': {
-      id: '/admin/situs/galeri/'
-      path: '/situs/galeri'
-      fullPath: '/admin/situs/galeri/'
-      preLoaderRoute: typeof AdminSitusGaleriIndexRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/situs/galeri/$id': {
-      id: '/admin/situs/galeri/$id'
-      path: '/situs/galeri/$id'
-      fullPath: '/admin/situs/galeri/$id'
-      preLoaderRoute: typeof AdminSitusGaleriIdRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/situs/galeri/baru': {
-      id: '/admin/situs/galeri/baru'
-      path: '/situs/galeri/baru'
-      fullPath: '/admin/situs/galeri/baru'
-      preLoaderRoute: typeof AdminSitusGaleriBaruRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/situs/halaman/': {
-      id: '/admin/situs/halaman/'
-      path: '/situs/halaman'
-      fullPath: '/admin/situs/halaman/'
-      preLoaderRoute: typeof AdminSitusHalamanIndexRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/situs/halaman/$id': {
-      id: '/admin/situs/halaman/$id'
-      path: '/situs/halaman/$id'
-      fullPath: '/admin/situs/halaman/$id'
-      preLoaderRoute: typeof AdminSitusHalamanIdRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/situs/halaman/baru': {
-      id: '/admin/situs/halaman/baru'
-      path: '/situs/halaman/baru'
-      fullPath: '/admin/situs/halaman/baru'
-      preLoaderRoute: typeof AdminSitusHalamanBaruRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/situs/pengumuman/': {
-      id: '/admin/situs/pengumuman/'
-      path: '/situs/pengumuman'
-      fullPath: '/admin/situs/pengumuman/'
-      preLoaderRoute: typeof AdminSitusPengumumanIndexRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/situs/pengumuman/$id': {
-      id: '/admin/situs/pengumuman/$id'
-      path: '/situs/pengumuman/$id'
-      fullPath: '/admin/situs/pengumuman/$id'
-      preLoaderRoute: typeof AdminSitusPengumumanIdRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/situs/pengumuman/baru': {
-      id: '/admin/situs/pengumuman/baru'
-      path: '/situs/pengumuman/baru'
-      fullPath: '/admin/situs/pengumuman/baru'
-      preLoaderRoute: typeof AdminSitusPengumumanBaruRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
   }
 }
 
@@ -1244,91 +519,8 @@ const SiteRouteRouteWithChildren = SiteRouteRoute._addFileChildren(
   SiteRouteRouteChildren,
 )
 
-interface AdminRouteRouteChildren {
-  AdminAkunRoute: typeof AdminAkunRoute
-  AdminSiapkanRoute: typeof AdminSiapkanRoute
-  AdminIndexRoute: typeof AdminIndexRoute
-  AdminDesaIndeksDesaRoute: typeof AdminDesaIndeksDesaRoute
-  AdminDesaLembagaRoute: typeof AdminDesaLembagaRoute
-  AdminDesaPengaturanRoute: typeof AdminDesaPengaturanRoute
-  AdminDesaPerangkatRoute: typeof AdminDesaPerangkatRoute
-  AdminDesaPetaRoute: typeof AdminDesaPetaRoute
-  AdminDesaProfilRoute: typeof AdminDesaProfilRoute
-  AdminDesaWilayahRoute: typeof AdminDesaWilayahRoute
-  AdminSistemLogAuditRoute: typeof AdminSistemLogAuditRoute
-  AdminSistemPenggunaRoute: typeof AdminSistemPenggunaRoute
-  AdminSistemPeranRoute: typeof AdminSistemPeranRoute
-  AdminSitusApbdesRoute: typeof AdminSitusApbdesRoute
-  AdminSitusDokumenRoute: typeof AdminSitusDokumenRoute
-  AdminSitusHeroRoute: typeof AdminSitusHeroRoute
-  AdminSitusKontakRoute: typeof AdminSitusKontakRoute
-  AdminSitusMitraRoute: typeof AdminSitusMitraRoute
-  AdminSitusSambutanRoute: typeof AdminSitusSambutanRoute
-  AdminSitusTautanCepatRoute: typeof AdminSitusTautanCepatRoute
-  AdminSitusAgendaIdRoute: typeof AdminSitusAgendaIdRoute
-  AdminSitusAgendaBaruRoute: typeof AdminSitusAgendaBaruRoute
-  AdminSitusBeritaIdRoute: typeof AdminSitusBeritaIdRoute
-  AdminSitusBeritaBaruRoute: typeof AdminSitusBeritaBaruRoute
-  AdminSitusGaleriIdRoute: typeof AdminSitusGaleriIdRoute
-  AdminSitusGaleriBaruRoute: typeof AdminSitusGaleriBaruRoute
-  AdminSitusHalamanIdRoute: typeof AdminSitusHalamanIdRoute
-  AdminSitusHalamanBaruRoute: typeof AdminSitusHalamanBaruRoute
-  AdminSitusPengumumanIdRoute: typeof AdminSitusPengumumanIdRoute
-  AdminSitusPengumumanBaruRoute: typeof AdminSitusPengumumanBaruRoute
-  AdminSitusAgendaIndexRoute: typeof AdminSitusAgendaIndexRoute
-  AdminSitusBeritaIndexRoute: typeof AdminSitusBeritaIndexRoute
-  AdminSitusGaleriIndexRoute: typeof AdminSitusGaleriIndexRoute
-  AdminSitusHalamanIndexRoute: typeof AdminSitusHalamanIndexRoute
-  AdminSitusPengumumanIndexRoute: typeof AdminSitusPengumumanIndexRoute
-}
-
-const AdminRouteRouteChildren: AdminRouteRouteChildren = {
-  AdminAkunRoute: AdminAkunRoute,
-  AdminSiapkanRoute: AdminSiapkanRoute,
-  AdminIndexRoute: AdminIndexRoute,
-  AdminDesaIndeksDesaRoute: AdminDesaIndeksDesaRoute,
-  AdminDesaLembagaRoute: AdminDesaLembagaRoute,
-  AdminDesaPengaturanRoute: AdminDesaPengaturanRoute,
-  AdminDesaPerangkatRoute: AdminDesaPerangkatRoute,
-  AdminDesaPetaRoute: AdminDesaPetaRoute,
-  AdminDesaProfilRoute: AdminDesaProfilRoute,
-  AdminDesaWilayahRoute: AdminDesaWilayahRoute,
-  AdminSistemLogAuditRoute: AdminSistemLogAuditRoute,
-  AdminSistemPenggunaRoute: AdminSistemPenggunaRoute,
-  AdminSistemPeranRoute: AdminSistemPeranRoute,
-  AdminSitusApbdesRoute: AdminSitusApbdesRoute,
-  AdminSitusDokumenRoute: AdminSitusDokumenRoute,
-  AdminSitusHeroRoute: AdminSitusHeroRoute,
-  AdminSitusKontakRoute: AdminSitusKontakRoute,
-  AdminSitusMitraRoute: AdminSitusMitraRoute,
-  AdminSitusSambutanRoute: AdminSitusSambutanRoute,
-  AdminSitusTautanCepatRoute: AdminSitusTautanCepatRoute,
-  AdminSitusAgendaIdRoute: AdminSitusAgendaIdRoute,
-  AdminSitusAgendaBaruRoute: AdminSitusAgendaBaruRoute,
-  AdminSitusBeritaIdRoute: AdminSitusBeritaIdRoute,
-  AdminSitusBeritaBaruRoute: AdminSitusBeritaBaruRoute,
-  AdminSitusGaleriIdRoute: AdminSitusGaleriIdRoute,
-  AdminSitusGaleriBaruRoute: AdminSitusGaleriBaruRoute,
-  AdminSitusHalamanIdRoute: AdminSitusHalamanIdRoute,
-  AdminSitusHalamanBaruRoute: AdminSitusHalamanBaruRoute,
-  AdminSitusPengumumanIdRoute: AdminSitusPengumumanIdRoute,
-  AdminSitusPengumumanBaruRoute: AdminSitusPengumumanBaruRoute,
-  AdminSitusAgendaIndexRoute: AdminSitusAgendaIndexRoute,
-  AdminSitusBeritaIndexRoute: AdminSitusBeritaIndexRoute,
-  AdminSitusGaleriIndexRoute: AdminSitusGaleriIndexRoute,
-  AdminSitusHalamanIndexRoute: AdminSitusHalamanIndexRoute,
-  AdminSitusPengumumanIndexRoute: AdminSitusPengumumanIndexRoute,
-}
-
-const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
-  AdminRouteRouteChildren,
-)
-
 const rootRouteChildren: RootRouteChildren = {
   SiteRouteRoute: SiteRouteRouteWithChildren,
-  AdminRouteRoute: AdminRouteRouteWithChildren,
-  AksesRoute: AksesRoute,
-  MasukRoute: MasukRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   RssDotxmlRoute: RssDotxmlRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
