@@ -11,9 +11,20 @@ release only publishes images.
    `apps/api/Cargo.toml`, the `pranata` entry in `Cargo.lock`, the root and
    `apps/web` `package.json` files, and writes `CHANGELOG.md`.
 2. Merging that pull request creates the tag `vX.Y.Z` and a GitHub release.
-3. The same workflow then builds both images and pushes
-   `ghcr.io/dodoarmando/pranata-api` and `pranata-web`, tagged `X.Y.Z` and
-   `latest`.
+3. The same workflow then publishes `ghcr.io/dodoarmando/pranata-api` and
+   `pranata-web`, tagged `X.Y.Z` and `latest`. It does not build anything:
+   `just publish-images X.Y.Z` finds the `ci.yml` run of the release commit,
+   waits for it, downloads its `images` artifact, checks that both images carry
+   that commit as their `org.opencontainers.image.revision` label, and pushes
+   those exact images. What users run is what CI tested. The artifact is kept
+   for 3 days, so a release cut later than that cannot publish.
+
+## When CI failed on the release commit
+
+The images job then stops with "CI did not pass for <sha>; nothing published".
+Fix the problem on `main` and let release-please cut the next patch release,
+which publishes its own tested images. Never re-run the release by hand with a
+rebuild: that would publish images CI did not test.
 
 `just check-versions` (run by the `lint` job) fails when those files disagree
 with the manifest, so `--version`, `/api/healthz` and the image tag always match.
