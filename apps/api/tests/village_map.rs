@@ -389,14 +389,13 @@ async fn non_geojson_boundary_is_rejected(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn oversized_boundary_is_rejected(pool: PgPool) {
+async fn oversized_boundary_answers_413(pool: PgPool) {
     let h = Harness::new(pool).await;
-    // Today a body over the limit answers 400 invalid_json; R1-E maps it to 413.
     let padding = " ".repeat(6 * 1024 * 1024);
     let body = format!(r#"{{"type":"Point","coordinates":[101,0]}}{padding}"#).into_bytes();
     let reply = h.put_boundary(body).await;
-    assert_eq!(reply.status, StatusCode::BAD_REQUEST);
-    assert_eq!(reply.code(), "invalid_json");
+    assert_eq!(reply.status, StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(reply.code(), "file_too_large");
     assert_eq!(h.map().await.body["boundary"], Value::Null);
     assert_eq!(purge_jobs(&h.pool).await, 0);
 }

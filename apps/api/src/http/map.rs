@@ -100,7 +100,7 @@ pub async fn put_village_map(
 /// 84), then purge the public cache. The body is limited to 5 MB.
 ///
 /// # Errors
-/// 403 `permission_denied`; 422 `boundary_invalid`, `outside_indonesia` or `boundary_too_complex`.
+/// 403 `permission_denied`; 413 `file_too_large`; 422 `boundary_invalid`, `outside_indonesia` or `boundary_too_complex`.
 #[utoipa::path(
     put,
     path = "/admin/village/boundary",
@@ -112,9 +112,10 @@ pub async fn put_village_map(
     responses(
         (status = 200, description = "The map with the new boundary", body = VillageMap),
         (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
-        (status = 400, description = "Body is not valid JSON, or is over 5 MB (code invalid_json)", body = Problem, content_type = "application/problem+json"),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "The Role lacks village.manage (code permission_denied)", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "The Village is not initialised yet (code village_not_initialized)", body = Problem, content_type = "application/problem+json"),
+        (status = 413, description = "Body is over 5 MB (code file_too_large)", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Not a usable boundary (codes boundary_invalid, outside_indonesia, boundary_too_complex)", body = Problem, content_type = "application/problem+json"),
     )
