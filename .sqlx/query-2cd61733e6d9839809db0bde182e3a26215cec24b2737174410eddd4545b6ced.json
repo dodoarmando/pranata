@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT at FROM login_failures\n           WHERE username = $1 AND at > $2\n           ORDER BY at DESC LIMIT $3",
+  "query": "SELECT at FROM login_failures\n           WHERE username = $1 AND kind = $2 AND at > $3\n           ORDER BY at DESC LIMIT $4",
   "describe": {
     "columns": [
       {
@@ -18,6 +18,7 @@
     "parameters": {
       "Left": [
         "Text",
+        "Text",
         "Timestamptz",
         "Int8"
       ]
@@ -26,5 +27,5 @@
       false
     ]
   },
-  "hash": "0ff471c9bcc4d85bf0c242b781973486404528fbefe73a27266c1a31ba99f15b"
+  "hash": "2cd61733e6d9839809db0bde182e3a26215cec24b2737174410eddd4545b6ced"
 }
