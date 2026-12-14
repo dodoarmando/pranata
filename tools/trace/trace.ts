@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-const ID = /D-\d{2,3}/g;
-const DEFINITION = /^\*\*(D-\d{2,3}) /;
+const ID = /\bD-\d+\b/g;
+const DEFINITION = /^\*\*(D-\d+) /;
 
 export type TraceResult = {
 	ok: boolean;
@@ -55,10 +55,18 @@ function cite(plans: string[]): Citations {
 			if (pending !== undefined) result.tasksWithoutDecisions.push(pending);
 			pending = undefined;
 		};
+		let fence: string | undefined;
 		for (const line of plan.split("\n")) {
+			const marker = /^(```|~~~)/.exec(line)?.[1];
+			if (marker !== undefined) {
+				if (fence === undefined) fence = marker;
+				else if (fence === marker) fence = undefined;
+				continue;
+			}
+			if (fence !== undefined) continue;
 			if (line.startsWith("### ")) {
 				closeTask();
-				const heading = /^### (Task \d+:.*)$/.exec(line);
+				const heading = /^### (Task \d+(?::.*| .*)?)$/.exec(line);
 				if (heading?.[1]) {
 					pending = heading[1].trim();
 					current = pending;
