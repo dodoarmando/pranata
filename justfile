@@ -284,7 +284,7 @@ e2e: images
     #!/usr/bin/env bash
     set -euo pipefail
     root="{{ justfile_directory() }}"
-    trap 'status=$?; if [ "$status" -ne 0 ]; then "$root/infra/dev/stack.sh" logs "$root/target/e2e/logs"; "$root/infra/dev/stack.sh" logs "$root/target/e2e/logs" --no-init; fi; "$root/infra/dev/stack.sh" down --no-init; "$root/infra/dev/stack.sh" down' EXIT
+    trap 'status=$?; if [ "$status" -ne 0 ]; then "$root/infra/dev/stack.sh" logs "$root/target/e2e/logs" || true; "$root/infra/dev/stack.sh" logs "$root/target/e2e/logs" --no-init || true; fi; "$root/infra/dev/stack.sh" down --no-init; "$root/infra/dev/stack.sh" down' EXIT
     "$root/infra/dev/stack.sh" up
     "$root/load/seed.sh"
     cd "$root/apps/web"
@@ -296,7 +296,7 @@ perf: images
     #!/usr/bin/env bash
     set -euo pipefail
     root="{{ justfile_directory() }}"
-    trap 'status=$?; [ "$status" -eq 0 ] || "$root/infra/dev/stack.sh" logs "$root/target/e2e/logs"; "$root/infra/dev/stack.sh" down' EXIT
+    trap 'status=$?; [ "$status" -eq 0 ] || "$root/infra/dev/stack.sh" logs "$root/target/e2e/logs" || true; "$root/infra/dev/stack.sh" down' EXIT
     "$root/infra/dev/stack.sh" up
     "$root/load/seed.sh"
     rm -rf "$root/target/lighthouse"
@@ -314,7 +314,7 @@ load: images
     #!/usr/bin/env bash
     set -euo pipefail
     root="{{ justfile_directory() }}"
-    trap 'status=$?; [ "$status" -eq 0 ] || "$root/infra/dev/stack.sh" logs "$root/target/e2e/logs"; "$root/infra/dev/stack.sh" down' EXIT
+    trap 'status=$?; [ "$status" -eq 0 ] || "$root/infra/dev/stack.sh" logs "$root/target/e2e/logs" || true; "$root/infra/dev/stack.sh" down' EXIT
     "$root/infra/dev/stack.sh" up
     "$root/load/seed.sh"
     mkdir -p "$root/target/load"
