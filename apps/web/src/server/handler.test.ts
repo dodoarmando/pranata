@@ -1,9 +1,13 @@
 import { describe, expect, it } from "@rstest/core";
 import { NONCE_PLACEHOLDER } from "@/lib/nonce";
+import { createAdminShell } from "./admin-shell";
 import { createHandler } from "./handler";
 import { createHtmlCache } from "./html-cache";
 
 const TOKEN = "s3cret-purge-token";
+const adminShell = createAdminShell(
+	`<script defer src="/admin-app/js/index.js" nonce="${NONCE_PLACEHOLDER}"></script>`,
+);
 
 function setup(render?: (req: Request) => Response) {
 	let renders = 0;
@@ -11,6 +15,7 @@ function setup(render?: (req: Request) => Response) {
 	const handler = createHandler({
 		cache,
 		purgeToken: TOKEN,
+		adminShell,
 		render: async (req) => {
 			renders += 1;
 			return (
@@ -83,9 +88,28 @@ describe("server handler", () => {
 		expect(cache.size()).toBe(0);
 	});
 
-	it("bypasses admin, auth, internal paths, sessions and non-GET", async () => {
+	it("admin path skips the cache", async () => {
+		const { handler, cache, renders } = setup();
+		const nonces = new Set<string>();
+		for (const _ of [1, 2]) {
+			const res = await handler(get("/admin/situs"));
+			expect(res.status).toBe(200);
+			expect(res.headers.get("cache-control")).toBe("no-store");
+			expect(res.headers.has("x-cache")).toBe(false);
+			const n = /nonce-([^']+)'/.exec(
+				res.headers.get("content-security-policy") ?? "",
+			)?.[1];
+			expect(await res.text()).toContain(`nonce="${n}"`);
+			nonces.add(n ?? "");
+		}
+		expect(nonces.size).toBe(2);
+		expect(renders()).toBe(0);
+		expect(cache.size()).toBe(0);
+	});
+
+	it("bypasses private paths the admin shell does not answer, sessions and non-GET", async () => {
 		const { handler, cache } = setup();
-		for (const path of ["/admin", "/admin/x", "/masuk", "/akses/abc"]) {
+		for (const path of ["/Admin", "/masuk/x", "/akses/abc"]) {
 			const res = await handler(get(path));
 			expect(res.headers.get("x-cache")).toBe("BYPASS");
 			expect(res.headers.get("content-security-policy")).toContain(
@@ -145,6 +169,7 @@ describe("server handler", () => {
 		const handler = createHandler({
 			cache: createHtmlCache({}),
 			purgeToken: "",
+			adminShell,
 			render: async () => new Response("x"),
 		});
 		const res = await handler(
@@ -221,6 +246,7 @@ describe("server handler", () => {
 		const handler = createHandler({
 			cache,
 			purgeToken: TOKEN,
+			adminShell,
 			render: async () => {
 				await gate;
 				return new Response("<p>old</p>", {
@@ -245,6 +271,7 @@ describe("server handler", () => {
 		const handler = createHandler({
 			cache: createHtmlCache({}),
 			purgeToken: TOKEN,
+			adminShell,
 			render: async () => {
 				renders += 1;
 				await new Promise((r) => setTimeout(r, 20));
@@ -270,6 +297,7 @@ describe("server handler", () => {
 		const handler = createHandler({
 			cache: createHtmlCache({}),
 			purgeToken: TOKEN,
+			adminShell,
 			render: async () => {
 				renders += 1;
 				await new Promise((r) => setTimeout(r, 10));
@@ -321,6 +349,7 @@ describe("server handler", () => {
 			const handler = createHandler({
 				cache,
 				purgeToken: TOKEN,
+				adminShell,
 				render: async () => {
 					renders += 1;
 					if (healthy) {
@@ -415,6 +444,7 @@ describe("server handler", () => {
 		const handler = createHandler({
 			cache: createHtmlCache({}),
 			purgeToken: TOKEN,
+			adminShell,
 			render: async () => {
 				renders += 1;
 				if (renders === 1) {

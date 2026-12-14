@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { isAdminPath } from "./admin-shell";
 import { cacheKey } from "./cache-key";
 import { cspHeader, nonce, withNonce } from "./csp";
 import type { CachedPage, HtmlCache } from "./html-cache";
@@ -7,10 +8,14 @@ export type HandlerDeps<Ctx> = {
 	cache: HtmlCache;
 	// Shared secret the API sends in `x-pranata-purge-token`. Empty disables purging.
 	purgeToken: string;
+	// The admin app's HTML shell for a nonce (createAdminShell).
+	adminShell: (nonce: string) => Response;
 	render: (request: Request, ctx: Ctx) => Promise<Response>;
 };
 
 const PURGE_PATH = "/_internal/cache/purge";
+// Also covers the variants the admin shell does not answer (/Admin, /masuk/x):
+// they render the public 404, which no cache may keep either.
 const PRIVATE_SEGMENTS = new Set(["admin", "masuk", "akses", "_internal"]);
 const SESSION_COOKIE = /(?:^|;\s*)pranata_session=/;
 const UNCACHEABLE_CONTROL = /\b(private|no-store|no-cache)\b/i;
@@ -127,6 +132,16 @@ export function createHandler<Ctx = undefined>(deps: HandlerDeps<Ctx>) {
 	return async (request: Request, ctx?: Ctx): Promise<Response> => {
 		const context = ctx as Ctx;
 		const url = new URL(request.url);
+
+		// The admin app renders in the browser: every one of its addresses gets
+		// the same shell, before the cache is even looked at (ADR 0010).
+		if (
+			(request.method === "GET" || request.method === "HEAD") &&
+			isAdminPath(url.pathname)
+		) {
+			return deps.adminShell(nonce());
+		}
+
 		const segment = firstSegment(url.pathname);
 
 		if (segment === "_internal") {
