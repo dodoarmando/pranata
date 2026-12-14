@@ -1,5 +1,60 @@
 # Changelog
 
+## [0.5.0](https://github.com/dodoarmando/pranata/compare/v0.4.0...v0.5.0) (2026-12-14)
+
+
+### Features
+
+* **api:** list published items for the sitemap ([60b0976](https://github.com/dodoarmando/pranata/commit/60b0976db511c0df518905f4f10fab0b1f832e1f))
+* **web:** add the accessibility panel, applied before first paint ([d87c852](https://github.com/dodoarmando/pranata/commit/d87c852fe12de12eb870b87fd62bab44e393203a))
+* **web:** add the announcement pages ([fb540e6](https://github.com/dodoarmando/pranata/commit/fb540e654d3996bb7c7684280dd0c32ddaee397f))
+* **web:** add the apbdes, documents and contacts pages ([1e35639](https://github.com/dodoarmando/pranata/commit/1e356392df1fde4295eef13e6d46f60007e05a78))
+* **web:** add the event pages ([e9d3e1a](https://github.com/dodoarmando/pranata/commit/e9d3e1ab1ea24c34c47adb943f82151450d0f5fe))
+* **web:** add the gallery and album pages with an on-demand lightbox ([36f6523](https://github.com/dodoarmando/pranata/commit/36f652319a68681a92837daa43199b890bb68a71))
+* **web:** add the government page and public pages ([9e2aa2d](https://github.com/dodoarmando/pranata/commit/9e2aa2ddd7adc298dc8003e3b05452eabf7af8c0))
+* **web:** add the news list and news post pages ([a36f617](https://github.com/dodoarmando/pranata/commit/a36f6175d8c7f56a8e63e3751aab26994393c3d9))
+* **web:** add the profile, region and indeks desa pages ([441f165](https://github.com/dodoarmando/pranata/commit/441f165d664c6e7c1b32466962d6845e7e3ac614))
+* **web:** add the public site layout with header, menu and footer ([5dc47bc](https://github.com/dodoarmando/pranata/commit/5dc47bcaba462f3ed2a91cb7473e58e4a3074186))
+* **web:** add the search results page ([c6f9778](https://github.com/dodoarmando/pranata/commit/c6f97789768e4bf23d48897340ebc086d359b220))
+* **web:** answer unknown addresses with a real 404 page ([12a9a64](https://github.com/dodoarmando/pranata/commit/12a9a64d353e3bb71145f60f6374a68c01ea671d))
+* **web:** build the home page sections in their fixed order ([b02fd96](https://github.com/dodoarmando/pranata/commit/b02fd96a09b6b0e4aae0dce62b88109db24f36c3))
+* **web:** load the village map on demand on public pages ([4d77780](https://github.com/dodoarmando/pranata/commit/4d77780c35f8dbfce4aa80cc9cd041e1db81f316))
+* **web:** serve stale pages when rendering fails ([c3830a9](https://github.com/dodoarmando/pranata/commit/c3830a9fe7cde29fb15e76aec25f20f45ae75821))
+* **web:** serve the sitemap, rss feed and robots file ([f3a2bb7](https://github.com/dodoarmando/pranata/commit/f3a2bb7ac5dd3fa41a4c488b7e3c7f7128c7fcaf))
+
+
+### Bug Fixes
+
+* **api:** move an old announcement slug only while it is in effect ([d8436d4](https://github.com/dodoarmando/pranata/commit/d8436d4b1efdb93d248e67ee6451c211c46c0586))
+* **web:** announce the lightbox position and swap its image per photo ([37d7576](https://github.com/dodoarmando/pranata/commit/37d757699227d57d287b6117065fb7893ab45c52))
+* **web:** build page links from the loader's parameters ([2329993](https://github.com/dodoarmando/pranata/commit/23299939143474301c6f5e1339be698b0839f149))
+* **web:** close a desktop dropdown when keyboard focus leaves it ([f5497d7](https://github.com/dodoarmando/pranata/commit/f5497d7fbe1521420581a004425e6ce216b69a9b))
+* **web:** colour map markers from the village colour and describe landmarks ([4d6cb89](https://github.com/dodoarmando/pranata/commit/4d6cb89364043882aebddbc2fa55408038a56a03))
+* **web:** escape the fixed sitemap addresses too ([13d52c4](https://github.com/dodoarmando/pranata/commit/13d52c41a834ff08959d3f5177449af1381b8cc7))
+* **web:** keep keyboard focus inside the open mobile menu ([938202a](https://github.com/dodoarmando/pranata/commit/938202a027cd08cc9f4a0c4083955dbbb0d1de30))
+* **web:** keep the title of the unprepared home page ([e43e5e3](https://github.com/dodoarmando/pranata/commit/e43e5e366a5e0af8ca126f75e969f0b83d6c4cf7))
+* **web:** key breadcrumbs by address, not by label ([f85feba](https://github.com/dodoarmando/pranata/commit/f85febaf248ca2252ebe3fa06e0cbcd50164d78e))
+* **web:** key the html cache on every parameter a loader reads ([070b144](https://github.com/dodoarmando/pranata/commit/070b1446e33e48ba141d0f95a2624208d3e60175))
+* **web:** key the html cache on the parameters pages read ([ef12f72](https://github.com/dodoarmando/pranata/commit/ef12f72e756a78d8e09a3c120760b2784906ac6a))
+* **web:** leave modifier clicks to the browser on video facades ([607c046](https://github.com/dodoarmando/pranata/commit/607c046c0405ec64438c2e44abfa7c96def8b41e))
+* **web:** make the skip link inert while the menu drawer is open ([498b786](https://github.com/dodoarmando/pranata/commit/498b7867e6a6462d787215a9ad77be5a0ba395d5))
+* **web:** never preload or reload a public page from its client loader ([9ab7974](https://github.com/dodoarmando/pranata/commit/9ab7974ef0420588fc56647da9a72374252b0153))
+* **web:** parse search parameters as plain strings ([288044b](https://github.com/dodoarmando/pranata/commit/288044b9e7e4bddbe316249969f4a26d81228e1e))
+* **web:** pick loader deps from the raw search router-core passes ([9a280bc](https://github.com/dodoarmando/pranata/commit/9a280bc4bf85f31cbda4fa3cdeb864bbd4dee455))
+* **web:** report a missing clipboard instead of throwing ([dffab6f](https://github.com/dodoarmando/pranata/commit/dffab6f6db6b1aaaa412d1382823dff5da716597))
+* **web:** show route errors in the frame they happen in ([90f1079](https://github.com/dodoarmando/pranata/commit/90f10799a71fe593fcc7a4202febbf8d6f63a18f))
+* **web:** time out server api calls after five seconds ([b8604f1](https://github.com/dodoarmando/pranata/commit/b8604f18aef14bac1f90828af3e1f269b25428a6))
+
+
+### Performance Improvements
+
+* **web:** fetch the village boundary only when the map opens ([ec04d8b](https://github.com/dodoarmando/pranata/commit/ec04d8b7f9dd61e253a5a40eae334b7c9ae9b776))
+* **web:** load each site icon as its own module ([1a79788](https://github.com/dodoarmando/pranata/commit/1a797885cbaf245e685ba666a26c88462af29c4b))
+* **web:** move admin page titles out of the entry chunk ([4f8b1e2](https://github.com/dodoarmando/pranata/commit/4f8b1e24bb7cb6e543245cbfda235c024349cec8))
+* **web:** render public data on the server and navigate by document loads ([8f8e59a](https://github.com/dodoarmando/pranata/commit/8f8e59a0aa8bda21a95eebc8361fc1e6bbb8d53c))
+* **web:** split route loaders and keep route options shared ([3e95828](https://github.com/dodoarmando/pranata/commit/3e95828b0aef147df7cf6ea157d10a8a6524ae83))
+* **web:** trim the site chrome from the first load ([075a371](https://github.com/dodoarmando/pranata/commit/075a3712d79af660c52462879351ab3b5facd542))
+
 ## [0.4.0](https://github.com/dodoarmando/pranata/compare/v0.3.0...v0.4.0) (2026-12-08)
 
 
