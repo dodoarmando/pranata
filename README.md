@@ -58,9 +58,17 @@ cargo install sqlx-cli --locked --no-default-features --features rustls,postgres
 
 5. Describe the village under **Desa**: **Profil desa** (overview, Vision and Mission), **Wilayah** (Hamlets, RW and RT), **Peta** (office location, village facts, boundary and Landmarks), **Perangkat desa** (Positions, Officials and Tenures), **Lembaga desa** (Institutions), **Indeks Desa** (yearly Editions) and **Pengaturan desa** (logo, colour, contacts, office hours, social links). After you save, `http://localhost:3000/` shows the profile changes.
 
-6. Fill the website under **Situs web**: **Hero beranda** (home photo and heading), **Sambutan Kepala Desa** (signed from the village head's Tenure), **Berita**, **Pengumuman**, **Agenda**, **Halaman**, **Galeri**, **Kontak penting**, **Mitra**, **Tautan cepat**, **Dokumen transparansi** (PDFs) and **Ringkasan APBDes** (needs the `budget.manage` Permission). News Posts, Announcements, Events, Pages, Albums, Important Contacts and Transparency Documents move from **Draf** to **Diajukan** to **Terbit**: a User with only `content.write` writes and submits, a User with `content.publish` publishes. The admin home (`/admin`) is a dashboard of what waits for you, such as content to publish and village data still missing. The public pages for this content come in the next release; until then, `/api/public/*` (for example `/api/public/news`, `/api/public/search?q=…`) returns what is published.
+6. Fill the website under **Situs web**: **Hero beranda** (home photo and heading), **Sambutan Kepala Desa** (signed from the village head's Tenure), **Berita**, **Pengumuman**, **Agenda**, **Halaman**, **Galeri**, **Kontak penting**, **Mitra**, **Tautan cepat**, **Dokumen transparansi** (PDFs) and **Ringkasan APBDes** (needs the `budget.manage` Permission). News Posts, Announcements, Events, Pages, Albums, Important Contacts and Transparency Documents move from **Draf** to **Diajukan** to **Terbit**: a User with only `content.write` writes and submits, a User with `content.publish` publishes. The admin home (`/admin`) is a dashboard of what waits for you, such as content to publish and village data still missing.
 
-7. Try the access screens under **Sistem**: **Pengguna** (Users, with Access Links for new Users and the Official each User is linked to), **Peran** (Roles built from the Permission catalogue) and **Log audit** (Audit Log). Sensitive actions ask for your password again when you have not confirmed it in the last 10 minutes. Add a passkey under **Keamanan akun** in the account menu; browsers allow passkeys on `http://localhost`.
+7. Open the public site at `http://localhost:3000/`. The home page shows its sections in a fixed order and hides any section that has no content yet. The other public addresses are:
+   - `/profil`, `/wilayah`, `/pemerintahan`, `/apbdes` and `/indeks-desa`;
+   - `/berita`, `/pengumuman`, `/agenda` and `/galeri`, each with a detail page;
+   - `/dokumen` and `/kontak`;
+   - `/cari?q=…` for search, and `/halaman/{slug}` for a Page.
+
+   The site also serves `/sitemap.xml`, `/rss.xml` and `/robots.txt`. Each public page is rendered on the server, and every link loads a whole new page. The accessibility button at the bottom of the screen changes the text size and contrast. The village map loads only when you tap it or scroll to it.
+
+8. Try the access screens under **Sistem**: **Pengguna** (Users, with Access Links for new Users and the Official each User is linked to), **Peran** (Roles built from the Permission catalogue) and **Log audit** (Audit Log). Sensitive actions ask for your password again when you have not confirmed it in the last 10 minutes. Add a passkey under **Keamanan akun** in the account menu; browsers allow passkeys on `http://localhost`.
 
 To start over with an empty database, remove the container with its volume and the uploaded files, then repeat from step 1. Do the same if `just db-migrate` reports that an applied migration changed:
 
@@ -69,7 +77,7 @@ podman rm -fv pranata-db
 rm -rf target/dev-media
 ```
 
-`just` lists the other recipes. `just test` runs the tests and needs the database from step 1. `just e2e` runs the end-to-end tests against the production images behind Caddy.
+`just` lists the other recipes. `just test` runs the tests and needs the database from step 1. `just e2e` runs the end-to-end tests against the production images behind Caddy. It fills the site with synthetic content through the API first (`load/seed.sh`), and `just perf` and `just load` use the same content.
 
 ## Contributing
 
