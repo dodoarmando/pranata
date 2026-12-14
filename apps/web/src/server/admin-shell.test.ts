@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@rstest/core";
 import { NONCE_PLACEHOLDER } from "@/lib/nonce";
-import { createAdminShell, isAdminPath } from "./admin-shell";
+import { isAdminPath } from "./admin-paths";
+import { createAdminShell } from "./admin-shell";
 import { cspHeader } from "./csp";
 
 // The shape of dist/admin/index.html: Rsbuild writes the placeholder on every

@@ -2,14 +2,12 @@ import { defineConfig } from "@rsbuild/core";
 import { pluginReact } from "@rsbuild/plugin-react";
 import { tanstackStart } from "@tanstack/react-start/plugin/rsbuild";
 import { mediaMiddleware } from "./dev-media";
+import { isAdminPath } from "./src/server/admin-paths";
 
 // Dev only: where the API writes Media Asset variants (`just dev` sets it).
 const mediaDir = process.env.PRANATA_MEDIA_DIR;
-// Dev only: the admin app's dev server (`bun run dev` starts both), and the
-// addresses sent to it: its pages and its assets. A looser copy of isAdminPath
-// (src/server/admin-shell.ts), whose `@/` imports the config loader cannot read.
+// Dev only: the admin app's dev server (`bun run dev` starts both).
 const ADMIN_DEV_URL = "http://localhost:3001";
-const ADMIN_DEV_PATH = /^\/(?:admin|admin-app|masuk|akses)(?:\/|$)/;
 
 export default defineConfig({
 	server: {
@@ -22,7 +20,8 @@ export default defineConfig({
 				target: process.env.PRANATA_API_URL ?? "http://127.0.0.1:8080",
 			},
 			{
-				pathFilter: (path) => ADMIN_DEV_PATH.test(path),
+				pathFilter: (path) =>
+					isAdminPath(path) || path.startsWith("/admin-app/"),
 				target: ADMIN_DEV_URL,
 			},
 		],
