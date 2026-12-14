@@ -17,13 +17,18 @@ export default defineConfig({
 	// Rsbuild writes this on every script it injects; the server swaps in the
 	// response nonce, as it does for the public pages.
 	security: { nonce: NONCE_PLACEHOLDER },
-	// public/ belongs to the public site.
-	server: { publicDir: false },
+	server: {
+		// Dev only: behind the public dev server's proxy (port 3000), which
+		// forwards to this port (rsbuild.config.ts), so it must not drift.
+		port: 3001,
+		strictPort: true,
+		// public/ belongs to the public site.
+		publicDir: false,
+	},
 	dev: {
-		// `bun run dev` serves this app on port 3001, behind the public dev
-		// server's proxy (port 3000). That server has its own HMR socket, so
-		// this one is reached directly.
-		client: { port: 3001 },
+		// The public dev server has its own HMR socket, so this app's is
+		// reached directly, on the port this server listens on.
+		client: { port: "<port>" },
 		// Lazy compilation would call back to the page's origin, the public dev
 		// server; the whole admin compiles up front instead.
 		lazyCompilation: false,

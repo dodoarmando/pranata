@@ -4,7 +4,7 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"dev": "rsbuild dev & rsbuild dev -c rsbuild.admin.config.ts --port 3001 & wait",
+		"dev": "bun scripts/dev.ts",
 		"build": "rsbuild build && rsbuild build -c rsbuild.admin.config.ts && bun scripts/place-admin-assets.ts",
 		"typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.admin.json",
 		"test": "bun run build && rstest run",
