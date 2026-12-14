@@ -40,7 +40,10 @@ jobs:
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # The job waits for the ci.yml run of the release commit. Its longest chain is
+    # build (45) then infra-test (40) = 85 minutes, plus the 2-minute lookup, plus
+    # runner queue time or a CI re-run; 150 leaves room for the queue and a re-run.
+    timeout-minutes: 150
     permissions:
       contents: read
       packages: write
