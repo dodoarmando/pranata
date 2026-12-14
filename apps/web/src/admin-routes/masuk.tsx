@@ -1,13 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { EyeIcon, EyeOffIcon, KeyRoundIcon } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { errorCode } from "@/api/fetcher";
 import { useLogin } from "@/api/generated/auth/auth";
-import {
-	getGetSignInPhotosQueryKey,
-	getSignInPhotos,
-} from "@/api/generated/public/public";
+import { useGetSignInPhotos } from "@/api/generated/public/public";
 import { AuthShell } from "@/components/auth-shell";
 import { photoSlides } from "@/components/login-carousel";
 import { Button } from "@/components/ui/button";
@@ -32,7 +28,6 @@ import { safeAdminRedirect } from "@/lib/safe-redirect";
 export const Route = createFileRoute("/masuk")({
 	validateSearch: (search: Record<string, unknown>): { ke?: string } =>
 		typeof search.ke === "string" ? { ke: search.ke } : {},
-	head: () => ({ meta: [{ title: "Masuk Pengelola Situs" }] }),
 	component: SignInPage,
 });
 
@@ -45,15 +40,16 @@ function SignInPage() {
 }
 
 function SignIn() {
+	useEffect(() => {
+		document.title = "Masuk Pengelola Situs";
+	}, []);
 	const { ke } = Route.useSearch();
 	const router = useRouter();
 	const [showPassword, setShowPassword] = useState(false);
 	const [remember, setRemember] = useState(false);
-	// The page is server-rendered, so support is only known after mount.
-	const [supported, setSupported] = useState(false);
+	const [supported] = useState(passkeysSupported);
 	const [passkeyPending, setPasskeyPending] = useState(false);
 	const [passkeyError, setPasskeyError] = useState<string | null>(null);
-	useEffect(() => setSupported(passkeysSupported()), []);
 
 	function signedIn(session: { csrf_token: string }) {
 		setCsrfToken(session.csrf_token);
@@ -63,12 +59,7 @@ function SignIn() {
 	const login = useLogin({ mutation: { onSuccess: signedIn } });
 	// Photos of published Albums, when there are any; the built-in slides
 	// otherwise, also while they load or when they cannot be had.
-	// Not the generated hook: its module is in the public entry chunk, and a
-	// hook there would drag react-query into the 120 KB public budget.
-	const photos = useQuery({
-		queryKey: getGetSignInPhotosQueryKey(),
-		queryFn: ({ signal }) => getSignInPhotos({ signal }),
-	});
+	const photos = useGetSignInPhotos();
 	const slides = photoSlides(photos.data ?? []);
 
 	async function onPasskey() {

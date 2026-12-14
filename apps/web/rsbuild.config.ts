@@ -5,12 +5,27 @@ import { mediaMiddleware } from "./dev-media";
 
 // Dev only: where the API writes Media Asset variants (`just dev` sets it).
 const mediaDir = process.env.PRANATA_MEDIA_DIR;
+// Dev only: the admin app's dev server (`bun run dev` starts both), and the
+// addresses sent to it: its pages and its assets. A looser copy of isAdminPath
+// (src/server/admin-shell.ts), whose `@/` imports the config loader cannot read.
+const ADMIN_DEV_URL = "http://localhost:3001";
+const ADMIN_DEV_PATH = /^\/(?:admin|admin-app|masuk|akses)(?:\/|$)/;
 
 export default defineConfig({
 	server: {
 		port: 3000,
-		// Dev only: forward API calls to the Rust API.
-		proxy: { "/api": process.env.PRANATA_API_URL ?? "http://127.0.0.1:8080" },
+		// Dev only: forward API calls to the Rust API, and the admin app's pages
+		// and assets to its own dev server (rsbuild.admin.config.ts, ADR 0010).
+		proxy: [
+			{
+				pathFilter: "/api",
+				target: process.env.PRANATA_API_URL ?? "http://127.0.0.1:8080",
+			},
+			{
+				pathFilter: (path) => ADMIN_DEV_PATH.test(path),
+				target: ADMIN_DEV_URL,
+			},
+		],
 		// Dev only: serve /media like Caddy does on an Installation.
 		setup: ({ action, server }) => {
 			if (action === "dev" && mediaDir) {

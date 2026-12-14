@@ -11,9 +11,10 @@ default:
 install:
     bun install --frozen-lockfile
 
-# The web dev server proxies /api to the API and serves /media from the media
-# directory. Values come from infra/dev/env.sh and are dev-only.
-# Run the API and the web dev server together (needs `just db-up db-migrate`).
+# The web dev server (port 3000) proxies /api to the API, serves /media from the
+# media directory, and proxies the admin app's addresses to its own dev server
+# (port 3001). Values come from infra/dev/env.sh and are dev-only.
+# Run the API and the web dev servers together (needs `just db-up db-migrate`).
 dev:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -96,7 +97,7 @@ deny:
 check-versions:
     tools/ci/check-versions.sh
 
-# Typecheck the web app.
+# Typecheck the web app: the public site and the admin app, each with its own router.
 typecheck:
     bun run --filter @pranata/web typecheck
 
