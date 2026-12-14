@@ -176,6 +176,7 @@ jobs:
           path: |
             apps/web/playwright-report
             apps/web/test-results
+            target/e2e/logs
           if-no-files-found: ignore
           retention-days: 7
 
@@ -207,6 +208,7 @@ jobs:
           name: lighthouse
           path: |
             target/lighthouse
+            target/e2e/logs
           if-no-files-found: ignore
           retention-days: 7
 
@@ -235,6 +237,7 @@ jobs:
           name: k6-summary
           path: |
             target/load
+            target/e2e/logs
           if-no-files-found: ignore
           retention-days: 7
 
