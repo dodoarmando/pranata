@@ -61,7 +61,10 @@ test("unknown admin address shows the admin 404", async ({ page }) => {
 	await expect(
 		main.getByRole("link", { name: "Kembali ke dasbor" }),
 	).toHaveAttribute("href", "/admin");
-	// Inside the admin layout, not the public site's.
+	// Inside the admin layout, whose top bar names the page, not the public site's.
+	await expect(
+		page.getByRole("heading", { level: 1, name: "Halaman tidak ditemukan" }),
+	).toBeVisible();
 	await expect(
 		page.getByRole("button", { name: "Buka atau tutup menu" }),
 	).toBeVisible();

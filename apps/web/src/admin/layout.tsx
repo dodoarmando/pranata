@@ -10,6 +10,7 @@ import { type ReactNode, useEffect, useMemo } from "react";
 import { toast } from "sonner";
 import { DashboardScreen } from "@/admin/dashboard";
 import { type VisibleGroup, visibleNav } from "@/admin/nav";
+import { NOT_FOUND_TITLE } from "@/admin/not-found";
 import { initials } from "@/admin/session";
 import { SudoProvider } from "@/admin/sudo";
 import { useLogout } from "@/api/generated/auth/auth";
@@ -113,6 +114,11 @@ export function AdminLayout({
 	children,
 }: Readonly<{ user: CurrentUser; children: ReactNode }>) {
 	const pathname = useRouterState({ select: (s) => s.location.pathname });
+	// Every admin screen is a child of the /admin route, so a match that ends
+	// at /admin itself is an address no screen answers (the admin 404).
+	const notFound = useRouterState({
+		select: (s) => s.matches.at(-1)?.routeId === "/admin",
+	});
 
 	// Dialogs, sheets and menus portal to <body>, so the neutral admin tokens
 	// have to live there rather than on a wrapper.
@@ -125,7 +131,7 @@ export function AdminLayout({
 		() => visibleNav(user.permissions),
 		[user.permissions],
 	);
-	const title = pageTitle(groups, pathname);
+	const title = notFound ? NOT_FOUND_TITLE : pageTitle(groups, pathname);
 
 	return (
 		<SudoProvider>
