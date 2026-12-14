@@ -18,6 +18,12 @@ RUN mkdir -p /out/node_modules && cp -rL apps/web/node_modules/srvx /out/node_mo
 # bun binary from the build stage: Google rebuilds it with Debian's security fixes,
 # while oven/bun's distroless tag only changes with a Bun release.
 FROM gcr.io/distroless/cc-debian13:nonroot
+ARG VERSION=dev
+ARG REVISION=unknown
+LABEL org.opencontainers.image.title="pranata-web" \
+      org.opencontainers.image.version="$VERSION" \
+      org.opencontainers.image.revision="$REVISION" \
+      org.opencontainers.image.licenses="AGPL-3.0-or-later"
 COPY --from=build /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
 COPY --from=build --chown=65532:65532 /out/node_modules ./node_modules
