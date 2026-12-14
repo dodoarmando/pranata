@@ -145,7 +145,7 @@ jobs:
         with:
           name: images
           path: images.tar.gz
-          retention-days: 1
+          retention-days: 3
           compression-level: 0
 
   e2e:
