@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { NONCE_PLACEHOLDER } from "@/lib/nonce";
 import { cspHeader } from "./csp";
 
@@ -16,4 +18,15 @@ export function createAdminShell(html: string): (nonce: string) => Response {
 				"content-security-policy": cspHeader(nonce),
 			},
 		});
+}
+
+// Reads the shell once, at start: a missing file stops the server there with
+// the cause, rather than failing a staff member's first visit.
+export function loadAdminShell(file: URL): (nonce: string) => Response {
+	if (!existsSync(file)) {
+		throw new Error(
+			`admin shell missing at ${fileURLToPath(file)}; run \`bun run build\``,
+		);
+	}
+	return createAdminShell(readFileSync(file, "utf8"));
 }

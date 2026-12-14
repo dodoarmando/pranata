@@ -1,19 +1,20 @@
-import { readFileSync } from "node:fs";
 import handler, { createServerEntry } from "@tanstack/react-start/server-entry";
-import { createAdminShell } from "./admin-shell";
+import { loadAdminShell } from "./admin-shell";
 import { createHandler } from "./handler";
 import { createHtmlCache } from "./html-cache";
 
 type StartOptions = Parameters<typeof handler.fetch>[1];
 
-// The admin app's HTML from its own build (rsbuild.admin.config.ts), relative
-// to the working directory (/app in the image). Read once at start, so a
-// missing file stops the server here rather than at a staff member's first
-// visit. The dev server proxies admin addresses to the admin dev server
+// The admin app's HTML from its own build (rsbuild.admin.config.ts), next to
+// this bundle: dist/server/index.js → dist/admin/index.html. Read once at
+// start. The dev server proxies admin addresses to the admin dev server
 // (rsbuild.config.ts), so dev never reaches the shell.
 const adminShell = import.meta.env.DEV
 	? () => new Response("Not found", { status: 404 })
-	: createAdminShell(readFileSync("dist/admin/index.html", "utf8"));
+	: loadAdminShell(
+			// Not an asset of this bundle: read at run time from beside it.
+			new URL(/* webpackIgnore: true */ "../admin/index.html", import.meta.url),
+		);
 
 // One handler for the process lifetime: the cache and single-flight map are shared.
 const handle = createHandler<StartOptions>({
