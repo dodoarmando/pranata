@@ -10,14 +10,6 @@ import { messageFor } from "@/lib/errors";
 import { AppQueryProvider } from "@/lib/query-client-provider";
 
 export const Route = createFileRoute("/akses")({
-	head: () => ({
-		meta: [
-			{ title: "Atur kata sandi" },
-			// Keep the page out of search results and referrers.
-			{ name: "robots", content: "noindex" },
-			{ name: "referrer", content: "no-referrer" },
-		],
-	}),
 	component: AccessPage,
 });
 
@@ -31,8 +23,14 @@ type TokenState =
 	| { status: "ready"; token: string };
 
 function AccessPage() {
+	useEffect(() => {
+		document.title = "Atur kata sandi";
+	}, []);
 	return (
 		<AppQueryProvider>
+			{/* Keep the page out of referrers; React puts it in <head>. The
+			    shell keeps every admin page out of search results. */}
+			<meta name="referrer" content="no-referrer" />
 			<Access />
 		</AppQueryProvider>
 	);

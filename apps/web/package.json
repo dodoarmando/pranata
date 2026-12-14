@@ -4,10 +4,10 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"dev": "rsbuild dev",
-		"build": "rsbuild build",
-		"typecheck": "tsc --noEmit",
-		"test": "rsbuild build && rstest run",
+		"dev": "rsbuild dev & rsbuild dev -c rsbuild.admin.config.ts --port 3001 & wait",
+		"build": "rsbuild build && rsbuild build -c rsbuild.admin.config.ts && bun scripts/place-admin-assets.ts",
+		"typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.admin.json",
+		"test": "bun run build && rstest run",
 		"gen": "orval --config orval.config.ts",
 		"size": "size-limit"
 	},
@@ -43,6 +43,7 @@
 		"@rstest/core": "^0.12.6",
 		"@size-limit/file": "^14.3.0",
 		"@tailwindcss/postcss": "^4.3.5",
+		"@tanstack/router-plugin": "^1.169.0",
 		"@types/leaflet": "^1.9.23",
 		"@types/node": "^26.6.6",
 		"@types/react": "^19.3.0",

@@ -1,0 +1,25 @@
+{
+	// The admin app (rsbuild.admin.config.ts), checked with its own router
+	// Register; the public site's routes and server stay out.
+	"extends": "./tsconfig.json",
+	"include": [
+		"src/admin",
+		"src/admin-routes",
+		"src/admin-app",
+		"src/admin-routeTree.gen.ts",
+		"src/components",
+		"src/lib",
+		"src/hooks",
+		"src/api",
+		"src/env.d.ts"
+	],
+	"exclude": [
+		// Public-only modules: they type their links against the public routes.
+		"src/components/site",
+		"src/lib/site",
+		"src/routes",
+		"src/router.tsx",
+		"src/routeTree.gen.ts",
+		"src/server"
+	]
+}
