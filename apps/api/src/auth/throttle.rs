@@ -2,6 +2,9 @@
 //! account for a while. The count lives in PostgreSQL, so it survives a
 //! restart and is shared by every API process.
 //!
+//! Sign-in and Sudo keep separate counters ([`FailureKind`]), so failures of
+//! one never lock the other.
+//!
 //! Unknown usernames are counted exactly like real ones, so a 429 never
 //! reveals whether a User exists. Only well-formed usernames are recorded,
 //! so junk input cannot grow the table.
@@ -12,6 +15,25 @@ use time::{Duration, OffsetDateTime};
 
 use super::normalise_username;
 use crate::ApiError;
+
+/// Which counter a failure belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FailureKind {
+    /// A wrong password at sign-in.
+    SignIn,
+    /// A wrong password when confirming Sudo Mode.
+    Sudo,
+}
+
+impl FailureKind {
+    /// The value stored in `login_failures.kind`.
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::SignIn => "sign_in",
+            Self::Sudo => "sudo",
+        }
+    }
+}
 
 /// How far back failed sign-ins count.
 pub const ACCOUNT_WINDOW: Duration = Duration::minutes(15);
@@ -27,7 +49,12 @@ const RETENTION: Duration = Duration::days(1);
 /// # Errors
 /// 429 `too_many_attempts` with `Retry-After` set to the seconds until the
 /// lock lifts; `Internal` when the query fails.
-pub async fn check(db: &PgPool, username: &str, now: OffsetDateTime) -> Result<(), ApiError> {
+pub async fn check(
+    db: &PgPool,
+    username: &str,
+    kind: FailureKind,
+    now: OffsetDateTime,
+) -> Result<(), ApiError> {
     let Ok(username) = normalise_username(username) else {
         return Ok(());
     };
@@ -35,9 +62,10 @@ pub async fn check(db: &PgPool, username: &str, now: OffsetDateTime) -> Result<(
     // one is the failure whose leaving the window lifts the lock.
     let newest = sqlx::query_scalar!(
         r#"SELECT at FROM login_failures
-           WHERE username = $1 AND at > $2
-           ORDER BY at DESC LIMIT $3"#,
+           WHERE username = $1 AND kind = $2 AND at > $3
+           ORDER BY at DESC LIMIT $4"#,
         username,
+        kind.as_str(),
         now - ACCOUNT_WINDOW,
         ACCOUNT_LIMIT,
     )
@@ -64,14 +92,16 @@ pub async fn check(db: &PgPool, username: &str, now: OffsetDateTime) -> Result<(
 pub async fn record_failure(
     db: &PgPool,
     username: &str,
+    kind: FailureKind,
     now: OffsetDateTime,
 ) -> anyhow::Result<()> {
     let Ok(username) = normalise_username(username) else {
         return Ok(());
     };
     sqlx::query!(
-        "INSERT INTO login_failures (username, at) VALUES ($1, $2)",
+        "INSERT INTO login_failures (username, kind, at) VALUES ($1, $2, $3)",
         username,
+        kind.as_str(),
         now,
     )
     .execute(db)
@@ -84,15 +114,24 @@ pub async fn record_failure(
     Ok(())
 }
 
-/// Forget the failures of `username`: the User signed in, or redeemed an
-/// Access Link (so an Administrator can unlock an account by issuing one).
+/// Forget the `kind` failures of `username`: the User signed in or redeemed an
+/// Access Link (so an Administrator can unlock an account by issuing one), or
+/// confirmed Sudo Mode.
 ///
 /// # Errors
 /// Fails when the delete fails.
-pub async fn clear(conn: &mut PgConnection, username: &str) -> anyhow::Result<()> {
-    sqlx::query!("DELETE FROM login_failures WHERE username = $1", username)
-        .execute(conn)
-        .await
-        .context("clearing failed sign-ins")?;
+pub async fn clear(
+    conn: &mut PgConnection,
+    username: &str,
+    kind: FailureKind,
+) -> anyhow::Result<()> {
+    sqlx::query!(
+        "DELETE FROM login_failures WHERE username = $1 AND kind = $2",
+        username,
+        kind.as_str(),
+    )
+    .execute(conn)
+    .await
+    .context("clearing failed sign-ins")?;
     Ok(())
 }

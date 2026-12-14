@@ -183,7 +183,7 @@ async fn success_clears_the_counter(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn wrong_sudo_password_counts_as_a_failure(pool: PgPool) {
+async fn wrong_sudo_password_counts_as_a_sudo_failure(pool: PgPool) {
     let h = Harness::new(pool);
     h.seed_user("budi").await;
     let signed = h.login("budi", PASSWORD).await;
@@ -201,10 +201,9 @@ async fn wrong_sudo_password_counts_as_a_failure(pool: PgPool) {
             .await;
         assert_eq!(reply.status, StatusCode::UNAUTHORIZED);
     }
-    let locked = h.login("budi", PASSWORD).await;
-    assert_eq!(locked.status, StatusCode::TOO_MANY_REQUESTS);
-    assert_eq!(locked.body["code"], "too_many_attempts");
-    // The locked account cannot confirm Sudo Mode either.
+    // Signing in has its own counter, so it is not locked.
+    assert_eq!(h.login("budi", PASSWORD).await.status, StatusCode::OK);
+    // The locked Sudo cannot be confirmed, even with the right password.
     let sudo = h
         .send(
             "/api/auth/sudo",
@@ -214,6 +213,55 @@ async fn wrong_sudo_password_counts_as_a_failure(pool: PgPool) {
         )
         .await;
     assert_eq!(sudo.status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(sudo.body["code"], "too_many_attempts");
+}
+
+#[sqlx::test]
+async fn successful_sign_in_keeps_sudo_failures(pool: PgPool) {
+    let h = Harness::new(pool);
+    h.seed_user("budi").await;
+    let signed = h.login("budi", PASSWORD).await;
+    let token = signed.token.unwrap();
+    let csrf = signed.body["csrf_token"].as_str().unwrap().to_owned();
+    for _ in 0..9 {
+        let reply = h
+            .send(
+                "/api/auth/sudo",
+                None,
+                Some((&token, &csrf)),
+                json!({"password": "wrong password"}),
+            )
+            .await;
+        assert_eq!(reply.status, StatusCode::UNAUTHORIZED);
+    }
+    // A successful sign-in clears the sign-in counter only.
+    assert_eq!(h.login("budi", PASSWORD).await.status, StatusCode::OK);
+    let sudo_failures = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "count!" FROM login_failures WHERE kind = 'sudo'"#
+    )
+    .fetch_one(&h.pool)
+    .await
+    .unwrap();
+    assert_eq!(sudo_failures, 9);
+    // One more wrong Sudo password is the tenth, so Sudo locks.
+    let tenth = h
+        .send(
+            "/api/auth/sudo",
+            None,
+            Some((&token, &csrf)),
+            json!({"password": "wrong password"}),
+        )
+        .await;
+    assert_eq!(tenth.status, StatusCode::UNAUTHORIZED);
+    let locked = h
+        .send(
+            "/api/auth/sudo",
+            None,
+            Some((&token, &csrf)),
+            json!({"password": PASSWORD}),
+        )
+        .await;
+    assert_eq!(locked.status, StatusCode::TOO_MANY_REQUESTS);
 }
 
 #[sqlx::test]

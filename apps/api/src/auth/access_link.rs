@@ -190,7 +190,7 @@ pub async fn redeem(
     let username = sqlx::query_scalar!("SELECT username FROM users WHERE id = $1", link.user_id.0)
         .fetch_one(&mut *tx)
         .await?;
-    throttle::clear(&mut tx, &username).await?;
+    throttle::clear(&mut tx, &username, throttle::FailureKind::SignIn).await?;
     audit::record(
         &mut tx,
         NewAuditEntry {
