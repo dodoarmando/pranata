@@ -34,16 +34,7 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           PUSH_BEFORE: ${{ github.event.before }}
           EVENT: ${{ github.event_name }}
-        run: |
-          if [ "$EVENT" = "pull_request" ]; then
-            from="origin/$BASE_REF"
-          elif [ "$PUSH_BEFORE" = "0000000000000000000000000000000000000000" ]; then
-            # First push of a branch: check everything after the root commit.
-            from="$(git rev-list --max-parents=0 HEAD | tail -n 1)"
-          else
-            from="$PUSH_BEFORE"
-          fi
-          just check-commits "$from"
+        run: just ci-commits
 
   lint:
     runs-on: ubuntu-latest
@@ -96,7 +87,7 @@ jobs:
       # Service containers start before checkout, so the init SQL is applied here.
       # The justfile's default DATABASE_URL already points at 127.0.0.1:55432.
       - name: Apply the database init SQL
-        run: psql "postgres://postgres@127.0.0.1:55432/pranata" -v ON_ERROR_STOP=1 -f infra/dev/postgres-init.sql
+        run: just db-init
       - run: just db-migrate
       - run: just check-sqlx
       - run: just test
@@ -148,9 +139,7 @@ jobs:
           js: "false"
       - run: just images
       - run: just scan-images
-      - name: Save the images
-        run: |
-          podman save --multi-image-archive localhost/pranata-api:local localhost/pranata-web:local | gzip -1 > images.tar.gz
+      - run: just images-save
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: images
@@ -167,13 +156,16 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: tools/ci/setup-rootless-podman.sh
+      - run: just podman-rootless
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: images
-      - run: podman load --input images.tar.gz
-      - run: bunx playwright install --with-deps chromium
-        working-directory: apps/web
+      - run: just images-load
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - run: just playwright-install
       - run: just e2e
         env:
           PRANATA_SKIP_IMAGES: "1"
@@ -196,13 +188,16 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: tools/ci/setup-rootless-podman.sh
+      - run: just podman-rootless
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: images
-      - run: podman load --input images.tar.gz
-      - run: bunx playwright install --with-deps chromium
-        working-directory: apps/web
+      - run: just images-load
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - run: just playwright-install
       - run: just perf
         env:
           PRANATA_SKIP_IMAGES: "1"
@@ -210,7 +205,8 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lighthouse
-          path: target/lighthouse
+          path: |
+            target/lighthouse
           if-no-files-found: ignore
           retention-days: 7
 
@@ -225,11 +221,11 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           js: "false"
-      - run: tools/ci/setup-rootless-podman.sh
+      - run: just podman-rootless
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: images
-      - run: podman load --input images.tar.gz
+      - run: just images-load
       - run: just load
         env:
           PRANATA_SKIP_IMAGES: "1"
@@ -237,7 +233,8 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: k6-summary
-          path: target/load
+          path: |
+            target/load
           if-no-files-found: ignore
           retention-days: 7
 
@@ -252,11 +249,11 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           js: "false"
-      - run: tools/ci/setup-rootless-podman.sh
+      - run: just podman-rootless
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: images
-      - run: podman load --input images.tar.gz
+      - run: just images-load
       - run: just infra-test
         env:
           PRANATA_SKIP_IMAGES: "1"

@@ -56,6 +56,10 @@ db-up:
     done
     echo "db-up: postgres ready on 127.0.0.1:55432"
 
+# Apply the database init SQL (roles and grants) to the dev or CI database.
+db-init:
+    psql "postgres://postgres@127.0.0.1:55432/pranata" -v ON_ERROR_STOP=1 -f infra/dev/postgres-init.sql
+
 # Apply database migrations with the owner role. The default URL holds the
 # dev-only owner password from infra/dev/postgres-init.sql; real installations
 # set MIGRATION_DATABASE_URL. (sqlx-cli, so it works before the crate compiles).
@@ -78,12 +82,28 @@ check: check-api check-web check-trace check-village-data
 check-commits from="origin/main":
     bunx commitlint --from {{ from }} --to HEAD
 
+# Reads EVENT, BASE_REF and PUSH_BEFORE from the environment (the workflow sets them).
+# CI: validate the commits of a pull request or push.
+ci-commits:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ "${EVENT:?set EVENT}" = "pull_request" ]; then
+        from="origin/${BASE_REF:?set BASE_REF}"
+    elif [ "${PUSH_BEFORE:?set PUSH_BEFORE}" = "0000000000000000000000000000000000000000" ]; then
+        # First push of a branch: check everything after the root commit.
+        from="$(git rev-list --max-parents=0 HEAD | tail -n 1)"
+    else
+        from="$PUSH_BEFORE"
+    fi
+    just check-commits "$from"
+
 # Lint without a database: Biome, rustfmt, clippy on the offline sqlx data, village data.
 lint:
     bunx biome ci
     cargo fmt --all --check
     SQLX_OFFLINE=true cargo clippy --workspace --all-targets --locked -- -D warnings
     tools/no-village-data.sh
+    tools/ci/check-workflows.sh .github/workflows/ci.yml
 
 # Verify the committed sqlx offline data matches the queries (needs a migrated database).
 check-sqlx:
@@ -197,10 +217,28 @@ images tag="local":
     fi
     labels=()
     if [ -n "${PRANATA_IMAGE_SOURCE:-}" ]; then
-        labels=(--label "org.opencontainers.image.source=$PRANATA_IMAGE_SOURCE")
+        labels+=(--label "org.opencontainers.image.source=$PRANATA_IMAGE_SOURCE")
     fi
     podman build --platform linux/amd64 "${labels[@]}" -f apps/api/Containerfile -t pranata-api:{{ tag }} .
     podman build --platform linux/amd64 "${labels[@]}" -f apps/web/Containerfile -t pranata-web:{{ tag }} .
+
+# CI: write the local images to images.tar.gz for the jobs that need them.
+images-save tag="local":
+    podman save --multi-image-archive localhost/pranata-api:{{ tag }} localhost/pranata-web:{{ tag }} | gzip -1 > images.tar.gz
+
+# CI: load the images written by images-save.
+images-load:
+    podman load --input images.tar.gz
+
+# CI: prepare the runner for rootless Podman pods with enforced cgroup limits.
+podman-rootless:
+    tools/ci/setup-rootless-podman.sh
+
+# No --with-deps: the CI runner image already carries Chrome's libraries, and the
+# apt mirrors failed the job twice.
+# Install the Chromium that Playwright drives.
+playwright-install:
+    cd apps/web && bunx playwright install chromium
 
 # Scan the api and web images for HIGH and CRITICAL vulnerabilities that have a
 # fix available (D-48), with Trivy from its official image. Fails on any finding.
