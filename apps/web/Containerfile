@@ -14,7 +14,11 @@ RUN cd apps/web && bun run build
 # The server bundle is self-contained; only the srvx launcher is needed at run time.
 RUN mkdir -p /out/node_modules && cp -rL apps/web/node_modules/srvx /out/node_modules/srvx
 
-FROM docker.io/oven/bun:1.4-distroless
+# Distroless cc (glibc, libgcc, libstdc++), the same base as the API image, with the
+# bun binary from the build stage: Google rebuilds it with Debian's security fixes,
+# while oven/bun's distroless tag only changes with a Bun release.
+FROM gcr.io/distroless/cc-debian13:nonroot
+COPY --from=build /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
 COPY --from=build --chown=65532:65532 /out/node_modules ./node_modules
 COPY --from=build --chown=65532:65532 /src/apps/web/dist/server ./dist/server
