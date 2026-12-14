@@ -43,6 +43,30 @@ async fn every_response_has_a_request_id(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn odd_request_ids_are_replaced(pool: PgPool) {
+    for odd in [
+        "a".repeat(65),
+        "has space".to_owned(),
+        "line\\nbreak".to_owned(),
+        "caf\u{e9}".to_owned(),
+        "semi;colon".to_owned(),
+    ] {
+        let response = get(pool.clone(), "/api/healthz", Some(&odd)).await;
+        let id = response.headers()["x-request-id"].to_str().unwrap();
+        assert_ne!(id, odd);
+        assert!(uuid::Uuid::parse_str(id).is_ok(), "not a uuid: {id}");
+    }
+}
+
+#[sqlx::test]
+async fn well_formed_request_id_is_echoed(pool: PgPool) {
+    for good in ["a", &"A".repeat(64), "req-1.2_3"] {
+        let response = get(pool.clone(), "/api/healthz", Some(good)).await;
+        assert_eq!(response.headers()["x-request-id"], good);
+    }
+}
+
+#[sqlx::test]
 async fn unknown_route_is_problem_json(pool: PgPool) {
     let response = get(pool, "/api/nope", None).await;
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
