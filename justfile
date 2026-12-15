@@ -257,6 +257,11 @@ test-publish-images:
 # Offline tests of the CI helper scripts that need no podman (scratch git repositories, shims).
 test-ci-scripts:
     tools/ci/previous-release.test.sh
+    tools/ci/check-split-version.test.sh
+
+# Fail when release v<pranata_split_migrate_since> was cut without the split migrate step.
+check-split-version:
+    tools/ci/check-split-version.sh
 
 # CI: load the images written by images-save.
 images-load:
@@ -319,13 +324,15 @@ e2e: images
     bunx playwright install chromium
     bunx playwright test
 
-# Starts the pod with the local images, which migrate it, seeds it, swaps its api
-# and web for N-1's released images (ghcr.io), then runs the compat spec on them.
+# Checks the split migrate gate first (check-split-version). Then starts the pod with
+# the local images, which migrate it, seeds it, swaps its api and web for N-1's
+# released images (ghcr.io), then runs the compat spec on them.
 # Run the previous release (N-1) on this change's schema (D-50).
 compat: images
     #!/usr/bin/env bash
     set -euo pipefail
     root="{{ justfile_directory() }}"
+    "$root/tools/ci/check-split-version.sh"
     previous="$("$root/tools/ci/previous-release.sh")"
     echo "compat: previous release is $previous"
     trap 'status=$?; if [ "$status" -ne 0 ]; then "$root/infra/dev/stack.sh" logs "$root/target/e2e/logs" || true; fi; "$root/infra/dev/stack.sh" down' EXIT
