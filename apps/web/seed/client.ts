@@ -9,9 +9,19 @@ import {
 	getUploadMediaUrl,
 } from "../src/api/generated/media/media";
 
-// Bun's fetch takes `tls` (Caddy's internal CA is not trusted here); the DOM
+// Bun's fetch takes `tls` (to accept the e2e pod's internal CA); the DOM
 // typings do not know it, so the option bag is typed once, here.
 type BunRequestInit = RequestInit & { tls: { rejectUnauthorized: boolean } };
+
+export type SignIn = {
+	origin: string;
+	username: string;
+	password: string;
+	// A first Administrator's /akses#token link, redeemed with `password` first.
+	accessLink?: string;
+	// Accept an untrusted certificate: only for the e2e pods' internal CA.
+	insecureTls: boolean;
+};
 
 const READY_TIMEOUT_MS = 60_000;
 
@@ -21,33 +31,37 @@ const READY_TIMEOUT_MS = 60_000;
 export class SeedClient {
 	private constructor(
 		private readonly origin: string,
+		private readonly insecureTls: boolean,
 		private readonly cookie: string,
 		private readonly csrf: string,
 	) {}
 
-	static async signIn(
-		origin: string,
-		accessLink: string,
-		username: string,
-		password: string,
-	): Promise<SeedClient> {
+	static async signIn({
+		origin,
+		username,
+		password,
+		accessLink,
+		insecureTls,
+	}: SignIn): Promise<SeedClient> {
 		const json = { "content-type": "application/json" };
-		const token = new URL(accessLink).hash.slice(1);
-		// A link that was redeemed by an earlier (interrupted) run is refused;
-		// the password is already set then, so the sign-in below still works.
-		await rawFetch(origin, getSetPasswordWithAccessLinkUrl(), {
-			method: "POST",
-			headers: json,
-			body: JSON.stringify({ token, password }),
-		});
-		const login = await rawFetch(origin, getLoginUrl(), {
+		if (accessLink) {
+			const token = new URL(accessLink).hash.slice(1);
+			// A link that was redeemed by an earlier (interrupted) run is refused;
+			// the password is already set then, so the sign-in below still works.
+			await rawFetch(origin, insecureTls, getSetPasswordWithAccessLinkUrl(), {
+				method: "POST",
+				headers: json,
+				body: JSON.stringify({ token, password }),
+			});
+		}
+		const login = await rawFetch(origin, insecureTls, getLoginUrl(), {
 			method: "POST",
 			headers: json,
 			body: JSON.stringify({ username, password }),
 		});
 		if (!login.ok) {
 			throw new Error(
-				`seed: sign-in failed: ${login.status} ${await login.text()}`,
+				`seed: sign-in failed: POST ${getLoginUrl()} -> ${login.status} ${await login.text()}`,
 			);
 		}
 		const cookie = login.headers
@@ -55,7 +69,7 @@ export class SeedClient {
 			.map((line) => line.split(";")[0])
 			.join("; ");
 		const body = (await login.json()) as { csrf_token: string };
-		return new SeedClient(origin, cookie, body.csrf_token);
+		return new SeedClient(origin, insecureTls, cookie, body.csrf_token);
 	}
 
 	get<T>(path: string): Promise<T> {
@@ -88,7 +102,7 @@ export class SeedClient {
 			new Blob([readFileSync(file)], { type }),
 			basename(file),
 		);
-		const res = await rawFetch(this.origin, path, {
+		const res = await rawFetch(this.origin, this.insecureTls, path, {
 			method: "POST",
 			headers: { cookie: this.cookie, "x-csrf-token": this.csrf },
 			body: form,
@@ -127,7 +141,7 @@ export class SeedClient {
 			"x-csrf-token": this.csrf,
 		};
 		if (body !== undefined) headers["content-type"] = "application/json";
-		const res = await rawFetch(this.origin, path, {
+		const res = await rawFetch(this.origin, this.insecureTls, path, {
 			method,
 			headers,
 			body: body === undefined ? undefined : JSON.stringify(body),
@@ -150,14 +164,22 @@ export class SeedClient {
 	}
 }
 
-function rawFetch(
+// A request that names itself when it cannot reach the server at all.
+async function rawFetch(
 	origin: string,
+	insecureTls: boolean,
 	path: string,
 	init: RequestInit,
 ): Promise<Response> {
 	const options: BunRequestInit = {
 		...init,
-		tls: { rejectUnauthorized: false },
+		tls: { rejectUnauthorized: !insecureTls },
 	};
-	return fetch(`${origin}${path}`, options);
+	try {
+		return await fetch(`${origin}${path}`, options);
+	} catch (error) {
+		throw new Error(
+			`seed: ${init.method ?? "GET"} ${path} failed: ${(error as Error).message}`,
+		);
+	}
 }
