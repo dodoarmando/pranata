@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 pattern='Sidomukti|Sukamaju'
-allowed='^(apps/api/seed/|docs/|CONTEXT\.md:)|(^|/)fixtures/|^tools/no-village-data\.sh:'
+allowed='^(apps/api/seed/|apps/web/seed/demo/|docs/|CONTEXT\.md:)|(^|/)fixtures/|^tools/no-village-data\.sh:'
 
 # git grep searches tracked files only; exit 1 means no match (fine), >=2 is a real error (fatal).
 # The allow-list also exempts this script, which contains the pattern itself.

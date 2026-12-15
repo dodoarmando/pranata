@@ -110,12 +110,13 @@ async function main(): Promise<void> {
 	}
 	const started = Date.now();
 	const now = new Date();
-	const api = await SeedClient.signIn(
-		ORIGIN,
-		seedAdminAccessLink(),
-		SEED_ADMIN_USERNAME,
-		SEED_ADMIN_PASSWORD,
-	);
+	const api = await SeedClient.signIn({
+		origin: ORIGIN,
+		username: SEED_ADMIN_USERNAME,
+		password: SEED_ADMIN_PASSWORD,
+		accessLink: seedAdminAccessLink(),
+		insecureTls: true,
+	});
 	const scratch = mkdtempSync(join(tmpdir(), "pranata-seed-"));
 	try {
 		await seed(api, now, scratch);

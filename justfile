@@ -358,6 +358,38 @@ load: images
         -e BASE_URL="https://localhost:${PRANATA_E2E_PORT:-8443}" \
         docker.io/grafana/k6:2.4.0 run --summary-export=/out/summary.json /load/public.js
 
-# Load seed data (plan R1-E).
-seed:
-    @echo "seed: not implemented yet (plan R1-E)"
+# PRANATA_SEED_USERNAME and PRANATA_SEED_PASSWORD come from the environment, never argv;
+# PRANATA_SEED_ACCESS_LINK (the first Administrator's link), when set, is redeemed with that
+# password first. Exits 3, writing nothing, when the Installation already has a Village.
+# Fill an empty Installation through its admin API (only `demo`, D-56): just seed demo https://...
+seed kind origin:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    kind={{ quote(kind) }}
+    if [ "$kind" != "demo" ]; then
+        echo "seed: unknown kind $kind; only demo exists" >&2
+        exit 1
+    fi
+    exec bun apps/web/seed/demo/run.ts --origin {{ quote(origin) }}
+
+# Run the demo seed on a fresh --no-init pod, check the site it fills, and check that a second run refuses it (exit 3).
+seed-check: images
+    #!/usr/bin/env bash
+    set -euo pipefail
+    root="{{ justfile_directory() }}"
+    trap 'status=$?; if [ "$status" -ne 0 ]; then "$root/infra/dev/stack.sh" logs "$root/target/e2e/logs" --no-init || true; fi; "$root/infra/dev/stack.sh" down --no-init' EXIT
+    "$root/infra/dev/stack.sh" up --no-init
+    origin="https://localhost:${PRANATA_E2E_NOINIT_PORT:-8444}"
+    # The --no-init pod's first Administrator (apps/web/e2e/stack.ts): test values, not secrets.
+    export PRANATA_SEED_USERNAME=siap PRANATA_SEED_PASSWORD=siap-password-123 PRANATA_SEED_INSECURE_TLS=1
+    PRANATA_SEED_ACCESS_LINK="$(cat "$root/target/e2e/access-link-setup.txt")"
+    export PRANATA_SEED_ACCESS_LINK
+    "{{ just_executable() }}" --justfile "$root/justfile" seed demo "$origin"
+    (cd "$root/apps/web" && bunx playwright install chromium && bunx playwright test --project demo-seed)
+    status=0
+    "{{ just_executable() }}" --justfile "$root/justfile" seed demo "$origin" || status=$?
+    if [ "$status" -ne 3 ]; then
+        echo "seed-check: the second run exited $status, not 3" >&2
+        exit 1
+    fi
+    echo "seed-check: the second run refused the filled Installation"
