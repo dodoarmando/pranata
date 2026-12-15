@@ -5,6 +5,12 @@ pranata_domain: ""
 pranata_version: ""
 # acme: Let's Encrypt through Caddy. internal: Caddy's own CA (tests only).
 pranata_tls: acme
+# With acme, stop before Caddy starts unless pranata_domain resolves to
+# pranata_public_ip: Let's Encrypt rate-limits failed attempts (D-49).
+pranata_dns_check: true
+# The address the domain must resolve to; the default is the address of the
+# host's default IPv4 route. Set it when the server sits behind NAT.
+pranata_public_ip: "{{ ansible_facts['default_ipv4']['address'] | default('') }}"
 
 # First Administrator, used only while no User exists. The Village is set up
 # afterwards in the Setup Wizard.

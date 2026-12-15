@@ -20,6 +20,11 @@
     quiet: true
   tags: [always]
 
+# Before anything changes, and long before Caddy asks for a certificate.
+- name: Check the domain points at this server
+  ansible.builtin.import_tasks: dns_check.yml
+  tags: [dns_check]
+
 - name: Prepare the base system
   ansible.builtin.import_tasks: base.yml
   tags: [base]
