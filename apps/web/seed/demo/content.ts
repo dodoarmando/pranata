@@ -715,8 +715,9 @@ function amounts(
 	return { income, spending, financing };
 }
 
-// Two fiscal years: 2025 with both Semester realisations (cumulative: up to 30
-// June, then up to 31 December), 2026 with an amendment and Semester I.
+// Two fiscal years, each with both Semester realisations (cumulative: up to
+// 30 June, then up to 31 December); 2026 also has an amendment, the newest
+// version, so /apbdes shows "Versi Perubahan" and Semester II.
 export const APBDES: {
 	year: number;
 	versions: { adoptedOn: string; amounts: AmountsInput }[];
@@ -862,6 +863,28 @@ export const APBDES: {
 						community: 51_000_000,
 						empowerment: 99_000_000,
 						emergency: 15_000_000,
+					},
+					{ receipts: 52_000_000, expenditures: 0 },
+				),
+			},
+			{
+				semester: 2,
+				amounts: amounts(
+					{
+						pad: 46_200_000,
+						dana_desa: 1_050_000_000,
+						tax_share: 38_900_000,
+						add: 640_000_000,
+						province_aid: 150_000_000,
+						regency_aid: 60_000_000,
+						other: 4_300_000,
+					},
+					{
+						governance: 648_500_000,
+						development: 884_000_000,
+						community: 121_000_000,
+						empowerment: 233_500_000,
+						emergency: 52_000_000,
 					},
 					{ receipts: 52_000_000, expenditures: 0 },
 				),
