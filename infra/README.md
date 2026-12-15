@@ -478,24 +478,6 @@ target/infra/bin/ansible <host> -i "$PRANATA_INVENTORY" -c local \
 
 Repeat it with each secret's name. It prints only the length (`"msg": 64`).
 
-### An Installation provisioned before `pranata_db_superuser_password`
-
-Installations provisioned before this variable existed derived the superuser
-password from two other secrets. Add the variable with the value they use
-today, then provision again. This prints it in your terminal only; do not
-paste it anywhere else:
-
-```sh
-target/infra/bin/ansible <host> -i "$PRANATA_INVENTORY" -c local \
-  -m ansible.builtin.debug \
-  -a "msg={{ (pranata_db_owner_password ~ pranata_purge_token) | hash('sha256') }}"
-```
-
-Encrypt the printed value as `pranata_db_superuser_password` (see above) and
-run `just provision <host>`. Provisioning stores it as the Podman secret
-`pranata-db-superuser` and sets it on the database; a new value works the same
-way.
-
 ## Provision
 
 Check that the release exists as images: the package pages of
@@ -1499,10 +1481,25 @@ running version.
   for `/_internal/` from outside, and a local user still needs the purge token
   to use it.
 
-## Maintainer notes
+## Appendix: an Installation provisioned before `pranata_db_superuser_password`
 
-Cutting a release is described in `docs/release.md`. Before R1 is released,
-someone other than the author must follow this guide on a fresh VPS, and the
-result is recorded in the release pull request (D-54). Fix anything that
-tripped them in this file.
+Skip this on a new Installation. It is only for an Installation provisioned
+by an older version of this repository, which had no
+`pranata_db_superuser_password` in its inventory.
 
+Installations provisioned before this variable existed derived the superuser
+password from two other secrets. Add the variable with the value they use
+today, then provision again. This prints it in your terminal only; do not
+paste it anywhere else:
+
+```sh
+target/infra/bin/ansible <host> -i "$PRANATA_INVENTORY" -c local \
+  -m ansible.builtin.debug \
+  -a "msg={{ (pranata_db_owner_password ~ pranata_purge_token) | hash('sha256') }}"
+```
+
+Encrypt the printed value as `pranata_db_superuser_password` (see
+[Generate and encrypt the secrets](#generate-and-encrypt-the-secrets)) and
+run `just provision <host>`. Provisioning stores it as the Podman secret
+`pranata-db-superuser` and sets it on the database; a new value works the same
+way.
