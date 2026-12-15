@@ -521,6 +521,18 @@ grep -q "no recorded previous version on $name; deploy a version with just deplo
 in_container mv /home/pranata/.pranata-version.kept /home/pranata/.pranata-version
 expect_release "$local2" "after the refused rollback" || exit 1
 
+echo "infra-test: rollback refuses a record that names the running version"
+in_container cp -p /home/pranata/.pranata-version /home/pranata/.pranata-version.kept
+in_container sh -c "echo '$local2' > /home/pranata/.pranata-version"
+if just_infra "$work/inventory.yml" rollback "$name" | tee "$work/rollback-same.log"; then
+    echo "infra-test: a rollback to the running version should fail" >&2
+    exit 1
+fi
+grep -q "the recorded version on $name is the one it runs; nothing to roll back to" "$work/rollback-same.log" ||
+    { echo "infra-test: the rollback did not say that the record names the running version" >&2; exit 1; }
+in_container mv /home/pranata/.pranata-version.kept /home/pranata/.pranata-version
+expect_release "$local2" "after the refused rollback to the running version" || exit 1
+
 # A host that refuses connections at once. Each inventory is a directory whose
 # files Ansible reads in name order, which sets the order of the deploy.
 cat >"$work/unreachable.yml" <<YAML
@@ -562,6 +574,21 @@ fi
 expect_release "$version" "after deploy all stopped before it" || exit 1
 
 echo "infra-test: rollback failure is reported"
+# A failed deploy that recovers keeps the record: it still names the release
+# before the one the host runs again, the target of the next rollback.
+before="$(recorded)"
+[ -n "$before" ] && [ "$before" != "$version" ] ||
+    { echo "infra-test: want a record other than $version before the failed deploy, got '$before'" >&2; exit 1; }
+if play infra/deploy.yml -e pranata_version=9.9.9 | tee "$work/deploy-recovered.log"; then
+    echo "infra-test: deploying a missing version should have failed" >&2
+    exit 1
+fi
+grep -q "rolled back to $version" "$work/deploy-recovered.log" ||
+    { echo "infra-test: the deploy did not report the rollback" >&2; exit 1; }
+[ "$(recorded)" = "$before" ] ||
+    { echo "infra-test: the recovered deploy left the record at '$(recorded)', want $before" >&2; exit 1; }
+expect_release "$version" "after the recovered deploy" || exit 1
+echo "  the record still names $before"
 # The version to return to is gone: deploy a tag, then remove it from the
 # Installation, so moving back to it after a failed deploy cannot start.
 missing="$version-missing"

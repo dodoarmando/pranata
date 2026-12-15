@@ -35,6 +35,12 @@
         fail_msg: "no recorded previous version on {{ inventory_hostname }}; deploy a version with just deploy instead"
         quiet: true
 
+    - name: Refuse a record that names the running version
+      ansible.builtin.assert:
+        that: pranata_target != pranata_running_release
+        fail_msg: "the recorded version on {{ inventory_hostname }} is the one it runs; nothing to roll back to"
+        quiet: true
+
     - name: Move back to the recorded version
       ansible.builtin.include_role:
         name: pranata

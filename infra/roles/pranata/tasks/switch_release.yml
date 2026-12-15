@@ -2,9 +2,21 @@
 # Moves the Installation from `pranata_running_release` to `pranata_target`.
 # It first records the release it leaves in ~pranata/.pranata-version, which
 # `just rollback` returns to; moving to the release it already runs keeps the
-# record as it is. When the target fails its health check, it moves
-# back to the release it left and fails with `pranata_switch_failed`; when that
-# fails too, it reports ROLLBACK FAILED.
+# record as it is. When the target fails its health check, it moves back to
+# the release it left, puts the record back as it was, and fails with
+# `pranata_switch_failed`. When the move back fails too, it reports ROLLBACK
+# FAILED and keeps the release it left as the record.
+- name: Look for the record as it is before the move
+  ansible.builtin.stat:
+    path: "{{ pranata_home }}/.pranata-version"
+  register: pranata_record_before
+
+- name: Read the record as it is before the move
+  ansible.builtin.slurp:
+    src: "{{ pranata_home }}/.pranata-version"
+  register: pranata_record_before_content
+  when: pranata_record_before.stat.exists
+
 - name: Move with a rollback on failure
   block:
     - name: Record the release it leaves
@@ -34,6 +46,23 @@
               ROLLBACK FAILED on {{ inventory_hostname }}: still on
               {{ pranata_target }}; site may be down. Previous version was
               {{ pranata_running_release }}.
+
+    # The host runs the release it left again, so the record must keep naming
+    # the release before that one: the target of the next `just rollback`.
+    - name: Put the record back as it was
+      ansible.builtin.copy:
+        dest: "{{ pranata_home }}/.pranata-version"
+        content: "{{ pranata_record_before_content.content | b64decode }}"
+        owner: "{{ pranata_user }}"
+        group: "{{ pranata_user }}"
+        mode: "0644"
+      when: pranata_record_before.stat.exists
+
+    - name: Remove the record the move wrote
+      ansible.builtin.file:
+        path: "{{ pranata_home }}/.pranata-version"
+        state: absent
+      when: not pranata_record_before.stat.exists
 
     - name: Report the failed move
       ansible.builtin.fail:
