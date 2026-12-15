@@ -109,6 +109,14 @@ if ! diff <(sed -n '/encode zstd gzip/,$p' infra/dev/Caddyfile) <(sed -n '/encod
     echo "check-infra: Caddyfile.j2 routes differ from infra/dev/Caddyfile" >&2
     exit 1
 fi
+# The server options too: e2e runs the dev Caddyfile, so it must time out alike.
+servers_block() { sed -n '/^\tservers {$/,/^\t}$/p' "$1"; }
+if ! diff <(servers_block infra/dev/Caddyfile) <(servers_block "$work/Caddyfile"); then
+    echo "check-infra: Caddyfile.j2 server options differ from infra/dev/Caddyfile" >&2
+    exit 1
+fi
+servers_block "$work/Caddyfile" | grep -q 'read_header 10s' ||
+    { echo "check-infra: Caddyfile.j2 sets no read_header timeout" >&2; exit 1; }
 
 # Without trusted proxies Caddy overwrites a client's X-Forwarded-For with the
 # real address, which the api trusts for its per-address limit (D-34, ADR 0009).

@@ -9,6 +9,11 @@
 	# Only 443/tcp is opened in the firewall, so do not advertise HTTP/3.
 	servers {
 		protocols h1 h2
+		# A client that trickles its headers or idles holds a connection open.
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
 	}
 }
 
@@ -25,8 +30,15 @@
 		?X-Content-Type-Options "nosniff"
 		?Referrer-Policy "strict-origin-when-cross-origin"
 	}
+	# Do not name the server software (D-36).
+	header -Server
 
 	handle /api/* {
+		# Above the api's own 20 MB document limit, so a body the api would
+		# take always reaches it; anything far larger stops here.
+		request_body {
+			max_size 25MB
+		}
 		reverse_proxy 127.0.0.1:8080
 	}
 
