@@ -13,89 +13,17 @@
         fail_msg: Pass the version with -e pranata_version=x.y.z
         quiet: true
 
-    # release.yml renders api.env and migrate.env from these; an empty one would
-    # write a broken env file and take the api down.
-    - name: Check the variables a release renders
-      ansible.builtin.assert:
-        that: lookup('ansible.builtin.vars', item) | default('', true) | length > 0
-        fail_msg: "Set {{ item }} in your inventory (see infra/inventory.example.yml)."
-        quiet: true
-      loop:
-        - pranata_domain
-        - pranata_db_owner_password
-        - pranata_db_app_password
-        - pranata_purge_token
-      loop_control:
-        label: "{{ item }}"
-
-    - name: Learn the user's runtime directory
+    - name: Check the Installation can move
       ansible.builtin.import_role:
         name: pranata
-        tasks_from: user_env.yml
+        tasks_from: release_checks.yml
 
-    - name: Look up the release that runs now
-      ansible.builtin.import_role:
+    - name: Move to the new version
+      ansible.builtin.include_role:
         name: pranata
-        tasks_from: current_release.yml
-
-    - name: Refuse an Installation that was never provisioned
-      ansible.builtin.assert:
-        that: pranata_running_release | length > 0
-        fail_msg: "{{ inventory_hostname }} has no pranata-api unit; run just provision first."
-        quiet: true
-
-    - name: Look for the database network unit
-      ansible.builtin.stat:
-        path: "{{ pranata_home }}/.config/containers/systemd/pranata-db.network"
-      register: pranata_db_network_unit
-
-    - name: Refuse an Installation provisioned by an older role
-      ansible.builtin.assert:
-        that: pranata_db_network_unit.stat.exists
-        fail_msg: >-
-          {{ inventory_hostname }} lacks the pranata-db network that this release's
-          units use; run just provision {{ inventory_hostname }} first.
-        quiet: true
-
-    - name: Remember the version to return to
-      ansible.builtin.set_fact:
-        pranata_previous: "{{ pranata_running_release }}"
-
-    - name: Deploy with a rollback on failure
-      block:
-        - name: Record the current version
-          ansible.builtin.copy:
-            dest: "{{ pranata_home }}/.pranata-version"
-            content: "{{ pranata_previous }}\n"
-            owner: "{{ pranata_user }}"
-            group: "{{ pranata_user }}"
-            mode: "0644"
-
-        - name: Move to the new version
-          ansible.builtin.include_role:
-            name: pranata
-            tasks_from: release.yml
-          vars:
-            pranata_release: "{{ pranata_version }}"
-      rescue:
-        - name: Roll back to the previous version
-          block:
-            - name: Move back to the previous version
-              ansible.builtin.include_role:
-                name: pranata
-                tasks_from: release.yml
-              vars:
-                pranata_release: "{{ pranata_previous }}"
-          rescue:
-            - name: Report the failed rollback
-              ansible.builtin.fail:
-                msg: >-
-                  ROLLBACK FAILED on {{ inventory_hostname }}: still on
-                  {{ pranata_version }}; site may be down. Previous version was
-                  {{ pranata_previous }}.
-
-        - name: Report the failed deploy
-          ansible.builtin.fail:
-            msg: >-
-              Deploying {{ pranata_version }} failed its health check;
-              rolled back to {{ pranata_previous }}.
+        tasks_from: switch_release.yml
+      vars:
+        pranata_target: "{{ pranata_version }}"
+        pranata_switch_failed: >-
+          Deploying {{ pranata_version }} failed its health check;
+          rolled back to {{ pranata_running_release }}.

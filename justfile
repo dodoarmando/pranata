@@ -202,6 +202,11 @@ deploy host version: infra-tools
     PATH="{{ justfile_directory() }}/target/infra/bin:$PATH" ANSIBLE_CONFIG="{{ justfile_directory() }}/infra/ansible.cfg" \
         ansible-playbook -i "${PRANATA_INVENTORY:?set PRANATA_INVENTORY to your inventory file}" infra/deploy.yml -l {{ host }} -e pranata_version={{ version }}
 
+# Move one Installation (or `all`) back to the version its last deploy or rollback recorded.
+rollback host: infra-tools
+    PATH="{{ justfile_directory() }}/target/infra/bin:$PATH" ANSIBLE_CONFIG="{{ justfile_directory() }}/infra/ansible.cfg" \
+        ansible-playbook -i "${PRANATA_INVENTORY:?set PRANATA_INVENTORY to your inventory file}" infra/rollback.yml -l {{ host }}
+
 # Fail when real village data leaks outside allowed paths.
 check-village-data:
     tools/no-village-data.sh

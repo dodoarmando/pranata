@@ -4,6 +4,7 @@
 - name: Start the health deadline
   ansible.builtin.set_fact:
     pranata_health_deadline: "{{ now(utc=true).timestamp() | int + pranata_health_timeout | int }}"
+    pranata_health_version: "{{ pranata_reported_versions[pranata_release] | default(pranata_release) }}"
 
 - name: Wait for the release to report its version
   ansible.builtin.command:
@@ -24,15 +25,17 @@
   delay: 2
   until: >-
     (pranata_health.rc == 0 and
-     pranata_health.stdout is regex('"version"\s*:\s*"' ~ (pranata_release | regex_escape) ~ '"'))
+     pranata_health.stdout is regex('"version"\s*:\s*"' ~ (pranata_health_version | regex_escape) ~ '"'))
     or now(utc=true).timestamp() | int > pranata_health_deadline|int
 
 - name: Fail when the release did not report its version in time
   ansible.builtin.fail:
-    msg: "/api/healthz did not report {{ pranata_release }} within {{ pranata_health_timeout }} s (last answer: {{ pranata_health.stdout | default('none') }})"
+    msg: >-
+      /api/healthz did not report {{ pranata_health_version }} within {{ pranata_health_timeout }} s
+      (last answer: {{ pranata_health.stdout | default('none') }})
   when: >-
     pranata_health.rc != 0 or
-    pranata_health.stdout is not regex('"version"\s*:\s*"' ~ (pranata_release | regex_escape) ~ '"')
+    pranata_health.stdout is not regex('"version"\s*:\s*"' ~ (pranata_health_version | regex_escape) ~ '"')
 
 # Any HTTP answer from the web server is fine (it may say 503 while the Village
 # is missing); a 502 or 504 means Caddy cannot reach it.
