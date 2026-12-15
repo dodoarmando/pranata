@@ -64,6 +64,12 @@ itself, and the nightly backup is the latest automatic one, so before a
 deploy that migrates, the operator runs a backup by hand (`infra/README.md`,
 "Back up before a deploy that migrates").
 
+## The install guide before R1 (D-54)
+
+Before R1 is released, someone other than the author follows
+`infra/README.md` on a fresh VPS, and the result is recorded in the release
+pull request. Fix anything that tripped them in the guide.
+
 ## The first release was pinned to 0.1.0
 
 The first release used `"release-as": "0.1.0"` on the package entry, because the
