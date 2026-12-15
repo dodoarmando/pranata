@@ -58,10 +58,11 @@ moves to.
 
 To go back further than one release, do not deploy the old version over the
 new schema: restore the backup taken before the deploy onto an Installation
-of that version (`infra/README.md`, "Disaster restore onto a fresh VPS"). The
-nightly backup is the latest automatic one, so before a deploy that migrates,
-run a backup by hand (`infra/README.md`, "Run a backup now and list
-snapshots").
+of that version (`infra/README.md`, "Going back more than one release", which
+follows "Disaster restore onto a fresh VPS"). `just deploy` takes no backup
+itself, and the nightly backup is the latest automatic one, so before a
+deploy that migrates, the operator runs a backup by hand (`infra/README.md`,
+"Back up before a deploy that migrates").
 
 ## The first release was pinned to 0.1.0
 

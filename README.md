@@ -79,6 +79,10 @@ rm -rf target/dev-media
 
 `just` lists the other recipes. `just test` runs the tests and needs the database from step 1. `just e2e` runs the end-to-end tests against the production images behind Caddy. It fills the site with synthetic content through the API first (`load/seed.sh`), and `just perf` and `just load` use the same content.
 
+## Installing for a village
+
+One Installation serves one village on its own VPS. [infra/README.md](infra/README.md) takes you from a fresh VPS and a domain to a running Installation with its first Administrator. Start with [What to buy or prepare](infra/README.md#what-to-buy-or-prepare): a VPS, a domain, an S3-compatible bucket at another provider, and an uptime-check service.
+
 ## Contributing
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org) and must carry a DCO sign-off (`git commit -s`). Hooks installed by lefthook enforce this locally; `just check-commits` runs the same check over a range.
