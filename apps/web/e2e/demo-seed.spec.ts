@@ -124,13 +124,15 @@ async function auditLog(api: APIRequestContext): Promise<AuditRow[]> {
 
 // A second Administrator with a fresh, unused Access Link: the worst case, an
 // operator who runs the seed with a valid link against a filled Installation.
-const LINKED_USERNAME = "tautan";
+// The username is unique per attempt: a CI retry runs on the same pod, where
+// the first attempt's User already exists.
 const LINKED_PASSWORD = "tautan-password-123";
 
 const isUserUpdate = (row: AuditRow) =>
 	row.action === "update" && row.object_type === "user";
 
 test("demo seed refuses an Installation with a Village", async () => {
+	const linkedUsername = `tautan-${Date.now().toString(36)}`;
 	const api = await request.newContext({
 		baseURL: NOINIT_ORIGIN,
 		ignoreHTTPSErrors: true,
@@ -155,7 +157,7 @@ test("demo seed refuses an Installation with a Village", async () => {
 		headers,
 		data: {
 			display_name: "Admin Tautan",
-			username: LINKED_USERNAME,
+			username: linkedUsername,
 			role_id: administrator?.id,
 		},
 	});
@@ -166,7 +168,7 @@ test("demo seed refuses an Installation with a Village", async () => {
 	const run = spawnSync("bun", [DEMO_SEED, "--origin", NOINIT_ORIGIN], {
 		env: {
 			...process.env,
-			PRANATA_SEED_USERNAME: LINKED_USERNAME,
+			PRANATA_SEED_USERNAME: linkedUsername,
 			PRANATA_SEED_PASSWORD: LINKED_PASSWORD,
 			PRANATA_SEED_ACCESS_LINK: link.url,
 			PRANATA_SEED_INSECURE_TLS: "1",
