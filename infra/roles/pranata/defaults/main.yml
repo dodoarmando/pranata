@@ -61,8 +61,9 @@ pranata_container_uid: 65532
 # How long a deploy waits for the new version to answer, in seconds.
 pranata_health_timeout: 120
 # The version /api/healthz reports for a release tag, for tags that are not the
-# version itself. Published releases need none; the infra test deploys extra
-# tags of one local build.
+# version itself; the infra test deploys extra tags of one local build. Test
+# only; leave empty in a real inventory: an entry makes the health check accept
+# another version.
 pranata_reported_versions: {}
 
 # The SSH port the firewall keeps open; follows the inventory's ansible_port.
