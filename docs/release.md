@@ -121,21 +121,44 @@ evidence is pasted or linked there.
    in the branch protection of `main`. Evidence: `gh api
    repos/{owner}/{repo}/branches/main/protection` lists `compat` under
    `required_status_checks`. Read-only; never change protection from a script.
-3. **R0 Task 18 is done.**
-   - The staging Installation is provisioned from `infra/README.md`.
+3. **Staging runs the previous release, filled by the demo seed.** Items 3 to
+   6 use two published releases: the newest, called the new release below,
+   and the one before it, the previous release. Staging starts on the previous
+   one so that item 6's rollback has a recorded version to return to.
+   - Provision the staging Installation from `infra/README.md`, with the
+     previous release's tag checked out and as `pranata_version`.
+   - Right after provisioning, before anyone opens the Access Link, fill it
+     with the demo seed (see [A staging or demo
+     Installation](../infra/README.md#a-staging-or-demo-installation)): set
+     `PRANATA_SEED_USERNAME`, `PRANATA_SEED_PASSWORD` and
+     `PRANATA_SEED_ACCESS_LINK` in the environment, then run `just seed demo
+     https://<staging>`. It refuses an Installation that already has a Village
+     (exit 3), so it runs before anything else creates one. Its Village,
+     photos and documents are what items 4 and 5 back up, check and restore.
+   - The e2e smoke of D-03 (`public-smoke.spec.ts` with `PLAYWRIGHT_BASE_URL`
+     pointing at staging) passes against it.
+4. **[R0
+   Task 18](superpowers/plans/2026-11-24-r0-walking-skeleton.md#task-18-staging-installation-and-r0-exit)
+   is done** on that Installation.
+   - Its Step 3 from a real phone: sign in at `/masuk` with the seed's username
+     and password, edit the profile, upload a photo, and confirm the public
+     home page updates.
    - A backup runs and the restore check passes on staging (see [Run a backup
      now and list snapshots](../infra/README.md#run-a-backup-now-and-list-snapshots)).
-   - The R0 exit checklist is ticked.
-4. **A disaster restore is rehearsed** on a scratch VPS from the staging
+     The restore check fails on a database without a Village, which is why
+     item 3 seeds first.
+   - [The R0 exit
+     checklist](superpowers/plans/2026-11-24-r0-walking-skeleton.md#task-18-staging-installation-and-r0-exit)
+     (its Step 6) is ticked.
+5. **A disaster restore is rehearsed** on a scratch VPS from the staging
    backup, following [Rehearse a disaster
-   restore](../infra/README.md#rehearse-a-disaster-restore).
-5. **Deploy and rollback work on staging.** `just deploy staging <version>` and
-   `just rollback staging` both succeed. Paste the output.
-6. **The demo seed fills staging.** Set `PRANATA_SEED_USERNAME`,
-   `PRANATA_SEED_PASSWORD` and `PRANATA_SEED_ACCESS_LINK` in the environment,
-   then run `just seed demo https://<staging>`. The e2e smoke of D-03
-   (`public-smoke.spec.ts` with `PLAYWRIGHT_BASE_URL` pointing at staging)
-   passes against it.
+   restore](../infra/README.md#rehearse-a-disaster-restore). The seeded News
+   Posts and Transparency Documents give it an image and a PDF to check.
+6. **Deploy and rollback work on staging.** Back up first (see [Back up before
+   a deploy that migrates](../infra/README.md#back-up-before-a-deploy-that-migrates)).
+   Then `just deploy staging <new release>`, and `just rollback staging`,
+   which returns staging to the previous release; both succeed. Deploy the new
+   release again afterwards, so that staging ends on it. Paste the output.
 7. **The stranger test (D-54) passes.** Someone other than the maintainer
    follows `infra/README.md` on a fresh VPS until they have a running
    Installation and its first Administrator, without help. Record their notes
