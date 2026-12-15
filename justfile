@@ -3,6 +3,10 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 # Dev defaults for sqlx macros and tests (trust auth, dev container only).
 export DATABASE_URL := env("DATABASE_URL", "postgres://postgres@127.0.0.1:55432/pranata")
 
+# The repository the images' source label names, so ghcr links the packages to it.
+# CI sets it to its own repository; `images` and `check-images` both use it.
+export PRANATA_IMAGE_SOURCE := env("PRANATA_IMAGE_SOURCE", "https://github.com/dodoarmando/pranata")
+
 # List available recipes.
 default:
     @just --list
@@ -212,7 +216,8 @@ check-village-data:
     tools/no-village-data.sh
 
 # Build the api and web images for linux/amd64 (podman). PRANATA_SKIP_IMAGES=1 reuses
-# loaded ones; PRANATA_IMAGE_SOURCE=<repo url> labels them so ghcr links them to the repo.
+# loaded ones. The version label is the release in .release-please-manifest.json, not
+# the tag: release images are CI's `local` ones, published as they are (D-46).
 images tag="local":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -220,16 +225,19 @@ images tag="local":
         echo "images: PRANATA_SKIP_IMAGES=1, reusing the images already in podman"
         exit 0
     fi
+    version="$(jq -er '."."' .release-please-manifest.json)"
     # On the command line, not as LABEL lines: buildah reuses a cached LABEL
     # layer whatever the build args say, which would keep an old revision.
-    labels=(--label "org.opencontainers.image.version={{ tag }}" --label "org.opencontainers.image.revision=$(git rev-parse HEAD)")
-    if [ -n "${PRANATA_IMAGE_SOURCE:-}" ]; then
-        labels+=(--label "org.opencontainers.image.source=$PRANATA_IMAGE_SOURCE")
-    fi
+    labels=(
+        --label "org.opencontainers.image.version=$version"
+        --label "org.opencontainers.image.revision=$(git rev-parse HEAD)"
+        --label "org.opencontainers.image.source=$PRANATA_IMAGE_SOURCE"
+    )
     podman build --platform linux/amd64 "${labels[@]}" -f apps/api/Containerfile -t pranata-api:{{ tag }} .
     podman build --platform linux/amd64 "${labels[@]}" -f apps/web/Containerfile -t pranata-web:{{ tag }} .
 
-# Verify both images run as 65532:65532, expose their port and carry the OCI labels.
+# Verify both images run as 65532:65532, expose their port and carry the OCI labels,
+# with the manifest's version, this commit's revision and PRANATA_IMAGE_SOURCE.
 check-images tag="local":
     tools/ci/check-images.sh {{ tag }}
 

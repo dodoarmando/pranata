@@ -7,9 +7,10 @@
 #
 # Steps: find the ci.yml push run of GITHUB_SHA, wait for it to pass, download
 # its `images` artifact, load it, check both images carry GITHUB_SHA as their
-# revision label, then tag and push them as <version> and latest.
+# revision label and <version> as their version label, then tag and push them
+# as <version> and latest.
 #
-# PRANATA_PUBLISH_DRY_RUN=1 stops after the revision check and prints the push
+# PRANATA_PUBLISH_DRY_RUN=1 stops after the label checks and prints the push
 # plan; it needs no GHCR_USER or GHCR_TOKEN and never logs in. The secret
 # GHCR_TOKEN is read from the environment and goes to podman on stdin only.
 set -euo pipefail
@@ -38,16 +39,36 @@ find_run() {
     return 1
 }
 
+# Prints label org.opencontainers.image.$2 of localhost/pranata-$1:local.
+label() {
+    podman image inspect "localhost/pranata-$1:local" \
+        --format "{{ index .Config.Labels \"org.opencontainers.image.$2\" }}" 2>/dev/null ||
+        echo "<no such image>"
+}
+
 # Fails unless localhost/pranata-<app>:local carries revision label $1, for
 # every app. Testable without the network against locally built images.
 check_revision() {
     local sha="$1" app value status=0
     for app in "${APPS[@]}"; do
-        value="$(podman image inspect "localhost/pranata-$app:local" \
-            --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' 2>/dev/null)" ||
-            value="<no such image>"
+        value="$(label "$app" revision)"
         if [ "$value" != "$sha" ]; then
             echo "publish-images: pranata-$app revision label is '$value', want $sha" >&2
+            status=1
+        fi
+    done
+    return "$status"
+}
+
+# Fails unless localhost/pranata-<app>:local carries version label $1, for
+# every app: the images were built from a commit whose manifest names the
+# version they are published as (the release commit).
+check_version() {
+    local version="$1" app value status=0
+    for app in "${APPS[@]}"; do
+        value="$(label "$app" version)"
+        if [ "$value" != "$version" ]; then
+            echo "publish-images: pranata-$app version label is '$value', want $version" >&2
             status=1
         fi
     done
@@ -82,6 +103,8 @@ main() {
     podman load --quiet --input "$dir/images.tar.gz" >/dev/null
     check_revision "$GITHUB_SHA" ||
         die "the images of run $run were not built from $GITHUB_SHA; nothing published"
+    check_version "$version" ||
+        die "the images of run $run are not labelled $version; nothing published"
 
     local app tag
     if [ "$dry" = "1" ]; then
