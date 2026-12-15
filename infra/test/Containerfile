@@ -4,6 +4,10 @@
 #            with --privileged --systemd=always).
 FROM docker.io/library/debian:13 AS base
 ENV container=podman DEBIAN_FRONTEND=noninteractive
+# apt waits forever on a stalled download by default; the role's apt tasks run
+# inside this container too, so a stalled mirror connection would hang the test.
+RUN printf 'Acquire::http::Timeout "30";\nAcquire::https::Timeout "30";\nAcquire::Retries "3";\n' \
+    > /etc/apt/apt.conf.d/80-infra-test-timeouts
 
 FROM base AS quadlet
 RUN apt-get update \
