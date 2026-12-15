@@ -437,14 +437,22 @@ must both list the tag `pranata_version`. If a page does not open, or a tag is
 missing, stop and ask on the project's
 [issue tracker](https://github.com/dodoarmando/pranata/issues). Never pick a
 different version to get going: the checkout, the inventory and the images
-must name the same release. Then run:
+must name the same release. Then run, from the repository root:
 
 ```sh
-just provision <host>
+just provision <host> 2>&1 | tee ~/pranata-provision.log
 ```
 
 `<host>` is the name of the host entry in your inventory, or `all`. The run
-takes several minutes. It:
+takes several minutes. `tee` keeps a copy of the output in
+`~/pranata-provision.log`, because the first run prints the Administrator's
+Access Link only once (see
+[The first Administrator's Access Link](#the-first-administrators-access-link)).
+Delete that file once the link is used: `rm ~/pranata-provision.log`.
+
+The run ends with a `PLAY RECAP` line for each host. `failed=0` and
+`unreachable=0` mean it worked; otherwise the lines above it that start with
+`fatal:` say why (see [Troubleshooting](#troubleshooting)). Provisioning:
 
 - upgrades the system and installs Podman, nftables, unattended security
   upgrades and a pinned `restic`;
@@ -479,6 +487,20 @@ Running it again is safe. An Installation that already runs a release keeps that
 release: provisioning never moves it. If the inventory's `pranata_version`
 differs from what runs, you get a warning; use [Deploy](#deploy-a-new-version)
 to move it.
+
+Provisioning never reboots the VPS, and neither do the automatic security
+updates, so a new kernel waits for a reboot. The services are enabled to start
+on boot, so a reboot is safe: about once a month, at a quiet hour, run
+`sudo reboot` as your sudo user, and check the site as below a minute or two
+later.
+
+### Check that the site answers
+
+Before you use the Access Link, open `https://<your-domain>/api/healthz` in a
+browser. It must show `{"status":"ok","version":"<version>"}`, with the version
+you installed, and `https://<your-domain>/` must show "Situs desa belum
+disiapkan." If the browser warns about the certificate or cannot connect, see
+[The certificate is not issued](#the-certificate-is-not-issued).
 
 ### The public address: `PRANATA_PUBLIC_ORIGIN`
 
@@ -528,18 +550,31 @@ ok: [<host>] => {
 ```
 
 Copy only the address, from `https://` to the end of the token, without the
-closing quote. Copy it immediately: it is not stored on the server and not
-shown again.
+closing quote. It is not stored on the server and not shown again; if it
+scrolled away, it is in `~/pranata-provision.log`
+(`grep 'Access Link' ~/pranata-provision.log`).
 
 1. Open the link in a browser. It opens `/akses#...`.
 2. Set a password for the Administrator: 10 to 128 characters. There are no
    other rules; a phrase of several words works well.
 3. Sign in at `https://<your-domain>/masuk`. The site sends you to "Siapkan
    desa".
-4. Complete "Siapkan desa" with the Village Code (the 10-digit Kemendagri code,
-   with or without dots), the name for the areas below the village and whether
-   the village uses RW. Until then the public site answers "Situs desa belum
-   disiapkan."
+4. Complete "Siapkan desa" ("Set up the village"). Until then the public site
+   answers "Situs desa belum disiapkan." ("The village site is not set up
+   yet."). The fields:
+
+   | Field (Indonesian)            | Meaning                                    | Example |
+   | ----------------------------- | ------------------------------------------ | ------- |
+   | Kode desa                     | The Village Code: the village's 10-digit Kemendagri region code, with or without dots. It is on the village's official letters and in the Ministry of Home Affairs' region-code list; the village office or the district office (kecamatan) knows it. Press **Periksa** ("Check") and confirm the village, district, regency and province it finds. | `NN.NN.NN.NNNN` |
+   | Sebutan wilayah di bawah desa | What the village calls the areas below it (its Hamlets). | `Dusun`, `Banjar`, `Jorong` |
+   | Desa memakai RW               | Tick it if the village has RW (Rukun Warga) between its Hamlets and its RT (Rukun Tetangga); leave it empty if RT sit directly under the Hamlets. | ticked |
+
+   Press **Siapkan desa**. The admin then asks you to complete the village's
+   settings ("Lengkapi pengaturan desa").
+5. Take the first backup now rather than waiting for the night, and check
+   that it reached the bucket: see
+   [Run a backup now and list snapshots](#run-a-backup-now-and-list-snapshots).
+   You should see one snapshot.
 
 The link works once and expires after 24 hours. Treat it like a password: send
 it only to the Administrator. If it is lost, expired or already used, see
@@ -606,9 +641,18 @@ it cannot be turned off.
 
 ## Lost Access Link or failed first run
 
-Two situations need this: the link was lost or expired before the Administrator
-used it, or the first run stopped before it created the Administrator (the
-error says so). After fixing the cause, create an Administrator again:
+Three situations need this:
+
+- the link was lost or expired before the Administrator used it;
+- the first run stopped before it created the Administrator (the error says
+  so);
+- the first run stopped later, after it created the Administrator. The link
+  was printed before the failure: look for it in `~/pranata-provision.log`.
+  Running `just provision <host>` again prints no new link, because a User now
+  exists.
+
+After fixing the cause, and if you have no usable link, create an
+Administrator again:
 
 ```sh
 just create-admin <host> <username> "<Display Name>"
