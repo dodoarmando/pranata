@@ -61,13 +61,35 @@ release workflow pushes them minutes after release-please tags) or never were
 (CI failed on that release commit), and fails only when no reachable release
 is published or the registry cannot be asked. That release then has to report
 its version, serve the seeded home page and a News Post, sign in its
-Administrator, and publish a new News Post. A migration that breaks N-1 fails this job.
+Administrator, and publish a new News Post. A migration that breaks N-1 fails
+this job.
 
 The same holds for configuration. When release N changes a file that N-1
 cannot read, the template keeps the old form for releases below a version
 gate, as `api.env.j2` and `pranata-migrate.container` do with
 `pranata_split_migrate_since`. A rollback renders the files for the release it
 moves to.
+
+### Version gates
+
+A version gate names the first release that has the code its template needs.
+It is right only if that release really has it, so:
+
+- **A release never separates a version-gated template change from the code
+  it gates.** Do not merge a release pull request while one of the two is on
+  `main` and the other is not; if a release must go out first, move the gate
+  to the release that will have both, in the same pull request as the code.
+- **R1-E: no release pull request is merged until the R1-E branches through
+  Task 6 (`r1-e/task-6-db-access`) are on `main`.** Task 6 adds the split
+  migrate step (`MigrationConfig`) that `pranata_split_migrate_since: "0.6.0"`
+  gates, and that value assumes the next release, 0.6.0, contains it.
+
+`tools/ci/check-split-version.sh` guards the split gate. `just compat` runs it
+first, so the `compat` job fails once the tag `v<pranata_split_migrate_since>`
+exists and its `apps/api/src/config.rs` has no `MigrationConfig`: the role
+would render the split `api.env` and migrate unit for a release that still
+migrates inside `serve`, and a deploy of it, or a rollback to it, would start
+it without the owner URL.
 
 To go back further than one release, do not deploy the old version over the
 new schema: restore the backup taken before the deploy onto an Installation
