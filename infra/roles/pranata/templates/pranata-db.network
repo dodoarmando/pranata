@@ -1,0 +1,6 @@
+# Managed by Ansible.
+# Postgres and the units that connect to it, migrate and api. Internal: it has
+# no route out, and the web server is not on it (D-10).
+[Network]
+NetworkName=pranata-db
+Internal=true

@@ -5,7 +5,8 @@ Description=Pranata Postgres
 [Container]
 Image={{ pranata_postgres_image }}
 ContainerName=pranata-postgres
-Network=pranata.network
+# Only the migrate unit and the api reach it (D-10).
+Network=pranata-db.network
 NetworkAlias=postgres
 Environment=POSTGRES_DB=pranata
 Environment=POSTGRES_PASSWORD={{ pranata_db_superuser_password }}
