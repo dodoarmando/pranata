@@ -168,6 +168,23 @@ fi
 echo "infra-test: least-privilege database access (D-10)"
 db_failed=""
 db_fail() { echo "infra-test: $1" >&2; db_failed=1; }
+# web is not on the database network
+members="$(as_pranata 'podman network inspect pranata-db pranata' | python3 -I -c '
+import json, sys
+for network in json.load(sys.stdin):
+    names = sorted(c["name"] for c in (network.get("containers") or {}).values())
+    print(network["name"] + ": " + " ".join(names))
+' || true)"
+echo "$members" | sed 's/^/  /'
+db_members="$(echo "$members" | sed -n 's/^pranata-db: //p')"
+app_members="$(echo "$members" | sed -n 's/^pranata: //p')"
+case " $db_members " in *" pranata-postgres "*) ;; *) db_fail "postgres is not on the database network" ;; esac
+case " $db_members " in *" pranata-api "*) ;; *) db_fail "the api is not on the database network" ;; esac
+case " $db_members " in *" pranata-web "*) db_fail "web is on the database network" ;; esac
+case " $app_members " in *" pranata-postgres "*) db_fail "postgres is on the network the web server uses" ;; esac
+case " $app_members " in *" pranata-web "*) ;; *) db_fail "web is not on the app network" ;; esac
+[ "$(as_pranata 'podman network inspect --format "{{.Internal}}" pranata-db' 2>/dev/null)" = "true" ] ||
+    db_fail "the database network is not internal"
 # api env has no owner url
 if in_container grep -q PRANATA_MIGRATION_DATABASE_URL /home/pranata/.config/pranata/api.env; then
     db_fail "api.env holds the owner role's URL"
@@ -189,7 +206,7 @@ if [ "$status" != "404" ] || ! echo "$answer" | grep -q village_not_initialized;
 fi
 echo "infra-test: no Village after provisioning (404 village_not_initialized)"
 # The CLI stays for operators and tests; the backup steps below need a village row.
-as_pranata "podman run --rm --network pranata --env-file /home/pranata/.config/pranata/migrate.env localhost/pranata-api:$version village init --code 14.05.03.2002"
+as_pranata "podman run --rm --network pranata-db --env-file /home/pranata/.config/pranata/migrate.env localhost/pranata-api:$version village init --code 14.05.03.2002"
 
 echo "infra-test: provision again (nothing to bootstrap)"
 play infra/provision.yml --skip-tags firewall,ssh | tee "$work/provision-2.log"

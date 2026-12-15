@@ -8,7 +8,9 @@ After=pranata-postgres.service pranata-migrate.service
 [Container]
 Image={{ pranata_image_registry }}/pranata-api:{{ pranata_release }}
 ContainerName=pranata-api
+# pranata for the web server, pranata-db for Postgres.
 Network=pranata.network
+Network=pranata-db.network
 NetworkAlias=api
 # For Caddy, on the host network (ADR 0009); loopback only.
 PublishPort=127.0.0.1:8080:8080

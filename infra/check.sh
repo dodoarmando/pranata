@@ -75,7 +75,7 @@ done
 
 echo "check-infra: Quadlet dry-run"
 mkdir -p "$work/units"
-for unit in pranata.network pranata-postgres.container pranata-migrate.container pranata-api.container pranata-web.container pranata-caddy.container; do
+for unit in pranata.network pranata-db.network pranata-postgres.container pranata-migrate.container pranata-api.container pranata-web.container pranata-caddy.container; do
     render "$unit" "$work/units/$unit"
 done
 # Quadlet differs between Podman versions, so the dry-run uses the Podman of
@@ -86,7 +86,7 @@ podman run --rm --volume "$work/units:/units:ro,z" localhost/pranata-infra-quadl
     podman --version >&2
     QUADLET_UNIT_DIRS=/units "$quadlet" -dryrun -user' >"$work/dryrun.txt"
 cat "$work/dryrun.txt"
-for service in pranata-postgres pranata-migrate pranata-api pranata-web pranata-caddy pranata-network; do
+for service in pranata-postgres pranata-migrate pranata-api pranata-web pranata-caddy pranata-network pranata-db-network; do
     grep -q "^---$service.service---" "$work/dryrun.txt" || { echo "check-infra: Quadlet generated no $service.service" >&2; exit 1; }
 done
 echo "check-infra: ok"

@@ -150,6 +150,7 @@
     - pranata-web.container
     - pranata-caddy.container
     - pranata-migrate.container
+    - pranata-db.network
   diff: false
   register: pranata_units
   notify: Reload user systemd units
@@ -223,6 +224,7 @@
     name: pranata-postgres.service
     state: started
     scope: user
+  register: pranata_postgres_started
   become: true
   become_user: "{{ pranata_user }}"
   environment: "{{ pranata_user_env }}"
@@ -311,12 +313,15 @@
   environment: "{{ pranata_user_env }}"
 
 # A unit that was already running keeps its old configuration until restarted.
+# Restarting Postgres restarts the api too (Requires=).
 - name: Restart what a changed configuration affects
   ansible.builtin.systemd:
     name: "{{ item.unit }}"
     state: restarted
     scope: user
   loop:
+    - unit: pranata-postgres.service
+      when: "{{ pranata_postgres_started is not changed and pranata_units.results[1].changed }}"
     - unit: pranata-web.service
       when: "{{ pranata_web_started is not changed and (pranata_units.results[3].changed or pranata_envs.results[1].changed) }}"
     - unit: pranata-api.service

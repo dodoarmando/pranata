@@ -7,6 +7,7 @@ After=pranata-api.service
 [Container]
 Image={{ pranata_image_registry }}/pranata-web:{{ pranata_release }}
 ContainerName=pranata-web
+# Not on pranata-db: the web server cannot reach Postgres (D-10).
 Network=pranata.network
 NetworkAlias=web
 # For Caddy, on the host network (ADR 0009); loopback only.
