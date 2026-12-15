@@ -9,7 +9,8 @@
 // internal CA); never set it for a real Installation.
 //
 // Exit codes: 0 when the content is in; 3 when the Installation already has a
-// Village, before anything is written; 1 for anything else, naming the request
+// Village (asked anonymously first, then as the signed-in user), before
+// anything is written; 1 for anything else, naming the request
 // that failed.
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -178,24 +179,29 @@ async function main(): Promise<number> {
 		return EXIT_FAILED;
 	}
 
+	const insecureTls = process.env.PRANATA_SEED_INSECURE_TLS === "1";
+	const refuse = (): number => {
+		console.error(
+			`seed: ${origin} already has a Village; the demo seed only fills an empty Installation`,
+		);
+		return EXIT_HAS_VILLAGE;
+	};
 	let wrote = false;
 	let api: SeedClient | undefined;
 	try {
+		// D-56: only an empty Installation. Asked first without signing in, so a
+		// filled one refuses before the Access Link or a sign-in writes anything.
+		if (await SeedClient.villageExists(origin, insecureTls)) return refuse();
 		api = await SeedClient.signIn({
 			origin,
 			username,
 			password,
 			accessLink: process.env.PRANATA_SEED_ACCESS_LINK || undefined,
-			insecureTls: process.env.PRANATA_SEED_INSECURE_TLS === "1",
+			insecureTls,
 		});
-		// D-56: only an empty Installation, and nothing is written before this.
+		// The authoritative check, as the signed-in Administrator.
 		const session = await api.get<SessionInfo>(getGetMeUrl());
-		if (!session.setup_required) {
-			console.error(
-				`seed: ${origin} already has a Village; the demo seed only fills an empty Installation`,
-			);
-			return EXIT_HAS_VILLAGE;
-		}
+		if (!session.setup_required) return refuse();
 		wrote = true;
 		await fill(api, new Date());
 		console.log(`seed: demo content added to ${origin}`);

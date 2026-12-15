@@ -8,6 +8,7 @@ import {
 	getGetMediaUrl,
 	getUploadMediaUrl,
 } from "../src/api/generated/media/media";
+import { getGetPublicVillageUrl } from "../src/api/generated/public/public";
 
 // Bun's fetch takes `tls` (to accept the e2e pod's internal CA); the DOM
 // typings do not know it, so the option bag is typed once, here.
@@ -36,6 +37,25 @@ export class SeedClient {
 		private readonly csrf: string,
 	) {}
 
+	// Whether the Installation already has a Village, asked without signing
+	// in: the public village answers 404 `village_not_initialized` exactly
+	// while setup is required. Writes nothing.
+	static async villageExists(
+		origin: string,
+		insecureTls: boolean,
+	): Promise<boolean> {
+		const path = getGetPublicVillageUrl();
+		const res = await rawFetch(origin, insecureTls, path, { method: "GET" });
+		if (res.ok) return true;
+		if (
+			res.status === 404 &&
+			(await problemCode(res)) === "village_not_initialized"
+		) {
+			return false;
+		}
+		throw new Error(`seed: GET ${path} -> ${res.status}`);
+	}
+
 	static async signIn({
 		origin,
 		username,
@@ -45,14 +65,29 @@ export class SeedClient {
 	}: SignIn): Promise<SeedClient> {
 		const json = { "content-type": "application/json" };
 		if (accessLink) {
-			const token = new URL(accessLink).hash.slice(1);
-			// A link that was redeemed by an earlier (interrupted) run is refused;
-			// the password is already set then, so the sign-in below still works.
-			await rawFetch(origin, insecureTls, getSetPasswordWithAccessLinkUrl(), {
+			let token: string;
+			try {
+				token = new URL(accessLink).hash.slice(1);
+			} catch {
+				// Never echo the link: it is a secret.
+				throw new Error("seed: PRANATA_SEED_ACCESS_LINK is not a link");
+			}
+			const path = getSetPasswordWithAccessLinkUrl();
+			const redeem = await rawFetch(origin, insecureTls, path, {
 				method: "POST",
 				headers: json,
 				body: JSON.stringify({ token, password }),
 			});
+			// A link that was redeemed by an earlier (interrupted) run is refused
+			// as used; the password is already set then, so signing in still works.
+			const used =
+				redeem.status === 410 &&
+				(await problemCode(redeem)) === "access_link_used";
+			if (redeem.status !== 204 && !used) {
+				throw new Error(
+					`seed: POST ${path} -> ${redeem.status} ${await problemCode(redeem)}`,
+				);
+			}
 		}
 		const login = await rawFetch(origin, insecureTls, getLoginUrl(), {
 			method: "POST",
@@ -162,6 +197,21 @@ export class SeedClient {
 		const text = await res.text();
 		return (text ? JSON.parse(text) : undefined) as T;
 	}
+}
+
+// The `code` of a problem+json answer, or "" when there is none. Reads the
+// body once; later calls on the same response answer from the cache.
+const codes = new WeakMap<Response, Promise<string>>();
+function problemCode(res: Response): Promise<string> {
+	let code = codes.get(res);
+	if (!code) {
+		code = res
+			.json()
+			.then((body) => String((body as { code?: unknown }).code ?? ""))
+			.catch(() => "");
+		codes.set(res, code);
+	}
+	return code;
 }
 
 // A request that names itself when it cannot reach the server at all.
