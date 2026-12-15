@@ -87,6 +87,7 @@ echo "infra-test: systemd in the container is $state"
 s3_key_id="GK$(openssl rand -hex 12)"
 s3_secret="$(openssl rand -hex 32)"
 restic_password="infra-test restic/password+1"
+superuser_password="test superuser/password+1"
 cat >"$work/garage.toml" <<TOML
 metadata_dir = "/tmp/garage/meta"
 data_dir = "/tmp/garage/data"
@@ -138,6 +139,7 @@ all:
       pranata_admin_name: Infra Test
       pranata_db_owner_password: "test owner/password+1"
       pranata_db_app_password: "test app/password+1"
+      pranata_db_superuser_password: "$superuser_password"
       # The local images have the split migrate command whatever their version says.
       pranata_split_migrate_since: "$version"
       pranata_purge_token: infra-test-purge-token
@@ -185,6 +187,13 @@ case " $app_members " in *" pranata-postgres "*) db_fail "postgres is on the net
 case " $app_members " in *" pranata-web "*) ;; *) db_fail "web is not on the app network" ;; esac
 [ "$(as_pranata 'podman network inspect --format "{{.Internal}}" pranata-db' 2>/dev/null)" = "true" ] ||
     db_fail "the database network is not internal"
+# no unit or env file holds the superuser password
+if in_container grep -rqF "$superuser_password" /home/pranata/.config; then
+    db_fail "the superuser password is in a file under ~pranata/.config"
+fi
+# Postgres refuses to create its cluster without it, so the secret reached it.
+as_pranata "PGPASSWORD='$superuser_password' podman exec --env PGPASSWORD pranata-postgres psql -h 127.0.0.1 -U postgres -d pranata -tAc 'SELECT 1'" >/dev/null 2>&1 ||
+    db_fail "the superuser password from the secret does not sign in to postgres"
 # api env has no owner url
 if in_container grep -q PRANATA_MIGRATION_DATABASE_URL /home/pranata/.config/pranata/api.env; then
     db_fail "api.env holds the owner role's URL"

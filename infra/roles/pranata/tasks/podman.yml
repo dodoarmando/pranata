@@ -134,6 +134,18 @@
   become_user: "{{ pranata_user }}"
   environment: "{{ pranata_user_env }}"
 
+# The Postgres image reads it only when it creates the cluster; the role sets
+# it on the running cluster below, so a changed value takes effect as well.
+- name: Store the Postgres superuser password as a Podman secret
+  containers.podman.podman_secret:
+    name: pranata-db-superuser
+    data: "{{ pranata_db_superuser_password }}"
+    state: present
+  no_log: true
+  become: true
+  become_user: "{{ pranata_user }}"
+  environment: "{{ pranata_user_env }}"
+
 # New units go at the end of the list: the restart step at the end finds the
 # units by their position in it.
 - name: Install the Quadlet units
@@ -251,31 +263,35 @@
   become_user: "{{ pranata_user }}"
   environment: "{{ pranata_user_env }}"
 
+# The passwords travel inside the SQL on stdin, never on a command line.
 - name: Create or update the database roles
   ansible.builtin.command:
     argv:
       - podman
       - exec
-      - --env
-      - OWNER_PASSWORD
-      - --env
-      - APP_PASSWORD
       - --interactive
       - pranata-postgres
-      - sh
-      - -c
-      - >-
-        psql --username postgres --dbname pranata --set ON_ERROR_STOP=1
-        --set "owner_password=$OWNER_PASSWORD" --set "app_password=$APP_PASSWORD"
+      - psql
+      - --username
+      - postgres
+      - --dbname
+      - pranata
+      - --no-psqlrc
+      - --quiet
+      - --set
+      - ON_ERROR_STOP=1
+      - --file
+      - "-"
     stdin: |
       SELECT format('CREATE ROLE %I LOGIN', 'pranata_owner')
         WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pranata_owner') \gexec
       SELECT format('CREATE ROLE %I LOGIN', 'pranata_app')
         WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pranata_app') \gexec
-      SELECT format('ALTER ROLE pranata_owner PASSWORD %L', :'owner_password') \gexec
-      SELECT format('ALTER ROLE pranata_app PASSWORD %L', :'app_password') \gexec
+      ALTER ROLE pranata_owner PASSWORD '{{ pranata_db_owner_password | replace("'", "''") }}';
+      ALTER ROLE pranata_app PASSWORD '{{ pranata_db_app_password | replace("'", "''") }}';
+      ALTER ROLE postgres PASSWORD '{{ pranata_db_superuser_password | replace("'", "''") }}';
       ALTER DATABASE pranata OWNER TO pranata_owner;
-  environment: "{{ pranata_user_env | combine({'OWNER_PASSWORD': pranata_db_owner_password, 'APP_PASSWORD': pranata_db_app_password}) }}"
+  environment: "{{ pranata_user_env }}"
   become: true
   become_user: "{{ pranata_user }}"
   changed_when: false
