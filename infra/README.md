@@ -113,9 +113,9 @@ says `REMOTE HOST IDENTIFICATION HAS CHANGED` because you rebuilt the VPS on
 the same address, remove the old key with `ssh-keygen -R <vps-ip>` and connect
 again.
 
-then on the VPS, as root (replace `deploy` if you prefer another name, but
-not `operator`: Debian already has a group of that name, and `adduser`
-refuses the name with "The group ... already exists"):
+Then, on the VPS as root, create the user. Replace `deploy` if you prefer
+another name, but not `operator`: Debian already has a group of that name, and
+`adduser` refuses the name with "The group ... already exists".
 
 ```sh
 apt-get update && apt-get install -y sudo python3
@@ -167,7 +167,12 @@ Run everything in this section on your computer.
 
 0. Install the tools if you lack them:
 
-   - Debian 13 or Ubuntu 25.04 and later: `sudo apt install git openssh-client openssl just python3 python3-venv`.
+   - Debian 13 or Ubuntu 25.04 and later:
+
+     ```sh
+     sudo apt install git openssh-client openssl just python3 python3-venv
+     ```
+
      Older Ubuntu releases ship a Python older than 3.13 and an old `just`;
      use WSL2 with Debian 13, or install both from their own sites.
    - macOS, with [Homebrew](https://brew.sh): `brew install just python`.
@@ -413,7 +418,8 @@ without a line break:
 
 ```sh
 read -r -s value
-printf %s "$value" | target/infra/bin/ansible-vault encrypt_string --stdin-name pranata_restic_password
+printf %s "$value" |
+  target/infra/bin/ansible-vault encrypt_string --stdin-name pranata_restic_password
 unset value
 ```
 
@@ -446,13 +452,29 @@ value or any `pranata_monitor_ping_urls` value that
 If your bucket's secret key contains a quote or backslash, create a new key.
 The purge token should use only letters, digits, `-` and `_`.
 
-Ping URLs (see [Monitoring](#monitoring)) are credentials too. Encrypt each the
-same way, for example `--stdin-name backup`; under `pranata_monitor_ping_urls`
-the name line starts with twelve spaces and the others with fourteen:
+Ping URLs (see [Monitoring](#monitoring)) are credentials too: anyone who has
+one can report for the Installation. Encrypt each the same way, pasting the URL
+at the silent `read`; repeat with `restore` and `disk`:
+
+```sh
+read -r -s value
+printf %s "$value" |
+  target/infra/bin/ansible-vault encrypt_string --stdin-name backup
+unset value
+```
+
+Under `pranata_monitor_ping_urls` each name line starts with twelve spaces and
+the lines below it with fourteen:
 
 ```yaml
           pranata_monitor_ping_urls:
             backup: !vault |
+              $ANSIBLE_VAULT;1.1;AES256
+              ...
+            restore: !vault |
+              $ANSIBLE_VAULT;1.1;AES256
+              ...
+            disk: !vault |
               $ANSIBLE_VAULT;1.1;AES256
               ...
 ```
@@ -791,8 +813,9 @@ If it lists any file, the release migrates. When in doubt, back up anyway. From
 your computer:
 
 ```sh
-ssh <ansible_user>@<vps-ip> \
-  'sudo -u pranata -H env XDG_RUNTIME_DIR=/run/user/$(id -u pranata) systemctl --user start pranata-backup.service'
+ssh <ansible_user>@<vps-ip> 'sudo -u pranata -H \
+  env XDG_RUNTIME_DIR=/run/user/$(id -u pranata) \
+  systemctl --user start pranata-backup.service'
 ```
 
 The command returns when the backup is done, and fails if the backup failed.
@@ -1015,7 +1038,9 @@ set -a; . ~/.config/pranata/backup.env; set +a
 user's settings; without it `sudo` may keep your own home directory, and
 Podman then fails or looks in the wrong place. `XDG_RUNTIME_DIR` lets
 `systemctl --user` and `journalctl --user` find the user's own systemd. Every
-`sudo -u pranata` command in this guide uses both. The last line loads the repository address, password and bucket key that the
+`sudo -u pranata` command in this guide uses both.
+
+The last line loads the repository address, password and bucket key that the
 timers use. It works because the role forbids quotes and backslashes in them.
 Leave the shell with `exit`, which also forgets those variables.
 
@@ -1085,7 +1110,8 @@ village.** Step 5 deletes the database it finds there.
    Administrator and prints an Access Link. Ignore that link: the restore
    replaces that data. The run finds the existing restic repository in the
    bucket and keeps it.
-3. On the VPS, open the `pranata` shell as in [What runs](#what-runs), then check that the snapshots are visible:
+3. On the VPS, open the `pranata` shell as in [What runs](#what-runs), then
+   check that the snapshots are visible:
 
    ```sh
    restic snapshots --tag pranata
@@ -1124,8 +1150,9 @@ village.** Step 5 deletes the database it finds there.
 
    If it prints `STOP`, you are on a VPS that holds a village's data: do not go
    on.
-6. Restore the media directory (`originals/` and `public/`). They belong to a subordinate user id, so restore
-   them from inside the user namespace, as the backup reads them:
+6. Restore the media directory (`originals/` and `public/`). They belong to a
+   subordinate user id, so restore them from inside the user namespace, as the
+   backup reads them:
 
    ```sh
    podman unshare restic restore --tag pranata latest \
