@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.6.0](https://github.com/dodoarmando/pranata/compare/v0.5.0...v0.6.0) (2026-12-15)
+
+
+### Features
+
+* **infra:** check the domain points at the server before asking for a certificate ([2dd1bef](https://github.com/dodoarmando/pranata/commit/2dd1bef56c910d8f4e80019eff9cfcdabd0e2672))
+* **infra:** harden the caddy unit and its timeouts, and test the firewall and ssh ([a5734e8](https://github.com/dodoarmando/pranata/commit/a5734e882d3a30de4395e0165b18f86b22995f8f))
+* **infra:** keep postgres on an internal network away from the web server ([9843043](https://github.com/dodoarmando/pranata/commit/98430430e0b4720ddde325c9f9ed622bae1d485d))
+* **infra:** roll back to the recorded previous version with just rollback ([35e35b8](https://github.com/dodoarmando/pranata/commit/35e35b895d9abf320a552561ad92b0e8af3da5b4))
+* **infra:** run migrations in their own unit with the owner credentials ([ca3c425](https://github.com/dodoarmando/pranata/commit/ca3c4258e9237566719b3c148a354bd8eec54b1b))
+* **infra:** stop a multi-installation deploy at the first failed host ([bd24c8b](https://github.com/dodoarmando/pranata/commit/bd24c8b85dc0f189389f514395ae13c80f686a00))
+* **web:** fill an empty installation with the demo seed ([4ac5fd7](https://github.com/dodoarmando/pranata/commit/4ac5fd79353a1680a134ac8c3bcb277e2472a161))
+* **web:** serve the admin shell with a nonce outside the html cache ([5750e97](https://github.com/dodoarmando/pranata/commit/5750e973b42a886236125e9257890b67b39bc1cd))
+
+
+### Bug Fixes
+
+* **api:** answer 413 for an oversized request body ([a1f1230](https://github.com/dodoarmando/pranata/commit/a1f1230eb41723d567f1b32cfcf8f2e9aabbacc6))
+* **api:** bound and validate caller-supplied request ids ([7045b7f](https://github.com/dodoarmando/pranata/commit/7045b7f21f0293bae479c752650d9d3e6be17378))
+* **api:** count sudo failures apart from sign-in failures ([52cacd2](https://github.com/dodoarmando/pranata/commit/52cacd2cb9ec9acb1f15ff11a3dc10371b024b5a))
+* **api:** refuse a passkey registration whose session was removed ([0e24240](https://github.com/dodoarmando/pranata/commit/0e242406f0d836823083a4f6c95bf8de34ba3c7c))
+* **ci:** clean up the publish temp dir and restrict what gets published ([c177c3c](https://github.com/dodoarmando/pranata/commit/c177c3c8487b4c6ffe9eca9d117fe2cfc544d4a6))
+* **ci:** label release images with their version and source ([f94af5a](https://github.com/dodoarmando/pranata/commit/f94af5ae7851613c8cd82dcd7577f74560a568a9))
+* **ci:** pick n-1 among releases whose images are published ([316dc95](https://github.com/dodoarmando/pranata/commit/316dc95bac5146879e1ba460c64200047d685cc9))
+* **ci:** set the version and revision labels on the build command ([91fa946](https://github.com/dodoarmando/pranata/commit/91fa946ec8f8f56085d2bdbbc83464410714aeab))
+* **infra:** check the installation before create-admin joins its network ([9b7abb3](https://github.com/dodoarmando/pranata/commit/9b7abb3a5bc61ea20f67e79a496b569a48a57c01))
+* **infra:** check the variables a deploy renders before it starts ([23af96e](https://github.com/dodoarmando/pranata/commit/23af96eef5f86e1e0fa05a29f31a288e7c61a924))
+* **infra:** keep the rollback target when a failed move recovers ([cba36ed](https://github.com/dodoarmando/pranata/commit/cba36edc91d58a47c589fdd2f3dac5cdae3b5328))
+* **infra:** name the operator's sudo user deploy, not the taken operator ([7b946d1](https://github.com/dodoarmando/pranata/commit/7b946d1f957842cd17e5ca551a2f8f7723fd70ba))
+* **infra:** pass the superuser password as a podman secret and sql on stdin ([5fd592b](https://github.com/dodoarmando/pranata/commit/5fd592b2e27a27f8ec5b7ed3045871fcde1c0b90))
+* **infra:** tolerate sysctl failures only inside a container ([689c3e7](https://github.com/dodoarmando/pranata/commit/689c3e70fc5a4b33ba257fb4ed6da5bdf2674325))
+* **release:** keep a release from splitting the migrate gate from its code ([87dbd30](https://github.com/dodoarmando/pranata/commit/87dbd30f93068da25e0074d025b2a05c77652ff8))
+* **tools:** match only vX.Y.Z tags for the previous release ([5a9a818](https://github.com/dodoarmando/pranata/commit/5a9a8189680cced204aaab792dfb98fc39501836))
+* **tools:** read colon-less task headings and skip fenced blocks in trace ([a152ed9](https://github.com/dodoarmando/pranata/commit/a152ed97948fa3199b01181d57cd9ecd55176480))
+* **web:** give the amended apbdes year both semester realisations ([a6770cd](https://github.com/dodoarmando/pranata/commit/a6770cd070b64bdf5a668a9e42bced4157385a8d))
+* **web:** name the admin 404 in the layout's top bar ([5c4c82f](https://github.com/dodoarmando/pranata/commit/5c4c82ff8929c3db27b0264994ebb0ffd85429d3))
+* **web:** read the admin shell from beside the server bundle ([ac56673](https://github.com/dodoarmando/pranata/commit/ac566734bc2d939149807557d8cad1bf83d82d25))
+* **web:** refuse a filled installation before the seed writes anything ([6e7cff6](https://github.com/dodoarmando/pranata/commit/6e7cff6b9a171f4255f06e0a9275b69e3e0dfd89))
+* **web:** share admin path matching with the dev proxy ([7e12905](https://github.com/dodoarmando/pranata/commit/7e129057058a5d0a8ea7c30e82c5e8efb3f6c38d))
+* **web:** stop both dev servers when either exits ([a67ae8f](https://github.com/dodoarmando/pranata/commit/a67ae8fa3354d9cc24b731897bd20e040e382f13))
+* **web:** use router plugin 1.170.0 with the locked router ([399ab56](https://github.com/dodoarmando/pranata/commit/399ab56ac70397021d2a80bfd0990f65c766176b))
+
 ## [0.5.0](https://github.com/dodoarmando/pranata/compare/v0.4.0...v0.5.0) (2026-12-14)
 
 
