@@ -1,7 +1,8 @@
 ---
-# Point the api and web units at `pranata_release`, restart them (the api runs
-# the migrations when it starts) and wait until the new version answers. The
-# images are pulled first, so a missing tag changes nothing.
+# Point the migrate, api and web units and api.env at `pranata_release`,
+# restart them (each start of the api runs the migrate unit first) and wait
+# until the new version answers. The images are pulled first, so a missing tag
+# changes nothing.
 - name: Pull the images for the release
   ansible.builtin.command:
     argv:
@@ -20,7 +21,7 @@
   become_user: "{{ pranata_user }}"
   environment: "{{ pranata_user_env }}"
 
-- name: Render the api and web units for the release
+- name: Render the migrate, api and web units for the release
   ansible.builtin.template:
     src: "{{ item }}"
     dest: "{{ pranata_home }}/.config/containers/systemd/{{ item }}"
@@ -29,8 +30,22 @@
     mode: "0600"
   diff: false
   loop:
+    - pranata-migrate.container
     - pranata-api.container
     - pranata-web.container
+
+# api.env differs between releases (pranata_split_migrate_since).
+- name: Render the database environment files for the release
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ pranata_home }}/.config/pranata/{{ item }}"
+    owner: "{{ pranata_user }}"
+    group: "{{ pranata_user }}"
+    mode: "0600"
+  diff: false
+  loop:
+    - api.env
+    - migrate.env
 
 - name: Reload the units
   ansible.builtin.systemd:
@@ -40,7 +55,7 @@
   become_user: "{{ pranata_user }}"
   environment: "{{ pranata_user_env }}"
 
-- name: Restart the api, which runs the migrations
+- name: Restart the api, which runs the migrations first
   ansible.builtin.systemd:
     name: pranata-api.service
     state: restarted

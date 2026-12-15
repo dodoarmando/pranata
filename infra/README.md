@@ -210,6 +210,10 @@ takes several minutes. It:
 - opens only SSH, 80 and 443 inbound;
 - creates the unprivileged `pranata` user, which runs everything in rootless
   Podman under systemd (Postgres, the API, the web server and Caddy);
+- runs the database migrations in their own unit, `pranata-migrate`, before
+  every start of the API. Only that unit gets the database owner's password
+  (in `~/.config/pranata/migrate.env`); the API connects with the restricted
+  app role. A long migration may take up to 30 minutes;
 - runs Caddy on the host network, so that it sees each visitor's own address,
   and publishes the API and the web server for it on `127.0.0.1:8080` and
   `127.0.0.1:3000` only (ADR 0009, see [Security notes](#security-notes));
@@ -321,7 +325,8 @@ Installation in the inventory. With `all`, hosts are updated one at a time, and
 a failure stops the run before it reaches the next host.
 
 For each host the deploy pulls the new images first (a missing tag changes
-nothing), restarts the API, which applies database migrations, restarts the web
+nothing), restarts the API, whose start first applies the database migrations
+in the `pranata-migrate` unit, restarts the web
 server, and then waits until `/api/healthz` reports the new version and the web
 server answers. The wait lasts `pranata_health_timeout` seconds, 120 by default.
 
@@ -345,7 +350,8 @@ sudo -u pranata -H env XDG_RUNTIME_DIR=/run/user/$(id -u pranata) \
   journalctl --user -u pranata-api --since "30 minutes ago"
 ```
 
-A failed migration of the new version stays in the log of that run. The schema
+A failed migration of the new version stays in the log of that run
+(`journalctl --user -u pranata-migrate`). The schema
 is designed so that the previous version keeps working on it, so the rollback is
 safe. Report the failure, and deploy again only with a release that fixes it.
 
@@ -668,6 +674,7 @@ sudo -u pranata -H env XDG_RUNTIME_DIR=/run/user/$(id -u pranata) bash
 | What               | Command                                          |
 | ------------------ | ------------------------------------------------ |
 | API                | `journalctl --user -u pranata-api`               |
+| Migrations         | `journalctl --user -u pranata-migrate`           |
 | Web server         | `journalctl --user -u pranata-web`               |
 | Caddy              | `journalctl --user -u pranata-caddy`             |
 | Postgres           | `journalctl --user -u pranata-postgres`          |

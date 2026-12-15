@@ -138,6 +138,8 @@ all:
       pranata_admin_name: Infra Test
       pranata_db_owner_password: "test owner/password+1"
       pranata_db_app_password: "test app/password+1"
+      # The local images have the split migrate command whatever their version says.
+      pranata_split_migrate_since: "$version"
       pranata_purge_token: infra-test-purge-token
       pranata_restic_password: "$restic_password"
       pranata_restic_repository: s3:http://127.0.0.1:3900/pranata-backups
@@ -163,6 +165,21 @@ if ! grep -q 'Access Link for infra-test' "$work/provision.log"; then
     exit 1
 fi
 
+echo "infra-test: least-privilege database access (D-10)"
+db_failed=""
+db_fail() { echo "infra-test: $1" >&2; db_failed=1; }
+# api env has no owner url
+if in_container grep -q PRANATA_MIGRATION_DATABASE_URL /home/pranata/.config/pranata/api.env; then
+    db_fail "api.env holds the owner role's URL"
+fi
+[ "$(in_container stat -c %a:%U /home/pranata/.config/pranata/migrate.env 2>/dev/null)" = "600:pranata" ] ||
+    db_fail "migrate.env is missing or not 0600 pranata"
+# migrate unit has a 30 minute start timeout
+timeout="$(as_pranata 'systemctl --user show pranata-migrate -p TimeoutStartUSec' 2>/dev/null || true)"
+echo "  $timeout"
+[ "$timeout" = "TimeoutStartUSec=30min" ] || db_fail "the migrate unit's start timeout is '$timeout', want 30min"
+[ -z "$db_failed" ] || exit 1
+
 # The Setup Wizard creates the Village, so provisioning leaves none behind.
 answer="$(in_container curl -sk -w '\n%{http_code}' https://localhost/api/public/village)"
 status="$(echo "$answer" | tail -n 1)"
@@ -172,7 +189,7 @@ if [ "$status" != "404" ] || ! echo "$answer" | grep -q village_not_initialized;
 fi
 echo "infra-test: no Village after provisioning (404 village_not_initialized)"
 # The CLI stays for operators and tests; the backup steps below need a village row.
-as_pranata "podman run --rm --network pranata --env-file /home/pranata/.config/pranata/api.env localhost/pranata-api:$version village init --code 14.05.03.2002"
+as_pranata "podman run --rm --network pranata --env-file /home/pranata/.config/pranata/migrate.env localhost/pranata-api:$version village init --code 14.05.03.2002"
 
 echo "infra-test: provision again (nothing to bootstrap)"
 play infra/provision.yml --skip-tags firewall,ssh | tee "$work/provision-2.log"
