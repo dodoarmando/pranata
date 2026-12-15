@@ -35,6 +35,15 @@ Fix the problem on `main` and let release-please cut the next patch release,
 which publishes its own tested images. Never re-run the release by hand with a
 rebuild: that would publish images CI did not test.
 
+When that CI run was **cancelled** rather than failed (a runner lost, a timeout
+in the queue, someone pressed Cancel), the commit was never judged. Re-run that
+CI run (Actions, the `ci.yml` run of the release commit, "Re-run all jobs", or
+`gh run rerun <run-id>`), then re-run the release workflow's `images` job.
+That is not a rebuild: the job waits for the re-run CI run to pass and
+publishes the images it built and tested for the same commit. Do it within the
+3 days the `images` artifact is kept. If the re-run CI fails, follow the
+paragraph above.
+
 `just check-versions` (run by the `lint` job) fails when those files disagree
 with the manifest, so `--version`, `/api/healthz` and the image tag always match.
 
