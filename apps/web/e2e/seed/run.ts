@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { SeedClient } from "../../seed/client";
 import {
 	getAddAlbumPhotosUrl,
 	getCreateAlbumUrl,
@@ -76,7 +77,6 @@ import {
 	type SiteSeedFile,
 	seedAdminAccessLink,
 } from "../stack";
-import { SeedClient } from "./client";
 import { dayFrom, doc, SEED, stampFrom, youtube } from "./site-seed";
 
 const here = dirname(fileURLToPath(import.meta.url));

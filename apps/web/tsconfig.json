@@ -14,7 +14,7 @@
 		"types": ["node"],
 		"paths": { "@/*": ["./src/*"] }
 	},
-	"include": ["src", "e2e", "*.ts"],
+	"include": ["src", "e2e", "seed", "*.ts"],
 	// The admin app has its own router Register (tsconfig.admin.json).
 	"exclude": [
 		"src/admin",
