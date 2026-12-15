@@ -9,7 +9,7 @@ all:
       # Shared by every village below; a host can set any of them itself.
       vars:
         # Connect as a user that can use sudo, not as root: SSH root login is turned off.
-        ansible_user: operator
+        ansible_user: deploy
         pranata_version: 0.1.0
         pranata_tls: acme
         # Before asking for a certificate, provisioning checks that each
