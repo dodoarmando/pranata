@@ -120,12 +120,24 @@ work.
 
 ## Prepare your machine
 
-1. Clone the repository and enter it:
+1. Clone the repository, enter it, and check out the tag of the release you
+   install: the newest version on the
+   [releases page](https://github.com/dodoarmando/pranata/releases), for
+   example `v0.5.0`. Use the same version, without the `v`, as
+   `pranata_version` below.
 
    ```sh
    git clone https://github.com/dodoarmando/pranata.git
    cd pranata
+   git checkout v<version>
    ```
+
+   The Ansible role, the `just` recipes and this guide are versioned with the
+   release they were written for. The `main` branch can already expect a
+   release that is not published yet, so do not run it against a village.
+   From here on, follow `infra/README.md` in your checkout: it is the guide
+   for that release. Git reports a "detached HEAD" after the checkout; that is
+   expected.
 
 2. Install the infrastructure tooling once:
 
@@ -190,7 +202,8 @@ Provisioning stops with a message if a required variable is empty.
 
 Other variables exist (for example `pranata_image_registry`, `pranata_health_timeout`
 and the restic version). Their defaults are in
-`infra/roles/pranata/defaults/main.yml`; most Installations change none of them.
+`infra/roles/pranata/defaults/main.yml` in your checkout; most Installations
+change none of them.
 
 ### Set up the vault password
 
@@ -305,7 +318,11 @@ way.
 Check that the release exists as images: the package pages of
 [`pranata-api`](https://github.com/dodoarmando/pranata/pkgs/container/pranata-api)
 and [`pranata-web`](https://github.com/dodoarmando/pranata/pkgs/container/pranata-web)
-must both list the tag `pranata_version`. Then run:
+must both list the tag `pranata_version`. If a page does not open, or a tag is
+missing, stop and ask on the project's
+[issue tracker](https://github.com/dodoarmando/pranata/issues). Never pick a
+different version to get going: the checkout, the inventory and the images
+must name the same release. Then run:
 
 ```sh
 just provision <host>
@@ -533,9 +550,9 @@ Passkeys, and reactivate it and issue a link when the person is ready.
 
 ## Deploy a new version
 
-Releases are published as images by the release workflow (`docs/release.md`)
-and listed on the [releases page](https://github.com/dodoarmando/pranata/releases).
-Updates at a glance:
+Releases are published as images and listed on the
+[releases page](https://github.com/dodoarmando/pranata/releases), with their
+changes. Updates at a glance:
 
 | To                                          | Run or read                                                    |
 | ------------------------------------------- | -------------------------------------------------------------- |
@@ -575,7 +592,18 @@ in [Run a backup now and list snapshots](#run-a-backup-now-and-list-snapshots).
 
 ### Deploy
 
-To move an Installation to a release:
+First move your checkout to the new release's tag, and read the guide in it
+for anything new:
+
+```sh
+git fetch --tags
+git checkout v<new-version>
+just infra-tools
+```
+
+The newer checkout can still return a host to the release before it (see
+[Manual rollback](#manual-rollback)), so keep it after the deploy. Then move
+the Installation:
 
 ```sh
 just deploy <host> <version>
@@ -721,14 +749,18 @@ Do not deploy a release older than the previous one over a newer schema: it
 may not run on it, and nothing undoes a migration. Restore instead the backup
 you took before the deploy (see
 [Back up before a deploy that migrates](#back-up-before-a-deploy-that-migrates))
-onto an Installation of the older release:
+onto a **new VPS** running the older release. Never restore onto the VPS that
+serves the village now.
 
-1. Set `pranata_version` for the host to the older release, the one the backup
-   was taken with.
-2. Follow [Disaster restore onto a fresh VPS](#disaster-restore-onto-a-fresh-vps),
-   with that snapshot's ID in place of `latest`.
+1. Check out the older release's tag (`git checkout v<older-version>`, then
+   `just infra-tools`) and set `pranata_version` for the host to that release,
+   the one the backup was taken with.
+2. Follow [Disaster restore onto a fresh VPS](#disaster-restore-onto-a-fresh-vps)
+   on the new VPS, with that snapshot's ID in place of `latest`.
 
-Everything written after that backup is lost.
+Everything written after that backup is lost. The restore points the domain
+at the new VPS (its step 1); keep the old VPS, untouched, until the new one
+serves the site, then delete it.
 
 ## Backups and restore
 
