@@ -20,6 +20,7 @@ all:
           # Secrets: use letters, digits, "-" and "_" in pranata_purge_token.
           pranata_db_owner_password: CHANGE-ME-with-ansible-vault
           pranata_db_app_password: CHANGE-ME-with-ansible-vault
+          pranata_db_superuser_password: CHANGE-ME-with-ansible-vault
           pranata_purge_token: CHANGE-ME-with-ansible-vault
           pranata_restic_password: CHANGE-ME-with-ansible-vault
           pranata_restic_repository: s3:https://s3.example/example-bucket

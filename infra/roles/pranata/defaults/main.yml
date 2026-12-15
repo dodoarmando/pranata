@@ -14,6 +14,8 @@ pranata_admin_name: ""
 # Secrets. Keep them in an ansible-vault file outside this repository.
 pranata_db_owner_password: ""
 pranata_db_app_password: ""
+# The Postgres superuser's password, kept on the host as a Podman secret.
+pranata_db_superuser_password: ""
 pranata_purge_token: ""
 pranata_restic_password: ""
 pranata_restic_repository: ""
@@ -31,7 +33,7 @@ pranata_restic_sha256: "0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9
 
 # Images. Tags are the release version.
 pranata_image_registry: ghcr.io/dodoarmando
-pranata_postgres_image: docker.io/library/postgres:19
+pranata_postgres_image: docker.io/library/postgres:19.0
 pranata_caddy_image: docker.io/library/caddy:2.11.9
 # Pull images on provision and deploy. Switch it off when the images are
 # loaded from an archive or already on the host.
@@ -58,10 +60,6 @@ pranata_container_uid: 65532
 
 # How long a deploy waits for the new version to answer, in seconds.
 pranata_health_timeout: 120
-
-# Postgres superuser password. The container's socket is not published; it
-# only protects the cluster inside the pranata network.
-pranata_db_superuser_password: "{{ (pranata_db_owner_password ~ pranata_purge_token) | hash('sha256') }}"
 
 # The SSH port the firewall keeps open; follows the inventory's ansible_port.
 pranata_ssh_port: "{{ ansible_port | default(22) }}"
