@@ -16,6 +16,14 @@ for playbook in provision deploy rollback create-admin; do
     ansible-playbook --syntax-check -i localhost, "infra/$playbook.yml"
 done
 
+# A loop's results by position break silently when an item is added or moved;
+# ask for an item by name instead (see the restart step in podman.yml).
+echo "check-infra: no loop results by position"
+if grep -rn 'results\[' infra/roles infra/*.yml >&2; then
+    echo "check-infra: the lines above read a loop's results by position; select them by item instead" >&2
+    exit 1
+fi
+
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 vars='{"pranata_domain":"localhost","pranata_version":"0.0.0","pranata_release":"0.0.0","pranata_tls":"internal","pranata_db_owner_password":"owner","pranata_db_app_password":"app","pranata_purge_token":"token","pranata_media_dir":"/home/pranata/media"}'
