@@ -29,6 +29,40 @@ rebuild: that would publish images CI did not test.
 `just check-versions` (run by the `lint` job) fails when those files disagree
 with the manifest, so `--version`, `/api/healthz` and the image tag always match.
 
+## Rollback and migrations
+
+A deploy migrates the database before the new release starts, and a rollback
+never undoes a migration. So every migration follows expand/contract (D-50):
+
+- **Expand** in release N: add a table, or a column that is nullable or has a
+  default the previous release's inserts can live with. Never rename or drop
+  anything, and never tighten a constraint, that release N-1 still reads or
+  writes.
+- **Contract** in a later release, once no supported release uses the old
+  shape: drop the old column or table then.
+
+Rollback is supported one release back: release N-1 must keep running on
+release N's schema. The `compat` CI job proves it on every change. `just
+compat` starts the pod with the change's images, which migrate and seed it,
+then `infra/dev/stack.sh swap` replaces the api and web with the previous
+release's published images (the newest `v*` tag before the change,
+`tools/ci/previous-release.sh`). That release then has to report its version,
+serve the seeded home page and a News Post, sign in its Administrator, and
+publish a new News Post. A migration that breaks N-1 fails this job.
+
+The same holds for configuration. When release N changes a file that N-1
+cannot read, the template keeps the old form for releases below a version
+gate, as `api.env.j2` and `pranata-migrate.container` do with
+`pranata_split_migrate_since`. A rollback renders the files for the release it
+moves to.
+
+To go back further than one release, do not deploy the old version over the
+new schema: restore the backup taken before the deploy onto an Installation
+of that version (`infra/README.md`, "Disaster restore onto a fresh VPS"). The
+nightly backup is the latest automatic one, so before a deploy that migrates,
+run a backup by hand (`infra/README.md`, "Run a backup now and list
+snapshots").
+
 ## The first release was pinned to 0.1.0
 
 The first release used `"release-as": "0.1.0"` on the package entry, because the

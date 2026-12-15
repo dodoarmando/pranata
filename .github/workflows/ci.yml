@@ -182,6 +182,42 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Rollback one release (D-50): the previous release runs on this change's
+  # schema. Tags are needed to find that release (tools/ci/previous-release.sh).
+  compat:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: just podman-rootless
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: images
+      - run: just images-load
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - run: just playwright-install
+      - run: just compat
+        env:
+          PRANATA_SKIP_IMAGES: "1"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compat-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+            target/e2e/logs
+          if-no-files-found: ignore
+          retention-days: 7
+
   perf:
     needs: build
     runs-on: ubuntu-latest
