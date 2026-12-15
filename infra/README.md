@@ -456,7 +456,9 @@ Rolled back <host> from <version> to <previous>.
 If the recorded version fails its health check, the host returns to the
 version it left and the run ends with
 `Rolling back to <previous> failed its health check; returned to <version>.`
-If that fails too, it ends with `ROLLBACK FAILED` (see above).
+If that fails too, it ends with `ROLLBACK FAILED` (see above). A deploy or
+rollback that fails and returns leaves the recorded version as it was, so
+`just rollback` still means one release back.
 
 A host that no deploy has moved yet has no recorded version, and the rollback
 stops with:
@@ -465,7 +467,9 @@ stops with:
 no recorded previous version on <host>; deploy a version with just deploy instead
 ```
 
-Then name the version you want: `just deploy <host> <version>`.
+Then name the version you want: `just deploy <host> <version>`. A recorded
+version that is the one the host runs stops it too, with
+`the recorded version on <host> is the one it runs; nothing to roll back to`.
 
 Rolling back never undoes database migrations. The migrations follow an
 expand/contract scheme so that the previous release still runs on the newer
