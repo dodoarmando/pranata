@@ -7,6 +7,8 @@
 #   infra/dev/stack.sh down [--no-init]  remove the pod and its media directory
 #   infra/dev/stack.sh logs <dir> [--no-init]  write `podman ps -a --pod` (<pod>.ps.txt) and each
 #                                        container's log (timestamps) into <dir>
+#   infra/dev/stack.sh swap <version>    replace the running pod's api and web with a released
+#                                        version's images (ghcr.io), on the same database
 #
 # Env: PRANATA_IMAGE_TAG (default local), PRANATA_E2E_PORT (default 8443;
 # 8444 with --no-init).
@@ -15,9 +17,9 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cmd="${1:-}"
 variant="main"
-# `logs` takes a directory first; the variant flag is then the third argument.
+# `logs` and `swap` take an argument first; the variant flag is then the third.
 flag="${2:-}"
-[ "$cmd" = "logs" ] && flag="${3:-}"
+case "$cmd" in logs | swap) flag="${3:-}" ;; esac
 [ "$flag" = "--no-init" ] && variant="noinit"
 
 tag="${PRANATA_IMAGE_TAG:-local}"
@@ -33,6 +35,7 @@ out_dir="$root/target/e2e"
 media_dir="$out_dir/media-$variant"
 postgres_image="docker.io/library/postgres:19.0"
 caddy_image="docker.io/library/caddy:2.11.9"
+release_registry="ghcr.io/dodoarmando"
 village_code="14.05.03.2002"
 purge_token="e2e-purge-token"
 db="postgres://%s:%s@127.0.0.1:5432/pranata"
@@ -195,18 +198,31 @@ up() {
         api_cli user create-admin siap --name "Admin Siap" >"$out_dir/access-link-setup.txt"
     fi
 
-    podman run -d --pod "$pod" --label "$owner_label" --name "$pod-api" "${api_env[@]}" \
-        -v "$media_dir:/media:z" "localhost/pranata-api:$tag" serve >/dev/null
-    podman run -d --pod "$pod" --label "$owner_label" --name "$pod-web" \
-        -e "PRANATA_API_INTERNAL_URL=http://127.0.0.1:8080" \
-        -e "PRANATA_PUBLIC_ORIGIN=$origin" \
-        -e "PRANATA_PURGE_TOKEN=$purge_token" \
-        "localhost/pranata-web:$tag" >/dev/null
+    start_app "$tag"
     podman run -d --pod "$pod" --label "$owner_label" --name "$pod-caddy" \
         -v "$root/infra/dev/Caddyfile:/etc/caddy/Caddyfile:ro,z" \
         -v "$media_dir:/srv/media:ro,z" \
         "$caddy_image" >/dev/null
 
+    wait_ready
+    echo "stack: $pod ready at $origin"
+}
+
+# Start the api server and the web server from the images tagged $1. Further
+# arguments go to the api container, before the image.
+start_app() {
+    local image_tag="$1"
+    shift
+    podman run -d --pod "$pod" --label "$owner_label" --name "$pod-api" "${api_env[@]}" "$@" \
+        -v "$media_dir:/media:z" "localhost/pranata-api:$image_tag" serve >/dev/null
+    podman run -d --pod "$pod" --label "$owner_label" --name "$pod-web" \
+        -e "PRANATA_API_INTERNAL_URL=http://127.0.0.1:8080" \
+        -e "PRANATA_PUBLIC_ORIGIN=$origin" \
+        -e "PRANATA_PURGE_TOKEN=$purge_token" \
+        "localhost/pranata-web:$image_tag" >/dev/null
+}
+
+wait_ready() {
     assert_limits_enforced
     wait_for "api health" 90 curl -fsk "$origin/api/healthz"
     if [ "$variant" = "main" ]; then
@@ -214,7 +230,35 @@ up() {
     else
         wait_for "the web server" 60 curl -sk -o /dev/null "$origin/"
     fi
-    echo "stack: $pod ready at $origin"
+}
+
+# Roll the running pod back to a released version (D-50): its api and web
+# replace this change's, on the database this change migrated and seeded.
+# Postgres, Caddy, the media directory and every env value stay as they are.
+swap() {
+    local version="$1" name
+    if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        echo "stack: swap wants a release version like 0.5.0, got '$version'" >&2
+        exit 2
+    fi
+    if [ -z "$(owned_pod)" ]; then
+        echo "stack: $pod is not running; run '$0 up' first" >&2
+        exit 1
+    fi
+    for name in api web; do
+        podman pull --quiet "$release_registry/pranata-$name:$version" >/dev/null
+        podman tag "$release_registry/pranata-$name:$version" "localhost/pranata-$name:$version"
+    done
+    podman rm --force --time 10 "$pod-api" "$pod-web" >/dev/null
+    # A release older than the split migrate step (R1-E) reads the whole
+    # configuration in every command and still migrates inside `serve`, so its
+    # commands and its server get the owner URL as well as the app one.
+    local old_env=(-e "PRANATA_MIGRATION_DATABASE_URL=$owner_url")
+    podman run --rm --pod "$pod" --label "$owner_label" "${api_env[@]}" "${old_env[@]}" \
+        "localhost/pranata-api:$version" migrate >/dev/null
+    start_app "$version" "${old_env[@]}"
+    wait_ready
+    echo "stack: $pod now runs $version at $origin"
 }
 
 # Keep what the pod's containers said, for a failed run. Called before `down`,
@@ -244,12 +288,16 @@ case "$cmd" in
         up
         ;;
     down) down ;;
+    swap)
+        [ -n "${2:-}" ] || { echo "usage: $0 swap <version> [--no-init]" >&2; exit 2; }
+        swap "$2"
+        ;;
     logs)
         [ -n "${2:-}" ] || { echo "usage: $0 logs <dir> [--no-init]" >&2; exit 2; }
         logs "$2"
         ;;
     *)
-        echo "usage: $0 up|down [--no-init] | logs <dir> [--no-init]" >&2
+        echo "usage: $0 up|down [--no-init] | logs <dir> [--no-init] | swap <version> [--no-init]" >&2
         exit 2
         ;;
 esac

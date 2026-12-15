@@ -307,6 +307,23 @@ e2e: images
     bunx playwright install chromium
     bunx playwright test
 
+# Starts the pod with the local images, which migrate it, seeds it, swaps its api
+# and web for N-1's released images (ghcr.io), then runs the compat spec on them.
+# Run the previous release (N-1) on this change's schema (D-50).
+compat: images
+    #!/usr/bin/env bash
+    set -euo pipefail
+    root="{{ justfile_directory() }}"
+    previous="$("$root/tools/ci/previous-release.sh")"
+    echo "compat: previous release is $previous"
+    trap 'status=$?; if [ "$status" -ne 0 ]; then "$root/infra/dev/stack.sh" logs "$root/target/e2e/logs" || true; fi; "$root/infra/dev/stack.sh" down' EXIT
+    "$root/infra/dev/stack.sh" up
+    "$root/load/seed.sh"
+    "$root/infra/dev/stack.sh" swap "$previous"
+    cd "$root/apps/web"
+    bunx playwright install chromium
+    PRANATA_COMPAT_VERSION="$previous" bunx playwright test --project compat
+
 # Run Lighthouse CI (mobile: home, a news post, an album) and the bundle size limit against the images.
 perf: images
     #!/usr/bin/env bash
