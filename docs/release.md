@@ -70,6 +70,47 @@ Before R1 is released, someone other than the author follows
 `infra/README.md` on a fresh VPS, and the result is recorded in the release
 pull request. Fix anything that tripped them in the guide.
 
+## R1 release checklist
+
+The R1 release is a gate the maintainer runs once, when a staging VPS, a
+domain and an S3-compatible bucket exist. Work through the items in order and
+record each result in the R1 release pull request. An item is done when its
+evidence is pasted or linked there.
+
+1. **Decision traceability is strict.** `just check-trace-strict` prints
+   `trace (strict): ok`.
+2. **`compat` is a required check on `main`.** Add the CI job `compat` (run
+   locally as `just compat`) to the required status checks in the branch
+   protection of `main`. Evidence: `gh api
+   repos/dodoarmando/pranata/branches/main/protection` lists `compat` under
+   `required_status_checks`. Read-only; never change protection from a script.
+3. **R0 Task 18 is done.**
+   - The staging Installation is provisioned from `infra/README.md`.
+   - A backup runs and the restore check passes on staging (see [Run a backup
+     now and list snapshots](../infra/README.md#run-a-backup-now-and-list-snapshots)).
+   - The R0 exit checklist is ticked.
+4. **A disaster restore is rehearsed** on a scratch VPS from the staging
+   backup, following [Rehearse a disaster
+   restore](../infra/README.md#rehearse-a-disaster-restore).
+5. **Deploy and rollback work on staging.** `just deploy staging <version>` and
+   `just rollback staging` both succeed. Paste the output.
+6. **The demo seed fills staging.** Set `PRANATA_SEED_USERNAME`,
+   `PRANATA_SEED_PASSWORD` and `PRANATA_SEED_ACCESS_LINK` in the environment,
+   then run `just seed demo https://<staging>`. The e2e smoke of D-03
+   (`public-smoke.spec.ts` with `PLAYWRIGHT_BASE_URL` pointing at staging)
+   passes against it.
+7. **The stranger test (D-54) passes.** Someone other than the maintainer
+   follows `infra/README.md` on a fresh VPS until they have a running
+   Installation and its first Administrator, without help. Record their notes
+   (where they got stuck, how long it took) in the release pull request, and
+   fix every stuck point in the guide before the release.
+8. **The images come from CI.** The release pull request's images are
+   published by `just publish-images` from the CI run of the release commit
+   (see [Flow](#flow)). Link the release workflow log.
+9. **Sidomukti runs R1.** The production Installation runs the R1 version, its
+   content is entered (no demo seed), and the WordPress site points to it.
+   This is the R1 exit in section 7 of the R1 spec.
+
 ## The first release was pinned to 0.1.0
 
 The first release used `"release-as": "0.1.0"` on the package entry, because the
