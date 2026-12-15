@@ -134,6 +134,8 @@
   become_user: "{{ pranata_user }}"
   environment: "{{ pranata_user_env }}"
 
+# New units go at the end of the list: the restart step at the end finds the
+# units by their position in it.
 - name: Install the Quadlet units
   ansible.builtin.template:
     src: "{{ item }}"
@@ -147,6 +149,7 @@
     - pranata-api.container
     - pranata-web.container
     - pranata-caddy.container
+    - pranata-migrate.container
   diff: false
   register: pranata_units
   notify: Reload user systemd units
@@ -161,6 +164,7 @@
   loop:
     - api.env
     - web.env
+    - migrate.env
   diff: false
   register: pranata_envs
 
@@ -275,6 +279,7 @@
   changed_when: false
   no_log: true
 
+# The api requires the migrate unit, so this runs the migrations first.
 - name: Start the api
   ansible.builtin.systemd:
     name: pranata-api.service
@@ -315,7 +320,9 @@
     - unit: pranata-web.service
       when: "{{ pranata_web_started is not changed and (pranata_units.results[3].changed or pranata_envs.results[1].changed) }}"
     - unit: pranata-api.service
-      when: "{{ pranata_api_started is not changed and (pranata_units.results[2].changed or pranata_envs.results[0].changed) }}"
+      when: >-
+        {{ pranata_api_started is not changed and (pranata_units.results[2].changed or pranata_envs.results[0].changed
+           or pranata_units.results[5].changed or pranata_envs.results[2].changed) }}
     - unit: pranata-caddy.service
       when: "{{ pranata_caddy_started is not changed and (pranata_units.results[4].changed or pranata_caddyfile.changed) }}"
   loop_control:

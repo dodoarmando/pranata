@@ -42,6 +42,10 @@ pranata_images_archive: ""
 
 # The release the Quadlet units point at. Deploys override it during a rollback.
 pranata_release: "{{ pranata_version }}"
+# The first release whose `serve` no longer migrates. Below it, api.env keeps
+# the owner role's URL and the migrate unit reads api.env, so a rollback to such
+# a release still starts (D-50).
+pranata_split_migrate_since: "0.6.0"
 
 # The unprivileged account that runs everything, and where its files live.
 pranata_user: pranata
