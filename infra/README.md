@@ -7,6 +7,28 @@ provisions it. Nothing is deployed from CI, and CI holds no SSH keys to village
 servers.
 
 Placeholders in angle brackets, such as `<your-domain>`, are yours to replace.
+Code blocks say where they run: on your computer, on the VPS as your sudo user,
+or on the VPS in the `pranata` shell (see [What runs](#what-runs)). If the
+VPS's SSH listens on a port other than 22, add `-p <port>` to every `ssh` and
+`ssh-copy-id` command in this guide, and set `ansible_port` in the inventory.
+
+Words used in this guide:
+
+| Word | Meaning |
+| ---- | ------- |
+| Installation | One running copy of Pranata: one village's site and admin, on one VPS. |
+| Village | The village an Installation serves; its identity is entered once in the Setup Wizard. |
+| Administrator | A staff account with every permission. The first one is created by provisioning. |
+| Access Link | A one-time link that lets a User set their password. It replaces email. |
+| Setup Wizard | The admin screen "Siapkan desa", where the first Administrator creates the Village. |
+| Passkey | A sign-in with the device's fingerprint, face or PIN instead of a password. |
+| Inventory | Your private YAML file that lists your Installations and their settings and secrets. |
+| Host | One entry in the inventory: one Installation on one VPS. |
+| Vault | Ansible Vault, which encrypts the secrets inside the inventory. |
+| Release | A published version of Pranata, such as `0.5.0`, with its images. |
+
+References such as "ADR 0009" or "D-50" point to the project's design records
+in `docs/`. They explain why something is so; you do not need them to install.
 
 ## Before you start
 
@@ -22,7 +44,7 @@ and recommends no vendor: any provider that meets the requirement works.
 | Backup bucket        | An S3-compatible bucket at a different provider from the VPS, so that one provider's outage, suspension or mistake cannot take both the site and its backups. A provider in Indonesia is preferred. You need its endpoint URL, its region (if the provider names one), and an access key ID and secret key, ideally limited to that bucket. |
 | Uptime-check service | Checks an HTTPS address from outside every 5 minutes, looks at the status code and the response body, and alerts you (email, chat or SMS). See [Site up: an external check](#site-up-an-external-check). |
 | Ping service         | Accepts Healthchecks.io-style pings (`<url>` for success, `<url>/fail` for failure) and alerts you when a ping fails or does not arrive. Up to three URLs: `backup`, `restore`, `disk`. Provisioning works without them, but then nobody hears of a failed backup. Many uptime-check services also do this. |
-| Your machine         | Linux or macOS with `just`, Python 3 (with the `venv` module), `git`, `ssh`, `openssl` and an SSH key pair. Podman, only for `just check-infra`. [Bun](https://bun.sh), only for the demo seed. |
+| Your machine         | Linux or macOS (on Windows, use WSL2 with Debian or Ubuntu) with `git`, `ssh`, `openssl`, an SSH key pair, [`just`](https://just.systems) (the guide is tested with 1.59), and Python 3.13 or newer with the `venv` module (the pinned Ansible needs 3.13). Podman, only for `just check-infra`. [Bun](https://bun.sh), only for the demo seed. See [Prepare your machine](#prepare-your-machine) for install hints. |
 
 If you have no SSH key pair yet (`ls ~/.ssh/*.pub` lists nothing), create one
 with `ssh-keygen -t ed25519`. Many providers ask for the public key
@@ -72,11 +94,24 @@ password instead, copy your key from your computer, typing that password once:
 ssh-copy-id root@<vps-ip>
 ```
 
+If neither works (some providers turn off root login over SSH), open the
+provider's web console for the VPS, log in there as root, and paste your
+public key, the one line in `~/.ssh/id_ed25519.pub` on your computer, into
+`/root/.ssh/authorized_keys`. Some images instead come with a sudo user of
+their own, often `debian`: log in as that user and run `sudo -i` to become
+root, then continue below.
+
 Then log in, from your computer:
 
 ```sh
 ssh root@<vps-ip>
 ```
+
+The first time, `ssh` asks whether to trust the VPS's host key
+(`Are you sure you want to continue connecting`); answer `yes`. If it later
+says `REMOTE HOST IDENTIFICATION HAS CHANGED` because you rebuilt the VPS on
+the same address, remove the old key with `ssh-keygen -R <vps-ip>` and connect
+again.
 
 then on the VPS, as root (replace `deploy` if you prefer another name, but
 not `operator`: Debian already has a group of that name, and `adduser`
@@ -105,7 +140,15 @@ Type the `adduser` line exactly as shown:
   questions. Older guides write `--gecos ""`; Debian 13 accepts both.
 
 The `cp` line copies root's authorized keys, so `deploy` accepts the same key
-as `root`.
+as `root`. Check them first with `cat /root/.ssh/authorized_keys`: each line
+must start with the key type, such as `ssh-ed25519` or `ssh-rsa`. If a line
+starts with options such as `command=` or `no-port-forwarding`, the provider
+limits root's logins, and `deploy` would inherit that. Then replace the `cp`
+line with one that writes your own public key instead:
+
+```sh
+echo '<the line from ~/.ssh/id_ed25519.pub>' > /home/deploy/.ssh/authorized_keys
+```
 
 Before you leave the root session, open a second terminal and check that this
 works:
@@ -119,6 +162,18 @@ fails, fix it first: after provisioning, only key logins as a non-root user
 work.
 
 ## Prepare your machine
+
+Run everything in this section on your computer.
+
+0. Install the tools if you lack them:
+
+   - Debian 13 or Ubuntu 25.04 and later: `sudo apt install git openssh-client openssl just python3 python3-venv`.
+     Older Ubuntu releases ship a Python older than 3.13 and an old `just`;
+     use WSL2 with Debian 13, or install both from their own sites.
+   - macOS, with [Homebrew](https://brew.sh): `brew install just python`.
+     The `python3` that comes with macOS is too old.
+   - Check: `python3 --version` prints 3.13 or newer, and `just --version`
+     prints a version.
 
 1. Clone the repository, enter it, and check out the tag of the release you
    install: the newest version on the
@@ -169,7 +224,20 @@ work.
    ```
 
    You will add a second line for the vault password in
-   [Set up the vault password](#set-up-the-vault-password).
+   [Set up the vault password](#set-up-the-vault-password). To avoid typing
+   them in every new terminal, keep both lines in a file and load it:
+
+   ```sh
+   cat > ~/pranata-inventory/env <<'EOF'
+   export PRANATA_INVENTORY=~/pranata-inventory/inventory.yml
+   export ANSIBLE_VAULT_PASSWORD_FILE=~/pranata-inventory/vault-password
+   EOF
+   . ~/pranata-inventory/env
+   ```
+
+   Run every `just` and `target/infra/...` command from the repository root,
+   the `pranata` directory you cloned, in a terminal where you loaded that
+   file.
 
 ### Fill in the inventory
 
@@ -814,10 +882,15 @@ Deploying <version> failed its health check; rolled back to <previous>.
 ```
 
 The site is on the old version again. Find out why the new one did not start
-before you retry:
+before you retry. On your computer, log in to the VPS:
 
 ```sh
 ssh <ansible_user>@<vps-ip>
+```
+
+Then, on the VPS as your sudo user:
+
+```sh
 sudo -u pranata -H env XDG_RUNTIME_DIR=/run/user/$(id -u pranata) \
   journalctl --user -u pranata-api --since "30 minutes ago"
 ```
@@ -841,8 +914,9 @@ ROLLBACK FAILED on <host>: still on <version>; site may be down. Previous versio
 
 Act at once, the site may be down:
 
-1. Open `https://<your-domain>` and check, then log in to the VPS (command above).
-2. Read the state and logs:
+1. Open `https://<your-domain>` and check, then log in to the VPS from your
+   computer with `ssh <ansible_user>@<vps-ip>`.
+2. Read the state and logs, on the VPS as your sudo user:
 
    ```sh
    sudo -u pranata -H env XDG_RUNTIME_DIR=/run/user/$(id -u pranata) \
@@ -853,9 +927,9 @@ Act at once, the site may be down:
 
 3. Fix the cause. Typical ones are a full disk (`df -h /`), an unreachable image
    registry, Postgres not running, or a failed migration
-   (`journalctl --user -u pranata-migrate`).
-4. Run `just deploy <host> <previous>` again with the previous version from the
-   message. If that is healthy, the site is back.
+   (`journalctl --user -u pranata-migrate`, in the `pranata` shell).
+4. On your computer, run `just deploy <host> <previous>` again with the
+   previous version from the message. If that is healthy, the site is back.
 
 If you cannot find the cause, see [Restore from a backup](#backups-and-restore).
 
@@ -965,6 +1039,8 @@ Leave the shell with `exit`, which also forgets those variables.
 
 ### Run a backup now and list snapshots
 
+In the `pranata` shell (see [What runs](#what-runs)):
+
 ```sh
 systemctl --user start pranata-backup.service
 journalctl --user -u pranata-backup.service -n 20
@@ -979,7 +1055,8 @@ Each snapshot has an ID, a time and the paths it holds: the dump
 ### Inspect a backup in a scratch database
 
 Use this to look at old data, or to prove a backup is good, without touching the
-live database. It is the manual version of the monthly restore check.
+live database. It is the manual version of the monthly restore check. In the
+`pranata` shell (see [What runs](#what-runs)):
 
 ```sh
 podman exec pranata-postgres psql --username postgres --dbname postgres \
@@ -1035,7 +1112,8 @@ village.** Step 5 deletes the database it finds there.
    Note the ID of the snapshot to restore. The commands below use `latest`, the
    newest snapshot; to restore another one, put its ID in place of `latest` in
    steps 5 and 6.
-4. Stop the API and the web server, so nothing writes to the database:
+4. Steps 4 to 7 run in the same `pranata` shell. Stop the API and the web
+   server, so nothing writes to the database:
 
    ```sh
    systemctl --user stop pranata-web.service pranata-api.service
