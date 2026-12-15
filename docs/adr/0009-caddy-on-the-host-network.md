@@ -13,3 +13,5 @@ Failed sign-ins are limited per client address (D-34), and the api takes that ad
 ## Consequences
 
 A local user on the VPS can reach the api and the web server directly on `127.0.0.1:8080` and `127.0.0.1:3000`, past Caddy, and could send any `X-Forwarded-For`. An Installation's VPS runs nothing but Pranata (ADR 0001), so that is accepted. Ports 8080 and 3000 on the VPS's loopback, and 80 and 443 on all its addresses, must be free. The firewall still opens only SSH, 80 and 443; loopback traffic never comes from outside. `infra/check.sh` fails if the Caddyfile sets `trusted_proxies`. The install guide, the stranger install test and the multi-Installation deploy (R1-E) must cover this deployment shape.
+
+The web server's cache purge hook, `POST /_internal/cache/purge`, is one of these loopback services: a local user can reach it on `127.0.0.1:3000` past Caddy, which answers 404 for `/_internal/` from outside. It still needs the purge token (`PRANATA_PURGE_TOKEN`, held in the `pranata` user's mode 0600 env files), so reaching the port is not enough to purge the public cache.
