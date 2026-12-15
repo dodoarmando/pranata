@@ -33,10 +33,7 @@ EXPOSE 3000
 # srvx resolves -s relative to the server entry dir; bun runs the launcher directly (no node, no network).
 ENTRYPOINT ["/usr/local/bin/bun"]
 CMD ["node_modules/srvx/bin/srvx.mjs", "--prod", "-s", "../client", "dist/server/index.js"]
-# Last, so a new commit does not invalidate the layers above.
-ARG VERSION=dev
-ARG REVISION=unknown
+# `just images` adds org.opencontainers.image.version and .revision on the
+# build command line, so a cached build still gets the current commit.
 LABEL org.opencontainers.image.title="pranata-web" \
-      org.opencontainers.image.version="$VERSION" \
-      org.opencontainers.image.revision="$REVISION" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later"

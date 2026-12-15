@@ -21,10 +21,7 @@ USER 65532:65532
 EXPOSE 8080
 ENTRYPOINT ["/pranata"]
 CMD ["serve"]
-# Last, so a new commit does not invalidate the layers above.
-ARG VERSION=dev
-ARG REVISION=unknown
+# `just images` adds org.opencontainers.image.version and .revision on the
+# build command line, so a cached build still gets the current commit.
 LABEL org.opencontainers.image.title="pranata-api" \
-      org.opencontainers.image.version="$VERSION" \
-      org.opencontainers.image.revision="$REVISION" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later"
