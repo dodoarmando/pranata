@@ -16,6 +16,11 @@ Volume=%h/.config/pranata/Caddyfile:/etc/caddy/Caddyfile:ro
 Volume={{ pranata_media_dir }}/public:/srv/media/public:ro
 Volume=pranata-caddy-data:/data
 Volume=pranata-caddy-config:/config
+# Caddy writes only to its data and config volumes. It binds 80 and 443 without
+# a capability: the role lowers net.ipv4.ip_unprivileged_port_start to 80.
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=ALL
 
 [Service]
 Restart=always
