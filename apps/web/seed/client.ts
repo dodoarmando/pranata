@@ -3,11 +3,11 @@ import { basename } from "node:path";
 import {
 	getLoginUrl,
 	getSetPasswordWithAccessLinkUrl,
-} from "../../src/api/generated/auth/auth";
+} from "../src/api/generated/auth/auth";
 import {
 	getGetMediaUrl,
 	getUploadMediaUrl,
-} from "../../src/api/generated/media/media";
+} from "../src/api/generated/media/media";
 
 // Bun's fetch takes `tls` (Caddy's internal CA is not trusted here); the DOM
 // typings do not know it, so the option bag is typed once, here.
@@ -15,9 +15,9 @@ type BunRequestInit = RequestInit & { tls: { rejectUnauthorized: boolean } };
 
 const READY_TIMEOUT_MS = 60_000;
 
-// A signed-in Administrator for the site seed: it redeems an Access Link, signs
-// in once and keeps the session cookie and the CSRF token. The seed signs in
-// once because sign-ins share a per-IP burst with the specs.
+// A signed-in Administrator for the e2e and demo seeds: it redeems an Access
+// Link, signs in once and keeps the session cookie and the CSRF token. The seed
+// signs in once because sign-ins share a per-IP burst with the specs.
 export class SeedClient {
 	private constructor(
 		private readonly origin: string,
