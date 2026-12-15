@@ -49,6 +49,7 @@ jobs:
           deny: "true"
       - run: just lint
       - run: just check-versions
+      - run: just test-ci-scripts
       - run: just deny
 
   typecheck:
