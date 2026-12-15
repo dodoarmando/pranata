@@ -5,15 +5,22 @@
 # and paste the output in place of the placeholders below.
 all:
   children:
-    installations:
+    pranata:
+      # Shared by every village below; a host can set any of them itself.
+      vars:
+        # Connect as a user that can use sudo, not as root: SSH root login is turned off.
+        ansible_user: operator
+        pranata_version: 0.1.0
+        pranata_tls: acme
+      # One host per village, each on its own VPS, with its own domain and
+      # secrets. `just deploy all 0.6.0` moves them one at a time, in this
+      # order, and stops at the first host that fails or cannot be reached;
+      # `just deploy village-a 0.6.0` moves one. Delete village-b if you have
+      # one village.
       hosts:
-        village-example:
+        village-a:
           ansible_host: 203.0.113.10
-          # Connect as a user that can use sudo, not as root: SSH root login is turned off.
-          ansible_user: operator
-          pranata_domain: village.example
-          pranata_version: 0.1.0
-          pranata_tls: acme
+          pranata_domain: village-a.example
           # Used only while the Installation has no User yet.
           pranata_admin_username: admin
           pranata_admin_name: Example Administrator
@@ -23,12 +30,30 @@ all:
           pranata_db_superuser_password: CHANGE-ME-with-ansible-vault
           pranata_purge_token: CHANGE-ME-with-ansible-vault
           pranata_restic_password: CHANGE-ME-with-ansible-vault
-          pranata_restic_repository: s3:https://s3.example/example-bucket
+          pranata_restic_repository: s3:https://s3.example/village-a-backups
           pranata_restic_env:
             AWS_ACCESS_KEY_ID: CHANGE-ME-with-ansible-vault
             AWS_SECRET_ACCESS_KEY: CHANGE-ME-with-ansible-vault
           # Optional monitoring pings.
           pranata_monitor_ping_urls:
-            backup: https://monitor.example/ping/backup
-            restore: https://monitor.example/ping/restore
-            disk: https://monitor.example/ping/disk
+            backup: https://monitor.example/ping/village-a-backup
+            restore: https://monitor.example/ping/village-a-restore
+            disk: https://monitor.example/ping/village-a-disk
+        village-b:
+          ansible_host: 203.0.113.20
+          pranata_domain: village-b.example
+          pranata_admin_username: admin
+          pranata_admin_name: Example Administrator
+          pranata_db_owner_password: CHANGE-ME-with-ansible-vault
+          pranata_db_app_password: CHANGE-ME-with-ansible-vault
+          pranata_db_superuser_password: CHANGE-ME-with-ansible-vault
+          pranata_purge_token: CHANGE-ME-with-ansible-vault
+          pranata_restic_password: CHANGE-ME-with-ansible-vault
+          pranata_restic_repository: s3:https://s3.example/village-b-backups
+          pranata_restic_env:
+            AWS_ACCESS_KEY_ID: CHANGE-ME-with-ansible-vault
+            AWS_SECRET_ACCESS_KEY: CHANGE-ME-with-ansible-vault
+          pranata_monitor_ping_urls:
+            backup: https://monitor.example/ping/village-b-backup
+            restore: https://monitor.example/ping/village-b-restore
+            disk: https://monitor.example/ping/village-b-disk

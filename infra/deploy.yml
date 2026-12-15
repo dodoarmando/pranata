@@ -1,11 +1,13 @@
 ---
-# Moves Installations to `pranata_version` (-e pranata_version=x.y.z). A failed
-# health check rolls the host back to the version it ran before.
+# Moves Installations to `pranata_version` (-e pranata_version=x.y.z), one at a
+# time. A failed health check rolls the host back to the version it ran before.
 - name: Deploy a Pranata version
   hosts: all
   become: true
-  # One host at a time: a bad release stops after the first failure.
+  # One host at a time, and the first failed or unreachable host ends the run:
+  # the hosts before it keep the new version, the hosts after it are untouched.
   serial: 1
+  max_fail_percentage: 0
   tasks:
     - name: Check the version is given
       ansible.builtin.assert:
@@ -27,3 +29,17 @@
         pranata_switch_failed: >-
           Deploying {{ pranata_version }} failed its health check;
           rolled back to {{ pranata_running_release }}.
+
+    # Kept on localhost across the batches, so the last report names every
+    # host that has the new version, also when a later host stops the run.
+    - name: Count the host as deployed
+      ansible.builtin.set_fact:
+        pranata_deployed_hosts: "{{ hostvars['localhost']['pranata_deployed_hosts'] | default([]) + [inventory_hostname] }}"
+      delegate_to: localhost
+      delegate_facts: true
+
+    - name: Report the hosts that have the new version
+      ansible.builtin.debug:
+        msg: "Deployed {{ pranata_version }} to: {{ hostvars['localhost']['pranata_deployed_hosts'] | join(', ') }}"
+      delegate_to: localhost
+      run_once: true

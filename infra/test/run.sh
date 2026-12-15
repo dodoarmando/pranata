@@ -521,6 +521,46 @@ grep -q "no recorded previous version on $name; deploy a version with just deplo
 in_container mv /home/pranata/.pranata-version.kept /home/pranata/.pranata-version
 expect_release "$local2" "after the refused rollback" || exit 1
 
+# A host that refuses connections at once. Each inventory is a directory whose
+# files Ansible reads in name order, which sets the order of the deploy.
+cat >"$work/unreachable.yml" <<YAML
+all:
+  hosts:
+    unreachable:
+      ansible_host: 127.0.0.2
+      ansible_port: 1
+YAML
+rm -rf "$work/unreachable-last" "$work/unreachable-first"
+mkdir -p "$work/unreachable-last" "$work/unreachable-first"
+cp "$work/inventory.yml" "$work/unreachable-last/1-installation.yml"
+cp "$work/unreachable.yml" "$work/unreachable-last/2-unreachable.yml"
+cp "$work/unreachable.yml" "$work/unreachable-first/1-unreachable.yml"
+cp "$work/inventory.yml" "$work/unreachable-first/2-installation.yml"
+
+echo "infra-test: deploy all stops at an unreachable host"
+if just_infra "$work/unreachable-last" deploy all "$version" | tee "$work/deploy-all-last.log"; then
+    echo "infra-test: deploy all should fail at the unreachable host" >&2
+    exit 1
+fi
+grep -q 'fatal: \[unreachable\]: UNREACHABLE' "$work/deploy-all-last.log" ||
+    { echo "infra-test: deploy all did not name the unreachable host" >&2; exit 1; }
+grep -q "\"Deployed $version to: $name\"" "$work/deploy-all-last.log" ||
+    { echo "infra-test: deploy all did not report the host it finished" >&2; exit 1; }
+expect_release "$version" "after deploy all" || exit 1
+
+echo "infra-test: deploy all leaves later hosts alone"
+if just_infra "$work/unreachable-first" deploy all "$local2" | tee "$work/deploy-all-first.log"; then
+    echo "infra-test: deploy all should fail at the unreachable host" >&2
+    exit 1
+fi
+grep -q 'fatal: \[unreachable\]: UNREACHABLE' "$work/deploy-all-first.log" ||
+    { echo "infra-test: deploy all did not name the unreachable host" >&2; exit 1; }
+if grep -q "\[$name\]" "$work/deploy-all-first.log"; then
+    echo "infra-test: deploy all went on to $name after the unreachable host" >&2
+    exit 1
+fi
+expect_release "$version" "after deploy all stopped before it" || exit 1
+
 echo "infra-test: rollback failure is reported"
 # The version to return to is gone: deploy a tag, then remove it from the
 # Installation, so moving back to it after a failed deploy cannot start.
