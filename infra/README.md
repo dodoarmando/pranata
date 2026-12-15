@@ -820,11 +820,16 @@ restore above is exercised by the project's infra test, but this full procedure
 is not rehearsed by CI, so practice it on a scratch VPS before you need it (see
 [Rehearse a disaster restore](#rehearse-a-disaster-restore)).
 
+**Run every step below on the new VPS only, never on a VPS that still serves the
+village.** Step 5 deletes the database it finds there.
+
 1. Create the new VPS and the sudo user as in [Before you start](#before-you-start).
    Point the domain's DNS record at its IP address and update `ansible_host` in
    the inventory. Keep every secret in the inventory unchanged, in particular
    `pranata_restic_repository`, `pranata_restic_password` and
-   `pranata_restic_env`, and the database passwords.
+   `pranata_restic_env`, and the database passwords. Set `pranata_version` to
+   the release the backup was taken with, or a newer one (see the end of this
+   section).
 2. Run `just provision <host>`. It installs everything and starts an empty
    Installation. Because there is no User yet, it also creates a new
    Administrator and prints an Access Link. Ignore that link: the restore
@@ -836,7 +841,9 @@ is not rehearsed by CI, so practice it on a scratch VPS before you need it (see
    restic snapshots --tag pranata
    ```
 
-   Note the ID of the snapshot to restore, or use `latest` below.
+   Note the ID of the snapshot to restore. The commands below use `latest`, the
+   newest snapshot; to restore another one, put its ID in place of `latest` in
+   steps 5 and 6.
 4. Stop the API and the web server, so nothing writes to the database:
 
    ```sh
@@ -844,8 +851,17 @@ is not rehearsed by CI, so practice it on a scratch VPS before you need it (see
    ```
 
 5. Replace the database with the dump. This deletes the empty one that
-   provisioning created. The dump holds no database roles, so it is restored as
-   the `pranata_owner` role that provisioning already created:
+   provisioning created. First make sure it is that empty one: this must print
+   `0` (no Village). If it prints anything else, stop: you are on a VPS that
+   holds a village's data.
+
+   ```sh
+   podman exec pranata-postgres psql --username postgres --dbname pranata \
+     --tuples-only --command 'SELECT count(*) FROM village'
+   ```
+
+   The dump holds no database roles, so it is restored as the `pranata_owner`
+   role that provisioning already created:
 
    ```sh
    podman exec pranata-postgres psql --username postgres --dbname postgres \
@@ -882,42 +898,68 @@ is not rehearsed by CI, so practice it on a scratch VPS before you need it (see
    Then open `https://<your-domain>` and sign in with an account from the
    backup. The Administrator that provisioning created is gone, and so are its
    sessions and Access Link.
-8. Start a backup (`systemctl --user start pranata-backup.service`) and confirm
-   a new snapshot appears.
+8. Open the `pranata` shell again (step 3), start a backup
+   (`systemctl --user start pranata-backup.service`) and confirm with
+   `restic snapshots --tag pranata` that a new snapshot appears.
 
 What is not automated, and what to expect:
 
 - Everything written after the last backup, up to a day, is lost.
 - The restore needs the same release in the images as the dump was made with, or
-  a newer one. If the inventory's `pranata_version` is older than the dump, deploy
-  the right version afterwards with [Deploy](#deploy-a-new-version).
+  a newer one: a newer release migrates the restored database when the API
+  starts in step 7. If the inventory's `pranata_version` was older than the
+  dump, the API does not start in step 7; deploy the right version with
+  [Deploy](#deploy-a-new-version).
 
 ### Rehearse a disaster restore
 
 Rehearse the restore once before you rely on the backups, and again every year
 or after a large change. The rehearsal restores the real backup onto a scratch
-VPS and leaves the village's Installation alone.
+VPS and leaves the village's Installation and its bucket alone.
+
+The scratch Installation gets **its own restic repository**, in a second,
+empty bucket. Never give it the village's `pranata_restic_repository`: its
+timers start when it is provisioned, and its scheduled backup and retention
+would then write into, and prune, the village's repository. You copy the
+village's latest snapshot into the scratch repository instead and restore
+from there.
 
 - [ ] Create a scratch VPS that meets the same requirements, and its sudo user
   (see [Before you start](#before-you-start)). Point a scratch name, such as
   `restore-test.<your-domain>`, at it.
+- [ ] At the village's bucket provider, create a second, empty bucket for the
+  rehearsal, and an access key that can read the village's bucket and read,
+  write and delete in the rehearsal bucket. (`restic copy` below uses one key
+  for both buckets, so both must be at the same provider.)
 - [ ] In the inventory, copy the village's host entry to a new host, for
-  example `<host>-rehearsal`. Change `ansible_host` and `pranata_domain` to the
-  scratch ones, and set `pranata_version` to the version the village runs.
-  Keep the restic values and the database passwords. Delete
-  `pranata_monitor_ping_urls`, so the scratch never reports for the village.
-  While this entry exists, do not run `just deploy all` or `just provision all`.
+  example `<host>-rehearsal`, and change in it:
+  - `ansible_host` and `pranata_domain` to the scratch ones;
+  - `pranata_version` to the version the village runs;
+  - `pranata_restic_repository` to the rehearsal bucket,
+    `s3:https://<s3-endpoint>/<rehearsal-bucket>`;
+  - `pranata_restic_env` to the rehearsal key (encrypted as before);
+  - delete `pranata_monitor_ping_urls`, so the scratch never reports for the
+    village.
+
+  Keep `pranata_restic_password` and the database passwords. While this entry
+  exists, do not run `just deploy all` or `just provision all`.
 - [ ] Run `just provision <host>-rehearsal`. Ignore the Access Link it prints.
+  It creates an empty repository in the rehearsal bucket.
 - [ ] On the scratch VPS, open the `pranata` shell (see [What runs](#what-runs))
-  and stop its timers first, so it never writes to the village's bucket:
+  and copy the village's newest snapshot into the scratch repository. Both use
+  the same restic password:
 
   ```sh
-  systemctl --user disable --now pranata-backup.timer pranata-restore-check.timer
+  export RESTIC_FROM_PASSWORD="$RESTIC_PASSWORD"
+  restic copy --from-repo s3:https://<s3-endpoint>/<village-bucket> --tag pranata latest
+  unset RESTIC_FROM_PASSWORD
+  restic snapshots --tag pranata
   ```
 
-- [ ] Follow steps 3 to 7 of
-  [Disaster restore onto a fresh VPS](#disaster-restore-onto-a-fresh-vps). Skip
-  step 8: the scratch takes no backup.
+  `restic copy` only reads from the village's repository.
+- [ ] Follow steps 3 to 8 of
+  [Disaster restore onto a fresh VPS](#disaster-restore-onto-a-fresh-vps) on the
+  scratch VPS. They now read and write the rehearsal bucket only.
 - [ ] On `https://restore-test.<your-domain>`, check:
   - [ ] the public home page shows the village's name and its recent content;
   - [ ] an image loads: open a News Post or an Album with photos;
@@ -927,8 +969,8 @@ VPS and leaves the village's Installation alone.
     scratch name.
 - [ ] Write down the date, the snapshot you restored and how long it took, next
   to your inventory.
-- [ ] Delete the scratch VPS and its DNS record, and remove the
-  `<host>-rehearsal` entry from the inventory.
+- [ ] Delete the scratch VPS, its DNS record, the rehearsal bucket and the
+  rehearsal key, and remove the `<host>-rehearsal` entry from the inventory.
 
 ## Monitoring
 
@@ -1029,7 +1071,7 @@ The commands run on the VPS, in the `pranata` shell (see [What runs](#what-runs)
 | Site down (`/api/healthz` fails) | Visitors may not reach the site: the VPS, the domain, the certificate, Caddy or the API is down. | Open `https://<your-domain>` yourself. If the VPS does not answer SSH either, look at it in the provider's console (stopped, suspended, network). Otherwise run `systemctl --user status pranata-api pranata-web pranata-caddy pranata-postgres` and read [the logs](#where-the-logs-are). Right after a deploy, see [When the health check fails](#when-the-health-check-fails-automatic-rollback); for a certificate error, [The certificate is not issued](#the-certificate-is-not-issued). |
 | `backup` failed or late | Last night's backup did not happen: the dump, the upload or the retention failed, or the VPS was off. | `journalctl --user -u pranata-backup.service -n 50`. Typical causes are a changed or revoked bucket key, a full or unreachable bucket, and a full disk. Fix it, then [run a backup now](#run-a-backup-now-and-list-snapshots). |
 | `restore` failed or late | The latest backup did not restore into a scratch database, or holds no Village. The backups may be unusable: treat it as urgent. | `journalctl --user -u pranata-restore-check.service -n 50`. [Run a backup now](#run-a-backup-now-and-list-snapshots), then the check again (`systemctl --user start pranata-restore-check.service`). If it fails again, [inspect a backup](#inspect-a-backup-in-a-scratch-database) by hand. |
-| `disk` failed or late | `/` is more than 80 % full. A full disk stops the database, the backups and deploys. | `df -h /`, then find what grew with `sudo du -xh --max-depth=2 / \| sort -h \| tail -20` as your sudo user. `podman system df` shows how much the images take; `podman image prune --all` removes those no container uses, such as older releases (a later rollback downloads its release again). If the data itself grew, enlarge the VPS's disk with your provider. |
+| `disk` failed or late | `/` is more than 80 % full. A full disk stops the database, the backups and deploys. | As your sudo user, `df -h /`, then find what grew with `sudo du -xh --max-depth=2 / \| sort -h \| tail -20`. The safe fix is to enlarge the VPS's disk with your provider. In the `pranata` shell, `podman system df` shows how much the images take, and `podman image prune` (without `--all`) removes only unnamed leftover layers. Leave the images of the running release and of the previous one (named in `~/.pranata-version`): without them a rollback must first download its release again, just when you need it fast. |
 
 ## Troubleshooting
 
