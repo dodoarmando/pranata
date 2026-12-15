@@ -152,7 +152,7 @@ jobs:
   e2e:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -169,6 +169,10 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
       - run: just playwright-install
       - run: just e2e
+        env:
+          PRANATA_SKIP_IMAGES: "1"
+      # The demo seed on a fresh Installation, and its refusal of a filled one (D-56).
+      - run: just seed-check
         env:
           PRANATA_SKIP_IMAGES: "1"
       - if: failure()
