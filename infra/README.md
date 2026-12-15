@@ -124,6 +124,7 @@ the village (this is the `<host>` you pass to `just`).
 | `pranata_admin_name`        | The first Administrator's display name.                                                  |
 | `pranata_db_owner_password` | Password of the database owner role. Secret.                                             |
 | `pranata_db_app_password`   | Password of the database role the API uses. Secret.                                      |
+| `pranata_db_superuser_password` | Password of the Postgres superuser. Kept on the VPS as a Podman secret, not in a file. Secret. |
 | `pranata_purge_token`       | Shared secret between the API and the web server for cache purges. Secret.               |
 | `pranata_restic_password`   | Encrypts the backups. Secret. If you lose it, the backups are unreadable.                |
 | `pranata_restic_repository` | Where backups go, for example `s3:https://<s3-endpoint>/<bucket>`.                        |
@@ -146,7 +147,8 @@ openssl rand -hex 32
 ```
 
 Use one value each for `pranata_db_owner_password`, `pranata_db_app_password`,
-`pranata_purge_token` and `pranata_restic_password`. Store the restic password
+`pranata_db_superuser_password`, `pranata_purge_token` and
+`pranata_restic_password`. Store the restic password
 somewhere outside the VPS and outside the inventory's only copy too, such as a
 password manager.
 
@@ -190,6 +192,24 @@ export ANSIBLE_VAULT_PASSWORD_FILE=~/pranata-inventory/vault-password
 # or
 export ANSIBLE_ASK_VAULT_PASS=true
 ```
+
+### An Installation provisioned before `pranata_db_superuser_password`
+
+Installations provisioned before this variable existed derived the superuser
+password from two other secrets. Add the variable with the value they use
+today, then provision again. This prints it in your terminal only; do not
+paste it anywhere else:
+
+```sh
+target/infra/bin/ansible <host> -i "$PRANATA_INVENTORY" -c local \
+  -m ansible.builtin.debug \
+  -a "msg={{ (pranata_db_owner_password ~ pranata_purge_token) | hash('sha256') }}"
+```
+
+Encrypt the printed value as `pranata_db_superuser_password` (see above) and
+run `just provision <host>`. Provisioning stores it as the Podman secret
+`pranata-db-superuser` and sets it on the database; a new value works the same
+way.
 
 ## Provision
 

@@ -9,7 +9,8 @@ ContainerName=pranata-postgres
 Network=pranata-db.network
 NetworkAlias=postgres
 Environment=POSTGRES_DB=pranata
-Environment=POSTGRES_PASSWORD={{ pranata_db_superuser_password }}
+# From the Podman secret, so no unit or env file holds it.
+Secret=pranata-db-superuser,type=env,target=POSTGRES_PASSWORD
 Volume=pranata-pgdata:/var/lib/postgresql
 HealthCmd=pg_isready -U postgres -d pranata
 HealthInterval=5s

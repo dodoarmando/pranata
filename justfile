@@ -49,7 +49,7 @@ db-up:
             -e POSTGRES_DB=pranata \
             -p 127.0.0.1:55432:5432 \
             -v "{{ justfile_directory() }}/infra/dev/postgres-init.sql:/docker-entrypoint-initdb.d/00-init.sql:ro,z" \
-            docker.io/library/postgres:19 >/dev/null
+            docker.io/library/postgres:19.0 >/dev/null
     fi
     until podman exec pranata-db pg_isready -U postgres -d pranata -h 127.0.0.1 >/dev/null 2>&1; do
         sleep 1

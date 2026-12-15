@@ -31,7 +31,7 @@ fi
 origin="https://localhost:$port"
 out_dir="$root/target/e2e"
 media_dir="$out_dir/media-$variant"
-postgres_image="docker.io/library/postgres:19"
+postgres_image="docker.io/library/postgres:19.0"
 caddy_image="docker.io/library/caddy:2.11.9"
 village_code="14.05.03.2002"
 purge_token="e2e-purge-token"
