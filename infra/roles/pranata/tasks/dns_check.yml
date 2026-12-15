@@ -1,0 +1,37 @@
+---
+# Caddy asks Let's Encrypt for a certificate as soon as it starts, and Let's
+# Encrypt limits failed validations per hour. A domain that does not point at
+# this server yet must stop the run before Caddy tries.
+- name: Check the domain points at this server
+  when:
+    - pranata_tls == 'acme'
+    - pranata_dns_check | bool
+  block:
+    # getent exits 2 when the name does not resolve; the check below reports it.
+    - name: Resolve the domain
+      ansible.builtin.command:
+        argv: [getent, "{{ item }}", "{{ pranata_domain }}"]
+      loop: [ahostsv4, ahostsv6]
+      register: pranata_dns_lookup
+      changed_when: false
+      failed_when: pranata_dns_lookup.rc not in [0, 2]
+
+    # ahostsv6 maps IPv4 answers to ::ffff:a.b.c.d; ahostsv4 already lists them.
+    - name: Fail unless one of the domain's addresses is this server's
+      ansible.builtin.assert:
+        that: pranata_public_ip in pranata_dns_addresses
+        fail_msg: >-
+          {{ pranata_domain }} resolves to
+          {{ pranata_dns_addresses | join(', ') if pranata_dns_addresses else 'no address' }},
+          but this server's public address is
+          {{ pranata_public_ip if pranata_public_ip | length > 0 else 'unknown (set pranata_public_ip)' }}.
+          Point the domain's A or AAAA record at this server, wait for the
+          change to spread, and run again; otherwise Caddy would ask for a
+          certificate that cannot be issued, and Let's Encrypt rate-limits
+          failed attempts. If the address shown for this server is not its
+          public one, set pranata_public_ip in the inventory.
+        quiet: true
+      vars:
+        pranata_dns_addresses: >-
+          {{ pranata_dns_lookup.results | map(attribute='stdout_lines') | flatten
+             | map('split') | map('first') | reject('match', '::ffff:') | unique | list }}

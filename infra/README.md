@@ -712,6 +712,7 @@ reports its version), so do not use it for uptime.
 | `A pranata_restic_* value is empty, contains a quote, ...` | The env-value rule. Replace the value as described under [Generate and encrypt the secrets](#generate-and-encrypt-the-secrets). `no_log` hides which value it is; check the repository, password and bucket key in turn. |
 | `A pranata_monitor_ping_urls value contains a quote, ...` | The same rule for the ping URLs. |
 | `pranata_admin_username must be 3 to 64 characters ...` | Fix the username. Nothing was changed on the first run yet. |
+| `resolves to ..., but this server's public address is ...` | The DNS check. The domain does not point at the VPS yet. See [The certificate is not issued](#the-certificate-is-not-issued). |
 
 The SSH guard exists because disabling passwords for a user without a key would
 lock you out. Do not skip it with `--skip-tags ssh` unless you know another way
@@ -719,10 +720,26 @@ into the VPS.
 
 ### The certificate is not issued
 
-Symptoms: the browser shows a certificate error or no connection on
-`https://<your-domain>`, though provisioning finished. The usual cause is that
-the domain did not point at the VPS when Caddy first asked Let's Encrypt, or
-ports 80 and 443 are blocked by the provider's own firewall.
+Provisioning checks the domain first. Before anything changes, it resolves
+`pranata_domain` on the VPS and stops unless one of the addresses is the VPS's
+public address, because Let's Encrypt rate-limits failed attempts. The message
+names the domain, the addresses it resolves to and the address it expected:
+
+```text
+<your-domain> resolves to 203.0.113.7, but this server's public address is 198.51.100.4. ...
+```
+
+Point the domain's A (or AAAA) record at the VPS, wait until `dig +short
+<your-domain>` prints the VPS address, and run `just provision` again. The
+expected address is the one on the VPS's default route. Behind NAT, where that
+is a private address, set `pranata_public_ip` in the inventory to the public
+one. `pranata_dns_check: false` skips the check; do that only if you know the
+record is right and the VPS cannot see it.
+
+Symptoms after provisioning: the browser shows a certificate error or no
+connection on `https://<your-domain>`, though provisioning finished. The usual
+causes are a DNS record changed after provisioning, or ports 80 and 443 blocked
+by the provider's own firewall.
 
 ```sh
 dig +short <your-domain>
