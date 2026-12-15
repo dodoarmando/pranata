@@ -93,6 +93,9 @@ test("apbdes shows the amended version", async ({ page }) => {
 		}),
 	).toBeVisible();
 	await expect(page.getByText(/^Versi Perubahan, ditetapkan /)).toBeVisible();
+	await expect(
+		page.getByRole("heading", { level: 2, name: "Realisasi Semester II" }),
+	).toBeVisible();
 });
 
 async function auditLog(api: APIRequestContext): Promise<AuditRow[]> {
