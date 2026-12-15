@@ -255,7 +255,11 @@ swap() {
     # configuration in every command and still migrates inside `serve`, so its
     # commands and its server get the owner URL as well as the app one.
     local old_env=(-e "PRANATA_MIGRATION_DATABASE_URL=$owner_url")
-    podman run --rm --pod "$pod" --label "$owner_label" "${api_env[@]}" "${old_env[@]}" \
+    # Named and kept, so `logs` has its output when the migrate fails.
+    local old
+    old="$(podman ps -aq --filter "name=^$pod-migrate\$" --filter "label=$owner_label")"
+    [ -z "$old" ] || podman rm --force "$old" >/dev/null
+    podman run --pod "$pod" --label "$owner_label" --name "$pod-migrate" "${api_env[@]}" "${old_env[@]}" \
         "localhost/pranata-api:$version" migrate >/dev/null
     start_app "$version" "${old_env[@]}"
     wait_ready
@@ -289,7 +293,7 @@ assert_runs_release() {
 # which removes them. Writes nothing when the pod has no containers left.
 logs() {
     local dir="$1" c names
-    names="$(podman ps -a --format '{{.Names}}' --filter "label=$owner_label" --filter "name=^$pod-(db|api|web|caddy)\$")"
+    names="$(podman ps -a --format '{{.Names}}' --filter "label=$owner_label" --filter "name=^$pod-(db|migrate|api|web|caddy)\$")"
     if [ -z "$names" ]; then
         echo "stack: no containers of $pod to log"
         return 0
