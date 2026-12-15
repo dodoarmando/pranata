@@ -146,8 +146,6 @@
   become_user: "{{ pranata_user }}"
   environment: "{{ pranata_user_env }}"
 
-# New units go at the end of the list: the restart step at the end finds the
-# units by their position in it.
 - name: Install the Quadlet units
   ansible.builtin.template:
     src: "{{ item }}"
@@ -180,6 +178,12 @@
     - migrate.env
   diff: false
   register: pranata_envs
+
+# The restart step below asks for each file by name.
+- name: Remember which units and environment files changed
+  ansible.builtin.set_fact:
+    pranata_changed_units: "{{ pranata_units.results | selectattr('changed') | map(attribute='item') | list }}"
+    pranata_changed_envs: "{{ pranata_envs.results | selectattr('changed') | map(attribute='item') | list }}"
 
 - name: Install the Caddyfile
   ansible.builtin.template:
@@ -329,7 +333,10 @@
   environment: "{{ pranata_user_env }}"
 
 # A unit that was already running keeps its old configuration until restarted.
-# Restarting Postgres restarts the api too (Requires=).
+# Restarting Postgres restarts the api too (Requires=). The api's start runs
+# the migrate unit, so a changed migrate unit restarts the api. A changed
+# network file takes effect only when its network is created again, which a
+# restart does not do, so neither network restarts anything.
 - name: Restart what a changed configuration affects
   ansible.builtin.systemd:
     name: "{{ item.unit }}"
@@ -337,15 +344,18 @@
     scope: user
   loop:
     - unit: pranata-postgres.service
-      when: "{{ pranata_postgres_started is not changed and pranata_units.results[1].changed }}"
+      when: "{{ pranata_postgres_started is not changed and 'pranata-postgres.container' in pranata_changed_units }}"
     - unit: pranata-web.service
-      when: "{{ pranata_web_started is not changed and (pranata_units.results[3].changed or pranata_envs.results[1].changed) }}"
+      when: >-
+        {{ pranata_web_started is not changed and ('pranata-web.container' in pranata_changed_units
+           or 'web.env' in pranata_changed_envs) }}
     - unit: pranata-api.service
       when: >-
-        {{ pranata_api_started is not changed and (pranata_units.results[2].changed or pranata_envs.results[0].changed
-           or pranata_units.results[5].changed or pranata_envs.results[2].changed) }}
+        {{ pranata_api_started is not changed and ('pranata-api.container' in pranata_changed_units
+           or 'pranata-migrate.container' in pranata_changed_units
+           or 'api.env' in pranata_changed_envs or 'migrate.env' in pranata_changed_envs) }}
     - unit: pranata-caddy.service
-      when: "{{ pranata_caddy_started is not changed and (pranata_units.results[4].changed or pranata_caddyfile.changed) }}"
+      when: "{{ pranata_caddy_started is not changed and ('pranata-caddy.container' in pranata_changed_units or pranata_caddyfile.changed) }}"
   loop_control:
     label: "{{ item.unit }}"
   when: item.when | bool
