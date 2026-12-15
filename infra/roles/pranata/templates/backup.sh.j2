@@ -11,6 +11,26 @@ media="{{ pranata_media_dir }}"
 dump_dir="$HOME/.local/state/pranata/backup"
 dump="$dump_dir/pranata.dump"
 
+# The retention policy (D-51); infra/test/retention.py states the same rules.
+forget() {
+    restic forget --tag pranata --group-by host,tags \
+        --keep-daily {{ pranata_backup_keep.daily }} --keep-weekly {{ pranata_backup_keep.weekly }} \
+        --keep-monthly {{ pranata_backup_keep.monthly }} --prune
+}
+
+# --forget-only applies the policy and nothing else: no dump, no snapshot, no ping.
+case "${1:-}" in
+"") ;;
+--forget-only)
+    forget
+    exit
+    ;;
+*)
+    echo "usage: backup.sh [--forget-only]" >&2
+    exit 2
+    ;;
+esac
+
 # Healthchecks.io-compatible: GET <url> on success, <url>/fail on failure.
 # A failed ping never fails the backup.
 ping() {
@@ -49,5 +69,4 @@ else
 fi
 podman unshare restic backup --tag pranata "${paths[@]}"
 
-restic forget --tag pranata --group-by host,tags \
-    --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --prune
+forget

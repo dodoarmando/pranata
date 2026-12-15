@@ -29,6 +29,9 @@ pranata_restic_repository: ""
 pranata_restic_env: {}
 # Optional monitoring pings, keys: backup, restore, disk.
 pranata_monitor_ping_urls: {}
+# How many snapshots the backup keeps (D-51): the newest one of each of the
+# newest N days, ISO weeks and months. infra/test/retention.py checks it.
+pranata_backup_keep: { daily: 7, weekly: 4, monthly: 12 }
 # The restic release installed from upstream (Debian's package lags behind).
 # Renovate tracks the version but cannot update the checksum: when the version
 # changes, set the checksum to the line for restic_<version>_linux_amd64.bz2 in
