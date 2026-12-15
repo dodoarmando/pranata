@@ -10,8 +10,19 @@ import {
 } from "@playwright/test";
 import { APBDES, HERO, VILLAGE_HEADS } from "../seed/demo/content";
 import { getListAuditEntriesUrl } from "../src/api/generated/audit/audit";
-import { getLoginUrl } from "../src/api/generated/auth/auth";
-import type { AuditPage, AuditRow } from "../src/api/generated/model";
+import {
+	getConfirmSudoUrl,
+	getLoginUrl,
+	getSetPasswordWithAccessLinkUrl,
+} from "../src/api/generated/auth/auth";
+import type {
+	AuditPage,
+	AuditRow,
+	CreatedUser,
+	RoleDetail,
+} from "../src/api/generated/model";
+import { getListRolesUrl } from "../src/api/generated/roles/roles";
+import { getCreateUserUrl } from "../src/api/generated/users/users";
 import {
 	NOINIT_ORIGIN,
 	SETUP_ADMIN_PASSWORD,
@@ -84,10 +95,6 @@ test("apbdes shows the amended version", async ({ page }) => {
 	await expect(page.getByText(/^Versi Perubahan, ditetapkan /)).toBeVisible();
 });
 
-// Signing in and out are the session's own entries: the seed has to sign in to
-// ask whether a Village exists, so they are the only ones a refused run adds.
-const SESSION_ACTIONS = new Set(["sign_in", "sign_out"]);
-
 async function auditLog(api: APIRequestContext): Promise<AuditRow[]> {
 	const rows: AuditRow[] = [];
 	let before: string | undefined;
@@ -101,6 +108,14 @@ async function auditLog(api: APIRequestContext): Promise<AuditRow[]> {
 	return rows;
 }
 
+// A second Administrator with a fresh, unused Access Link: the worst case, an
+// operator who runs the seed with a valid link against a filled Installation.
+const LINKED_USERNAME = "tautan";
+const LINKED_PASSWORD = "tautan-password-123";
+
+const isUserUpdate = (row: AuditRow) =>
+	row.action === "update" && row.object_type === "user";
+
 test("demo seed refuses an Installation with a Village", async () => {
 	const api = await request.newContext({
 		baseURL: NOINIT_ORIGIN,
@@ -110,17 +125,38 @@ test("demo seed refuses an Installation with a Village", async () => {
 		data: { username: SETUP_ADMIN_USERNAME, password: SETUP_ADMIN_PASSWORD },
 	});
 	expect(login.ok()).toBeTruthy();
-	const before = await auditLog(api);
+	const { csrf_token: csrf } = (await login.json()) as { csrf_token: string };
+	const headers = { "x-csrf-token": csrf };
+	const sudo = await api.post(getConfirmSudoUrl(), {
+		headers,
+		data: { password: SETUP_ADMIN_PASSWORD },
+	});
+	expect(sudo.ok()).toBeTruthy();
+	const roles = (await (
+		await api.get(getListRolesUrl())
+	).json()) as RoleDetail[];
+	const administrator = roles.find((role) => role.is_administrator);
+	expect(administrator).toBeDefined();
+	const created = await api.post(getCreateUserUrl(), {
+		headers,
+		data: {
+			display_name: "Admin Tautan",
+			username: LINKED_USERNAME,
+			role_id: administrator?.id,
+		},
+	});
+	expect(created.ok()).toBeTruthy();
+	const { access_link: link } = (await created.json()) as CreatedUser;
 
-	const env: NodeJS.ProcessEnv = {
-		...process.env,
-		PRANATA_SEED_USERNAME: SETUP_ADMIN_USERNAME,
-		PRANATA_SEED_PASSWORD: SETUP_ADMIN_PASSWORD,
-		PRANATA_SEED_INSECURE_TLS: "1",
-	};
-	delete env.PRANATA_SEED_ACCESS_LINK;
+	const before = await auditLog(api);
 	const run = spawnSync("bun", [DEMO_SEED, "--origin", NOINIT_ORIGIN], {
-		env,
+		env: {
+			...process.env,
+			PRANATA_SEED_USERNAME: LINKED_USERNAME,
+			PRANATA_SEED_PASSWORD: LINKED_PASSWORD,
+			PRANATA_SEED_ACCESS_LINK: link.url,
+			PRANATA_SEED_INSECURE_TLS: "1",
+		},
 		encoding: "utf8",
 	});
 	expect(run.status, run.stderr).toBe(3);
@@ -128,15 +164,23 @@ test("demo seed refuses an Installation with a Village", async () => {
 		`seed: ${NOINIT_ORIGIN} already has a Village; the demo seed only fills an empty Installation`,
 	);
 
+	// It wrote nothing: the Audit Log total is the same (it did not even sign
+	// in), and redeeming the link left no `update user` entry.
 	const after = await auditLog(api);
-	await api.dispose();
+	expect(after.length).toBe(before.length);
 	const known = new Set(before.map((row) => row.id));
-	const added = after.filter((row) => !known.has(row.id));
-	expect(
-		added.filter((row) => !SESSION_ACTIONS.has(row.action)),
-		"entries the refused run added",
-	).toEqual([]);
-	const total = (rows: AuditRow[]) =>
-		rows.filter((row) => !SESSION_ACTIONS.has(row.action)).length;
-	expect(total(after)).toBe(total(before));
+	expect(after.filter((row) => !known.has(row.id))).toEqual([]);
+	expect(after.filter(isUserUpdate).length).toBe(
+		before.filter(isUserUpdate).length,
+	);
+
+	// And the link is still unused: it redeems now.
+	const redeem = await api.post(getSetPasswordWithAccessLinkUrl(), {
+		data: {
+			token: new URL(link.url).hash.slice(1),
+			password: LINKED_PASSWORD,
+		},
+	});
+	expect(redeem.status()).toBe(204);
+	await api.dispose();
 });
