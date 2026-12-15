@@ -108,7 +108,6 @@ fn test_state_with(pool: PgPool, clock: Arc<dyn SessionClock>, web_internal_url:
         std::env::temp_dir().join(format!("pranata-test-media-{}", uuid::Uuid::new_v4()));
     let config = Config {
         database_url: String::new(),
-        migration_database_url: String::new(),
         public_origin: "http://localhost:3000".parse().expect("valid url"),
         web_internal_url: web_internal_url.parse().expect("valid url"),
         purge_token: SecretString::from("test-purge-token"),
