@@ -145,13 +145,13 @@ pub async fn start_passkey_registration(
 )]
 pub async fn finish_passkey_registration(
     State(state): State<AppState>,
-    user: CurrentUser,
+    session: AuthSession,
     ApiJson(request): ApiJson<FinishPasskeyRegistrationRequest>,
 ) -> Result<impl IntoResponse, ApiError> {
     let summary = passkey::finish_registration(
         &state.db,
         &state.webauthn,
-        &user,
+        &session,
         request.challenge_id,
         &request.name,
         &request.credential,
