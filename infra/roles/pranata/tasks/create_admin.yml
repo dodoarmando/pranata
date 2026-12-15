@@ -15,7 +15,7 @@
       - run
       - --rm
       - --network
-      - pranata
+      - pranata-db
       # A release before the split reads the whole server configuration.
       - --env-file
       - "{{ pranata_home }}/.config/pranata/{{ 'migrate.env' if pranata_running_release is version(pranata_split_migrate_since, '>=') else 'api.env' }}"

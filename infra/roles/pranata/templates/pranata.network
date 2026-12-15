@@ -1,3 +1,4 @@
 # Managed by Ansible.
+# The api and the web server. Postgres is only on pranata-db.
 [Network]
 NetworkName=pranata

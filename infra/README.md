@@ -210,6 +210,9 @@ takes several minutes. It:
 - opens only SSH, 80 and 443 inbound;
 - creates the unprivileged `pranata` user, which runs everything in rootless
   Podman under systemd (Postgres, the API, the web server and Caddy);
+- keeps Postgres on an internal network, `pranata-db`, that only the
+  migrations and the API join. The web server shares the `pranata` network
+  with the API and cannot reach the database (D-10);
 - runs the database migrations in their own unit, `pranata-migrate`, before
   every start of the API. Only that unit gets the database owner's password
   (in `~/.config/pranata/migrate.env`); the API connects with the restricted
@@ -333,6 +336,11 @@ server answers. The wait lasts `pranata_health_timeout` seconds, 120 by default.
 Afterwards, set `pranata_version` in your inventory to the new version so that
 provisioning does not warn about a mismatch.
 
+A deploy refuses an Installation that was provisioned by an older version of
+this repository, before the database had its own network
+(`lacks the pranata-db network`). Run `just provision <host>` first, then
+deploy.
+
 ### When the health check fails: automatic rollback
 
 The deploy returns the host to the version it ran before and ends with:
@@ -376,7 +384,8 @@ Act at once, the site may be down:
    ```
 
 3. Fix the cause. Typical ones are a full disk (`df -h /`), an unreachable image
-   registry, or Postgres not running.
+   registry, Postgres not running, or a failed migration
+   (`journalctl --user -u pranata-migrate`).
 4. Run `just deploy <host> <previous>` again with the previous version from the
    message. If that is healthy, the site is back.
 
@@ -706,6 +715,10 @@ running version.
 - **Minimal exposure.** Only SSH, 80 and 443 accept connections, SSH accepts keys
   only, root cannot log in, and the application runs as an unprivileged user in
   rootless containers. Security updates install automatically.
+- **Only the API reaches the database.** Postgres is on the internal
+  `pranata-db` network with the migrations and the API, and publishes no port.
+  The web server is not on that network and holds no database credentials
+  (D-10).
 - **Local users can reach the API past Caddy.** Caddy runs on the host network
   so that it sees each visitor's real address, which the per-address sign-in
   limit needs; the API and the web server therefore listen on

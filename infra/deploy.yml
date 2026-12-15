@@ -29,6 +29,19 @@
         fail_msg: "{{ inventory_hostname }} has no pranata-api unit; run just provision first."
         quiet: true
 
+    - name: Look for the database network unit
+      ansible.builtin.stat:
+        path: "{{ pranata_home }}/.config/containers/systemd/pranata-db.network"
+      register: pranata_db_network_unit
+
+    - name: Refuse an Installation provisioned by an older role
+      ansible.builtin.assert:
+        that: pranata_db_network_unit.stat.exists
+        fail_msg: >-
+          {{ inventory_hostname }} lacks the pranata-db network that this release's
+          units use; run just provision {{ inventory_hostname }} first.
+        quiet: true
+
     - name: Remember the version to return to
       ansible.builtin.set_fact:
         pranata_previous: "{{ pranata_running_release }}"
