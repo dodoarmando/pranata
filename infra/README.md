@@ -173,35 +173,105 @@ work.
 
 ### Fill in the inventory
 
-The example has two villages, `village-a` and `village-b`, under the group
-`pranata`. Keep one host entry per village, each on its own VPS, and delete
-the rest. Rename each to something that identifies the village (this is the
-`<host>` you pass to `just`). The values under `vars:` apply to every village;
-each host holds its own domain, address and secrets.
+The inventory is a YAML file. Everything sits under the group `pranata`: the
+values under `vars:` apply to every village, and each entry under `hosts:` is
+one village on its own VPS, with its own domain, address and secrets. The name
+of a host entry, `village-a` in the example, is the `<host>` you pass to
+`just`; rename it to something that identifies the village.
 
-| Variable                    | Meaning                                                                                  |
-| --------------------------- | ---------------------------------------------------------------------------------------- |
-| `ansible_host`              | The VPS IP address.                                                                      |
-| `ansible_user`              | The sudo user you created, `deploy` in this guide. It must not be `root`.                |
-| `ansible_port`              | Only if SSH is not on 22. The firewall keeps this port open.                              |
-| `pranata_domain`            | Your domain, for example `<your-domain>`. Required.                                      |
-| `pranata_version`           | The release to install: the newest version on the [releases page](https://github.com/dodoarmando/pranata/releases), without the leading `v` (for example `0.5.0`). It is the tag of the published images. Required. |
-| `pranata_tls`               | `acme` (Let's Encrypt through Caddy). `internal` is for tests only.                       |
-| `pranata_admin_username`    | The first Administrator's sign-in name: 3 to 64 characters of `a-z`, `0-9`, `.`, `_`, `-`, starting with a letter or digit. |
-| `pranata_admin_name`        | The first Administrator's display name.                                                  |
-| `pranata_db_owner_password` | Password of the database owner role. Secret.                                             |
-| `pranata_db_app_password`   | Password of the database role the API uses. Secret.                                      |
-| `pranata_db_superuser_password` | Password of the Postgres superuser. Kept on the VPS as a Podman secret, not in a file. Secret. |
-| `pranata_purge_token`       | Shared secret between the API and the web server for cache purges. Secret.               |
-| `pranata_restic_password`   | Encrypts the backups. Secret. If you lose it, the backups are unreadable.                |
-| `pranata_restic_repository` | Where backups go: `s3:` followed by the bucket's endpoint URL and the bucket name, for example `s3:https://<s3-endpoint>/<bucket>`. |
-| `pranata_restic_env`        | `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` of the bucket key (secret), and `AWS_DEFAULT_REGION`, the bucket's region, if the provider names one. Without it restic assumes `us-east-1`. |
-| `pranata_monitor_ping_urls` | Optional pings, see [Monitoring](#monitoring).                                           |
+The example file has two villages. With one village, it is this (the example
+with its second host, `village-b`, removed); the secrets are filled in, in the
+next sections:
+
+```yaml
+---
+# Copy this file somewhere outside the repository, fill it in and point
+# PRANATA_INVENTORY at it. Encrypt the secrets with ansible-vault, for example:
+#   openssl rand -hex 32 | tr -d '\n' |
+#     target/infra/bin/ansible-vault encrypt_string --stdin-name pranata_purge_token
+# and paste the output in place of the placeholders below (infra/README.md,
+# "Generate and encrypt the secrets").
+all:
+  children:
+    pranata:
+      # Shared by every village below; a host can set any of them itself.
+      vars:
+        # Connect as a user that can use sudo, not as root: SSH root login is turned off.
+        ansible_user: deploy
+        # The newest release from github.com/dodoarmando/pranata/releases,
+        # without the leading "v".
+        pranata_version: 0.5.0
+        pranata_tls: acme
+        # Before asking for a certificate, provisioning checks that each
+        # domain resolves to its VPS (see pranata_public_ip below). Turn the
+        # check off when a CDN or proxy sits in front of the domain.
+        # pranata_dns_check: false
+      # One host per village, each on its own VPS, with its own domain and
+      # secrets. `just deploy all 0.6.0` moves them one at a time, in this
+      # order, and stops at the first host that fails or cannot be reached;
+      # `just deploy village-a 0.6.0` moves one.
+      hosts:
+        village-a:
+          ansible_host: 203.0.113.10
+          pranata_domain: village-a.example
+          # The address the domain must resolve to. The default is the VPS's
+          # IPv4 address on its default route; set it behind NAT, or to the
+          # IPv6 address for a domain with only an AAAA record.
+          # pranata_public_ip: 203.0.113.10
+          # Used only while the Installation has no User yet.
+          pranata_admin_username: admin
+          pranata_admin_name: Example Administrator
+          # Secrets: use letters, digits, "-" and "_" in pranata_purge_token.
+          pranata_db_owner_password: CHANGE-ME-with-ansible-vault
+          pranata_db_app_password: CHANGE-ME-with-ansible-vault
+          pranata_db_superuser_password: CHANGE-ME-with-ansible-vault
+          pranata_purge_token: CHANGE-ME-with-ansible-vault
+          pranata_restic_password: CHANGE-ME-with-ansible-vault
+          pranata_restic_repository: s3:https://s3.example/village-a-backups
+          pranata_restic_env:
+            AWS_ACCESS_KEY_ID: CHANGE-ME-with-ansible-vault
+            AWS_SECRET_ACCESS_KEY: CHANGE-ME-with-ansible-vault
+            # The bucket's region, if the provider names one (restic assumes
+            # us-east-1 otherwise).
+            # AWS_DEFAULT_REGION: <bucket-region>
+          # Optional monitoring pings.
+          pranata_monitor_ping_urls:
+            backup: https://monitor.example/ping/village-a-backup
+            restore: https://monitor.example/ping/village-a-restore
+            disk: https://monitor.example/ping/village-a-disk
+```
+
+Indentation matters in YAML: use spaces, never tabs, and keep each line at the
+depth shown. The host's keys (`ansible_host`, `pranata_domain`, ...) start at
+column 11, ten spaces in.
+
+| Variable                    | Needed   | Meaning                                                                                  |
+| --------------------------- | -------- | ---------------------------------------------------------------------------------------- |
+| `ansible_host`              | Required | The VPS IP address.                                                                      |
+| `ansible_user`              | Required | The sudo user you created, `deploy` in this guide. It must not be `root`.                |
+| `ansible_port`              | Optional, default 22 | Only if SSH is not on 22. The firewall keeps this port open.                 |
+| `pranata_domain`            | Required | Your domain, for example `<your-domain>`.                                                |
+| `pranata_version`           | Required | The release to install, the tag you checked out without the leading `v` (for example `0.5.0`). It is the tag of the published images. |
+| `pranata_tls`               | Optional, default `acme` | `acme` (Let's Encrypt through Caddy). `internal` is for tests only.          |
+| `pranata_admin_username`    | Required on the first run | The first Administrator's sign-in name: 3 to 64 characters of `a-z`, `0-9`, `.`, `_`, `-`, starting with a letter or digit. |
+| `pranata_admin_name`        | Required on the first run | The first Administrator's display name.                                     |
+| `pranata_db_owner_password` | Required | Password of the database owner role. Secret.                                             |
+| `pranata_db_app_password`   | Required | Password of the database role the API uses. Secret.                                      |
+| `pranata_db_superuser_password` | Required | Password of the Postgres superuser. Kept on the VPS as a Podman secret, not in a file. Secret. |
+| `pranata_purge_token`       | Required | Shared secret between the API and the web server for cache purges. Secret.               |
+| `pranata_restic_password`   | Required | Encrypts the backups. Secret. If you lose it, the backups are unreadable.                |
+| `pranata_restic_repository` | Required | Where backups go: `s3:` followed by the bucket's endpoint URL and the bucket name, for example `s3:https://<s3-endpoint>/<bucket>`. |
+| `pranata_restic_env`        | Required for a bucket | `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` of the bucket key (secret), and `AWS_DEFAULT_REGION`, the bucket's region, if the provider names one. Without it restic assumes `us-east-1`. |
+| `pranata_monitor_ping_urls` | Optional | Ping URLs, see [Monitoring](#monitoring).                                               |
+| `pranata_dns_check`         | Optional, default `true` | Set `false` only when a CDN or proxy sits in front of the domain (see [The certificate is not issued](#the-certificate-is-not-issued)). |
+| `pranata_public_ip`         | Optional, default: the VPS's IPv4 address | The address the domain must resolve to. Set it behind NAT, or for a domain with only an AAAA record. |
+| `pranata_https_port`        | Optional, default 443 | Leave it. Only tests change it.                                           |
+| `pranata_image_registry`    | Optional, default `ghcr.io/dodoarmando` | Where the `pranata-api` and `pranata-web` images come from. Leave it. |
+| `pranata_health_timeout`    | Optional, default 120 | Seconds a deploy waits for the new version to answer.                       |
 
 Provisioning stops with a message if a required variable is empty.
 
-Other variables exist (for example `pranata_image_registry`, `pranata_health_timeout`
-and the restic version). Their defaults are in
+Other variables exist, such as the restic version. Their defaults are in
 `infra/roles/pranata/defaults/main.yml` in your checkout; most Installations
 change none of them.
 
@@ -247,29 +317,42 @@ Run it once each for `pranata_db_owner_password`, `pranata_db_app_password`,
 removes the line break that `openssl` prints at the end; `ansible-vault` would
 otherwise keep it as part of the secret.
 
-It prints a `!vault |` block. Paste it in place of the placeholder under the
-host, with its lines indented two spaces deeper than the name:
+It prints a block that starts with `pranata_db_owner_password: !vault |`.
+Replace the placeholder line `pranata_db_owner_password: CHANGE-ME-with-ansible-vault`
+with it, and fix the indentation: the name line starts with ten spaces, like
+the host's other keys, and every line below it (`$ANSIBLE_VAULT;1.1;AES256` and
+the lines of digits) with twelve:
 
 ```yaml
           pranata_db_owner_password: !vault |
             $ANSIBLE_VAULT;1.1;AES256
+            62313365396662343061393464336163383764373764613633653236653664613439336161
             ...
 ```
 
-The restic password is the one secret you must also keep outside the VPS and
-the inventory: without it, no backup can be read. Generate it, save it in your
-password manager, then encrypt it by pasting it:
+The restic password is the one secret that is printed on purpose: you must
+keep a copy outside the VPS and the inventory, because without it no backup
+can be read, even by you. Generate it and save the printed value in your
+password manager:
 
 ```sh
 openssl rand -hex 32
-target/infra/bin/ansible-vault encrypt_string --stdin-name pranata_restic_password
 ```
 
-Paste the value at the `Reading plaintext input from stdin` prompt and press
-Ctrl-D twice. Do not press Enter first: the line break would become part of
-the value. Encrypt the bucket's `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`
-the same way (`--stdin-name AWS_SECRET_ACCESS_KEY`), and paste them under
-`pranata_restic_env`, two spaces deeper again:
+Then encrypt it without putting it in your shell history: `read -r -s` waits
+for you to paste the value and shows nothing, and `printf %s` passes it on
+without a line break:
+
+```sh
+read -r -s value
+printf %s "$value" | target/infra/bin/ansible-vault encrypt_string --stdin-name pranata_restic_password
+unset value
+```
+
+Encrypt the bucket's `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` the same
+way, with `--stdin-name AWS_ACCESS_KEY_ID` and `--stdin-name AWS_SECRET_ACCESS_KEY`.
+They go under `pranata_restic_env`, so their name lines start with twelve
+spaces and their other lines with fourteen:
 
 ```yaml
           pranata_restic_env:
@@ -294,6 +377,38 @@ value or any `pranata_monitor_ping_urls` value that
 
 If your bucket's secret key contains a quote or backslash, create a new key.
 The purge token should use only letters, digits, `-` and `_`.
+
+Ping URLs (see [Monitoring](#monitoring)) are credentials too. Encrypt each the
+same way, for example `--stdin-name backup`; under `pranata_monitor_ping_urls`
+the name line starts with twelve spaces and the others with fourteen:
+
+```yaml
+          pranata_monitor_ping_urls:
+            backup: !vault |
+              $ANSIBLE_VAULT;1.1;AES256
+              ...
+```
+
+### Check the inventory
+
+From the repository root, check that the file parses and has the shape above.
+This prints the group and its hosts, and no secret:
+
+```sh
+target/infra/bin/ansible-inventory -i "$PRANATA_INVENTORY" --graph
+```
+
+It should print `@pranata:` with your host names under it. A YAML error names
+the line to fix, usually its indentation. Then check that each secret decrypts
+and has no stray line break; a secret made with `openssl rand -hex 32` has 64
+characters:
+
+```sh
+target/infra/bin/ansible <host> -i "$PRANATA_INVENTORY" -c local \
+  -m ansible.builtin.debug -a 'msg={{ pranata_db_owner_password | length }}'
+```
+
+Repeat it with each secret's name. It prints only the length (`"msg": 64`).
 
 ### An Installation provisioned before `pranata_db_superuser_password`
 
