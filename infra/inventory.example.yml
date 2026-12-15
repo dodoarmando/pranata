@@ -12,6 +12,10 @@ all:
         ansible_user: operator
         pranata_version: 0.1.0
         pranata_tls: acme
+        # Before asking for a certificate, provisioning checks that each
+        # domain resolves to its VPS (see pranata_public_ip below). Turn the
+        # check off when a CDN or proxy sits in front of the domain.
+        # pranata_dns_check: false
       # One host per village, each on its own VPS, with its own domain and
       # secrets. `just deploy all 0.6.0` moves them one at a time, in this
       # order, and stops at the first host that fails or cannot be reached;
@@ -21,6 +25,10 @@ all:
         village-a:
           ansible_host: 203.0.113.10
           pranata_domain: village-a.example
+          # The address the domain must resolve to. The default is the VPS's
+          # IPv4 address on its default route; set it behind NAT, or to the
+          # IPv6 address for a domain with only an AAAA record.
+          # pranata_public_ip: 203.0.113.10
           # Used only while the Installation has no User yet.
           pranata_admin_username: admin
           pranata_admin_name: Example Administrator

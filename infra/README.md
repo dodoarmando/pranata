@@ -730,11 +730,20 @@ names the domain, the addresses it resolves to and the address it expected:
 ```
 
 Point the domain's A (or AAAA) record at the VPS, wait until `dig +short
-<your-domain>` prints the VPS address, and run `just provision` again. The
-expected address is the one on the VPS's default route. Behind NAT, where that
-is a private address, set `pranata_public_ip` in the inventory to the public
-one. `pranata_dns_check: false` skips the check; do that only if you know the
-record is right and the VPS cannot see it.
+<your-domain>` prints the VPS address, and run `just provision` again.
+
+The expected address is by default the IPv4 address on the VPS's default
+route, so the domain needs an A record for it. Set `pranata_public_ip` in the
+inventory when that is not the address the domain points at:
+
+- behind NAT, where the default route has a private address: the public one;
+- for a domain with only an AAAA record: the VPS's IPv6 address, written as
+  `getent ahostsv6 <your-domain>` prints it.
+
+`pranata_dns_check: false` skips the check. Use it when the domain points at
+something other than the VPS on purpose, such as a CDN or proxy in front of
+it, which then must pass Let's Encrypt's HTTP challenge on to the VPS; or when
+you know the record is right and the VPS cannot see it.
 
 Symptoms after provisioning: the browser shows a certificate error or no
 connection on `https://<your-domain>`, though provisioning finished. The usual
