@@ -510,9 +510,12 @@ pings | grep -qx 'GET /disk/fail' || { echo "infra-test: the failed disk check d
 
 echo "infra-test: backup retention keeps 7 daily, 4 weekly and 12 monthly"
 # 120 daily snapshots of a tiny directory, one per day at 12:00 UTC, ending
-# yesterday, next to the snapshot of today's backup above. 120 days spans four
-# months, so the weekly and the monthly rule each keep snapshots the daily rule
-# does not. restic reads --time in the local zone, so the commands set TZ=UTC.
+# yesterday, next to the snapshot of today's backup above. They span five
+# months, so the weekly rule keeps snapshots the daily rule does not. One more
+# snapshot on the 15th of each of the months 5 to 14 back makes 15 months in
+# all: only then 12 monthly differs from 6, 11 or 13, and the rule that keeps
+# the oldest snapshot when a rule finds too few buckets does not fire for
+# monthly. restic reads --time in the local zone, so the commands set TZ=UTC.
 keep_daily="$(sed -n 's/^pranata_backup_keep: .*daily: \([0-9]*\),.*/\1/p' infra/roles/pranata/defaults/main.yml)"
 keep_weekly="$(sed -n 's/^pranata_backup_keep: .*weekly: \([0-9]*\),.*/\1/p' infra/roles/pranata/defaults/main.yml)"
 keep_monthly="$(sed -n 's/^pranata_backup_keep: .*monthly: \([0-9]*\) *}.*/\1/p' infra/roles/pranata/defaults/main.yml)"
@@ -520,35 +523,50 @@ keep_monthly="$(sed -n 's/^pranata_backup_keep: .*monthly: \([0-9]*\) *}.*/\1/p'
     { echo "infra-test: the role defaults do not keep 7 daily, 4 weekly and 12 monthly ($keep_daily:$keep_weekly:$keep_monthly)" >&2; exit 1; }
 as_pranata 'mkdir -p ~/retention-fixture && echo retention > ~/retention-fixture/file'
 retention_days=120
+stamps="$(for ago in $(seq "$retention_days" -1 1); do date -u -d "$ago days ago" +%Y-%m-%d; done)"
+monthly_stamps="$(for back in $(seq 14 -1 5); do date -u -d "$(date -u +%Y-%m-15) - $back months" +%Y-%m-%d; done)"
+snapshot_total=$((retention_days + 10 + 1))
 retention_started=$SECONDS
-for ago in $(seq "$retention_days" -1 1); do
-    stamp="$(date -u -d "$ago days ago" +%Y-%m-%d)"
-    with_env "env TZ=UTC restic backup --quiet --tag pranata --time '$stamp 12:00:00' /home/pranata/retention-fixture" >/dev/null ||
-        { echo "infra-test: could not create the snapshot of $stamp" >&2; exit 1; }
-done
-echo "  $retention_days snapshots created in $((SECONDS - retention_started)) s"
+# One systemd-run call for all of them: the loop runs inside the transient unit.
+make_snapshots='for d in '$(echo $monthly_stamps $stamps)'; do restic backup --quiet --tag pranata --time "$d 12:00:00" /home/pranata/retention-fixture || exit 1; done'
+with_env "env TZ=UTC sh -c '$make_snapshots'" >/dev/null ||
+    { echo "infra-test: could not create the snapshots" >&2; exit 1; }
+echo "  $((snapshot_total - 1)) snapshots created in $((SECONDS - retention_started)) s"
 before="$(restic_as_pranata 'snapshots --json')"
-[ "$(printf '%s' "$before" | python3 -I -c 'import json, sys; print(len(json.load(sys.stdin)))')" = "$((retention_days + 1))" ] ||
-    { echo "infra-test: the repository does not hold $((retention_days + 1)) snapshots before the forget" >&2; exit 1; }
+[ "$(printf '%s' "$before" | python3 -I -c 'import json, sys; print(len(json.load(sys.stdin)))')" = "$snapshot_total" ] ||
+    { echo "infra-test: the repository does not hold $snapshot_total snapshots before the forget" >&2; exit 1; }
 want="$(printf '%s' "$before" | python3 -I infra/test/retention.py --daily "$keep_daily" --weekly "$keep_weekly" --monthly "$keep_monthly")"
 with_env 'env TZ=UTC /usr/local/libexec/pranata/backup.sh --forget-only' >/dev/null ||
     { echo "infra-test: backup.sh --forget-only failed" >&2; exit 1; }
+# The test can tell 12 monthly from 11: the same snapshots give another set.
+eleven="$(printf '%s' "$before" | python3 -I infra/test/retention.py --daily "$keep_daily" --weekly "$keep_weekly" --monthly 11)"
+[ "$eleven" != "$want" ] ||
+    { echo "infra-test: 11 monthly keeps the same snapshots as 12, so the test cannot tell them apart" >&2; exit 1; }
 got="$(restic_as_pranata 'snapshots --json' | python3 -I infra/test/retention.py --all)"
 [ "$got" = "$want" ] || {
     echo "infra-test: the snapshots left after the forget are not the ones the policy keeps" >&2
     diff <(printf '%s\n' "$want") <(printf '%s\n' "$got") >&2 || true
     exit 1
 }
-echo "  $(printf '%s\n' "$got" | wc -l) of $((retention_days + 1)) snapshots kept, as the policy says"
+echo "  $(printf '%s\n' "$got" | wc -l) of $snapshot_total snapshots kept, as the policy says"
 # A snapshot kept by none of the three rules must be gone.
-[ "$(printf '%s\n' "$got" | wc -l)" -lt "$((retention_days + 1))" ] ||
+[ "$(printf '%s\n' "$got" | wc -l)" -lt "$snapshot_total" ] ||
     { echo "infra-test: the forget removed nothing" >&2; exit 1; }
 
 echo "infra-test: backup repository refuses a wrong password"
-if with_env 'env RESTIC_PASSWORD=wrong restic snapshots' >/dev/null 2>&1; then
+# The wrong password is in a file, not in a command line, and the one in the
+# env file is unset so the file is used. Only restic's own message counts.
+as_pranata '(umask 077; echo wrong-password >~/wrong-password)'
+if refusal="$(with_env 'env -u RESTIC_PASSWORD restic --password-file /home/pranata/wrong-password snapshots' 2>&1)"; then
     echo "infra-test: restic opened the repository with a wrong password" >&2
     exit 1
 fi
+as_pranata 'rm -f ~/wrong-password'
+case "$refusal" in *"wrong password or no key found"*) ;; *)
+    echo "infra-test: restic refused for another reason than the wrong password: $refusal" >&2
+    exit 1
+    ;;
+esac
 
 echo "infra-test: a failing deploy rolls back"
 if play infra/deploy.yml -e pranata_version=9.9.9 | tee "$work/deploy.log"; then
