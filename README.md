@@ -40,19 +40,32 @@ cargo install sqlx-cli --locked --no-default-features --features rustls,postgres
    just db-migrate
    ```
 
-2. Run the API (`127.0.0.1:8080`) and the web dev server (`http://localhost:3000`) together. Leave it running and use a second terminal for the next steps.
+2. Run the API (`127.0.0.1:8080`) and the web dev servers together. Leave it running and use a second terminal for the next steps.
 
    ```sh
    just dev
    ```
 
-   The web dev server forwards `/api` to the API and serves uploaded photos at `/media`, so no Caddy is needed. The dev-only settings are in `infra/dev/env.sh`. A variable you export yourself takes precedence.
+   Open everything at `http://localhost:3000`. That dev server renders the public site, forwards `/api` to the API and serves uploaded photos at `/media`, so no Caddy is needed. The admin (`/admin`, `/masuk` and `/akses`) is a separate client-only app (ADR 0010) on a second dev server, port 3001, which the first one proxies to. The dev-only settings are in `infra/dev/env.sh`. A variable you export yourself takes precedence.
+
+   The API does not migrate the database on start. After pulling changes that add a migration, run `just db-migrate` again before `just dev`.
 
 3. Create the first Administrator. The command prints an Access Link, valid for 24 hours and usable once:
 
    ```sh
    just dev-create-admin admin "Admin Desa"
    ```
+
+   To skip steps 4 to 6 and look at a filled site, let the demo seed set the password, run the Setup Wizard for a demo village from the bundled dataset and add synthetic content through the API. It only works on an empty database (no Village yet) and reads its credentials from the environment, never from the command line:
+
+   ```sh
+   export PRANATA_SEED_USERNAME=admin
+   read -r -s -p "Password (10 to 128 characters): " PRANATA_SEED_PASSWORD; echo; export PRANATA_SEED_PASSWORD
+   read -r -p "Access Link: " PRANATA_SEED_ACCESS_LINK; export PRANATA_SEED_ACCESS_LINK
+   just seed demo http://localhost:3000
+   ```
+
+   Then sign in at `/masuk` with that username and password, and continue with step 7.
 
 4. Open the Access Link in a browser and set a password (10 to 128 characters). Then sign in at `/masuk`. While no Village exists, the admin sends you to **Siapkan desa** (the Setup Wizard): enter a 10-digit code from the bundled region dataset (`apps/api/data/region-codes.csv.gz`), for example `14.05.03.2002`, press **Periksa** to check the names it finds, choose what the village calls its Hamlets, and press **Siapkan desa**. `just dev-village-init 14.05.03.2002` does the same from the command line.
 
@@ -77,7 +90,7 @@ podman rm -fv pranata-db
 rm -rf target/dev-media
 ```
 
-`just` lists the other recipes. `just test` runs the tests and needs the database from step 1. `just e2e` runs the end-to-end tests against the production images behind Caddy. It fills the site with synthetic content through the API first (`load/seed.sh`), and `just perf` and `just load` use the same content.
+`just` lists the other recipes. `just test` runs the tests and needs the database from step 1. `just e2e` runs the end-to-end tests against the production images behind Caddy. It fills the site with synthetic content through the API first (`load/seed.sh`), and `just perf` and `just load` use the same content. `just compat` checks that the previous release still runs on the new database schema, which is what makes a rollback safe (see [docs/release.md](docs/release.md)), and `just seed-check` runs the demo seed on a fresh installation. These recipes build container images; afterwards, `podman image prune -f` removes the untagged layers they leave behind.
 
 ## Installing for a village
 
