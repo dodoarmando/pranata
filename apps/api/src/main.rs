@@ -1,6 +1,7 @@
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use pranata::auth::session::{SessionClock, SystemClock};
+use pranata::config::{self, MigrationConfig};
 use pranata::http::client_ip;
 use pranata::media::LocalStorage;
 use pranata::region_codes::VillageCode;
@@ -19,9 +20,9 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Apply migrations, then serve the API.
+    /// Serve the API. Run `migrate` first: the server does not migrate.
     Serve,
-    /// Apply migrations and exit.
+    /// Apply migrations with the owner role and exit.
     Migrate,
     /// Exit 0 when the API on this host answers its health endpoint, 1 otherwise.
     Healthcheck,
@@ -74,7 +75,7 @@ async fn main() -> Result<()> {
         }
         Command::Migrate => {
             init_tracing();
-            let config = Config::from_env().context("loading configuration")?;
+            let config = MigrationConfig::from_env().context("loading configuration")?;
             db::migrate(&config.migration_database_url).await
         }
         Command::User {
@@ -92,7 +93,7 @@ async fn main() -> Result<()> {
 
 async fn village_init(code: &str) -> Result<()> {
     let code = VillageCode::parse(code).context("invalid village code")?;
-    let config = Config::from_env().context("loading configuration")?;
+    let config = MigrationConfig::from_env().context("loading configuration")?;
     // An operator command, run with the owner role like migrations; the Setup
     // Wizard does the same through the app role (migration 0013).
     let pool = db::connect(&config.migration_database_url).await?;
@@ -111,9 +112,11 @@ async fn village_init(code: &str) -> Result<()> {
 }
 
 async fn create_admin(username: &str, name: &str) -> Result<()> {
-    let config = Config::from_env().context("loading configuration")?;
-    // Users are an application concern, so this uses the app role's URL.
-    let pool = db::connect(&config.database_url).await?;
+    let config = MigrationConfig::from_env().context("loading configuration")?;
+    let public_origin = config::public_origin_from_env().context("loading configuration")?;
+    // An operator command, run with the owner role like `village init`, so the
+    // running server's environment is not needed to create a User.
+    let pool = db::connect(&config.migration_database_url).await?;
     let role = access::administrator_role(&pool).await?;
     let created =
         auth::create_user_with_access_link(&pool, username, name, role, None, SystemClock.now())
@@ -124,7 +127,7 @@ async fn create_admin(username: &str, name: &str) -> Result<()> {
             })?;
     println!(
         "{}",
-        auth::access_link::url(&config.public_origin, &created.access_link_token)
+        auth::access_link::url(&public_origin, &created.access_link_token)
     );
     Ok(())
 }
@@ -140,7 +143,6 @@ fn init_tracing() {
 
 async fn serve() -> Result<()> {
     let config = Config::from_env().context("loading configuration")?;
-    db::migrate(&config.migration_database_url).await?;
     let pool = db::connect(&config.database_url).await?;
     let listener = tokio::net::TcpListener::bind(config.listen)
         .await
