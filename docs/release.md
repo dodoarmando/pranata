@@ -15,9 +15,18 @@ release only publishes images.
    `pranata-web`, tagged `X.Y.Z` and `latest`. It does not build anything:
    `just publish-images X.Y.Z` finds the `ci.yml` run of the release commit,
    waits for it, downloads its `images` artifact, checks that both images carry
-   that commit as their `org.opencontainers.image.revision` label, and pushes
-   those exact images. What users run is what CI tested. The artifact is kept
-   for 3 days, so a release cut later than that cannot publish.
+   that commit as their `org.opencontainers.image.revision` label and `X.Y.Z`
+   as their `org.opencontainers.image.version` label, and pushes those exact
+   images. What users run is what CI tested. The artifact is kept for 3 days,
+   so a release cut later than that cannot publish.
+
+   CI labels every image it builds with the version in
+   `.release-please-manifest.json`, which the release commit has already
+   bumped, and with `org.opencontainers.image.source` set to the repository
+   (`PRANATA_IMAGE_SOURCE` in the `build` job; the justfile defaults it to
+   `https://github.com/dodoarmando/pranata` for local builds). `just
+   check-images` fails when either label is missing or differs, locally and in
+   CI alike.
 
 ## When CI failed on the release commit
 
@@ -143,9 +152,9 @@ Create a token and store it as the repository secret `RELEASE_PLEASE_TOKEN`:
   triggered by hand (push an empty commit to its branch from a real account).
 
 The first push of the two ghcr packages uses `GITHUB_TOKEN` with `packages:
-write`. The images carry the `org.opencontainers.image.source` label so ghcr
-links them to the repository. If a push is refused, link the package to the
-repository in its settings.
+write`. The images carry the `org.opencontainers.image.source` label (see
+[Flow](#flow)) so ghcr links them to the repository. If a push is refused,
+link the package to the repository in its settings.
 
 ## Bot commits and the commit rules
 

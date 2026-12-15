@@ -21,10 +21,11 @@ runroot = "$work/store/run"
 CONF
 export CONTAINERS_STORAGE_CONF="$work/storage.conf"
 
-# Stand-in images carrying the revision label.
-printf 'FROM scratch\nARG REVISION\nLABEL org.opencontainers.image.revision=$REVISION\n' >"$work/Containerfile"
+# Stand-in images carrying the revision and version labels.
+printf 'FROM scratch\n' >"$work/Containerfile"
 for app in api web; do
-    podman build -q --build-arg "REVISION=$sha" -f "$work/Containerfile" -t "localhost/pranata-$app:local" "$work" >/dev/null
+    podman build -q --label "org.opencontainers.image.revision=$sha" --label "org.opencontainers.image.version=0.0.0-dryrun" \
+        -f "$work/Containerfile" -t "localhost/pranata-$app:local" "$work" >/dev/null
 done
 podman save --multi-image-archive localhost/pranata-api:local localhost/pranata-web:local | gzip -1 >"$work/images.tar.gz"
 podman rmi -f localhost/pranata-api:local localhost/pranata-web:local >/dev/null
@@ -52,6 +53,10 @@ grep -q "pranata-api:0.0.0-dryrun" <<<"$out" || fail "push plan is missing"
 
 if out="$(PRANATA_PUBLISH_DRY_RUN=1 run 0000 env 2>&1)"; then fail "a wrong revision was accepted"; fi
 grep -q "not built from 0000" <<<"$out" || fail "wrong revision message: $out"
+
+if out="$(VERSION=0.0.1 PRANATA_PUBLISH_DRY_RUN=1 run "$sha" env 2>&1)"; then fail "a wrong version label was accepted"; fi
+grep -q "pranata-api version label is '0.0.0-dryrun', want 0.0.1" <<<"$out" || fail "wrong version label message: $out"
+grep -q "are not labelled 0.0.1; nothing published" <<<"$out" || fail "wrong version message: $out"
 
 if out="$(GHCR_USER=u GHCR_TOKEN=t run "$sha" env 2>&1)"; then fail "a non X.Y.Z version was accepted"; fi
 grep -q "is not X.Y.Z" <<<"$out" || fail "version message: $out"
