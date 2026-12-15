@@ -254,6 +254,18 @@ fi
 grep -A1 'TASK \[pranata : Initialise the restic repository\]' "$work/provision-2.log" | grep -q 'skipping' ||
     { echo "infra-test: the second run initialised the restic repository again" >&2; exit 1; }
 
+echo "infra-test: a changed superuser password replaces the secret in use"
+rotated_password="test superuser/rotated+2"
+play infra/provision.yml --skip-tags firewall,ssh \
+    -e "{\"pranata_db_superuser_password\": \"$rotated_password\"}" | tee "$work/provision-rotate.log"
+expect_sign_in "$rotated_password" works "the new superuser password" || exit 1
+expect_sign_in "$superuser_password" refused "the old superuser password" || exit 1
+if in_container grep -rqF "$rotated_password" /home/pranata/.config; then
+    echo "infra-test: the new superuser password is in a file under ~pranata/.config" >&2
+    exit 1
+fi
+echo "  the new password signs in over the database network, the old one is refused"
+
 echo "infra-test: assertions"
 health="$(in_container curl -fsk https://localhost/api/healthz)"
 echo "  healthz: $health"
