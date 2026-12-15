@@ -16,8 +16,11 @@
       - --rm
       - --network
       - pranata
+      # A release before the split reads the whole server configuration.
       - --env-file
-      - "{{ pranata_home }}/.config/pranata/api.env"
+      - "{{ pranata_home }}/.config/pranata/{{ 'migrate.env' if pranata_running_release is version(pranata_split_migrate_since, '>=') else 'api.env' }}"
+      - --env
+      - "PRANATA_PUBLIC_ORIGIN=https://{{ pranata_domain }}{{ '' if pranata_https_port == 443 else ':' ~ pranata_https_port }}"
       - "{{ pranata_image_registry }}/pranata-api:{{ pranata_running_release }}"
       - user
       - create-admin

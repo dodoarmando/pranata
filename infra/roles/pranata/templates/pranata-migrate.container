@@ -1,0 +1,27 @@
+# Managed by Ansible.
+[Unit]
+Description=Pranata database migrations
+Requires=pranata-postgres.service
+After=pranata-postgres.service
+
+[Container]
+Image={{ pranata_image_registry }}/pranata-api:{{ pranata_release }}
+ContainerName=pranata-migrate
+Exec=migrate
+Network=pranata.network
+{% if pranata_release is version(pranata_split_migrate_since, '>=') %}
+# The owner role's URL and nothing else; the api never sees it.
+EnvironmentFile=%h/.config/pranata/migrate.env
+{% else %}
+# A release before the split reads the whole server configuration here.
+EnvironmentFile=%h/.config/pranata/api.env
+{% endif %}
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=ALL
+
+[Service]
+# Runs to the end before every start of the api (Requires= there) and then
+# goes inactive, so the next start of the api runs it again.
+Type=oneshot
+TimeoutStartSec=1800

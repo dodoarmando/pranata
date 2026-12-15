@@ -19,11 +19,41 @@ done
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 vars='{"pranata_domain":"localhost","pranata_version":"0.0.0","pranata_release":"0.0.0","pranata_tls":"internal","pranata_db_owner_password":"owner","pranata_db_app_password":"app","pranata_purge_token":"token","pranata_media_dir":"/home/pranata/media"}'
+# render <template> <dest> [extra vars as JSON]
 render() {
+    local extra="${3:-}"
+    [ -n "$extra" ] || extra='{}'
     ansible localhost -c local -i localhost, -m ansible.builtin.template \
         -a "src=$root/infra/roles/pranata/templates/$1 dest=$2" \
-        -e "@$root/infra/roles/pranata/defaults/main.yml" -e "$vars" >"$work/render.log" || { cat "$work/render.log" >&2; exit 1; }
+        -e "@$root/infra/roles/pranata/defaults/main.yml" -e "$vars" -e "$extra" >"$work/render.log" || { cat "$work/render.log" >&2; exit 1; }
 }
+
+# A rollback must find the env files the previous release needs (D-50): a
+# release before the split still migrates in `serve`, so its api.env keeps the
+# owner role's URL; from the split on, only migrate.env has it.
+echo "check-infra: api.env per release"
+split="$(sed -n 's/^pranata_split_migrate_since: "\(.*\)"$/\1/p' infra/roles/pranata/defaults/main.yml)"
+[ -n "$split" ] || { echo "check-infra: no pranata_split_migrate_since in the role defaults" >&2; exit 1; }
+render api.env.j2 "$work/api-0.5.0.env" '{"pranata_release":"0.5.0"}'
+render api.env.j2 "$work/api-$split.env" "{\"pranata_release\":\"$split\"}"
+grep -q '^PRANATA_MIGRATION_DATABASE_URL=' "$work/api-0.5.0.env" ||
+    { echo "check-infra: api.env for 0.5.0 lacks PRANATA_MIGRATION_DATABASE_URL; rolling back to it would break" >&2; exit 1; }
+if grep -q 'PRANATA_MIGRATION_DATABASE_URL' "$work/api-$split.env"; then
+    echo "check-infra: api.env for $split still holds PRANATA_MIGRATION_DATABASE_URL" >&2
+    exit 1
+fi
+# The migrate unit of a release before the split runs its `migrate`, which
+# still reads the whole server configuration.
+render pranata-migrate.container "$work/migrate-0.5.0.container" '{"pranata_release":"0.5.0"}'
+render pranata-migrate.container "$work/migrate-$split.container" "{\"pranata_release\":\"$split\"}"
+grep -qx 'EnvironmentFile=%h/.config/pranata/api.env' "$work/migrate-0.5.0.container" ||
+    { echo "check-infra: the migrate unit for 0.5.0 must read api.env" >&2; exit 1; }
+grep -qx 'EnvironmentFile=%h/.config/pranata/migrate.env' "$work/migrate-$split.container" ||
+    { echo "check-infra: the migrate unit for $split must read migrate.env" >&2; exit 1; }
+render migrate.env.j2 "$work/migrate.env"
+[ "$(cut -d= -f1 "$work/migrate.env")" = "PRANATA_MIGRATION_DATABASE_URL" ] ||
+    { echo "check-infra: migrate.env must hold PRANATA_MIGRATION_DATABASE_URL and nothing else" >&2; exit 1; }
+echo "  0.5.0 keeps the owner URL in api.env; $split has it only in migrate.env"
 
 echo "check-infra: Caddyfile routes match infra/dev/Caddyfile"
 render Caddyfile.j2 "$work/Caddyfile"
@@ -45,7 +75,7 @@ done
 
 echo "check-infra: Quadlet dry-run"
 mkdir -p "$work/units"
-for unit in pranata.network pranata-postgres.container pranata-api.container pranata-web.container pranata-caddy.container; do
+for unit in pranata.network pranata-postgres.container pranata-migrate.container pranata-api.container pranata-web.container pranata-caddy.container; do
     render "$unit" "$work/units/$unit"
 done
 # Quadlet differs between Podman versions, so the dry-run uses the Podman of
@@ -56,7 +86,7 @@ podman run --rm --volume "$work/units:/units:ro,z" localhost/pranata-infra-quadl
     podman --version >&2
     QUADLET_UNIT_DIRS=/units "$quadlet" -dryrun -user' >"$work/dryrun.txt"
 cat "$work/dryrun.txt"
-for service in pranata-postgres pranata-api pranata-web pranata-caddy pranata-network; do
+for service in pranata-postgres pranata-migrate pranata-api pranata-web pranata-caddy pranata-network; do
     grep -q "^---$service.service---" "$work/dryrun.txt" || { echo "check-infra: Quadlet generated no $service.service" >&2; exit 1; }
 done
 echo "check-infra: ok"

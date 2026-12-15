@@ -1,8 +1,9 @@
 # Managed by Ansible.
 [Unit]
 Description=Pranata API
-Requires=pranata-postgres.service
-After=pranata-postgres.service
+# Every start runs the migrations first, in their own unit with its own timeout.
+Requires=pranata-postgres.service pranata-migrate.service
+After=pranata-postgres.service pranata-migrate.service
 
 [Container]
 Image={{ pranata_image_registry }}/pranata-api:{{ pranata_release }}
@@ -14,7 +15,7 @@ PublishPort=127.0.0.1:8080:8080
 EnvironmentFile=%h/.config/pranata/api.env
 Volume={{ pranata_media_dir }}:/media
 # The image has no curl or shell, so the binary checks itself (exec form). Healthy means the
-# migrations ran and the api answers; start-up waits for it.
+# api answers; start-up waits for it.
 HealthCmd=["/pranata", "healthcheck"]
 HealthInterval=5s
 HealthRetries=3
