@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Provisions a disposable Debian 13 + systemd container with infra/provision.yml
-# (tls internal, no firewall, no ssh hardening), then asserts the Installation
-# works and that a failing deploy rolls back. Everything it creates is named
-# pranata-infra-test*; it touches nothing else.
+# (tls internal), then asserts the Installation works and that a failing deploy
+# rolls back. The firewall and ssh steps run last, over a real ssh connection as
+# a sudo user, since the ssh step refuses to lock out root. Everything it
+# creates is named pranata-infra-test*; it touches nothing else.
 #
 # Needs the images localhost/pranata-{api,web}:$PRANATA_INFRA_TEST_TAG (default local; `just images [tag]`).
 set -euo pipefail
@@ -71,10 +72,12 @@ rm -f "$work/images.tar"
 podman save --multi-image-archive -o "$work/images.tar" \
     "localhost/pranata-api:$version" "localhost/pranata-web:$version"
 
-# 443 is published to this host so a request can come from outside the test
-# container, as a client's does; 8098 serves peer-echo.py (see below).
-podman run -d --name "$name" --label "$label" --privileged --systemd=always \
-    -p 127.0.0.1::443 -p 127.0.0.1::8098 "$image" >/dev/null
+# 443 and 22 are published to this host so a request can come from outside the
+# test container, as a client's does; 8098 serves peer-echo.py (see below).
+# NET_ADMIN lets the role load its nftables rules into the container's own
+# network namespace (--privileged grants it too; this states the need).
+podman run -d --name "$name" --label "$label" --privileged --cap-add=NET_ADMIN --systemd=always \
+    -p 127.0.0.1::443 -p 127.0.0.1::22 -p 127.0.0.1::8098 "$image" >/dev/null
 for _ in $(seq 1 60); do
     state="$(podman exec "$name" systemctl is-system-running 2>/dev/null || true)"
     case "$state" in running | degraded) break ;; esac
@@ -309,6 +312,22 @@ echo "$headers" | sed 's/^/  /'
 echo "$headers" | grep -qi '^cache-control: public, max-age=31536000, immutable' ||
     { echo "infra-test: /media/ lacks the immutable Cache-Control" >&2; exit 1; }
 
+echo "infra-test: caddy hides its server header"
+for path in / /api/healthz /media/probe.txt; do
+    headers="$(in_container curl -sk -o /dev/null -D - "https://localhost$path")"
+    if echo "$headers" | tr -d '\r' | grep -i '^server:' >&2; then
+        echo "infra-test: $path names the server software" >&2
+        exit 1
+    fi
+done
+echo "  no Server header on /, /api/healthz and /media/"
+
+echo "infra-test: caddy unit is read-only"
+caddy_state="$(as_pranata "podman inspect --format '{{.HostConfig.ReadonlyRootfs}} {{len .EffectiveCaps}}' pranata-caddy")"
+echo "  read-only root, effective capabilities: $caddy_state"
+[ "$caddy_state" = "true 0" ] ||
+    { echo "infra-test: caddy runs with '$caddy_state' (read-only root, capabilities), want 'true 0'" >&2; exit 1; }
+
 echo "infra-test: the api logs the address a request came from (D-34)"
 # A failed sign-in from this host, through the published 443. peer-echo.py,
 # behind the same kind of forward, tells which address such a request reaches
@@ -316,16 +335,22 @@ echo "infra-test: the api logs the address a request came from (D-34)"
 # address of a forwarder of its own.
 https_port="$(podman port "$name" 443/tcp | head -n 1 | sed 's/.*://')"
 peer="$(curl -fsS --max-time 5 "http://127.0.0.1:$(podman port "$name" 8098/tcp | head -n 1 | sed 's/.*://')/")"
-request_id="infra-test-client-ip-$(openssl rand -hex 8)"
-status="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 \
-    --connect-to "localhost:443:127.0.0.1:$https_port" \
-    -H "X-Request-Id: $request_id" -H 'Content-Type: application/json' \
-    --data '{"username":"infra-test","password":"not the password"}' \
-    https://localhost/api/auth/login)"
-[ "$status" = "401" ] || { echo "infra-test: the wrong-password sign-in answered $status, want 401" >&2; exit 1; }
-logged=""
-for _ in $(seq 1 10); do
-    logged="$(as_pranata 'podman logs pranata-api 2>&1' | python3 -I -c '
+# failed_sign_in <request id> [curl args...]: a wrong-password sign-in through the published 443.
+failed_sign_in() {
+    local status
+    status="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 \
+        --connect-to "localhost:443:127.0.0.1:$https_port" \
+        -H "X-Request-Id: $1" -H 'Content-Type: application/json' "${@:2}" \
+        --data '{"username":"infra-test","password":"not the password"}' \
+        https://localhost/api/auth/login)"
+    [ "$status" = "401" ] || { echo "infra-test: the wrong-password sign-in answered $status, want 401" >&2; return 1; }
+}
+# logged_client_ip <request id>: the client_ip the api logged for the request,
+# the address its per-address sign-in limit counts the request against.
+logged_client_ip() {
+    local logged=""
+    for _ in $(seq 1 10); do
+        logged="$(as_pranata 'podman logs pranata-api 2>&1' | python3 -I -c '
 import json, sys
 request_id = sys.argv[1]
 for line in sys.stdin:
@@ -337,13 +362,29 @@ for line in sys.stdin:
         if span.get("request_id") == request_id and "client_ip" in span:
             print(span["client_ip"])
             sys.exit()
-' "$request_id")"
-    [ -n "$logged" ] && break
-    sleep 1
-done
+' "$1")"
+        [ -n "$logged" ] && break
+        sleep 1
+    done
+    echo "$logged"
+}
+request_id="infra-test-client-ip-$(openssl rand -hex 8)"
+failed_sign_in "$request_id" || exit 1
+logged="$(logged_client_ip "$request_id")"
 echo "  the request came from $peer; the api logged client_ip $logged"
 [ "$logged" = "$peer" ] ||
     { echo "infra-test: the api logged client_ip '$logged' for a request from $peer" >&2; exit 1; }
+
+echo "infra-test: forged forwarded-for is replaced"
+# Caddy trusts no proxy, so a header a client sends must not decide the address
+# the per-address sign-in limit counts (D-34); the api uses what Caddy saw.
+forged="203.0.113.9"
+request_id="infra-test-forged-$(openssl rand -hex 8)"
+failed_sign_in "$request_id" -H "X-Forwarded-For: $forged" || exit 1
+logged="$(logged_client_ip "$request_id")"
+echo "  the request said it came from $forged; the api counted it for $logged"
+[ "$logged" = "$peer" ] ||
+    { echo "infra-test: a sign-in claiming X-Forwarded-For $forged was counted for '$logged', want $peer" >&2; exit 1; }
 
 echo "infra-test: backups, restore check and pings"
 # Runs a command in a transient user unit that loads the env files the way the
@@ -643,6 +684,111 @@ if play infra/provision.yml --tags ssh | tee "$work/ssh.log"; then
 fi
 grep -q "Ansible connects as root" "$work/ssh.log" ||
     { echo "infra-test: the ssh refusal message is missing" >&2; exit 1; }
+
+# The firewall and ssh steps, as on a VPS: Ansible connects over ssh as a sudo
+# user with a key (the ssh step refuses root, as the block above shows).
+ssh_user="deploy"
+ssh_port="$(podman port "$name" 22/tcp | head -n 1 | sed 's/.*://')"
+rm -f "$work/ssh_key" "$work/ssh_key.pub"
+ssh-keygen -q -t ed25519 -N '' -C infra-test -f "$work/ssh_key"
+in_container useradd --create-home --user-group --shell /bin/bash "$ssh_user"
+in_container sh -c "echo '$ssh_user ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/$ssh_user && chmod 0440 /etc/sudoers.d/$ssh_user"
+in_container install -d -m 0700 -o "$ssh_user" -g "$ssh_user" "/home/$ssh_user/.ssh"
+podman cp "$work/ssh_key.pub" "$name:/home/$ssh_user/.ssh/authorized_keys"
+in_container chown "$ssh_user:$ssh_user" "/home/$ssh_user/.ssh/authorized_keys"
+in_container chmod 0600 "/home/$ssh_user/.ssh/authorized_keys"
+ssh_options=(-i "$work/ssh_key" -p "$ssh_port" -o IdentitiesOnly=yes -o BatchMode=yes
+    -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=10)
+# Hosts named in a later inventory source take its values, so this file turns
+# the connection into ssh and leaves the rest of the inventory as it is.
+cat >"$work/ssh-connection.yml" <<YAML
+all:
+  hosts:
+    $name:
+      ansible_connection: ssh
+      ansible_host: 127.0.0.1
+      ansible_port: $ssh_port
+      ansible_user: $ssh_user
+      ansible_ssh_private_key_file: $work/ssh_key
+      ansible_ssh_host_key_checking: false
+      ansible_ssh_common_args: -o IdentitiesOnly=yes -o UserKnownHostsFile=/dev/null
+      # sshd listens on 22 in the container; $ssh_port is only this host's forward.
+      pranata_ssh_port: 22
+YAML
+echo "infra-test: the firewall and ssh steps over ssh"
+play -i "$work/ssh-connection.yml" infra/provision.yml --tags firewall,ssh | tee "$work/firewall-ssh.log"
+
+echo "infra-test: firewall allows only ssh, http and https"
+ruleset="$(in_container nft -j list ruleset)"
+echo "$ruleset" | python3 -I -c '
+import json, sys
+
+objects = json.load(sys.stdin)["nftables"]
+inputs = [o["chain"] for o in objects if o.get("chain", {}).get("hook") == "input"]
+assert len(inputs) == 1, f"want one input chain, got {inputs}"
+chain = inputs[0]
+policy = chain.get("policy")
+assert policy == "drop", f"the input policy is {policy}, want drop"
+
+
+def harmless(match):
+    """iif lo, a conntrack state, or ICMP: the accept rules that open no port."""
+    left, right = match["left"], match["right"]
+    if left.get("meta", {}).get("key") in ("iif", "iifname"):
+        return right == "lo"
+    if left.get("ct", {}).get("key") == "state":
+        return True
+    if left.get("meta", {}).get("key") == "l4proto":
+        return right in ("icmp", "ipv6-icmp")
+    return False
+
+
+ports = set()
+for o in objects:
+    rule = o.get("rule")
+    if not rule or (rule["family"], rule["table"], rule["chain"]) != (chain["family"], chain["table"], chain["name"]):
+        continue
+    if not any("accept" in e for e in rule["expr"]):
+        continue
+    expr = rule["expr"]
+    matches = [e["match"] for e in expr if "match" in e]
+    dports = [m for m in matches if m["left"].get("payload", {}).get("field") == "dport"]
+    if not dports:
+        assert matches and all(harmless(m) for m in matches), f"an accept rule that is not for a port: {expr}"
+        continue
+    for m in dports:
+        assert m["left"]["payload"]["protocol"] == "tcp", f"a non-tcp port is accepted: {m}"
+        right = m["right"]
+        ports.update(right["set"] if isinstance(right, dict) and "set" in right else [right])
+assert ports == {22, 80, 443}, f"accepted tcp ports {sorted(ports)}, want [22, 80, 443]"
+print(f"  input policy drop; tcp ports accepted: {sorted(ports)}")
+' || { echo "infra-test: the firewall does not allow exactly ssh, http and https" >&2; echo "$ruleset" >&2; exit 1; }
+# Only the ruleset can be checked here: rootless Podman's forwarder delivers a
+# published port's connections from an address of the container itself, so
+# they arrive on lo, which the rules accept. The site must still answer.
+health="$(curl -fsk --max-time 10 --connect-to "localhost:443:127.0.0.1:$https_port" https://localhost/api/healthz)" ||
+    { echo "infra-test: https does not answer once the firewall is loaded" >&2; exit 1; }
+echo "  https answers once the firewall is loaded: $health"
+
+echo "infra-test: ssh accepts the key and refuses passwords"
+ssh "${ssh_options[@]}" "$ssh_user@127.0.0.1" true ||
+    { echo "infra-test: ssh with the test key does not run true" >&2; exit 1; }
+sshd_config="$(in_container sshd -T)"
+for expected in 'passwordauthentication no' 'kbdinteractiveauthentication no' 'permitrootlogin no'; do
+    echo "$sshd_config" | grep -qx "$expected" ||
+        { echo "infra-test: sshd -T does not show '$expected'" >&2; exit 1; }
+done
+# Without the key the server offers nothing else to try.
+if refused="$(ssh "${ssh_options[@]}" -o PubkeyAuthentication=no "$ssh_user@127.0.0.1" true 2>&1)"; then
+    echo "infra-test: ssh without the key got in" >&2
+    exit 1
+fi
+case "$refused" in *"Permission denied (publickey)"*) ;; *)
+    echo "infra-test: ssh without the key was not refused for want of a key (got: $refused)" >&2
+    exit 1
+    ;;
+esac
+echo "  the key runs true; sshd allows no passwords and no root: $refused"
 
 echo "infra-test: create-admin recovery"
 if PRANATA_ADMIN_USERNAME='Bad Name' PRANATA_ADMIN_NAME='Nobody' play infra/create-admin.yml; then

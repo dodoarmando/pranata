@@ -802,7 +802,15 @@ running version.
   the output of a provisioning run into a ticket or chat.
 - **Minimal exposure.** Only SSH, 80 and 443 accept connections, SSH accepts keys
   only, root cannot log in, and the application runs as an unprivileged user in
-  rootless containers. Security updates install automatically.
+  rootless containers. Security updates install automatically. `just
+  infra-test` loads the firewall and the SSH settings into its test container
+  and checks both.
+- **Caddy is locked down too.** Like the api and web containers, Caddy's
+  container has a read-only root file system, no capabilities and no way to
+  gain privileges; it writes only to its data and config volumes. It drops
+  clients that take more than 10 seconds to send their request headers or idle
+  for 2 minutes, refuses request bodies over 25 MB on `/api/` (the API's own
+  limit for documents is 20 MB), and does not name itself in a `Server` header.
 - **Only the API reaches the database.** Postgres is on the internal
   `pranata-db` network with the migrations and the API, and publishes no port.
   The web server is not on that network and holds no database credentials
@@ -814,7 +822,9 @@ running version.
   can reach those ports, but any local user on the VPS can, and can claim any
   client address in `X-Forwarded-For`. This is acceptable because the VPS runs
   nothing but Pranata: do not give other people accounts on it, and keep ports
-  80, 443, 3000 and 8080 free for Pranata.
+  80, 443, 3000 and 8080 free for Pranata. A visitor cannot do the same through
+  Caddy: it replaces any `X-Forwarded-For` it receives, which `just infra-test`
+  checks with a forged header.
 
 ## Maintainer notes
 
