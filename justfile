@@ -246,6 +246,10 @@ publish-images version:
 test-publish-images:
     tools/ci/publish-images.test.sh
 
+# Offline tests of the CI helper scripts that need no podman (scratch git repositories, shims).
+test-ci-scripts:
+    tools/ci/previous-release.test.sh
+
 # CI: load the images written by images-save.
 images-load:
     podman load --input images.tar.gz
