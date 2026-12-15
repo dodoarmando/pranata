@@ -79,10 +79,12 @@ evidence is pasted or linked there.
 
 1. **Decision traceability is strict.** `just check-trace-strict` prints
    `trace (strict): ok`.
-2. **`compat` is a required check on `main`.** Add the CI job `compat` (run
-   locally as `just compat`) to the required status checks in the branch
-   protection of `main`. Evidence: `gh api
-   repos/dodoarmando/pranata/branches/main/protection` lists `compat` under
+2. **`compat` is a required check on `main`.** GitHub offers `compat` as a
+   required check only after the job has reported once on `main`. So merge the
+   branch that adds it first, and wait for one run on `main`. Then add the CI
+   job `compat` (run locally as `just compat`) to the required status checks
+   in the branch protection of `main`. Evidence: `gh api
+   repos/{owner}/{repo}/branches/main/protection` lists `compat` under
    `required_status_checks`. Read-only; never change protection from a script.
 3. **R0 Task 18 is done.**
    - The staging Installation is provisioned from `infra/README.md`.
