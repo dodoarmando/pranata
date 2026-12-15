@@ -38,31 +38,33 @@ your computer:
 ssh root@<vps-ip>
 ```
 
-then on the VPS, as root (replace `operator` if you prefer another name):
+then on the VPS, as root (replace `deploy` if you prefer another name, but
+not `operator`: Debian already has a group of that name, and `adduser`
+refuses the name with "The group ... already exists"):
 
 ```sh
 apt-get update && apt-get install -y sudo python3
-adduser --disabled-password --gecos "" operator
-usermod -aG sudo operator
-echo 'operator ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/90-operator
-chmod 0440 /etc/sudoers.d/90-operator
-visudo -cf /etc/sudoers.d/90-operator
-install -d -m 0700 -o operator -g operator /home/operator/.ssh
-cp /root/.ssh/authorized_keys /home/operator/.ssh/authorized_keys
-chown operator:operator /home/operator/.ssh/authorized_keys
-chmod 0600 /home/operator/.ssh/authorized_keys
+adduser --disabled-password --gecos "" deploy
+usermod -aG sudo deploy
+echo 'deploy ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/90-deploy
+chmod 0440 /etc/sudoers.d/90-deploy
+visudo -cf /etc/sudoers.d/90-deploy
+install -d -m 0700 -o deploy -g deploy /home/deploy/.ssh
+cp /root/.ssh/authorized_keys /home/deploy/.ssh/authorized_keys
+chown deploy:deploy /home/deploy/.ssh/authorized_keys
+chmod 0600 /home/deploy/.ssh/authorized_keys
 ```
 
 This copies root's authorized keys. If your provider set a root password
-instead of a key, run `ssh-copy-id operator@<vps-ip>` from your computer after
+instead of a key, run `ssh-copy-id deploy@<vps-ip>` from your computer after
 `adduser` without `--disabled-password`, or paste your public key into
-`/home/operator/.ssh/authorized_keys` by hand.
+`/home/deploy/.ssh/authorized_keys` by hand.
 
 Before you leave the root session, open a second terminal and check that this
 works:
 
 ```sh
-ssh operator@<vps-ip> sudo -n true
+ssh deploy@<vps-ip> sudo -n true
 ```
 
 If it prints nothing and exits 0, you are ready. If it asks for a password or
