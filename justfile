@@ -220,7 +220,9 @@ images tag="local":
         echo "images: PRANATA_SKIP_IMAGES=1, reusing the images already in podman"
         exit 0
     fi
-    labels=(--build-arg "VERSION={{ tag }}" --build-arg "REVISION=$(git rev-parse HEAD)")
+    # On the command line, not as LABEL lines: buildah reuses a cached LABEL
+    # layer whatever the build args say, which would keep an old revision.
+    labels=(--label "org.opencontainers.image.version={{ tag }}" --label "org.opencontainers.image.revision=$(git rev-parse HEAD)")
     if [ -n "${PRANATA_IMAGE_SOURCE:-}" ]; then
         labels+=(--label "org.opencontainers.image.source=$PRANATA_IMAGE_SOURCE")
     fi
