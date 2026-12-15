@@ -159,6 +159,31 @@ play() { ansible-playbook -i "$work/inventory.yml" "$@"; }
 in_container() { podman exec "$name" "$@"; }
 # Runs a shell snippet as the Pranata user with its systemd user manager's bus.
 as_pranata() { in_container su -s /bin/sh pranata -c "export XDG_RUNTIME_DIR=/run/user/65536; $1"; }
+# Signs in to Postgres as the superuser with password $1, over the database
+# network from a throwaway container, as the api would reach it. The password
+# goes in on stdin and on into the environment, never on a command line. The
+# image's pg_hba.conf trusts local connections, so only this proves a password.
+postgres_image="$(sed -n 's/^pranata_postgres_image: //p' infra/roles/pranata/defaults/main.yml)"
+superuser_sign_in() {
+    printf '%s\n' "$1" | podman exec -i "$name" su -s /bin/sh pranata -c \
+        "export XDG_RUNTIME_DIR=/run/user/65536; IFS= read -r PGPASSWORD; export PGPASSWORD
+        exec podman run --rm --network pranata-db --env PGPASSWORD $postgres_image \
+            psql -h postgres -U postgres -d pranata -tAc 'SELECT 1'"
+}
+# expect_sign_in <password> <works|refused> <what>
+expect_sign_in() {
+    local out
+    if out="$(superuser_sign_in "$1" 2>&1)"; then
+        [ "$2" = works ] && [ "$out" = "1" ] && return 0
+        echo "infra-test: $3: the sign-in worked, want it refused (got: $out)" >&2
+        return 1
+    fi
+    if [ "$2" = refused ] && echo "$out" | grep -q 'password authentication failed'; then
+        return 0
+    fi
+    echo "infra-test: $3: the sign-in failed (got: $out)" >&2
+    return 1
+}
 
 echo "infra-test: provision"
 play infra/provision.yml --skip-tags firewall,ssh | tee "$work/provision.log"
@@ -191,9 +216,11 @@ case " $app_members " in *" pranata-web "*) ;; *) db_fail "web is not on the app
 if in_container grep -rqF "$superuser_password" /home/pranata/.config; then
     db_fail "the superuser password is in a file under ~pranata/.config"
 fi
-# Postgres refuses to create its cluster without it, so the secret reached it.
-as_pranata "PGPASSWORD='$superuser_password' podman exec --env PGPASSWORD pranata-postgres psql -h 127.0.0.1 -U postgres -d pranata -tAc 'SELECT 1'" >/dev/null 2>&1 ||
-    db_fail "the superuser password from the secret does not sign in to postgres"
+# the superuser password from the secret signs in over the database network, a wrong one does not
+expect_sign_in "$superuser_password" works "the superuser password from the secret" ||
+    db_fail "the superuser password from the secret does not sign in over the database network"
+expect_sign_in "not the superuser password" refused "a wrong superuser password" ||
+    db_fail "a wrong superuser password is not refused over the database network"
 # api env has no owner url
 if in_container grep -q PRANATA_MIGRATION_DATABASE_URL /home/pranata/.config/pranata/api.env; then
     db_fail "api.env holds the owner role's URL"
