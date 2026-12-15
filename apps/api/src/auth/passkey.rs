@@ -355,12 +355,13 @@ fn validate_name(name: &str) -> Result<&str, ApiError> {
 pub async fn finish_registration(
     db: &PgPool,
     webauthn: &Webauthn,
-    user: &CurrentUser,
+    session: &AuthSession,
     challenge_id: Uuid,
     name: &str,
     credential: &RegisterPublicKeyCredential,
     now: OffsetDateTime,
 ) -> Result<PasskeySummary, ApiError> {
+    let user = &session.user;
     let name = validate_name(name)?;
     let state: PasskeyRegistration =
         take_challenge(db, challenge_id, Ceremony::Register, Some(user.id), now).await?;
@@ -374,6 +375,19 @@ pub async fn finish_registration(
     lock_active_user(&mut tx, user.id)
         .await?
         .ok_or(ApiError::Unauthorized("unauthenticated"))?;
+    // "Remove all passkeys" and a deactivation end the User's sessions while
+    // holding this lock, so a session that is gone now was removed after the
+    // request passed the session check: refuse it like any such request.
+    let session_exists = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM sessions WHERE token_hash = $1 AND user_id = $2) AS "exists!""#,
+        session.token_hash,
+        user.id.0,
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    if !session_exists {
+        return Err(ApiError::Unauthorized("unauthenticated"));
+    }
     let summary = sqlx::query_as!(
         PasskeySummary,
         r#"INSERT INTO passkeys (user_id, credential_id, name, passkey, created_at)

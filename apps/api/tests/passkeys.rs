@@ -1010,6 +1010,75 @@ async fn administrator_removes_a_users_passkeys(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn registration_finish_after_remove_all_passkeys_is_refused(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let (_, admin_session) = h.admin("admin").await;
+    let writer = h.role("Penulis", &["content.write"]).await;
+    let budi = h.user("budi", writer).await;
+    let budi_session = h.login("budi").await;
+    let mut key = Authenticator::new();
+    let start = h.start_registration(&budi_session).await;
+    assert_eq!(start.status, StatusCode::OK, "{}", start.body);
+    let credential = key.create(&start.body["options"]);
+
+    // "Hapus semua passkey" ends the session while the finish request is in
+    // flight: the finish has passed the session check and consumed the
+    // challenge, and waits for the User row that the removal holds.
+    let holder = common::lock_user(&h.pool, budi).await;
+    let finish = {
+        let (app, csrf, cookie) = (
+            h.app.clone(),
+            budi_session.csrf.clone(),
+            budi_session.cookie.clone(),
+        );
+        let body = json!({
+            "challenge_id": start.body["challenge_id"],
+            "name": "Laptop kantor",
+            "credential": credential,
+        });
+        tokio::spawn(async move {
+            let request = Request::builder()
+                .method(Method::POST)
+                .uri("/api/auth/passkeys/registration/finish")
+                .header(header::COOKIE, cookie)
+                .header("x-csrf-token", csrf)
+                .header("x-forwarded-for", "10.9.9.9")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(body.to_string()))
+                .unwrap();
+            let response = app.oneshot(request).await.unwrap();
+            let status = response.status();
+            let bytes = response.into_body().collect().await.unwrap().to_bytes();
+            (
+                status,
+                serde_json::from_slice::<Value>(&bytes).unwrap_or(Value::Null),
+            )
+        })
+    };
+    common::wait_for_a_lock_wait(&h.pool).await;
+    let mut holder = holder;
+    sqlx::query!("DELETE FROM sessions WHERE user_id = $1", budi.0)
+        .execute(&mut *holder)
+        .await
+        .unwrap();
+    holder.commit().await.unwrap();
+
+    let (status, body) = finish.await.unwrap();
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
+    assert_eq!(body["code"], "unauthenticated");
+    let passkeys = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "count!" FROM passkeys WHERE user_id = $1"#,
+        budi.0
+    )
+    .fetch_one(&h.pool)
+    .await
+    .unwrap();
+    assert_eq!(passkeys, 0);
+    assert_eq!(h.audit_count("create", "passkey").await, 0);
+    drop(admin_session);
+}
+
+#[sqlx::test]
 async fn removing_passkeys_signs_out_a_user_who_has_none(pool: PgPool) {
     let h = Harness::new(pool).await;
     let (admin, admin_session) = h.admin("admin").await;
