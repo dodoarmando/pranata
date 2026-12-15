@@ -1,12 +1,14 @@
 import { defineConfig, devices } from "@playwright/test";
-import { ORIGIN } from "./e2e/stack";
+import { NOINIT_ORIGIN, ORIGIN } from "./e2e/stack";
 
 // The stack (infra/dev/stack.sh) must be running; `just e2e` manages it.
 // One worker, files in name order. admin-menu.spec.ts signs in as the
 // Administrator whose password admin-profile.spec.ts sets, and
 // fresh-site.spec.ts reads the Village setup.spec.ts creates, so each runs as
 // a later project, after every other file. compat.spec.ts runs only with
-// `--project compat`, against the pod `just compat` rolled back to N-1.
+// `--project compat`, against the pod `just compat` rolled back to N-1, and
+// demo-seed.spec.ts only with `--project demo-seed`, against the --no-init pod
+// `just seed-check` filled with the demo seed.
 export default defineConfig({
 	testDir: "./e2e",
 	workers: 1,
@@ -30,6 +32,7 @@ export default defineConfig({
 				/admin-menu\.spec\.ts/,
 				/fresh-site\.spec\.ts/,
 				/compat\.spec\.ts/,
+				/demo-seed\.spec\.ts/,
 			],
 			use: { ...devices["Desktop Chrome"] },
 		},
@@ -52,6 +55,13 @@ export default defineConfig({
 			testMatch: /compat\.spec\.ts/,
 			default: false,
 			use: { ...devices["Desktop Chrome"] },
+		},
+		{
+			// Not in a plain `playwright test`: it needs the demo-seeded pod.
+			name: "demo-seed",
+			testMatch: /demo-seed\.spec\.ts/,
+			default: false,
+			use: { ...devices["Desktop Chrome"], baseURL: NOINIT_ORIGIN },
 		},
 	],
 });
