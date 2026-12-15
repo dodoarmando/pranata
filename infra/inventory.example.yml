@@ -1,8 +1,10 @@
 ---
 # Copy this file somewhere outside the repository, fill it in and point
 # PRANATA_INVENTORY at it. Encrypt the secrets with ansible-vault, for example:
-#   ansible-vault encrypt_string --stdin-name pranata_purge_token
-# and paste the output in place of the placeholders below.
+#   openssl rand -hex 32 | tr -d '\n' |
+#     target/infra/bin/ansible-vault encrypt_string --stdin-name pranata_purge_token
+# and paste the output in place of the placeholders below (infra/README.md,
+# "Generate and encrypt the secrets").
 all:
   children:
     pranata:
@@ -10,7 +12,9 @@ all:
       vars:
         # Connect as a user that can use sudo, not as root: SSH root login is turned off.
         ansible_user: deploy
-        pranata_version: 0.1.0
+        # The newest release from github.com/dodoarmando/pranata/releases,
+        # without the leading "v".
+        pranata_version: 0.5.0
         pranata_tls: acme
         # Before asking for a certificate, provisioning checks that each
         # domain resolves to its VPS (see pranata_public_ip below). Turn the
@@ -42,6 +46,9 @@ all:
           pranata_restic_env:
             AWS_ACCESS_KEY_ID: CHANGE-ME-with-ansible-vault
             AWS_SECRET_ACCESS_KEY: CHANGE-ME-with-ansible-vault
+            # The bucket's region, if the provider names one (restic assumes
+            # us-east-1 otherwise).
+            # AWS_DEFAULT_REGION: <bucket-region>
           # Optional monitoring pings.
           pranata_monitor_ping_urls:
             backup: https://monitor.example/ping/village-a-backup
