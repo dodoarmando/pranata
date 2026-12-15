@@ -46,9 +46,10 @@ app_url="$(printf "$db" pranata_app pranata_app_dev)"
 # label belongs to someone else: `up` refuses to touch it.
 owner_label="pranata.e2e.owner=stack.sh"
 
+# As on an Installation, the server never sees the owner role's URL; only the
+# one-shot commands (migrate, village init, user create-admin) get it.
 api_env=(
     -e "PRANATA_DATABASE_URL=$app_url"
-    -e "PRANATA_MIGRATION_DATABASE_URL=$owner_url"
     -e "PRANATA_PUBLIC_ORIGIN=$origin"
     -e "PRANATA_WEB_INTERNAL_URL=http://127.0.0.1:3000"
     -e "PRANATA_PURGE_TOKEN=$purge_token"
@@ -97,7 +98,9 @@ down() {
 
 # One-shot CLI run inside the pod (shares the database on localhost).
 api_cli() {
-    podman run --rm --pod "$pod" --label "$owner_label" "${api_env[@]}" "localhost/pranata-api:$tag" "$@"
+    podman run --rm --pod "$pod" --label "$owner_label" \
+        -e "PRANATA_MIGRATION_DATABASE_URL=$owner_url" -e "PRANATA_PUBLIC_ORIGIN=$origin" \
+        "localhost/pranata-api:$tag" "$@"
 }
 
 wait_for() {
