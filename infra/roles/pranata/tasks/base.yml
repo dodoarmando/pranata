@@ -97,6 +97,14 @@
       APT::Periodic::Update-Package-Lists "1";
       APT::Periodic::Unattended-Upgrade "1";
 
+# Only the infra test runs the role inside a container; a VPS is a virtual
+# machine (virtualization_type kvm and the like), not one of these.
+- name: Learn whether this host is a container
+  ansible.builtin.set_fact:
+    pranata_in_container: >-
+      {{ ansible_facts['virtualization_role'] | default('') == 'guest'
+         and ansible_facts['virtualization_type'] | default('') in ['container', 'podman', 'docker', 'systemd-nspawn', 'lxc'] }}
+
 - name: Let rootless Podman bind the web ports
   ansible.posix.sysctl:
     name: net.ipv4.ip_unprivileged_port_start
@@ -104,6 +112,7 @@
     sysctl_file: /etc/sysctl.d/90-pranata.conf
     reload: true
   register: pranata_sysctl
-  # A container without its own network namespace cannot set sysctls; the
-  # disposable test container inherits the value from its host.
-  failed_when: pranata_sysctl.failed and pranata_tls != 'internal'
+  # A container may not be allowed to set sysctls; it inherits the value from
+  # its host. On a real host a failure here would leave Caddy unable to bind
+  # 80 and 443, whatever the TLS mode, so it stops the run.
+  failed_when: pranata_sysctl.failed and not pranata_in_container | bool
