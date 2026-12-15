@@ -9,10 +9,14 @@
     pranata_admin_username: "{{ lookup('env', 'PRANATA_ADMIN_USERNAME') }}"
     pranata_admin_name: "{{ lookup('env', 'PRANATA_ADMIN_NAME') }}"
   tasks:
-    - name: Learn the user's runtime directory
+    # The deploy's checks: among them, a host provisioned by an older role has
+    # no pranata-db network, which the command below joins; the check asks for
+    # just provision instead of a raw podman error. They also learn the
+    # user's runtime directory.
+    - name: Check the Installation
       ansible.builtin.import_role:
         name: pranata
-        tasks_from: user_env.yml
+        tasks_from: release_checks.yml
 
     - name: Create the Administrator
       ansible.builtin.import_role:
