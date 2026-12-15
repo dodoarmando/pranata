@@ -1101,30 +1101,29 @@ village.** Step 5 deletes the database it finds there.
    systemctl --user stop pranata-web.service pranata-api.service
    ```
 
-5. Replace the database with the dump. This deletes the empty one that
-   provisioning created. First make sure it is that empty one: this must print
-   `0` (no Village). If it prints anything else, stop: you are on a VPS that
-   holds a village's data.
+5. Replace the database with the dump. This deletes the empty database that
+   provisioning created, so the command first checks that it is that empty
+   one: it goes on only if the database holds no Village, and otherwise stops
+   without changing anything. The dump holds no database roles, so it is
+   restored as the `pranata_owner` role that provisioning already created:
 
    ```sh
-   podman exec pranata-postgres psql --username postgres --dbname pranata \
-     --tuples-only --command 'SELECT count(*) FROM village'
+   if [ "$(podman exec pranata-postgres psql --username postgres --dbname pranata \
+         --tuples-only --no-align --command 'SELECT count(*) FROM village')" = 0 ]; then
+     podman exec pranata-postgres psql --username postgres --dbname postgres \
+       --command "DROP DATABASE pranata WITH (FORCE)" \
+       --command "CREATE DATABASE pranata OWNER pranata_owner" &&
+       restic dump --tag pranata latest \
+         /home/pranata/.local/state/pranata/backup/pranata.dump |
+       podman exec --interactive pranata-postgres pg_restore --username postgres \
+         --dbname pranata --no-owner --role pranata_owner --exit-on-error
+   else
+     echo 'STOP: this database holds a Village, or could not be read. Nothing was changed.'
+   fi
    ```
 
-   The dump holds no database roles, so it is restored as the `pranata_owner`
-   role that provisioning already created:
-
-   ```sh
-   podman exec pranata-postgres psql --username postgres --dbname postgres \
-     --command "DROP DATABASE pranata WITH (FORCE)" \
-     --command "CREATE DATABASE pranata OWNER pranata_owner"
-
-   restic dump --tag pranata latest \
-     /home/pranata/.local/state/pranata/backup/pranata.dump |
-     podman exec --interactive pranata-postgres pg_restore --username postgres \
-       --dbname pranata --no-owner --role pranata_owner --exit-on-error
-   ```
-
+   If it prints `STOP`, you are on a VPS that holds a village's data: do not go
+   on.
 6. Restore the media directory (`originals/` and `public/`). They belong to a subordinate user id, so restore
    them from inside the user namespace, as the backup reads them:
 
@@ -1179,9 +1178,11 @@ from there.
   (see [Before you start](#before-you-start)). Point a scratch name, such as
   `restore-test.<your-domain>`, at it.
 - [ ] At the village's bucket provider, create a second, empty bucket for the
-  rehearsal, and an access key that can read the village's bucket and read,
-  write and delete in the rehearsal bucket. (`restic copy` below uses one key
-  for both buckets, so both must be at the same provider.)
+  rehearsal, and an access key that can list and read the village's bucket
+  and list, read, write and delete in the rehearsal bucket. Read-only on the
+  village's bucket is enough because the copy below runs with `--no-lock`.
+  (`restic copy` uses one key for both buckets, so both must be at the same
+  provider.)
 - [ ] In the inventory, copy the village's host entry to a new host, for
   example `<host>-rehearsal`, and change in it:
   - `ansible_host` and `pranata_domain` to the scratch ones;
@@ -1189,8 +1190,9 @@ from there.
   - `pranata_restic_repository` to the rehearsal bucket,
     `s3:https://<s3-endpoint>/<rehearsal-bucket>`;
   - `pranata_restic_env` to the rehearsal key (encrypted as before);
-  - delete `pranata_monitor_ping_urls`, so the scratch never reports for the
-    village.
+  - set `pranata_monitor_ping_urls: {}` in the rehearsal entry, so the
+    scratch never reports for the village. An empty value in the host entry
+    also overrides URLs set under the group's `vars:`.
 
   Keep `pranata_restic_password` and the database passwords. While this entry
   exists, do not run `just deploy all` or `just provision all`.
@@ -1202,12 +1204,17 @@ from there.
 
   ```sh
   export RESTIC_FROM_PASSWORD="$RESTIC_PASSWORD"
-  restic copy --from-repo s3:https://<s3-endpoint>/<village-bucket> --tag pranata latest
+  restic --no-lock copy --from-repo s3:https://<s3-endpoint>/<village-bucket> \
+    --tag pranata latest
   unset RESTIC_FROM_PASSWORD
   restic snapshots --tag pranata
   ```
 
-  `restic copy` only reads from the village's repository.
+  Without `--no-lock`, `restic copy` writes a lock file into the village's
+  repository, and a read-only key fails with `unable to create lock in
+  backend`. With it, nothing is written there. Run the copy away from the
+  village's nightly backup at 02:00, whose retention could remove data the
+  unlocked copy is reading; if the copy fails, run it again.
 - [ ] Follow steps 3 to 8 of
   [Disaster restore onto a fresh VPS](#disaster-restore-onto-a-fresh-vps) on the
   scratch VPS. They now read and write the rehearsal bucket only.
