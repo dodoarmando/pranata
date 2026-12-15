@@ -23,8 +23,7 @@ all:
       # One host per village, each on its own VPS, with its own domain and
       # secrets. `just deploy all 0.6.0` moves them one at a time, in this
       # order, and stops at the first host that fails or cannot be reached;
-      # `just deploy village-a 0.6.0` moves one. Delete village-b if you have
-      # one village.
+      # `just deploy village-a 0.6.0` moves one.
       hosts:
         village-a:
           ansible_host: 203.0.113.10
@@ -54,6 +53,7 @@ all:
             backup: https://monitor.example/ping/village-a-backup
             restore: https://monitor.example/ping/village-a-restore
             disk: https://monitor.example/ping/village-a-disk
+        # A second village; delete this entry if you have one village.
         village-b:
           ansible_host: 203.0.113.20
           pranata_domain: village-b.example
