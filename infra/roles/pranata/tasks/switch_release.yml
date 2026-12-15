@@ -1,0 +1,40 @@
+---
+# Moves the Installation from `pranata_running_release` to `pranata_target`.
+# It first records the release it leaves in ~pranata/.pranata-version, which
+# `just rollback` returns to; moving to the release it already runs keeps the
+# record as it is. When the target fails its health check, it moves
+# back to the release it left and fails with `pranata_switch_failed`; when that
+# fails too, it reports ROLLBACK FAILED.
+- name: Move with a rollback on failure
+  block:
+    - name: Record the release it leaves
+      ansible.builtin.copy:
+        dest: "{{ pranata_home }}/.pranata-version"
+        content: "{{ pranata_running_release }}\n"
+        owner: "{{ pranata_user }}"
+        group: "{{ pranata_user }}"
+        mode: "0644"
+      when: pranata_running_release != pranata_target
+
+    - name: Move to the target release
+      ansible.builtin.include_tasks: release.yml
+      vars:
+        pranata_release: "{{ pranata_target }}"
+  rescue:
+    - name: Move back to the release it left
+      block:
+        - name: Move back to the release it left
+          ansible.builtin.include_tasks: release.yml
+          vars:
+            pranata_release: "{{ pranata_running_release }}"
+      rescue:
+        - name: Report the failed rollback
+          ansible.builtin.fail:
+            msg: >-
+              ROLLBACK FAILED on {{ inventory_hostname }}: still on
+              {{ pranata_target }}; site may be down. Previous version was
+              {{ pranata_running_release }}.
+
+    - name: Report the failed move
+      ansible.builtin.fail:
+        msg: "{{ pranata_switch_failed }}"

@@ -385,7 +385,8 @@ safe. Report the failure, and deploy again only with a release that fixes it.
 
 ### When the rollback fails: ROLLBACK FAILED
 
-If the previous version cannot start either, the deploy ends with:
+If the previous version cannot start either, the deploy (or a
+[rollback](#manual-rollback)) ends with:
 
 ```text
 ROLLBACK FAILED on <host>: still on <version>; site may be down. Previous version was <previous>.
@@ -413,18 +414,42 @@ If you cannot find the cause, see [Restore from a backup](#backups-and-restore).
 
 ### Manual rollback
 
-You can go back to an earlier release on purpose, for example when a problem
-shows up after a deploy that passed its health check. Deploy the previous
-version:
+You can go back to the previous release on purpose, for example when a problem
+shows up after a deploy that passed its health check:
 
 ```sh
-just deploy <host> <previous-version>
+just rollback <host>
 ```
+
+Every deploy records the version the host ran before in
+`~pranata/.pranata-version` on the VPS. `just rollback` moves the host back to
+that version, with the same health check as a deploy, and records the version
+it left in its place. Running `just rollback <host>` a second time therefore
+returns to the newer release. When it is done it prints:
+
+```text
+Rolled back <host> from <version> to <previous>.
+```
+
+If the recorded version fails its health check, the host returns to the
+version it left and the run ends with
+`Rolling back to <previous> failed its health check; returned to <version>.`
+If that fails too, it ends with `ROLLBACK FAILED` (see above).
+
+A host that no deploy has moved yet has no recorded version, and the rollback
+stops with:
+
+```text
+no recorded previous version on <host>; deploy a version with just deploy instead
+```
+
+Then name the version you want: `just deploy <host> <version>`.
 
 Rolling back never undoes database migrations. The migrations follow an
 expand/contract scheme so that the previous release still runs on the newer
-schema, but this is only guaranteed for one release back (D-50). If you need the
-data as it was, restore a backup instead.
+schema, but this is only guaranteed for one release back (D-50). For an older
+release, or if you need the data as it was, restore a backup instead (see
+[Disaster restore onto a fresh VPS](#disaster-restore-onto-a-fresh-vps)).
 
 ## Backups and restore
 

@@ -142,6 +142,10 @@ all:
       pranata_db_superuser_password: "$superuser_password"
       # The local images have the split migrate command whatever their version says.
       pranata_split_migrate_since: "$version"
+      # Extra tags of the local images, which report their build's version.
+      pranata_reported_versions:
+        "$version-local2": "$version"
+        "$version-missing": "$version"
       pranata_purge_token: infra-test-purge-token
       pranata_restic_password: "$restic_password"
       pranata_restic_repository: s3:http://127.0.0.1:3900/pranata-backups
@@ -468,6 +472,74 @@ case "$health" in *"\"version\":\"$version\""*) ;; *)
 esac
 echo "infra-test: the api health command reports healthy"
 in_container su -s /bin/sh pranata -c 'XDG_RUNTIME_DIR=/run/user/65536 podman healthcheck run pranata-api'
+
+# The tag the api and web containers run (two tags when they differ).
+running_tags() {
+    as_pranata "podman inspect --format '{{.ImageName}}' pranata-api pranata-web" | sed 's/.*://' | sort -u | paste -sd ' '
+}
+# expect_release <tag> <when>: both containers run <tag> and the api answers.
+expect_release() {
+    local tags
+    tags="$(running_tags)"
+    if [ "$tags" != "$1" ]; then
+        echo "infra-test: $2: the containers run '$tags', want $1" >&2
+        return 1
+    fi
+    in_container curl -fsk https://localhost/api/healthz >/dev/null ||
+        { echo "infra-test: $2: /api/healthz does not answer" >&2; return 1; }
+    echo "  $2: the containers run $1"
+}
+recorded() { in_container cat /home/pranata/.pranata-version 2>/dev/null || true; }
+# tag_release <tag>: gives the running images a second tag on the Installation.
+tag_release() {
+    as_pranata "podman tag localhost/pranata-api:$version localhost/pranata-api:$1 && podman tag localhost/pranata-web:$version localhost/pranata-web:$1"
+}
+just_infra() { PRANATA_INVENTORY="$1" just "${@:2}"; }
+
+echo "infra-test: rollback returns to the recorded version"
+# Tags must still compare as versions (pranata_split_migrate_since); healthz
+# reports $version for both, so the running tag tells the releases apart.
+local2="$version-local2"
+tag_release "$local2"
+play infra/deploy.yml -e pranata_version="$local2" | tee "$work/deploy-local2.log"
+expect_release "$local2" "after the deploy of $local2" || exit 1
+just_infra "$work/inventory.yml" rollback "$name" | tee "$work/rollback-1.log"
+expect_release "$version" "after the first rollback" || exit 1
+[ "$(recorded)" = "$local2" ] ||
+    { echo "infra-test: the first rollback recorded '$(recorded)', want $local2" >&2; exit 1; }
+just_infra "$work/inventory.yml" rollback "$name" | tee "$work/rollback-2.log"
+expect_release "$local2" "after the second rollback" || exit 1
+
+echo "infra-test: rollback refuses an Installation with no recorded version"
+in_container mv /home/pranata/.pranata-version /home/pranata/.pranata-version.kept
+if just_infra "$work/inventory.yml" rollback "$name" | tee "$work/rollback-none.log"; then
+    echo "infra-test: a rollback without a recorded version should fail" >&2
+    exit 1
+fi
+grep -q "no recorded previous version on $name; deploy a version with just deploy instead" "$work/rollback-none.log" ||
+    { echo "infra-test: the rollback did not say that no version is recorded" >&2; exit 1; }
+in_container mv /home/pranata/.pranata-version.kept /home/pranata/.pranata-version
+expect_release "$local2" "after the refused rollback" || exit 1
+
+echo "infra-test: rollback failure is reported"
+# The version to return to is gone: deploy a tag, then remove it from the
+# Installation, so moving back to it after a failed deploy cannot start.
+missing="$version-missing"
+tag_release "$missing"
+play infra/deploy.yml -e pranata_version="$missing" | tee "$work/deploy-missing.log"
+expect_release "$missing" "after the deploy of $missing" || exit 1
+as_pranata "podman untag localhost/pranata-api:$missing localhost/pranata-api:$missing && podman untag localhost/pranata-web:$missing localhost/pranata-web:$missing"
+if play infra/deploy.yml -e pranata_version=9.9.9 | tee "$work/deploy-rollback-failed.log"; then
+    echo "infra-test: deploying a missing version over a gone one should have failed" >&2
+    exit 1
+fi
+grep -q "ROLLBACK FAILED on $name" "$work/deploy-rollback-failed.log" ||
+    { echo "infra-test: the deploy did not report ROLLBACK FAILED on $name" >&2; exit 1; }
+[ "$(recorded)" = "$missing" ] ||
+    { echo "infra-test: .pranata-version holds '$(recorded)', want $missing" >&2; exit 1; }
+echo "  ROLLBACK FAILED on $name; .pranata-version points at $missing"
+play infra/deploy.yml -e pranata_version="$version" | tee "$work/deploy-recover.log"
+expect_release "$version" "after deploying $version again" || exit 1
 
 echo "infra-test: provision keeps the running release when the inventory names another"
 play infra/provision.yml --skip-tags firewall,ssh -e pranata_version=9.9.9 | tee "$work/provision-3.log"

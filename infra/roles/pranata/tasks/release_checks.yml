@@ -1,0 +1,43 @@
+---
+# What a deploy and a rollback check before they move an Installation; sets
+# pranata_running_release to the release it runs now.
+
+# release.yml renders api.env and migrate.env from these; an empty one would
+# write a broken env file and take the api down.
+- name: Check the variables a release renders
+  ansible.builtin.assert:
+    that: lookup('ansible.builtin.vars', item, default='') | default('', true) | length > 0
+    fail_msg: "Set {{ item }} in your inventory (see infra/inventory.example.yml)."
+    quiet: true
+  loop:
+    - pranata_domain
+    - pranata_db_owner_password
+    - pranata_db_app_password
+    - pranata_purge_token
+  loop_control:
+    label: "{{ item }}"
+
+- name: Learn the user's runtime directory
+  ansible.builtin.import_tasks: user_env.yml
+
+- name: Look up the release that runs now
+  ansible.builtin.import_tasks: current_release.yml
+
+- name: Refuse an Installation that was never provisioned
+  ansible.builtin.assert:
+    that: pranata_running_release | length > 0
+    fail_msg: "{{ inventory_hostname }} has no pranata-api unit; run just provision first."
+    quiet: true
+
+- name: Look for the database network unit
+  ansible.builtin.stat:
+    path: "{{ pranata_home }}/.config/containers/systemd/pranata-db.network"
+  register: pranata_db_network_unit
+
+- name: Refuse an Installation provisioned by an older role
+  ansible.builtin.assert:
+    that: pranata_db_network_unit.stat.exists
+    fail_msg: >-
+      {{ inventory_hostname }} lacks the pranata-db network that this release's
+      units use; run just provision {{ inventory_hostname }} first.
+    quiet: true
