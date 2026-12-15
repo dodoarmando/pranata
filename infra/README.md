@@ -494,11 +494,12 @@ Snapshots are tagged `pranata` and encrypted with `pranata_restic_password`
 before they leave the VPS. Retention is 7 daily, 4 weekly and 12 monthly
 snapshots (`pranata_backup_keep`): the newest snapshot of each of the newest 7
 days, 4 ISO weeks and 12 months, plus the oldest snapshot while the repository
-spans fewer than 12 months; the rest are pruned after each backup.
-`backup.sh --forget-only` applies the policy without taking a backup.
-`just infra-test` checks it against 120 daily snapshots. The whole media directory is
-backed up, the private originals and the public image variants, together with the
-database.
+spans fewer than 12 months. The rest are pruned after each backup.
+`backup.sh --forget-only` applies the policy without taking a backup, and
+`just infra-test` checks it against 130 snapshots over 15 months.
+
+The whole media directory is backed up, the private originals and the public
+image variants, together with the database.
 
 For the commands below, open a shell as the `pranata` user (its login shell is
 disabled, so use `sudo` like this):
