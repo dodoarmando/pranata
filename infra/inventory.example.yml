@@ -12,9 +12,9 @@ all:
       vars:
         # Connect as a user that can use sudo, not as root: SSH root login is turned off.
         ansible_user: deploy
-        # The newest release from github.com/dodoarmando/pranata/releases,
-        # without the leading "v".
-        pranata_version: 0.5.0
+        # The release you checked out (infra/README.md, "Prepare your
+        # machine"): its tag without the leading "v", for example 1.2.3.
+        pranata_version: "<version>"
         pranata_tls: acme
         # Before asking for a certificate, provisioning checks that each
         # domain resolves to its VPS (see pranata_public_ip below). Turn the
