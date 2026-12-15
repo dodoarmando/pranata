@@ -234,7 +234,8 @@ wait_ready() {
 
 # Roll the running pod back to a released version (D-50): its api and web
 # replace this change's, on the database this change migrated and seeded.
-# Postgres, Caddy, the media directory and every env value stay as they are.
+# Postgres, Caddy and the media directory stay as they are, and so do the api's
+# and the web's env values; the api also gains the owner role's URL (below).
 swap() {
     local version="$1" name
     if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -258,7 +259,30 @@ swap() {
         "localhost/pranata-api:$version" migrate >/dev/null
     start_app "$version" "${old_env[@]}"
     wait_ready
-    echo "stack: $pod now runs $version at $origin"
+    assert_runs_release "$version"
+    echo "stack: $pod now runs $(curl -fsk "$origin/api/healthz" | jq -r .version) at $origin"
+}
+
+# Between two releases this change still reports N-1's version number (only
+# the release pull request bumps it), so /api/healthz alone cannot tell N-1
+# from N. Check that the api and web run N-1's images, and that those are not
+# this change's.
+assert_runs_release() {
+    local version="$1" name want got own
+    for name in api web; do
+        want="localhost/pranata-$name:$version"
+        got="$(podman inspect --format '{{.ImageName}}' "$pod-$name")"
+        if [ "$got" != "$want" ]; then
+            echo "stack: swap: $pod-$name runs $got, not $want" >&2
+            return 1
+        fi
+        got="$(podman inspect --format '{{.Image}}' "$pod-$name")"
+        own="$(podman image inspect --format '{{.Id}}' "localhost/pranata-$name:$tag" 2>/dev/null || true)"
+        if [ "$got" = "$own" ]; then
+            echo "stack: swap: $pod-$name runs image $got, which is this change's localhost/pranata-$name:$tag, not release $version's" >&2
+            return 1
+        fi
+    done
 }
 
 # Keep what the pod's containers said, for a failed run. Called before `down`,
