@@ -12,17 +12,46 @@ Placeholders in angle brackets, such as `<your-domain>`, are yours to replace.
 
 ### What to buy or prepare
 
-| What         | Requirement                                                                                  |
-| ------------ | -------------------------------------------------------------------------------------------- |
-| VPS          | Debian 13, amd64, 2 vCPU, 2 GB RAM, at least 40 GB disk. Prefer a provider in Indonesia.      |
-| Domain       | A domain or subdomain with an `A` record (and an `AAAA` record if the VPS has IPv6) pointing at the VPS. |
-| Bucket       | An S3-compatible bucket for backups, with an access key limited to that bucket. Prefer a provider in Indonesia. |
-| Ping URLs    | Optional. Up to three Healthchecks.io-compatible URLs (`backup`, `restore`, `disk`), see [Monitoring](#monitoring). |
-| Your machine | Linux or macOS with `just`, Python 3 (with the `venv` module), `git`, `ssh` and `openssl`. |
+The choice of providers is yours. This guide names what each part must offer
+and recommends no vendor: any provider that meets the requirement works.
+
+| What                 | Must offer                                                                                   |
+| -------------------- | -------------------------------------------------------------------------------------------- |
+| VPS                  | Debian 13 on amd64 (the images are built for amd64 only), 2 GB RAM, 1–2 vCPU, at least 40 GB disk, a public IPv4 address, and root or sudo access over SSH. A plain Debian 13 image, with no control panel or web server: the VPS runs nothing but Pranata (see [The VPS runs nothing but Pranata](#the-vps-runs-nothing-but-pranata)). A location in or near Indonesia is faster for residents. |
+| Domain               | A domain or subdomain whose DNS you can edit, with an `A` record pointing at the VPS's public IPv4 address (and an `AAAA` record only if the VPS has IPv6). |
+| Backup bucket        | An S3-compatible bucket at a different provider from the VPS, so that one provider's outage, suspension or mistake cannot take both the site and its backups. A provider in Indonesia is preferred. You need its endpoint URL, its region (if the provider names one), and an access key ID and secret key, ideally limited to that bucket. |
+| Uptime-check service | Checks an HTTPS address from outside every 5 minutes, looks at the status code and the response body, and alerts you (email, chat or SMS). See [Site up: an external check](#site-up-an-external-check). |
+| Ping service         | Accepts Healthchecks.io-style pings (`<url>` for success, `<url>/fail` for failure) and alerts you when a ping fails or does not arrive. Up to three URLs: `backup`, `restore`, `disk`. Provisioning works without them, but then nobody hears of a failed backup. Many uptime-check services also do this. |
+| Your machine         | Linux or macOS with `just`, Python 3 (with the `venv` module), `git`, `ssh`, `openssl` and an SSH key pair. Podman, only for `just check-infra`. [Bun](https://bun.sh), only for the demo seed. |
+
+If you have no SSH key pair yet (`ls ~/.ssh/*.pub` lists nothing), create one
+with `ssh-keygen -t ed25519`. Many providers ask for the public key
+(`~/.ssh/id_ed25519.pub`) when you create the VPS; give it to them.
 
 The DNS record must resolve to the VPS before you provision, or the
 certificate cannot be issued (see [Troubleshooting](#troubleshooting)).
 Ports 80 and 443 must be reachable from the internet; the role also opens SSH.
+If the provider has its own firewall in front of the VPS, allow SSH, 80 and
+443 there too.
+
+### The VPS runs nothing but Pranata
+
+Caddy, the web server in front of Pranata, runs on the VPS's host network, so
+that it sees each visitor's own address (ADR 0009). It binds ports 80 and 443
+on every address. The API and the web server listen on `127.0.0.1:8080` and
+`127.0.0.1:3000`, on the loopback address only. Therefore:
+
+- ports 80, 443, 3000 and 8080 must be free. Install no other web server,
+  control panel or application on the VPS. On a fresh VPS this prints only a
+  header line:
+
+  ```sh
+  ss -ltn '( sport = :80 or sport = :443 or sport = :3000 or sport = :8080 )'
+  ```
+
+- give no one else an account on the VPS. A local user can reach the API and
+  the web server on those loopback ports, past Caddy (see
+  [Security notes](#security-notes)).
 
 Provisioning turns off SSH root login and SSH password login, and it refuses to
 do so unless you connect as a non-root user that has your key. Read the next
@@ -31,8 +60,19 @@ section before you run it.
 ### A non-root sudo user on the VPS
 
 Ansible connects as an ordinary user and uses `sudo` without a password prompt.
-Most providers give you only `root` on a new VPS. Create the user once, from
-your computer:
+On the VPS it needs two packages that minimal Debian images often lack: `sudo`,
+and `python3`, which Ansible runs its steps with. Most providers give you only
+`root` on a new VPS. Create the user once.
+
+First make sure `root` accepts your SSH key. If you gave the provider your
+public key when you created the VPS, it does. If the provider gave you a root
+password instead, copy your key from your computer, typing that password once:
+
+```sh
+ssh-copy-id root@<vps-ip>
+```
+
+Then log in, from your computer:
 
 ```sh
 ssh root@<vps-ip>
@@ -44,7 +84,7 @@ refuses the name with "The group ... already exists"):
 
 ```sh
 apt-get update && apt-get install -y sudo python3
-adduser --disabled-password --gecos "" deploy
+adduser --disabled-password --comment "" deploy
 usermod -aG sudo deploy
 echo 'deploy ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/90-deploy
 chmod 0440 /etc/sudoers.d/90-deploy
@@ -55,10 +95,17 @@ chown deploy:deploy /home/deploy/.ssh/authorized_keys
 chmod 0600 /home/deploy/.ssh/authorized_keys
 ```
 
-This copies root's authorized keys. If your provider set a root password
-instead of a key, run `ssh-copy-id deploy@<vps-ip>` from your computer after
-`adduser` without `--disabled-password`, or paste your public key into
-`/home/deploy/.ssh/authorized_keys` by hand.
+Type the `adduser` line exactly as shown:
+
+- `--disabled-password` gives `deploy` no password at all. That is intended:
+  `deploy` logs in only with your SSH key, and the `sudoers` line lets it use
+  `sudo` without a password. Without the flag, `adduser` stops and asks you to
+  set a password.
+- `--comment ""` leaves the full name empty, so `adduser` asks no further
+  questions. Older guides write `--gecos ""`; Debian 13 accepts both.
+
+The `cp` line copies root's authorized keys, so `deploy` accepts the same key
+as `root`.
 
 Before you leave the root session, open a second terminal and check that this
 works:
@@ -80,17 +127,17 @@ work.
    cd pranata
    ```
 
-2. Check the infrastructure tooling once:
+2. Install the infrastructure tooling once:
 
    ```sh
-   just check-infra
+   just infra-tools
    ```
 
-   The first run creates a Python virtual environment in `target/infra` with the
-   pinned Ansible and its collections. It also builds a small Debian 13 image
-   with Podman to dry-run the service units, so it needs Podman on your machine.
-   If you do not have Podman, skip this step: `just provision` creates the same
-   environment on its own.
+   It creates a Python virtual environment in `target/infra` with the pinned
+   Ansible and its collections. The commands below use `ansible-vault` from
+   there. If you have Podman, also run `just check-infra`: it lints the role
+   and builds a small Debian 13 image to dry-run the service units. Without
+   Podman, skip it.
 
 3. Create your private inventory outside the repository, for example:
 
@@ -109,6 +156,9 @@ work.
    export PRANATA_INVENTORY=~/pranata-inventory/inventory.yml
    ```
 
+   You will add a second line for the vault password in
+   [Set up the vault password](#set-up-the-vault-password).
+
 ### Fill in the inventory
 
 The example has two villages, `village-a` and `village-b`, under the group
@@ -120,10 +170,10 @@ each host holds its own domain, address and secrets.
 | Variable                    | Meaning                                                                                  |
 | --------------------------- | ---------------------------------------------------------------------------------------- |
 | `ansible_host`              | The VPS IP address.                                                                      |
-| `ansible_user`              | The sudo user you created. It must not be `root`.                                        |
+| `ansible_user`              | The sudo user you created, `deploy` in this guide. It must not be `root`.                |
 | `ansible_port`              | Only if SSH is not on 22. The firewall keeps this port open.                              |
 | `pranata_domain`            | Your domain, for example `<your-domain>`. Required.                                      |
-| `pranata_version`           | The release to install, for example `0.1.0`. It is the tag of the published images. Required. |
+| `pranata_version`           | The release to install: the newest version on the [releases page](https://github.com/dodoarmando/pranata/releases), without the leading `v` (for example `0.5.0`). It is the tag of the published images. Required. |
 | `pranata_tls`               | `acme` (Let's Encrypt through Caddy). `internal` is for tests only.                       |
 | `pranata_admin_username`    | The first Administrator's sign-in name: 3 to 64 characters of `a-z`, `0-9`, `.`, `_`, `-`, starting with a letter or digit. |
 | `pranata_admin_name`        | The first Administrator's display name.                                                  |
@@ -132,8 +182,8 @@ each host holds its own domain, address and secrets.
 | `pranata_db_superuser_password` | Password of the Postgres superuser. Kept on the VPS as a Podman secret, not in a file. Secret. |
 | `pranata_purge_token`       | Shared secret between the API and the web server for cache purges. Secret.               |
 | `pranata_restic_password`   | Encrypts the backups. Secret. If you lose it, the backups are unreadable.                |
-| `pranata_restic_repository` | Where backups go, for example `s3:https://<s3-endpoint>/<bucket>`.                        |
-| `pranata_restic_env`        | `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` of the bucket key. Secret.               |
+| `pranata_restic_repository` | Where backups go: `s3:` followed by the bucket's endpoint URL and the bucket name, for example `s3:https://<s3-endpoint>/<bucket>`. |
+| `pranata_restic_env`        | `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` of the bucket key (secret), and `AWS_DEFAULT_REGION`, the bucket's region, if the provider names one. Without it restic assumes `us-east-1`. |
 | `pranata_monitor_ping_urls` | Optional pings, see [Monitoring](#monitoring).                                           |
 
 Provisioning stops with a message if a required variable is empty.
@@ -142,20 +192,82 @@ Other variables exist (for example `pranata_image_registry`, `pranata_health_tim
 and the restic version). Their defaults are in
 `infra/roles/pranata/defaults/main.yml`; most Installations change none of them.
 
+### Set up the vault password
+
+The secrets in the inventory are encrypted with Ansible Vault, under one
+password of your own: the vault password. Create it once, before you encrypt
+anything, and keep a copy in a password manager. Without it the secrets in the
+inventory are lost.
+
+```sh
+(umask 077 && openssl rand -hex 32 > ~/pranata-inventory/vault-password)
+export ANSIBLE_VAULT_PASSWORD_FILE=~/pranata-inventory/vault-password
+```
+
+Every recipe (`just provision`, `just deploy`, `just rollback`,
+`just create-admin`) and every `ansible-vault` command needs the vault
+password. Ansible's command-line flags for it, `--vault-password-file` and
+`--ask-vault-pass`, cannot be added to a `just` recipe. These environment
+variables do the same:
+
+- `ANSIBLE_VAULT_PASSWORD_FILE=<file>`, as above, reads it from the file;
+- `ANSIBLE_ASK_VAULT_PASS=true` asks for it at every run instead.
+
+Export one of them in every shell, next to `PRANATA_INVENTORY`. Without
+either, a run stops with `Attempting to decrypt but no vault secrets found`.
+Without a password file, `ansible-vault encrypt_string` asks for a new vault
+password every time; type the same one each time.
+
 ### Generate and encrypt the secrets
 
-Generate each secret separately. Hex has only digits and `a-f`, so it never
-contains a quote, a backslash or a space:
+Hex has only digits and `a-f`, so a hex secret never contains a quote, a
+backslash or a space. Generate and encrypt each of the four secrets that only
+the servers need in one step, so the value never appears on screen:
+
+```sh
+openssl rand -hex 32 | tr -d '\n' |
+  target/infra/bin/ansible-vault encrypt_string --stdin-name pranata_db_owner_password
+```
+
+Run it once each for `pranata_db_owner_password`, `pranata_db_app_password`,
+`pranata_db_superuser_password` and `pranata_purge_token`. `tr -d '\n'`
+removes the line break that `openssl` prints at the end; `ansible-vault` would
+otherwise keep it as part of the secret.
+
+It prints a `!vault |` block. Paste it in place of the placeholder under the
+host, with its lines indented two spaces deeper than the name:
+
+```yaml
+          pranata_db_owner_password: !vault |
+            $ANSIBLE_VAULT;1.1;AES256
+            ...
+```
+
+The restic password is the one secret you must also keep outside the VPS and
+the inventory: without it, no backup can be read. Generate it, save it in your
+password manager, then encrypt it by pasting it:
 
 ```sh
 openssl rand -hex 32
+target/infra/bin/ansible-vault encrypt_string --stdin-name pranata_restic_password
 ```
 
-Use one value each for `pranata_db_owner_password`, `pranata_db_app_password`,
-`pranata_db_superuser_password`, `pranata_purge_token` and
-`pranata_restic_password`. Store the restic password
-somewhere outside the VPS and outside the inventory's only copy too, such as a
-password manager.
+Paste the value at the `Reading plaintext input from stdin` prompt and press
+Ctrl-D twice. Do not press Enter first: the line break would become part of
+the value. Encrypt the bucket's `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`
+the same way (`--stdin-name AWS_SECRET_ACCESS_KEY`), and paste them under
+`pranata_restic_env`, two spaces deeper again:
+
+```yaml
+          pranata_restic_env:
+            AWS_ACCESS_KEY_ID: !vault |
+              $ANSIBLE_VAULT;1.1;AES256
+              ...
+            AWS_SECRET_ACCESS_KEY: !vault |
+              $ANSIBLE_VAULT;1.1;AES256
+              ...
+            AWS_DEFAULT_REGION: <bucket-region>
+```
 
 Several of these values end up in environment files that systemd reads, where
 quotes and backslashes would change them. The role therefore refuses a
@@ -169,34 +281,6 @@ value or any `pranata_monitor_ping_urls` value that
 
 If your bucket's secret key contains a quote or backslash, create a new key.
 The purge token should use only letters, digits, `-` and `_`.
-
-Encrypt each secret in the inventory with `ansible-vault`, in the version that
-the project installs:
-
-```sh
-target/infra/bin/ansible-vault encrypt_string --stdin-name pranata_restic_password
-```
-
-Type or paste the value, press Ctrl-D twice, and paste the `!vault |` block it
-prints in place of the placeholder, indented under the host:
-
-```yaml
-          pranata_restic_password: !vault |
-            $ANSIBLE_VAULT;1.1;AES256
-            ...
-```
-
-For nested values, encrypt `AWS_SECRET_ACCESS_KEY` and the others the same way
-under `pranata_restic_env`.
-
-Ansible needs the vault password every time you run a recipe. Either keep it in
-a file outside the repository and export its path, or have Ansible ask:
-
-```sh
-export ANSIBLE_VAULT_PASSWORD_FILE=~/pranata-inventory/vault-password
-# or
-export ANSIBLE_ASK_VAULT_PASS=true
-```
 
 ### An Installation provisioned before `pranata_db_superuser_password`
 
@@ -218,8 +302,10 @@ way.
 
 ## Provision
 
-Check that the release exists as images (`ghcr.io/dodoarmando/pranata-api` and
-`pranata-web`, tagged with `pranata_version`), then run:
+Check that the release exists as images: the package pages of
+[`pranata-api`](https://github.com/dodoarmando/pranata/pkgs/container/pranata-api)
+and [`pranata-web`](https://github.com/dodoarmando/pranata/pkgs/container/pranata-web)
+must both list the tag `pranata_version`. Then run:
 
 ```sh
 just provision <host>
@@ -245,7 +331,12 @@ takes several minutes. It:
 - runs Caddy on the host network, so that it sees each visitor's own address,
   and publishes the API and the web server for it on `127.0.0.1:8080` and
   `127.0.0.1:3000` only (ADR 0009, see [Security notes](#security-notes));
-- starts the services and waits until they answer;
+- sets the public address of the site, `PRANATA_PUBLIC_ORIGIN`, for the API
+  and the web server (see
+  [The public address](#the-public-address-pranata_public_origin));
+- starts the services and waits until they answer. On the first start the
+  migrations also create two Postgres extensions (see
+  [Database extensions](#database-extensions));
 - on the first run only (no User exists yet), creates the first Administrator;
   the Village is set up afterwards in the Setup Wizard;
 - installs the encrypted backup, the monthly restore check and the disk check,
@@ -257,18 +348,60 @@ release: provisioning never moves it. If the inventory's `pranata_version`
 differs from what runs, you get a warning; use [Deploy](#deploy-a-new-version)
 to move it.
 
+### The public address: `PRANATA_PUBLIC_ORIGIN`
+
+The API and the web server both need the site's public address. Provisioning
+writes it as `PRANATA_PUBLIC_ORIGIN` into `api.env` and `web.env` in
+`~pranata/.config/pranata/` on the VPS. It is `https://` followed by
+`pranata_domain`, plus `:` and `pranata_https_port` when that port is not 443
+(443 is the default; leave it). The API puts it in Access Links and checks
+Passkeys against it; the web server uses it for canonical links, the sitemap
+and the RSS feed.
+
+Do not edit those files on the VPS: the next provision or deploy overwrites
+them. To move the site to another domain, point the new domain's record at the
+VPS, change `pranata_domain` in the inventory, and run `just provision <host>`;
+the API and the web server restart with the new address. Passkeys belong to
+the old domain and stop working, so Users sign in with their password and add
+a new Passkey.
+
+### Database extensions
+
+The public search uses two Postgres extensions, `unaccent` and `pg_trgm`. Both
+are trusted extensions, so the migrations create them as the database owner
+(`pranata_owner`), without the superuser. They come with the Postgres image;
+there is nothing to install. A restored backup contains them too.
+
+## The first run
+
+Provisioning an empty Installation does one thing for the application: it
+creates the first Administrator. It does not create the Village. The
+Administrator does that in the Setup Wizard ("Siapkan desa") after signing in,
+and until then the public site answers "Situs desa belum disiapkan."
+
+`just seed demo` fills an empty Installation with an invented village and its
+content. It is for staging and demos only, never for a village's production
+site: see [A staging or demo Installation](#a-staging-or-demo-installation).
+
 ### The first Administrator's Access Link
 
-Near the end of the first run, Ansible prints one line:
+Near the end of the first run, Ansible prints the link as the `msg` of a debug
+message, in the output of the task `Show the Access Link`:
 
 ```text
-Access Link for <admin-username> (shown once, keep it safe): https://<your-domain>/akses#<token>
+TASK [pranata : Show the Access Link] ******************************************
+ok: [<host>] => {
+    "msg": "Access Link for <admin-username> (shown once, keep it safe): https://<your-domain>/akses#<token>"
+}
 ```
 
-Copy it immediately. It is not stored on the server and not shown again.
+Copy only the address, from `https://` to the end of the token, without the
+closing quote. Copy it immediately: it is not stored on the server and not
+shown again.
 
 1. Open the link in a browser. It opens `/akses#...`.
-2. Set a password for the Administrator.
+2. Set a password for the Administrator: 10 to 128 characters. There are no
+   other rules; a phrase of several words works well.
 3. Sign in at `https://<your-domain>/masuk`. The site sends you to "Siapkan
    desa".
 4. Complete "Siapkan desa" with the Village Code (the 10-digit Kemendagri code,
@@ -277,8 +410,67 @@ Copy it immediately. It is not stored on the server and not shown again.
    disiapkan."
 
 The link works once and expires after 24 hours. Treat it like a password: send
-it only to the Administrator. If it is lost, expired or already used, see the
-next section.
+it only to the Administrator. If it is lost, expired or already used, see
+[Lost Access Link or failed first run](#lost-access-link-or-failed-first-run).
+
+### A staging or demo Installation
+
+`just seed demo` fills an empty Installation through its admin API, the way an
+Administrator would: it runs the Setup Wizard with an invented village and adds
+pages, news, photos, documents and the rest. Use it on a staging or demo
+Installation, never on a village's production site. It refuses an Installation
+that already has a Village.
+
+It runs on your computer and needs [Bun](https://bun.sh). Once, in the
+repository:
+
+```sh
+bun install
+```
+
+Then provision the staging Installation as above, but do not open its Access
+Link in a browser: the seed redeems it itself. It reads the username, the new
+password and the link from the environment, never from the command line. Type
+them at the prompts. These lines are for `bash`; on macOS, whose default shell
+is `zsh`, type `bash` first:
+
+```sh
+read -r -p 'Administrator username: ' PRANATA_SEED_USERNAME
+read -r -s -p 'New password (10 to 128 characters): ' PRANATA_SEED_PASSWORD; echo
+read -r -s -p 'Access Link: ' PRANATA_SEED_ACCESS_LINK; echo
+export PRANATA_SEED_USERNAME PRANATA_SEED_PASSWORD PRANATA_SEED_ACCESS_LINK
+just seed demo https://<staging-domain>
+unset PRANATA_SEED_PASSWORD PRANATA_SEED_ACCESS_LINK
+```
+
+The username is `pranata_admin_username` of the staging host. If you already
+redeemed the link and set a password in the browser, press Enter at the Access
+Link prompt and give that password instead. Afterwards, sign in at `/masuk`
+with the same username and password.
+
+| Exit status | Meaning |
+| ----------- | ------- |
+| 0           | The demo content is in. |
+| 3           | The Installation already has a Village. Nothing was written. |
+| 1           | Anything else; the message names the request that failed. If it also says the Installation "now holds part of the demo content", start again on a fresh Installation (a new or rebuilt VPS). |
+
+### Choose the map tiles
+
+The village map on the public site draws its background from a tile source,
+chosen in the admin under Desa, Pengaturan desa, card "Peta", field "Sumber
+peta":
+
+- **OpenStreetMap** (`openstreetmap`) is the default.
+- **Citra satelit (Esri)** (`esri_world_imagery`) shows Esri's World Imagery.
+  Choose it only after you have read Esri's terms of use for that layer: the
+  "Terms of use" section of the
+  [World Imagery item](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9),
+  which refers to the
+  [Esri Master License Agreement](https://www.esri.com/en-us/legal/terms/master-agreement).
+  Whether the village's site may use it is your decision.
+
+Either way the map always shows the source's attribution in its corner, and
+it cannot be turned off.
 
 ## Lost Access Link or failed first run
 
@@ -341,8 +533,49 @@ Passkeys, and reactivate it and issue a link when the person is ready.
 
 ## Deploy a new version
 
-Releases are published as images by the release workflow (`docs/release.md`).
-To move an Installation to one:
+Releases are published as images by the release workflow (`docs/release.md`)
+and listed on the [releases page](https://github.com/dodoarmando/pranata/releases).
+Updates at a glance:
+
+| To                                          | Run or read                                                    |
+| ------------------------------------------- | -------------------------------------------------------------- |
+| Move one Installation to a release          | `just deploy <host> <version>`                                 |
+| Move every Installation, one at a time      | `just deploy all <version>` ([Several Installations](#several-installations)) |
+| Go back one release                         | `just rollback <host>` ([Manual rollback](#manual-rollback))   |
+| Go back more than one release               | Restore a backup ([Going back more than one release](#going-back-more-than-one-release)) |
+
+Rollback is supported one release back only (D-50). Anything older needs the
+backup you took before the deploy, so take one first.
+
+### Back up before a deploy that migrates
+
+The nightly backup can be almost a day old. Before any deploy that migrates the
+database, back up each host by hand, so that you can return to the data as it
+was right before the deploy. To see whether a release migrates, compare the
+migrations of the running version (`/api/healthz` shows it) and the new one in
+your clone of the repository:
+
+```sh
+curl -s https://<your-domain>/api/healthz
+git fetch --tags
+git diff --stat v<running-version> v<new-version> -- apps/api/migrations
+```
+
+If it lists any file, the release migrates. When in doubt, back up anyway. From
+your computer:
+
+```sh
+ssh <ansible_user>@<vps-ip> \
+  'sudo -u pranata -H env XDG_RUNTIME_DIR=/run/user/$(id -u pranata) systemctl --user start pranata-backup.service'
+```
+
+The command returns when the backup is done, and fails if the backup failed.
+Then note the ID of the newest snapshot and the version it was taken with, as
+in [Run a backup now and list snapshots](#run-a-backup-now-and-list-snapshots).
+
+### Deploy
+
+To move an Installation to a release:
 
 ```sh
 just deploy <host> <version>
@@ -401,6 +634,9 @@ ssh <ansible_user>@<vps-ip>
 sudo -u pranata -H env XDG_RUNTIME_DIR=/run/user/$(id -u pranata) \
   journalctl --user -u pranata-api --since "30 minutes ago"
 ```
+
+If that prints `No journal files were found` or nothing, read the system
+journal instead (see [Where the logs are](#where-the-logs-are)).
 
 A failed migration of the new version stays in the log of that run
 (`journalctl --user -u pranata-migrate`). The schema
@@ -477,7 +713,22 @@ Rolling back never undoes database migrations. The migrations follow an
 expand/contract scheme so that the previous release still runs on the newer
 schema, but this is only guaranteed for one release back (D-50). For an older
 release, or if you need the data as it was, restore a backup instead (see
-[Disaster restore onto a fresh VPS](#disaster-restore-onto-a-fresh-vps)).
+[Going back more than one release](#going-back-more-than-one-release)).
+
+### Going back more than one release
+
+Do not deploy a release older than the previous one over a newer schema: it
+may not run on it, and nothing undoes a migration. Restore instead the backup
+you took before the deploy (see
+[Back up before a deploy that migrates](#back-up-before-a-deploy-that-migrates))
+onto an Installation of the older release:
+
+1. Set `pranata_version` for the host to the older release, the one the backup
+   was taken with.
+2. Follow [Disaster restore onto a fresh VPS](#disaster-restore-onto-a-fresh-vps),
+   with that snapshot's ID in place of `latest`.
+
+Everything written after that backup is lost.
 
 ## Backups and restore
 
@@ -503,8 +754,9 @@ spans fewer than 12 months. The rest are pruned after each backup.
 The whole media directory is backed up, the private originals and the public
 image variants, together with the database.
 
-For the commands below, open a shell as the `pranata` user (its login shell is
-disabled, so use `sudo` like this):
+For the commands below, log in to the VPS as your sudo user and open a shell as
+the `pranata` user (its login shell is disabled, so use `sudo` like this). This
+guide calls it the `pranata` shell:
 
 ```sh
 sudo -u pranata -H env XDG_RUNTIME_DIR=/run/user/$(id -u pranata) bash
@@ -512,7 +764,11 @@ cd ~
 set -a; . ~/.config/pranata/backup.env; set +a
 ```
 
-The last line loads the repository address, password and bucket key that the
+`-H` sets `HOME` to `/home/pranata`, where Podman, systemd and restic keep the
+user's settings; without it `sudo` may keep your own home directory, and
+Podman then fails or looks in the wrong place. `XDG_RUNTIME_DIR` lets
+`systemctl --user` and `journalctl --user` find the user's own systemd. Every
+`sudo -u pranata` command in this guide uses both. The last line loads the repository address, password and bucket key that the
 timers use. It works because the role forbids quotes and backslashes in them.
 Leave the shell with `exit`, which also forgets those variables.
 
@@ -561,7 +817,8 @@ Use this when the VPS is lost, or corrupted beyond repair. You need your private
 inventory (with the restic and database secrets), the bucket, and a new VPS.
 Provisioning is automated; the restore itself is a manual runbook. The scratch
 restore above is exercised by the project's infra test, but this full procedure
-is not rehearsed by CI, so practice it once on a spare VPS before you need it.
+is not rehearsed by CI, so practice it on a scratch VPS before you need it (see
+[Rehearse a disaster restore](#rehearse-a-disaster-restore)).
 
 1. Create the new VPS and the sudo user as in [Before you start](#before-you-start).
    Point the domain's DNS record at its IP address and update `ansible_host` in
@@ -635,11 +892,84 @@ What is not automated, and what to expect:
   a newer one. If the inventory's `pranata_version` is older than the dump, deploy
   the right version afterwards with [Deploy](#deploy-a-new-version).
 
+### Rehearse a disaster restore
+
+Rehearse the restore once before you rely on the backups, and again every year
+or after a large change. The rehearsal restores the real backup onto a scratch
+VPS and leaves the village's Installation alone.
+
+- [ ] Create a scratch VPS that meets the same requirements, and its sudo user
+  (see [Before you start](#before-you-start)). Point a scratch name, such as
+  `restore-test.<your-domain>`, at it.
+- [ ] In the inventory, copy the village's host entry to a new host, for
+  example `<host>-rehearsal`. Change `ansible_host` and `pranata_domain` to the
+  scratch ones, and set `pranata_version` to the version the village runs.
+  Keep the restic values and the database passwords. Delete
+  `pranata_monitor_ping_urls`, so the scratch never reports for the village.
+  While this entry exists, do not run `just deploy all` or `just provision all`.
+- [ ] Run `just provision <host>-rehearsal`. Ignore the Access Link it prints.
+- [ ] On the scratch VPS, open the `pranata` shell (see [What runs](#what-runs))
+  and stop its timers first, so it never writes to the village's bucket:
+
+  ```sh
+  systemctl --user disable --now pranata-backup.timer pranata-restore-check.timer
+  ```
+
+- [ ] Follow steps 3 to 7 of
+  [Disaster restore onto a fresh VPS](#disaster-restore-onto-a-fresh-vps). Skip
+  step 8: the scratch takes no backup.
+- [ ] On `https://restore-test.<your-domain>`, check:
+  - [ ] the public home page shows the village's name and its recent content;
+  - [ ] an image loads: open a News Post or an Album with photos;
+  - [ ] a PDF opens: on `/dokumen`, open a Transparency Document;
+  - [ ] signing in works: at `/masuk`, with a real account's username and
+    password. Passkeys are tied to the village's domain and do not work on the
+    scratch name.
+- [ ] Write down the date, the snapshot you restored and how long it took, next
+  to your inventory.
+- [ ] Delete the scratch VPS and its DNS record, and remove the
+  `<host>-rehearsal` entry from the inventory.
+
 ## Monitoring
 
-Each Installation reports three things by pinging a URL (D-52). The ping format
-is the one Healthchecks.io uses, so any service that speaks it works: a GET on
-`<url>` means success, a GET on `<url>/fail` means failure.
+Each Installation reports three things (D-52): the site is up, the last backup
+succeeded, and the disk is below 80 % full. A monthly restore check adds a
+fourth. The site is checked from outside, by your uptime-check service; the VPS
+reports the others itself by pinging URLs of your ping service.
+
+### Site up: an external check
+
+A check that runs on the VPS cannot tell you that the VPS is down, so this one
+runs from outside. In your uptime-check service, add one HTTP check per
+Installation:
+
+| Setting   | Value                                                  |
+| --------- | ------------------------------------------------------ |
+| URL       | `https://<your-domain>/api/healthz`                    |
+| Interval  | every 5 minutes                                        |
+| Expect    | status 200, and the body contains `"status":"ok"`      |
+
+The answer looks like `{"status":"ok","version":"0.5.0"}`. It passes only when
+the domain resolves, the certificate is valid, Caddy runs and the API answers.
+Let the service alert you after two failed checks in a row, so that the short
+restart during a deploy does not wake you.
+
+`/api/healthz` does not ask the database or the web server. If your service
+allows more checks, add these two at the same interval:
+
+| URL                                | Expect | Tells you                                                       |
+| ---------------------------------- | ------ | --------------------------------------------------------------- |
+| `https://<your-domain>/`           | 200    | Caddy, the web server and the API behind it serve the home page |
+| `https://<your-domain>/api/readyz` | 200    | The API is up and the database answers                          |
+
+`/api/readyz` answers 503 with the problem code `database_unavailable` when the
+database does not.
+
+### Backup, restore check and disk: pings
+
+The VPS pings a URL for each of these. The ping format is the one
+Healthchecks.io uses, so any service that speaks it works: a GET on `<url>`
+means success, a GET on `<url>/fail` means failure.
 
 | Key       | Pinged by                       | Schedule                          | Fails when                                            |
 | --------- | ------------------------------- | --------------------------------- | ----------------------------------------------------- |
@@ -659,10 +989,10 @@ when the backup ends.
 
 ### Point the pings at a service
 
-1. Create three checks in Healthchecks.io (hosted) or in a self-hosted
-   Healthchecks instance. Give them periods that match the table with some
-   grace: 1 day (grace 2 hours) for `backup`, 1 month (grace 1 day) for
-   `restore`, 1 hour (grace 30 minutes) for `disk`.
+1. Create three checks in your ping service. Give them periods that match the
+   table with some grace: 1 day (grace 2 hours) for `backup`, 1 month (grace
+   1 day) for `restore`, 1 hour (grace 30 minutes) for `disk`. The service
+   alerts you when a ping reports failure or does not arrive in time.
 2. Copy each check's ping URL into the inventory, ideally encrypted with
    `ansible-vault` because anyone holding a URL can report for the Installation:
 
@@ -681,30 +1011,25 @@ when the backup ends.
 Run each unit once as the `pranata` user and look at the check in the dashboard:
 
 ```sh
-sudo -u pranata XDG_RUNTIME_DIR=/run/user/$(id -u pranata) systemctl --user start pranata-backup.service
-sudo -u pranata XDG_RUNTIME_DIR=/run/user/$(id -u pranata) systemctl --user start pranata-restore-check.service
-sudo -u pranata XDG_RUNTIME_DIR=/run/user/$(id -u pranata) systemctl --user start pranata-disk-check.service
+sudo -u pranata -H env XDG_RUNTIME_DIR=/run/user/$(id -u pranata) systemctl --user start pranata-backup.service
+sudo -u pranata -H env XDG_RUNTIME_DIR=/run/user/$(id -u pranata) systemctl --user start pranata-restore-check.service
+sudo -u pranata -H env XDG_RUNTIME_DIR=/run/user/$(id -u pranata) systemctl --user start pranata-disk-check.service
 ```
 
 Each check turns green. `systemctl --user list-timers` (same prefix) shows the
 next runs, and `journalctl --user -u pranata-backup.service` the output of the
 last one.
 
-### Watch that the site is up
+### What an alert means and what to do first
 
-The three pings above run on the VPS, so they cannot tell you that the VPS or
-the site is down: Healthchecks.io only waits for pings and never probes a URL.
-Add an external uptime check from a hosted prober (Uptime Kuma, self-hosted
-elsewhere, or any hosted monitor) with two checks, every minute or two:
+The commands run on the VPS, in the `pranata` shell (see [What runs](#what-runs)).
 
-| URL                            | Expect | Tells you                                                      |
-| ------------------------------ | ------ | -------------------------------------------------------------- |
-| `https://<domain>/`            | 200    | Caddy, the web server and the API behind it serve the home page |
-| `https://<domain>/api/readyz`  | 200    | The API is up and the database answers                         |
-
-`/api/readyz` answers 503 with the problem code `database_unavailable` when the
-database does not. `/api/healthz` is only a liveness check (the process runs and
-reports its version), so do not use it for uptime.
+| Alert | What it means | First step |
+| ----- | ------------- | ---------- |
+| Site down (`/api/healthz` fails) | Visitors may not reach the site: the VPS, the domain, the certificate, Caddy or the API is down. | Open `https://<your-domain>` yourself. If the VPS does not answer SSH either, look at it in the provider's console (stopped, suspended, network). Otherwise run `systemctl --user status pranata-api pranata-web pranata-caddy pranata-postgres` and read [the logs](#where-the-logs-are). Right after a deploy, see [When the health check fails](#when-the-health-check-fails-automatic-rollback); for a certificate error, [The certificate is not issued](#the-certificate-is-not-issued). |
+| `backup` failed or late | Last night's backup did not happen: the dump, the upload or the retention failed, or the VPS was off. | `journalctl --user -u pranata-backup.service -n 50`. Typical causes are a changed or revoked bucket key, a full or unreachable bucket, and a full disk. Fix it, then [run a backup now](#run-a-backup-now-and-list-snapshots). |
+| `restore` failed or late | The latest backup did not restore into a scratch database, or holds no Village. The backups may be unusable: treat it as urgent. | `journalctl --user -u pranata-restore-check.service -n 50`. [Run a backup now](#run-a-backup-now-and-list-snapshots), then the check again (`systemctl --user start pranata-restore-check.service`). If it fails again, [inspect a backup](#inspect-a-backup-in-a-scratch-database) by hand. |
+| `disk` failed or late | `/` is more than 80 % full. A full disk stops the database, the backups and deploys. | `df -h /`, then find what grew with `sudo du -xh --max-depth=2 / \| sort -h \| tail -20` as your sudo user. `podman system df` shows how much the images take; `podman image prune --all` removes those no container uses, such as older releases (a later rollback downloads its release again). If the data itself grew, enlarge the VPS's disk with your provider. |
 
 ## Troubleshooting
 
@@ -720,6 +1045,9 @@ reports its version), so do not use it for uptime.
 | `A pranata_monitor_ping_urls value contains a quote, ...` | The same rule for the ping URLs. |
 | `pranata_admin_username must be 3 to 64 characters ...` | Fix the username. Nothing was changed on the first run yet. |
 | `resolves to ..., but this server's public address is ...` | The DNS check. The domain does not point at the VPS yet. See [The certificate is not issued](#the-certificate-is-not-issued). |
+| `Attempting to decrypt but no vault secrets found` | Ansible has no vault password. Export `ANSIBLE_VAULT_PASSWORD_FILE` or `ANSIBLE_ASK_VAULT_PASS=true` in this shell (see [Set up the vault password](#set-up-the-vault-password)). |
+| `Decryption failed` | The vault password does not match the one the secrets were encrypted with. Use the same vault password for every secret of the inventory. |
+| `Permission denied (publickey)` or `UNREACHABLE` | Ansible cannot log in. Check that `ssh <ansible_user>@<vps-ip> sudo -n true` works from this computer (see [A non-root sudo user on the VPS](#a-non-root-sudo-user-on-the-vps)), and that `ansible_host` and `ansible_port` are right. |
 
 The SSH guard exists because disabling passwords for a user without a key would
 lock you out. Do not skip it with `--skip-tags ssh` unless you know another way
@@ -737,7 +1065,8 @@ names the domain, the addresses it resolves to and the address it expected:
 ```
 
 Point the domain's A (or AAAA) record at the VPS, wait until `dig +short
-<your-domain>` prints the VPS address, and run `just provision` again.
+<your-domain>` on your computer prints the VPS address, and run
+`just provision <host>` again.
 
 The expected address is by default the IPv4 address on the VPS's default
 route, so the domain needs an A record for it. Set `pranata_public_ip` in the
@@ -757,14 +1086,15 @@ connection on `https://<your-domain>`, though provisioning finished. The usual
 causes are a DNS record changed after provisioning, or ports 80 and 443 blocked
 by the provider's own firewall.
 
+On your computer, `dig +short <your-domain>` must print the VPS IP. On the VPS,
+Caddy's log says why the certificate failed:
+
 ```sh
-dig +short <your-domain>
 sudo -u pranata -H env XDG_RUNTIME_DIR=/run/user/$(id -u pranata) \
   podman logs pranata-caddy
 ```
 
-`dig` must print the VPS IP. Fix the DNS record, wait for it to spread, then
-restart Caddy so it retries:
+Fix the DNS record, wait for it to spread, then restart Caddy so it retries:
 
 ```sh
 sudo -u pranata -H env XDG_RUNTIME_DIR=/run/user/$(id -u pranata) \
@@ -796,6 +1126,19 @@ sudo -u pranata -H env XDG_RUNTIME_DIR=/run/user/$(id -u pranata) bash
 | Container output   | `podman logs pranata-api` (or `pranata-web`, `pranata-caddy`, `pranata-postgres`) |
 | Unit state         | `systemctl --user status pranata-api`            |
 
+If `journalctl --user` prints `No journal files were found` or shows nothing,
+this VPS keeps no journal of its own for the `pranata` user (for example when
+the journal is only kept in memory). Read the same lines from the system
+journal instead, as your sudo user (leave the `pranata` shell with `exit`):
+
+```sh
+sudo journalctl _UID=$(id -u pranata) _SYSTEMD_USER_UNIT=pranata-api.service --since "30 minutes ago"
+```
+
+Replace `pranata-api.service` with the unit you need, such as
+`pranata-migrate.service` or `pranata-backup.service`, or leave the
+`_SYSTEMD_USER_UNIT=...` part out to see everything the `pranata` user logged.
+
 Is the API up? `curl --fail https://<your-domain>/api/healthz` answers with the
 running version.
 
@@ -807,8 +1150,8 @@ running version.
   commit them. A ping URL is also a credential.
 - **Backups are encrypted, the disk is not.** restic encrypts every snapshot with
   `pranata_restic_password` before upload, so the bucket's operator cannot read
-  them. Disk encryption on the VPS is deliberately deferred to R2, before
-  population data arrives (ADR 0005, D-53). R1 holds almost no personal data.
+  them. The VPS's disk is not encrypted in R1: disk encryption is deliberately
+  deferred to R2, before population data arrives (ADR 0005, D-53). R1 holds almost no personal data.
   Keep the restic password outside the VPS; without it a restore is impossible.
 - **CI never holds SSH keys.** CI builds and publishes images only. Every deploy
   runs from an operator's computer with their own SSH key (D-60), so a
@@ -840,7 +1183,10 @@ running version.
   nothing but Pranata: do not give other people accounts on it, and keep ports
   80, 443, 3000 and 8080 free for Pranata. A visitor cannot do the same through
   Caddy: it replaces any `X-Forwarded-For` it receives, which `just infra-test`
-  checks with a forged header.
+  checks with a forged header. The web server's cache purge hook,
+  `POST /_internal/cache/purge`, is on `127.0.0.1:3000` too; Caddy answers 404
+  for `/_internal/` from outside, and a local user still needs the purge token
+  to use it.
 
 ## Maintainer notes
 
