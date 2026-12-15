@@ -13,6 +13,21 @@
         fail_msg: Pass the version with -e pranata_version=x.y.z
         quiet: true
 
+    # release.yml renders api.env and migrate.env from these; an empty one would
+    # write a broken env file and take the api down.
+    - name: Check the variables a release renders
+      ansible.builtin.assert:
+        that: lookup('ansible.builtin.vars', item) | default('', true) | length > 0
+        fail_msg: "Set {{ item }} in your inventory (see infra/inventory.example.yml)."
+        quiet: true
+      loop:
+        - pranata_domain
+        - pranata_db_owner_password
+        - pranata_db_app_password
+        - pranata_purge_token
+      loop_control:
+        label: "{{ item }}"
+
     - name: Learn the user's runtime directory
       ansible.builtin.import_role:
         name: pranata
