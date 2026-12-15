@@ -1,0 +1,49 @@
+---
+# Moves an Installation back to the version recorded in ~pranata/.pranata-version
+# (`just rollback <host>`), which the last deploy or rollback wrote. It records
+# the version it leaves, so a second rollback returns to where the first began.
+# Only one release back is supported (D-50); older ones need a backup restore.
+- name: Roll back to the recorded previous version
+  hosts: all
+  become: true
+  serial: 1
+  max_fail_percentage: 0
+  tasks:
+    - name: Check the Installation can move
+      ansible.builtin.import_role:
+        name: pranata
+        tasks_from: release_checks.yml
+
+    - name: Look for the recorded version
+      ansible.builtin.stat:
+        path: "{{ pranata_home }}/.pranata-version"
+      register: pranata_recorded_file
+
+    - name: Read the recorded version
+      ansible.builtin.slurp:
+        src: "{{ pranata_home }}/.pranata-version"
+      register: pranata_recorded_content
+      when: pranata_recorded_file.stat.exists
+
+    - name: Remember the version to return to
+      ansible.builtin.set_fact:
+        pranata_target: "{{ (pranata_recorded_content.content | b64decode | trim) if pranata_recorded_file.stat.exists else '' }}"
+
+    - name: Refuse a host with no recorded version
+      ansible.builtin.assert:
+        that: pranata_target | length > 0
+        fail_msg: "no recorded previous version on {{ inventory_hostname }}; deploy a version with just deploy instead"
+        quiet: true
+
+    - name: Move back to the recorded version
+      ansible.builtin.include_role:
+        name: pranata
+        tasks_from: switch_release.yml
+      vars:
+        pranata_switch_failed: >-
+          Rolling back to {{ pranata_target }} failed its health check;
+          returned to {{ pranata_running_release }}.
+
+    - name: Report the rollback
+      ansible.builtin.debug:
+        msg: "Rolled back {{ inventory_hostname }} from {{ pranata_running_release }} to {{ pranata_target }}."
