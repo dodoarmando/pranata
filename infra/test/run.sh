@@ -324,9 +324,15 @@ echo "  no Server header on /, /api/healthz and /media/"
 
 echo "infra-test: caddy unit is read-only"
 caddy_state="$(as_pranata "podman inspect --format '{{.HostConfig.ReadonlyRootfs}} {{len .EffectiveCaps}}' pranata-caddy")"
-echo "  read-only root, effective capabilities: $caddy_state"
+caddy_security="$(as_pranata "podman inspect --format '{{json .HostConfig.SecurityOpt}}' pranata-caddy")"
+echo "  read-only root, effective capabilities: $caddy_state; security options: $caddy_security"
 [ "$caddy_state" = "true 0" ] ||
     { echo "infra-test: caddy runs with '$caddy_state' (read-only root, capabilities), want 'true 0'" >&2; exit 1; }
+case "$caddy_security" in *'"no-new-privileges'*) ;; *)
+    echo "infra-test: caddy's security options $caddy_security lack no-new-privileges" >&2
+    exit 1
+    ;;
+esac
 
 echo "infra-test: the api logs the address a request came from (D-34)"
 # A failed sign-in from this host, through the published 443. peer-echo.py,
@@ -383,6 +389,10 @@ request_id="infra-test-forged-$(openssl rand -hex 8)"
 failed_sign_in "$request_id" -H "X-Forwarded-For: $forged" || exit 1
 logged="$(logged_client_ip "$request_id")"
 echo "  the request said it came from $forged; the api counted it for $logged"
+[ -n "$logged" ] ||
+    { echo "infra-test: the api logged no client_ip for the forged sign-in" >&2; exit 1; }
+[ "$logged" != "$forged" ] ||
+    { echo "infra-test: a sign-in claiming X-Forwarded-For $forged was counted for $forged" >&2; exit 1; }
 [ "$logged" = "$peer" ] ||
     { echo "infra-test: a sign-in claiming X-Forwarded-For $forged was counted for '$logged', want $peer" >&2; exit 1; }
 
@@ -724,22 +734,24 @@ echo "$ruleset" | python3 -I -c '
 import json, sys
 
 objects = json.load(sys.stdin)["nftables"]
+# A packet passes every base chain on the input hook; the one whose policy
+# drops it decides what gets in, whatever another chain accepts.
 inputs = [o["chain"] for o in objects if o.get("chain", {}).get("hook") == "input"]
-assert len(inputs) == 1, f"want one input chain, got {inputs}"
-chain = inputs[0]
-policy = chain.get("policy")
-assert policy == "drop", f"the input policy is {policy}, want drop"
+owners = [c for c in inputs if c.get("policy") == "drop"]
+assert len(owners) == 1, f"want one input chain with policy drop, got {inputs}"
+chain = owners[0]
 
 
 def harmless(match):
-    """iif lo, a conntrack state, or ICMP: the accept rules that open no port."""
-    left, right = match["left"], match["right"]
+    """iif lo, an established or related connection, or ICMP: the accept rules that open no port."""
+    left, right, op = match["left"], match["right"], match.get("op")
     if left.get("meta", {}).get("key") in ("iif", "iifname"):
-        return right == "lo"
+        return op == "==" and right == "lo"
     if left.get("ct", {}).get("key") == "state":
-        return True
+        states = right if isinstance(right, list) else [right]
+        return op in ("==", "in") and set(states) <= {"established", "related"}
     if left.get("meta", {}).get("key") == "l4proto":
-        return right in ("icmp", "ipv6-icmp")
+        return op == "==" and right in ("icmp", "ipv6-icmp")
     return False
 
 
@@ -748,9 +760,11 @@ for o in objects:
     rule = o.get("rule")
     if not rule or (rule["family"], rule["table"], rule["chain"]) != (chain["family"], chain["table"], chain["name"]):
         continue
-    if not any("accept" in e for e in rule["expr"]):
-        continue
     expr = rule["expr"]
+    # A jump or goto would hand the decision to a chain this check does not read.
+    assert not any("jump" in e or "goto" in e for e in expr), f"a rule leaves the input chain: {expr}"
+    if not any("accept" in e for e in expr):
+        continue
     matches = [e["match"] for e in expr if "match" in e]
     dports = [m for m in matches if m["left"].get("payload", {}).get("field") == "dport"]
     if not dports:
@@ -758,6 +772,7 @@ for o in objects:
         continue
     for m in dports:
         assert m["left"]["payload"]["protocol"] == "tcp", f"a non-tcp port is accepted: {m}"
+        assert m.get("op") == "==", f"a port match that is not equality: {m}"
         right = m["right"]
         ports.update(right["set"] if isinstance(right, dict) and "set" in right else [right])
 assert ports == {22, 80, 443}, f"accepted tcp ports {sorted(ports)}, want [22, 80, 443]"
