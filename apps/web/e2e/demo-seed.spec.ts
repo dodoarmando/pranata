@@ -8,7 +8,7 @@ import {
 	request,
 	test,
 } from "@playwright/test";
-import { APBDES, HERO, VILLAGE_HEADS } from "../seed/demo/content";
+import { APBDES, HERO, QUICK_LINKS, VILLAGE_HEADS } from "../seed/demo/content";
 import { getListAuditEntriesUrl } from "../src/api/generated/audit/audit";
 import {
 	getConfirmSudoUrl,
@@ -67,7 +67,18 @@ test("demo seed fills every home section", async ({ page }) => {
 		HERO.heading,
 		...SECTION_HEADINGS,
 	]);
+	// 1. The hero, with its search box and the Quick Links.
+	const hero = page.locator("main section.home-hero");
 	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+	await expect(
+		hero.getByRole("searchbox", { name: "Cari informasi desa" }),
+	).toBeVisible();
+	await expect(hero.getByRole("button", { name: "Cari" })).toBeVisible();
+	const links = hero.locator(".home-chips a");
+	await expect(links).toHaveText(QUICK_LINKS.map((link) => link.label));
+	for (const [index, link] of QUICK_LINKS.entries()) {
+		await expect(links.nth(index)).toHaveAttribute("href", link.target);
+	}
 	for (const heading of SECTION_HEADINGS) {
 		await expect(section(page, heading), heading).toBeVisible();
 	}
