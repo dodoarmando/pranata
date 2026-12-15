@@ -5,7 +5,8 @@ import { ORIGIN } from "./e2e/stack";
 // One worker, files in name order. admin-menu.spec.ts signs in as the
 // Administrator whose password admin-profile.spec.ts sets, and
 // fresh-site.spec.ts reads the Village setup.spec.ts creates, so each runs as
-// a later project, after every other file.
+// a later project, after every other file. compat.spec.ts runs only with
+// `--project compat`, against the pod `just compat` rolled back to N-1.
 export default defineConfig({
 	testDir: "./e2e",
 	workers: 1,
@@ -25,7 +26,11 @@ export default defineConfig({
 	projects: [
 		{
 			name: "chromium",
-			testIgnore: [/admin-menu\.spec\.ts/, /fresh-site\.spec\.ts/],
+			testIgnore: [
+				/admin-menu\.spec\.ts/,
+				/fresh-site\.spec\.ts/,
+				/compat\.spec\.ts/,
+			],
 			use: { ...devices["Desktop Chrome"] },
 		},
 		{
@@ -39,6 +44,13 @@ export default defineConfig({
 			name: "admin-menu",
 			testMatch: /admin-menu\.spec\.ts/,
 			dependencies: ["chromium"],
+			use: { ...devices["Desktop Chrome"] },
+		},
+		{
+			// Not in a plain `playwright test`: it needs the swapped pod.
+			name: "compat",
+			testMatch: /compat\.spec\.ts/,
+			default: false,
 			use: { ...devices["Desktop Chrome"] },
 		},
 	],
