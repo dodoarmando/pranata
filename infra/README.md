@@ -109,8 +109,11 @@ work.
 
 ### Fill in the inventory
 
-Edit the one host entry. Rename `village-example` to something that identifies
-the village (this is the `<host>` you pass to `just`).
+The example has two villages, `village-a` and `village-b`, under the group
+`pranata`. Keep one host entry per village, each on its own VPS, and delete
+the rest. Rename each to something that identifies the village (this is the
+`<host>` you pass to `just`). The values under `vars:` apply to every village;
+each host holds its own domain, address and secrets.
 
 | Variable                    | Meaning                                                                                  |
 | --------------------------- | ---------------------------------------------------------------------------------------- |
@@ -344,8 +347,7 @@ just deploy <host> <version>
 ```
 
 for example `just deploy <host> 0.2.0`, or `just deploy all 0.2.0` for every
-Installation in the inventory. With `all`, hosts are updated one at a time, and
-a failure stops the run before it reaches the next host.
+Installation in the inventory (see [Several Installations](#several-installations)).
 
 For each host the deploy pulls the new images first (a missing tag changes
 nothing), restarts the API, whose start first applies the database migrations
@@ -360,6 +362,26 @@ A deploy refuses an Installation that was provisioned by an older version of
 this repository, before the database had its own network
 (`lacks the pranata-db network`). Run `just provision <host>` first, then
 deploy.
+
+### Several Installations
+
+`just deploy all <version>` moves the hosts of the inventory one at a time, in
+the order the inventory lists them. After each host it prints every host that
+has the new version so far:
+
+```text
+Deployed 0.6.0 to: village-a, village-b
+```
+
+The first host that fails its health check (and is rolled back), or that
+Ansible cannot reach, ends the run. Ansible names it in a `fatal: [<host>]`
+line and in the recap at the end. The hosts before it keep the new version;
+the hosts after it are not touched and keep running their old version.
+
+Fix the cause, then move the rest. `just deploy <host> <version>` moves one
+host; `just deploy all <version>` again is fine too. A host that already runs
+the version is restarted on it once more, and keeps the version it ran before
+as the one `just rollback` returns to.
 
 ### When the health check fails: automatic rollback
 
