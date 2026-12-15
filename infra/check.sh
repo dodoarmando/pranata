@@ -26,6 +26,45 @@ fi
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
+
+# Let's Encrypt rate-limits failed validations, so provisioning must stop before
+# Caddy starts when the domain does not point at the server (D-49).
+# example.invalid never resolves (RFC 6761) and localhost resolves from
+# /etc/hosts, so none of this needs the network.
+echo "check-infra: the DNS check"
+cat >"$work/dns-check.yml" <<'YAML'
+- name: Run the DNS check of the role
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Check the domain points at this server
+      ansible.builtin.include_role:
+        name: pranata
+        tasks_from: dns_check
+YAML
+# dns_check <domain> <public ip>: runs the check, its output in $work/dns-check.log
+dns_check() {
+    ansible-playbook -i localhost, "$work/dns-check.yml" \
+        -e "{\"pranata_tls\":\"acme\",\"pranata_domain\":\"$1\",\"pranata_public_ip\":\"$2\"}" >"$work/dns-check.log" 2>&1
+}
+# expect_dns_refusal <domain> <public ip> <what it resolves to>
+expect_dns_refusal() {
+    if dns_check "$1" "$2"; then
+        cat "$work/dns-check.log" >&2
+        echo "check-infra: the DNS check passed $1 for $2; it must fail" >&2
+        exit 1
+    fi
+    for expected in "$1 resolves to $3" "but this server's public address is $2." "Let's Encrypt rate-limits failed attempts"; do
+        grep -qF "$expected" "$work/dns-check.log" ||
+            { cat "$work/dns-check.log" >&2; echo "check-infra: the DNS check failed without saying: $expected" >&2; exit 1; }
+    done
+}
+expect_dns_refusal example.invalid 192.0.2.10 "no address"
+expect_dns_refusal localhost 192.0.2.10 "127.0.0.1"
+dns_check localhost 127.0.0.1 ||
+    { cat "$work/dns-check.log" >&2; echo "check-infra: the DNS check refused localhost for 127.0.0.1" >&2; exit 1; }
+echo "  refuses example.invalid and localhost for 192.0.2.10, accepts localhost for 127.0.0.1"
 vars='{"pranata_domain":"localhost","pranata_version":"0.0.0","pranata_release":"0.0.0","pranata_tls":"internal","pranata_db_owner_password":"owner","pranata_db_app_password":"app","pranata_purge_token":"token","pranata_media_dir":"/home/pranata/media"}'
 # render <template> <dest> [extra vars as JSON]
 render() {
