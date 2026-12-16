@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/dodoarmando/pranata/compare/v0.6.0...v0.6.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **web:** keep the page when a link points at the address already open ([226deb2](https://github.com/dodoarmando/pranata/commit/226deb27058e5966abd5386ddc3caf2be2e65ace))
+
 ## [0.6.0](https://github.com/dodoarmando/pranata/compare/v0.5.0...v0.6.0) (2026-12-15)
 
 
