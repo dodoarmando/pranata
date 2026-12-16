@@ -13,6 +13,15 @@ export function getRouter() {
 		// Fetch a route's lazy chunk and its loader data on hover or touch, so
 		// the split loader costs no extra round trip on client navigation.
 		defaultPreload: "intent",
+		// Every route here is public (the admin is its own app, ADR 0010), and
+		// public pages load as documents with server-only loaders. A link to
+		// the address already open (an anchor such as /profil#visi-misi, or
+		// the same link twice) matches the same route again; with the default
+		// staleTime of 0 the router would reload its data on the client, and
+		// the client loader (loadDocument) refuses to reload the page it is
+		// on. The data rendered by the server stays fresh until the next
+		// document load.
+		defaultStaleTime: Number.POSITIVE_INFINITY,
 		// Errors do not bubble to the root: every route without its own error
 		// component shows the site's message in its place (the layouts set
 		// their own).

@@ -62,6 +62,23 @@ test("profile shows vision, missions and the latest index", async ({
 	).toBeVisible();
 });
 
+test("a link to the anchor already open keeps the page", async ({ page }) => {
+	// Following a link to the address already open (or the same link twice)
+	// stays on the page: the server-rendered data must stay as it is instead
+	// of being reloaded on the client.
+	await page.goto("/profil#visi-misi");
+	const link = page
+		.getByRole("navigation", { name: "Halaman profil" })
+		.getByRole("link", { name: "Visi & Misi" });
+	await link.click();
+	await link.click();
+	await expect(page).toHaveURL(/\/profil#visi-misi$/);
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+		"Profil Desa",
+	);
+	await expect(page.getByText("tidak dapat dimuat")).toHaveCount(0);
+});
+
 test("government lists current officials, past heads and institutions", async ({
 	page,
 }) => {
