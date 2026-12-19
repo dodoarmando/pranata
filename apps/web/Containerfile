@@ -2,7 +2,7 @@
 # Build context is the repository root:
 #   podman build --platform linux/amd64 -f apps/web/Containerfile -t pranata-web:local .
 
-FROM docker.io/oven/bun:1.4 AS build
+FROM docker.io/oven/bun:1.5 AS build
 WORKDIR /src
 # Manifests first so the install layer is cached until dependencies change.
 COPY package.json bun.lock ./
