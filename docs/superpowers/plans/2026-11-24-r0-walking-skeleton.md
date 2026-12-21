@@ -613,7 +613,7 @@ Plans are named after their release. This plan is R0 (the walking skeleton). The
 | R1-C Website content | Publication workflow, News Posts, Announcements, Events, Pages, Albums, Important Contacts and Contact Categories, Partners, Transparency Documents, APBDes Summaries, Quick Links, Categories, Home Hero, Head's Welcome, search API, slugs and redirects, dashboard | D-23, D-25, D-26, D-27, D-28, D-17, D-18, D-24, D-12, D-14, D-39 |
 | R1-D Public site | Every public page of D-03, home sections in order, hidden sections and the external service button, accessibility panel, SEO (sitemap, RSS, structured data, Open Graph), 404, mobile-first layouts, extended k6 scenario | D-03, D-04, D-06, D-07, D-08, D-09, D-19, D-20, D-58, D-57, D-11 |
 | R1-E Operations and release | N/N-1 migration compatibility test, multi-Installation deploy, monitoring docs, demo seed, the stranger install test, R1 release checklist with strict trace | D-50, D-51, D-52, D-53, D-54, D-56, D-01, D-46, D-55, D-10, D-15, D-16, D-36, D-37, D-40, D-41, D-42, D-43, D-44, D-45, D-47, D-48, D-49, D-59, D-60, D-13 |
-| R1-F Hardening | The R1-A to R1-D follow-ups that are not operations: domain and UI fixes, tidy-ups, untested paths, e2e independence, public-site hardening | D-09, D-14, D-16, D-17, D-18, D-21, D-23, D-24, D-25, D-31, D-33, D-38, D-39, D-40, D-57 |
+| R1-F Hardening | The R1-A to R1-E follow-ups: domain and UI fixes, tidy-ups, untested paths, e2e independence, public-site hardening, and the R1-E tooling, infra and docs minors | D-02, D-06, D-07, D-08, D-09, D-11, D-12, D-14, D-15, D-16, D-17, D-18, D-19, D-21, D-23, D-24, D-25, D-28, D-31, D-33, D-34, D-35, D-36, D-38, D-39, D-40, D-41, D-42, D-43, D-45, D-46, D-49, D-50, D-51, D-54, D-55, D-56, D-57, D-58 |
 
 **Not built:** D-05 (WordPress import is a non-goal).
 
@@ -832,3 +832,5 @@ Moved here from the R1-E list by the R1-E plan (2026-12-15): the follow-ups that
   - the seed's `alreadySeeded` should also require `site-seed.json`, and `stack.sh up` should delete a stale one;
   - `moveUp` matches any write response;
   - the k6 image picker ignores `srcset`.
+
+- Picked up by the R1-F plan (`docs/superpowers/plans/2026-12-19-r1-f-hardening.md`, see its mapping table); the R1-E ledger's deferred minors are in the same table.
