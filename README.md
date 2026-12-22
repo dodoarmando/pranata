@@ -8,6 +8,8 @@ The domain glossary is in [CONTEXT.md](CONTEXT.md). Decisions and designs live i
 
 - `apps/api`: Rust API.
 - `apps/web`: TanStack Start web app.
+- `infra/`: the Ansible role and playbooks that install and update a village's server, and the local test pod.
+- `load/`: the k6 load test and the script that fills the test site with content.
 - `docs/`: architecture decision records, specs and plans.
 - `tools/`: repository tooling.
 
@@ -56,7 +58,7 @@ cargo install sqlx-cli --locked --no-default-features --features rustls,postgres
    just dev-create-admin admin "Admin Desa"
    ```
 
-   To skip steps 4 to 6 and look at a filled site, let the demo seed set the password, run the Setup Wizard for a demo village from the bundled dataset and add synthetic content through the API. It only works on an empty database (no Village yet) and reads its credentials from the environment, never from the command line:
+   To skip steps 4 to 6 and look at a filled site, let the demo seed set the password, run the Setup Wizard for a demo village from the bundled dataset and add synthetic content through the API. Announcements, Events, the budget and the plans are dated from the day it runs. It only works on an empty database (no Village yet) and reads its credentials from the environment, never from the command line:
 
    ```sh
    export PRANATA_SEED_USERNAME=admin
@@ -79,7 +81,7 @@ cargo install sqlx-cli --locked --no-default-features --features rustls,postgres
    - `/dokumen` and `/kontak`;
    - `/cari?q=…` for search, and `/halaman/{slug}` for a Page.
 
-   The site also serves `/sitemap.xml`, `/rss.xml` and `/robots.txt`. Each public page is rendered on the server, and every link loads a whole new page. The accessibility button at the bottom of the screen changes the text size and contrast. The village map loads only when you tap it or scroll to it.
+   The site also serves `/sitemap.xml`, `/rss.xml` and `/robots.txt`. Each public page is rendered on the server, and every link loads a whole new page. The accessibility button at the bottom of the screen changes the text size and contrast. The village map loads only when you tap it or scroll to it (on `/wilayah`, only when you tap it); when it cannot load, a button tries again.
 
 8. Try the access screens under **Sistem**: **Pengguna** (Users, with Access Links for new Users and the Official each User is linked to), **Peran** (Roles built from the Permission catalogue) and **Log audit** (Audit Log). Sensitive actions ask for your password again when you have not confirmed it in the last 10 minutes. Add a passkey under **Keamanan akun** in the account menu; browsers allow passkeys on `http://localhost`.
 
