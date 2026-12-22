@@ -1,7 +1,7 @@
 import { errorCode } from "@/api/fetcher";
 
-// The plain-text answer of the server routes (sitemap, feed, robots) before
-// the Village exists.
+// The plain-text answer of the server routes (sitemap, feed) before the
+// Village exists.
 export function unprepared(): Response {
 	return new Response("Situs desa belum disiapkan.\n", {
 		status: 503,
