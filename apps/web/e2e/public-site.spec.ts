@@ -275,7 +275,15 @@ test("accessibility panel loads on demand and persists before first paint", asyn
 	await expect(panel).toBeHidden();
 	await expect(launcher).toBeFocused();
 
-	await page.reload({ waitUntil: "domcontentloaded" });
+	// No module script runs after this reload, so only the inline pre-paint
+	// script can have applied the stored settings.
+	const blocked: string[] = [];
+	await page.route("**/*.js", (route) => {
+		blocked.push(route.request().url());
+		return route.abort();
+	});
+	await page.reload({ waitUntil: "load" });
+	expect(blocked.length).toBeGreaterThan(0);
 	const applied = await page.evaluate(() => ({
 		size: document.documentElement.style.fontSize,
 		contrast: document.documentElement.classList.contains("a11y-contrast"),
