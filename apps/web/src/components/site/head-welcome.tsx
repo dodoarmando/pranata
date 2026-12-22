@@ -1,6 +1,7 @@
 import type { PublicWelcome } from "@/api/public/model";
 import { MediaImage } from "@/components/site/media-image";
 import { longDate } from "@/lib/site/format";
+import { keyed } from "@/lib/site/keys";
 
 // "SW" for the avatar of an Official without a photo.
 export function initials(name: string): string {
@@ -30,8 +31,8 @@ export function HeadWelcome({
 			) : null}
 			<figure>
 				<blockquote>
-					{welcome.paragraphs.map((text) => (
-						<p key={text}>{text}</p>
+					{keyed(welcome.paragraphs, (text) => text).map(({ key, item }) => (
+						<p key={key}>{item}</p>
 					))}
 				</blockquote>
 				{signer ? (

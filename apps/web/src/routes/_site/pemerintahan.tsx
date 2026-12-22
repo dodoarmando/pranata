@@ -8,6 +8,7 @@ import { MediaImage } from "@/components/site/media-image";
 import { PageHero } from "@/components/site/page-hero";
 import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { period } from "@/lib/site/format";
+import { keyed } from "@/lib/site/keys";
 import { optional } from "@/lib/site/optional";
 import { seoHead } from "@/lib/site/route-options";
 import type { Seo } from "@/lib/site/seo";
@@ -107,8 +108,8 @@ function Government() {
 					title="Perangkat desa yang menjabat"
 				>
 					<ul className="home-people site-officials">
-						{holders.map((holder) => (
-							<OfficialCard key={holder.title} holder={holder} />
+						{keyed(holders, (holder) => holder.title).map(({ key, item }) => (
+							<OfficialCard key={key} holder={item} />
 						))}
 					</ul>
 				</HomeSection>
@@ -120,23 +121,25 @@ function Government() {
 					title="Kepala desa dari masa ke masa"
 				>
 					<ul className="site-heads">
-						{past.map((head) => (
-							<li key={head.starts_on} className="home-card">
-								<strong>
-									{KIND_MARKS[head.kind] ? `${KIND_MARKS[head.kind]} ` : null}
-									{head.name}
-								</strong>
-								<span>{period(head.starts_on, head.ends_on)}</span>
-							</li>
-						))}
+						{keyed(past, (head) => head.starts_on).map(
+							({ key, item: head }) => (
+								<li key={key} className="home-card">
+									<strong>
+										{KIND_MARKS[head.kind] ? `${KIND_MARKS[head.kind]} ` : null}
+										{head.name}
+									</strong>
+									<span>{period(head.starts_on, head.ends_on)}</span>
+								</li>
+							),
+						)}
 					</ul>
 				</HomeSection>
 			) : null}
 			{bodies.length ? (
 				<HomeSection id="lembaga-judul" anchor="lembaga" title="Lembaga desa">
 					<ul className="site-bodies">
-						{bodies.map((body) => (
-							<li key={body.name} className="home-card">
+						{keyed(bodies, (body) => body.name).map(({ key, item: body }) => (
+							<li key={key} className="home-card">
 								<h3>
 									{body.name}
 									{body.abbreviation ? ` (${body.abbreviation})` : null}
@@ -144,8 +147,11 @@ function Government() {
 								{body.description ? <p>{body.description}</p> : null}
 								{body.members.length ? (
 									<ul className="site-members">
-										{body.members.map((member) => (
-											<li key={`${member.name}-${member.role}`}>
+										{keyed(
+											body.members,
+											(member) => `${member.name}-${member.role}`,
+										).map(({ key: memberKey, item: member }) => (
+											<li key={memberKey}>
 												{member.name}
 												<span>{member.role}</span>
 											</li>

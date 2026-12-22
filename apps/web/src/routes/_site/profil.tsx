@@ -8,6 +8,7 @@ import { PageHero } from "@/components/site/page-hero";
 import { RichText } from "@/components/site/rich-text";
 import { SideNav } from "@/components/site/side-nav";
 import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
+import { keyed } from "@/lib/site/keys";
 import { buildMenu } from "@/lib/site/menu";
 import { optional } from "@/lib/site/optional";
 import { seoHead } from "@/lib/site/route-options";
@@ -83,11 +84,13 @@ function Profile() {
 							<div>
 								<h3>Misi</h3>
 								<ol className="site-missions">
-									{missions.map((text) => (
-										<li key={text} className="home-card">
-											{text}
-										</li>
-									))}
+									{keyed(missions, (text) => text).map(
+										({ key, item: text }) => (
+											<li key={key} className="home-card">
+												{text}
+											</li>
+										),
+									)}
 								</ol>
 							</div>
 						) : null}

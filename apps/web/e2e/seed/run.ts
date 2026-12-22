@@ -410,6 +410,13 @@ async function seed(
 		fiscal_year: SEED.document.fiscalYear,
 		file_asset_id: pdf,
 	});
+	await createPublished(getCreateTransparencyDocumentUrl(), {
+		title: SEED.sharedDocument.title,
+		description: SEED.sharedDocument.description,
+		document_type: SEED.sharedDocument.type,
+		fiscal_year: SEED.sharedDocument.fiscalYear,
+		file_asset_id: pdf,
+	});
 	await create(getCreateApbdesVersionUrl(SEED.apbdes.year), {
 		adopted_on: SEED.apbdes.adoptedOn,
 		amounts: SEED.apbdes.amounts,

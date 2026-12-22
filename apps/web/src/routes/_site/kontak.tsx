@@ -10,6 +10,7 @@ import { PageHero } from "@/components/site/page-hero";
 import { groupOfficeHours } from "@/lib/office-hours";
 import { regencyLabel } from "@/lib/region-labels";
 import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
+import { keyed } from "@/lib/site/keys";
 import { optional } from "@/lib/site/optional";
 import { seoHead } from "@/lib/site/route-options";
 import type { Seo } from "@/lib/site/seo";
@@ -135,11 +136,11 @@ function Contacts() {
 										{category.name}
 									</h2>
 									<ul className="home-rows site-rows">
-										{contacts.map((contact) => (
-											<li
-												key={`${contact.name}${contact.tel}`}
-												className="home-card"
-											>
+										{keyed(
+											contacts,
+											(contact) => `${contact.name}${contact.tel}`,
+										).map(({ key, item: contact }) => (
+											<li key={key} className="home-card">
 												<div>
 													<h3>{contact.name}</h3>
 													{contact.description ? (

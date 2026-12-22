@@ -2,6 +2,7 @@ import type { PublicDocument } from "@/api/public/model";
 import { IconDownload } from "@/components/site/icons/download";
 import { IconFile } from "@/components/site/icons/file";
 import { fileSize } from "@/lib/site/format";
+import { keyed } from "@/lib/site/keys";
 import { HomeSection } from "./section";
 
 // The newest Transparency Documents, each a direct download.
@@ -17,8 +18,8 @@ export function LatestDocuments({
 			className="home-muted"
 		>
 			<ul className="home-rows">
-				{items.map((doc) => (
-					<li key={doc.file.url} className="home-card">
+				{keyed(items, (doc) => doc.file.url).map(({ key, item: doc }) => (
+					<li key={key} className="home-card">
 						<span className="home-icon">
 							<IconFile />
 						</span>

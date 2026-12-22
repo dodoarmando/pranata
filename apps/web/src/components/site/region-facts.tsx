@@ -2,6 +2,7 @@ import type { PublicVillageMap } from "@/api/public/model";
 import { IconExternal } from "@/components/site/icons/external";
 import { coordinates } from "@/components/site/lazy-village-map";
 import { decimal } from "@/lib/site/format";
+import { keyed } from "@/lib/site/keys";
 
 const SIDES = [
 	["north", "Utara"],
@@ -54,8 +55,8 @@ export function RegionFacts({
 		<div>
 			{rows.length ? (
 				<dl className="home-card home-facts">
-					{rows.map(([term, value]) => (
-						<div key={term}>
+					{keyed(rows, ([term]) => term).map(({ key, item: [term, value] }) => (
+						<div key={key}>
 							<dt>{term}</dt>
 							<dd>{value}</dd>
 						</div>

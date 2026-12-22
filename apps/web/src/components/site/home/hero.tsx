@@ -2,6 +2,7 @@ import type { PublicQuickLink, VillageProfile } from "@/api/public/model";
 import { IconSearch } from "@/components/site/icons/search";
 import { MediaImage } from "@/components/site/media-image";
 import { SiteButton, SiteInput } from "@/components/ui/site";
+import { keyed } from "@/lib/site/keys";
 
 type HomeHeroProps = { village: VillageProfile; links: PublicQuickLink[] };
 
@@ -40,8 +41,8 @@ export function HomeHero({ village, links }: HomeHeroProps) {
 				</search>
 				{links.length ? (
 					<ul className="home-chips">
-						{links.map((link) => (
-							<li key={link.target}>
+						{keyed(links, (link) => link.target).map(({ key, item: link }) => (
+							<li key={key}>
 								<a href={link.target}>{link.label}</a>
 							</li>
 						))}
