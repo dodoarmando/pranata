@@ -1,7 +1,13 @@
 import type { PageMenu, PublicPageLink } from "@/api/public/model";
 
 export type MenuLink = { label: string; hint?: string; to: string };
-export type MenuEntry = { label: string; to?: string; children?: MenuLink[] };
+export type MenuEntry = {
+	label: string;
+	to?: string;
+	children?: MenuLink[];
+	// The `parent_menu` of the Pages the group lists.
+	menu?: PageMenu;
+};
 
 const pageLink = (page: PublicPageLink): MenuLink => ({
 	label: page.title,
@@ -20,6 +26,7 @@ export function buildMenu(pages: PublicPageLink[]): MenuEntry[] {
 		{ label: "Beranda", to: "/" },
 		{
 			label: "Profil",
+			menu: "profile",
 			children: [
 				{
 					label: "Profil Desa",
@@ -42,6 +49,7 @@ export function buildMenu(pages: PublicPageLink[]): MenuEntry[] {
 		government.length > 0
 			? {
 					label: "Pemerintahan",
+					menu: "government",
 					children: [
 						{ label: "Struktur pemerintahan", to: "/pemerintahan" },
 						...government,
@@ -50,6 +58,7 @@ export function buildMenu(pages: PublicPageLink[]): MenuEntry[] {
 			: { label: "Pemerintahan", to: "/pemerintahan" },
 		{
 			label: "Data Desa",
+			menu: "village_data",
 			children: [
 				{ label: "APBDes", hint: "Anggaran dan realisasinya", to: "/apbdes" },
 				{
@@ -62,6 +71,7 @@ export function buildMenu(pages: PublicPageLink[]): MenuEntry[] {
 		},
 		{
 			label: "Informasi",
+			menu: "information",
 			children: [
 				{ label: "Berita", hint: "Kabar terbaru dari desa", to: "/berita" },
 				{

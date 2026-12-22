@@ -18,6 +18,7 @@ describe("buildMenu", () => {
 			{ label: "Beranda", to: "/" },
 			{
 				label: "Profil",
+				menu: "profile",
 				children: [
 					{
 						label: "Profil Desa",
@@ -39,6 +40,7 @@ describe("buildMenu", () => {
 			{ label: "Pemerintahan", to: "/pemerintahan" },
 			{
 				label: "Data Desa",
+				menu: "village_data",
 				children: [
 					{ label: "APBDes", hint: "Anggaran dan realisasinya", to: "/apbdes" },
 					{
@@ -50,6 +52,7 @@ describe("buildMenu", () => {
 			},
 			{
 				label: "Informasi",
+				menu: "information",
 				children: [
 					{ label: "Berita", hint: "Kabar terbaru dari desa", to: "/berita" },
 					{
@@ -97,6 +100,7 @@ describe("buildMenu", () => {
 		]);
 		expect(entry(menu, "Pemerintahan")).toEqual({
 			label: "Pemerintahan",
+			menu: "government",
 			children: [
 				{ label: "Struktur pemerintahan", to: "/pemerintahan" },
 				{ label: "Badan Permusyawaratan", to: "/halaman/bpd" },
