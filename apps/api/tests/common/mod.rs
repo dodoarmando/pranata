@@ -304,3 +304,42 @@ impl Storage for FlakyStorage {
         self.inner.list(prefix).await
     }
 }
+
+/// An Audit Entry as `(action, object_type, object_id, changed fields)`.
+#[allow(dead_code)]
+pub type AuditLine = (String, String, String, Vec<String>);
+
+/// Every Audit Entry that is not about a session, oldest first. A runtime
+/// query, so it stays out of `.sqlx/`.
+#[allow(dead_code)]
+pub async fn audit_log(pool: &sqlx::PgPool) -> Vec<AuditLine> {
+    let rows: Vec<(String, String, String, serde_json::Value)> = sqlx::query_as(
+        "SELECT action, object_type, object_id, changes FROM audit_entries
+         WHERE action NOT IN ('sign_in', 'sign_out', 'reauthenticate') ORDER BY id",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    rows.into_iter()
+        .map(|(action, object_type, object_id, changes)| {
+            let fields = changes
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|change| change["field"].as_str().unwrap().to_owned())
+                .collect();
+            (action, object_type, object_id, fields)
+        })
+        .collect()
+}
+
+/// The [`AuditLine`] a write is expected to leave.
+#[allow(dead_code)]
+pub fn audit_line(action: &str, object_type: &str, object_id: &str, fields: &[&str]) -> AuditLine {
+    (
+        action.to_owned(),
+        object_type.to_owned(),
+        object_id.to_owned(),
+        fields.iter().map(|&field| field.to_owned()).collect(),
+    )
+}

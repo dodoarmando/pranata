@@ -5,7 +5,7 @@ use axum::{
     body::Body,
     http::{Method, Request, StatusCode, header},
 };
-use common::test_state;
+use common::{audit_line, audit_log, test_state};
 use http_body_util::BodyExt;
 use pranata::{
     auth,
@@ -288,15 +288,6 @@ async fn writes_are_audited_and_purge(pool: PgPool, base: &str, object_type: &st
     reversed.reverse();
     assert_eq!(put(reversed).await.status, StatusCode::NO_CONTENT);
     assert_eq!(h.counts(object_type).await, (audits + 4, jobs + 4));
-    let entry = sqlx::query!(
-        "SELECT object_id, summary FROM audit_entries
-         WHERE action = 'update' AND object_type = $1 AND object_id = 'order'",
-        object_type
-    )
-    .fetch_one(&h.pool)
-    .await
-    .unwrap();
-    assert_eq!(entry.object_id, "order");
     let deleted = h.send(Method::DELETE, &format!("{base}/{b}"), None).await;
     assert_eq!(deleted.status, StatusCode::NO_CONTENT);
     assert_eq!(h.counts(object_type).await, (audits + 5, jobs + 5));
@@ -305,6 +296,16 @@ async fn writes_are_audited_and_purge(pool: PgPool, base: &str, object_type: &st
     let malformed = h.send(Method::DELETE, &format!("{base}/nope"), None).await;
     assert_eq!(malformed.status, StatusCode::NOT_FOUND);
     assert_eq!(h.counts(object_type).await, (audits + 5, jobs + 5));
+    assert_eq!(
+        audit_log(&h.pool).await[1..],
+        [
+            audit_line("create", object_type, &a, &[]),
+            audit_line("create", object_type, &b, &[]),
+            audit_line("update", object_type, &a, &["name"]),
+            audit_line("update", object_type, "order", &[]),
+            audit_line("delete", object_type, &b, &[]),
+        ]
+    );
 }
 
 #[sqlx::test]
