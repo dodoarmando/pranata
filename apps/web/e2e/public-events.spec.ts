@@ -160,3 +160,27 @@ test("escape returns focus to the photo", async ({ page }) => {
 	await expect(dialog).toBeHidden();
 	await expect(link).toBeFocused();
 });
+
+test("escape in the lightbox leaves the panel behind it open", async ({
+	page,
+}) => {
+	await page.goto(`/galeri/${siteSeed().albumSlug}`, {
+		waitUntil: "networkidle",
+	});
+	const launcher = page.getByRole("button", {
+		name: "Buka pengaturan aksesibilitas",
+	});
+	await launcher.click();
+	await expect(
+		page.getByRole("region", { name: "Aksesibilitas" }),
+	).toBeVisible();
+	// By keyboard: the open panel covers the photos on a phone.
+	await page.locator(PHOTOS).first().press("Enter");
+	const dialog = page.getByRole("dialog", { name: "Foto" });
+	await expect(dialog).toBeVisible();
+
+	await page.keyboard.press("Escape");
+	await expect(dialog).toBeHidden();
+	// Not the panel's visibility: a closing one stays visible as it slides out.
+	await expect(launcher).toHaveAttribute("aria-expanded", "true");
+});

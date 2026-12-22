@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { setResponseStatus } from "@tanstack/react-start/server";
-import { type CSSProperties, useMemo } from "react";
+import { type CSSProperties, useEffect, useMemo } from "react";
 import { errorCode } from "@/api/fetcher";
 import { getPublicVillage, listPublicPages } from "@/api/public/client";
 import type { PublicPageLink, VillageProfile } from "@/api/public/model";
@@ -10,6 +10,7 @@ import { BareSiteHeader, ErrorPage } from "@/components/site/error-page";
 import { SiteFooter } from "@/components/site/footer";
 import { SiteHeader } from "@/components/site/header";
 import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
+import { listenForEscape } from "@/lib/site/escape";
 import { buildMenu } from "@/lib/site/menu";
 import { seoHead } from "@/lib/site/route-options";
 
@@ -58,6 +59,7 @@ export const Route = createFileRoute("/_site")({
 function SiteLayout() {
 	const { village, menuPages } = Route.useLoaderData();
 	const menu = useMemo(() => buildMenu(menuPages), [menuPages]);
+	useEffect(() => listenForEscape(), []);
 
 	if (!village) return <Unprepared />;
 

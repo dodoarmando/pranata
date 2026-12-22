@@ -79,8 +79,89 @@ test("mobile menu opens, closes on escape and returns focus to its button", asyn
 	expect(await page.evaluate(() => document.body.style.overflow)).toBe("");
 });
 
+test("escape closes the drawer, then the panel opened before it", async ({
+	page,
+}) => {
+	await page.goto("/", { waitUntil: "networkidle" });
+	const launcher = page.getByRole("button", {
+		name: "Buka pengaturan aksesibilitas",
+	});
+	const panel = page.getByRole("region", { name: "Aksesibilitas" });
+	const menu = page.getByRole("navigation", { name: "Menu utama" });
+	const openMenu = page.getByRole("button", { name: "Buka menu" });
+
+	await launcher.click();
+	await expect(panel).toBeVisible();
+	await openMenu.click();
+	await expect(menu).toBeVisible();
+
+	await page.keyboard.press("Escape");
+	await expect(menu).toBeHidden();
+	await expect(openMenu).toBeFocused();
+	// Not the panel's visibility: a closing one stays visible as it slides out.
+	await expect(launcher).toHaveAttribute("aria-expanded", "true");
+
+	await page.keyboard.press("Escape");
+	await expect(panel).toBeHidden();
+	await expect(launcher).toBeFocused();
+});
+
+test("nothing closed stays in the way of escape", async ({ page }) => {
+	await page.goto("/#aksesibilitas", { waitUntil: "networkidle" });
+	const panel = page.getByRole("region", { name: "Aksesibilitas" });
+	await expect(panel).toBeVisible();
+
+	// The drawer is closed by its button while a group inside it is open: the
+	// group is out of sight, so the next Escape is the panel's.
+	const menu = page.getByRole("navigation", { name: "Menu utama" });
+	await page.getByRole("button", { name: "Buka menu" }).click();
+	const informasi = menu.locator("details", { hasText: "Informasi" });
+	await informasi.locator("summary").click();
+	await expect(informasi).toHaveJSProperty("open", true);
+	await page.getByRole("button", { name: "Tutup menu" }).click();
+	await expect(menu).toBeHidden();
+
+	await page.keyboard.press("Escape");
+	await expect(panel).toBeHidden();
+});
+
 test.describe("desktop", () => {
 	test.use({ viewport: { width: 1280, height: 800 } });
+
+	test("escape closes the dropdown opened over the panel first", async ({
+		page,
+	}) => {
+		await page.goto("/", { waitUntil: "networkidle" });
+		const launcher = page.getByRole("button", {
+			name: "Buka pengaturan aksesibilitas",
+		});
+		const panel = page.getByRole("region", { name: "Aksesibilitas" });
+		await launcher.click();
+		await expect(panel).toBeVisible();
+
+		const menu = page.getByRole("navigation", { name: "Menu utama" });
+		const informasi = menu.locator("details", { hasText: "Informasi" });
+		await informasi.locator("summary").click();
+		await expect(informasi).toHaveJSProperty("open", true);
+
+		await page.keyboard.press("Escape");
+		await expect(informasi).toHaveJSProperty("open", false);
+		await expect(informasi.locator("summary")).toBeFocused();
+		await expect(launcher).toHaveAttribute("aria-expanded", "true");
+
+		await page.keyboard.press("Escape");
+		await expect(panel).toBeHidden();
+		await expect(launcher).toBeFocused();
+
+		// A dropdown closed by an outside click leaves nothing behind.
+		await launcher.click();
+		await informasi.locator("summary").click();
+		await expect(informasi).toHaveJSProperty("open", true);
+		await page.getByRole("heading", { level: 1 }).click();
+		await expect(informasi).toHaveJSProperty("open", false);
+		await page.keyboard.press("Escape");
+		await expect(panel).toBeHidden();
+	});
 
 	test("desktop dropdowns are keyboard operable", async ({ page }) => {
 		await page.goto("/", { waitUntil: "networkidle" });
