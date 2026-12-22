@@ -29,7 +29,7 @@ const loadContacts = createIsomorphicFn()
 	.server(async (_ctx: DocumentTarget) => {
 		const [groups, map] = await Promise.all([
 			optional(getPublicContacts()),
-			optional(getPublicVillageMap()),
+			optional(getPublicVillageMap({ boundary: "false" })),
 		]);
 		return {
 			seo: SEO,

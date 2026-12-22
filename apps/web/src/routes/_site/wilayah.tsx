@@ -17,13 +17,13 @@ const SEO: Seo = {
 	path: "/wilayah",
 };
 
-// The region's facts, Hamlets and Landmarks. Never the boundary: it can be
+// The region's facts, Hamlets and Landmarks. Without the boundary: it can be
 // megabytes of GeoJSON, and the map fetches it itself when it activates.
 // Server only (D-08).
 const loadRegion = createIsomorphicFn()
 	.server(async (_ctx: DocumentTarget) => {
-		const map = await optional(getPublicVillageMap());
-		return { seo: SEO, map: map && { ...map, boundary: null } };
+		const map = await optional(getPublicVillageMap({ boundary: "false" }));
+		return { seo: SEO, map };
 	})
 	.client(loadDocument);
 
