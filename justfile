@@ -258,6 +258,7 @@ test-publish-images:
 test-ci-scripts:
     tools/ci/previous-release.test.sh
     tools/ci/check-split-version.test.sh
+    tools/ci/stack-swap.test.sh
 
 # Fail when release v<pranata_split_migrate_since> was cut without the split migrate step.
 check-split-version:

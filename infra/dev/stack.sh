@@ -282,7 +282,10 @@ assert_runs_release() {
             return 1
         fi
         got="$(podman inspect --format '{{.Image}}' "$pod-$name")"
-        own="$(podman image inspect --format '{{.Id}}' "localhost/pranata-$name:$tag" 2>/dev/null || true)"
+        if ! own="$(podman image inspect --format '{{.Id}}' "localhost/pranata-$name:$tag")" || [ -z "$own" ]; then
+            echo "stack: swap: this change's localhost/pranata-$name:$tag is not in podman, so $pod-$name cannot be told apart from it" >&2
+            return 1
+        fi
         if [ "$got" = "$own" ]; then
             echo "stack: swap: $pod-$name runs image $got, which is this change's localhost/pranata-$name:$tag, not release $version's" >&2
             return 1
@@ -307,6 +310,10 @@ logs() {
     done <<<"$names"
     echo "stack: logs of $pod written to $dir"
 }
+
+# Sourced (tools/ci/stack-swap.test.sh), the functions are defined and no
+# command runs.
+[ "${BASH_SOURCE[0]}" = "$0" ] || return 0
 
 case "$cmd" in
     up)
