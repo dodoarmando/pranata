@@ -1,11 +1,15 @@
 // The `setup` project: saves the sessions the admin specs share. It runs on
 // every run, and a pod may already have been through it: a saved session that
-// still works is kept, and a used Access Link means its password is set.
+// still works is kept, and a used Access Link means its password is set. A User
+// an earlier run created but left without a password gets a new link.
 import { existsSync } from "node:fs";
 import { expect, request, test as setup } from "@playwright/test";
 import { getGetMeUrl } from "../src/api/generated/auth/auth";
-import type { UserSummary } from "../src/api/generated/model";
-import { getListUsersUrl } from "../src/api/generated/users/users";
+import type { AccessLinkIssued, UserSummary } from "../src/api/generated/model";
+import {
+	getIssueAccessLinkUrl,
+	getListUsersUrl,
+} from "../src/api/generated/users/users";
 import {
 	ADMINISTRATORS,
 	ANONYMOUS,
@@ -66,15 +70,23 @@ setup("the account manager's session", async () => {
 	const context = await anonymous();
 	const admin = await sessionApi("access");
 	const users = await admin.get<UserSummary[]>(getListUsersUrl());
-	if (!users.some((user) => user.username === username)) {
+	const found = users.find((user) => user.username === username);
+	if (!found?.has_password) {
 		await admin.sudo(ADMINISTRATORS.access.password);
-		const role = await aRole(admin, displayName, permissions);
-		const user = await aUser(admin, {
-			username,
-			displayName,
-			roleId: role.id,
-		});
-		expect((await redeem(context, user.link, password)).status()).toBe(204);
+		let link: string;
+		if (found) {
+			link = (
+				await admin.post<AccessLinkIssued>(getIssueAccessLinkUrl(found.id))
+			).url;
+		} else {
+			const role = await aRole(admin, displayName, permissions);
+			({ link } = await aUser(admin, {
+				username,
+				displayName,
+				roleId: role.id,
+			}));
+		}
+		expect((await redeem(context, link, password)).status()).toBe(204);
 	}
 	await admin.context.dispose();
 	await signIn(context, username, password);
