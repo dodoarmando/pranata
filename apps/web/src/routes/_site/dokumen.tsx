@@ -11,6 +11,7 @@ import { Pagination } from "@/components/site/pagination";
 import { SiteButton, SiteInput } from "@/components/ui/site";
 import { DOCUMENT_TYPE_LABELS } from "@/lib/document-types";
 import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
+import { yearParam } from "@/lib/site/filters";
 import { fileSize } from "@/lib/site/format";
 import { keyed } from "@/lib/site/keys";
 import { optional } from "@/lib/site/optional";
@@ -27,7 +28,6 @@ import type { Seo } from "@/lib/site/seo";
 const PER_PAGE = 20;
 const LEAD =
 	"Dokumen resmi pemerintah desa yang terbuka untuk warga: anggaran, laporan, perencanaan, dan peraturan desa.";
-const YEAR = /^\d{4}$/;
 
 // One page of Published documents, filtered by type and year. A slug or year
 // that means nothing is ignored. Server only (D-08).
@@ -35,7 +35,7 @@ const loadDocuments = createIsomorphicFn()
 	.server(async (_ctx: DocumentTarget, search: SiteSearch) => {
 		const page = pageParam(search.halaman);
 		const type = fromSlug(DOCUMENT_TYPE_SLUGS, search.jenis);
-		const year = search.tahun && YEAR.test(search.tahun) ? search.tahun : "";
+		const year = yearParam(search.tahun);
 		const documents = await optional(
 			listPublicDocuments({
 				page,

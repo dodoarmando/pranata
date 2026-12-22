@@ -1,13 +1,14 @@
 import { createFileRoute, useLoaderData } from "@tanstack/react-router";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { getPublicCategories, listPublicNews } from "@/api/public/client";
-import { type Chip, Chips } from "@/components/site/chips";
+import { Chips } from "@/components/site/chips";
 import { IconSearch } from "@/components/site/icons/search";
 import { NewsCard } from "@/components/site/news-card";
 import { PageHero } from "@/components/site/page-hero";
 import { Pagination } from "@/components/site/pagination";
 import { SiteButton, SiteInput } from "@/components/ui/site";
 import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
+import { categoryChips, knownCategory } from "@/lib/site/filters";
 import { optional } from "@/lib/site/optional";
 import { pageParam } from "@/lib/site/pagination";
 import {
@@ -28,8 +29,7 @@ const loadNews = createIsomorphicFn()
 		const page = pageParam(search.halaman);
 		const categories = (await optional(getPublicCategories())) ?? [];
 		const category = search.kategori;
-		const known = !category || categories.some((c) => c.id === category);
-		const news = known
+		const news = knownCategory(categories, category)
 			? await optional(listPublicNews({ page: String(page), category }))
 			: null;
 		const query: Record<string, string> = {};
@@ -72,14 +72,7 @@ function NewsList() {
 		Route.useLoaderData();
 	if (!village) return null;
 
-	const chips: Chip[] = [
-		{ key: "", label: "Semua", href: chipHref() },
-		...categories.map((c) => ({
-			key: c.id,
-			label: c.name,
-			href: chipHref(c.id),
-		})),
-	];
+	const chips = categoryChips(categories, chipHref);
 	const pastEnd = items.length === 0 && page > 1 && total > 0;
 
 	return (
