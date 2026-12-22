@@ -10,6 +10,8 @@ import { Counter } from "k6/metrics";
 
 const BASE_URL = __ENV.BASE_URL || "https://localhost:8443";
 
+// The phone whose image choice the visitors repeat (D-06).
+const PHONE = { width: 390, density: 2, rem: 16 };
 // The publisher is the e2e site seed's administrator.
 const PUBLISHER = { username: "isi", password: "isi-password-123" };
 const LEADS = [
@@ -105,6 +107,31 @@ function pickPage() {
 	return PAGES[0];
 }
 
+// The variant the phone would fetch for the page's first uploaded image: the
+// slot is the last `sizes` entry (`vw` or `rem`), and the choice is the smallest
+// `srcset` width covering it in device pixels, else the widest.
+function imageUrl(html) {
+	const img = html.match(/<img\b[^>]*?\ssrc="(\/media\/[^"]+)"[^>]*>/);
+	if (!img) return null;
+	const [tag, src] = img;
+	const attribute = (name) =>
+		tag.match(new RegExp(`\\s${name}="([^"]*)"`, "i"));
+	const srcset = attribute("srcset");
+	const sizes = attribute("sizes");
+	if (!srcset || !sizes) return src;
+	const slot = sizes[1].split(",").pop().trim();
+	const css = slot.endsWith("vw")
+		? (parseFloat(slot) / 100) * PHONE.width
+		: parseFloat(slot) * PHONE.rem;
+	const variants = srcset[1]
+		.split(",")
+		.map((entry) => entry.trim().split(" "))
+		.map(([url, width]) => ({ url, width: parseInt(width, 10) }))
+		.sort((a, b) => a.width - b.width);
+	const fits = variants.find((v) => v.width >= css * PHONE.density);
+	return (fits || variants[variants.length - 1]).url;
+}
+
 // Signs the publisher in once; every write reuses the session and CSRF token.
 export function setup() {
 	const login = http.post(
@@ -132,9 +159,9 @@ export function visit() {
 		[`${name} has a heading`]: (r) => r.body.includes("<h1"),
 	});
 	// The browser would fetch one image variant of the page, half of the time.
-	const images = res.body.match(/src="(\/media\/[^"]+)"/);
-	if (images && Math.random() < 0.5) {
-		const image = http.get(`${BASE_URL}${images[1]}`, {
+	const url = imageUrl(res.body);
+	if (url && Math.random() < 0.5) {
+		const image = http.get(`${BASE_URL}${url}`, {
 			tags: { page: "image" },
 		});
 		check(image, { "image is 200": (r) => r.status === 200 });
