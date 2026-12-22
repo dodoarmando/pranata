@@ -1044,6 +1044,8 @@ test.describe("home hero and head's welcome", () => {
 		const seeded = active.find((entry) => entry.position.id === head?.id);
 		expect(seeded, "the seeded head's Tenure").toBeDefined();
 		const id = seeded?.id ?? "";
+		// There is a warning only about a text that is there to sign.
+		await setWelcome(api, SEED.welcome.paragraphs.join("\n\n"));
 		await api.post(getEndTenureUrl(id), { ends_on: "2024-12-31" });
 		try {
 			const { signer, warning } = await api.get<HeadsWelcome>(
