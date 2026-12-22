@@ -11,6 +11,7 @@ import { type Chip, Chips } from "@/components/site/chips";
 import { PageHero } from "@/components/site/page-hero";
 import { formatRupiah } from "@/lib/rupiah";
 import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
+import { yearParam } from "@/lib/site/filters";
 import { decimal, longDate } from "@/lib/site/format";
 import { optional } from "@/lib/site/optional";
 import {
@@ -23,7 +24,6 @@ import type { Seo } from "@/lib/site/seo";
 
 const LEAD =
 	"Rencana pendapatan, belanja, dan pembiayaan desa setiap tahun anggaran, beserta realisasinya.";
-const YEAR = /^\d{4}$/;
 
 type Line = { key: string; label: string };
 
@@ -62,7 +62,7 @@ function amountOf(amounts: Amounts, key: string): number {
 // only (D-08).
 const loadApbdes = createIsomorphicFn()
 	.server(async (_ctx: DocumentTarget, search: SiteSearch) => {
-		const year = search.tahun && YEAR.test(search.tahun) ? search.tahun : "";
+		const year = yearParam(search.tahun);
 		const apbdes = await optional(
 			getPublicApbdes(year ? { year: Number(year) } : undefined),
 			[404, 422],

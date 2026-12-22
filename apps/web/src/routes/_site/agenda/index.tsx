@@ -7,6 +7,7 @@ import { IconPin } from "@/components/site/icons/pin";
 import { PageHero } from "@/components/site/page-hero";
 import { Pagination } from "@/components/site/pagination";
 import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
+import { categoryChips, knownCategory } from "@/lib/site/filters";
 import { clock, dayBlock } from "@/lib/site/format";
 import { optional } from "@/lib/site/optional";
 import { pageParam } from "@/lib/site/pagination";
@@ -30,8 +31,7 @@ const loadEvents = createIsomorphicFn()
 		const past = search.waktu === "lalu";
 		const categories = (await optional(getPublicCategories())) ?? [];
 		const category = search.kategori;
-		const known = !category || categories.some((c) => c.id === category);
-		const events = known
+		const events = knownCategory(categories, category)
 			? await optional(
 					listPublicEvents({
 						when: past ? "past" : "upcoming",
@@ -90,14 +90,7 @@ function Agenda() {
 		{ key: "baru", label: "Akan datang", href: href(false, category) },
 		{ key: "lalu", label: "Telah lewat", href: href(true, category) },
 	];
-	const chips: Chip[] = [
-		{ key: "", label: "Semua", href: href(past) },
-		...categories.map((c) => ({
-			key: c.id,
-			label: c.name,
-			href: href(past, c.id),
-		})),
-	];
+	const chips = categoryChips(categories, (id) => href(past, id));
 	const pastEnd = items.length === 0 && page > 1 && total > 0;
 
 	return (
