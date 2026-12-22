@@ -270,6 +270,42 @@ test.describe("news posts", () => {
 		});
 	}
 
+	test("a tab change asks for the first page of the new tab only", async ({
+		page,
+	}) => {
+		// A list long enough for two pages, without writing twenty posts.
+		const asked: string[] = [];
+		await page.route(
+			(url) => url.pathname === "/api/admin/content",
+			(route) => {
+				const query = new URL(route.request().url()).searchParams;
+				asked.push(`${query.get("status") ?? "all"}:${query.get("page")}`);
+				return route.fulfill({
+					json: {
+						items: [],
+						total: 45,
+						counts: { draft: 45, submitted: 0, published: 0 },
+					},
+				});
+			},
+		);
+		await page.goto(LIST);
+		await page.getByRole("button", { name: "Berikutnya" }).click();
+		await expect(page.getByText("Halaman 2 dari 3")).toBeVisible();
+		await page.getByRole("tab", { name: /^Draf/ }).click();
+		await expect(page.getByText("Halaman 1 dari 3")).toBeVisible();
+		await expect.poll(() => asked).toContain("draft:1");
+		expect(asked.filter((list) => list.startsWith("draft:"))).toEqual([
+			"draft:1",
+		]);
+
+		// Back on the first tab, the list starts again as well.
+		await page.getByRole("button", { name: "Berikutnya" }).click();
+		await expect(page.getByText("Halaman 2 dari 3")).toBeVisible();
+		await page.getByRole("tab", { name: /^Semua/ }).click();
+		await expect(page.getByText("Halaman 1 dari 3")).toBeVisible();
+	});
+
 	test("switching tabs by link updates the list", async ({ page }) => {
 		const suffix = tag();
 		const draft = `Rapat karang taruna ${suffix}`;

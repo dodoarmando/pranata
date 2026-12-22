@@ -203,9 +203,14 @@ export function ContentListScreen({
 		return () => clearTimeout(timer);
 	}, [search]);
 
-	const paramsKey = JSON.stringify(params ?? {});
-	// biome-ignore lint/correctness/useExhaustiveDependencies: another tab or a changed filter starts again at the first page.
-	useEffect(() => setPage(1), [tabValue, paramsKey]);
+	// Another tab or a changed filter starts again at the first page. Set while
+	// rendering, not in an effect, so the old page number is never asked for.
+	const listKey = JSON.stringify([tabValue, params ?? {}]);
+	const [shownKey, setShownKey] = useState(listKey);
+	if (shownKey !== listKey) {
+		setShownKey(listKey);
+		setPage(1);
+	}
 
 	const list = useListContent(
 		{ kind, ...tab?.params, ...params, ...(q && { q }), page },
