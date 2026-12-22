@@ -1,6 +1,6 @@
 import type { PublicVillageMap } from "@/api/public/model";
 import { IconExternal } from "@/components/site/icons/external";
-import { coordinates } from "@/components/site/lazy-village-map";
+import { coordinates } from "@/lib/site/coordinates";
 import { decimal } from "@/lib/site/format";
 import { keyed } from "@/lib/site/keys";
 

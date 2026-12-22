@@ -3,6 +3,8 @@ import type { PublicVillageMap } from "@/api/public/model";
 import { IconPin } from "@/components/site/icons/pin";
 import { SiteButton } from "@/components/ui/site";
 import type { VillageMap } from "@/components/village-map";
+import { loadLeaflet } from "@/lib/leaflet";
+import { coordinates } from "@/lib/site/coordinates";
 import { textFromHtml } from "@/lib/site/seo";
 
 type Loaded = {
@@ -10,22 +12,19 @@ type Loaded = {
 	data: PublicVillageMap;
 };
 
-// Leaflet's component and the full map data, boundary included: loader data
-// never carries the boundary, which can be megabytes of GeoJSON. The API
-// client loads here too, as the page itself fetches nothing in the browser.
+// Leaflet's component, Leaflet itself and the full map data, boundary
+// included: loader data never carries the boundary, which can be megabytes of
+// GeoJSON. The API client loads here too, as the page itself fetches nothing
+// in the browser. It fails when any of them does: the component alone would
+// draw an empty box.
 const loadMap = (): Promise<Loaded> =>
 	Promise.all([
 		import(/* webpackChunkName: "village-map" */ "@/components/village-map"),
 		import("@/api/public/client").then((client) =>
 			client.getPublicVillageMap(),
 		),
+		loadLeaflet(),
 	]).then(([module, data]) => ({ MapView: module.VillageMap, data }));
-
-// "0,4500° LS, 101,6500° BT".
-export function coordinates(lat: number, lng: number): string {
-	const part = (n: number) => Math.abs(n).toFixed(4).replace(".", ",");
-	return `${part(lat)}° ${lat < 0 ? "LS" : "LU"}, ${part(lng)}° BT`;
-}
 
 type LazyVillageMapProps = {
 	map: PublicVillageMap;
@@ -41,8 +40,11 @@ type LazyVillageMapProps = {
 // before that (D-57, D-20, D-08).
 export function LazyVillageMap({ map, label, tapOnly }: LazyVillageMapProps) {
 	const box = useRef<HTMLDivElement>(null);
-	const asked = useRef(false);
-	const [active, setActive] = useState(false);
+	const message = useRef<HTMLParagraphElement>(null);
+	// 0 until a scroll or a tap starts the load, then one more per retry.
+	const [attempt, setAttempt] = useState(0);
+	// Whether the visitor asked for the map by a tap: only then may focus move.
+	const [asked, setAsked] = useState(false);
 	const [loaded, setLoaded] = useState<Loaded | null>(null);
 	const [failed, setFailed] = useState(false);
 
@@ -53,7 +55,7 @@ export function LazyVillageMap({ map, label, tapOnly }: LazyVillageMapProps) {
 			(entries) => {
 				if (entries.some((entry) => entry.isIntersecting)) {
 					observer.disconnect();
-					setActive(true);
+					setAttempt((count) => count || 1);
 				}
 			},
 			{ rootMargin: "200px" },
@@ -63,7 +65,7 @@ export function LazyVillageMap({ map, label, tapOnly }: LazyVillageMapProps) {
 	}, [tapOnly]);
 
 	useEffect(() => {
-		if (!active) return;
+		if (!attempt) return;
 		let live = true;
 		loadMap().then(
 			(result) => live && setLoaded(result),
@@ -72,16 +74,28 @@ export function LazyVillageMap({ map, label, tapOnly }: LazyVillageMapProps) {
 		return () => {
 			live = false;
 		};
-	}, [active]);
+	}, [attempt]);
 
 	// A tap removed the button: keep the keyboard on the map instead (Leaflet
 	// later puts the map in the tab order).
 	useEffect(() => {
 		const node = box.current?.querySelector("section");
-		if (!loaded || !asked.current || !node) return;
+		if (!loaded || !asked || !node) return;
 		node.tabIndex = -1;
 		node.focus();
-	}, [loaded]);
+	}, [loaded, asked]);
+
+	// A failed load tells the visitor who asked for it; the retry button is
+	// the next tab stop.
+	useEffect(() => {
+		if (failed && asked) message.current?.focus();
+	}, [failed, asked]);
+
+	const ask = () => {
+		setAsked(true);
+		setFailed(false);
+		setAttempt((count) => (failed ? count + 1 : count || 1));
+	};
 
 	if (loaded) {
 		const { MapView, data } = loaded;
@@ -98,27 +112,30 @@ export function LazyVillageMap({ map, label, tapOnly }: LazyVillageMapProps) {
 		);
 	}
 	const { office, tile } = map;
+	const busy = attempt > 0 && !failed;
 	return (
-		<div ref={box} className="home-map">
+		<div ref={box} className="home-map" aria-busy={busy || undefined}>
 			<p>
 				<IconPin />
 				{office
 					? `Kantor desa: ${coordinates(office.latitude, office.longitude)}`
 					: label}
 			</p>
-			{failed ? (
-				<p role="status">Peta tidak dapat dimuat.</p>
-			) : (
-				<SiteButton
-					variant="outline"
-					onClick={() => {
-						asked.current = true;
-						setActive(true);
-					}}
-				>
-					Tampilkan peta interaktif
-				</SiteButton>
-			)}
+			{/* In the page from the start, so a screen reader hears it fill. Where
+			focus moves to it, the live region stays quiet: not read twice. */}
+			<p
+				ref={message}
+				role="status"
+				aria-live={asked ? "off" : undefined}
+				tabIndex={failed ? -1 : undefined}
+				className="empty:sr-only"
+			>
+				{failed ? "Peta gagal dimuat." : null}
+			</p>
+			{/* One button through every state, so a retry keeps the focus. */}
+			<SiteButton variant="outline" onClick={ask}>
+				{failed || attempt > 1 ? "Coba lagi" : "Tampilkan peta interaktif"}
+			</SiteButton>
 			<small>{textFromHtml(tile.attribution)}</small>
 		</div>
 	);

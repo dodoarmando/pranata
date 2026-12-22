@@ -202,6 +202,61 @@ test("region map loads on tap and lists hamlets", async ({ page, request }) => {
 	await expect(page.locator(".leaflet-container")).toBeVisible();
 });
 
+// The map's component and Leaflet are separate chunks: either can fail, and
+// the same page must be able to fetch it again.
+for (const [name, chunk] of [
+	["map", /\/village-map[^/]*\.js$/],
+	["Leaflet", /\/leaflet[^/]*\.(js|css)$/],
+] as const) {
+	test(`map load failure offers a retry (${name} chunk)`, async ({ page }) => {
+		let blocked = 0;
+		await page.route(chunk, (route) => {
+			blocked += 1;
+			return route.abort();
+		});
+		await page.goto("/wilayah");
+		const box = page.locator("#fakta .home-map");
+		const status = box.getByRole("status");
+		const retry = box.getByRole("button", { name: "Coba lagi" });
+		await expect(status).toHaveText("");
+
+		await box
+			.getByRole("button", { name: "Tampilkan peta interaktif" })
+			.click();
+		await expect(status).toHaveText("Peta gagal dimuat.");
+		await expect(status).toBeFocused();
+		await page.keyboard.press("Tab");
+		await expect(retry).toBeFocused();
+		const first = blocked;
+		expect(first).toBeGreaterThan(0);
+
+		// Still blocked: the chunk is asked for again and the failure is told
+		// again.
+		await page.keyboard.press("Enter");
+		await expect.poll(() => blocked).toBeGreaterThan(first);
+		await expect(status).toBeFocused();
+
+		// Held back, then let through: busy, and the focus stays on the button.
+		let release = () => {};
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		await page.unroute(chunk);
+		await page.route(chunk, async (route) => {
+			await held;
+			await route.continue();
+		});
+		await retry.click();
+		await expect(box).toHaveAttribute("aria-busy", "true");
+		await expect(status).toHaveText("");
+		await expect(retry).toBeFocused();
+		release();
+		await expect(box.locator(".leaflet-container")).toBeVisible();
+		await expect(box.locator(".leaflet-container")).toBeFocused();
+		await expect(box).not.toHaveAttribute("aria-busy");
+	});
+}
+
 test("menu lists the seeded pages", async ({ page }) => {
 	const { pageSlugs } = siteSeed();
 	await page.goto("/");

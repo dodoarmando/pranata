@@ -2,6 +2,7 @@ import type { Map as LeafletMap } from "leaflet";
 import { useEffect, useRef, useState } from "react";
 import type { Landmark, LatLng, TileInfo } from "@/api/public/model";
 import { CATEGORY_LABELS } from "@/lib/landmark-labels";
+import { loadLeaflet } from "@/lib/leaflet";
 
 type Leaflet = typeof import("leaflet");
 
@@ -41,10 +42,7 @@ function landmarkPopup(landmark: Landmark): HTMLElement {
 const round6 = (value: number) => Math.round(value * 1e6) / 1e6;
 
 /**
- * A Leaflet map of the village. Leaflet and its stylesheet load on demand in
- * an effect, so no route's initial bundle carries them (D-08, D-57). The
- * stylesheet's chunk is named "leaflet", so the public e2e can tell when the
- * map loads.
+ * A Leaflet map of the village. Leaflet loads in an effect (lib/leaflet.ts).
  */
 export function VillageMap({
 	tile,
@@ -73,12 +71,8 @@ export function VillageMap({
 		if (!node) return;
 		let cancelled = false;
 		let created: LeafletMap | null = null;
-		void Promise.all([
-			import("leaflet"),
-			import(/* webpackChunkName: "leaflet" */ "leaflet/dist/leaflet.css"),
-		]).then(([module]) => {
+		void loadLeaflet().then((L) => {
 			if (cancelled) return;
-			const L = module.default ?? module;
 			const map = L.map(node, { zoomControl: false }).setView(
 				FALLBACK_CENTRE,
 				FALLBACK_ZOOM,
