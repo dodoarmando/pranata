@@ -5,7 +5,11 @@
 # a sudo user, since the ssh step refuses to lock out root. Everything it
 # creates is named pranata-infra-test*; it touches nothing else.
 #
-# Needs the images localhost/pranata-{api,web}:$PRANATA_INFRA_TEST_TAG (default local; `just images [tag]`).
+# A second, smaller container then takes an Installation from before the
+# migrate split to this version and back.
+#
+# Needs the images localhost/pranata-{api,web}:$PRANATA_INFRA_TEST_TAG (default local; `just images [tag]`),
+# and those of release 0.5.0, which it pulls from ghcr.io when they are missing.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -20,6 +24,10 @@ cd "$root"
 
 name="pranata-infra-test"
 s3_name="$name-s3"
+presplit_name="$name-presplit"
+containers=("$s3_name" "$name" "$presplit_name")
+# The last release before the split (pranata_split_migrate_since is 0.6.0).
+presplit="0.5.0"
 s3_image="docker.io/dxflrs/garage:v2.5.0@sha256:23b16d34e0348d9aca9b960a7429a7e6d494974b5288bfb8f6c3ab856895f71e"
 image="localhost/$name:latest"
 label="pranata.infra-test.owner=run.sh"
@@ -36,30 +44,29 @@ cleanup() {
         podman exec "$name" su -s /bin/sh pranata -c 'XDG_RUNTIME_DIR=/run/user/$(id -u) journalctl --user --no-pager -n 40 -o cat' >&2 2>/dev/null || true
     fi
     # The S3 server shares the test container's network, so it goes first.
-    if [ -n "$(podman ps -a --quiet --filter "name=^$s3_name\$" --filter "label=$label")" ]; then
-        podman rm -f -v "$s3_name" >/dev/null 2>&1 || true
-    fi
-    if [ -n "$(podman ps -a --quiet --filter "name=^$name\$" --filter "label=$label")" ]; then
-        podman rm -f -v "$name" >/dev/null 2>&1 || true
-    fi
+    for container in "${containers[@]}"; do
+        if [ -n "$(podman ps -a --quiet --filter "name=^$container\$" --filter "label=$label")" ]; then
+            podman rm -f -v "$container" >/dev/null 2>&1 || true
+        fi
+    done
     for ref in "${tagged[@]}"; do
         podman untag "$ref" "$ref" >/dev/null 2>&1 || true
     done
 }
 trap cleanup EXIT
 
-if [ -n "$(podman ps -a --quiet --filter "name=^$name\$")" ] &&
-    [ -z "$(podman ps -a --quiet --filter "name=^$name\$" --filter "label=$label")" ]; then
-    echo "infra-test: a container named $name exists without the label $label; it is not ours, remove it yourself" >&2
-    exit 3
-fi
-if [ -n "$(podman ps -a --quiet --filter "name=^$s3_name\$")" ] &&
-    [ -z "$(podman ps -a --quiet --filter "name=^$s3_name\$" --filter "label=$label")" ]; then
-    echo "infra-test: a container named $s3_name exists without the label $label; it is not ours, remove it yourself" >&2
-    exit 3
-fi
-podman rm -f -v "$s3_name" >/dev/null 2>&1 || true
-podman rm -f -v "$name" >/dev/null 2>&1 || true
+for container in "${containers[@]}"; do
+    if [ -n "$(podman ps -a --quiet --filter "name=^$container\$")" ] &&
+        [ -z "$(podman ps -a --quiet --filter "name=^$container\$" --filter "label=$label")" ]; then
+        echo "infra-test: a container named $container exists without the label $label; it is not ours, remove it yourself" >&2
+        exit 3
+    fi
+done
+# One at a time, in this order: podman refuses to remove a container together
+# with one that shares its network.
+for container in "${containers[@]}"; do
+    podman rm -f -v "$container" >/dev/null 2>&1 || true
+done
 
 mkdir -p "$work"
 podman build --quiet -f infra/test/Containerfile -t "$image" infra/test >/dev/null
@@ -77,18 +84,37 @@ rm -f "$work/images.tar"
 podman save --multi-image-archive -o "$work/images.tar" \
     "localhost/pranata-api:$version" "localhost/pranata-web:$version"
 
-# 443 and 22 are published to this host so a request can come from outside the
-# test container, as a client's does; 8098 serves peer-echo.py (see below).
+# The release before the split, fetched now so a missing one stops the run early.
+for app in api web; do
+    ref="localhost/pranata-$app:$presplit"
+    if ! podman image exists "$ref"; then
+        podman pull --quiet "ghcr.io/dodoarmando/pranata-$app:$presplit" >/dev/null
+        podman tag "ghcr.io/dodoarmando/pranata-$app:$presplit" "$ref"
+        tagged+=("$ref")
+    fi
+done
+rm -f "$work/presplit-images.tar"
+podman save --multi-image-archive -o "$work/presplit-images.tar" \
+    "localhost/pranata-api:$presplit" "localhost/pranata-web:$presplit" \
+    "localhost/pranata-api:$version" "localhost/pranata-web:$version"
+
+# start_container <name> [podman run options...]: a Debian 13 host, booted.
 # NET_ADMIN lets the role load its nftables rules into the container's own
 # network namespace (--privileged grants it too; this states the need).
-podman run -d --name "$name" --label "$label" --privileged --cap-add=NET_ADMIN --systemd=always \
-    -p 127.0.0.1::443 -p 127.0.0.1::22 -p 127.0.0.1::8098 "$image" >/dev/null
-for _ in $(seq 1 60); do
-    state="$(podman exec "$name" systemctl is-system-running 2>/dev/null || true)"
-    case "$state" in running | degraded) break ;; esac
-    sleep 1
-done
-echo "infra-test: systemd in the container is $state"
+start_container() {
+    local state=""
+    podman run -d --name "$1" --label "$label" --privileged --cap-add=NET_ADMIN --systemd=always \
+        "${@:2}" "$image" >/dev/null
+    for _ in $(seq 1 60); do
+        state="$(podman exec "$1" systemctl is-system-running 2>/dev/null || true)"
+        case "$state" in running | degraded) break ;; esac
+        sleep 1
+    done
+    echo "infra-test: systemd in $1 is $state"
+}
+# 443 and 22 are published to this host so a request can come from outside the
+# test container, as a client's does; 8098 serves peer-echo.py (see below).
+start_container "$name" -p 127.0.0.1::443 -p 127.0.0.1::22 -p 127.0.0.1::8098
 
 # An S3-compatible server for the backups: Garage, in the test container's
 # network namespace so the repository is s3:http://127.0.0.1:3900/... (D-51).
@@ -855,4 +881,89 @@ fi
 PRANATA_ADMIN_USERNAME=second.admin PRANATA_ADMIN_NAME='Second Admin' play infra/create-admin.yml | tee "$work/create-admin.log"
 grep -q 'Access Link for second.admin' "$work/create-admin.log" ||
     { echo "infra-test: create-admin printed no Access Link" >&2; exit 1; }
+# An Installation from before the split, upgraded and rolled back through the
+# role. $presplit is the newest release without the split, not always the one
+# before this code, so the rollback can skip releases, which D-50 does not
+# promise to work: only the configuration the role renders and the api's health
+# are asserted. It has its own container, since provision keeps the release an
+# Installation runs. The first one goes, to free its memory.
+podman rm -f -v "$s3_name" >/dev/null
+podman rm -f -v "$name" >/dev/null
+name="$presplit_name"
+start_container "$name"
+# No S3 server and no pings: the backup repository is a directory on the host.
+cat >"$work/presplit.yml" <<YAML
+all:
+  hosts:
+    $name:
+      ansible_connection: containers.podman.podman
+      ansible_python_interpreter: /usr/bin/python3
+      pranata_domain: localhost
+      pranata_version: "$presplit"
+      pranata_tls: internal
+      pranata_image_registry: localhost
+      pranata_user_uid: 65536
+      pranata_pull_images: false
+      pranata_images_archive: "$work/presplit-images.tar"
+      pranata_admin_username: infra-test
+      pranata_admin_name: Infra Test
+      pranata_db_owner_password: "test owner/password+1"
+      pranata_db_app_password: "test app/password+1"
+      pranata_db_superuser_password: "$superuser_password"
+      pranata_purge_token: infra-test-purge-token
+      pranata_restic_password: "$restic_password"
+      pranata_restic_repository: /home/pranata/restic-repository
+YAML
+
+# env_shape <split|presplit> <when>: the migrate unit, api.env and migrate.env
+# have the form of a release on that side of the split (D-50).
+env_shape() {
+    local unit owner_urls read_by
+    unit="$(in_container cat /home/pranata/.config/containers/systemd/pranata-migrate.container)"
+    owner_urls="$(in_container grep -c '^PRANATA_MIGRATION_DATABASE_URL=' /home/pranata/.config/pranata/api.env || true)"
+    case "$1" in
+        split) read_by=migrate.env ;;
+        presplit) read_by=api.env ;;
+    esac
+    grep -qx "EnvironmentFile=%h/.config/pranata/$read_by" <<<"$unit" ||
+        { echo "infra-test: $2: the migrate unit does not read $read_by" >&2; return 1; }
+    [ "$owner_urls" = "$([ "$1" = split ] && echo 0 || echo 1)" ] ||
+        { echo "infra-test: $2: api.env holds the owner role's URL $owner_urls times" >&2; return 1; }
+    [ "$(in_container cut -d= -f1 /home/pranata/.config/pranata/migrate.env)" = PRANATA_MIGRATION_DATABASE_URL ] ||
+        { echo "infra-test: $2: migrate.env does not hold the owner role's URL alone" >&2; return 1; }
+    [ "$(as_pranata 'systemctl --user show pranata-migrate -p Result --value')" = success ] ||
+        { echo "infra-test: $2: the migrate unit did not succeed" >&2; return 1; }
+    echo "  $2: the migrate unit reads $read_by; api.env holds the owner URL $owner_urls times"
+}
+# healthy_as <version> <when>: the api reports <version> and reaches its database.
+healthy_as() {
+    local health
+    expect_release "$1" "$2" || return 1
+    health="$(in_container curl -fsk https://localhost/api/healthz)"
+    case "$health" in *"\"version\":\"$1\""*) ;; *)
+        echo "infra-test: $2: healthz does not report $1 (got: $health)" >&2
+        return 1
+        ;;
+    esac
+    case "$(in_container curl -fsk https://localhost/api/readyz)" in *'"status":"ok"'*) ;; *)
+        echo "infra-test: $2: readyz is not ok" >&2
+        return 1
+        ;;
+    esac
+}
+
+echo "infra-test: provision $presplit, from before the split"
+ansible-playbook -i "$work/presplit.yml" infra/provision.yml --skip-tags firewall,ssh | tee "$work/presplit-provision.log"
+healthy_as "$presplit" "after provisioning $presplit" || exit 1
+env_shape presplit "after provisioning $presplit" || exit 1
+
+echo "infra-test: in-place upgrade of a pre-split Installation"
+ansible-playbook -i "$work/presplit.yml" infra/deploy.yml -e pranata_version="$version" | tee "$work/presplit-deploy.log"
+healthy_as "$version" "after the upgrade to $version" || exit 1
+env_shape split "after the upgrade to $version" || exit 1
+
+echo "infra-test: rollback below the split through the role"
+just_infra "$work/presplit.yml" rollback "$name" | tee "$work/presplit-rollback.log"
+healthy_as "$presplit" "after the rollback to $presplit" || exit 1
+env_shape presplit "after the rollback to $presplit" || exit 1
 echo "infra-test: ok"
