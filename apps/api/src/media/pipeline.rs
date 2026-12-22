@@ -17,7 +17,9 @@ use image::{
     metadata::Orientation,
 };
 
-use moxcms::{ColorProfile, DataColorSpace, Layout, TransformOptions};
+use moxcms::{
+    ColorProfile, DataColorSpace, Layout, ToneCurveEvaluator, ToneReprCurve, TransformOptions,
+};
 
 use crate::ApiError;
 
@@ -266,6 +268,15 @@ pub fn process_image(original: &[u8]) -> Result<Processed, ApiError> {
 /// the third decimal).
 const SRGB_COLORANT_TOLERANCE: f64 = 0.005;
 
+/// How far each tone curve of a profile may be from sRGB's, in linear light
+/// (0 to 1), and still count as sRGB. sRGB's curve stored as parameters or as a
+/// large table is within 0.0001 of the formula; gamma 2.2, the closest other
+/// curve in common use, is up to 0.009 away.
+const SRGB_CURVE_TOLERANCE: f32 = 0.002;
+
+/// The curves are compared at this many equal steps from 0 to 1.
+const SRGB_CURVE_STEPS: u8 = 16;
+
 /// Convert `image` from the colour space of `icc` to sRGB. A profile that
 /// cannot be parsed or used (logged at `warn`), one that is not an RGB profile,
 /// and one that already is sRGB leave the pixels as they are.
@@ -281,7 +292,7 @@ fn convert_to_srgb(image: DynamicImage, icc: &[u8]) -> Result<DynamicImage, ApiE
         }
     };
     let srgb = ColorProfile::new_srgb();
-    if source.color_space != DataColorSpace::Rgb || has_srgb_colorants(&source, &srgb) {
+    if source.color_space != DataColorSpace::Rgb || is_srgb(&source, &srgb) {
         return Ok(image);
     }
     let alpha = image.color().has_alpha();
@@ -310,16 +321,44 @@ fn convert_to_srgb(image: DynamicImage, icc: &[u8]) -> Result<DynamicImage, ApiE
     converted.ok_or_else(|| internal("converted pixels do not fit the image"))
 }
 
-/// Whether the red, green and blue colorants of `profile` are sRGB's.
-fn has_srgb_colorants(profile: &ColorProfile, srgb: &ColorProfile) -> bool {
+/// Whether the colorants and the tone curves of `profile` are both sRGB's. A
+/// profile that lacks a curve is not, so it goes through a transform.
+fn is_srgb(profile: &ColorProfile, srgb: &ColorProfile) -> bool {
     let close = |a: moxcms::Xyzd, b: moxcms::Xyzd| {
         (a.x - b.x).abs() < SRGB_COLORANT_TOLERANCE
             && (a.y - b.y).abs() < SRGB_COLORANT_TOLERANCE
             && (a.z - b.z).abs() < SRGB_COLORANT_TOLERANCE
     };
+    let same_curve = |a: Option<&ToneReprCurve>, b: Option<&ToneReprCurve>| {
+        let (Some(a), Some(b)) = (linearizer(profile, a), linearizer(srgb, b)) else {
+            return false;
+        };
+        (0..=SRGB_CURVE_STEPS).all(|step| {
+            let x = f32::from(step) / f32::from(SRGB_CURVE_STEPS);
+            (a.evaluate_value(x) - b.evaluate_value(x)).abs() < SRGB_CURVE_TOLERANCE
+        })
+    };
     close(profile.red_colorant, srgb.red_colorant)
         && close(profile.green_colorant, srgb.green_colorant)
         && close(profile.blue_colorant, srgb.blue_colorant)
+        && same_curve(profile.red_trc.as_ref(), srgb.red_trc.as_ref())
+        && same_curve(profile.green_trc.as_ref(), srgb.green_trc.as_ref())
+        && same_curve(profile.blue_trc.as_ref(), srgb.blue_trc.as_ref())
+}
+
+/// The curve a transform applies to a channel of `profile`: the transfer
+/// function of its `cicp` tag when that names one, else `trc`.
+fn linearizer(
+    profile: &ColorProfile,
+    trc: Option<&ToneReprCurve>,
+) -> Option<Box<dyn ToneCurveEvaluator + Send + Sync>> {
+    profile
+        .cicp
+        .as_ref()
+        .and_then(|cicp| {
+            ToneReprCurve::make_cicp_linear_evaluator(cicp.transfer_characteristics).ok()
+        })
+        .or_else(|| trc?.make_linear_evaluator().ok())
 }
 
 /// Whether a JPEG stream reaches its end-of-image marker. It walks the marker
@@ -417,6 +456,8 @@ fn encode_webp(
 
 #[cfg(test)]
 mod tests {
+    use moxcms::{TransferCharacteristics, curve_from_gamma};
+
     use super::*;
 
     #[test]
@@ -472,6 +513,73 @@ mod tests {
         let image =
             DynamicImage::ImageRgb8(image::RgbImage::from_pixel(2, 2, image::Rgb([9, 8, 7])));
         assert_eq!(convert_to_srgb(image.clone(), &profile).unwrap(), image);
+    }
+
+    /// sRGB's profile with `curve` as all three tone curves. Without the
+    /// `cicp` tag, which would override them.
+    fn srgb_primaries_with(curve: &ToneReprCurve) -> ColorProfile {
+        let mut profile = ColorProfile::new_srgb();
+        profile.cicp = None;
+        profile.red_trc = Some(curve.clone());
+        profile.green_trc = Some(curve.clone());
+        profile.blue_trc = Some(curve.clone());
+        profile
+    }
+
+    /// Every grey level, so that a conversion cannot go unnoticed.
+    fn grey_ramp() -> DynamicImage {
+        DynamicImage::ImageRgb8(image::RgbImage::from_fn(256, 1, |x, _| {
+            image::Rgb([u8::try_from(x).unwrap(); 3])
+        }))
+    }
+
+    /// Many vendors store sRGB's curve as a 1024-entry table, not as the
+    /// parametric curve.
+    #[test]
+    fn an_srgb_curve_stored_as_a_table_leaves_the_pixels_alone() {
+        let table = (0..1024_u16)
+            .map(|i| {
+                let x = f64::from(i) / 1023.0;
+                let linear = if x <= 0.040_45 {
+                    x / 12.92
+                } else {
+                    ((x + 0.055) / 1.055).powf(2.4)
+                };
+                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                let entry = (linear * 65535.0).round() as u16;
+                entry
+            })
+            .collect();
+        let profile = srgb_primaries_with(&ToneReprCurve::Lut(table))
+            .encode()
+            .unwrap();
+        // The pixels alone cannot tell: converting this profile to sRGB
+        // gives the same 8-bit values back.
+        let parsed = ColorProfile::new_from_slice(&profile).unwrap();
+        assert!(is_srgb(&parsed, &ColorProfile::new_srgb()));
+        let image = grey_ramp();
+        assert_eq!(convert_to_srgb(image.clone(), &profile).unwrap(), image);
+    }
+
+    /// Gamma 2.2 is the common curve closest to sRGB's.
+    #[test]
+    fn a_gamma_22_curve_is_converted() {
+        let profile = srgb_primaries_with(&curve_from_gamma(2.2))
+            .encode()
+            .unwrap();
+        let image = grey_ramp();
+        assert_ne!(convert_to_srgb(image.clone(), &profile).unwrap(), image);
+    }
+
+    #[test]
+    fn a_cicp_transfer_overrides_the_srgb_curves() {
+        let mut profile = ColorProfile::new_srgb();
+        if let Some(cicp) = &mut profile.cicp {
+            cicp.transfer_characteristics = TransferCharacteristics::Linear;
+        }
+        let profile = profile.encode().unwrap();
+        let image = grey_ramp();
+        assert_ne!(convert_to_srgb(image.clone(), &profile).unwrap(), image);
     }
 
     #[test]
