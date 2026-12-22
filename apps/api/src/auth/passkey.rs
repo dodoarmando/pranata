@@ -34,7 +34,7 @@ use webauthn_rs_proto::{
 use super::{CurrentUser, Identified, session::AuthSession, sudo};
 use crate::{
     ApiError, FieldError,
-    access::users::guard_own_passkey_removal,
+    access::users::{guard_own_passkey_removal, lock_user_row},
     audit::{self, AuditAction, NewAuditEntry},
     ids::{PasskeyId, UserId},
 };
@@ -195,13 +195,7 @@ async fn lock_active_user(
     conn: &mut PgConnection,
     id: UserId,
 ) -> anyhow::Result<Option<Identified>> {
-    let row = sqlx::query!(
-        "SELECT username, display_name, is_active FROM users WHERE id = $1 FOR NO KEY UPDATE",
-        id.0,
-    )
-    .fetch_optional(conn)
-    .await
-    .context("locking the user")?;
+    let row = lock_user_row(conn, id).await?;
     Ok(row.filter(|row| row.is_active).map(|row| Identified {
         id,
         username: row.username,

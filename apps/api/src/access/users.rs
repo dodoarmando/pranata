@@ -398,14 +398,34 @@ impl Target {
     }
 }
 
-async fn lock_target(conn: &mut PgConnection, id: UserId) -> Result<Option<Target>, ApiError> {
-    let Some(row) = sqlx::query!(
+/// A User's row as read under its lock.
+pub(crate) struct LockedUser {
+    pub username: String,
+    pub display_name: String,
+    pub is_active: bool,
+}
+
+/// Lock a User's row `FOR NO KEY UPDATE` for the rest of the transaction
+/// (see the lock order above). `None` when there is no such User.
+///
+/// # Errors
+/// Fails when the query fails.
+pub(crate) async fn lock_user_row(
+    conn: &mut PgConnection,
+    id: UserId,
+) -> anyhow::Result<Option<LockedUser>> {
+    sqlx::query_as!(
+        LockedUser,
         "SELECT username, display_name, is_active FROM users WHERE id = $1 FOR NO KEY UPDATE",
         id.0,
     )
-    .fetch_optional(&mut *conn)
-    .await?
-    else {
+    .fetch_optional(conn)
+    .await
+    .context("locking the user")
+}
+
+async fn lock_target(conn: &mut PgConnection, id: UserId) -> Result<Option<Target>, ApiError> {
+    let Some(row) = lock_user_row(conn, id).await? else {
         return Ok(None);
     };
     let (role, permissions) = super::load_for_user(conn, id).await?;
