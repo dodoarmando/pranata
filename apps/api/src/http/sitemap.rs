@@ -11,7 +11,7 @@ use crate::{
 };
 
 /// The Published items that have a detail page: News Posts, Pages, Albums,
-/// Events and Announcements in effect, by kind and then last change, newest
+/// Events and Announcements in effect, by last change across kinds, newest
 /// first, at most 5000.
 ///
 /// # Errors

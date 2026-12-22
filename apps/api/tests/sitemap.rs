@@ -153,6 +153,109 @@ async fn sitemap_drops_announcements_out_of_period(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn submitted_items_are_left_out(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let created = h
+        .add(
+            "/api/admin/news-posts",
+            content_harness::post("Berita diajukan", "Isi."),
+        )
+        .await;
+    let reply = h
+        .transition(
+            &h.admin,
+            created["id"].as_str().unwrap(),
+            "submit",
+            &created["updated_at"],
+        )
+        .await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(h.sitemap().await.len(), 0);
+}
+
+#[sqlx::test]
+async fn albums_are_listed(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let album = h
+        .add(
+            "/api/admin/albums",
+            json!({"title": "Album terbit", "description": "Kegiatan warga.",
+                   "held_on": "2026-08-17"}),
+        )
+        .await;
+    let id = album["id"].as_str().unwrap();
+    let photo = h.asset("image", "ready").await;
+    let added = h
+        .call(
+            &h.admin,
+            Method::POST,
+            &format!("/api/admin/albums/{id}/photos"),
+            Some(json!({"asset_ids": [photo]})),
+        )
+        .await;
+    assert_eq!(added.status, StatusCode::OK, "{}", added.body);
+    let published = h
+        .transition(&h.admin, id, "publish", &added.body["updated_at"])
+        .await;
+    assert_eq!(published.status, StatusCode::OK, "{}", published.body);
+    assert_eq!(
+        h.sitemap().await,
+        [("album".to_owned(), "album-terbit".to_owned())]
+    );
+}
+
+#[sqlx::test]
+async fn unpublished_items_are_left_out(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let created = h
+        .add(
+            "/api/admin/news-posts",
+            content_harness::post("Berita ditarik", "Isi."),
+        )
+        .await;
+    let id = created["id"].as_str().unwrap();
+    let published = h.publish(id).await;
+    assert_eq!(h.sitemap().await.len(), 1);
+    let reply = h
+        .transition(&h.admin, id, "unpublish", &published["updated_at"])
+        .await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(h.sitemap().await.len(), 0);
+}
+
+#[sqlx::test]
+async fn the_cut_drops_the_oldest_items_whatever_their_kind(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    // One more than the sitemap holds: the oldest is of the kind that sorts
+    // first by name, the newest of one that sorts last.
+    sqlx::query(
+        "INSERT INTO content_items
+             (kind, title, slug, status, author_id, published_at, first_published_at, updated_at)
+         SELECT kind, slug, slug, 'published', (SELECT id FROM users WHERE username = 'budi'),
+                at, at, at
+         FROM (
+             SELECT 'news_post' AS kind, 'berita-' || n AS slug,
+                    timestamptz '2025-01-01' + n * interval '1 second' AS at
+             FROM generate_series(1, $1 - 1) AS n
+             UNION ALL SELECT 'album', 'tertua', timestamptz '2024-01-01'
+             UNION ALL SELECT 'page', 'terbaru', timestamptz '2026-01-01'
+         ) AS items",
+    )
+    .bind(pranata::sitemap::LIMIT)
+    .execute(&h.pool)
+    .await
+    .unwrap();
+
+    let entries = h.sitemap().await;
+    assert_eq!(
+        i64::try_from(entries.len()).unwrap(),
+        pranata::sitemap::LIMIT
+    );
+    assert_eq!(entries[0], ("page".to_owned(), "terbaru".to_owned()));
+    assert!(!entries.iter().any(|(_, slug)| slug == "tertua"));
+}
+
+#[sqlx::test]
 async fn sitemap_before_setup_is_404(pool: PgPool) {
     let app = pranata::app(common::test_state(pool));
     let response = app

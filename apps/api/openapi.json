@@ -13677,7 +13677,7 @@
 		"/api/public/sitemap": {
 			"get": {
 				"tags": ["public"],
-				"summary": "The Published items that have a detail page: News Posts, Pages, Albums,\nEvents and Announcements in effect, by kind and then last change, newest\nfirst, at most 5000.",
+				"summary": "The Published items that have a detail page: News Posts, Pages, Albums,\nEvents and Announcements in effect, by last change across kinds, newest\nfirst, at most 5000.",
 				"description": "# Errors\n404 `village_not_initialized`.",
 				"operationId": "getPublicSitemap",
 				"responses": {

@@ -42,8 +42,8 @@ pub struct PublicSitemap {
 }
 
 /// The Published items with a detail page (Announcements only while in
-/// effect, D-26), by kind and then last change, newest first, at most
-/// [`LIMIT`]. The route checks for the Village first
+/// effect, D-26), by last change across kinds, newest first, at most
+/// [`LIMIT`], so the cut drops the oldest (D-19). The route checks for the Village first
 /// ([`crate::writes::ensure_village`]).
 ///
 /// # Errors
@@ -57,7 +57,7 @@ pub async fn public(db: &PgPool, now: OffsetDateTime) -> Result<PublicSitemap, A
            LEFT JOIN announcements a ON a.item_id = c.id
            WHERE c.status = 'published' AND c.kind = ANY($1) AND c.slug IS NOT NULL
              AND (c.kind <> 'announcement' OR (a.starts_on <= $2 AND a.ends_on >= $2))
-           ORDER BY c.kind, c.updated_at DESC, c.id DESC
+           ORDER BY c.updated_at DESC, c.id DESC
            LIMIT $3"#,
         &kinds,
         today,
