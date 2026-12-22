@@ -583,6 +583,53 @@ describe("server handler", () => {
 		});
 	});
 
+	it("a leader that leaves does not fail the visitors waiting on its render", async () => {
+		for (const method of ["GET", "HEAD"]) {
+			let release: () => void = () => {};
+			const gate = new Promise<void>((resolve) => {
+				release = resolve;
+			});
+			const rendered: Request[] = [];
+			const cache = createHtmlCache({});
+			const handler = createHandler({
+				cache,
+				purgeToken: TOKEN,
+				adminShell,
+				// As TanStack Start does, the render stops when its request aborts.
+				render: async (request) => {
+					rendered.push(request);
+					await new Promise<void>((resolve, reject) => {
+						const abort = () => reject(request.signal.reason);
+						if (request.signal.aborted) abort();
+						request.signal.addEventListener("abort", abort);
+						gate.then(resolve);
+					});
+					return new Response("<p>ok</p>", {
+						headers: { "content-type": "text/html" },
+					});
+				},
+			});
+			const visitor = new AbortController();
+			const leader = handler(
+				new Request("http://localhost/berita?utm_source=wa", {
+					method,
+					headers: { "accept-language": "id" },
+					signal: visitor.signal,
+				}),
+			).catch(() => null);
+			const follower = handler(get("/berita"));
+			visitor.abort();
+			release();
+			expect((await follower).status).toBe(200);
+			await leader;
+			expect(cache.size()).toBe(1);
+			expect(rendered.map((r) => [r.method, r.url])).toEqual([
+				["GET", "http://localhost/berita?utm_source=wa"],
+			]);
+			expect(rendered[0]?.headers.get("accept-language")).toBe("id");
+		}
+	});
+
 	it("a throwing leader render rejects followers and clears inflight", async () => {
 		let renders = 0;
 		const handler = createHandler({
