@@ -4,6 +4,7 @@
 // `just e2e`, `just perf` and `just load` (through load/seed.sh) all run it.
 import {
 	copyFileSync,
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -83,11 +84,15 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "../../../..");
 const fixtures = resolve(here, "../fixtures");
 const ORIGIN = `https://localhost:${process.env.PRANATA_E2E_PORT ?? "8443"}`;
+// Written last, so it also records that the seed ran to the end. `stack.sh up`
+// deletes it with the pod it described.
+const SEED_FILE = resolve(repoRoot, "target/e2e/site-seed.json");
 
 type Item = { id: string; slug?: string | null; updated_at: string };
 
-// Whether the first seeded News Post is already public, asked without signing in.
-async function alreadySeeded(): Promise<boolean> {
+// Whether the seed's `news[0]` (published last of its News Posts) is public, asked
+// without signing in.
+async function firstPostPublic(): Promise<boolean> {
 	const options = { tls: { rejectUnauthorized: false } } as RequestInit;
 	for (let page = 1; page <= 20; page++) {
 		const res = await fetch(
@@ -101,6 +106,19 @@ async function alreadySeeded(): Promise<boolean> {
 		if (body.items.length === 0) return false;
 	}
 	return false;
+}
+
+// The pod's Village exists before any seeding, so it says nothing: the seed's
+// content and its record do. Content without the record is a seed that stopped
+// halfway, which a second run cannot complete.
+async function alreadySeeded(): Promise<boolean> {
+	if (!(await firstPostPublic())) return false;
+	if (!existsSync(SEED_FILE)) {
+		throw new Error(
+			`seed: the pod holds part of the site seed (${SEED_FILE} is missing); run infra/dev/stack.sh up again`,
+		);
+	}
+	return true;
 }
 
 async function main(): Promise<void> {
@@ -473,12 +491,8 @@ async function seed(
 		albumSlug: slugOf(publishedAlbum),
 		categoryId: category.id,
 	};
-	const out = resolve(repoRoot, "target/e2e");
-	mkdirSync(out, { recursive: true });
-	writeFileSync(
-		join(out, "site-seed.json"),
-		`${JSON.stringify(file, null, "\t")}\n`,
-	);
+	mkdirSync(dirname(SEED_FILE), { recursive: true });
+	writeFileSync(SEED_FILE, `${JSON.stringify(file, null, "\t")}\n`);
 }
 
 await main();
