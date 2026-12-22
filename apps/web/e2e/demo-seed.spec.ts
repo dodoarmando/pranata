@@ -8,7 +8,7 @@ import {
 	request,
 	test,
 } from "@playwright/test";
-import { APBDES, HERO, QUICK_LINKS, VILLAGE_HEADS } from "../seed/demo/content";
+import { apbdes, HERO, QUICK_LINKS, VILLAGE_HEADS } from "../seed/demo/content";
 import { getListAuditEntriesUrl } from "../src/api/generated/audit/audit";
 import {
 	getConfirmSudoUrl,
@@ -38,7 +38,7 @@ test.describe.configure({ mode: "serial" });
 const here = dirname(fileURLToPath(import.meta.url));
 const DEMO_SEED = resolve(here, "../seed/demo/run.ts");
 
-const newestApbdes = Math.max(...APBDES.map((year) => year.year));
+const newestApbdes = Math.max(...apbdes(new Date()).map((year) => year.year));
 
 // D-58: the hero, then the eleven sections below it, in this order.
 const SECTION_HEADINGS = [
