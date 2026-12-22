@@ -188,7 +188,13 @@ export function createHandler<Ctx = undefined>(deps: HandlerDeps<Ctx>) {
 		}
 
 		const startedAt = generation;
-		const flight = renderBuffered(request, context);
+		// Others wait on this render, so it must not stop when its first visitor
+		// leaves: the request carries no abort signal. The API client's timeout
+		// still bounds it.
+		const flight = renderBuffered(
+			new Request(request.url, { headers: request.headers }),
+			context,
+		);
 		inflight.set(key, flight);
 		try {
 			const result = await flight;
