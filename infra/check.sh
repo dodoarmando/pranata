@@ -299,6 +299,32 @@ expect_verdict refused "$proto" == '{"map":{"key":"icmp"}}'
 expect_verdict refused "$iif" == '"@interfaces"'
 echo "  accepts sets of harmless members, refuses what it cannot judge"
 
+# The expectation the infra test compares restic's forget with. A count of 0
+# switches its rule off, as restic 0.20 does: no monthly snapshot is kept, and
+# the rule does not keep the oldest snapshot either.
+echo "check-infra: the retention expectation"
+snapshots='['
+for day in 2026-01-15 2026-02-15 2026-03-15 2026-04-01 2026-04-02 2026-04-03; do
+    snapshots+="{\"time\":\"${day}T12:00:00.000000001Z\"},"
+done
+snapshots="${snapshots%,}]"
+# expect_kept <daily> <weekly> <monthly> <days kept, oldest first>
+expect_kept() {
+    local got
+    got="$(printf '%s' "$snapshots" | python3 -I infra/test/retention.py --daily "$1" --weekly "$2" --monthly "$3" |
+        cut -c1-10 | paste -sd ' ')"
+    [ "$got" = "$4" ] ||
+        { echo "check-infra: retention.py keeps '$got' for $1 daily, $2 weekly, $3 monthly, want '$4'" >&2; exit 1; }
+}
+expect_kept 2 1 0 "2026-04-02 2026-04-03"
+# Alone, so no other rule can hide a snapshot the monthly one keeps. (restic
+# refuses a policy of zeros and removes nothing.)
+expect_kept 0 0 0 ""
+expect_kept 2 1 2 "2026-03-15 2026-04-02 2026-04-03"
+# More months asked than there are: the oldest snapshot is kept as well.
+expect_kept 2 1 5 "2026-01-15 2026-02-15 2026-03-15 2026-04-02 2026-04-03"
+echo "  0 monthly keeps no monthly snapshot"
+
 vars='{"pranata_domain":"localhost","pranata_version":"0.0.0","pranata_release":"0.0.0","pranata_tls":"internal","pranata_db_owner_password":"owner","pranata_db_app_password":"app","pranata_purge_token":"token","pranata_media_dir":"/home/pranata/media"}'
 # render <template> <dest> [extra vars as JSON]
 render() {
