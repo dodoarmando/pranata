@@ -19,10 +19,17 @@ import {
 	getLoginUrl,
 	getSetPasswordWithAccessLinkUrl,
 } from "../../src/api/generated/auth/auth";
+import { getCreateOfficialUrl } from "../../src/api/generated/government/government";
 import type { CreatedUser, Permission } from "../../src/api/generated/model";
 import { getCreateRoleUrl } from "../../src/api/generated/roles/roles";
 import { getCreateUserUrl } from "../../src/api/generated/users/users";
-import { ORIGIN, sessionFile } from "../stack";
+import {
+	ORIGIN,
+	sessionFile,
+	USERS_ADMIN_PASSWORD,
+	USERS_ADMIN_USERNAME,
+	usersAdminAccessLink,
+} from "../stack";
 
 export { sessionFile };
 
@@ -35,9 +42,24 @@ type Administrator = {
 // The sessions auth.setup.ts prepares. To give a spec its own Administrator,
 // add it here (stack.sh creates the User and writes the link). Do not add one
 // whose Access Link a test redeems itself.
-export const ADMINISTRATORS: Record<string, Administrator> = {};
+export const ADMINISTRATORS = {
+	access: {
+		username: USERS_ADMIN_USERNAME,
+		password: USERS_ADMIN_PASSWORD,
+		accessLink: usersAdminAccessLink,
+	},
+} satisfies Record<string, Administrator>;
 
-export type SessionName = string;
+// A User who manages accounts without being an Administrator, shared by the
+// tests of what such a User may see. auth.setup.ts creates it.
+export const MANAGER = {
+	username: "pengakses",
+	password: "pengakses-password-123",
+	displayName: "Pengelola Akses",
+	permissions: ["user.manage", "role.manage", "audit.read"] as Permission[],
+};
+
+export type SessionName = keyof typeof ADMINISTRATORS | "manager";
 
 // For a context that must not inherit the spec's saved session.
 export const ANONYMOUS = { cookies: [], origins: [] };
@@ -159,4 +181,14 @@ export async function aUser(
 		displayName: user.displayName,
 		link: created.access_link.url,
 	};
+}
+
+export async function anOfficial(
+	api: Api,
+	name: string,
+): Promise<{ id: string; name: string }> {
+	const { id } = await api.post<{ id: string }>(getCreateOfficialUrl(), {
+		name,
+	});
+	return { id, name };
 }
