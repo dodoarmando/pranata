@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT c.kind, c.title, c.slug, c.search_text,\n                  pranata_unaccent(lower(c.search_text)) AS \"folded!\",\n                  pranata_unaccent(lower($3::text)) AS \"folded_query!\",\n                  c.first_published_at AS \"first_published_at!\",\n                  a.starts_on AS \"starts_on?\", e.starts_at AS \"starts_at?\",\n                  m.sha256 AS \"sha256?\"\n           FROM content_items c\n           LEFT JOIN announcements a ON a.item_id = c.id\n           LEFT JOIN events e ON e.item_id = c.id\n           LEFT JOIN transparency_documents d ON d.item_id = c.id\n           LEFT JOIN media_assets m ON m.id = d.file_asset_id\n           WHERE c.status = 'published' AND c.kind = ANY($1)\n             AND (c.kind <> 'announcement' OR (a.starts_on <= $2 AND a.ends_on >= $2))\n             AND (to_tsvector('simple', pranata_unaccent(c.search_text))\n                      @@ websearch_to_tsquery('simple', pranata_unaccent($3))\n                  OR word_similarity(pranata_unaccent(lower($3)), pranata_unaccent(lower(c.title))) >= $6)\n           ORDER BY ts_rank(to_tsvector('simple', pranata_unaccent(c.search_text)),\n                            websearch_to_tsquery('simple', pranata_unaccent($3)))\n                    + word_similarity(pranata_unaccent(lower($3)), pranata_unaccent(lower(c.title))) DESC,\n                    c.published_at DESC, c.id DESC\n           LIMIT $4 OFFSET $5",
+  "query": "SELECT c.kind, c.title, c.slug, c.search_text,\n                  pranata_unaccent(lower(c.search_text)) AS \"folded!\",\n                  pranata_unaccent(lower($3::text)) AS \"folded_query!\",\n                  c.first_published_at AS \"first_published_at!\",\n                  a.starts_on AS \"starts_on?\", e.starts_at AS \"starts_at?\",\n                  m.sha256 AS \"sha256?\"\n           FROM content_items c\n           LEFT JOIN announcements a ON a.item_id = c.id\n           LEFT JOIN events e ON e.item_id = c.id\n           LEFT JOIN transparency_documents d ON d.item_id = c.id\n           LEFT JOIN media_assets m ON m.id = d.file_asset_id\n           WHERE c.status = 'published' AND c.kind = ANY($1)\n             AND (c.kind <> 'announcement' OR (a.starts_on <= $2 AND a.ends_on >= $2))\n             AND (to_tsvector('simple', pranata_unaccent(c.search_text))\n                      @@ websearch_to_tsquery('simple', pranata_unaccent($3))\n                  OR pranata_unaccent(lower(c.title)) %> pranata_unaccent(lower($3)))\n           ORDER BY ts_rank(to_tsvector('simple', pranata_unaccent(c.search_text)),\n                            websearch_to_tsquery('simple', pranata_unaccent($3)))\n                    + word_similarity(pranata_unaccent(lower($3)), pranata_unaccent(lower(c.title))) DESC,\n                    c.published_at DESC, c.id DESC\n           LIMIT $4 OFFSET $5",
   "describe": {
     "columns": [
       {
@@ -110,8 +110,7 @@
         "Date",
         "Text",
         "Int8",
-        "Int8",
-        "Float4"
+        "Int8"
       ]
     },
     "nullable": [
@@ -127,5 +126,5 @@
       false
     ]
   },
-  "hash": "a0ab0c9f7da8be5289f5c5c031007ed743bea2b5d262f1fe3edddd0e999ce7a9"
+  "hash": "5ed16ff848977cf31566f2799e16616917686c837cf63851408dff59ea72331b"
 }

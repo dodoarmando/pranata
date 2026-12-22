@@ -410,3 +410,64 @@ async fn app_connections_run_without_jit(pool: PgPool) {
     drop(held);
     app_pool.close().await;
 }
+
+/// The `WHERE` clause of `search::public`, with the parameters as literals.
+/// Keep the two in step.
+const SEARCH_PREDICATE: &str = "c.status = 'published'
+    AND (to_tsvector('simple', pranata_unaccent(c.search_text))
+             @@ websearch_to_tsquery('simple', pranata_unaccent('musyawarah'))
+         OR pranata_unaccent(lower(c.title)) %> pranata_unaccent(lower('musyawarah')))";
+
+#[sqlx::test]
+async fn search_predicate_can_use_both_indexes(pool: PgPool) {
+    let h = Harness::new(pool.clone()).await;
+    h.news_published("Judul pertama", "Isi pertama.").await;
+    let mut tx = pool.begin().await.unwrap();
+    // On a nearly empty table the planner prefers the plain listing index
+    // whatever the predicate looks like: give it a table worth indexing.
+    sqlx::query(
+        "INSERT INTO content_items (kind, title, status, author_id, first_published_at,
+                                    published_at, search_text)
+         SELECT 'news_post', 'Berita nomor ' || g || ' ' || md5(g::text), 'published',
+                (SELECT id FROM users LIMIT 1), now(), now(), 'isi ' || g || ' ' || md5((g + 1)::text)
+         FROM generate_series(1, 3000) g",
+    )
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+    sqlx::query("ANALYZE content_items")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    sqlx::query("SET LOCAL enable_seqscan = off")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    sqlx::query("SELECT set_config('pg_trgm.word_similarity_threshold', '0.5', true)")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    let plan: Value = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "EXPLAIN (FORMAT JSON) SELECT c.id FROM content_items c WHERE {SEARCH_PREDICATE}"
+    )))
+    .fetch_one(&mut *tx)
+    .await
+    .unwrap();
+    let plan = plan.to_string();
+    for index in ["content_items_search", "content_items_title_trgm"] {
+        assert!(plan.contains(index), "{index} is not in the plan: {plan}");
+    }
+}
+
+#[sqlx::test]
+async fn typo_threshold_is_still_one_half(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    h.news_published("Musyawarah Desa Contoh", "Warga hadir.")
+        .await;
+    assert_eq!(h.found("musyawara").await, ["Musyawarah Desa Contoh"]);
+    // word_similarity('mushawarah', title) is 0.571: above 0.5 and below
+    // pg_trgm's default 0.6, so it matches only through the threshold that
+    // `search::public` sets.
+    assert_eq!(h.found("mushawarah").await, ["Musyawarah Desa Contoh"]);
+    assert_eq!(h.found("rapat").await, Vec::<String>::new());
+}

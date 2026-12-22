@@ -2,7 +2,9 @@
 //! Announcements in effect (D-26), Events and Transparency Documents. Words
 //! match `content_items.search_text` through PostgreSQL's `simple` text search
 //! configuration with accents folded (`pranata_unaccent`); a title that
-//! resembles the query by trigram similarity matches too, for typos.
+//! resembles the query by trigram similarity matches too, for typos. Both
+//! arms are written so that PostgreSQL can answer them from an index
+//! (`content_items_search`, `content_items_title_trgm`).
 
 use anyhow::Context;
 use serde::Serialize;
@@ -135,6 +137,19 @@ pub async fn public(
         .map(|kind| kind.as_str().to_owned())
         .collect();
     let offset = (page - 1).saturating_mul(PAGE);
+    // One read transaction, so the threshold that `%>` reads applies to both
+    // queries (`set_config(…, true)` lasts until the transaction ends).
+    let mut tx = db
+        .begin()
+        .await
+        .context("starting the search transaction")?;
+    sqlx::query!(
+        r#"SELECT set_config('pg_trgm.word_similarity_threshold', $1, true) AS "set!""#,
+        SIMILARITY_MIN.to_string(),
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .context("setting the typo threshold")?;
     let rows = sqlx::query!(
         r#"SELECT c.kind, c.title, c.slug, c.search_text,
                   pranata_unaccent(lower(c.search_text)) AS "folded!",
@@ -151,7 +166,7 @@ pub async fn public(
              AND (c.kind <> 'announcement' OR (a.starts_on <= $2 AND a.ends_on >= $2))
              AND (to_tsvector('simple', pranata_unaccent(c.search_text))
                       @@ websearch_to_tsquery('simple', pranata_unaccent($3))
-                  OR word_similarity(pranata_unaccent(lower($3)), pranata_unaccent(lower(c.title))) >= $6)
+                  OR pranata_unaccent(lower(c.title)) %> pranata_unaccent(lower($3)))
            ORDER BY ts_rank(to_tsvector('simple', pranata_unaccent(c.search_text)),
                             websearch_to_tsquery('simple', pranata_unaccent($3)))
                     + word_similarity(pranata_unaccent(lower($3)), pranata_unaccent(lower(c.title))) DESC,
@@ -162,9 +177,8 @@ pub async fn public(
         q,
         PAGE,
         offset,
-        SIMILARITY_MIN,
     )
-    .fetch_all(db)
+    .fetch_all(&mut *tx)
     .await
     .context("searching content")?;
     let total = sqlx::query_scalar!(
@@ -175,15 +189,15 @@ pub async fn public(
              AND (c.kind <> 'announcement' OR (a.starts_on <= $2 AND a.ends_on >= $2))
              AND (to_tsvector('simple', pranata_unaccent(c.search_text))
                       @@ websearch_to_tsquery('simple', pranata_unaccent($3))
-                  OR word_similarity(pranata_unaccent(lower($3)), pranata_unaccent(lower(c.title))) >= $4)"#,
+                  OR pranata_unaccent(lower(c.title)) %> pranata_unaccent(lower($3)))"#,
         &kinds,
         today,
         q,
-        SIMILARITY_MIN,
     )
-    .fetch_one(db)
+    .fetch_one(&mut *tx)
     .await
     .context("counting search hits")?;
+    tx.commit().await.context("ending the search transaction")?;
     let items = rows
         .into_iter()
         .map(|row| {
