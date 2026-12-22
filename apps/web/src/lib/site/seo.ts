@@ -53,9 +53,11 @@ export function textFromHtml(html: string | null | undefined): string | null {
 // At most 160 characters, cut after a whole word.
 function clip(text: string): string {
 	if (text.length <= DESCRIPTION_MAX) return text;
-	const room = text.slice(0, DESCRIPTION_MAX - 1);
-	const end = room.lastIndexOf(" ");
-	return `${(end > 0 ? room.slice(0, end) : room).trimEnd()}…`;
+	// The words get 159 characters, the ellipsis the last. The search includes
+	// the 160th, so a word ending right at 159 is kept.
+	const end = text.lastIndexOf(" ", DESCRIPTION_MAX - 1);
+	const cut = end > 0 ? end : DESCRIPTION_MAX - 1;
+	return `${text.slice(0, cut).trimEnd()}…`;
 }
 
 function canonicalUrl(origin: string, seo: Seo): string {
