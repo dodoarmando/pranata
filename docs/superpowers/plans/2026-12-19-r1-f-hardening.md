@@ -4,13 +4,34 @@
 
 **Goal:** Close every follow-up that R1-A to R1-E deferred, so the R1 release starts from a code base with no known open defect. The order puts first what a visitor sees: the regency name, the map credit, slow search, the APBDes year error and duplicate list keys. Then come background-job hygiene, untested access paths, e2e independence, public-site hardening and tidy-ups. Last come the small tooling, infra and docs fixes the R1-E reviews parked.
 
-**Architecture:** No new subsystem. Changes stay inside the existing modules. The API gains one job kind (`withdraw_document`) and a sweep chain that cannot break. Its search predicate becomes index-friendly, and its app pool runs without JIT. The web app gains a few small shared helpers (`regencyLabel`, `keyed`, `OfficialCard`, `pickVariant`) that replace repeated code. The e2e specs set up their own data through the shared seed client instead of reading state left by an earlier test. Infra, CI and docs get the R1-E deferred minors.
+**Architecture:** No new subsystem. Changes stay inside the existing modules. The API gains one job kind (`withdraw_document`) and a sweep chain that cannot break. Its search predicate becomes index-friendly, and its app pool runs without JIT. The web app gains a few small shared helpers (`regencyLabel`, `keyed`, `OfficialCard`, `pickVariant`) that replace repeated code. The e2e specs set up their own data through the API instead of reading state left by an earlier test. Infra, CI and docs get the R1-E deferred minors.
 
 **Tech Stack:** As R0 to R1-E (spec section 8). No new dependency. The PostgreSQL facts this plan relies on are checked in the PostgreSQL 19 docs before Task 2 is coded (Context7 or postgresql.org): `pg_trgm`'s `%>` operator and its GIN support, `pg_trgm.word_similarity_threshold` set through `set_config(…, true)`, and the `jit` setting.
 
 **Spec:** `docs/superpowers/specs/2026-11-24-pranata-r1-cms-design.md` (D-02, D-06, D-07, D-08, D-09, D-11, D-12, D-14 to D-19, D-21, D-23 to D-25, D-28, D-31, D-33 to D-36, D-38 to D-43, D-45, D-46, D-49 to D-51, D-54 to D-58). Also read:
 - the R0 plan's roadmap row for R1-F and its section "Carry-over to the Hardening plan (R1-F)";
 - the R1-E SDD ledger's "Deferred minors", "Parked" and "Carry to R1-F" lines. This plan's table "Carry-over picked up" copies each of them, so the ledger can be deleted once this plan is on `main`.
+
+## Corrections made during execution
+
+Where execution proved this plan wrong. The sentences these corrections touch are fixed below.
+
+- Task 2: PostgreSQL 19 has `jit` off by default, so cold statistics plus JIT did not cause the slow search. The measured cost was the per-row work of the typo arm (520 ms, then 6 to 22 ms, at 20 000 rows). The `jit = off` pin stays as a guard. The 5.0 s itself did not reproduce on the demo seed.
+- Task 3: `documents sharing a file both show` guards rendering only; it passes on the old code, because a fresh document load never reconciles duplicate keys. Unit tests guard the call sites.
+- Task 4: a failed and a ready asset cannot share bytes (`media_assets.sha256` is unique). The real case is an identical upload that turns a failed asset back to pending, so the sweep decides and deletes under the asset's row lock.
+- Task 5: the function is `validate_with` (the existing one is `validate`), and it rejects a document past a limit; it does not drop it.
+- Task 6: `grants::for_role` replaces only the single-Role queries. `load_for_user`, `session::find` and `roles::details` keep one statement each, so that they read one snapshot and listing Roles stays one query; they share `Grants::from_row`.
+- Task 7: only `reorder` is shared; there is no `list_ordered`, because D-39 wants literal SQL in each module.
+- Task 9: `textFromHtml` is in `lib/site/seo.ts`.
+- Task 10: `/`, `/kontak` and `/wilayah` all load the map without the boundary; the interactive map fetches it in the browser. The failure message takes focus only after a tap. The `kontak` check is in `ssr-smoke.test.ts`.
+- Task 11: `pickVariant` takes the variants and a target width. The `content-labels.ts` import stays: the public models lack two types that the module needs.
+- Task 12: a retry already kept its pick index; the defect was that the end-of-batch reorder skipped a retried photo.
+- Task 13: `alreadySeeded` asks for the first seeded News Post, not the Village, which every main pod has. `just e2e` tears its pod down, so it cannot run twice on one pod.
+- Task 14: the arrange helper uses Playwright's request context, not `seed/client.ts`: Node's `fetch` cannot trust the pod's internal CA that way. A setup project saves the sessions.
+- Task 15: the D-38 rule had no lint fixture test to copy, and `admin-shell.test.ts` already covered `/masuk/` and `/akses/`.
+- Task 16: `config.rs` needed no change; the misleading message was in `check-split-version.sh`. The private-package message says the package must be public, because that lookup is anonymous.
+- Task 17: the lookup meant is in `release_checks.yml`, not `deploy.yml`, and was already right. The pre-split tests run in a container of their own.
+- Task 18: ghcr answers 401 or 403 for a private package. `podman image prune --all` does not stop `just rollback`, which then downloads the release again.
 
 ## Global Constraints
 
@@ -37,7 +58,7 @@
 1. **The first search after a bulk content load.** The demo seed has just run, statistics are cold, and a visitor searches `/cari?q=musyawarah`. The page answers well inside the 5 s SSR timeout, with no 500. Tests: `app_connections_run_without_jit` and `search_predicate_can_use_both_indexes` in `apps/api/tests/search.rs` (Task 2).
 2. **A village in a city (Kota) or with a two-word regency prefix.** The header, footer, contact page and dashboard read "Kota Pekanbaru" or "Kab. Administrasi Kepulauan Seribu", never "Kab. Kota …" or "Kab. Kabupaten …". Test `regencyLabel keeps Kota and shortens every Kabupaten` in `apps/web/src/lib/region-labels.test.ts` (Task 1).
 3. **Two Transparency Documents share one PDF, or two missions read the same.** Every item renders once, in order, on `/`, `/dokumen` and `/cari`, with no item dropped or repeated after hydration. Tests `keyed suffixes repeats` in `apps/web/src/lib/site/keys.test.ts` and `documents sharing a file both show` in `apps/web/e2e/public-info.spec.ts` (Task 3).
-4. **An image job exhausts its retries on a transient error** (full disk, storage down). The raw upload still carries GPS data, and it must not stay on disk. The next sweep deletes it, but keeps the file when a ready asset shares its bytes. Tests `sweep_deletes_the_raw_upload_of_a_failed_image` and `sweep_keeps_a_raw_file_a_ready_asset_shares` in `apps/api/tests/media.rs` (Task 4).
+4. **An image job exhausts its retries on a transient error** (full disk, storage down). The raw upload still carries GPS data, and it must not stay on disk. The next sweep deletes it, but keeps the file when an identical upload has turned the asset back to pending. Tests `sweep_deletes_the_raw_upload_of_a_failed_image`, `sweep_keeps_the_raw_upload_of_a_retried_image` and `sweep_waits_for_a_retry_in_flight` in `apps/api/tests/media.rs` (Task 4).
 5. **Storage refuses the delete when a document is withdrawn.** The PDF stops being public within minutes, not about 25 hours. Test `failed_withdrawal_is_retried_by_a_job` in `apps/api/tests/documents.rs` (Task 4).
 
 ---
@@ -116,11 +137,11 @@ The dataset stores regencies with their prefix ("Kabupaten Pelalawan", "Kota Pek
 
 **Decisions:** D-18, D-07
 
-After the demo seed, the first search took 5.0 s in PostgreSQL. The web's 5 s SSR timeout then turned `/cari?q=musyawarah` into a 500. There are two suspects, and the diagnosis must say which one it was:
-- **JIT.** `jit` is on by default. Cold statistics make the planner's cost cross `jit_above_cost`, and LLVM compiles for seconds on a small VPS.
+After the demo seed, the first search took 5.0 s in PostgreSQL. The web's 5 s SSR timeout then turned `/cari?q=musyawarah` into a 500. There were two suspects for the diagnosis to tell apart:
+- **JIT.** PostgreSQL 19 has `jit` off by default, so it was not the cause. A server that enables it could still spend seconds in LLVM on a small VPS.
 - **The predicate.** `word_similarity(…) >= $6` in an `OR` cannot use `content_items_title_trgm`, so every search scans the published rows.
 
-This task fixes both, because each one is a real cost on its own.
+This task fixes the predicate, and pins `jit` off as a guard.
 
 **Files:**
 - Modify: `apps/api/src/search.rs`, `apps/api/src/db.rs`, `apps/api/tests/search.rs`, `apps/api/.sqlx/`.
@@ -217,7 +238,7 @@ This task fixes both, because each one is a real cost on its own.
 
 - [ ] **Step 1: Write the failing tests:**
   - `media.rs`: `sweep_deletes_the_raw_upload_of_a_failed_image` (an image asset marked failed by exhausting its attempts, its original aged past the grace period → deleted by `sweep_orphans`);
-  - `media.rs`: `sweep_keeps_a_raw_file_a_ready_asset_shares` (a failed and a ready asset with the same bytes → the file stays);
+  - `media.rs`: `sweep_keeps_the_raw_upload_of_a_retried_image` (an identical upload turns the failed asset back to pending → the file stays) and `sweep_waits_for_a_retry_in_flight`;
   - `jobs.rs`: `next_sweep_is_queued_with_the_done_mark` (a succeeding sweep handler → the done row and exactly one new open sweep 24 h ahead);
   - `jobs.rs`: `a_stale_sweep_result_queues_nothing` (the attempt number moved on → no new sweep);
   - `jobs.rs`: `the_worker_restarts_a_failed_sweep_chain` (`run_worker_every` with `sweep_check` 50 ms; the open sweep is marked failed → an open sweep exists again within 1 s);
@@ -243,14 +264,14 @@ This task fixes both, because each one is a real cost on its own.
 - `has_srgb_colorants` becomes `fn is_srgb(profile: &ColorProfile, srgb: &ColorProfile) -> bool`. It is true only when both the colorants and the red, green and blue tone-response curves match sRGB (within the tolerance the colorant check uses today). Any other profile is converted to sRGB.
 - `rich_text`:
   - `pub struct Limits { pub max_nodes: usize, pub max_depth: usize }`, with `pub const LIMITS: Limits` holding today's 200 000 and 32;
-  - `pub fn sanitize_with(doc: &Value, limits: Limits) -> …`, with today's return type;
+  - `pub fn validate_with(doc: &Value, limits: Limits) -> …`, with today's return type;
   - the existing public function calls it with `LIMITS`.
 
   The node-limit test uses `Limits { max_nodes: 100, .. }` and a 101-node document. The 200 001-node document that peaked near 290 MB RSS, and once crashed a full test run with SIGSEGV, goes away. One test keeps pinning the production value (`LIMITS.max_nodes == 200_000`).
 
 - [ ] **Step 1: Write the failing tests:**
   - `media.rs`: `srgb_primaries_with_another_curve_are_converted` (the fixture's output pixels differ from the input's, as they would after a gamma 1.8 → sRGB conversion; a plain sRGB JPEG is still passed through untouched);
-  - `rich_text.rs`: `node_limit_drops_the_document_past_the_limit` with the small limit.
+  - `rich_text.rs`: `node_limit_rejects_a_document_past_the_limit` with the small limit.
 - [ ] **Step 2: Run** `cargo test -p pranata --test media --test rich_text` → FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** `just check-api` → PASS.
@@ -270,7 +291,7 @@ This task fixes both, because each one is a real cost on its own.
 **Interfaces:**
 - `access::grants`:
   - `pub async fn for_role(conn: &mut PgConnection, role: RoleId) -> anyhow::Result<Grants>`, where `Grants` holds the Role's id, name, `is_administrator` and its `PermissionSet` (the type the four loaders return today, whatever its current name);
-  - `access::load_for_user`, `access::load_role`, `session::find` and `roles::details` call it instead of their own queries;
+  - it replaces the single-Role queries; `access::load_for_user`, `session::find` and `roles::details` keep their own statement and share `Grants::from_row`;
   - the Audit Log's role names and the HTTP answers are unchanged.
 - `passkey::lock_active_user` reuses `users::lock_target`'s query: move it into a `pub(crate)` function in `access/users.rs`, so there is one query.
 - The import cycle between `http/auth.rs` and `http/passkeys.rs` ends. What both use (the session cookie helpers and the sign-in answer) moves into a new `http/session_cookie.rs`, and each module imports only from there.
@@ -312,7 +333,7 @@ This task fixes both, because each one is a real cost on its own.
 **Interfaces:**
 - `government::current()` and `held_titles()` read with their own narrow queries (the current Tenure per Position, and titles only) instead of loading the full list.
 - `ordering`:
-  - `pub async fn list_ordered<T>(…)` and `pub async fn reorder(…)` serve the three status-less ordered lists (Partners, Quick Links, Categories);
+  - `pub async fn reorder(…)` serves the three status-less ordered lists (Partners, Quick Links, Categories);
   - each module keeps its own row type and audit `object_type`;
   - choose the generic shape from the three current copies, and do not widen it beyond them.
 - `slug::change` assumes its callers' validation (it is `pub(crate)` and documented as such), and the checks it repeats go away. The 301 tests from D-25 stay green.
@@ -366,7 +387,7 @@ This task fixes both, because each one is a real cost on its own.
 
 **Files:**
 - Modify: `apps/web/src/lib/site/seo.ts` (+ test), `apps/web/src/lib/site/structured-data.ts` (+ test), `apps/web/src/lib/site/xml.ts` (+ test), `apps/web/src/lib/site/search-params.ts` (+ test).
-- Modify: `apps/web/src/routes/robots[.]txt.ts`, `apps/web/src/routes/rss[.]xml.ts`, `apps/web/src/routes/sitemap[.]xml.ts`, `apps/web/src/lib/rich-text.ts` (`textFromHtml`) and its test.
+- Modify: `apps/web/src/routes/robots[.]txt.ts`, `apps/web/src/routes/rss[.]xml.ts`, `apps/web/src/routes/sitemap[.]xml.ts`, `textFromHtml` in `apps/web/src/lib/site/seo.ts`.
 - Modify: `apps/api/src/sitemap.rs`, `apps/api/tests/sitemap.rs`.
 
 **Interfaces:**
@@ -403,10 +424,10 @@ This task fixes both, because each one is a real cost on its own.
 - Create: `apps/web/src/lib/site/coordinates.ts`, with `coordinates` moved there from `lazy-village-map.tsx`.
 
 **Interfaces:**
-- `GET /api/public/village/map?boundary=false`: the same answer with `boundary: null`. Without the parameter, or with any other value, the boundary is included, as today. This is an additive contract change, so 0.6.x ignores it. Run `just gen`. `/kontak` and `/wilayah` pass `{ boundary: "false" }`; the home page keeps the boundary.
+- `GET /api/public/village/map?boundary=false`: the same answer with `boundary: null`. Without the parameter, or with any other value, the boundary is included, as today. This is an additive contract change, so 0.6.x ignores it. Run `just gen`. The `/`, `/kontak` and `/wilayah` loaders pass `{ boundary: "false" }`; the interactive map fetches the boundary in the browser.
 - `LazyVillageMap`:
   - while the map chunk loads, its container has `aria-busy="true"`;
-  - on a load failure it shows "Peta gagal dimuat." and a `Coba lagi` button (from `components/ui`), and moves focus to that message;
+  - on a load failure it shows "Peta gagal dimuat." and a `Coba lagi` button (from `components/ui`), and, when a tap asked for the map, moves focus to that message;
   - its live region (`role="status"`) is rendered empty from the first paint and filled later, so screen readers announce the change.
 - The boundary stroke uses the computed `--primary` colour, as the markers do; `#006d4b` is only the fallback.
 - An unknown Landmark category renders `Lainnya`: `landmarkLabel(category: string): string` falls back to `CATEGORY_LABELS.other`.
@@ -414,7 +435,7 @@ This task fixes both, because each one is a real cost on its own.
 - [ ] **Step 1: Write the failing tests:**
   - `village_map.rs`: `public_map_without_boundary`;
   - `landmark-labels.test.ts` (new): `unknown category reads Lainnya`;
-  - `public-village.spec.ts`: `map load failure offers a retry` (block the map chunk with `page.route`, assert the message and the button have focus, unblock, click → the map renders) and `kontak does not fetch the boundary` (the SSR answer's size, or a network assertion on the document's API calls through the e2e API log; choose the one the stack exposes).
+  - `public-village.spec.ts`: `map load failure offers a retry` (block the map chunk with `page.route`, assert the message has focus and the button is the next tab stop, unblock, click → the map renders) and, in `ssr-smoke.test.ts`, `kontak does not fetch the boundary`.
 - [ ] **Step 2: Run** the tests → FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** `just check`, then `just e2e` → PASS.
@@ -435,11 +456,10 @@ This task fixes both, because each one is a real cost on its own.
 **Interfaces:**
 - **Escape.** One `keydown` listener on `document`, owned by the site layout, closes whichever of the drawer and the a11y panel is open, the last opened first. The per-component listeners go away.
 - **Drawer.** The drawer's `top` is recomputed on `resize` and `orientationchange`, not only when it opens.
-- **Image variants.** `export function pickVariant(media: MediaRef, minWidth: number): MediaVariant` in `lib/media.ts` is the one chooser. `seo.ts`, `structured-data.ts` and `media-image.tsx` call it (four copies become one).
+- **Image variants.** `pickVariant(variants, target)` in `lib/media.ts` is the one chooser: the smallest variant at least as wide, else the widest. `seo.ts`, `structured-data.ts` and `media-image.tsx` call it (four copies become one).
 - **Helpers.**
   - `lib/site/filters.ts` holds the category-chip and year-option helpers that the list routes repeat. Name them after what the current copies do; the copies go away.
   - `profil.tsx` finds its menu group by `PageMenu` value (`profile`, or whatever the generated enum names it), not by the label "Profil".
-  - `lib/content-labels.ts` imports its types from `@/api/public/model`, not `@/api/generated/model`.
 - **e2e.**
   - The a11y persistence test blocks module scripts (`page.route("**/*.js", r => r.abort())` after the first load), reloads, and asserts the saved settings are applied. That proves the pre-paint script, not hydration, applied them.
   - `the lightbox opens a new tab on modifier click` (Ctrl or Meta click on a gallery photo leaves the page in place).
@@ -461,7 +481,7 @@ This task fixes both, because each one is a real cost on its own.
 
 **Interfaces:**
 - **Album uploads.**
-  - A photo retried after a failed attach takes its place by pick order, not by readiness: the attach queue records the pick index, and a retry keeps it.
+  - A photo retried after a failed attach takes its place by pick order, not by readiness: a retried photo is placed next to its batch neighbours by the pick index, which a retry keeps.
   - When the admin leaves the album screen mid-batch, the remaining attaches still finish. The pick-order reorder then runs once all attaches settle, from the queue, not from the unmounted screen.
   - If that cannot be done without a mounted screen, the screen instead warns before leaving while a batch is running ("Unggahan belum selesai. Tinggalkan halaman?"). Record which one was built.
 - **`ContentListScreen`** reads `?tab=` on every navigation (from the route's search), not only at mount.
@@ -488,14 +508,14 @@ This task fixes both, because each one is a real cost on its own.
 - Modify: `apps/web/e2e/seed/run.ts`, `apps/web/e2e/seed/site-seed.ts`, `infra/dev/stack.sh`, `apps/web/seed/demo/content.ts`, `apps/web/e2e/public-news.spec.ts`, `apps/web/e2e/demo-seed.spec.ts`, the refusal spec that uses the fixed username `tautan`, the k6 scenario under `load/`.
 
 **Interfaces:**
-- `alreadySeeded` is true only when the Village exists and `site-seed.json` exists. `stack.sh up` deletes a stale `site-seed.json` before seeding a fresh pod.
+- `alreadySeeded` is true only when the first seeded News Post is public and `site-seed.json` exists. `stack.sh up` deletes a stale `site-seed.json` before seeding a fresh pod.
 - The demo seed's dates and fiscal years are relative to the day it runs: this year and last year for APBDes and Indeks Desa, and Events around today. Fixed years go away, so the seed does not go stale.
 - `public-news.spec.ts` reads the published total from the API, or from the seed's record, instead of assuming at most 18 posts.
 - The refusal spec's username gets a per-run suffix (`tautan-${Date.now().toString(36)}`), so a CI retry does not collide.
 - The k6 image picker reads `srcset` and requests the variant a 390 px screen would pick.
 - `public-news.spec.ts`'s 3 s `waitForTimeout` (the hydration-reload check) becomes an assertion: no second `document` request within that window (`page.waitForEvent("request", …)` raced against a 3 s timer, expecting the timer).
 
-- [ ] **Step 1: Change** the seed and `stack.sh` first, then run `just e2e` twice in a row without tearing down → the second run starts from a fresh, correct seed.
+- [ ] **Step 1: Change** the seed and `stack.sh` first, then seed a pod that has a stale `site-seed.json` → the record is replaced.
 - [ ] **Step 2: Change** the specs and the k6 picker. Run `just e2e`, `just seed-check` and `just load` → PASS.
 - [ ] **Step 3: Commit** one commit per item (`test(web): …`, `fix(web): …` for the seed, `fix(infra): …` for `stack.sh`).
 
@@ -503,19 +523,19 @@ This task fixes both, because each one is a real cost on its own.
 
 **Decisions:** D-40, D-09
 
-The admin specs run as serial stories: a retry starts mid-story, and one test's leftovers break the next. Each test should arrange its own data through the API, using the shared client `apps/web/seed/client.ts`.
+The admin specs run as serial stories: a retry starts mid-story, and one test's leftovers break the next. Each test should arrange its own data through the API.
 
 **Files:**
 - Modify: `apps/web/e2e/access.spec.ts`, `apps/web/e2e/village.spec.ts`, `apps/web/e2e/content.spec.ts`, `apps/web/e2e/website.spec.ts`, `apps/web/e2e/admin-profile.spec.ts`.
 - Create: `apps/web/e2e/helpers/arrange.ts`.
 
 **Interfaces:**
-- `e2e/helpers/arrange.ts` exports API-level setup built on `seed/client.ts`:
-  - `signedInAs(role)`: a cookie jar for a fresh User of a fresh Role with the named Permissions;
+- `e2e/helpers/arrange.ts` exports API-level setup built on Playwright's `APIRequestContext`:
+  - `aSignedInUser(…)` and `aRole(…)`: a fresh User of a fresh Role with the named Permissions;
   - `aPosition()`, `anOfficial()`, `aHamlet()`, `aNewsPost(state)`, `anAlbum()`, and the like.
 
   Each names its objects with a per-test suffix (`testInfo.testId` shortened), so tests never share an object they change. Only add the helpers the specs need.
-- Sign-in budget. All specs share one client IP against the per-IP burst of 20 sign-ins. API arranges use one cached administrator session per worker (`storageState` written once by a setup project). Only tests whose subject is signing in sign in through the UI.
+- Sign-in budget. All specs share one client IP against the per-IP burst of 20 sign-ins. API arranges use cached administrator sessions, one per admin spec (`storageState` written by a setup project). Only tests whose subject is signing in sign in through the UI.
 - Serial mode stays only in `setup.spec.ts` (the wizard is a story on an empty Installation) and `demo-seed.spec.ts`, both with `retries: 0` and a comment saying why. The other admin specs drop `test.describe.configure({ mode: "serial" })`.
 - Fixed waits go away:
   - `access.spec.ts`'s two 500 ms waits become assertions that no toast and no dialog appear (`expect(…).toHaveCount(0)` after the next settled network idle);
@@ -547,8 +567,8 @@ The admin specs run as serial stories: a retry starts mid-story, and one test's 
 - `apps/web` `test` no longer builds twice in `check-web`: `just check-web` builds once and runs the test script with a flag (or a second script, `test:built`) that skips the build.
 - `scripts/*.ts` (`dev.ts`, `place-admin-assets.ts`) are type-checked by `bun run typecheck`.
 - `place-admin-assets.ts` gets a test: it copies `dist/admin/admin-app/**` to `dist/client/admin-app/**`, and fails when the source is missing.
-- The admin Biome override gets a lint fixture test, the same way the D-38 rule is proven: one file that breaks the import boundary, and the expected lint error.
-- `admin-shell.test.ts` adds: `/masuk/` and `/akses/` (trailing slash) are admin paths.
+- The admin Biome override and the D-38 rule get a lint fixture test: a file that breaks each, and the expected lint error.
+- `admin-shell.test.ts` covers `/masuk/` and `/akses/` (trailing slash) as admin paths (it already did).
 - The `justfile` `playwright-install` comment sits above its own recipe.
 
 - [ ] **Step 1: Write the failing tests,** then implement each item. Run `bun test tools/trace`, `just check-trace-strict`, `just lint` and `just check-web` → PASS.
@@ -559,7 +579,7 @@ The admin specs run as serial stories: a retry starts mid-story, and one test's 
 **Decisions:** D-43, D-45, D-46, D-50
 
 **Files:**
-- Modify: `.github/workflows/ci.yml`, `justfile`, `tools/ci/publish-images.test.sh`, `tools/ci/check-split-version.sh` (+ test), `tools/ci/previous-release.sh` (+ test), `infra/dev/stack.sh`, `apps/api/src/config.rs`.
+- Modify: `.github/workflows/ci.yml`, `justfile`, `tools/ci/publish-images.test.sh`, `tools/ci/check-split-version.sh` (+ test), `tools/ci/previous-release.sh` (+ test), `infra/dev/stack.sh`.
 
 **Interfaces:**
 - `publish-images.test.sh` refuses to run unless `podman info --format '{{.Store.GraphRoot}}'` is the temporary graph root it set, because a remote podman ignores `CONTAINERS_STORAGE_CONF`.
@@ -567,13 +587,13 @@ The admin specs run as serial stories: a retry starts mid-story, and one test's 
 - `check-split-version.sh` also checks before the tag `v<split>` exists: on a release PR whose version equals `pranata_split_migrate_since`, `MigrationConfig` must be present in the tree.
 - `just compat` runs the cheap guards (`check-split-version`, the previous-release lookup) before building images, and installs Playwright browsers only once (drop the duplicate install between the recipe and the job).
 - `previous-release.sh`:
-  - when a ghcr pull answers 401, it prints `ghcr.io/dodoarmando/pranata-<name> is private or missing; make the package public or log in with read:packages`;
+  - when ghcr answers 401 or 403, it prints `<registry>/pranata-<name> is private or missing; this lookup is anonymous, so the package must be public`;
   - when the N image is missing, `assert_runs_release` fails with a message, instead of passing on an empty own-ID.
 - The image-identity failure path in the compat swap is run once end to end: a test feeds a wrong image ID and expects the named failure.
-- `config.rs`: the configuration-rename hazard message names the old and new variable and the release that renamed it, so it no longer reads as a missing variable.
+- `check-split-version.sh`: when `config.rs` is not at its path, it says so, instead of claiming the release was cut without the split step.
 - `check-workflows.sh` no longer flags `;&|<>` inside a `#` comment.
 
-- [ ] **Step 1: Write the failing tests** in `check-split-version.test.sh`, `previous-release.test.sh` and the API's `config` unit tests, and add a case for a comment line to the `check-workflows` self-test. Run `just test-ci-scripts` → FAIL.
+- [ ] **Step 1: Write the failing tests** in `check-split-version.test.sh`, `previous-release.test.sh` and add a case for a comment line to the `check-workflows` self-test. Run `just test-ci-scripts` → FAIL.
 - [ ] **Step 2: Implement.** Run `just test-ci-scripts`, `just lint`, `just compat` → PASS. Push and check that CI is green.
 - [ ] **Step 3: Commit** one commit per item (`ci: …`, `fix(tools): …`, `fix(api): …`).
 
@@ -585,10 +605,10 @@ The admin specs run as serial stories: a retry starts mid-story, and one test's 
 - Modify: `infra/deploy.yml`, `infra/rollback.yml`, `infra/roles/pranata/tasks/{switch_release,ssh,base}.yml`, `infra/roles/pranata/templates/Caddyfile.j2`, `infra/test/run.sh`, `infra/test/retention.py`, `infra/check.sh`, `infra/roles/pranata/tasks/firewall.yml` or the ruleset checker that holds `harmless()`.
 
 **Interfaces:**
-- `deploy.yml` var lookups use `lookup('vars', name, default='')`, so a missing variable reaches the play's own `fail_msg`.
+- The variable lookups of a deploy (`release_checks.yml`) use `default=''`, so a missing variable reaches the play's own `fail_msg`.
 - Rescue path: restoring `.pranata-version` in the rescue block is its own task with `ignore_errors: false` and a distinct failure message (`could not restore .pranata-version after a failed switch`), so it cannot mask `pranata_switch_failed`.
 - `run.sh`:
-  - the refusal test restores `.kept` in a `trap`, so a failed assertion still restores it;
+  - the refusal test restores `.kept` before its assertion is judged, so a failed assertion still restores it;
   - `expect_sign_in` prints the actual output when it is not `1`;
   - the postgres image comes from `defaults/main.yml` through a small `yq`-free reader shared with the backup-keep parsing: one function `default_of <key>` that uses `python3 -I -c` with `yaml.safe_load`, replacing both `sed` readers;
   - the secret-rotation test also asserts that the Podman secret's `UpdatedAt` changed.
@@ -597,12 +617,12 @@ The admin specs run as serial stories: a retry starts mid-story, and one test's 
 - `pranata_in_container` is asserted in `check.sh`'s container case.
 - `ssh.yml` reads the home directory with `ansible.builtin.getent` and `register:`, then uses `pranata_getent.ansible_facts.getent_passwd`, instead of the injected `getent_passwd` fact that ansible-core 2.24 deprecates.
 - `harmless()` in the ruleset checker handles a dict `right` (a set or a map) without a `TypeError`.
-- `retention.py`: test the count 0 case (`keep_monthly: 0` keeps no monthly snapshot). The restic wrong-password test deletes its password file in a `finally`.
+- `retention.py`: test the count 0 case (`keep_monthly: 0` keeps no monthly snapshot). The restic wrong-password test (`run.sh`) deletes its password file on both outcomes.
 - Two tests that R1-E left as "rendered only":
   - `in-place upgrade of a pre-split Installation`: provision with `pranata_version` below the split, then deploy the current version, and assert the migrate unit and both env files;
   - `rollback below the split through the role`: deploy the current version, run `just rollback`, and assert that the old `api.env` shape is back and the API is healthy.
 
-  Both go in `infra/test/run.sh`.
+  Both go in `infra/test/run.sh`, in a second container of their own.
 
 - [ ] **Step 1: Write the failing assertions** in `run.sh`, `check.sh` and `retention.py`. Run `just check-infra` → FAIL where expected.
 - [ ] **Step 2: Implement.** Run `just check-infra` and `just infra-test` → PASS. The village network can be very slow; if `infra-test` stalls on downloads, record it and re-run when the network recovers, before the PR is merged.
@@ -620,15 +640,15 @@ The admin specs run as serial stories: a retry starts mid-story, and one test's 
 - `infra/README.md`:
   - the restore pipe runs under `set -o pipefail`;
   - the restore rehearsal ends with `restic check` on the copied repository;
-  - the image-cleanup advice is `podman image prune -f` (dangling only), with a warning that `--all` deletes the previous release's image and breaks `just rollback`;
+  - the image-cleanup advice is `podman image prune -f` (dangling only), with a warning that `--all` deletes the previous release's image, so `just rollback` must download it again;
   - `just create-admin` asks for the vault password, with the reason;
-  - a private ghcr package answers 401, and what to do about it;
+  - a private ghcr package answers 401 or 403, and what to do about it;
   - the Esri attribution note matches Task 1.
 - `infra/inventory.example.yml`: `pranata_version` gets a placeholder (`"X.Y.Z"`) and the comment "the release to run; see the GitHub releases page", instead of a version that goes stale.
 - `SOURCE.md`: try once more to read the national totals from the Kepmendagri No. 300.2.2-2430 Tahun 2025 attachment, or from the data.go.id recap.
   - If one can be read, record the figures, the source URL and the date. When they match 75,266 desa and 8,496 kelurahan, say they are confirmed. When they differ, stop and report to the maintainer, because the dataset would need to be rebuilt.
   - If neither can be read, record the attempt and the date, and keep the secondary-source note.
-- The R0 plan gains a section "Watch items for R2" after the R1-F carry-over, with the three watch items from this plan's "Carry-over this plan adds". The plan PR has already added the "Picked up by the R1-F plan" line and the new roadmap row.
+- The R0 plan gains a section "Watch items for R2" after the R1-F carry-over, with the three watch items from this plan's "Carry-over this plan adds", and what execution added. The plan PR has already added the "Picked up by the R1-F plan" line and the new roadmap row.
 
 - [ ] **Step 1: Make the edits.** Run `just check` (it includes the docs checks and `check-village-data`) → PASS.
 - [ ] **Step 2: Commit** one commit per file group (`docs(release): …`, `docs(infra): …`, `docs(api): …`, `docs(plan): …`).
@@ -707,11 +727,11 @@ Task 18 records them in the R0 plan under a new heading, "Watch items for R2".
 The spec leaves these open. Correct them before execution if they are wrong.
 
 - **R1-F also takes the R1-E ledger's deferred minors** (tooling, infra, docs), not only the R0 plan's R1-F list. Otherwise they would stay only in a git-ignored ledger. So the roadmap row's scope widens.
-- **The app pool runs without JIT,** and the search typo arm uses `%>`. Both fixes go in, whichever one the diagnosis blames, because each is a cost on its own.
+- **The app pool runs without JIT,** and the search typo arm uses `%>`. The predicate was the cost; `jit` is already off by default in PostgreSQL 19, and the pin is a guard.
 - **A failed PDF withdrawal is retried as a job instead of raising an alert.** Pranata has no in-app alerting; monitoring is push-based pings and an uptime check (spec section 9). A retry closes the window in minutes, and an `error` log remains when even the enqueue fails.
 - **The raw upload of a failed image is deleted by the sweep,** not by the job's last failure. One place deletes files, and it already handles shared bytes and the grace period.
 - **List keys:** repeats get a `~n` suffix through `keyed`. The public schemas get no new `id` fields, so there is no contract change for a rendering concern.
 - **The in-layout error check moves to the SSR smoke test,** because a fixed APBDes year no longer fails, and there is no other natural failing loader. That block loses its axe check: no e2e path makes a public loader fail on its own once the APBDes bug is fixed. The SSR test still pins its structure (one main, one header, the skip link and the menu), which is what axe found wrong before. If a later route gains a natural loader failure, move the axe check back to e2e.
 - **`login_failures_username_at_idx` is dropped in R1** only if 0.6.0's queries all filter by `kind` (Task 6 checks this first).
-- **The admin e2e specs become independent,** with an API-level arrange helper and one cached admin session per worker. Only `setup.spec.ts` and `demo-seed.spec.ts` stay serial, with no retries.
+- **The admin e2e specs become independent,** with an API-level arrange helper and cached admin sessions. Only `setup.spec.ts` and `demo-seed.spec.ts` stay serial, with no retries.
 - **Tasks 1–3 go first** so that release 0.6.1 (#130) ships them.
