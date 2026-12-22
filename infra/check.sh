@@ -223,6 +223,31 @@ ansible-playbook -i localhost, "$work/in-container.json" >"$work/in-container.lo
     { cat "$work/in-container.log" >&2; echo "check-infra: pranata_in_container is wrong" >&2; exit 1; }
 echo "  true in a container; false on a VPS, on a container host and without facts"
 
+# ansible-core 2.24 stops putting facts in top-level variables (getent_passwd
+# and the like), so the role must read what a task registers. ssh.yml needs a
+# server; test/run.sh runs it with the same setting.
+echo "check-infra: no injected facts"
+cat >"$work/user-env.yml" <<'YAML'
+- name: Run the user lookup of the role
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    pranata_user: root
+  tasks:
+    - name: Look up the user
+      ansible.builtin.include_role:
+        name: pranata
+        tasks_from: user_env
+        public: true
+    - name: Check what it found
+      ansible.builtin.assert:
+        that: pranata_user_env.XDG_RUNTIME_DIR == '/run/user/0'
+YAML
+ANSIBLE_INJECT_FACT_VARS=False ansible-playbook -i localhost, "$work/user-env.yml" >"$work/user-env.log" 2>&1 ||
+    { cat "$work/user-env.log" >&2; echo "check-infra: user_env.yml reads an injected fact" >&2; exit 1; }
+echo "  user_env.yml works without them"
+
 vars='{"pranata_domain":"localhost","pranata_version":"0.0.0","pranata_release":"0.0.0","pranata_tls":"internal","pranata_db_owner_password":"owner","pranata_db_app_password":"app","pranata_purge_token":"token","pranata_media_dir":"/home/pranata/media"}'
 # render <template> <dest> [extra vars as JSON]
 render() {
