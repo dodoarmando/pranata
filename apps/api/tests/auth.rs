@@ -784,7 +784,10 @@ async fn extractor_fails_closed_outside_the_guarded_router(pool: PgPool) {
 #[test]
 fn debug_output_redacts_secrets() {
     use pranata::auth::{CurrentUser, NewUser, session::NewSession};
-    use pranata::http::auth::{LoginRequest, RedeemAccessLinkRequest, SessionInfo};
+    use pranata::http::{
+        auth::{LoginRequest, RedeemAccessLinkRequest},
+        session_cookie::SessionInfo,
+    };
 
     let login: LoginRequest = serde_json::from_value(
         json!({"username": "budi", "password": "hunter2-secret", "remember": true}),

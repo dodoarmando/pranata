@@ -25,7 +25,7 @@ use crate::{
     audit::{self, AuditCursor, AuditFilter, AuditRow},
     auth::CurrentUser,
     error::Problem,
-    http::auth::no_store,
+    http::session_cookie::no_store,
     ids::UserId,
     village,
 };

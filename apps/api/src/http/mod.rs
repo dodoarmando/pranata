@@ -27,6 +27,7 @@ pub mod request_id;
 pub mod roles;
 pub mod search;
 pub mod security_headers;
+pub mod session_cookie;
 pub mod setup;
 pub mod sitemap;
 pub mod users;

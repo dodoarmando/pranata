@@ -28,8 +28,8 @@ use crate::{
     },
     error::Problem,
     http::{
-        auth::{SessionInfo, begin_session, no_store},
         json::ApiJson,
+        session_cookie::{SessionInfo, begin_session, no_store},
     },
     ids::PasskeyId,
 };

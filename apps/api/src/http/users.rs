@@ -21,7 +21,7 @@ use crate::{
     },
     auth::{CurrentUser, session::AuthSession},
     error::Problem,
-    http::{auth::no_store, json::ApiJson},
+    http::{json::ApiJson, session_cookie::no_store},
     ids::UserId,
 };
 
