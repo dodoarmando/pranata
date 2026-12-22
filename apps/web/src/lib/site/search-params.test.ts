@@ -32,6 +32,13 @@ describe("searchQuery", () => {
 		});
 	});
 
+	it("searchQuery trims after cutting", () => {
+		expect(searchQuery(`${"a".repeat(99)} lagi`)).toEqual({
+			q: "a".repeat(99),
+			tooShort: false,
+		});
+	});
+
 	it("flags queries under 2 characters", () => {
 		expect(searchQuery(undefined)).toEqual({ q: "", tooShort: true });
 		expect(searchQuery(" a ")).toEqual({ q: "a", tooShort: true });

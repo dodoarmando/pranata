@@ -41,11 +41,11 @@ const QUERY_MAX = 100;
 const QUERY_MIN = 2;
 
 // The words to search: trimmed and cut to 100 characters, as the API takes
-// them; under 2 characters the page asks for more without calling the API.
+// them (the cut may end on a space, which the API would trim again); under 2 characters the page asks for more without calling the API.
 export function searchQuery(q: string | undefined): {
 	q: string;
 	tooShort: boolean;
 } {
-	const text = (q ?? "").trim().slice(0, QUERY_MAX);
+	const text = (q ?? "").trim().slice(0, QUERY_MAX).trimEnd();
 	return { q: text, tooShort: text.length < QUERY_MIN };
 }
