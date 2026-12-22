@@ -162,6 +162,11 @@ test("map markers take the village colour and name landmarks", async ({
 	// The seed's colour, #7a2e0e, as the layout's --primary computes.
 	const office = page.locator(".leaflet-marker-icon path").first();
 	await expect(office).toHaveAttribute("fill", "rgb(122, 46, 14)");
+	// So does the boundary.
+	await expect(page.locator(".leaflet-overlay-pane path")).toHaveAttribute(
+		"stroke",
+		"rgb(122, 46, 14)",
+	);
 
 	const [school] = SEED.map.landmarks;
 	await page.getByRole("button", { name: school?.name }).click();
