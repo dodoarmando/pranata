@@ -42,6 +42,8 @@ import {
 import type {
 	CreatedUser,
 	Edition,
+	HomeHero,
+	HomeHeroUpdate,
 	MediaAsset,
 	Member,
 	NewPosition,
@@ -73,6 +75,10 @@ import {
 	getPutVillageBoundaryUrl,
 	getPutVillageMapUrl,
 } from "../../src/api/generated/village-map/village-map";
+import {
+	getGetHomeHeroUrl,
+	getPutHomeHeroUrl,
+} from "../../src/api/generated/website/website";
 import { doc, SEED } from "../seed/site-seed";
 import {
 	ORIGIN,
@@ -85,6 +91,9 @@ import {
 	villageAdminAccessLink,
 	WEBSITE_ADMIN_PASSWORD,
 	WEBSITE_ADMIN_USERNAME,
+	WEBSITE_ADMIN2_PASSWORD,
+	WEBSITE_ADMIN2_USERNAME,
+	websiteAdmin2AccessLink,
 	websiteAdminAccessLink,
 } from "../stack";
 
@@ -114,6 +123,11 @@ export const ADMINISTRATORS = {
 		username: WEBSITE_ADMIN_USERNAME,
 		password: WEBSITE_ADMIN_PASSWORD,
 		accessLink: websiteAdminAccessLink,
+	},
+	website: {
+		username: WEBSITE_ADMIN2_USERNAME,
+		password: WEBSITE_ADMIN2_PASSWORD,
+		accessLink: websiteAdmin2AccessLink,
 	},
 } satisfies Record<string, Administrator>;
 
@@ -158,7 +172,7 @@ export async function arrange(context: APIRequestContext) {
 	const { csrf_token: csrf } = (await me.json()) as { csrf_token: string };
 
 	async function send<T>(
-		method: "GET" | "POST" | "PUT" | "DELETE",
+		method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
 		path: string,
 		data?: unknown,
 	): Promise<T> {
@@ -181,6 +195,7 @@ export async function arrange(context: APIRequestContext) {
 		get: <T>(path: string) => send<T>("GET", path),
 		post: <T>(path: string, data?: unknown) => send<T>("POST", path, data),
 		put: <T>(path: string, data: unknown) => send<T>("PUT", path, data),
+		patch: <T>(path: string, data: unknown) => send<T>("PATCH", path, data),
 		delete: (path: string) => send<void>("DELETE", path),
 		upload: async (
 			kind: "image" | "document",
@@ -505,6 +520,23 @@ export async function setBoundary(api: Api): Promise<void> {
 		getPutVillageBoundaryUrl(),
 		JSON.parse(readFileSync(file, "utf8")),
 	);
+}
+
+// The seed's heading and lead, no button and no photo, with `change` over them.
+export async function setHero(
+	api: Api,
+	change: Partial<Omit<HomeHeroUpdate, "updated_at">> = {},
+): Promise<void> {
+	const current = await api.get<HomeHero>(getGetHomeHeroUrl());
+	await api.put(getPutHomeHeroUrl(), {
+		heading: SEED.hero.heading,
+		lead: SEED.hero.lead,
+		button_label: null,
+		button_target: null,
+		photo_asset_id: null,
+		...change,
+		updated_at: current.updated_at,
+	});
 }
 
 // Editions are unique by year: a test that records one clears its year first
