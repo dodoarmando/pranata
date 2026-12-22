@@ -36,9 +36,9 @@ const village = {
 };
 
 // Runs the real built Start handler (through our entry) in a Bun child process.
-const script = `
+const script = (path: string) => `
 const entry = (await import(${JSON.stringify(serverEntry)})).default;
-const res = await entry.fetch(new Request("http://localhost/"));
+const res = await entry.fetch(new Request("http://localhost${path}"));
 console.log(JSON.stringify({
 	status: res.status,
 	csp: res.headers.get("content-security-policy"),
@@ -55,12 +55,17 @@ describe("start ssr smoke", () => {
 			res.end(JSON.stringify(village));
 		} else if (req.url === "/api/public/pages") {
 			res.end("[]");
+		} else if (failNews && req.url?.startsWith("/api/public/news")) {
+			res.statusCode = 500;
+			res.end(JSON.stringify({ status: 500, code: "internal" }));
 		} else {
 			res.statusCode = 404;
 			res.end(JSON.stringify({ status: 404, code: "not_found" }));
 		}
 	});
 	let apiUrl = "";
+	// Set while a test needs the news API to fail; the home page reads it too.
+	let failNews = false;
 
 	beforeAll(async () => {
 		if (!existsSync(serverEntry)) {
@@ -75,19 +80,23 @@ describe("start ssr smoke", () => {
 		api.close();
 	});
 
-	it("puts the response nonce on every inline script", async () => {
-		const { stdout } = await run("bun", ["-e", script], {
+	async function render(path: string) {
+		const { stdout } = await run("bun", ["-e", script(path)], {
 			env: {
 				...process.env,
 				PRANATA_API_INTERNAL_URL: apiUrl,
 				PRANATA_PUBLIC_ORIGIN: "https://desa.example",
 			},
 		});
-		const out = JSON.parse(stdout.trim().split("\n").at(-1) ?? "{}") as {
+		return JSON.parse(stdout.trim().split("\n").at(-1) ?? "{}") as {
 			status: number;
 			csp: string;
 			html: string;
 		};
+	}
+
+	it("puts the response nonce on every inline script", async () => {
+		const out = await render("/");
 		expect(out.status).toBe(200);
 		expect(out.html).toContain("Desa");
 		expect(out.html).toContain("Kab. Pelalawan");
@@ -109,5 +118,23 @@ describe("start ssr smoke", () => {
 			expect(attrs).toContain(`nonce="${n}"`);
 		}
 		expect(out.html).toContain(`<meta property="csp-nonce" content="${n}"`);
+	});
+
+	// The layout loads but the page's own loader fails: the error shows inside
+	// the layout, as the page's content.
+	it("a page whose loader fails renders the error inside the layout", async () => {
+		failNews = true;
+		const out = await render("/berita").finally(() => {
+			failNews = false;
+		});
+		expect(out.status).toBe(500);
+		const count = (pattern: RegExp) => out.html.match(pattern)?.length ?? 0;
+		expect(count(/<main\b/g)).toBe(1);
+		expect(count(/id="konten"/g)).toBe(1);
+		expect(count(/<header\b/g)).toBe(1);
+		expect(out.html).toContain("Maaf, halaman ini sedang tidak dapat dimuat.");
+		expect(out.html).toContain("Langsung ke konten");
+		expect(out.html).toMatch(/<nav\b[^>]*aria-label="Menu utama"/);
+		expect(out.html).toMatch(/<a[^>]*href="\/berita"[^>]*>Muat ulang</);
 	});
 });
