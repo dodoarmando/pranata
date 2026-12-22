@@ -84,7 +84,7 @@ impl TileInfo {
             TileSource::EsriWorldImagery => Self {
                 url_template: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
                     .to_owned(),
-                attribution: "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community"
+                attribution: "Tiles © Esri — Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community"
                     .to_owned(),
                 max_zoom: 19,
             },
