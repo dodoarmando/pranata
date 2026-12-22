@@ -76,7 +76,9 @@ function AlbumPage() {
 		event.preventDefault();
 		// Safari does not focus a link on click; the dialog hands focus back to it.
 		event.currentTarget.focus();
-		import("@/components/site/lightbox").then(({ Lightbox }) =>
+		import(
+			/* webpackChunkName: "lightbox" */ "@/components/site/lightbox"
+		).then(({ Lightbox }) =>
 			setView((prev) => ({
 				Lightbox,
 				start: index,
