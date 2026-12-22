@@ -34,6 +34,8 @@ allowed() {
 # encloses, which can only leave more text to check.
 without_comment() {
     local text="$1" quote="" previous=" " c i
+    # Space and tab only, as in YAML; [[:space:]] also matches Unicode spaces.
+    local blank=$' \t'
     for ((i = 0; i < ${#text}; i++)); do
         c="${text:i:1}"
         if [ -n "$quote" ]; then
@@ -44,13 +46,13 @@ without_comment() {
             fi
         elif [[ "$c" == [\"\'] ]]; then
             quote="$c"
-        elif [ "$c" = "#" ] && [[ "$previous" == [[:space:]] ]]; then
+        elif [ "$c" = "#" ] && [[ "$previous" == [$blank] ]]; then
             text="${text:0:i}"
             break
         fi
         previous="$c"
     done
-    printf '%s' "${text%"${text##*[![:space:]]}"}"
+    printf '%s' "${text%"${text##*[!$blank]}"}"
 }
 
 status=0
