@@ -36,11 +36,15 @@ const ENTITIES: Record<string, string> = {
 	"&#39;": "'",
 };
 
+// The tags that end a word. Every other tag is inline and may sit inside one.
+const BLOCK_TAG = /<\/?(?:p|h[1-6]|li|br|td|th|blockquote|div)\b[^>]*>/g;
+
 // Plain text from sanitized HTML, for descriptions; null when nothing is left.
 export function textFromHtml(html: string | null | undefined): string | null {
 	if (!html) return null;
 	const text = html
-		.replace(/<[^>]*>/g, " ")
+		.replace(BLOCK_TAG, " ")
+		.replace(/<[^>]*>/g, "")
 		.replace(
 			/&(?:amp|lt|gt|quot|#39);/g,
 			(entity) => ENTITIES[entity] ?? entity,
