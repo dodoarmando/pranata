@@ -696,8 +696,14 @@ expect_release "$local2" "after the second rollback" || exit 1
 # result is judged, so a failed assertion leaves it as it was. Sets
 # rollback_status and record_left, what the rollback left behind.
 rollback_with_record() {
-    in_container mv /home/pranata/.pranata-version /home/pranata/.pranata-version.kept
-    [ -z "$1" ] || in_container sh -c "echo '$1' > /home/pranata/.pranata-version"
+    # A copy, so the record that is written keeps the owner and mode it has on
+    # a real host.
+    in_container cp -p /home/pranata/.pranata-version /home/pranata/.pranata-version.kept
+    if [ -z "$1" ]; then
+        in_container rm /home/pranata/.pranata-version
+    else
+        in_container sh -c "echo '$1' > /home/pranata/.pranata-version"
+    fi
     rollback_status=0
     just_infra "$work/inventory.yml" rollback "$name" | tee "$work/$2" || rollback_status=$?
     record_left="$(recorded)"
