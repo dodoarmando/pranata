@@ -1,7 +1,7 @@
 import type { Map as LeafletMap } from "leaflet";
 import { useEffect, useRef, useState } from "react";
 import type { Landmark, LatLng, TileInfo } from "@/api/public/model";
-import { CATEGORY_LABELS } from "@/lib/landmark-labels";
+import { landmarkLabel } from "@/lib/landmark-labels";
 import { loadLeaflet } from "@/lib/leaflet";
 
 type Leaflet = typeof import("leaflet");
@@ -34,10 +34,15 @@ function landmarkPopup(landmark: Landmark): HTMLElement {
 	box.append(
 		name,
 		document.createElement("br"),
-		CATEGORY_LABELS[landmark.category],
+		landmarkLabel(landmark.category),
 	);
 	return box;
 }
+
+// The Village's colour, which the site layout sets as --primary on the page.
+const villageColour = (map: LeafletMap) =>
+	getComputedStyle(map.getContainer()).getPropertyValue("--primary").trim() ||
+	PRIMARY;
 
 const round6 = (value: number) => Math.round(value * 1e6) / 1e6;
 
@@ -118,12 +123,7 @@ export function VillageMap({
 				iconSize: size,
 				iconAnchor: [size[0] / 2, size[1]],
 			});
-		// The markers take the Village's colour from the page (the site layout
-		// sets --primary).
-		const fill =
-			getComputedStyle(map.getContainer())
-				.getPropertyValue("--primary")
-				.trim() || PRIMARY;
+		const fill = villageColour(map);
 		const group = L.layerGroup().addTo(map);
 		for (const landmark of landmarks) {
 			const marker = L.marker([landmark.latitude, landmark.longitude], {
@@ -154,7 +154,7 @@ export function VillageMap({
 		const { L, map } = ready;
 		if (!boundary) return;
 		const layer = L.geoJSON(boundary as never, {
-			style: { color: "#006d4b", weight: 3, fillOpacity: 0.08 },
+			style: { color: villageColour(map), weight: 3, fillOpacity: 0.08 },
 			interactive: false,
 		}).addTo(map);
 		const bounds = layer.getBounds();
