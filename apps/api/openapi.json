@@ -14452,6 +14452,19 @@
 				},
 				"additionalProperties": false
 			},
+			"ContactCategoryRef": {
+				"type": "object",
+				"description": "A Contact Category as content refers to it.",
+				"required": ["id", "name"],
+				"properties": {
+					"id": {
+						"$ref": "#/components/schemas/ContactCategoryId"
+					},
+					"name": {
+						"type": "string"
+					}
+				}
+			},
 			"ContactCategoryUpdate": {
 				"type": "object",
 				"description": "The new name of a Contact Category.",
@@ -14477,6 +14490,17 @@
 						"format": "uuid"
 					}
 				}
+			},
+			"ContentCategory": {
+				"oneOf": [
+					{
+						"$ref": "#/components/schemas/CategoryRef"
+					},
+					{
+						"$ref": "#/components/schemas/ContactCategoryRef"
+					}
+				],
+				"description": "The label a row of an admin content list carries: each kind of item points\nat one of two lists. On the wire both are `{id, name}`."
 			},
 			"ContentId": {
 				"type": "string",
@@ -14550,7 +14574,7 @@
 					"category": {
 						"oneOf": [
 							{
-								"$ref": "#/components/schemas/CategoryRef",
+								"$ref": "#/components/schemas/ContentCategory",
 								"description": "The Category of a News Post or an Event; the Contact Category of an\nImportant Contact."
 							},
 							{

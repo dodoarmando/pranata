@@ -5,8 +5,8 @@
  * Village website and administration API.
  * OpenAPI spec version: 1
  */
-import type { CategoryRef } from './categoryRef';
 import type { ContentAuthor } from './contentAuthor';
+import type { ContentCategory } from './contentCategory';
 import type { ContentId } from './contentId';
 import type { ContentKind } from './contentKind';
 import type { ContentStatus } from './contentStatus';
@@ -24,7 +24,7 @@ export interface ContentSummary {
   can_edit: boolean;
   /** Whether an Event is cancelled; false for the other kinds. */
   cancelled: boolean;
-  category?: CategoryRef | null;
+  category?: ContentCategory | null;
   cover?: MediaRef | null;
   document_type?: DocumentType | null;
   /**
