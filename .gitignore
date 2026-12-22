@@ -24,3 +24,6 @@ test-results/
 # Lighthouse CI scratch
 .lighthouseci/
 images.tar.gz
+
+# Python bytecode of the Ansible role's filter plugins
+__pycache__/

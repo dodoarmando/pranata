@@ -81,6 +81,28 @@ expect_dns_refusal localhost 192.0.2.10 "127.0.0.1"
 dns_check localhost 127.0.0.1 ||
     { cat "$work/dns-check.log" >&2; echo "check-infra: the DNS check refused localhost for 127.0.0.1" >&2; exit 1; }
 echo "  refuses example.invalid and localhost for 192.0.2.10, accepts localhost for 127.0.0.1"
+
+# IPv6 has many spellings of one address. A stand-in getent gives the answer,
+# since what glibc returns for an IPv6 name depends on the machine's network.
+mkdir -p "$work/bin"
+cat >"$work/bin/getent" <<'SH'
+#!/bin/sh
+[ "$1" = ahostsv6 ] || exit 2
+echo "2001:db8::1     STREAM $2"
+SH
+chmod +x "$work/bin/getent"
+for address in 2001:db8::1 2001:DB8::1 2001:db8:0:0:0:0:0:1; do
+    PATH="$work/bin:$PATH" dns_check village.example "$address" ||
+        { cat "$work/dns-check.log" >&2; echo "check-infra: the DNS check refused $address for 2001:db8::1" >&2; exit 1; }
+done
+PATH="$work/bin:$PATH" expect_dns_refusal village.example 2001:db8::2 2001:db8::1
+if PATH="$work/bin:$PATH" dns_check village.example 2001:db8::zz; then
+    echo "check-infra: the DNS check passed a public address that is not an address" >&2
+    exit 1
+fi
+grep -qF "pranata_public_ip is 2001:db8::zz, which is not an IP address" "$work/dns-check.log" ||
+    { cat "$work/dns-check.log" >&2; echo "check-infra: the DNS check did not say that the public address is not one" >&2; exit 1; }
+echo "  compares IPv6 addresses however they are written, and names a public address that is none"
 # A deploy renders the env files from these, so it must stop at its first task
 # with the role's own message, not render an empty value or a traceback (D-50).
 # Explicit gathering: the check needs no facts, and gathering would need sudo.
