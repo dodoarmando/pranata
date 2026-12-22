@@ -237,13 +237,19 @@ for (const name of ["q", "fbclid"]) {
 		const res = await page.goto(`/berita?halaman=${halaman}`);
 		expect(res?.status()).toBe(200);
 		expect(res?.headers()["x-cache"]).toBe("HIT");
+		// Hydration runs after load; a mismatch would load the page again (and
+		// again), so the wait for another document request must run out. The
+		// count also covers a request made before this wait began.
+		await expect(
+			page.waitForEvent("request", {
+				predicate: (req) => req.resourceType() === "document",
+				timeout: 3000,
+			}),
+		).rejects.toThrow(/Timeout 3000ms/);
+		expect(loads).toBe(1);
 		await expect(
 			page.getByText("Tidak ada berita di halaman ini."),
 		).toBeVisible();
-		// Hydration runs after load; a mismatch would load the page again (and
-		// again). Nothing to wait for but time, since nothing should happen.
-		await page.waitForTimeout(3000);
-		expect(loads).toBe(1);
 		await expect(page.locator(`a[href*="${word}"]`)).toHaveCount(0);
 		expect(await page.content()).not.toContain(word);
 		await context.close();
