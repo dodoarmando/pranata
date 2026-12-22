@@ -2,6 +2,7 @@ mod common;
 mod content_harness;
 
 use axum::http::{Method, StatusCode};
+use common::{audit_line, audit_log};
 use content_harness::Harness;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -9,6 +10,14 @@ use sqlx::PgPool;
 const HERO: &str = "/api/admin/home-hero";
 const WELCOME: &str = "/api/admin/welcome";
 const PUBLIC_WELCOME: &str = "/api/public/welcome";
+/// What a changed Home Hero records when every field differs.
+const HERO_FIELDS: [&str; 5] = [
+    "button_label",
+    "button_target",
+    "heading",
+    "lead",
+    "photo_asset_id",
+];
 
 impl Harness {
     async fn hero(&self) -> Value {
@@ -118,6 +127,10 @@ async fn hero_round_trip_and_public(pool: PgPool) {
     assert_eq!(put.body["button_target"], "/profil");
     assert_ne!(put.body["updated_at"], empty["updated_at"]);
     assert_eq!(h.audit_count("Home hero updated").await, 1);
+    assert_eq!(
+        audit_log(&h.pool).await.last(),
+        Some(&audit_line("update", "village", "1", &HERO_FIELDS))
+    );
     assert_eq!(h.purge_jobs().await, before + 1);
 
     let public = h.public("/api/public/village").await;
@@ -151,6 +164,10 @@ async fn hero_round_trip_and_public(pool: PgPool) {
     assert_eq!(cleared.body["heading"], Value::Null);
     assert_eq!(cleared.body["lead"], Value::Null);
     assert_eq!(h.audit_count("Home hero updated").await, 2);
+    assert_eq!(
+        audit_log(&h.pool).await.last(),
+        Some(&audit_line("update", "village", "1", &HERO_FIELDS))
+    );
 }
 
 #[sqlx::test]
@@ -335,6 +352,15 @@ async fn welcome_is_signed_by_the_current_head(pool: PgPool) {
     assert_eq!(signer["starts_on"], "2021-06-01");
     assert_eq!(signer["ends_on"], Value::Null);
     assert_eq!(h.audit_count("Head's welcome updated").await, 1);
+    assert_eq!(
+        audit_log(&h.pool).await.last(),
+        Some(&audit_line(
+            "update",
+            "village",
+            "1",
+            &["portrait_asset_id", "text"]
+        ))
+    );
     assert_eq!(h.purge_jobs().await, before + 1);
 
     let public = h.public(PUBLIC_WELCOME).await;

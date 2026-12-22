@@ -2,6 +2,7 @@ mod common;
 mod content_harness;
 
 use axum::http::{Method, StatusCode};
+use common::{audit_line, audit_log};
 use content_harness::{Harness, Reply, Session};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -9,6 +10,23 @@ use time::Duration;
 
 const ADMIN: &str = "/api/admin/apbdes";
 const PUBLIC: &str = "/api/public/apbdes";
+/// The lines that differ between two [`amounts`] bases: every one but the
+/// expenditures, which stay zero.
+const CHANGED_LINES: [&str; 13] = [
+    "financing.receipts",
+    "income.add",
+    "income.dana_desa",
+    "income.other",
+    "income.pad",
+    "income.province_aid",
+    "income.regency_aid",
+    "income.tax_share",
+    "spending.community",
+    "spending.development",
+    "spending.emergency",
+    "spending.empowerment",
+    "spending.governance",
+];
 
 /// All fourteen lines: income lines are `base`, spending lines half of it and
 /// financing receipts a tenth, so totals are easy to predict.
@@ -293,29 +311,14 @@ async fn realisation_writes_are_guarded_audited_and_purged(pool: PgPool) {
     let changed = h.put_realisation(2026, 1, 600, &at).await;
     assert_eq!(changed.status, StatusCode::OK, "{}", changed.body);
     assert_eq!(h.purge_jobs().await, jobs + 2);
-    let changes: Value = sqlx::query_scalar(
-        "SELECT changes FROM audit_entries
-         WHERE object_type = 'apbdes_realisation' AND action = 'update'",
-    )
-    .fetch_one(&h.pool)
-    .await
-    .unwrap();
-    let fields: Vec<&str> = changes
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|c| c["field"].as_str().unwrap())
-        .collect();
-    // Every line but the zero expenditures differs.
-    assert_eq!(fields.len(), 13);
-    assert!(fields.contains(&"income.pad"));
-    let object_id: String = sqlx::query_scalar(
-        "SELECT object_id FROM audit_entries WHERE object_type = 'apbdes_realisation' LIMIT 1",
-    )
-    .fetch_one(&h.pool)
-    .await
-    .unwrap();
-    assert_eq!(object_id, "2026-1");
+    let log = audit_log(&h.pool).await;
+    assert_eq!(
+        log[2..],
+        [
+            audit_line("create", "apbdes_realisation", "2026-1", &[]),
+            audit_line("update", "apbdes_realisation", "2026-1", &CHANGED_LINES),
+        ]
+    );
     let stale = h.put_realisation(2026, 1, 700, &at).await;
     assert_eq!(stale.code(), "stale_write");
     let semester = h.put_realisation(2026, 3, 700, &Value::Null).await;
@@ -358,6 +361,15 @@ async fn version_writes_are_guarded_audited_and_purged(pool: PgPool) {
     assert_eq!(changed.body["adopted_on"], "2026-01-11");
     assert_eq!(h.purge_jobs().await, jobs + 2);
     assert_eq!(h.audit_count("apbdes_version", "update").await, 1);
+    let mut fields = vec!["adopted_on"];
+    fields.extend(CHANGED_LINES);
+    assert_eq!(
+        audit_log(&h.pool).await[1..],
+        [
+            audit_line("create", "apbdes_version", id, &[]),
+            audit_line("update", "apbdes_version", id, &fields),
+        ]
+    );
     let stale = h
         .apbdes(
             Method::PUT,
@@ -416,6 +428,10 @@ async fn only_the_latest_version_is_deleted_with_sudo(pool: PgPool) {
     assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.body);
     assert_eq!(h.purge_jobs().await, jobs + 1);
     assert_eq!(h.audit_count("apbdes_version", "delete").await, 1);
+    assert_eq!(
+        audit_log(&h.pool).await.last(),
+        Some(&audit_line("delete", "apbdes_version", second, &[]))
+    );
     let year = h.year(2026).await;
     assert_eq!(numbers(&year), [1]);
     assert_eq!(year["realisations"].as_array().unwrap().len(), 1);
@@ -427,6 +443,14 @@ async fn only_the_latest_version_is_deleted_with_sudo(pool: PgPool) {
     assert_eq!(last.status, StatusCode::NO_CONTENT, "{}", last.body);
     let gone = h.apbdes(Method::GET, &format!("{ADMIN}/2026"), None).await;
     assert_eq!(gone.code(), "apbdes_year_not_found");
+    let log = audit_log(&h.pool).await;
+    assert_eq!(
+        log[log.len() - 2..],
+        [
+            audit_line("delete", "apbdes_version", first, &[]),
+            audit_line("delete", "apbdes_realisation", "2026-1", &[]),
+        ]
+    );
     let rows: i64 = sqlx::query_scalar("SELECT count(*) FROM apbdes_realisations")
         .fetch_one(&h.pool)
         .await
@@ -457,6 +481,10 @@ async fn deleting_a_realisation_needs_sudo(pool: PgPool) {
     assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.body);
     assert_eq!(h.purge_jobs().await, jobs + 1);
     assert_eq!(h.audit_count("apbdes_realisation", "delete").await, 1);
+    assert_eq!(
+        audit_log(&h.pool).await.last(),
+        Some(&audit_line("delete", "apbdes_realisation", "2026-1", &[]))
+    );
     assert_eq!(
         h.year(2026).await["realisations"].as_array().unwrap().len(),
         0

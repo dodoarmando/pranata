@@ -5,7 +5,7 @@ use axum::{
     body::Body,
     http::{Method, Request, StatusCode, header},
 };
-use common::test_state;
+use common::{audit_line, audit_log, test_state};
 use http_body_util::BodyExt;
 use pranata::{
     auth,
@@ -569,20 +569,6 @@ async fn writes_are_audited_and_purge(pool: PgPool) {
     assert_eq!(changed.status, StatusCode::OK, "{}", changed.body);
     assert_eq!(changed.body["name"], "Bank BRI");
     assert_eq!(h.counts("partner").await, (3, jobs + 3));
-    let entries = h.audits("partner").await;
-    let (action, object_id, changes) = &entries[2];
-    assert_eq!(
-        (action.as_str(), object_id.as_str()),
-        ("update", a.as_str())
-    );
-    let fields: Vec<&str> = changes
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|c| c["field"].as_str().unwrap())
-        .collect();
-    assert_eq!(fields, ["logo_asset_id", "name", "url"]);
-    assert_eq!(entries[0].0, "create");
     let current = ids(&h, PARTNERS).await;
     let order = format!("{PARTNERS}/order");
     let put = |ids: Vec<String>| h.send(Method::PUT, &order, Some(json!({"ids": ids})));
@@ -592,17 +578,11 @@ async fn writes_are_audited_and_purge(pool: PgPool) {
     reversed.reverse();
     assert_eq!(put(reversed).await.status, StatusCode::NO_CONTENT);
     assert_eq!(h.counts("partner").await, (4, jobs + 4));
-    let entries = h.audits("partner").await;
-    assert_eq!(
-        (entries[3].0.as_str(), entries[3].1.as_str()),
-        ("update", "order")
-    );
     let deleted = h
         .send(Method::DELETE, &format!("{PARTNERS}/{b}"), None)
         .await;
     assert_eq!(deleted.status, StatusCode::NO_CONTENT);
     assert_eq!(h.counts("partner").await, (5, jobs + 5));
-    assert_eq!(h.audits("partner").await[4].0, "delete");
     for uri in [format!("{PARTNERS}/{b}"), format!("{PARTNERS}/nope")] {
         let gone = h.send(Method::DELETE, &uri, None).await;
         assert_eq!(gone.status, StatusCode::NOT_FOUND);
@@ -617,6 +597,16 @@ async fn writes_are_audited_and_purge(pool: PgPool) {
         .await;
     assert_eq!(missing.code(), "partner_not_found");
     assert_eq!(h.counts("partner").await, (5, jobs + 5));
+    assert_eq!(
+        audit_log(&h.pool).await[1..],
+        [
+            audit_line("create", "partner", &a, &[]),
+            audit_line("create", "partner", &b, &[]),
+            audit_line("update", "partner", &a, &["logo_asset_id", "name", "url"]),
+            audit_line("update", "partner", "order", &[]),
+            audit_line("delete", "partner", &b, &[]),
+        ]
+    );
 }
 
 #[sqlx::test]
@@ -646,15 +636,6 @@ async fn quick_link_writes_are_audited_and_purge(pool: PgPool) {
     assert_eq!(changed.status, StatusCode::OK, "{}", changed.body);
     assert_eq!(changed.body["label"], "Kabar");
     assert_eq!(h.counts("quick_link").await, (3, jobs + 3));
-    let entries = h.audits("quick_link").await;
-    let fields: Vec<&str> = entries[2]
-        .2
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|c| c["field"].as_str().unwrap())
-        .collect();
-    assert_eq!(fields, ["label", "target"]);
     let current = ids(&h, QUICK_LINKS).await;
     let order = format!("{QUICK_LINKS}/order");
     let put = |ids: Vec<String>| h.send(Method::PUT, &order, Some(json!({"ids": ids})));
@@ -664,13 +645,6 @@ async fn quick_link_writes_are_audited_and_purge(pool: PgPool) {
     reversed.reverse();
     assert_eq!(put(reversed).await.status, StatusCode::NO_CONTENT);
     assert_eq!(h.counts("quick_link").await, (4, jobs + 4));
-    assert_eq!(
-        (
-            h.audits("quick_link").await[3].0.as_str(),
-            h.audits("quick_link").await[3].1.as_str()
-        ),
-        ("update", "order")
-    );
     let deleted = h
         .send(Method::DELETE, &format!("{QUICK_LINKS}/{b}"), None)
         .await;
@@ -682,6 +656,16 @@ async fn quick_link_writes_are_audited_and_purge(pool: PgPool) {
         assert_eq!(gone.code(), "quick_link_not_found");
     }
     assert_eq!(h.counts("quick_link").await, (5, jobs + 5));
+    assert_eq!(
+        audit_log(&h.pool).await[1..],
+        [
+            audit_line("create", "quick_link", &a, &[]),
+            audit_line("create", "quick_link", &b, &[]),
+            audit_line("update", "quick_link", &a, &["label", "target"]),
+            audit_line("update", "quick_link", "order", &[]),
+            audit_line("delete", "quick_link", &b, &[]),
+        ]
+    );
 }
 
 #[sqlx::test]
