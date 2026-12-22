@@ -24,7 +24,7 @@ use uuid::Uuid;
 use crate::{
     ApiError, AppState, FieldError,
     audit::{self, AuditAction, FieldChange, NewAuditEntry},
-    ids::{CategoryId, ContentId, UserId},
+    ids::{CategoryId, ContactCategoryId, ContentId, UserId},
     media::MediaRef,
     rich_text,
     writes::{self, Outcome, enqueue_purge, invalid},
@@ -160,6 +160,39 @@ pub struct CategoryRef {
     pub name: String,
 }
 
+/// A Contact Category as content refers to it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct ContactCategoryRef {
+    pub id: ContactCategoryId,
+    pub name: String,
+}
+
+/// The label a row of an admin content list carries: each kind of item points
+/// at one of two lists. On the wire both are `{id, name}`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(untagged)]
+pub enum ContentCategory {
+    Category(CategoryRef),
+    Contact(ContactCategoryRef),
+}
+
+impl ContentCategory {
+    /// The label of an item of `kind`, from the stored id and name.
+    fn of(kind: ContentKind, id: Uuid, name: String) -> Self {
+        if kind == ContentKind::ImportantContact {
+            Self::Contact(ContactCategoryRef {
+                id: ContactCategoryId(id),
+                name,
+            })
+        } else {
+            Self::Category(CategoryRef {
+                id: CategoryId(id),
+                name,
+            })
+        }
+    }
+}
+
 /// Who wrote an item.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 pub struct ContentAuthor {
@@ -231,7 +264,7 @@ pub struct ContentSummary {
     pub can_edit: bool,
     /// The Category of a News Post or an Event; the Contact Category of an
     /// Important Contact.
-    pub category: Option<CategoryRef>,
+    pub category: Option<ContentCategory>,
     /// Important Contacts only.
     pub phone: Option<String>,
     /// First day of an Announcement.
@@ -543,16 +576,14 @@ impl SummaryRow {
         let status = ContentStatus::from_db(&self.status)?;
         let author = UserId(self.author_id);
         let can_edit = workflow::can_edit(actor, &ItemState { author, status }).is_ok();
+        let kind = ContentKind::from_db(&self.kind)?;
         let category = self
             .category_id
             .zip(self.category_name)
-            .map(|(id, name)| CategoryRef {
-                id: CategoryId(id),
-                name,
-            });
+            .map(|(id, name)| ContentCategory::of(kind, id, name));
         Ok(ContentSummary {
             id: ContentId(self.id),
-            kind: ContentKind::from_db(&self.kind)?,
+            kind,
             title: self.title,
             status,
             slug: self.slug,

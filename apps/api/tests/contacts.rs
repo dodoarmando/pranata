@@ -79,6 +79,27 @@ async fn emergency_number_is_valid(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn the_content_list_names_the_contact_category(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let category = h.contact_category("Darurat").await;
+    let reply = h.add_contact("Ambulans", "113", &category).await;
+    assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
+    let list = h
+        .call(
+            &h.admin,
+            Method::GET,
+            &format!("{CONTENT}?kind=important_contact"),
+            None,
+        )
+        .await;
+    assert_eq!(list.status, StatusCode::OK, "{}", list.body);
+    assert_eq!(
+        list.body["items"][0]["category"],
+        json!({"id": category, "name": "Darurat"})
+    );
+}
+
+#[sqlx::test]
 async fn letters_are_phone_invalid(pool: PgPool) {
     let h = Harness::new(pool).await;
     let category = h.contact_category("Darurat").await;
