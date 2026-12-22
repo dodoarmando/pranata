@@ -87,6 +87,68 @@ expect_missing pranata_domain -e 'pranata_domain={{ vault_pranata_domain }}'
 expect_missing pranata_purge_token -e pranata_domain=localhost -e 'pranata_purge_token={{ vault_pranata_purge_token }}'
 echo "  asks for an unset and for an undefined variable"
 
+# A failed switch must say that it failed, also when the record that
+# `just rollback` reads cannot be put back. The switch runs as it is, next to a
+# release.yml that only fails for the target; no containers are involved.
+echo "check-infra: a failed switch with a record that cannot be restored"
+rescue_dir="$work/rescue"
+mkdir -p "$rescue_dir/home"
+# Without owner and group: the test's user has no right to give files away.
+sed '/^ *\(owner\|group\): /d' infra/roles/pranata/tasks/switch_release.yml >"$rescue_dir/switch_release.yml"
+cat >"$rescue_dir/release.yml" <<'YAML'
+- name: Make the record impossible to restore
+  ansible.builtin.file:
+    path: "{{ pranata_home }}"
+    state: directory
+    mode: "0500"
+  when: pranata_release == pranata_target and lock_record | bool
+- name: Fail the move to the target
+  ansible.builtin.fail:
+    msg: the target never gets healthy
+  when: pranata_release == pranata_target
+YAML
+cat >"$rescue_dir/switch.yml" <<'YAML'
+- name: Switch to a release that fails
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    pranata_running_release: 1.0.0
+    pranata_target: 2.0.0
+    pranata_switch_failed: the switch to 2.0.0 failed
+  tasks:
+    - name: Switch
+      ansible.builtin.include_tasks: switch_release.yml
+YAML
+# switch_fails <lock the record: true|false> <record before, empty for none>
+switch_fails() {
+    chmod u+w "$rescue_dir/home"
+    rm -f "$rescue_dir/home/.pranata-version"
+    [ -z "$2" ] || echo "$2" >"$rescue_dir/home/.pranata-version"
+    if ansible-playbook -i localhost, "$rescue_dir/switch.yml" -e "pranata_home=$rescue_dir/home" \
+        -e "lock_record=$1" >"$work/switch.log" 2>&1; then
+        cat "$work/switch.log" >&2
+        echo "check-infra: a switch to a failing release succeeded" >&2
+        exit 1
+    fi
+    chmod u+w "$rescue_dir/home"
+    grep -qF "the switch to 2.0.0 failed" "$work/switch.log" ||
+        { cat "$work/switch.log" >&2; echo "check-infra: the failed switch was not reported" >&2; exit 1; }
+}
+switch_fails false 0.9.0
+[ "$(cat "$rescue_dir/home/.pranata-version")" = 0.9.0 ] ||
+    { echo "check-infra: the failed switch did not put the record back" >&2; exit 1; }
+if grep -qF "could not restore" "$work/switch.log"; then
+    echo "check-infra: the failed switch says the record was not restored, yet it was" >&2
+    exit 1
+fi
+for before in 0.9.0 ""; do
+    switch_fails true "$before"
+    grep -qF "could not restore .pranata-version after a failed switch" "$work/switch.log" ||
+        { cat "$work/switch.log" >&2; echo "check-infra: the record could not be restored and the switch did not say so" >&2; exit 1; }
+done
+echo "  reports the failed switch, and says when the record could not be restored"
+
 vars='{"pranata_domain":"localhost","pranata_version":"0.0.0","pranata_release":"0.0.0","pranata_tls":"internal","pranata_db_owner_password":"owner","pranata_db_app_password":"app","pranata_purge_token":"token","pranata_media_dir":"/home/pranata/media"}'
 # render <template> <dest> [extra vars as JSON]
 render() {
