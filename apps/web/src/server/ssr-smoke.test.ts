@@ -95,6 +95,36 @@ describe("start ssr smoke", () => {
 		};
 	}
 
+	// The command the production container runs (Containerfile).
+	const start = ["node_modules/srvx/bin/srvx.mjs", "--prod", "-s", "../client"];
+
+	for (const [name, origin] of [
+		["unset", undefined],
+		["empty", ""],
+	] as const) {
+		it(`refuses to start with the public origin ${name}`, async () => {
+			const env = {
+				...process.env,
+				NODE_ENV: "production",
+				PORT: "0",
+				PRANATA_PUBLIC_ORIGIN: origin,
+			};
+			if (origin === undefined) {
+				delete env.PRANATA_PUBLIC_ORIGIN;
+			}
+			// A server that stays up is killed by the timeout: no exit code 1.
+			const failure = await run("bun", [...start, "dist/server/index.js"], {
+				env,
+				timeout: 4_000,
+			}).then(
+				() => null,
+				(error: { code: unknown; stderr: string }) => error,
+			);
+			expect(failure?.code).toBe(1);
+			expect(failure?.stderr).toContain("PRANATA_PUBLIC_ORIGIN is not set");
+		});
+	}
+
 	it("puts the response nonce on every inline script", async () => {
 		const out = await render("/");
 		expect(out.status).toBe(200);
