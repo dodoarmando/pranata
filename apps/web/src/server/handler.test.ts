@@ -314,6 +314,114 @@ describe("server handler", () => {
 		expect(renders).toBe(3);
 	});
 
+	describe("head uses the cache", () => {
+		const head = (path: string, headers?: Record<string, string>) =>
+			new Request(`http://localhost${path}`, { method: "HEAD", headers });
+		const page = () =>
+			new Response(`<script nonce="${NONCE_PLACEHOLDER}">1</script>`, {
+				headers: {
+					"content-type": "text/html",
+					link: "</a.css>; rel=preload",
+					"cache-control": "public, max-age=60",
+				},
+			});
+		// Everything but what differs between any two answers: the nonce.
+		const headersOf = (res: Response) =>
+			[...res.headers]
+				.filter(([name]) => name !== "content-security-policy")
+				.sort();
+
+		it("renders what a GET would on a miss and stores it", async () => {
+			const methods: string[] = [];
+			const { handler } = setup((req) => {
+				methods.push(req.method);
+				return page();
+			});
+			const miss = await handler(head("/berita?utm_source=wa"));
+			expect(miss.status).toBe(200);
+			expect(miss.headers.get("x-cache")).toBe("MISS");
+			expect(miss.body).toBeNull();
+			const got = await handler(get("/berita"));
+			expect(got.headers.get("x-cache")).toBe("HIT");
+			expect(methods).toEqual(["GET"]);
+		});
+
+		it("answers a hit with the GET's headers and no body", async () => {
+			const { handler, renders } = setup(page);
+			await handler(get("/berita"));
+			const got = await handler(get("/berita"));
+			const headed = await handler(head("/berita"));
+			expect(headed.status).toBe(got.status);
+			expect(headed.body).toBeNull();
+			const length = (await got.arrayBuffer()).byteLength;
+			expect(headed.headers.get("content-length")).toBe(String(length));
+			headed.headers.delete("content-length");
+			expect(headersOf(headed)).toEqual(headersOf(got));
+			expect(headed.headers.get("content-security-policy")).toContain("nonce-");
+			expect(renders()).toBe(1);
+		});
+
+		it("shares one render with a GET, whichever comes first", async () => {
+			for (const order of [
+				[head, get],
+				[get, head],
+			]) {
+				const { handler, renders } = setup(page);
+				const answers = await Promise.all(
+					order.map((request) => handler(request("/berita"))),
+				);
+				expect(renders()).toBe(1);
+				expect(answers.map((r) => r.headers.get("x-cache"))).toEqual([
+					"MISS",
+					"MISS",
+				]);
+			}
+		});
+
+		it("drops a render that started before a purge", async () => {
+			const { handler, cache } = setup(page);
+			const pending = handler(head("/"));
+			await handler(
+				new Request("http://localhost/_internal/cache/purge", {
+					method: "POST",
+					headers: { "x-pranata-purge-token": TOKEN },
+				}),
+			);
+			await pending;
+			expect(cache.size()).toBe(0);
+		});
+
+		it("bypasses the cache where a GET would", async () => {
+			const methods: string[] = [];
+			const { handler, cache } = setup((req) => {
+				methods.push(req.method);
+				return page();
+			});
+			const requests = [
+				head("/cari?q=desa"),
+				head("/masuk/x"),
+				head("/", { cookie: "pranata_session=xyz" }),
+			];
+			for (const request of requests) {
+				const res = await handler(request);
+				expect(res.headers.get("x-cache")).toBe("BYPASS");
+			}
+			expect(methods).toEqual(["HEAD", "HEAD", "HEAD"]);
+			expect(cache.size()).toBe(0);
+		});
+
+		it("never stores an answer that sets a cookie", async () => {
+			const { handler, cache } = setup(
+				() =>
+					new Response("<p>x</p>", {
+						headers: { "content-type": "text/html", "set-cookie": "a=b" },
+					}),
+			);
+			await handler(head("/"));
+			expect(cache.size()).toBe(0);
+		});
+	});
+
 	it("hit keeps link and cache-control", async () => {
 		const { handler } = setup(
 			() =>
