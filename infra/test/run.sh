@@ -12,6 +12,8 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export PATH="$root/target/infra/bin:$PATH"
 export ANSIBLE_CONFIG="$root/infra/ansible.cfg"
 cd "$root"
+# shellcheck source=infra/default-of.sh
+. infra/default-of.sh
 
 name="pranata-infra-test"
 s3_name="$name-s3"
@@ -170,7 +172,7 @@ as_pranata() { in_container su -s /bin/sh pranata -c "export XDG_RUNTIME_DIR=/ru
 # network from a throwaway container, as the api would reach it. The password
 # goes in on stdin and on into the environment, never on a command line. The
 # image's pg_hba.conf trusts local connections, so only this proves a password.
-postgres_image="$(sed -n 's/^pranata_postgres_image: //p' infra/roles/pranata/defaults/main.yml)"
+postgres_image="$(default_of pranata_postgres_image)"
 superuser_sign_in() {
     printf '%s\n' "$1" | podman exec -i "$name" su -s /bin/sh pranata -c \
         "export XDG_RUNTIME_DIR=/run/user/65536; IFS= read -r PGPASSWORD; export PGPASSWORD
@@ -415,8 +417,7 @@ psql_live() { printf '%s\n' "$2" | podman exec -i "$name" su -s /bin/sh pranata 
 scratch_exists() { psql_live postgres "SELECT count(*) FROM pg_database WHERE datname = 'pranata_restore_check'"; }
 pings() { in_container cat /tmp/pings.log 2>/dev/null || true; }
 
-pinned_restic="$(sed -n 's/^pranata_restic_version: "\(.*\)"$/\1/p' infra/roles/pranata/defaults/main.yml)"
-[ -n "$pinned_restic" ] || { echo "infra-test: no pinned restic version in the role defaults" >&2; exit 1; }
+pinned_restic="$(default_of pranata_restic_version)"
 case "$(in_container restic version)" in "restic $pinned_restic "*) echo "  restic $pinned_restic is installed" ;; *)
     echo "infra-test: restic does not report the pinned version $pinned_restic" >&2
     exit 1
@@ -521,9 +522,9 @@ echo "infra-test: backup retention keeps 7 daily, 4 weekly and 12 monthly"
 # all: only then 12 monthly differs from 6, 11 or 13, and the rule that keeps
 # the oldest snapshot when a rule finds too few buckets does not fire for
 # monthly. restic reads --time in the local zone, so the commands set TZ=UTC.
-keep_daily="$(sed -n 's/^pranata_backup_keep: .*daily: \([0-9]*\),.*/\1/p' infra/roles/pranata/defaults/main.yml)"
-keep_weekly="$(sed -n 's/^pranata_backup_keep: .*weekly: \([0-9]*\),.*/\1/p' infra/roles/pranata/defaults/main.yml)"
-keep_monthly="$(sed -n 's/^pranata_backup_keep: .*monthly: \([0-9]*\) *}.*/\1/p' infra/roles/pranata/defaults/main.yml)"
+keep_daily="$(default_of pranata_backup_keep.daily)"
+keep_weekly="$(default_of pranata_backup_keep.weekly)"
+keep_monthly="$(default_of pranata_backup_keep.monthly)"
 [ "$keep_daily:$keep_weekly:$keep_monthly" = "7:4:12" ] ||
     { echo "infra-test: the role defaults do not keep 7 daily, 4 weekly and 12 monthly ($keep_daily:$keep_weekly:$keep_monthly)" >&2; exit 1; }
 as_pranata 'mkdir -p ~/retention-fixture && echo retention > ~/retention-fixture/file'

@@ -7,6 +7,8 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export PATH="$root/target/infra/bin:$PATH"
 export ANSIBLE_CONFIG="$root/infra/ansible.cfg"
 cd "$root"
+# shellcheck source=infra/default-of.sh
+. infra/default-of.sh
 
 echo "check-infra: ansible-lint"
 ansible-lint --offline -c infra/.ansible-lint infra/provision.yml infra/deploy.yml infra/rollback.yml infra/create-admin.yml infra/roles
@@ -26,6 +28,20 @@ fi
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
+
+# Both scripts read the role defaults through default_of; a key that is not
+# there must end them, not give an empty value.
+echo "check-infra: default_of"
+[ "$(default_of pranata_backup_keep.daily)" = 7 ] ||
+    { echo "check-infra: default_of does not read a key of a mapping" >&2; exit 1; }
+for key in pranata_no_such_key pranata_backup_keep.yearly; do
+    if value="$(default_of "$key" 2>"$work/default-of.log")"; then
+        echo "check-infra: default_of $key gave '$value', want an error" >&2
+        exit 1
+    fi
+    grep -qF "default_of: no $key in " "$work/default-of.log" ||
+        { cat "$work/default-of.log" >&2; echo "check-infra: default_of $key failed without naming the key" >&2; exit 1; }
+done
 
 # Let's Encrypt rate-limits failed validations, so provisioning must stop before
 # Caddy starts when the domain does not point at the server (D-49).
@@ -163,8 +179,7 @@ render() {
 # release before the split still migrates in `serve`, so its api.env keeps the
 # owner role's URL; from the split on, only migrate.env has it.
 echo "check-infra: api.env per release"
-split="$(sed -n 's/^pranata_split_migrate_since: "\(.*\)"$/\1/p' infra/roles/pranata/defaults/main.yml)"
-[ -n "$split" ] || { echo "check-infra: no pranata_split_migrate_since in the role defaults" >&2; exit 1; }
+split="$(default_of pranata_split_migrate_since)"
 render api.env.j2 "$work/api-0.5.0.env" '{"pranata_release":"0.5.0"}'
 render api.env.j2 "$work/api-$split.env" "{\"pranata_release\":\"$split\"}"
 grep -q '^PRANATA_MIGRATION_DATABASE_URL=' "$work/api-0.5.0.env" ||
