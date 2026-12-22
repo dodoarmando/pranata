@@ -9,6 +9,11 @@ const repoRoot = resolve(here, "../../..");
 export const ORIGIN = `https://localhost:${process.env.PRANATA_E2E_PORT ?? "8443"}`;
 export const NOINIT_ORIGIN = `https://localhost:${process.env.PRANATA_E2E_NOINIT_PORT ?? "8444"}`;
 
+// Where auth.setup.ts saves a signed-in session (target/ is git-ignored).
+export function sessionFile(name: string): string {
+	return resolve(repoRoot, `target/e2e/session-${name}.json`);
+}
+
 export const ADMIN_USERNAME = "e2e";
 export const ADMIN_PASSWORD = "e2e-password-123";
 // Written by the admin spec (admin-profile.spec.ts); no other spec reads it.

@@ -1,14 +1,29 @@
 import { defineConfig, devices } from "@playwright/test";
 import { NOINIT_ORIGIN, ORIGIN } from "./e2e/stack";
 
-// The stack (infra/dev/stack.sh) must be running; `just e2e` manages it.
-// One worker, files in name order. admin-menu.spec.ts signs in as the
-// Administrator whose password admin-profile.spec.ts sets, and
-// fresh-site.spec.ts reads the Village setup.spec.ts creates, so each runs as
-// a later project, after every other file. compat.spec.ts runs only with
-// `--project compat`, against the pod `just compat` rolled back to N-1, and
-// demo-seed.spec.ts only with `--project demo-seed`, against the --no-init pod
-// `just seed-check` filled with the demo seed.
+// The stack (infra/dev/stack.sh) must be running and seeded (load/seed.sh);
+// `just e2e` manages both. One worker, tests of a file in order.
+//
+// Projects run in this order, whatever the worker count, because the admin
+// specs change records the public specs read (Village Settings, profile, map,
+// home hero):
+//   setup          saves the signed-in sessions (e2e/helpers/arrange.ts);
+//   chromium       the public and other specs, on the seeded site;
+//   admin-profile  alone: it asserts the seeded hero, which website.spec.ts
+//                  replaces, and it writes the profile, as village.spec.ts does;
+//   admin          access, village, content and website;
+//   admin-menu     needs the password admin-profile.spec.ts sets.
+// fresh-site.spec.ts reads the Village setup.spec.ts creates, so it follows
+// chromium. To run admin specs again on a used pod, skip the earlier projects,
+// whose assertions the admin specs have since changed:
+//   bunx playwright test --project setup
+//   bunx playwright test --project admin --no-deps village.spec.ts
+//
+// compat.spec.ts runs only with `--project compat`, against the pod
+// `just compat` rolled back to N-1, and demo-seed.spec.ts only with
+// `--project demo-seed`, against the --no-init pod `just seed-check` filled with
+// the demo seed.
+const ADMIN_SPECS = /\/(access|village|content|website)\.spec\.ts/;
 export default defineConfig({
 	testDir: "./e2e",
 	workers: 1,
@@ -26,14 +41,18 @@ export default defineConfig({
 		trace: "retain-on-failure",
 	},
 	projects: [
+		{ name: "setup", testMatch: /auth\.setup\.ts/ },
 		{
 			name: "chromium",
 			testIgnore: [
+				ADMIN_SPECS,
+				/admin-profile\.spec\.ts/,
 				/admin-menu\.spec\.ts/,
 				/fresh-site\.spec\.ts/,
 				/compat\.spec\.ts/,
 				/demo-seed\.spec\.ts/,
 			],
+			dependencies: ["setup"],
 			use: { ...devices["Desktop Chrome"] },
 		},
 		{
@@ -44,9 +63,21 @@ export default defineConfig({
 			use: { ...devices["Desktop Chrome"] },
 		},
 		{
+			name: "admin-profile",
+			testMatch: /admin-profile\.spec\.ts/,
+			dependencies: ["chromium"],
+			use: { ...devices["Desktop Chrome"] },
+		},
+		{
+			name: "admin",
+			testMatch: ADMIN_SPECS,
+			dependencies: ["admin-profile"],
+			use: { ...devices["Desktop Chrome"] },
+		},
+		{
 			name: "admin-menu",
 			testMatch: /admin-menu\.spec\.ts/,
-			dependencies: ["chromium"],
+			dependencies: ["admin"],
 			use: { ...devices["Desktop Chrome"] },
 		},
 		{
