@@ -107,19 +107,21 @@ test("escape closes the drawer, then the panel opened before it", async ({
 });
 
 test("nothing closed stays in the way of escape", async ({ page }) => {
-	await page.goto("/#aksesibilitas", { waitUntil: "networkidle" });
+	await page.goto("/profil#aksesibilitas", { waitUntil: "networkidle" });
 	const panel = page.getByRole("region", { name: "Aksesibilitas" });
 	await expect(panel).toBeVisible();
 
-	// The drawer is closed by its button while a group inside it is open: the
-	// group is out of sight, so the next Escape is the panel's.
+	// A link to the same page closes the drawer and leaves its group open (the
+	// menu button would close the group too): the group is out of sight, so the
+	// next Escape is the panel's.
 	const menu = page.getByRole("navigation", { name: "Menu utama" });
 	await page.getByRole("button", { name: "Buka menu" }).click();
-	const informasi = menu.locator("details", { hasText: "Informasi" });
-	await informasi.locator("summary").click();
-	await expect(informasi).toHaveJSProperty("open", true);
-	await page.getByRole("button", { name: "Tutup menu" }).click();
+	// Not through `menu`: a closed drawer is out of the accessibility tree.
+	const profil = page.locator("#menu details", { hasText: "Profil Desa" });
+	await profil.locator("summary").click();
+	await profil.getByRole("link", { name: "Visi & Misi" }).click();
 	await expect(menu).toBeHidden();
+	await expect(profil).toHaveJSProperty("open", true);
 
 	await page.keyboard.press("Escape");
 	await expect(panel).toBeHidden();
