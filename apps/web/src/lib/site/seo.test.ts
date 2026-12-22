@@ -235,6 +235,24 @@ describe("textFromHtml", () => {
 		).toBe(`A <b> "c" d'e f`);
 	});
 
+	it("textFromHtml joins inline tags", () => {
+		expect(textFromHtml("<p>Ka<em>ta</em></p>")).toBe("Kata");
+		expect(
+			textFromHtml(
+				'<p>Si<strong>ap</strong> <a href="https://desa.example">di</a>sini.</p>',
+			),
+		).toBe("Siap disini.");
+	});
+
+	it("keeps blocks apart", () => {
+		expect(
+			textFromHtml(
+				"<h2>A</h2><h3>B</h3><ul><li><p>C</p></li><li><p>D<br>E</p></li></ul><blockquote><p>F</p></blockquote><table><tbody><tr><th><p>G</p></th><td><p>H</p></td></tr></tbody></table><div>I</div>J",
+			),
+		).toBe("A B C D E F G H I J");
+		expect(textFromHtml("K<br/>L<li>M</li>N<td>O</td>P")).toBe("K L M N O P");
+	});
+
 	it("is null when empty", () => {
 		expect(textFromHtml("<p> </p>")).toBeNull();
 		expect(textFromHtml(null)).toBeNull();
