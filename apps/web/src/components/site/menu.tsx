@@ -37,10 +37,16 @@ export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 	const [open, setOpen] = useState(false);
 	const [groupOpen, setGroupOpen] = useState(false);
 	const [desktop, setDesktop] = useState(false);
-	// Where the drawer starts: the bottom of the header, measured on opening.
+	// Where the drawer starts: the bottom of the header.
 	const [top, setTop] = useState(0);
 	const nav = useRef<HTMLElement>(null);
 	const button = useRef<HTMLButtonElement>(null);
+
+	const measureTop = useCallback(() => {
+		setTop(
+			button.current?.closest("header")?.getBoundingClientRect().bottom ?? 0,
+		);
+	}, []);
 
 	const closeDrawer = useCallback((focusButton: boolean) => {
 		setOpen(false);
@@ -68,6 +74,17 @@ export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 			for (const element of behind) element.inert = false;
 		};
 	}, [open]);
+
+	// A turned or resized screen changes the header's height under an open drawer.
+	useEffect(() => {
+		if (!open) return;
+		window.addEventListener("resize", measureTop);
+		window.addEventListener("orientationchange", measureTop);
+		return () => {
+			window.removeEventListener("resize", measureTop);
+			window.removeEventListener("orientationchange", measureTop);
+		};
+	}, [open, measureTop]);
 
 	// Called wherever the script closes a group, too: the browser sends `toggle`
 	// late, and until then Escape would still find the group to close.
@@ -152,11 +169,7 @@ export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 	};
 
 	const toggleDrawer = () => {
-		if (!open) {
-			setTop(
-				button.current?.closest("header")?.getBoundingClientRect().bottom ?? 0,
-			);
-		}
+		if (!open) measureTop();
 		setOpen(!open);
 	};
 

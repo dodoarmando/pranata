@@ -125,6 +125,25 @@ test("nothing closed stays in the way of escape", async ({ page }) => {
 	await expect(panel).toBeHidden();
 });
 
+test("an open drawer follows the header when the screen turns", async ({
+	page,
+}) => {
+	await page.goto("/", { waitUntil: "networkidle" });
+	await page.getByRole("button", { name: "Buka menu" }).click();
+	const menu = page.getByRole("navigation", { name: "Menu utama" });
+	await expect(menu).toBeVisible();
+
+	const gap = async () => {
+		const header = await page.locator(".site-header").boundingBox();
+		const drawer = await menu.boundingBox();
+		if (!header || !drawer) return Number.NaN;
+		return Math.round(drawer.y - (header.y + header.height));
+	};
+	await expect.poll(gap).toBe(0);
+	await page.setViewportSize({ width: PHONE.height, height: PHONE.width });
+	await expect.poll(gap).toBe(0);
+});
+
 test.describe("desktop", () => {
 	test.use({ viewport: { width: 1280, height: 800 } });
 
