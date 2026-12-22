@@ -9,7 +9,7 @@ use content_harness::{Harness, doc};
 use http_body_util::BodyExt;
 use pranata::media::document_public_path;
 use serde_json::{Value, json};
-use sqlx::PgPool;
+use sqlx::{ConnectOptions, PgPool};
 use time::{Duration, OffsetDateTime, format_description::well_known::Rfc3339};
 use tower::ServiceExt;
 
@@ -386,4 +386,27 @@ async fn renaming_a_category_refreshes_the_search_text(pool: PgPool) {
     found.sort();
     assert_eq!(found, ["Jadwal kegiatan", "Senam pagi"]);
     assert_eq!(h.found("kesehatan").await, Vec::<String>::new());
+}
+
+#[sqlx::test]
+async fn app_connections_run_without_jit(pool: PgPool) {
+    // The server may default to `jit = on` (before PostgreSQL 19 it did): ask
+    // for it at connection start, so only the pool's own setting can win.
+    let base = pool.connect_options().to_url_lossy().to_string();
+    let separator = if base.contains('?') { '&' } else { '?' };
+    let url = format!("{base}{separator}options=-c%20jit%3Don");
+    let app_pool = pranata::db::connect(&url).await.unwrap();
+    // Several connections, since every one must carry the setting.
+    let mut held = Vec::new();
+    for _ in 0..3 {
+        let mut connection = app_pool.acquire().await.unwrap();
+        let jit: String = sqlx::query_scalar("SHOW jit")
+            .fetch_one(&mut *connection)
+            .await
+            .unwrap();
+        assert_eq!(jit, "off");
+        held.push(connection);
+    }
+    drop(held);
+    app_pool.close().await;
 }

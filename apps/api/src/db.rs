@@ -39,6 +39,19 @@ pub async fn run_migrations(pool: &PgPool) -> Result<()> {
 pub async fn connect(app_url: &str) -> Result<PgPool> {
     PgPoolOptions::new()
         .max_connections(10)
+        // No JIT on the runtime pool: JIT compile time can cost more than a
+        // short OLTP query on a small VPS. PostgreSQL 19 defaults `jit` to off,
+        // so this pins it against a server that turns it on. The migration
+        // pool keeps the server's default.
+        //
+        // A runtime `sqlx::query`, not `query!` (D-39): `SET` is a utility
+        // statement with no result to check at compile time.
+        .after_connect(|connection, _meta| {
+            Box::pin(async move {
+                sqlx::query("SET jit = off").execute(connection).await?;
+                Ok(())
+            })
+        })
         .connect(app_url)
         .await
         .context("connecting with the app URL")
