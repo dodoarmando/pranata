@@ -108,6 +108,10 @@ function toResponse(
 ): Response {
 	const headers = new Headers(result.headers);
 	headers.set("x-cache", cacheState);
+	// An expired copy must not be kept downstream as a fresh one.
+	if (cacheState === "STALE") {
+		headers.set("cache-control", "no-store");
+	}
 	const init = { status: result.status, statusText: result.statusText };
 	if (result.html === null) {
 		return new Response(result.body, { ...init, headers });
