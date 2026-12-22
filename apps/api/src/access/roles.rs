@@ -18,7 +18,10 @@ use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 use utoipa::ToSchema;
 
-use super::{Permission, RoleRef, can_change_role, can_grant, granted};
+use super::{
+    Permission, RoleRef, can_change_role, can_grant,
+    grants::{self, Grants},
+};
 use crate::{
     ApiError, FieldError,
     audit::{self, AuditAction, NewAuditEntry},
@@ -93,12 +96,14 @@ async fn details(conn: &mut PgConnection, only: Option<RoleId>) -> anyhow::Resul
     .await
     .context("listing roles")?;
     rows.into_iter()
-        .map(|row| {
+        .map(|row| -> anyhow::Result<RoleDetail> {
+            let grants =
+                Grants::from_row(row.id, row.name, row.is_administrator, &row.permissions)?;
             Ok(RoleDetail {
-                permissions: granted(row.is_administrator, &row.permissions)?,
-                id: row.id,
-                name: row.name,
-                is_administrator: row.is_administrator,
+                id: grants.role.id,
+                name: grants.role.name,
+                is_administrator: grants.role.is_administrator,
+                permissions: grants.permissions,
                 user_count: row.user_count,
             })
         })
@@ -180,7 +185,7 @@ async fn lock_target(
     if !found {
         return Ok(None);
     }
-    let (role, permissions) = super::load_role(conn, id)
+    let Grants { role, permissions } = grants::for_role(conn, id)
         .await?
         .context("the locked role is missing")?;
     Ok(Some(Target { role, permissions }))

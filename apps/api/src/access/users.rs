@@ -29,7 +29,7 @@ use std::collections::HashMap;
 
 use uuid::Uuid;
 
-use super::{Permission, RoleRef, can_manage, can_manage_user};
+use super::{Permission, RoleRef, can_manage, can_manage_user, grants};
 use crate::{
     ApiError, FieldError,
     audit::{self, AuditAction, NewAuditEntry},
@@ -574,9 +574,9 @@ pub async fn create(
     request: CreateUserRequest,
     now: OffsetDateTime,
 ) -> Result<(UserSummary, IssuedLink), ApiError> {
-    let role = super::load_role(&mut *db.acquire().await?, request.role_id).await?;
-    if let Some((role, permissions)) = &role {
-        can_manage(actor, role, permissions)?;
+    let role = grants::for_role(&mut *db.acquire().await?, request.role_id).await?;
+    if let Some(grants) = &role {
+        can_manage(actor, &grants.role, &grants.permissions)?;
     }
 
     let mut tx = db.begin().await?;
@@ -654,13 +654,13 @@ pub async fn update(
     };
     let target = lock_target(&mut tx, id).await?;
     let new_role = match request.role_id {
-        Some(role_id) => Some(super::load_role(&mut tx, role_id).await?),
+        Some(role_id) => Some(grants::for_role(&mut tx, role_id).await?),
         None => None,
     };
     // The Role being handed out first: assigning the Administrator Role says
     // `administrator_only` whoever the target is.
-    if let Some(Some((role, permissions))) = &new_role {
-        can_manage(actor, role, permissions)?;
+    if let Some(Some(grants)) = &new_role {
+        can_manage(actor, &grants.role, &grants.permissions)?;
     }
     if let Some(target) = &target {
         target.check_actor(actor)?;
@@ -688,7 +688,7 @@ pub async fn update(
     let target = target.ok_or_else(not_found)?;
     ensure_unlinked(link.requested(), Some(id))?;
     let role = match new_role {
-        Some(Some((role, _))) => role,
+        Some(Some(grants)) => grants.role,
         _ => target.role.clone(),
     };
     if target.is_active && target.role.is_administrator && !role.is_administrator {

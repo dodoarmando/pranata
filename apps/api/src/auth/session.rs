@@ -14,7 +14,7 @@ use time::{Duration, OffsetDateTime};
 use super::{CurrentUser, hash_token, random_token};
 use crate::{
     ApiError, AppState,
-    access::{self, RoleRef},
+    access::grants::Grants,
     ids::{RoleId, UserId},
 };
 
@@ -184,18 +184,19 @@ async fn find(
         .await
         .context("renewing session")?;
     }
-    let permissions = access::granted(row.is_administrator, &row.permissions)?;
+    let grants = Grants::from_row(
+        row.role_id,
+        row.role_name,
+        row.is_administrator,
+        &row.permissions,
+    )?;
     let session = AuthSession {
         user: CurrentUser {
             id: row.user_id,
             username: row.username,
             display_name: row.display_name,
-            role: RoleRef {
-                id: row.role_id,
-                name: row.role_name,
-                is_administrator: row.is_administrator,
-            },
-            permissions,
+            role: grants.role,
+            permissions: grants.permissions,
         },
         csrf_token: row.csrf_token,
         token_hash,
@@ -312,7 +313,7 @@ fn from_extensions(parts: &Parts) -> Result<AuthSession, ApiError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::access::Permission;
+    use crate::access::{Permission, RoleRef};
 
     #[test]
     fn auth_session_debug_hides_tokens() {
