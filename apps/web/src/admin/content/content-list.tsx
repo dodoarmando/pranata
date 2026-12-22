@@ -1,5 +1,10 @@
 import { keepPreviousData } from "@tanstack/react-query";
-import { Link, useRouteContext, useSearch } from "@tanstack/react-router";
+import {
+	Link,
+	useNavigate,
+	useRouteContext,
+	useSearch,
+} from "@tanstack/react-router";
 import { EllipsisIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import {
@@ -181,14 +186,14 @@ export function ContentListScreen({
 	) => ReactNode;
 }>) {
 	const timeZone = useTimeZone();
+	const navigate = useNavigate();
+	// The address alone says which tab is open, so a link or Back changes it.
 	const { tab: wanted } = useSearch({ strict: false }) as { tab?: string };
-	const [tabValue, setTabValue] = useState(
-		tabs.find((t) => t.value === wanted)?.value ?? tabs[0]?.value ?? "",
-	);
+	const tab = tabs.find((t) => t.value === wanted) ?? tabs[0];
+	const tabValue = tab?.value ?? "";
 	const [search, setSearch] = useState("");
 	const [q, setQ] = useState("");
 	const [page, setPage] = useState(1);
-	const tab = tabs.find((t) => t.value === tabValue) ?? tabs[0];
 
 	useEffect(() => {
 		const timer = setTimeout(() => {
@@ -199,8 +204,8 @@ export function ContentListScreen({
 	}, [search]);
 
 	const paramsKey = JSON.stringify(params ?? {});
-	// biome-ignore lint/correctness/useExhaustiveDependencies: a changed filter starts again at the first page.
-	useEffect(() => setPage(1), [paramsKey]);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: another tab or a changed filter starts again at the first page.
+	useEffect(() => setPage(1), [tabValue, paramsKey]);
 
 	const list = useListContent(
 		{ kind, ...tab?.params, ...params, ...(q && { q }), page },
@@ -231,10 +236,13 @@ export function ContentListScreen({
 
 			<Tabs
 				value={tabValue}
-				onValueChange={(value) => {
-					setTabValue(String(value));
-					setPage(1);
-				}}
+				onValueChange={(value) =>
+					void navigate({
+						to: ".",
+						search: (previous) => ({ ...previous, tab: String(value) }),
+						replace: true,
+					})
+				}
 			>
 				<TabsList className="max-w-full overflow-x-auto">
 					{tabs.map((t) => (
