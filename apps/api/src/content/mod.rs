@@ -909,6 +909,9 @@ pub async fn transition(
     if let (Some(file), Transition::Publish) = (file, t) {
         documents::publish_file(state, &mut tx, file).await?;
     }
+    if let (Some(file), Transition::Unpublish) = (file, t) {
+        documents::enqueue_withdrawal(&mut tx, file).await?;
+    }
     if let Err(error) = tx.commit().await {
         if let (Some(file), Transition::Publish) = (file, t) {
             documents::withdraw_file(state, file).await;
@@ -918,7 +921,7 @@ pub async fn transition(
         ));
     }
     if let (Some(file), Transition::Unpublish) = (file, t) {
-        documents::withdraw_file(state, file).await;
+        documents::withdraw_queued_file(state, file).await;
     }
     Ok(Outcome::Changed { value, purge_job })
 }
@@ -990,9 +993,12 @@ pub async fn delete(
     } else {
         None
     };
+    if let Some(file) = file {
+        documents::enqueue_withdrawal(&mut tx, file).await?;
+    }
     tx.commit().await.context("committing the deletion")?;
     if let Some(file) = file {
-        documents::withdraw_file(state, file).await;
+        documents::withdraw_queued_file(state, file).await;
     }
     Ok(purge_job)
 }

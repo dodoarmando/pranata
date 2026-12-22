@@ -126,6 +126,43 @@ impl Harness {
         assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
     }
 
+    /// The open withdrawal jobs of `asset`.
+    async fn open_withdrawals(&self, asset: &str) -> i64 {
+        sqlx::query_scalar(
+            "SELECT count(*) FROM jobs
+             WHERE kind = 'withdraw_document' AND payload->>'asset_id' = $1
+               AND done_at IS NULL AND failed_at IS NULL",
+        )
+        .bind(asset)
+        .fetch_one(&self.pool)
+        .await
+        .unwrap()
+    }
+
+    /// Run the queued withdrawals as if their delay had passed.
+    async fn run_withdrawals(&self) {
+        sqlx::query("UPDATE jobs SET run_at = now() WHERE kind = 'withdraw_document'")
+            .execute(&self.pool)
+            .await
+            .unwrap();
+        while jobs::claim_and_run(&self.state).await.unwrap() {}
+    }
+
+    /// Put the public copy of `asset` back, as if the direct call after a
+    /// commit never ran, and check that its queued job removes it.
+    async fn assert_the_job_withdraws(&self, asset: &str) {
+        assert_eq!(self.open_withdrawals(asset).await, 1);
+        let path = self.public_path(asset).await;
+        self.state
+            .storage
+            .put(&path, pdf("left behind").into())
+            .await
+            .unwrap();
+        self.run_withdrawals().await;
+        assert!(!self.is_public(asset).await, "the job withdraws the copy");
+        assert_eq!(self.open_withdrawals(asset).await, 0);
+    }
+
     async fn public_documents(&self, query: &str) -> Value {
         let reply = self.public(&format!("{PUBLIC}{query}")).await;
         assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
@@ -719,15 +756,70 @@ async fn failed_withdrawal_is_retried_by_a_job(pool: PgPool) {
     flaky.fail_deletes(1);
     h.unpublish_document(&id).await;
     assert!(h.is_public(&asset).await, "the delete failed");
-    let queued: i64 =
-        sqlx::query_scalar("SELECT count(*) FROM jobs WHERE kind = 'withdraw_document'")
-            .fetch_one(&h.pool)
-            .await
-            .unwrap();
-    assert_eq!(queued, 1);
+    assert_eq!(h.open_withdrawals(&asset).await, 1, "no second job");
 
-    while jobs::claim_and_run(&h.state).await.unwrap() {}
+    h.run_withdrawals().await;
     assert!(!h.is_public(&asset).await);
+}
+
+#[sqlx::test]
+async fn unpublishing_queues_the_withdrawal_with_the_change(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let asset = h.upload_pdf("a").await;
+    let id = h.draft_document("APBDes", "apbdes", 2027, &asset).await;
+    h.publish_document(&id).await;
+
+    h.unpublish_document(&id).await;
+
+    h.assert_the_job_withdraws(&asset).await;
+}
+
+#[sqlx::test]
+async fn deleting_queues_the_withdrawal_with_the_change(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let asset = h.upload_pdf("a").await;
+    let id = h.draft_document("APBDes", "apbdes", 2027, &asset).await;
+    h.publish_document(&id).await;
+
+    let uri = format!("{CONTENT}/{id}");
+    let deleted = h.call(&h.admin, Method::DELETE, &uri, None).await;
+    assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.body);
+
+    h.assert_the_job_withdraws(&asset).await;
+}
+
+#[sqlx::test]
+async fn replacing_the_file_queues_the_withdrawal_with_the_change(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let old = h.upload_pdf("old").await;
+    let new = h.upload_pdf("new").await;
+    let id = h.draft_document("APBDes", "apbdes", 2027, &old).await;
+    h.publish_document(&id).await;
+
+    let mut body = document("APBDes", "apbdes", 2027, &new);
+    body["updated_at"] = h.document(&id).await["updated_at"].clone();
+    let uri = format!("{DOCUMENTS}/{id}");
+    let reply = h.call(&h.admin, Method::PUT, &uri, Some(body)).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+
+    assert_eq!(h.open_withdrawals(&new).await, 0);
+    h.assert_the_job_withdraws(&old).await;
+}
+
+#[sqlx::test]
+async fn a_queued_withdrawal_keeps_a_republished_file(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let asset = h.upload_pdf("a").await;
+    let id = h.draft_document("APBDes", "apbdes", 2027, &asset).await;
+    h.publish_document(&id).await;
+    h.unpublish_document(&id).await;
+    h.publish_document(&id).await;
+    assert_eq!(h.open_withdrawals(&asset).await, 1);
+
+    h.run_withdrawals().await;
+
+    assert_eq!(h.open_withdrawals(&asset).await, 0, "the job ran");
+    assert!(h.is_public(&asset).await);
 }
 
 #[sqlx::test]

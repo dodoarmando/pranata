@@ -47,8 +47,9 @@ pub enum Job {
     /// Delete stored media files that nothing needs any more. Its done mark
     /// queues the next sweep.
     SweepOrphanFiles,
-    /// Delete the public copy of a PDF that no Published document uses, after
-    /// the withdrawal that follows a change failed.
+    /// Delete the public copy of a PDF that no Published document uses. It is
+    /// queued with the change that unpublishes, deletes or replaces it, and
+    /// after a failed commit whose direct withdrawal failed.
     WithdrawDocument { asset_id: Uuid },
 }
 
