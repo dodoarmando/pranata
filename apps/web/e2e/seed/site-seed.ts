@@ -97,6 +97,8 @@ export const SEED = {
 			position: "Sekretaris Desa",
 			decree: "142/KEP/2023",
 			startsOn: "2023-01-02",
+			// An acting holder: the cards read "Plt.".
+			kind: "acting",
 		},
 		institution: {
 			name: "Badan Permusyawaratan Desa",

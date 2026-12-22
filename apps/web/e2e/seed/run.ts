@@ -218,11 +218,17 @@ async function seed(
 	const head = await official(SEED.government.head.name, true);
 	const formerHead = await official(SEED.government.formerHead.name);
 	const secretary = await official(SEED.government.secretary.name);
-	const tenure = (position: string, who: Item, dates: object, decree: string) =>
+	const tenure = (
+		position: string,
+		who: Item,
+		dates: object,
+		decree: string,
+		kind = "definitive",
+	) =>
 		create(getCreateTenureUrl(), {
 			position_id: position,
 			official_id: who.id,
-			kind: "definitive",
+			kind,
 			decree_number: decree,
 			...dates,
 		});
@@ -246,6 +252,7 @@ async function seed(
 		secretary,
 		{ starts_on: SEED.government.secretary.startsOn },
 		SEED.government.secretary.decree,
+		SEED.government.secretary.kind,
 	);
 	await create(getCreateInstitutionUrl(), SEED.government.institution);
 

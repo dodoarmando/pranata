@@ -234,3 +234,15 @@ test("menu lists the seeded pages", async ({ page }) => {
 		}),
 	).toHaveCount(1);
 });
+
+test("official cards carry the acting mark", async ({ page }) => {
+	await page.goto("/pemerintahan");
+	const card = page
+		.getByRole("listitem")
+		.filter({ hasText: SEED.government.secretary.name });
+	await expect(card).toHaveCount(1);
+	await expect(card).toContainText("Plt.");
+	await expect(
+		page.getByRole("listitem").filter({ hasText: SEED.government.head.name }),
+	).not.toContainText("Plt.");
+});
