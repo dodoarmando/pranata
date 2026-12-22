@@ -65,6 +65,28 @@ expect_dns_refusal localhost 192.0.2.10 "127.0.0.1"
 dns_check localhost 127.0.0.1 ||
     { cat "$work/dns-check.log" >&2; echo "check-infra: the DNS check refused localhost for 127.0.0.1" >&2; exit 1; }
 echo "  refuses example.invalid and localhost for 192.0.2.10, accepts localhost for 127.0.0.1"
+# A deploy renders the env files from these, so it must stop at its first task
+# with the role's own message, not render an empty value or a traceback (D-50).
+# Explicit gathering: the check needs no facts, and gathering would need sudo.
+echo "check-infra: a deploy names the variable that is missing"
+# expect_missing <variable> <extra ansible-playbook args...>
+expect_missing() {
+    if ANSIBLE_GATHERING=explicit ansible-playbook -i localhost, -c local infra/deploy.yml -e pranata_version=1.0.0 \
+        -e pranata_db_owner_password=owner -e pranata_db_app_password=app -e pranata_purge_token=token \
+        "${@:2}" >"$work/deploy-missing.log" 2>&1; then
+        cat "$work/deploy-missing.log" >&2
+        echo "check-infra: a deploy without $1 passed its checks" >&2
+        exit 1
+    fi
+    grep -qF "Set $1 in your inventory" "$work/deploy-missing.log" ||
+        { cat "$work/deploy-missing.log" >&2; echo "check-infra: a deploy without $1 did not ask for it" >&2; exit 1; }
+}
+expect_missing pranata_domain
+# A value that refers to a variable nobody defines, as with a forgotten vault file.
+expect_missing pranata_domain -e 'pranata_domain={{ vault_pranata_domain }}'
+expect_missing pranata_purge_token -e pranata_domain=localhost -e 'pranata_purge_token={{ vault_pranata_purge_token }}'
+echo "  asks for an unset and for an undefined variable"
+
 vars='{"pranata_domain":"localhost","pranata_version":"0.0.0","pranata_release":"0.0.0","pranata_tls":"internal","pranata_db_owner_password":"owner","pranata_db_app_password":"app","pranata_purge_token":"token","pranata_media_dir":"/home/pranata/media"}'
 # render <template> <dest> [extra vars as JSON]
 render() {
