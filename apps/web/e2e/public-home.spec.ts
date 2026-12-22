@@ -132,10 +132,15 @@ test("home html leaves the boundary out", async ({ request }) => {
 });
 
 test("map that cannot load says so", async ({ page }) => {
+	// Scrolling starts this load, so the failure must not take the focus.
 	await page.route(`**${MAP_API}`, (route) => route.abort());
 	await page.goto(ORIGIN);
-	await page.getByRole("button", { name: "Tampilkan peta interaktif" }).click();
-	await expect(page.getByText("Peta tidak dapat dimuat.")).toBeVisible();
+	const box = homeSection(page, "Wilayah desa").locator(".home-map");
+	await box.scrollIntoViewIfNeeded();
+	const status = box.getByRole("status");
+	await expect(status).toHaveText("Peta gagal dimuat.");
+	await expect(status).not.toBeFocused();
+	await expect(box.getByRole("button", { name: "Coba lagi" })).toBeVisible();
 	await expect(
 		page.getByRole("heading", { level: 2, name: "Wilayah desa" }),
 	).toBeVisible();

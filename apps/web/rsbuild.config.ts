@@ -35,6 +35,14 @@ export default defineConfig({
 	resolve: { alias: { "@": "./src" } },
 	splitChunks: {
 		cacheGroups: {
+			// Leaflet and its stylesheet under one name, so the e2e sees, and can
+			// block, the library itself and not only its stylesheet (D-57).
+			leaflet: {
+				test: /[\\/]node_modules[\\/]leaflet[\\/]/,
+				name: "leaflet",
+				chunks: "async",
+				priority: 30,
+			},
 			// The public site's own shared modules (the lean controls, the icons,
 			// site components and helpers) go into a chunk per set of chunks that
 			// share them instead of a copy in each; unnamed, so a page loads only
