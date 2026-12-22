@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n                   SELECT 1 FROM jobs\n                   WHERE kind = 'sweep_orphan_files' AND done_at IS NULL\n                     AND failed_at IS NULL AND run_at > now() + interval '1 hour'\n               ) AS \"queued!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "queued!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "7d918c3afb638800d4d6c4c6e913a3d83bf4b749e11f71ac0205b4240477f634"
+}
