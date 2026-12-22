@@ -2591,7 +2591,7 @@ export const getGetPublicSitemapUrl = () => {
  * # Errors
  * 404 `village_not_initialized`.
  * @summary The Published items that have a detail page: News Posts, Pages, Albums,
-Events and Announcements in effect, by kind and then last change, newest
+Events and Announcements in effect, by last change across kinds, newest
 first, at most 5000.
  */
 export const getPublicSitemap = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PublicSitemap> => {
@@ -2642,7 +2642,7 @@ export type GetPublicSitemapQueryError = ErrorType<Problem>
  * # Errors
  * 404 `village_not_initialized`.
  * @summary The Published items that have a detail page: News Posts, Pages, Albums,
-Events and Announcements in effect, by kind and then last change, newest
+Events and Announcements in effect, by last change across kinds, newest
 first, at most 5000.
  */
 export function useGetPublicSitemap<TData = Awaited<ReturnType<typeof getPublicSitemap>>, TError = ErrorType<Problem>>(
@@ -2659,7 +2659,7 @@ export function useGetPublicSitemap<TData = Awaited<ReturnType<typeof getPublicS
  * # Errors
  * 404 `village_not_initialized`.
  * @summary The Published items that have a detail page: News Posts, Pages, Albums,
-Events and Announcements in effect, by kind and then last change, newest
+Events and Announcements in effect, by last change across kinds, newest
 first, at most 5000.
  */
 export function useGetPublicSitemap<TData = Awaited<ReturnType<typeof getPublicSitemap>>, TError = ErrorType<Problem>>(
@@ -2676,7 +2676,7 @@ export function useGetPublicSitemap<TData = Awaited<ReturnType<typeof getPublicS
  * # Errors
  * 404 `village_not_initialized`.
  * @summary The Published items that have a detail page: News Posts, Pages, Albums,
-Events and Announcements in effect, by kind and then last change, newest
+Events and Announcements in effect, by last change across kinds, newest
 first, at most 5000.
  */
 export function useGetPublicSitemap<TData = Awaited<ReturnType<typeof getPublicSitemap>>, TError = ErrorType<Problem>>(
@@ -2687,7 +2687,7 @@ export function useGetPublicSitemap<TData = Awaited<ReturnType<typeof getPublicS
  * # Errors
  * 404 `village_not_initialized`.
  * @summary The Published items that have a detail page: News Posts, Pages, Albums,
-Events and Announcements in effect, by kind and then last change, newest
+Events and Announcements in effect, by last change across kinds, newest
 first, at most 5000.
  */
 export function useGetPublicSitemap<TData = Awaited<ReturnType<typeof getPublicSitemap>>, TError = ErrorType<Problem>>(

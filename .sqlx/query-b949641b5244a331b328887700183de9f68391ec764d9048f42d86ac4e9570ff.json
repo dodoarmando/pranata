@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT c.kind, c.slug AS \"slug!\", c.updated_at\n           FROM content_items c\n           LEFT JOIN announcements a ON a.item_id = c.id\n           WHERE c.status = 'published' AND c.kind = ANY($1) AND c.slug IS NOT NULL\n             AND (c.kind <> 'announcement' OR (a.starts_on <= $2 AND a.ends_on >= $2))\n           ORDER BY c.kind, c.updated_at DESC, c.id DESC\n           LIMIT $3",
+  "query": "SELECT c.kind, c.slug AS \"slug!\", c.updated_at\n           FROM content_items c\n           LEFT JOIN announcements a ON a.item_id = c.id\n           WHERE c.status = 'published' AND c.kind = ANY($1) AND c.slug IS NOT NULL\n             AND (c.kind <> 'announcement' OR (a.starts_on <= $2 AND a.ends_on >= $2))\n           ORDER BY c.updated_at DESC, c.id DESC\n           LIMIT $3",
   "describe": {
     "columns": [
       {
@@ -50,5 +50,5 @@
       false
     ]
   },
-  "hash": "23973185888c9105735b2d2b6c9b4d6ca0b67358d4c8cdfe8a6bf55b0adfdb74"
+  "hash": "b949641b5244a331b328887700183de9f68391ec764d9048f42d86ac4e9570ff"
 }
