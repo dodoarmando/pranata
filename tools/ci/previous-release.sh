@@ -8,8 +8,9 @@
 # A tag whose images are missing is skipped, with the reason on stderr:
 # release-please pushes the tag before the release workflow publishes its
 # images, and a release whose CI failed is never published at all. Only a
-# missing image (HTTP 404) skips a tag; any other registry answer is an error,
-# so a network failure never silently picks an older release.
+# missing image (HTTP 404 on the manifest) skips a tag; any other registry
+# answer is an error, so a network failure never silently picks an older
+# release. 401 and 403 mean the package is private or does not exist.
 #
 #   tools/ci/previous-release.sh   ->   0.5.0
 #
@@ -27,15 +28,35 @@ die() {
     exit 1
 }
 
-# Prints the HTTP status of the manifest of $registry/pranata-$1:$2.
+# The answer of a registry that refuses anonymous access to pranata-$1.
+die_private() {
+    die "$registry/pranata-$1 is private or missing; make the package public or log in with read:packages"
+}
+
+# Prints the HTTP status of the manifest of $registry/pranata-$1:$2. ghcr
+# refuses the token request itself for a package that does not exist.
 manifest_status() {
-    local repo="$namespace/pranata-$1" version="$2" token
-    token="$(curl -fsS --retry 3 "https://$host/token?scope=repository:$repo:pull" | jq -er .token)" ||
+    local app="$1" version="$2" repo="$namespace/pranata-$1" body status token code
+    body="$(mktemp)"
+    status="$(curl -sS --retry 3 -o "$body" -w '%{http_code}' "https://$host/token?scope=repository:$repo:pull")" || {
+        rm -f "$body"
         die "cannot get an anonymous pull token for $host/$repo"
-    curl -sS --retry 3 -o /dev/null -w '%{http_code}' --head \
+    }
+    token="$(jq -er .token "$body" 2>/dev/null)" || token=""
+    rm -f "$body"
+    case "$status" in
+        200) [ -n "$token" ] || die "cannot get an anonymous pull token for $host/$repo: no token in the answer" ;;
+        401 | 403) die_private "$app" ;;
+        *) die "cannot get an anonymous pull token for $host/$repo: HTTP $status" ;;
+    esac
+    code="$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' --head \
         -H "Authorization: Bearer $token" -H "Accept: $accept" \
-        "https://$host/v2/$repo/manifests/$version" ||
+        "https://$host/v2/$repo/manifests/$version")" ||
         die "cannot reach $host to look up $repo:$version"
+    case "$code" in
+        401 | 403) die_private "$app" ;;
+    esac
+    printf '%s' "$code"
 }
 
 # Succeeds when both images of $1 are published; returns 1 when one is
