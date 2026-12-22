@@ -296,11 +296,20 @@ test.describe("pages", () => {
 	// Under "Pemerintahan": the site seed already fills "Profil" and "Informasi".
 	// The list offers its Naikkan buttons only while the menu fits on one page of
 	// 20, so a test removes what it put there.
-	async function removePages(api: Api, ids: string[]) {
+	// The title suffix of what the running test puts there; removed after it,
+	// also when it failed.
+	let added = "";
+	test.afterEach(async ({ page }) => {
+		if (!added) return;
+		const api = await arrange(page.request);
+		const { items } = await api.get<ContentList>(
+			getListContentUrl({ kind: "page", q: added }),
+		);
+		added = "";
 		// Deleting a published Page needs Sudo Mode.
 		await api.sudo(ADMIN_PASSWORD);
-		for (const id of ids) await api.delete(getDeleteContentUrl(id));
-	}
+		for (const item of items) await api.delete(getDeleteContentUrl(item.id));
+	});
 
 	async function publishPage(page: Page, title: string, menu: string) {
 		await page.goto(`${PAGES}/baru`);
@@ -311,17 +320,15 @@ test.describe("pages", () => {
 		await page.getByRole("button", { name: "Terbitkan" }).click();
 		await expect(page).toHaveURL(ID_PATH);
 		await expect(page.getByText(/^Alamat: \/halaman\//)).toBeVisible();
-		return page.url().split("/").at(-1) ?? "";
 	}
 
 	test("page is placed and ordered under its menu", async ({ page }) => {
 		const suffix = tag();
+		added = suffix;
 		const first = `Struktur pemerintahan ${suffix}`;
 		const second = `Tugas perangkat desa ${suffix}`;
-		const ids = [
-			await publishPage(page, first, "Pemerintahan"),
-			await publishPage(page, second, "Pemerintahan"),
-		];
+		await publishPage(page, first, "Pemerintahan");
+		await publishPage(page, second, "Pemerintahan");
 
 		await page.goto(PAGES);
 		await page.getByRole("combobox", { name: "Menu induk" }).click();
@@ -352,12 +359,12 @@ test.describe("pages", () => {
 				.map((link) => link.title)
 				.filter((title) => title.endsWith(suffix)),
 		).toEqual([second, first]);
-		await removePages(await arrange(page.request), ids);
 	});
 
 	test("the list and the editor have no axe violations", async ({ page }) => {
 		const api = await arrange(page.request);
-		const title = `Struktur pemerintahan ${tag()}`;
+		added = tag();
+		const title = `Struktur pemerintahan ${added}`;
 		const draft = await api.post<{ id: string; updated_at: string }>(
 			getCreatePageUrl(),
 			{ title, body: doc(`Isi ${title}.`), parent_menu: "government" },
@@ -371,7 +378,6 @@ test.describe("pages", () => {
 		await page.getByRole("link", { name: title }).click();
 		await expect(page.getByLabel("Judul", { exact: true })).toHaveValue(title);
 		expect((await analyzeAxe(page)).violations).toEqual([]);
-		await removePages(api, [draft.id]);
 	});
 });
 
@@ -591,8 +597,29 @@ test.describe("albums", () => {
 });
 
 test.describe("important contacts", () => {
+	// The suffix of what the running test adds; removed after it, also when it
+	// failed. There may be only 30 Contact Categories.
+	let added = "";
+	test.afterEach(async ({ page }) => {
+		if (!added) return;
+		const api = await arrange(page.request);
+		const { items } = await api.get<ContentList>(
+			getListContentUrl({ kind: "important_contact", q: added }),
+		);
+		await api.sudo(ADMIN_PASSWORD);
+		for (const item of items) await api.delete(getDeleteContentUrl(item.id));
+		const categories = await api.get<ContactCategory[]>(
+			getListContactCategoriesUrl(),
+		);
+		for (const category of categories.filter((c) => c.name.endsWith(added))) {
+			await api.delete(getDeleteContactCategoryUrl(category.id));
+		}
+		added = "";
+	});
+
 	test("contact is grouped under its category", async ({ page: admin }) => {
 		const suffix = tag();
+		added = suffix;
 		const NAME = `Puskesmas ${suffix}`;
 		const CATEGORY = `Kesehatan ${suffix}`;
 		await admin.goto(CONTACTS);
@@ -641,19 +668,6 @@ test.describe("important contacts", () => {
 		await expect(row).toContainText(CATEGORY);
 		await expect(row).toContainText("0761 123 456");
 		await expect(row).toContainText("Terbit");
-
-		// There may be only 30 Contact Categories.
-		const api = await arrange(admin.request);
-		const { items } = await api.get<ContentList>(
-			getListContentUrl({ kind: "important_contact", q: NAME }),
-		);
-		await api.sudo(ADMIN_PASSWORD);
-		await api.delete(getDeleteContentUrl(items[0]?.id ?? ""));
-		const made = (
-			await api.get<ContactCategory[]>(getListContactCategoriesUrl())
-		).find((entry) => entry.name === CATEGORY);
-		expect(made, "the new Contact Category").toBeDefined();
-		await api.delete(getDeleteContactCategoryUrl(made?.id ?? ""));
 	});
 
 	test("a refused phone is reported in the dialog", async ({ page: admin }) => {

@@ -5,8 +5,15 @@ import {
 	getDeleteCategoryUrl,
 	getListCategoriesUrl,
 } from "../src/api/generated/categories/categories";
-import { getDeleteContentUrl } from "../src/api/generated/content/content";
-import type { Category, NewsPost } from "../src/api/generated/model";
+import {
+	getDeleteContentUrl,
+	getListContentUrl,
+} from "../src/api/generated/content/content";
+import type {
+	Category,
+	ContentList,
+	NewsPost,
+} from "../src/api/generated/model";
 import { analyzeAxe } from "./axe";
 import {
 	ADMINISTRATORS,
@@ -71,6 +78,24 @@ async function writePost(
 }
 
 test.describe("news posts", () => {
+	// The suffix of the Category and the post the running test adds; removed
+	// after it, also when it failed. There may be only 30 Categories.
+	let added = "";
+	test.afterEach(async ({ page }) => {
+		if (!added) return;
+		const api = await arrange(page.request);
+		const { items } = await api.get<ContentList>(
+			getListContentUrl({ kind: "news_post", q: added }),
+		);
+		await api.sudo(ADMINISTRATORS.content.password);
+		for (const item of items) await api.delete(getDeleteContentUrl(item.id));
+		const categories = await api.get<Category[]>(getListCategoriesUrl());
+		for (const category of categories.filter((c) => c.name.endsWith(added))) {
+			await api.delete(getDeleteCategoryUrl(category.id));
+		}
+		added = "";
+	});
+
 	test("contributor writes and submits on a phone", async ({ browser }) => {
 		const context = await browser.newContext({
 			storageState: sessionFile("writer"),
@@ -204,6 +229,7 @@ test.describe("news posts", () => {
 
 	test("categories are managed from the editor", async ({ page }) => {
 		const suffix = tag();
+		added = suffix;
 		const category = `Perikanan ${suffix}`;
 		const title = `Bibit unggul dibagikan ${suffix}`;
 		await page.goto(NEW);
@@ -222,7 +248,6 @@ test.describe("news posts", () => {
 		await page.getByLabel("Judul", { exact: true }).fill(title);
 		await page.getByRole("button", { name: "Simpan draf" }).click();
 		await expect(page).toHaveURL(EDITOR);
-		const id = page.url().split("/").at(-1) ?? "";
 
 		await page.reload();
 		await expect(page.getByLabel("Kategori berita")).toContainText(category);
@@ -230,15 +255,6 @@ test.describe("news posts", () => {
 		await expect(
 			page.getByRole("row", { name: new RegExp(title) }),
 		).toContainText(category);
-
-		// There may be only 30 Categories.
-		const api = await arrange(page.request);
-		await api.delete(getDeleteContentUrl(id));
-		const made = (await api.get<Category[]>(getListCategoriesUrl())).find(
-			(entry) => entry.name === category,
-		);
-		expect(made, "the new Category").toBeDefined();
-		await api.delete(getDeleteCategoryUrl(made?.id ?? ""));
 	});
 
 	for (const [name, size] of [
