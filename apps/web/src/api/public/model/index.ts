@@ -19,6 +19,7 @@ export * from './editionStatus';
 export * from './fieldError';
 export * from './financing';
 export * from './getPublicApbdesParams';
+export * from './getPublicVillageMapParams';
 export * from './hamletSummary';
 export * from './income';
 export * from './landmark';

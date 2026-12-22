@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT office_latitude, office_longitude, area_m2, elevation_m,\n                    district_office_distance_m, border_north, border_east,\n                    border_south, border_west, boundary, tile_source, map_updated_at\n             FROM village WHERE id = 1",
+  "query": "SELECT office_latitude, office_longitude, area_m2, elevation_m,\n                    district_office_distance_m, border_north, border_east,\n                    border_south, border_west,\n                    CASE WHEN $1 THEN boundary END AS boundary,\n                    tile_source, map_updated_at\n             FROM village WHERE id = 1",
   "describe": {
     "columns": [
       {
@@ -106,12 +106,7 @@
         "ordinal": 9,
         "name": "boundary",
         "type_info": "Jsonb",
-        "origin": {
-          "Table": {
-            "table": "village",
-            "name": "boundary"
-          }
-        }
+        "origin": "Expression"
       },
       {
         "ordinal": 10,
@@ -137,7 +132,9 @@
       }
     ],
     "parameters": {
-      "Left": []
+      "Left": [
+        "Bool"
+      ]
     },
     "nullable": [
       true,
@@ -149,10 +146,10 @@
       true,
       true,
       true,
-      true,
+      null,
       false,
       false
     ]
   },
-  "hash": "571f42a02dd8e386f2db22a950c8c79ca949dfdef6427fa63ba136a849077e15"
+  "hash": "df9f7e299a15614b83da38205ea65a56fc512961c06c9f1f2e0442a3685993d4"
 }

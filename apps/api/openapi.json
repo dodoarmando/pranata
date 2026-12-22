@@ -13740,6 +13740,17 @@
 				"summary": "The map for the public site: office, directions link, facts, boundary, tile\nsource, active Landmarks and the region summary.",
 				"description": "# Errors\n404 `village_not_initialized` before `pranata village init` has run.",
 				"operationId": "getPublicVillageMap",
+				"parameters": [
+					{
+						"name": "boundary",
+						"in": "query",
+						"description": "`false` answers `boundary: null`; any other value includes it.",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
 				"responses": {
 					"200": {
 						"description": "The village map",

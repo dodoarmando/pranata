@@ -79,6 +79,7 @@ export * from './finishPasskeySignInRequestCredential';
 export * from './finishPasskeySudoRequest';
 export * from './finishPasskeySudoRequestCredential';
 export * from './getPublicApbdesParams';
+export * from './getPublicVillageMapParams';
 export * from './hamletNode';
 export * from './hamletOrder';
 export * from './hamletRef';

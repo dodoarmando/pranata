@@ -22,6 +22,7 @@ import type {
 
 import type {
   GetPublicApbdesParams,
+  GetPublicVillageMapParams,
   ListPublicAlbumsParams,
   ListPublicDocumentsParams,
   ListPublicEventsParams,
@@ -2825,12 +2826,19 @@ export function useGetPublicVillage<TData = Awaited<ReturnType<typeof getPublicV
 
 
 
-export const getGetPublicVillageMapUrl = () => {
+export const getGetPublicVillageMapUrl = (params?: GetPublicVillageMapParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/public/village/map`
+  return stringifiedParams.length > 0 ? `/api/public/village/map?${stringifiedParams}` : `/api/public/village/map`
 }
 
 /**
@@ -2839,9 +2847,9 @@ export const getGetPublicVillageMapUrl = () => {
  * @summary The map for the public site: office, directions link, facts, boundary, tile
 source, active Landmarks and the region summary.
  */
-export const getPublicVillageMap = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PublicVillageMap> => {
+export const getPublicVillageMap = async (params?: GetPublicVillageMapParams, options?: Parameters<typeof apiFetch>[1]): Promise<PublicVillageMap> => {
 
-  return apiFetch<PublicVillageMap>(getGetPublicVillageMapUrl(),
+  return apiFetch<PublicVillageMap>(getGetPublicVillageMapUrl(params),
   {
     ...options,
     method: 'GET'
@@ -2854,23 +2862,23 @@ export const getPublicVillageMap = async ( options?: Parameters<typeof apiFetch>
 
 
 
-export const getGetPublicVillageMapQueryKey = () => {
+export const getGetPublicVillageMapQueryKey = (params?: GetPublicVillageMapParams,) => {
     return [
-    `/api/public/village/map`
+    `/api/public/village/map`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getGetPublicVillageMapQueryOptions = <TData = Awaited<ReturnType<typeof getPublicVillageMap>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicVillageMap>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getGetPublicVillageMapQueryOptions = <TData = Awaited<ReturnType<typeof getPublicVillageMap>>, TError = ErrorType<Problem>>(params?: GetPublicVillageMapParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicVillageMap>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetPublicVillageMapQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicVillageMapQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicVillageMap>>> = ({ signal }) => getPublicVillageMap({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicVillageMap>>> = ({ signal }) => getPublicVillageMap(params, { signal, ...requestOptions });
 
 
 
@@ -2890,7 +2898,7 @@ export type GetPublicVillageMapQueryError = ErrorType<Problem>
 source, active Landmarks and the region summary.
  */
 export function useGetPublicVillageMap<TData = Awaited<ReturnType<typeof getPublicVillageMap>>, TError = ErrorType<Problem>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicVillageMap>>, TError, TData>> & Pick<
+ params: undefined |  GetPublicVillageMapParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicVillageMap>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getPublicVillageMap>>,
           TError,
@@ -2906,7 +2914,7 @@ export function useGetPublicVillageMap<TData = Awaited<ReturnType<typeof getPubl
 source, active Landmarks and the region summary.
  */
 export function useGetPublicVillageMap<TData = Awaited<ReturnType<typeof getPublicVillageMap>>, TError = ErrorType<Problem>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicVillageMap>>, TError, TData>> & Pick<
+ params?: GetPublicVillageMapParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicVillageMap>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getPublicVillageMap>>,
           TError,
@@ -2922,7 +2930,7 @@ export function useGetPublicVillageMap<TData = Awaited<ReturnType<typeof getPubl
 source, active Landmarks and the region summary.
  */
 export function useGetPublicVillageMap<TData = Awaited<ReturnType<typeof getPublicVillageMap>>, TError = ErrorType<Problem>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicVillageMap>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ params?: GetPublicVillageMapParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicVillageMap>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -2932,11 +2940,11 @@ export function useGetPublicVillageMap<TData = Awaited<ReturnType<typeof getPubl
 source, active Landmarks and the region summary.
  */
 export function useGetPublicVillageMap<TData = Awaited<ReturnType<typeof getPublicVillageMap>>, TError = ErrorType<Problem>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicVillageMap>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ params?: GetPublicVillageMapParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicVillageMap>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGetPublicVillageMapQueryOptions(options)
+  const queryOptions = getGetPublicVillageMapQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

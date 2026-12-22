@@ -7,6 +7,7 @@
  */
 import type {
   GetPublicApbdesParams,
+  GetPublicVillageMapParams,
   ListPublicAlbumsParams,
   ListPublicDocumentsParams,
   ListPublicEventsParams,
@@ -675,12 +676,19 @@ export const getPublicVillage = async ( options?: Parameters<typeof apiFetch>[1]
 
 
 
-export const getGetPublicVillageMapUrl = () => {
+export const getGetPublicVillageMapUrl = (params?: GetPublicVillageMapParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/public/village/map`
+  return stringifiedParams.length > 0 ? `/api/public/village/map?${stringifiedParams}` : `/api/public/village/map`
 }
 
 /**
@@ -689,9 +697,9 @@ export const getGetPublicVillageMapUrl = () => {
  * @summary The map for the public site: office, directions link, facts, boundary, tile
 source, active Landmarks and the region summary.
  */
-export const getPublicVillageMap = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PublicVillageMap> => {
+export const getPublicVillageMap = async (params?: GetPublicVillageMapParams, options?: Parameters<typeof apiFetch>[1]): Promise<PublicVillageMap> => {
 
-  return apiFetch<PublicVillageMap>(getGetPublicVillageMapUrl(),
+  return apiFetch<PublicVillageMap>(getGetPublicVillageMapUrl(params),
   {
     ...options,
     method: 'GET'
