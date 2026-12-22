@@ -103,6 +103,23 @@ describe("buildHead", () => {
 		expect(meta(short, "description")).toBe("Pendek saja.");
 	});
 
+	it("clip keeps a word ending at 159", () => {
+		const described = (description: string) =>
+			meta(
+				buildHead(
+					{ title: "Berita", path: "/berita", description },
+					VILLAGE,
+					ORIGIN,
+				),
+				"description",
+			);
+		const fits = `${"a".repeat(154)} bbbb`;
+		expect(fits).toHaveLength(159);
+		expect(described(`${fits} lagi`)).toBe(`${fits}…`);
+		// One character more and the last word no longer fits.
+		expect(described(`${fits}b lagi`)).toBe(`${"a".repeat(154)}…`);
+	});
+
 	it("og image picks the variant closest to 1200 and is absolute", () => {
 		const seo: Seo = {
 			title: "Berita",
