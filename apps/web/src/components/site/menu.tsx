@@ -13,6 +13,7 @@ import { IconExternal } from "@/components/site/icons/external";
 import { IconMenu } from "@/components/site/icons/menu";
 import { IconSearch } from "@/components/site/icons/search";
 import { SiteButton } from "@/components/ui/site";
+import { pushEscape } from "@/lib/site/escape";
 import { keyed } from "@/lib/site/keys";
 import type { MenuEntry } from "@/lib/site/menu";
 
@@ -34,6 +35,8 @@ type SiteMenuProps = {
 export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 	const pathname = useLocation({ select: (location) => location.pathname });
 	const [open, setOpen] = useState(false);
+	const [groupOpen, setGroupOpen] = useState(false);
+	const [desktop, setDesktop] = useState(false);
 	// Where the drawer starts: the bottom of the header, measured on opening.
 	const [top, setTop] = useState(0);
 	const nav = useRef<HTMLElement>(null);
@@ -66,15 +69,46 @@ export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 		};
 	}, [open]);
 
+	// Called wherever the script closes a group, too: the browser sends `toggle`
+	// late, and until then Escape would still find the group to close.
+	const syncGroups = useCallback(() => {
+		setGroupOpen(Boolean(nav.current?.querySelector("details[open]")));
+	}, []);
+
 	// Growing past the drawer's width leaves no drawer to close.
 	useEffect(() => {
-		const desktop = window.matchMedia(DESKTOP);
+		const query = window.matchMedia(DESKTOP);
 		const onChange = () => {
-			if (desktop.matches) setOpen(false);
+			setDesktop(query.matches);
+			if (query.matches) setOpen(false);
 		};
-		desktop.addEventListener("change", onChange);
-		return () => desktop.removeEventListener("change", onChange);
-	}, []);
+		onChange();
+		// A group may have been opened before the script ran.
+		syncGroups();
+		query.addEventListener("change", onChange);
+		return () => query.removeEventListener("change", onChange);
+	}, [syncGroups]);
+
+	// One Escape closes the drawer and its open groups together.
+	const closeOnEscape = useCallback(() => {
+		for (const group of nav.current?.querySelectorAll("details") ?? []) {
+			if (!group.open) continue;
+			const hadFocus = group.contains(document.activeElement);
+			group.open = false;
+			if (hadFocus) group.querySelector("summary")?.focus();
+		}
+		syncGroups();
+		if (button.current?.getAttribute("aria-expanded") === "true") {
+			closeDrawer(true);
+		}
+	}, [closeDrawer, syncGroups]);
+
+	// There is something for Escape to close while the drawer is open, or a
+	// dropdown: a group in a closed drawer is out of sight.
+	const escapable = open || (desktop && groupOpen);
+	useEffect(() => {
+		if (escapable) return pushEscape(closeOnEscape);
+	}, [escapable, closeOnEscape]);
 
 	useEffect(() => {
 		const groups = () => [...(nav.current?.querySelectorAll("details") ?? [])];
@@ -83,18 +117,7 @@ export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 			for (const group of groups()) {
 				if (group.open && !group.contains(target)) group.open = false;
 			}
-		};
-		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key !== "Escape") return;
-			for (const group of groups()) {
-				if (!group.open) continue;
-				const hadFocus = group.contains(document.activeElement);
-				group.open = false;
-				if (hadFocus) group.querySelector("summary")?.focus();
-			}
-			if (button.current?.getAttribute("aria-expanded") === "true") {
-				closeDrawer(true);
-			}
+			syncGroups();
 		};
 		// An open dropdown covers the page under the header (WCAG 2.4.11): it
 		// closes once keyboard focus moves to something outside it.
@@ -103,24 +126,25 @@ export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 			for (const group of groups()) {
 				if (group.open && next && !group.contains(next)) group.open = false;
 			}
+			syncGroups();
 		};
 		const element = nav.current;
 		document.addEventListener("click", onClick);
-		document.addEventListener("keydown", onKeyDown);
 		element?.addEventListener("focusout", onFocusOut);
 		return () => {
 			document.removeEventListener("click", onClick);
-			document.removeEventListener("keydown", onKeyDown);
 			element?.removeEventListener("focusout", onFocusOut);
 		};
-	}, [closeDrawer]);
+	}, [syncGroups]);
 
 	const onToggle = (event: SyntheticEvent<HTMLDetailsElement>) => {
 		const opened = event.currentTarget;
-		if (!opened.open) return;
-		for (const group of nav.current?.querySelectorAll("details") ?? []) {
-			if (group !== opened) group.open = false;
+		if (opened.open) {
+			for (const group of nav.current?.querySelectorAll("details") ?? []) {
+				if (group !== opened) group.open = false;
+			}
 		}
+		syncGroups();
 	};
 
 	const onNavClick = (event: MouseEvent<HTMLElement>) => {

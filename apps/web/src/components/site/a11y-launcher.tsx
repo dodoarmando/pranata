@@ -8,6 +8,7 @@ import {
 } from "react";
 import { IconAccess } from "@/components/site/icons/access";
 import { SiteButton } from "@/components/ui/site";
+import { pushEscape } from "@/lib/site/escape";
 
 // The panel's code loads on the first click (D-08): most visitors never open
 // it, and the stored settings apply without it (A11Y_PREPAINT in __root).
@@ -37,6 +38,11 @@ export function A11yLauncher() {
 		setOpen(false);
 		tab.current?.focus();
 	}, []);
+
+	// Registered on opening, not by the panel: its code may still be loading.
+	useEffect(() => {
+		if (open) return pushEscape(close);
+	}, [open, close]);
 
 	return (
 		<div className="a11y" data-open={open ? "" : undefined}>

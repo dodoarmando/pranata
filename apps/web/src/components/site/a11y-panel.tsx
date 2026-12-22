@@ -61,15 +61,6 @@ export function A11yPanel({ open, onClose }: A11yPanelProps) {
 		if (open) closeButton.current?.focus();
 	}, [open]);
 
-	useEffect(() => {
-		if (!open) return;
-		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key === "Escape") onClose();
-		};
-		document.addEventListener("keydown", onKeyDown);
-		return () => document.removeEventListener("keydown", onKeyDown);
-	}, [open, onClose]);
-
 	const update = (next: A11yState) => {
 		setState(next);
 		applyA11y(next, document.documentElement);
