@@ -271,9 +271,10 @@ all:
       vars:
         # Connect as a user that can use sudo, not as root: SSH root login is turned off.
         ansible_user: deploy
-        # The release you checked out (infra/README.md, "Prepare your
-        # machine"): its tag without the leading "v", for example 1.2.3.
-        pranata_version: "<version>"
+        # The release to run; see the GitHub releases page
+        # (https://github.com/dodoarmando/pranata/releases). It is the tag you
+        # checked out (infra/README.md, "Prepare your machine"), without the "v".
+        pranata_version: "X.Y.Z"
         pranata_tls: acme
         # Before asking for a certificate, provisioning checks that each
         # domain resolves to its VPS (see pranata_public_ip below). Turn the
@@ -509,7 +510,9 @@ must both list the tag `pranata_version`. If a page does not open, or a tag is
 missing, stop and ask on the project's
 [issue tracker](https://github.com/dodoarmando/pranata/issues). Never pick a
 different version to get going: the checkout, the inventory and the images
-must name the same release. Then run, from the repository root:
+must name the same release. (A private package does not open either; see
+[A private image package](#a-private-image-package).) Then run, from the
+repository root:
 
 ```sh
 just provision <host> 2>&1 | tee ~/pranata-provision.log
@@ -565,6 +568,36 @@ updates, so a new kernel waits for a reboot. The services are enabled to start
 on boot, so a reboot is safe: about once a month, at a quiet hour, run
 `sudo reboot` as your sudo user, and check the site as below a minute or two
 later.
+
+### A private image package
+
+The project publishes its images as public packages, and the VPS pulls them
+without logging in. ghcr.io refuses that for a private package with 401 or 403,
+and also answers 403 for a package that does not exist. The run then fails at
+the task `Pull the images`. Check the package name and tag first.
+
+For a private package, either the maintainer makes it public, or the VPS logs
+in. The login needs a GitHub personal access token (classic) with only the
+`read:packages` scope, from an account that has been given access to both
+packages. The role does not log in, so do it by hand, once per VPS, as the
+`pranata` user. The failed run has already created that user. On the VPS, as
+your sudo user:
+
+```sh
+sudo -u pranata -H env XDG_RUNTIME_DIR=/run/user/$(id -u pranata) bash
+cd ~
+podman login --authfile ~/.config/containers/auth.json \
+  --username <github-username> ghcr.io
+exit
+```
+
+Paste the token at the `Password:` prompt. Keep `--authfile`: without it Podman
+stores the login under `/run`, which a reboot empties. The file holds the token
+unencrypted. Then run `just provision <host>` again. Later deploys use the same
+login, so renew it before the token expires.
+
+The project's own release checks (`tools/ci/previous-release.sh`) look the
+images up without logging in, so they work only while the packages are public.
 
 ### Check that the site answers
 
@@ -709,7 +742,8 @@ peta":
   Whether the village's site may use it is your decision.
 
 Either way the map always shows the source's attribution in its corner, and
-it cannot be turned off.
+it cannot be turned off. For Esri it reads "Tiles © Esri — Source: Esri,
+Vantor, Earthstar Geographics, and the GIS User Community".
 
 ## Lost Access Link or failed first run
 
@@ -731,9 +765,12 @@ just create-admin <host> <username> "<Display Name>"
 ```
 
 For example `just create-admin <host> admin "Village Administrator"`. It prints
-a new Access Link in the same way. Username rules are the same as above. If the
-username already exists, the command fails with the reason; pick another
-username.
+a new Access Link in the same way. It needs the vault password like the other
+recipes (see [Set up the vault password](#set-up-the-vault-password)): before
+it creates the User it checks the Installation as a deploy does, and those
+checks read encrypted secrets from your inventory. Username rules are the same
+as above. If the username already exists, the command fails with the reason;
+pick another username.
 
 While an Administrator can still sign in, this command is not needed: they
 issue a new link to an existing User on the Users screen (Pengguna, row menu,
@@ -852,6 +889,13 @@ server answers. The wait lasts `pranata_health_timeout` seconds, 120 by default.
 
 Afterwards, set `pranata_version` in your inventory to the new version so that
 provisioning does not warn about a mismatch.
+
+A deploy changes the application only. Caddy, the firewall and the backup
+scripts stay as the last provision left them. A change to them that the newer
+checkout brings, such as the redirect on port 80 that no longer names the
+server, takes effect at the next `just provision <host>`, which keeps the
+release that runs. It restarts Caddy if its configuration changed, which
+interrupts the site for a moment.
 
 A deploy refuses an Installation that was provisioned by an older version of
 this repository, before the database had its own network
@@ -1134,6 +1178,7 @@ village.** Step 5 deletes the database it finds there.
    restored as the `pranata_owner` role that provisioning already created:
 
    ```sh
+   set -o pipefail
    if [ "$(podman exec pranata-postgres psql --username postgres --dbname pranata \
          --tuples-only --no-align --command 'SELECT count(*) FROM village')" = 0 ]; then
      podman exec pranata-postgres psql --username postgres --dbname postgres \
@@ -1149,7 +1194,10 @@ village.** Step 5 deletes the database it finds there.
    ```
 
    If it prints `STOP`, you are on a VPS that holds a village's data: do not go
-   on.
+   on. Otherwise run `echo $?` right after the block. It must print `0`: with
+   `set -o pipefail`, the pipe fails when `restic dump` fails, not only when
+   `pg_restore` does. Any other number means the restore did not complete; do
+   not go on.
 6. Restore the media directory (`originals/` and `public/`). They belong to a
    subordinate user id, so restore them from inside the user namespace, as the
    backup reads them:
@@ -1252,6 +1300,13 @@ from there.
   - [ ] signing in works: at `/masuk`, with a real account's username and
     password. Passkeys are tied to the village's domain and do not work on the
     scratch name.
+- [ ] In the `pranata` shell on the scratch VPS, check the repository you
+  copied into and restored from. It must end with `no errors were found`:
+
+  ```sh
+  restic check
+  ```
+
 - [ ] Write down the date, the snapshot you restored and how long it took, next
   to your inventory.
 - [ ] Delete the scratch VPS, its DNS record, the rehearsal bucket and the
@@ -1356,7 +1411,7 @@ The commands run on the VPS, in the `pranata` shell (see [What runs](#what-runs)
 | Site down (`/api/healthz` fails) | Visitors may not reach the site: the VPS, the domain, the certificate, Caddy or the API is down. | Open `https://<your-domain>` yourself. If the VPS does not answer SSH either, look at it in the provider's console (stopped, suspended, network). Otherwise run `systemctl --user status pranata-api pranata-web pranata-caddy pranata-postgres` and read [the logs](#where-the-logs-are). Right after a deploy, see [When the health check fails](#when-the-health-check-fails-automatic-rollback); for a certificate error, [The certificate is not issued](#the-certificate-is-not-issued). |
 | `backup` failed or late | Last night's backup did not happen: the dump, the upload or the retention failed, or the VPS was off. | `journalctl --user -u pranata-backup.service -n 50`. Typical causes are a changed or revoked bucket key, a full or unreachable bucket, and a full disk. Fix it, then [run a backup now](#run-a-backup-now-and-list-snapshots). |
 | `restore` failed or late | The latest backup did not restore into a scratch database, or holds no Village. The backups may be unusable: treat it as urgent. | `journalctl --user -u pranata-restore-check.service -n 50`. [Run a backup now](#run-a-backup-now-and-list-snapshots), then the check again (`systemctl --user start pranata-restore-check.service`). If it fails again, [inspect a backup](#inspect-a-backup-in-a-scratch-database) by hand. |
-| `disk` failed or late | `/` is more than 80 % full. A full disk stops the database, the backups and deploys. | As your sudo user, `df -h /`, then find what grew with `sudo du -xh --max-depth=2 / \| sort -h \| tail -20`. The safe fix is to enlarge the VPS's disk with your provider. In the `pranata` shell, `podman system df` shows how much the images take, and `podman image prune` (without `--all`) removes only unnamed leftover layers. Leave the images of the running release and of the previous one (named in `~/.pranata-version`): without them a rollback must first download its release again, just when you need it fast. |
+| `disk` failed or late | `/` is more than 80 % full. A full disk stops the database, the backups and deploys. | As your sudo user, `df -h /`, then find what grew with `sudo du -xh --max-depth=2 / \| sort -h \| tail -20`. The safe fix is to enlarge the VPS's disk with your provider. In the `pranata` shell, `podman system df` shows how much the images take, and `podman image prune -f` removes only dangling images, the unnamed leftover layers. Never add `--all`: it deletes every image that no container uses, the previous release's among them (the release named in `~/.pranata-version`), and `just rollback` then has to download that release again, just when you need it fast. |
 
 ## Troubleshooting
 
@@ -1400,8 +1455,7 @@ route, so the domain needs an A record for it. Set `pranata_public_ip` in the
 inventory when that is not the address the domain points at:
 
 - behind NAT, where the default route has a private address: the public one;
-- for a domain with only an AAAA record: the VPS's IPv6 address, written as
-  `getent ahostsv6 <your-domain>` prints it.
+- for a domain with only an AAAA record: the VPS's IPv6 address.
 
 `pranata_dns_check: false` skips the check. Use it when the domain points at
 something other than the VPS on purpose, such as a CDN or proxy in front of
@@ -1496,7 +1550,9 @@ running version.
   gain privileges; it writes only to its data and config volumes. It drops
   clients that take more than 10 seconds to send their request headers or idle
   for 2 minutes, refuses request bodies over 25 MB on `/api/` (the API's own
-  limit for documents is 20 MB), and does not name itself in a `Server` header.
+  limit for documents is 20 MB), and does not name itself in a `Server` header
+  (except in its own redirect on port 80 for a request by IP address or by
+  another host name).
 - **Only the API reaches the database.** Postgres is on the internal
   `pranata-db` network with the migrations and the API, and publishes no port.
   The web server is not on that network and holds no database credentials
