@@ -327,17 +327,19 @@ e2e: images
     bunx playwright install chromium
     bunx playwright test
 
-# Checks the split migrate gate first (check-split-version). Then starts the pod with
-# the local images, which migrate it, seeds it, swaps its api and web for N-1's
-# released images (ghcr.io), then runs the compat spec on them.
+# Runs the cheap guards first (check-split-version, the previous-release lookup),
+# then builds the images, starts the pod with them, which migrates it, seeds it,
+# swaps its api and web for N-1's released images (ghcr.io), then runs the compat
+# spec on them.
 # Run the previous release (N-1) on this change's schema (D-50).
-compat: images
+compat:
     #!/usr/bin/env bash
     set -euo pipefail
     root="{{ justfile_directory() }}"
     "$root/tools/ci/check-split-version.sh"
     previous="$("$root/tools/ci/previous-release.sh")"
     echo "compat: previous release is $previous"
+    "{{ just_executable() }}" --justfile "$root/justfile" images
     trap 'status=$?; if [ "$status" -ne 0 ]; then "$root/infra/dev/stack.sh" logs "$root/target/e2e/logs" || true; fi; "$root/infra/dev/stack.sh" down' EXIT
     "$root/infra/dev/stack.sh" up
     "$root/load/seed.sh"
