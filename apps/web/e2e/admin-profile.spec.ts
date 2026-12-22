@@ -3,23 +3,32 @@ import { resolve } from "node:path";
 import {
 	type APIRequestContext,
 	type APIResponse,
-	type Browser,
-	type BrowserContext,
 	expect,
 	type Page,
-	request,
 	test,
 } from "@playwright/test";
 import exifr from "exifr";
-import { analyzeAxe } from "./axe";
-import { SEED } from "./seed/site-seed";
+import type { Profile } from "../src/api/generated/model";
 import {
-	ADMIN_PASSWORD,
-	ADMIN_USERNAME,
-	accessLink,
-	ORIGIN,
-	OVERVIEW_TEXT,
-} from "./stack";
+	getGetVillageProfileUrl,
+	getPutVillageProfileUrl,
+} from "../src/api/generated/village/village";
+import { analyzeAxe } from "./axe";
+import {
+	ADMINISTRATORS,
+	ANONYMOUS,
+	type Api,
+	aLinkedUser,
+	anAsset,
+	arrange,
+	redeem,
+	sessionFile,
+	setHero,
+	setVillageProfile,
+	tag,
+} from "./helpers/arrange";
+import { doc } from "./seed/site-seed";
+import { ORIGIN, OVERVIEW_TEXT } from "./stack";
 
 const PHOTO = resolve(import.meta.dirname, "fixtures/gps-photo.jpg");
 const EXPIRED =
@@ -32,38 +41,35 @@ const FAKE_HEIC = Buffer.concat([
 	Buffer.alloc(4),
 	Buffer.from("mif1heic"),
 ]);
+const PROFILE = "/admin/desa/profil";
+// Where the profile screen keeps unsaved text in the browser.
+const DRAFT_KEY = "pranata:draft:profil:desa";
+const { username: ADMIN_USERNAME, password: ADMIN_PASSWORD } =
+	ADMINISTRATORS.profile;
 
 interface Variant {
 	url: string;
 	width: number;
 }
 
-test.use({ viewport: { width: 390, height: 844 } });
-test.describe.configure({ mode: "serial" });
+// Every test starts signed in as the first Administrator (auth.setup.ts) and
+// sets up what it reads, so none depends on another. A test that needs nobody
+// signed in opens a context with `storageState: ANONYMOUS`.
+test.use({
+	viewport: { width: 390, height: 844 },
+	storageState: sessionFile("profile"),
+});
 
-async function signIn(page: Page) {
-	await page.goto("/masuk");
-	await page.getByLabel("Nama pengguna").fill(ADMIN_USERNAME);
-	await page.getByLabel("Kata sandi", { exact: true }).fill(ADMIN_PASSWORD);
-	await page.getByRole("button", { name: "Masuk", exact: true }).click();
-	await expect(page).toHaveURL(/\/admin$/);
-}
-
-// A second, independent session over the API only (its own cookie jar).
-async function apiSession(): Promise<{
-	api: APIRequestContext;
-	csrf: string;
-}> {
-	const api = await request.newContext({
-		baseURL: ORIGIN,
-		ignoreHTTPSErrors: true,
+// Puts `text` in the overview, or empties it. Keeps the rest of the profile.
+async function setOverview(api: Api, text: string | null) {
+	const current = await api.get<Profile>(getGetVillageProfileUrl());
+	await api.put(getPutVillageProfileUrl(), {
+		overview: text === null ? null : doc(text),
+		vision: current.vision ?? null,
+		missions: current.missions,
+		rpjmdes: current.rpjmdes ?? null,
+		updated_at: current.updated_at,
 	});
-	const login = await api.post("/api/auth/login", {
-		data: { username: ADMIN_USERNAME, password: ADMIN_PASSWORD },
-	});
-	expect(login.ok()).toBeTruthy();
-	const { csrf_token: csrf } = (await login.json()) as { csrf_token: string };
-	return { api, csrf };
 }
 
 async function overviewEditor(page: Page) {
@@ -74,8 +80,8 @@ async function overviewEditor(page: Page) {
 
 // D-12: the very next anonymous request after a successful save is fresh. No
 // polling: the API purges before it answers the PUT. The web cache TTL is 300 s
-// and `/` was cached by earlier requests (stack.sh's readiness check, the
-// previous test), so without the purge this would read the stale page.
+// and each caller has read `/` before the save, so without the purge this would
+// read the stale page.
 async function expectHomeToContain(
 	visitor: APIRequestContext,
 	text: string,
@@ -122,45 +128,48 @@ async function expectNoExif(bytes: Buffer) {
 }
 
 test.describe("admin profile", () => {
-	let context: BrowserContext;
-	let page: Page;
-
-	test.beforeAll(async ({ browser }: { browser: Browser }) => {
-		context = await browser.newContext({
-			viewport: { width: 390, height: 844 },
-		});
-		page = await context.newPage();
-	});
-
-	test.afterAll(async () => {
-		await context.close();
-	});
-
-	test("access link → set password → sign in", async () => {
-		await page.goto(accessLink());
+	test("access link → set password → sign in", async ({ browser, request }) => {
+		const user = await aLinkedUser(await arrange(request), ADMIN_PASSWORD, [
+			"content.write",
+		]);
+		const password = `${user.username}-password-123`;
+		const context = await browser.newContext({ storageState: ANONYMOUS });
+		const page = await context.newPage();
+		await page.goto(user.link);
 		await expect(
 			page.getByRole("heading", { name: "Atur kata sandi" }),
 		).toBeVisible();
 		// The token must leave the address bar as soon as it is read.
 		await expect(page).toHaveURL(/\/akses$/);
 
-		await page.getByLabel("Kata sandi baru").fill(ADMIN_PASSWORD);
-		await page.getByLabel("Ulangi kata sandi").fill(ADMIN_PASSWORD);
+		await page.getByLabel("Kata sandi baru").fill(password);
+		await page.getByLabel("Ulangi kata sandi").fill(password);
 		await page.getByRole("button", { name: "Simpan kata sandi" }).click();
 		await expect(page).toHaveURL(/\/masuk$/);
 
-		await page.getByLabel("Nama pengguna").fill(ADMIN_USERNAME);
-		await page.getByLabel("Kata sandi", { exact: true }).fill(ADMIN_PASSWORD);
+		await page.getByLabel("Nama pengguna").fill(user.username);
+		await page.getByLabel("Kata sandi", { exact: true }).fill(password);
 		await page.getByRole("button", { name: "Masuk", exact: true }).click();
 		await expect(page).toHaveURL(/\/admin$/);
+		await context.close();
 	});
 
 	test("second use of access link shows expiry message", async ({
 		browser,
+		request,
 	}) => {
-		const stranger = await browser.newContext({ ignoreHTTPSErrors: true });
+		const user = await aLinkedUser(await arrange(request), ADMIN_PASSWORD, [
+			"content.write",
+		]);
+		const stranger = await browser.newContext({ storageState: ANONYMOUS });
+		const first = await redeem(
+			stranger.request,
+			user.link,
+			`${user.username}-password-123`,
+		);
+		expect(first.status(), "the first use").toBe(204);
 		const other = await stranger.newPage();
-		await other.goto(accessLink());
+		await other.goto(user.link);
 		await other.getByLabel("Kata sandi baru").fill("another-password-456");
 		await other.getByLabel("Ulangi kata sandi").fill("another-password-456");
 		await other.getByRole("button", { name: "Simpan kata sandi" }).click();
@@ -168,12 +177,13 @@ test.describe("admin profile", () => {
 		await stranger.close();
 	});
 
-	test("link and video dialogs do not save", async () => {
+	test("link and video dialogs do not save", async ({ page }) => {
+		await setOverview(await arrange(page.request), null);
 		const puts: string[] = [];
 		page.on("request", (req) => {
 			if (req.method() === "PUT") puts.push(req.url());
 		});
-		await page.goto("/admin/desa/profil");
+		await page.goto(PROFILE);
 		const editor = await overviewEditor(page);
 		await page.keyboard.type("Kunjungi situs resmi desa");
 		await page.keyboard.press("ControlOrMeta+A");
@@ -193,22 +203,33 @@ test.describe("admin profile", () => {
 		await page.getByRole("button", { name: "Sisipkan", exact: true }).click();
 		await expect(page.getByRole("dialog")).toHaveCount(0);
 
-		// Give a stray autosave time to fire before asserting it did not.
-		await page.waitForTimeout(1500);
-		expect(puts).toEqual([]);
-		page.removeAllListeners("request");
+		// The screen's one timer writes the local draft, at most once a second,
+		// and a save would remove it: once the draft holds the video, a stray
+		// save from either dialog has had its chance.
+		await expect
+			.poll(() => page.evaluate((key) => localStorage.getItem(key), DRAFT_KEY))
+			.toContain("dQw4w9WgXcQ");
+		// Then save on purpose: a stray PUT would have gone out before this one.
+		const saved = page.waitForResponse(
+			(res) => res.request().method() === "PUT" && res.status() === 200,
+		);
+		await page.getByRole("button", { name: "Simpan", exact: true }).click();
+		await saved;
+		expect(puts).toHaveLength(1);
 	});
 
-	test("edit overview with tiptap and save", async ({ browser }) => {
+	test("edit overview with tiptap and save", async ({ browser, page }) => {
+		const text = `${OVERVIEW_TEXT} ${tag()}`;
+		await setOverview(await arrange(page.request), null);
 		// The page is cached before the save, so the purge has work to do.
-		const visitor = await browser.newContext({ ignoreHTTPSErrors: true });
+		const visitor = await browser.newContext({ storageState: ANONYMOUS });
 		await visitor.request.get(ORIGIN);
 		const cached = await visitor.request.get(ORIGIN);
 		expect(cached.headers()["x-cache"]).toBe("HIT");
 
-		await page.goto("/admin/desa/profil");
+		await page.goto(PROFILE);
 		await overviewEditor(page);
-		await page.keyboard.type(OVERVIEW_TEXT);
+		await page.keyboard.type(text);
 		const saved = page.waitForResponse(
 			(res) => res.request().method() === "PUT" && res.status() === 200,
 		);
@@ -217,25 +238,39 @@ test.describe("admin profile", () => {
 		await expect(page.getByText("Profil desa disimpan.")).toBeVisible();
 
 		// A visitor sees it at once: the save purged the cached page.
-		const fresh = await expectHomeToContain(visitor.request, OVERVIEW_TEXT);
+		const fresh = await expectHomeToContain(visitor.request, text);
 		// The purge emptied the cache, so this one was rendered, not replayed.
 		expect(fresh.headers()["x-cache"]).toBe("MISS");
+		const village = await visitor.request.get("/api/public/village");
+		const { home_hero: hero } = (await village.json()) as {
+			home_hero: { heading: string };
+		};
+		expect(hero.heading, "a hero heading to look for").toBeTruthy();
 		const home = await visitor.newPage();
 		await home.goto(ORIGIN);
 		await expect(home.getByRole("heading", { level: 1 })).toHaveText(
-			SEED.hero.heading,
+			hero.heading,
 		);
 		// The home page has no overview section (D-58); it describes the page.
 		await expect(home.locator('meta[name="description"]')).toHaveAttribute(
 			"content",
-			new RegExp(OVERVIEW_TEXT),
+			new RegExp(text),
 		);
 		await visitor.close();
 	});
 
-	test("stale profile offers keep or discard", async () => {
-		const FIRST = " Tambahan pertama.";
-		const SECOND = " Tambahan kedua.";
+	test("stale profile offers keep or discard", async ({
+		browser,
+		context,
+		page,
+	}) => {
+		const suffix = tag();
+		const FIRST = ` Tambahan pertama ${suffix}.`;
+		const SECOND = ` Tambahan kedua ${suffix}.`;
+		await setOverview(await arrange(page.request), null);
+		// Cached before the saves, so the purge has work to do.
+		const visitor = await browser.newContext({ storageState: ANONYMOUS });
+		await visitor.request.get(ORIGIN);
 		const appendOverview = async (view: Page, text: string) => {
 			await overviewEditor(view);
 			await view.keyboard.press("ControlOrMeta+End");
@@ -243,8 +278,8 @@ test.describe("admin profile", () => {
 		};
 		const firstPage = page;
 		const secondPage = await context.newPage();
-		await firstPage.goto("/admin/desa/profil");
-		await secondPage.goto("/admin/desa/profil");
+		await firstPage.goto(PROFILE);
+		await secondPage.goto(PROFILE);
 		await overviewEditor(secondPage);
 
 		// Somebody saves first: a real change, so updated_at moves.
@@ -281,10 +316,6 @@ test.describe("admin profile", () => {
 		await dialog.getByRole("button", { name: "Simpan perubahan saya" }).click();
 		await secondSaved;
 		await expect(dialog).toHaveCount(0);
-		const visitor = await context.browser()?.newContext({
-			ignoreHTTPSErrors: true,
-		});
-		if (!visitor) throw new Error("no browser");
 		await expectHomeToContain(visitor.request, SECOND.trim());
 
 		// The first page is now stale: discarding loads what is live instead.
@@ -307,7 +338,12 @@ test.describe("admin profile", () => {
 		await secondPage.close();
 	});
 
-	test("upload phone photo", async ({ browser }) => {
+	test("upload phone photo", async ({ browser, page }) => {
+		// No photo yet, so the one the page shows afterwards is this upload.
+		await setHero(await arrange(page.request));
+		// Cached before the save, so the purge has work to do.
+		const visitor = await browser.newContext({ storageState: ANONYMOUS });
+		await visitor.request.get(ORIGIN);
 		await page.goto("/admin/situs/hero");
 		await page.locator('input[type="file"]').setInputFiles(PHOTO);
 		await expect(page.getByText("Selesai")).toBeVisible({ timeout: 45_000 });
@@ -318,7 +354,6 @@ test.describe("admin profile", () => {
 		await page.getByRole("button", { name: "Simpan", exact: true }).click();
 		await saved;
 
-		const visitor = await browser.newContext({ ignoreHTTPSErrors: true });
 		await expectHomeToContain(visitor.request, "/media/");
 		const home = await visitor.newPage();
 		await home.goto(ORIGIN);
@@ -338,47 +373,23 @@ test.describe("admin profile", () => {
 		await visitor.close();
 	});
 
-	test("original with GPS is stripped by the server", async () => {
+	test("original with GPS is stripped by the server", async ({ request }) => {
 		// The browser already re-encodes big photos, which drops EXIF. Send the
 		// untouched original straight to the API to prove the server does it too.
 		const original = readFileSync(PHOTO);
 		expect(await exifr.gps(original)).toBeDefined();
 
-		const { api, csrf } = await apiSession();
-		const created = await api.post("/api/admin/media", {
-			headers: { "x-csrf-token": csrf },
-			multipart: {
-				kind: "image",
-				file: {
-					name: "gps-photo.jpg",
-					mimeType: "image/jpeg",
-					buffer: original,
-				},
-			},
+		const asset = await anAsset(await arrange(request), "image", {
+			name: "gps-photo.jpg",
+			mimeType: "image/jpeg",
+			buffer: original,
 		});
-		expect(created.ok()).toBeTruthy();
-		const { id } = (await created.json()) as { id: string };
-		await expect
-			.poll(
-				async () =>
-					(
-						(await (await api.get(`/api/admin/media/${id}`)).json()) as {
-							status: string;
-						}
-					).status,
-				{ timeout: 45_000 },
-			)
-			.toBe("ready");
-		const asset = (await (await api.get(`/api/admin/media/${id}`)).json()) as {
-			variants: Variant[];
-		};
 		const variant = largestVariant(asset.variants);
-		const bytes = await (await api.get(variant.url)).body();
+		const bytes = await (await request.get(variant.url)).body();
 		await expectNoExif(bytes);
-		await api.dispose();
 	});
 
-	test("heic upload shows indonesian error", async () => {
+	test("heic upload shows indonesian error", async ({ page }) => {
 		await page.goto("/admin/situs/hero");
 		await page.locator('input[type="file"]').setInputFiles({
 			name: "foto.heic",
@@ -390,85 +401,78 @@ test.describe("admin profile", () => {
 		).toBeVisible();
 	});
 
-	test("an expired session returns to sign-in", async ({ browser }) => {
-		const fresh = await browser.newContext({
-			viewport: { width: 390, height: 844 },
-		});
-		const other = await fresh.newPage();
-		await signIn(other);
-		await other.goto("/admin/desa/profil");
-		await other.getByRole("textbox", { name: "Gambaran umum" }).click();
-		await other.keyboard.type(" x");
+	// The two below clear their own context's cookie: the server still holds the
+	// saved session, which the other tests go on using.
+	test("an expired session returns to sign-in", async ({ context, page }) => {
+		await page.goto(PROFILE);
+		await page.getByRole("textbox", { name: "Gambaran umum" }).click();
+		await page.keyboard.type(" x");
 		// The server forgets the session (cookie gone), as after expiry.
-		await fresh.clearCookies();
-		await other.getByRole("button", { name: "Simpan", exact: true }).click();
-		await expect(other).toHaveURL(/\/masuk\?ke=/);
-		await expect(other.getByLabel("Nama pengguna")).toBeVisible();
-		await fresh.close();
+		await context.clearCookies();
+		await page.getByRole("button", { name: "Simpan", exact: true }).click();
+		await expect(page).toHaveURL(/\/masuk\?ke=/);
+		await expect(page.getByLabel("Nama pengguna")).toBeVisible();
 	});
 
-	test("expired session keeps the draft", async ({ browser }) => {
-		const DRAFT_TEXT = " Catatan yang belum tersimpan.";
-		const fresh = await browser.newContext({
-			viewport: { width: 390, height: 844 },
-		});
-		const other = await fresh.newPage();
-		await signIn(other);
-		await other.goto("/admin/desa/profil");
-		await overviewEditor(other);
-		await other.keyboard.press("ControlOrMeta+End");
-		await other.keyboard.type(DRAFT_TEXT);
+	test("expired session keeps the draft", async ({
+		context,
+		page,
+		request,
+	}) => {
+		const DRAFT_TEXT = ` Catatan yang belum tersimpan ${tag()}.`;
+		const api = await arrange(request);
+		await setOverview(api, null);
+		await page.goto(PROFILE);
+		await overviewEditor(page);
+		await page.keyboard.press("ControlOrMeta+End");
+		await page.keyboard.type(DRAFT_TEXT);
 		// The draft is written at most once a second.
-		await other.waitForTimeout(1500);
-		await fresh.clearCookies();
-		await other.reload();
-		await expect(other).toHaveURL(/\/masuk\?ke=/);
+		await expect
+			.poll(() => page.evaluate((key) => localStorage.getItem(key), DRAFT_KEY))
+			.toContain(DRAFT_TEXT.trim());
+		await context.clearCookies();
+		await page.reload();
+		await expect(page).toHaveURL(/\/masuk\?ke=/);
 
-		await other.getByLabel("Nama pengguna").fill(ADMIN_USERNAME);
-		await other.getByLabel("Kata sandi", { exact: true }).fill(ADMIN_PASSWORD);
-		await other.getByRole("button", { name: "Masuk", exact: true }).click();
-		await expect(other).toHaveURL(/\/admin\/desa\/profil$/);
+		await page.getByLabel("Nama pengguna").fill(ADMIN_USERNAME);
+		await page.getByLabel("Kata sandi", { exact: true }).fill(ADMIN_PASSWORD);
+		await page.getByRole("button", { name: "Masuk", exact: true }).click();
+		await expect(page).toHaveURL(/\/admin\/desa\/profil$/);
 		await expect(
-			other.getByText("Ada perubahan yang belum tersimpan dari"),
+			page.getByText("Ada perubahan yang belum tersimpan dari"),
 		).toBeVisible();
 		// Someone else saves after the draft was written, before it is restored.
-		const { api, csrf } = await apiSession();
-		const current = (await (
-			await api.get("/api/admin/village/profile")
-		).json()) as {
-			overview?: unknown;
-			updated_at: string;
-		};
-		const bump = await api.put("/api/admin/village/profile", {
-			headers: { "x-csrf-token": csrf },
-			data: {
-				overview: current.overview ?? null,
-				vision: `Visi dari sesi lain ${Date.now()}.`,
-				missions: [],
-				rpjmdes: null,
-				updated_at: current.updated_at,
-			},
+		await setVillageProfile(api, {
+			vision: `Visi dari sesi lain ${Date.now()}.`,
+			missions: [],
+			rpjmdes: null,
 		});
-		expect(bump.ok()).toBeTruthy();
-		await api.dispose();
 
-		await other.getByRole("button", { name: "Pulihkan" }).click();
+		await page.getByRole("button", { name: "Pulihkan" }).click();
 		await expect(
-			other.getByRole("textbox", { name: "Gambaran umum" }),
+			page.getByRole("textbox", { name: "Gambaran umum" }),
 		).toContainText(DRAFT_TEXT.trim());
 		await expect(
-			other.getByText("Ada perubahan yang belum tersimpan dari"),
+			page.getByText("Ada perubahan yang belum tersimpan dari"),
 		).toHaveCount(0);
 		// The restored draft keeps its own token, so saving it is refused.
-		await other.getByRole("button", { name: "Simpan", exact: true }).click();
+		await page.getByRole("button", { name: "Simpan", exact: true }).click();
 		await expect(
-			other.getByRole("dialog", { name: "Data sudah diubah orang lain" }),
+			page.getByRole("dialog", { name: "Data sudah diubah orang lain" }),
 		).toBeVisible();
-		await fresh.close();
 	});
 
-	test("admin pages have no axe violations", async () => {
-		for (const path of ["/admin", "/admin/desa/profil", "/admin/situs/hero"]) {
+	test("admin pages have no axe violations", async ({ browser, page }) => {
+		// A written overview and a hero photo, so the screens are not empty.
+		const api = await arrange(page.request);
+		await setOverview(api, OVERVIEW_TEXT);
+		const photo = await anAsset(api, "image", {
+			name: "gps-photo.jpg",
+			mimeType: "image/jpeg",
+			buffer: readFileSync(PHOTO),
+		});
+		await setHero(api, { photo_asset_id: photo.id });
+		for (const path of ["/admin", PROFILE, "/admin/situs/hero"]) {
 			await page.goto(path);
 			await expect(
 				page.getByRole("heading", { level: 2 }).first(),
@@ -479,12 +483,11 @@ test.describe("admin profile", () => {
 		// 390 px is the phone layout, 1280 px shows the sign-in carousel.
 		for (const width of [390, 1280]) {
 			for (const path of ["/masuk", "/akses"]) {
-				const anonymous = await context.browser()?.newContext({
-					ignoreHTTPSErrors: true,
+				const anonymous = await browser.newContext({
+					storageState: ANONYMOUS,
 					viewport: { width, height: 844 },
 				});
-				const view = await anonymous?.newPage();
-				if (!view || !anonymous) throw new Error("no browser");
+				const view = await anonymous.newPage();
 				await view.goto(path);
 				await view.waitForLoadState("networkidle");
 				const result = await analyzeAxe(view);

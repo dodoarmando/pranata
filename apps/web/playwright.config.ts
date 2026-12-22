@@ -9,10 +9,11 @@ import { NOINIT_ORIGIN, ORIGIN } from "./e2e/stack";
 // home hero):
 //   setup          saves the signed-in sessions (e2e/helpers/arrange.ts);
 //   chromium       the public and other specs, on the seeded site;
-//   admin-profile  alone: it asserts the seeded hero, which website.spec.ts
-//                  replaces, and it writes the profile, as village.spec.ts does;
+//   admin-profile  alone, with nothing else running on the pod: it writes the
+//                  profile, as village.spec.ts does, and its cache test expects
+//                  x-cache HIT then MISS, which any other purge would break;
 //   admin          access, village, content and website;
-//   admin-menu     needs the password admin-profile.spec.ts sets.
+//   admin-menu     after admin.
 // fresh-site.spec.ts reads the Village setup.spec.ts creates, so it follows
 // chromium. To run admin specs again on a used pod, skip the earlier projects,
 // whose assertions the admin specs have since changed:
