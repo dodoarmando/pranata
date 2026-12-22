@@ -475,6 +475,44 @@ async fn boundary_replace_and_remove(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn public_map_without_boundary(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let put = h.put_boundary(fixture("boundary-polygon.geojson")).await;
+    assert_eq!(put.status, StatusCode::OK);
+    let full = h.public_map().await.body;
+    assert_eq!(full["boundary"]["type"], "Polygon");
+
+    let get = async |query: &str| {
+        let uri = format!("/api/public/village/map?{query}");
+        h.call(&anonymous(), Method::GET, &uri, None).await
+    };
+    let without = get("boundary=false").await;
+    assert_eq!(without.status, StatusCode::OK);
+    let mut expected = full.clone();
+    expected["boundary"] = Value::Null;
+    assert_eq!(without.body, expected);
+
+    // Only the exact value leaves it out; nothing else is an error.
+    for query in [
+        "",
+        "boundary",
+        "boundary=",
+        "boundary=true",
+        "boundary=False",
+        "boundary=0",
+        "boundary=%FF",
+        "boundary=false&boundary=false",
+        "other=false",
+    ] {
+        let reply = get(query).await;
+        assert_eq!(reply.status, StatusCode::OK, "{query}");
+        assert_eq!(reply.body, full, "{query}");
+    }
+    // The admin map is unaffected.
+    assert_eq!(h.map().await.body["boundary"], full["boundary"]);
+}
+
+#[sqlx::test]
 async fn removing_a_missing_boundary_is_quiet(pool: PgPool) {
     let h = Harness::new(pool).await;
     let delete = h

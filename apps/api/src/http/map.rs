@@ -3,10 +3,15 @@
 
 use axum::{
     Json,
-    extract::{DefaultBodyLimit, Path, State, rejection::PathRejection},
+    extract::{
+        DefaultBodyLimit, Path, Query, State,
+        rejection::{PathRejection, QueryRejection},
+    },
     http::StatusCode,
 };
+use serde::Deserialize;
 use serde_json::Value;
+use utoipa::IntoParams;
 use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
 
@@ -162,6 +167,14 @@ pub async fn delete_village_boundary(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// What the public map may leave out.
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct PublicMapQuery {
+    /// `false` answers `boundary: null`; any other value includes it.
+    boundary: Option<String>,
+}
+
 /// The map for the public site: office, directions link, facts, boundary, tile
 /// source, active Landmarks and the region summary.
 ///
@@ -172,6 +185,7 @@ pub async fn delete_village_boundary(
     path = "/public/village/map",
     operation_id = "getPublicVillageMap",
     tag = "public",
+    params(PublicMapQuery),
     responses(
         (status = 200, description = "The village map", body = PublicVillageMap),
         (status = 404, description = "The Village is not initialised yet (code village_not_initialized)", body = Problem, content_type = "application/problem+json"),
@@ -179,8 +193,11 @@ pub async fn delete_village_boundary(
 )]
 pub async fn get_public_village_map(
     State(state): State<AppState>,
+    query: Result<Query<PublicMapQuery>, QueryRejection>,
 ) -> Result<Json<PublicVillageMap>, ApiError> {
-    map::public(&state.db).await.map(Json)
+    // A malformed query is not an error here: it includes the boundary.
+    let without = matches!(query, Ok(Query(query)) if query.boundary.as_deref() == Some("false"));
+    map::public(&state.db, !without).await.map(Json)
 }
 
 /// Add a Landmark after the others, then purge the public cache.

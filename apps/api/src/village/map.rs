@@ -281,8 +281,10 @@ impl Row {
     }
 }
 
-/// The stored map; `lock` takes the Village row for update first.
-async fn stored(conn: &mut PgConnection, lock: bool) -> Result<Stored, ApiError> {
+/// The stored map; `lock` takes the Village row for update first. Without
+/// `boundary` an unlocked read answers none and does not read it: it can be
+/// megabytes. A locked read is a write's "before" and always has it.
+async fn stored(conn: &mut PgConnection, lock: bool, boundary: bool) -> Result<Stored, ApiError> {
     let row = if lock {
         sqlx::query_as!(
             Row,
@@ -298,8 +300,11 @@ async fn stored(conn: &mut PgConnection, lock: bool) -> Result<Stored, ApiError>
             Row,
             "SELECT office_latitude, office_longitude, area_m2, elevation_m,
                     district_office_distance_m, border_north, border_east,
-                    border_south, border_west, boundary, tile_source, map_updated_at
-             FROM village WHERE id = 1"
+                    border_south, border_west,
+                    CASE WHEN $1 THEN boundary END AS boundary,
+                    tile_source, map_updated_at
+             FROM village WHERE id = 1",
+            boundary
         )
         .fetch_optional(conn)
         .await
@@ -315,7 +320,7 @@ async fn stored(conn: &mut PgConnection, lock: bool) -> Result<Stored, ApiError>
 /// 404 `village_not_initialized`.
 pub async fn get(db: &PgPool) -> Result<VillageMap, ApiError> {
     let mut conn = db.acquire().await.context("acquiring a connection")?;
-    let row = stored(&mut conn, false).await?;
+    let row = stored(&mut conn, false, true).await?;
     Ok(VillageMap {
         office: row.office,
         facts: row.facts,
@@ -340,7 +345,7 @@ pub async fn update(
 ) -> Result<Outcome<VillageMap>, ApiError> {
     let (office, facts) = validated(&input)?;
     let mut tx = db.begin().await.context("starting transaction")?;
-    let before = stored(&mut tx, true).await?;
+    let before = stored(&mut tx, true, true).await?;
     if before.updated_at != input.updated_at {
         return Err(ApiError::Conflict("stale_write"));
     }
@@ -430,7 +435,7 @@ pub async fn set_boundary(
         })
         .transpose()?;
     let mut tx = db.begin().await.context("starting transaction")?;
-    let before = stored(&mut tx, true).await?.boundary;
+    let before = stored(&mut tx, true, true).await?.boundary;
     if before.is_none() && after.is_none() {
         return Ok(None);
     }
@@ -472,13 +477,13 @@ fn directions_url(office: LatLng) -> String {
     )
 }
 
-/// The map for the public site.
+/// The map for the public site, with the boundary only when `boundary` asks.
 ///
 /// # Errors
 /// 404 `village_not_initialized`.
-pub async fn public(db: &PgPool) -> Result<PublicVillageMap, ApiError> {
+pub async fn public(db: &PgPool, boundary: bool) -> Result<PublicVillageMap, ApiError> {
     let mut conn = db.acquire().await.context("acquiring a connection")?;
-    let row = stored(&mut conn, false).await?;
+    let row = stored(&mut conn, false, boundary).await?;
     let hamlet_term = sqlx::query_scalar!("SELECT hamlet_term FROM village WHERE id = 1")
         .fetch_one(&mut *conn)
         .await
