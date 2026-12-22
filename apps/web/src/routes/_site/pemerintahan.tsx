@@ -1,10 +1,10 @@
 import { createFileRoute, useLoaderData } from "@tanstack/react-router";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { getPublicGovernment, getPublicWelcome } from "@/api/public/client";
-import type { PublicHolder, TenureKind } from "@/api/public/model";
-import { HeadWelcome, initials } from "@/components/site/head-welcome";
+import type { PublicHolder } from "@/api/public/model";
+import { HeadWelcome } from "@/components/site/head-welcome";
 import { HomeSection } from "@/components/site/home/section";
-import { MediaImage } from "@/components/site/media-image";
+import { KIND_MARKS, OfficialCard } from "@/components/site/official-card";
 import { PageHero } from "@/components/site/page-hero";
 import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { period } from "@/lib/site/format";
@@ -19,14 +19,6 @@ const SEO: Seo = {
 	title: "Pemerintahan desa",
 	description: LEAD,
 	path: "/pemerintahan",
-};
-
-// "Pj." and "Plt." mark an appointee and an acting holder; a definitive
-// Tenure has no mark.
-const KIND_MARKS: Record<TenureKind, string | null> = {
-	definitive: null,
-	appointee: "Pj.",
-	acting: "Plt.",
 };
 
 // The government and the Head's Welcome. Server only (D-08).
@@ -45,29 +37,6 @@ export const Route = createFileRoute("/_site/pemerintahan")({
 	head: seoHead,
 	component: Government,
 });
-
-// A card of the village head or of an official; a vacant Position reads
-// "Belum terisi".
-function OfficialCard({ holder }: Readonly<{ holder: PublicHolder }>) {
-	const { official, title, kind } = holder;
-	const mark = kind ? KIND_MARKS[kind] : null;
-	return (
-		<li className="home-card">
-			{official?.photo ? (
-				<MediaImage media={official.photo} sizes="3.5rem" />
-			) : (
-				<span aria-hidden="true">
-					{official ? initials(official.name) : "—"}
-				</span>
-			)}
-			<div>
-				<strong>{official ? official.name : "Belum terisi"}</strong>
-				{title}
-			</div>
-			{mark ? <small className="site-mark-tag">{mark}</small> : null}
-		</li>
-	);
-}
 
 function Government() {
 	const village = useLoaderData({

@@ -272,3 +272,15 @@ for (const path of ["/", "/api/healthz"]) {
 		}
 	});
 }
+
+test("official cards carry the acting mark", async ({ page }) => {
+	await page.goto("/");
+	const card = page
+		.getByRole("listitem")
+		.filter({ hasText: SEED.government.secretary.name });
+	await expect(card).toHaveCount(1);
+	await expect(card).toContainText("Plt.");
+	await expect(
+		page.getByRole("listitem").filter({ hasText: SEED.government.head.name }),
+	).not.toContainText("Plt.");
+});

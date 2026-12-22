@@ -1392,6 +1392,11 @@ a.home-card:hover h3 {
 	color: var(--muted-foreground);
 	font-size: 0.875rem;
 }
+/* The text takes the room left, so the mark sits at the card's edge. */
+.home-people .home-card > div {
+	flex: 1;
+	min-width: 0;
+}
 .home-people img,
 .home-people span {
 	display: grid;
@@ -2150,10 +2155,6 @@ a.site-album:hover {
 }
 .site-officials {
 	grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
-}
-.site-officials .home-card > div {
-	flex: 1;
-	min-width: 0;
 }
 .site-mark-tag {
 	align-self: start;
