@@ -1,7 +1,9 @@
 #![allow(clippy::needless_pass_by_value)] // `json!` borrows its operands, so builders take owned values for brevity.
 
 use pranata::media::{MediaRef, MediaVariant};
-use pranata::rich_text::{RichTextError, plain_text, to_html, to_html_for_site, validate};
+use pranata::rich_text::{
+    LIMITS, Limits, RichTextError, plain_text, to_html, to_html_for_site, validate, validate_with,
+};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -195,7 +197,7 @@ fn rejects_non_documents() {
 }
 
 #[test]
-fn rejects_deep_and_huge_documents() {
+fn rejects_deep_documents() {
     let mut deep = para(json!([text("x")]));
     for _ in 0..40 {
         deep = json!({ "type": "blockquote", "content": [deep] });
@@ -204,12 +206,21 @@ fn rejects_deep_and_huge_documents() {
         validate(&doc(json!([deep]))).unwrap_err(),
         RichTextError::TooLarge
     );
+}
 
-    let many: Vec<Value> = (0..200_001)
-        .map(|_| json!({ "type": "hardBreak" }))
-        .collect();
+#[test]
+fn node_limit_rejects_a_document_past_the_limit() {
+    assert_eq!(LIMITS.max_nodes, 200_000);
+    let limits = Limits {
+        max_nodes: 100,
+        ..LIMITS
+    };
+    // The `doc` node counts too.
+    let of_nodes = |nodes: usize| doc(Value::Array(vec![para(json!([])); nodes - 1]));
+
+    assert!(validate_with(&of_nodes(100), limits).is_ok());
     assert_eq!(
-        validate(&doc(Value::Array(many))).unwrap_err(),
+        validate_with(&of_nodes(101), limits).unwrap_err(),
         RichTextError::TooLarge
     );
 }
