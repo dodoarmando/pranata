@@ -4,7 +4,10 @@
 # unit in the split form for that release and later; if release v<split> was
 # cut from code that still migrates inside `serve` (no MigrationConfig), a
 # deploy of it, or a rollback to it, starts an api with no owner URL and a
-# migrate unit it cannot run. Passes while the tag does not exist yet.
+# migrate unit it cannot run. While the tag does not exist yet, it checks this
+# tree instead when apps/api/Cargo.toml already has that version (the release
+# pull request), so the release about to be cut cannot lack the step; with any
+# other version it passes.
 #
 #   tools/ci/check-split-version.sh
 set -euo pipefail
@@ -28,6 +31,18 @@ missing_config() {
 
 tag="v$split"
 if ! git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null; then
+    version="$(sed -n '/^\[package\]/,/^\[dependencies/s/^version = "\(.*\)"$/\1/p' apps/api/Cargo.toml)"
+    if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        echo "check-split-version: no version in apps/api/Cargo.toml" >&2
+        exit 1
+    fi
+    if [ "$version" = "$split" ]; then
+        [ -f "$config_path" ] || missing_config "in this tree"
+        if ! grep -q 'MigrationConfig' "$config_path"; then
+            echo "check-split-version: the release about to be cut ($tag) lacks MigrationConfig in $config_path, yet $defaults sets pranata_split_migrate_since: \"$split\". Land the split migrate step first, or move the gate (docs/release.md, \"Version gates\")." >&2
+            exit 1
+        fi
+    fi
     echo "check-split-version: $tag is not cut yet; pranata_split_migrate_since $split holds"
     exit 0
 fi
