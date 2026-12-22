@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"total!\"\n           FROM content_items c\n           LEFT JOIN announcements a ON a.item_id = c.id\n           WHERE c.status = 'published' AND c.kind = ANY($1)\n             AND (c.kind <> 'announcement' OR (a.starts_on <= $2 AND a.ends_on >= $2))\n             AND (to_tsvector('simple', pranata_unaccent(c.search_text))\n                      @@ websearch_to_tsquery('simple', pranata_unaccent($3))\n                  OR pranata_unaccent(lower(c.title)) %> pranata_unaccent(lower($3)))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "total!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Date",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "5e2cb5abf0b2420282404d0d38063cc5b42c5da89f7b9165e481abd0b83904ea"
+}
