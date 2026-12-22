@@ -239,4 +239,41 @@ test.describe("news posts", () => {
 			await admin.setViewportSize(DESKTOP);
 		});
 	}
+
+	// Writes a News Post of the test's own and saves or publishes it.
+	async function writePost(title: string, button: "Simpan draf" | "Terbitkan") {
+		await admin.goto(NEW);
+		await admin.getByLabel("Judul", { exact: true }).fill(title);
+		await admin.getByRole("textbox", { name: "Isi" }).fill(`Isi ${title}.`);
+		await admin.getByRole("button", { name: button }).click();
+		await expect(admin).toHaveURL(/\/admin\/situs\/berita\/[0-9a-f-]{36}$/);
+	}
+
+	test("switching tabs by link updates the list", async () => {
+		const draft = "Rapat karang taruna";
+		const published = "Jalan dusun diperbaiki";
+		await writePost(draft, "Simpan draf");
+		await writePost(published, "Terbitkan");
+
+		const all = admin.getByRole("tab", { name: /^Semua/ });
+		const drafts = admin.getByRole("tab", { name: /^Draf/ });
+		const draftRow = admin.getByRole("link", { name: draft });
+		const publishedRow = admin.getByRole("link", { name: published });
+		await admin.goto(LIST);
+		await expect(publishedRow).toBeVisible();
+		await drafts.click();
+		await expect(admin).toHaveURL(/\/berita\?tab=draft$/);
+		await expect(draftRow).toBeVisible();
+		await expect(publishedRow).toHaveCount(0);
+
+		// The menu's link to the same list carries no tab.
+		await admin.getByRole("link", { name: "Berita", exact: true }).click();
+		await expect(all).toHaveAttribute("aria-selected", "true");
+		await expect(publishedRow).toBeVisible();
+
+		await admin.goBack();
+		await expect(drafts).toHaveAttribute("aria-selected", "true");
+		await expect(draftRow).toBeVisible();
+		await expect(publishedRow).toHaveCount(0);
+	});
 });
