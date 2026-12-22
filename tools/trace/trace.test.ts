@@ -248,6 +248,12 @@ describe("check", () => {
 		expect(result.unclosedFences).toEqual([]);
 	});
 
+	test("Task 10 is not read as Task 1", () => {
+		const plan = fenced("### Task 10: Bar", "Some body.");
+		const result = check([spec], [plan], false);
+		expect(result.tasksWithoutDecisions).toEqual(["Task 10: Bar"]);
+	});
+
 	test("a roadmap row inside a fence is not a roadmap row", () => {
 		const plan = [
 			"### Task 1: Foo",
