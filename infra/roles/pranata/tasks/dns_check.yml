@@ -7,6 +7,14 @@
     - pranata_tls == 'acme'
     - pranata_dns_check | bool
   block:
+    - name: Refuse a public address that is not an address
+      ansible.builtin.assert:
+        that: pranata_public_ip | string | length == 0 or pranata_public_ip | pranata_address | length > 0
+        fail_msg: >-
+          pranata_public_ip is {{ pranata_public_ip }}, which is not an IP address.
+          Set it to this server's public IPv4 or IPv6 address in the inventory.
+        quiet: true
+
     # getent exits 2 when the name does not resolve; the check below reports it.
     - name: Resolve the domain
       ansible.builtin.command:
@@ -19,7 +27,8 @@
     # ahostsv6 maps IPv4 answers to ::ffff:a.b.c.d; ahostsv4 already lists them.
     - name: Fail unless one of the domain's addresses is this server's
       ansible.builtin.assert:
-        that: pranata_public_ip in pranata_dns_addresses
+        # Compared in one spelling: 2001:DB8::1 and 2001:db8:0:0:0:0:0:1 are one address.
+        that: pranata_public_ip | pranata_address in pranata_dns_addresses | map('pranata_address')
         fail_msg: >-
           {{ pranata_domain }} resolves to
           {{ pranata_dns_addresses | join(', ') if pranata_dns_addresses else 'no address' }},
