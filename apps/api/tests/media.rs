@@ -9,7 +9,7 @@ use axum::{
 };
 use common::{RecordingStorage, test_state};
 use http_body_util::BodyExt;
-use image::{ImageBuffer, Rgb, codecs::jpeg::JpegEncoder};
+use image::{ImageBuffer, ImageEncoder, Rgb, codecs::jpeg::JpegEncoder};
 use pranata::{
     ApiError, AppState, auth,
     jobs::{self, Job},
@@ -1239,6 +1239,89 @@ async fn display_p3_photo_is_converted_to_srgb(pool: PgPool) {
         (0..3).any(|c| got[c].abs_diff(unconverted[c]) >= 5),
         "the pixels were left unconverted: {got:?} vs {unconverted:?}"
     );
+}
+
+/// A solid JPEG carrying `profile`.
+fn jpeg_with_profile(profile: &moxcms::ColorProfile) -> Vec<u8> {
+    let image = ImageBuffer::from_pixel(64, 64, Rgb([128_u8, 90, 60]));
+    let mut out = Vec::new();
+    let mut encoder = JpegEncoder::new_with_quality(&mut out, 95);
+    encoder.set_icc_profile(profile.encode().unwrap()).unwrap();
+    encoder.encode_image(&image).unwrap();
+    out
+}
+
+/// Upload `raw`, process it, and return the centre pixel of the stored original.
+async fn stored_centre_pixel(pool: PgPool, raw: &[u8]) -> [u8; 3] {
+    let h = Harness::new(pool).await;
+    let created = h.upload("colour.jpg", raw, None).await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    h.run_jobs().await;
+    let sha = sqlx::query_scalar!("SELECT sha256 FROM media_assets")
+        .fetch_one(&h.pool)
+        .await
+        .unwrap();
+    let stored = h
+        .stored(&pranata::media::original_path(
+            &hex_of(&sha),
+            pranata::media::Format::Jpeg,
+        ))
+        .await;
+    centre_pixel(&stored)
+}
+
+#[sqlx::test]
+async fn srgb_primaries_with_another_curve_are_converted(pool: PgPool) {
+    use moxcms::{ColorProfile, Layout, TransformOptions, curve_from_gamma};
+
+    // sRGB's colorants with a gamma 1.8 curve. The `cicp` tag goes, because
+    // it would override the curves.
+    let mut profile = ColorProfile::new_srgb();
+    profile.cicp = None;
+    profile.red_trc = Some(curve_from_gamma(1.8));
+    profile.green_trc = Some(curve_from_gamma(1.8));
+    profile.blue_trc = Some(curve_from_gamma(1.8));
+    let raw = jpeg_with_profile(&profile);
+    let unconverted = centre_pixel(&raw);
+    let mut expected = [0_u8; 3];
+    profile
+        .create_transform_8bit(
+            Layout::Rgb,
+            &ColorProfile::new_srgb(),
+            Layout::Rgb,
+            TransformOptions::default(),
+        )
+        .unwrap()
+        .transform(&unconverted, &mut expected)
+        .unwrap();
+
+    let got = stored_centre_pixel(pool, &raw).await;
+
+    for channel in 0..3 {
+        assert!(
+            got[channel].abs_diff(expected[channel]) <= 2,
+            "channel {channel}: got {got:?}, expected {expected:?}"
+        );
+    }
+    assert!(
+        (0..3).any(|c| got[c].abs_diff(unconverted[c]) >= 5),
+        "the pixels were left unconverted: {got:?} vs {unconverted:?}"
+    );
+}
+
+#[sqlx::test]
+async fn srgb_photo_keeps_its_pixels(pool: PgPool) {
+    let raw = jpeg_with_profile(&moxcms::ColorProfile::new_srgb());
+    let unconverted = centre_pixel(&raw);
+
+    let got = stored_centre_pixel(pool, &raw).await;
+
+    for channel in 0..3 {
+        assert!(
+            got[channel].abs_diff(unconverted[channel]) <= 2,
+            "channel {channel}: got {got:?}, uploaded {unconverted:?}"
+        );
+    }
 }
 
 /// Storage that marks every asset `failed` the first time an original is
