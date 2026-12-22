@@ -359,6 +359,7 @@ describe("server handler", () => {
 								headers: {
 									"content-type": "text/html",
 									link: "</a.css>; rel=preload",
+									"cache-control": "public, max-age=60",
 								},
 							},
 						);
@@ -401,6 +402,41 @@ describe("server handler", () => {
 				expect(await res.text()).toContain(`nonce="${n}"`);
 			});
 		}
+
+		for (const mode of ["500", "throw"] as const) {
+			it(`a follower of a failing leader gets the stale copy (${mode})`, async () => {
+				const f = failing(mode);
+				await f.handler(get("/berita"));
+				f.expire();
+				f.breakApi();
+				const answers = await Promise.all([
+					f.handler(get("/berita")),
+					f.handler(get("/berita")),
+				]);
+				expect(answers.map((r) => r.headers.get("x-cache"))).toEqual([
+					"STALE",
+					"STALE",
+				]);
+				expect(f.renders()).toBe(2);
+			});
+		}
+
+		it("stale answers are not cacheable downstream", async () => {
+			const f = failing("500");
+			await f.handler(get("/berita"));
+			const hit = await f.handler(get("/berita"));
+			expect(hit.headers.get("cache-control")).toBe("public, max-age=60");
+			f.expire();
+			f.breakApi();
+			const answers = await Promise.all([
+				f.handler(get("/berita")),
+				f.handler(get("/berita")),
+			]);
+			for (const res of answers) {
+				expect(res.headers.get("x-cache")).toBe("STALE");
+				expect(res.headers.get("cache-control")).toBe("no-store");
+			}
+		});
 
 		it("serves the error page when there is no stale copy", async () => {
 			const f = failing("500");
