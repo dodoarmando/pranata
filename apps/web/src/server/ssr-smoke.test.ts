@@ -50,6 +50,7 @@ describe("start ssr smoke", () => {
 	// The site layout loads the Village and the menu's Pages; the home page's
 	// sections find nothing (404 hides a section).
 	const api = createServer((req, res) => {
+		requests.push(req.url ?? "");
 		res.setHeader("content-type", "application/json");
 		if (req.url === "/api/public/village") {
 			res.end(JSON.stringify(village));
@@ -64,6 +65,8 @@ describe("start ssr smoke", () => {
 		}
 	});
 	let apiUrl = "";
+	// Every address the pages asked the API for.
+	const requests: string[] = [];
 	// Set while a test needs the news API to fail; the home page reads it too.
 	let failNews = false;
 
@@ -148,6 +151,18 @@ describe("start ssr smoke", () => {
 			expect(attrs).toContain(`nonce="${n}"`);
 		}
 		expect(out.html).toContain(`<meta property="csp-nonce" content="${n}"`);
+	});
+
+	// The boundary can be megabytes of GeoJSON, and loader data is dehydrated
+	// into the cached page: only the interactive map reads it, in the browser.
+	it("/, /kontak and /wilayah ask for the map with boundary=false only", async () => {
+		for (const path of ["/", "/kontak", "/wilayah"]) {
+			requests.length = 0;
+			await render(path);
+			expect(
+				requests.filter((url) => url.startsWith("/api/public/village/map")),
+			).toEqual(["/api/public/village/map?boundary=false"]);
+		}
 	});
 
 	// The layout loads but the page's own loader fails: the error shows inside

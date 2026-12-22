@@ -63,7 +63,9 @@ const loadHome = createIsomorphicFn()
 			optional(listPublicEvents({ when: "upcoming" })),
 			optional(listPublicAlbums({ page: "1" })),
 			optional(getPublicApbdes()),
-			optional(getPublicVillageMap()),
+			// Without the boundary: it can be megabytes of GeoJSON, and loader data
+			// is dehydrated into every cached home page. The map fetches it on demand.
+			optional(getPublicVillageMap({ boundary: "false" })),
 			optional(getPublicGovernment()),
 			optional(getPublicWelcome()),
 			optional(listPublicDocuments({ page: 1 })),
@@ -78,9 +80,7 @@ const loadHome = createIsomorphicFn()
 			events: events?.items.slice(0, 3) ?? [],
 			albums: albums?.items.slice(0, 4) ?? [],
 			apbdes,
-			// Never the boundary: it can be megabytes of GeoJSON, and loader data is
-			// dehydrated into every cached home page. The map fetches it on demand.
-			map: map && { ...map, boundary: null },
+			map,
 			// The head and up to three officials; vacant Positions are left out.
 			officials: government
 				? [
