@@ -81,6 +81,9 @@ import {
 } from "../../src/api/generated/website/website";
 import { doc, SEED } from "../seed/site-seed";
 import {
+	ADMIN_PASSWORD,
+	ADMIN_USERNAME,
+	accessLink,
 	ORIGIN,
 	sessionFile,
 	USERS_ADMIN_PASSWORD,
@@ -128,6 +131,11 @@ export const ADMINISTRATORS = {
 		username: WEBSITE_ADMIN2_USERNAME,
 		password: WEBSITE_ADMIN2_PASSWORD,
 		accessLink: websiteAdmin2AccessLink,
+	},
+	profile: {
+		username: ADMIN_USERNAME,
+		password: ADMIN_PASSWORD,
+		accessLink,
 	},
 } satisfies Record<string, Administrator>;
 
