@@ -2,6 +2,7 @@
 //! and mirrored by a check constraint on `role_permissions`; a Role is a named
 //! set of them, and the Administrator Role holds every one by definition.
 
+pub mod grants;
 pub mod roles;
 pub mod users;
 
@@ -12,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 use utoipa::ToSchema;
 
+use self::grants::Grants;
 use crate::{
     ApiError,
     auth::CurrentUser,
@@ -96,27 +98,6 @@ pub struct RoleRef {
     pub is_administrator: bool,
 }
 
-/// The Permissions a Role grants: all of them for the Administrator Role,
-/// otherwise the stored names, in catalogue order.
-///
-/// # Errors
-/// Fails when a stored name is not in the catalogue, which the check
-/// constraint rules out.
-pub fn granted(is_administrator: bool, stored: &[String]) -> anyhow::Result<Vec<Permission>> {
-    if is_administrator {
-        return Ok(Permission::ALL.to_vec());
-    }
-    let held = stored
-        .iter()
-        .map(|name| name.parse::<Permission>())
-        .collect::<Result<Vec<_>, _>>()
-        .context("reading role permissions")?;
-    Ok(Permission::ALL
-        .into_iter()
-        .filter(|permission| held.contains(permission))
-        .collect())
-}
-
 /// Load the Role of a User and the Permissions it grants.
 ///
 /// # Errors
@@ -139,47 +120,8 @@ pub async fn load_for_user(
     .fetch_one(conn)
     .await
     .context("loading the role of a user")?;
-    let permissions = granted(row.is_administrator, &row.permissions)?;
-    let role = RoleRef {
-        id: row.id,
-        name: row.name,
-        is_administrator: row.is_administrator,
-    };
-    Ok((role, permissions))
-}
-
-/// Load a Role and the Permissions it grants, or `None` when no Role has
-/// that id.
-///
-/// # Errors
-/// Fails when the query fails.
-pub async fn load_role(
-    conn: &mut PgConnection,
-    id: RoleId,
-) -> anyhow::Result<Option<(RoleRef, Vec<Permission>)>> {
-    let Some(row) = sqlx::query!(
-        r#"SELECT r.id AS "id: RoleId", r.name, r.is_administrator,
-                  COALESCE(array_agg(rp.permission) FILTER (WHERE rp.permission IS NOT NULL), '{}')
-                      AS "permissions!: Vec<String>"
-           FROM roles r
-           LEFT JOIN role_permissions rp ON rp.role_id = r.id
-           WHERE r.id = $1
-           GROUP BY r.id"#,
-        id.0,
-    )
-    .fetch_optional(conn)
-    .await
-    .context("loading a role")?
-    else {
-        return Ok(None);
-    };
-    let permissions = granted(row.is_administrator, &row.permissions)?;
-    let role = RoleRef {
-        id: row.id,
-        name: row.name,
-        is_administrator: row.is_administrator,
-    };
-    Ok(Some((role, permissions)))
+    let grants = Grants::from_row(row.id, row.name, row.is_administrator, &row.permissions)?;
+    Ok((grants.role, grants.permissions))
 }
 
 /// How far a non-Administrator's reach falls short of a target Role.
