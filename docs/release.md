@@ -88,17 +88,21 @@ It is right only if that release really has it, so:
   it gates.** Do not merge a release pull request while one of the two is on
   `main` and the other is not; if a release must go out first, move the gate
   to the release that will have both, in the same pull request as the code.
-- **R1-E: no release pull request is merged until the R1-E branches through
-  Task 6 (`r1-e/task-6-db-access`) are on `main`.** Task 6 adds the split
-  migrate step (`MigrationConfig`) that `pranata_split_migrate_since: "0.6.0"`
-  gates, and that value assumes the next release, 0.6.0, contains it.
 
-`tools/ci/check-split-version.sh` guards the split gate. `just compat` runs it
-first, so the `compat` job fails once the tag `v<pranata_split_migrate_since>`
-exists and its `apps/api/src/config.rs` has no `MigrationConfig`: the role
-would render the split `api.env` and migrate unit for a release that still
-migrates inside `serve`, and a deploy of it, or a rollback to it, would start
-it without the owner URL.
+`pranata_split_migrate_since: "0.6.0"` is the split gate. 0.6.0 was released
+with the split migrate step (`MigrationConfig`) that it gates.
+
+`tools/ci/check-split-version.sh` guards that gate. `just compat` runs it and
+the previous-release lookup before it builds the images, so the `compat` job
+fails early. Once the tag `v<pranata_split_migrate_since>` exists, the script
+fails when that tag's `apps/api/src/config.rs` has no `MigrationConfig`: the
+role would render the split `api.env` and migrate unit for a release that still
+migrates inside `serve`, and a deploy of it, or a rollback to it, would start it
+without the owner URL. While the tag does not exist yet, the script checks the
+tree itself when `apps/api/Cargo.toml` already has the gate's version, as on the
+release pull request, and fails if `MigrationConfig` is missing there. If
+`config.rs` is not at that path, at the tag or in the tree, it says so instead;
+update the path in the script.
 
 To go back further than one release, do not deploy the old version over the
 new schema: restore the backup taken before the deploy onto an Installation
@@ -133,22 +137,29 @@ evidence is pasted or linked there.
 3. **Staging runs the previous release, filled by the demo seed.** Items 3 to
    6 use two published releases: the newest, called the new release below,
    and the one before it, the previous release. Staging starts on the previous
-   one so that item 6's rollback has a recorded version to return to.
-   - Provision the staging Installation from `infra/README.md`, with the
-     previous release's tag checked out and as `pranata_version`.
+   one so that item 6's rollback has a recorded version to return to. This item
+   starts [R0
+   Task 18](superpowers/plans/2026-11-24-r0-walking-skeleton.md#task-18-staging-installation-and-r0-exit);
+   item 4 finishes it, down to its [exit
+   checklist](superpowers/plans/2026-11-24-r0-walking-skeleton.md#task-18-staging-installation-and-r0-exit)
+   (Step 6).
+   - Provision the staging Installation from `infra/README.md`, with one
+     difference: check out the **new** release's tag, and set `pranata_version`
+     to the **previous** release, without the `v`. Provisioning installs
+     `pranata_version` on an empty Installation, and the demo seed that fills it
+     is the one of the release under test.
    - Right after provisioning, before anyone opens the Access Link, fill it
-     with the demo seed (see [A staging or demo
+     with the demo seed from the same checkout (see [A staging or demo
      Installation](../infra/README.md#a-staging-or-demo-installation)): set
      `PRANATA_SEED_USERNAME`, `PRANATA_SEED_PASSWORD` and
      `PRANATA_SEED_ACCESS_LINK` in the environment, then run `just seed demo
      https://<staging>`. It refuses an Installation that already has a Village
      (exit 3), so it runs before anything else creates one. Its Village,
      photos and documents are what items 4 and 5 back up, check and restore.
-   - The e2e smoke of D-03 (`public-smoke.spec.ts` with `PLAYWRIGHT_BASE_URL`
-     pointing at staging) passes against it.
-4. **[R0
-   Task 18](superpowers/plans/2026-11-24-r0-walking-skeleton.md#task-18-staging-installation-and-r0-exit)
-   is done** on that Installation.
+   - On a phone, the home page, `/berita`, `/dokumen`, `/apbdes`, `/galeri` and
+     `/cari?q=musyawarah` of staging load and show the demo content. This check
+     is by hand: the end-to-end specs run only against the local test pod.
+4. **R0 Task 18 is done** on that Installation.
    - Its Step 3 from a real phone: sign in at `/masuk` with the seed's username
      and password, edit the profile, upload a photo, and confirm the public
      home page updates.
@@ -156,9 +167,8 @@ evidence is pasted or linked there.
      now and list snapshots](../infra/README.md#run-a-backup-now-and-list-snapshots)).
      The restore check fails on a database without a Village, which is why
      item 3 seeds first.
-   - [The R0 exit
-     checklist](superpowers/plans/2026-11-24-r0-walking-skeleton.md#task-18-staging-installation-and-r0-exit)
-     (its Step 6) is ticked.
+   - The R0 exit checklist is ticked. Where it says version `0.1.x`, read the
+     previous release.
 5. **A disaster restore is rehearsed** on a scratch VPS from the staging
    backup, following [Rehearse a disaster
    restore](../infra/README.md#rehearse-a-disaster-restore). The seeded News
