@@ -97,9 +97,14 @@ export function createAttachQueue(options: {
 		} else if (!assetId) {
 			return;
 		}
-		const attached = [...photo.batch.keys]
-			.sort((a, b) => a - b)
-			.flatMap((other) => photos.get(other)?.assetId ?? []);
+		// One file picked twice is one photo of the Album: named once in an order.
+		const attached = [
+			...new Set(
+				[...photo.batch.keys]
+					.sort((a, b) => a - b)
+					.flatMap((other) => photos.get(other)?.assetId ?? []),
+			),
+		];
 		if (attached.length < 2) return;
 		orders.push(
 			late && assetId

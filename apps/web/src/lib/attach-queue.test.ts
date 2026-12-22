@@ -82,6 +82,28 @@ describe("createAttachQueue", () => {
 		await flush();
 		expect(results.at(-1)).toEqual([1, true]);
 	});
+
+	it("keeps going after a rejected reorder", async () => {
+		const attached: string[] = [];
+		const reorder = deferred();
+		const queue = createAttachQueue({
+			attach: async (assetId) => {
+				attached.push(assetId);
+			},
+			onSettled: () => {},
+			reorder: () => reorder.promise,
+		});
+		queue.add(1);
+		queue.add(2);
+		queue.push({ key: 1, assetId: "a" });
+		queue.push({ key: 2, assetId: "b" });
+		await flush();
+		// Picked while the reorder is on its way.
+		queue.push({ key: 3, assetId: "c" });
+		reorder.fail(new TypeError("offline"));
+		await flush();
+		expect(attached).toEqual(["a", "b", "c"]);
+	});
 });
 
 // An Album on the server, and the queue that fills it.
@@ -189,6 +211,34 @@ describe("pick order", () => {
 		await flush();
 		expect(server.photos).toEqual(["p1", "p2", "p3"]);
 		expect(server.reorders).toBe(1);
+	});
+
+	it("names a file picked twice only once in the new order", async () => {
+		const sent: string[][] = [];
+		// The server holds each photo once, however often it is attached.
+		let photos: string[] = [];
+		const queue = createAttachQueue({
+			attach: async (assetId) => {
+				if (!photos.includes(assetId)) photos.push(assetId);
+			},
+			onSettled: () => {},
+			reorder: async (order) => {
+				const wanted = order(photos);
+				if (!wanted) return;
+				sent.push(wanted);
+				photos = wanted;
+			},
+		});
+		for (const key of [1, 2, 3]) queue.add(key);
+		// Picks 1 and 3 are one file; 2 is uploaded last.
+		queue.push({ key: 1, assetId: "x" });
+		queue.push({ key: 3, assetId: "x" });
+		await flush();
+		queue.push({ key: 2, assetId: "y" });
+		await flush();
+		// Already in pick order, the repeat aside: nothing to send.
+		expect(sent).toEqual([]);
+		expect(photos).toEqual(["x", "y"]);
 	});
 
 	it("reorders once when an abandoned batch has attached", async () => {
