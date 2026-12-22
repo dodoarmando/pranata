@@ -1299,3 +1299,98 @@ async fn ready_update_needs_pending(pool: PgPool) {
         "a failed asset has no variants"
     );
 }
+
+/// Upload an image and fail its job until it gives up, as a transient error
+/// would (full disk, storage down): the raw upload stays behind. Answers the
+/// uploaded bytes and the storage path of the original.
+async fn fail_for_good(h: &Harness) -> (Vec<u8>, String) {
+    let file = jpeg(300, 200);
+    let created = h.upload("kegiatan.jpg", &file, None).await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    for _ in 0..jobs::MAX_ATTEMPTS {
+        sqlx::query!("UPDATE jobs SET run_at = now()")
+            .execute(&h.pool)
+            .await
+            .unwrap();
+        assert!(
+            jobs::claim_and_run_with(&h.state, |_state, _job| async {
+                Err(anyhow::anyhow!("disk full"))
+            })
+            .await
+            .unwrap()
+        );
+    }
+    let asset = sqlx::query!("SELECT sha256, status FROM media_assets")
+        .fetch_one(&h.pool)
+        .await
+        .unwrap();
+    assert_eq!(asset.status, "failed");
+    let key = pranata::media::original_path(&hex_of(&asset.sha256), pranata::media::Format::Jpeg);
+    (file, key)
+}
+
+const PAST_GRACE: std::time::Duration = std::time::Duration::from_hours(2);
+
+#[sqlx::test]
+async fn sweep_deletes_the_raw_upload_of_a_failed_image(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let (_, key) = fail_for_good(&h).await;
+    age_file(&h, &key, PAST_GRACE);
+
+    pranata::media::sweep_orphans(&h.state).await.unwrap();
+
+    assert!(
+        h.state.storage.get(&key).await.is_err(),
+        "the raw upload still carries its metadata"
+    );
+}
+
+#[sqlx::test]
+async fn sweep_keeps_the_raw_upload_of_a_retried_image(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let (file, key) = fail_for_good(&h).await;
+    let again = h.upload("kegiatan.jpg", &file, None).await;
+    assert_eq!(again.body["status"], "pending", "{}", again.body);
+    age_file(&h, &key, PAST_GRACE);
+
+    pranata::media::sweep_orphans(&h.state).await.unwrap();
+
+    assert!(
+        h.state.storage.get(&key).await.is_ok(),
+        "waiting for its job"
+    );
+}
+
+#[sqlx::test]
+async fn sweep_waits_for_a_retry_in_flight(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let (file, key) = fail_for_good(&h).await;
+    age_file(&h, &key, PAST_GRACE);
+
+    // The re-upload holds the asset's row; the sweep lists the old file and
+    // has to wait for it before it may decide.
+    let mut retry = h.pool.begin().await.unwrap();
+    sqlx::query!("SELECT id FROM media_assets FOR UPDATE")
+        .fetch_one(&mut *retry)
+        .await
+        .unwrap();
+    let (swept, ()) = tokio::join!(pranata::media::sweep_orphans(&h.state), async {
+        common::wait_for_a_lock_wait(&h.pool).await;
+        h.state
+            .storage
+            .put(&key, bytes::Bytes::from(file))
+            .await
+            .unwrap();
+        sqlx::query!("UPDATE media_assets SET status = 'pending'")
+            .execute(&mut *retry)
+            .await
+            .unwrap();
+        retry.commit().await.unwrap();
+    });
+    swept.unwrap();
+
+    assert!(
+        h.state.storage.get(&key).await.is_ok(),
+        "the retried upload's file must survive"
+    );
+}

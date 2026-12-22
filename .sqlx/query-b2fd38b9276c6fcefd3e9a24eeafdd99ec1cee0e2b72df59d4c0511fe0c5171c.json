@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE media_assets SET status = 'pending'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "b2fd38b9276c6fcefd3e9a24eeafdd99ec1cee0e2b72df59d4c0511fe0c5171c"
+}
