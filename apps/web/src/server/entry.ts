@@ -1,9 +1,14 @@
 import handler, { createServerEntry } from "@tanstack/react-start/server-entry";
+import { siteOrigin } from "@/lib/site/origin";
 import { loadAdminShell } from "./admin-shell";
 import { createHandler } from "./handler";
 import { createHtmlCache } from "./html-cache";
 
 type StartOptions = Parameters<typeof handler.fetch>[1];
+
+// Fail at start, not on the first page: throws when PRANATA_PUBLIC_ORIGIN is
+// not set, and srvx then exits with code 1.
+siteOrigin();
 
 // The admin app's HTML from its own build (rsbuild.admin.config.ts), next to
 // this bundle: dist/server/index.js → dist/admin/index.html. Read once at
