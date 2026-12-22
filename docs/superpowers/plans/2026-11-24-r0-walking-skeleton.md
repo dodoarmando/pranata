@@ -834,3 +834,13 @@ Moved here from the R1-E list by the R1-E plan (2026-12-15): the follow-ups that
   - the k6 image picker ignores `srcset`.
 
 - Picked up by the R1-F plan (`docs/superpowers/plans/2026-12-19-r1-f-hardening.md`, see its mapping table); the R1-E ledger's deferred minors are in the same table.
+
+### Watch items for R2
+
+Not R1 work. From the R1-F plan and its execution:
+
+- Cache `/sitemap.xml` and `/rss.xml` if crawlers show up in monitoring.
+- The Bun srvx crash in the web container (`ERR_INVALID_STATE: FileHandle closed during garbage collection`), if it recurs.
+- Builder-stage caching, if CI time grows.
+- The first search after a bulk seed took 5 s once; not reproduced after R1-F Task 2, cause not found.
+- Open decision: on port 80, a request by IP address or by a foreign host name is still answered by Caddy's own catch-all redirect, which names the server (D-36).
