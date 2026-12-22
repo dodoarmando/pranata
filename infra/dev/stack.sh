@@ -146,12 +146,13 @@ up() {
     check_no_foreign
     down >/dev/null
     mkdir -p "$out_dir"
-    # Each pod owns its links: the --no-init pod starts mid-run and must not
-    # delete the ones the main pod's specs still need.
+    # Each pod owns its links, and the main one the record of its site seed: the
+    # --no-init pod starts mid-run and must not delete what the main pod's specs
+    # still need.
     if [ "$variant" = "main" ]; then
         rm -f "$out_dir/access-link.txt" "$out_dir/access-link-users.txt" "$out_dir/access-link-passkey.txt" \
             "$out_dir/access-link-village.txt" "$out_dir/access-link-website.txt" "$out_dir/access-link-website-2.txt" \
-            "$out_dir/access-link-seed.txt"
+            "$out_dir/access-link-seed.txt" "$out_dir/site-seed.json"
     else
         rm -f "$out_dir/access-link-setup.txt"
     fi
