@@ -114,6 +114,22 @@ test("lightbox chunk loads only on click", async ({ page }) => {
 	expect(scripts.length).toBeGreaterThan(before);
 });
 
+test("the lightbox opens a new tab on modifier click", async ({
+	page,
+	context,
+}) => {
+	const path = `/galeri/${siteSeed().albumSlug}`;
+	await page.goto(path, { waitUntil: "networkidle" });
+	const opened = context.waitForEvent("page");
+	await page
+		.locator(PHOTOS)
+		.first()
+		.click({ modifiers: ["ControlOrMeta"] });
+	await (await opened).close();
+	expect(new URL(page.url()).pathname).toBe(path);
+	await expect(page.getByRole("dialog", { name: "Foto" })).toHaveCount(0);
+});
+
 test("photo link works without javascript", async ({ browser }) => {
 	const context = await browser.newContext({
 		javaScriptEnabled: false,
