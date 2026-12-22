@@ -4,6 +4,7 @@
 
 pub mod grants;
 pub mod roles;
+mod user_officials;
 pub mod users;
 
 use std::str::FromStr;
