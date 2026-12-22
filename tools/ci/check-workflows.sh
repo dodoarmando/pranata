@@ -3,7 +3,9 @@
 # not exactly one line `just <recipe> [args]` (D-43: CI calls only just
 # recipes). Rejected: a block scalar (`run: |`, `run: >`), a continuation line,
 # the flow form (`- {run: ...}`), and any shell chaining or substitution
-# (`;`, `&`, `|`, a backtick, `$(`, `<`, `>`).
+# (`;`, `&`, `|`, a backtick, `$(`, `<`, `>`). A trailing comment is not part
+# of the command: as in YAML, a `#` starts one only after whitespace and outside
+# quotes.
 #
 #   tools/ci/check-workflows.sh .github/workflows/ci.yml .github/actions/*/action.yml
 #
@@ -26,6 +28,29 @@ allowed() {
         [ "$entry" = "$1" ] && return 0
     done
     return 1
+}
+
+# Prints $1 without its trailing comment. A quote anywhere keeps what it
+# encloses, which can only leave more text to check.
+without_comment() {
+    local text="$1" quote="" previous=" " c i
+    for ((i = 0; i < ${#text}; i++)); do
+        c="${text:i:1}"
+        if [ -n "$quote" ]; then
+            if [ "$quote" = '"' ] && [ "$c" = '\' ]; then
+                i=$((i + 1))
+            elif [ "$c" = "$quote" ]; then
+                quote=""
+            fi
+        elif [[ "$c" == [\"\'] ]]; then
+            quote="$c"
+        elif [ "$c" = "#" ] && [[ "$previous" == [[:space:]] ]]; then
+            text="${text:0:i}"
+            break
+        fi
+        previous="$c"
+    done
+    printf '%s' "${text%"${text##*[![:space:]]}"}"
 }
 
 status=0
@@ -54,9 +79,10 @@ for file in "$@"; do
             value="${BASH_REMATCH[2]}"
             # The run key's own column, to detect a continuation below it.
             run_indent=$(( indent + ${#BASH_REMATCH[1]} ))
-            plain="${value#[\"\']}"
+            command="$(without_comment "$value")"
+            plain="${command#[\"\']}"
             plain="${plain%[\"\']}"
-            if allowed "$file:$value"; then
+            if allowed "$file:$command"; then
                 continue
             fi
             if [[ ! "$plain" =~ ^just[[:space:]]+[^[:space:]] ]]; then
