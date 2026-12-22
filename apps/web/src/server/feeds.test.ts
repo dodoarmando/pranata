@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "@rstest/core";
+import { Route as robotsRoute } from "@/routes/robots[.]txt";
 import { Route as rssRoute } from "@/routes/rss[.]xml";
 
 const ORIGIN = "https://desa.example";
@@ -37,5 +38,22 @@ describe("rss", () => {
 		expect(xml).toContain(
 			`<channel>\n<title>Berita Desa Contoh</title>\n<link>${ORIGIN}</link>\n<atom:link href="${ORIGIN}/rss.xml" rel="self" type="application/rss+xml"/>`,
 		);
+	});
+});
+
+describe("robots", () => {
+	it("robots needs no api", async () => {
+		// No API is reachable: every request fails, and none is made.
+		let calls = 0;
+		globalThis.fetch = async () => {
+			calls += 1;
+			throw new TypeError("connection refused");
+		};
+		const response = await get(robotsRoute);
+		expect(response.status).toBe(200);
+		expect(await response.text()).toBe(
+			`User-agent: *\nDisallow: /admin\nDisallow: /masuk\nDisallow: /akses\nSitemap: ${ORIGIN}/sitemap.xml\n`,
+		);
+		expect(calls).toBe(0);
 	});
 });
