@@ -257,18 +257,23 @@ test.describe("albums", () => {
 	const TITLE = "Tujuh belasan";
 	const CAPTION = "Upacara bendera";
 
-	// Two different pictures, drawn in the page: the same bytes (or the same
+	// Different pictures, drawn in the page: the same bytes (or the same
 	// picture) would be one asset, and the fixture is already uploaded by now.
-	async function photos(page: Page) {
-		const colours = ["#2f6f4f", "#b5651d"];
-		const images = await page.evaluate(async (fills) => {
+	async function photos(
+		page: Page,
+		pictures = [
+			{ name: "satu.jpg", fill: "#2f6f4f", height: 600 },
+			{ name: "dua.jpg", fill: "#b5651d", height: 600 },
+		],
+	) {
+		const images = await page.evaluate(async (wanted) => {
 			const out: string[] = [];
-			for (const fill of fills) {
-				const canvas = new OffscreenCanvas(800, 600);
+			for (const { fill, height } of wanted) {
+				const canvas = new OffscreenCanvas(800, height);
 				const context = canvas.getContext("2d");
 				if (!context) throw new Error("no canvas");
 				context.fillStyle = fill;
-				context.fillRect(0, 0, 800, 600);
+				context.fillRect(0, 0, 800, height);
 				context.fillStyle = "#ffffff";
 				context.fillRect(100, 100, 300, 200);
 				const blob = await canvas.convertToBlob({ type: "image/jpeg" });
@@ -276,9 +281,9 @@ test.describe("albums", () => {
 				out.push(btoa(String.fromCharCode(...bytes)));
 			}
 			return out;
-		}, colours);
+		}, pictures);
 		return images.map((data, index) => ({
-			name: index === 0 ? "satu.jpg" : "dua.jpg",
+			name: pictures[index]?.name ?? "",
 			mimeType: "image/jpeg",
 			buffer: Buffer.from(data, "base64"),
 		}));
@@ -374,6 +379,57 @@ test.describe("albums", () => {
 		await expect(admin.getByLabel("Judul", { exact: true })).toHaveValue(TITLE);
 		await expect(admin.getByLabel("Keterangan foto 1")).toHaveValue(CAPTION);
 		expect((await analyzeAxe(admin)).violations).toEqual([]);
+	});
+
+	test("album keeps pick order after a failed attach", async () => {
+		await admin.goto(`${ALBUMS}/baru`);
+		await admin
+			.getByLabel("Judul", { exact: true })
+			.fill("Urutan foto setelah gagal");
+		await admin.getByLabel("Tanggal kegiatan").fill("2026-08-18");
+		await admin.getByRole("button", { name: "Simpan draf" }).click();
+		await expect(admin).toHaveURL(ID_PATH);
+		const id = admin.url().split("/").at(-1);
+
+		// The first attach is refused. It is the first or the second pick (only
+		// two upload at once), so it has a later pick to get back in front of.
+		let refused = false;
+		await admin.route(
+			/\/api\/admin\/albums\/[0-9a-f-]{36}\/photos$/,
+			(route) => {
+				if (refused || route.request().method() !== "POST") {
+					return route.fallback();
+				}
+				refused = true;
+				return route.abort("connectionfailed");
+			},
+		);
+		// The heights tell the photos apart once they are in the Album.
+		const heights = [600, 500, 400];
+		await admin.locator('input[type="file"]').setInputFiles(
+			await photos(admin, [
+				{ name: "pertama.jpg", fill: "#1d4ed8", height: 600 },
+				{ name: "kedua.jpg", fill: "#7e22ce", height: 500 },
+				{ name: "ketiga.jpg", fill: "#be123c", height: 400 },
+			]),
+		);
+		const grid = admin.getByRole("img", { name: /^Foto \d$/ });
+		const retry = admin.getByRole("button", { name: "Coba lagi" });
+		await expect(retry).toBeVisible({ timeout: 60_000 });
+		await expect(grid).toHaveCount(2, { timeout: 60_000 });
+
+		await retry.click();
+		await expect(grid).toHaveCount(3);
+		await expect
+			.poll(async () => {
+				const response = await admin.request.get(`/api/admin/albums/${id}`);
+				const body = (await response.json()) as {
+					photos: { asset: { height: number } }[];
+				};
+				return body.photos.map((photo) => photo.asset.height);
+			})
+			.toEqual(heights);
+		await admin.unrouteAll({ behavior: "wait" });
 	});
 });
 

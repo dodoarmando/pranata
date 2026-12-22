@@ -84,6 +84,139 @@ describe("createAttachQueue", () => {
 	});
 });
 
+// An Album on the server, and the queue that fills it.
+function album(...broken: string[]) {
+	const server = {
+		photos: [] as string[],
+		broken: new Set(broken),
+		reorders: 0,
+	};
+	const queue = createAttachQueue({
+		attach: async (assetId) => {
+			if (server.broken.has(assetId)) throw new TypeError("offline");
+			server.photos.push(assetId);
+		},
+		onSettled: () => {},
+		reorder: async (order) => {
+			server.reorders += 1;
+			server.photos = order(server.photos) ?? server.photos;
+		},
+	});
+	const pick = (...keys: number[]) => {
+		for (const key of keys) queue.add(key);
+	};
+	const ready = (...keys: number[]) => {
+		for (const key of keys) queue.push({ key, assetId: `p${key}` });
+	};
+	return { server, queue, pick, ready };
+}
+
+describe("pick order", () => {
+	it("a retried photo keeps its pick position", async () => {
+		const { server, pick, ready } = album("p2");
+		pick(1, 2, 3);
+		ready(3, 1, 2);
+		await flush();
+		expect(server.photos).toEqual(["p1", "p3"]);
+
+		// A retry that fails again changes nothing.
+		ready(2);
+		await flush();
+		expect(server.photos).toEqual(["p1", "p3"]);
+
+		server.broken.clear();
+		ready(2);
+		await flush();
+		expect(server.photos).toEqual(["p1", "p2", "p3"]);
+	});
+
+	it("puts a retried first pick before the nearest later one", async () => {
+		const { server, pick, ready } = album("p1");
+		server.photos = ["old"];
+		pick(1, 2, 3);
+		ready(1, 2, 3);
+		await flush();
+		server.broken.clear();
+		ready(1);
+		await flush();
+		expect(server.photos).toEqual(["old", "p1", "p2", "p3"]);
+	});
+
+	it("leaves a retried photo at the end when its batch is gone", async () => {
+		const { server, pick, ready } = album("p2");
+		pick(1, 2);
+		ready(1, 2);
+		await flush();
+		server.photos = ["other"];
+		server.broken.clear();
+		ready(2);
+		await flush();
+		expect(server.photos).toEqual(["other", "p2"]);
+	});
+
+	it("moves only the retried photo, keeping a move made by hand", async () => {
+		const { server, pick, ready } = album("p2");
+		pick(1, 2, 3, 4);
+		ready(1, 2, 3, 4);
+		await flush();
+		server.photos = ["p4", "p1", "p3"];
+		server.broken.clear();
+		ready(2);
+		await flush();
+		expect(server.photos).toEqual(["p4", "p1", "p2", "p3"]);
+	});
+
+	it("places a photo whose upload was retried after its batch", async () => {
+		const { server, queue, pick, ready } = album();
+		pick(1, 2, 3);
+		queue.fail(2);
+		ready(3, 1);
+		await flush();
+		expect(server.photos).toEqual(["p1", "p3"]);
+		queue.add(2);
+		ready(2);
+		await flush();
+		expect(server.photos).toEqual(["p1", "p2", "p3"]);
+	});
+
+	it("orders two picks together while the first still runs", async () => {
+		const { server, pick, ready } = album();
+		pick(1, 2);
+		ready(2);
+		await flush();
+		pick(3);
+		ready(3, 1);
+		await flush();
+		expect(server.photos).toEqual(["p1", "p2", "p3"]);
+		expect(server.reorders).toBe(1);
+	});
+
+	it("reorders once when an abandoned batch has attached", async () => {
+		const { server, queue, pick, ready } = album();
+		// 3 is still uploading, 4 still waits for its turn.
+		pick(1, 2, 3, 4);
+		ready(2, 1);
+		queue.abandon();
+		await flush();
+		expect(server.photos).toEqual(["p1", "p2"]);
+		expect(server.reorders).toBe(1);
+	});
+
+	it("reorders an abandoned batch whose attaches had finished", async () => {
+		const { server, queue, pick, ready } = album();
+		pick(1, 2, 3);
+		ready(2);
+		await flush();
+		ready(1);
+		await flush();
+		expect(server.reorders).toBe(0);
+		queue.abandon();
+		await flush();
+		expect(server.photos).toEqual(["p1", "p2"]);
+		expect(server.reorders).toBe(1);
+	});
+});
+
 describe("albumOrderAfterBatch", () => {
 	it("puts a batch that became ready as 2,1,3 back in pick order after the existing photos", () => {
 		// Attached in readiness order: pick 2, pick 1, pick 3.

@@ -11,7 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { FilePicker } from "@/components/ui/file-picker";
 import { Progress } from "@/components/ui/progress";
-import { createAttachQueue } from "@/lib/attach-queue";
+import { type AlbumOrder, createAttachQueue } from "@/lib/attach-queue";
 import { downscaleImage } from "@/lib/downscale-image";
 import { waitUntilReady } from "@/lib/poll";
 import { uploadWithProgress } from "@/lib/upload-request";
@@ -33,15 +33,15 @@ interface BatchItem extends UploadItem {
 // upload, or that `onUploaded` refused, offers "Coba lagi".
 export function PhotoBatchUpload({
 	onUploaded,
-	onBatchDone,
+	onReorder,
 }: Readonly<{
 	onUploaded: (assetId: string) => Promise<unknown>;
-	// Called when every photo of a batch has settled, with the ones that were
-	// attached in the order they were picked (not the order they got ready).
-	onBatchDone?: (assetIds: string[]) => Promise<unknown>;
+	// Called to put attached photos back in the order they were picked (not
+	// the order they got ready).
+	onReorder: (order: AlbumOrder) => Promise<unknown>;
 }>) {
 	const [items, setItems] = useState<BatchItem[]>([]);
-	// The truth between renders: the end of a batch is decided from it.
+	// The truth between renders.
 	const all = useRef<BatchItem[]>([]);
 	const queue = useRef<BatchItem[]>([]);
 	const active = useRef(0);
@@ -50,36 +50,8 @@ export function PhotoBatchUpload({
 	const abort = useRef<AbortController | null>(null);
 	const onUploadedRef = useRef(onUploaded);
 	onUploadedRef.current = onUploaded;
-	const onBatchDoneRef = useRef(onBatchDone);
-	onBatchDoneRef.current = onBatchDone;
-	// Photos already counted in a finished batch.
-	const reported = useRef(new Set<number>());
-
-	useEffect(() => {
-		alive.current = true;
-		abort.current = new AbortController();
-		return () => {
-			alive.current = false;
-			queue.current = [];
-			abort.current?.abort();
-		};
-	}, []);
-
-	useEffect(() => {
-		const open = items.filter((item) => !reported.current.has(item.key));
-		const settled = open.every(
-			(item) =>
-				item.phase === "failed" ||
-				(item.phase === "ready" && item.attach !== "pending"),
-		);
-		if (open.length === 0 || !settled) return;
-		for (const item of open) reported.current.add(item.key);
-		const attached = open
-			.filter((item) => item.attach === "done" && item.assetId)
-			.sort((a, b) => a.key - b.key)
-			.map((item) => item.assetId as string);
-		if (attached.length > 1) void onBatchDoneRef.current?.(attached);
-	}, [items]);
+	const onReorderRef = useRef(onReorder);
+	onReorderRef.current = onReorder;
 
 	const patch = useCallback((key: number, change: Partial<BatchItem>) => {
 		if (!alive.current) return;
@@ -89,11 +61,12 @@ export function PhotoBatchUpload({
 		setItems(all.current);
 	}, []);
 
-	// Outlives the screen: a photo that finished is attached even if the
-	// admin has left meanwhile.
+	// Outlives the screen: a photo that finished is attached, and the pick
+	// order kept, even if the admin has left meanwhile.
 	const attachQueue = useRef<ReturnType<typeof createAttachQueue> | null>(null);
 	attachQueue.current ??= createAttachQueue({
 		attach: (assetId) => onUploadedRef.current(assetId),
+		reorder: (order) => onReorderRef.current(order),
 		onSettled: (key, error) =>
 			patch(
 				key,
@@ -102,6 +75,17 @@ export function PhotoBatchUpload({
 					: { attach: "failed", error: errorText(error) },
 			),
 	});
+
+	useEffect(() => {
+		alive.current = true;
+		abort.current = new AbortController();
+		return () => {
+			alive.current = false;
+			queue.current = [];
+			abort.current?.abort();
+			attachQueue.current?.abandon();
+		};
+	}, []);
 
 	const process = useCallback(
 		async (item: BatchItem) => {
@@ -126,6 +110,8 @@ export function PhotoBatchUpload({
 					(limit) => getMedia(created.id, { signal: limit }),
 					{ signal },
 				);
+				// The queue has given the photo up already.
+				if (signal.aborted) return;
 				if (asset.status === "ready") {
 					patch(item.key, {
 						phase: "ready",
@@ -133,12 +119,14 @@ export function PhotoBatchUpload({
 						attach: "pending",
 					});
 					attachQueue.current?.push({ key: item.key, assetId: asset.id });
-				} else if (!signal.aborted) {
+				} else {
 					patch(item.key, { phase: "failed", error: FAILED });
+					attachQueue.current?.fail(item.key);
 				}
 			} catch (error) {
 				if (signal.aborted) return;
 				patch(item.key, { phase: "failed", error: errorText(error) });
+				attachQueue.current?.fail(item.key);
 			}
 		},
 		[patch],
@@ -170,11 +158,11 @@ export function PhotoBatchUpload({
 		all.current = [...all.current, ...added];
 		setItems(all.current);
 		queue.current.push(...added);
+		for (const item of added) attachQueue.current?.add(item.key);
 		pump();
 	}
 
 	function retry(item: BatchItem) {
-		reported.current.delete(item.key);
 		if (item.assetId && item.attach === "failed") {
 			// Only the attaching failed; the photo is up.
 			patch(item.key, { attach: "pending", error: null });
@@ -182,6 +170,7 @@ export function PhotoBatchUpload({
 			return;
 		}
 		patch(item.key, { phase: "queued", error: null });
+		attachQueue.current?.add(item.key);
 		queue.current.push({ ...item, phase: "queued", error: null });
 		pump();
 	}
