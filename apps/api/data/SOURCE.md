@@ -28,11 +28,25 @@ The bundled row count (83,762) was compared on 2026-12-01 with the national
 totals under Kepmendagri No. 300.2.2-2430 Tahun 2025 (status 23 June 2025):
 8,496 kelurahan plus 75,266 desa is 83,762. The two figures agree.
 
-The totals were read from secondary sources that cite the decree, not from the
-decree's attachment or the data.go.id recap, which could not be retrieved:
-<https://id.wikipedia.org/wiki/Daftar_kecamatan_dan_kelurahan_di_Indonesia>
-(7,285 kecamatan, 8,496 kelurahan, 75,266 desa) and a BPS regional release
-quoting the same figures. Re-check against the attachment when it is at hand.
+The totals are confirmed by the decree's own attachment, read on 2026-12-23
+from the copy of Kepmendagri No. 300.2.2-2430 Tahun 2025 (dated 23 June 2025)
+on the BPK regulation database:
+<https://peraturan.bpk.go.id/Download/384720/Kepmendagri%20Nomor%20300.2.2-2430%20Tahun%202025.pdf>
+(SHA-256 `b5ea05544536335ee567a2a7b871a9c4325c1ba437a200d7698b6faff7a2ba1e`).
+Its recap per province (page 6 of the file, a scan, read by eye) totals 416
+kabupaten, 98 kota, 7,285 kecamatan, 8,496 kelurahan and 75,266 desa. The
+amendment changes entries for Aceh and Sumatera Utara only.
+
+The attachment of the amended decree, No. 300.2.2-2138 Tahun 2025,
+<https://peraturan.bpk.go.id/Download/384753/Lampiran-Kepmen%20300.2.2-2138%20Tahun%202025.pdf>
+(SHA-256 `ac13b5a57358fcec0503429bb06b2d6b4e5572f65fd0162979b87a79863b1de6`),
+gives the same totals (page 2 of the file). On the same day, the kelurahan and
+desa counts of each of the 38 provinces in that table matched this dataset,
+where a village number that starts with 1 is a kelurahan.
+
+The data.go.id recap ("Data rekapitulasi kode, data wilayah administrasi
+pemerintahan per provinsi") was not read: the host that serves its file,
+`api-e-database.kemendagri.go.id`, did not resolve on 2026-12-23.
 
 ## Licence
 
