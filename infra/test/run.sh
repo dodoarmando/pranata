@@ -273,8 +273,15 @@ grep -A1 'TASK \[pranata : Initialise the restic repository\]' "$work/provision-
 
 echo "infra-test: a changed superuser password replaces the secret in use"
 rotated_password="test superuser/rotated+2"
+# A replaced secret is removed and created again, so its UpdatedAt is new.
+secret_updated_at() { as_pranata "podman secret inspect --format '{{.UpdatedAt}}' pranata-db-superuser"; }
+secret_before="$(secret_updated_at)"
 play infra/provision.yml --skip-tags firewall,ssh \
     -e "{\"pranata_db_superuser_password\": \"$rotated_password\"}" | tee "$work/provision-rotate.log"
+secret_after="$(secret_updated_at)"
+[ -n "$secret_before" ] && [ -n "$secret_after" ] && [ "$secret_after" != "$secret_before" ] ||
+    { echo "infra-test: the Podman secret was not replaced (UpdatedAt '$secret_before', then '$secret_after')" >&2; exit 1; }
+echo "  the secret's UpdatedAt moved from $secret_before to $secret_after"
 expect_sign_in "$rotated_password" works "the new superuser password" || exit 1
 expect_sign_in "$superuser_password" refused "the old superuser password" || exit 1
 if in_container grep -rqF "$rotated_password" /home/pranata/.config; then
