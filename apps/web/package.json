@@ -7,7 +7,8 @@
 		"dev": "bun scripts/dev.ts",
 		"build": "rsbuild build && rsbuild build -c rsbuild.admin.config.ts && bun scripts/place-admin-assets.ts",
 		"typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.admin.json",
-		"test": "bun run build && rstest run",
+		"test": "bun run build && bun run test:built",
+		"test:built": "rstest run",
 		"gen": "orval --config orval.config.ts",
 		"size": "size-limit"
 	},

@@ -132,12 +132,12 @@ check-api:
     cargo sqlx prepare --workspace --check -- --all-targets
     cargo test --workspace --locked
 
-# Run web checks: Biome, typecheck, unit tests, production build.
+# Run web checks: Biome, typecheck, production build, unit tests on that build.
 check-web:
     bunx biome ci
     bun run --filter @pranata/web typecheck
-    bun run --filter @pranata/web test
     bun run --filter @pranata/web build
+    bun run --filter @pranata/web test:built
 
 # Verify the committed OpenAPI contract and generated web client are up to date.
 check-contract:
