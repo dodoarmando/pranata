@@ -271,8 +271,6 @@ images-load:
 podman-rootless:
     tools/ci/setup-rootless-podman.sh
 
-# No --with-deps: the CI runner image already carries Chrome's libraries, and the
-# apt mirrors failed the job twice.
 # CI: install the toolchain pinned by rust-toolchain.toml.
 setup-rust:
     rustup toolchain install
@@ -281,6 +279,8 @@ setup-rust:
 setup-sqlx-cli:
     cargo install sqlx-cli --version "${SQLX_CLI_VERSION:?set SQLX_CLI_VERSION}" --locked --no-default-features --features rustls,postgres
 
+# No --with-deps: the CI runner image already carries Chrome's libraries, and the
+# apt mirrors failed the job twice.
 # Install the Chromium that Playwright drives.
 playwright-install:
     cd apps/web && bunx playwright install chromium
