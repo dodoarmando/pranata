@@ -1,6 +1,6 @@
-//! Sign-in throttling per account (D-34): too many wrong passwords lock the
-//! account for a while. The count lives in PostgreSQL, so it survives a
-//! restart and is shared by every API process.
+//! Password throttling per account (D-34): too many wrong passwords lock
+//! sign-in or Sudo Mode for the account for a while. The count lives in
+//! PostgreSQL, so it survives a restart and is shared by every API process.
 //!
 //! Sign-in and Sudo keep separate counters ([`FailureKind`]), so failures of
 //! one never lock the other.
@@ -35,16 +35,16 @@ impl FailureKind {
     }
 }
 
-/// How far back failed sign-ins count.
+/// How far back failed sign-in or Sudo attempts count.
 pub const ACCOUNT_WINDOW: Duration = Duration::minutes(15);
-/// How many failures in the window lock the account.
+/// How many failures of one kind in the window lock it.
 pub const ACCOUNT_LIMIT: i64 = 10;
 /// Rows older than this are deleted whenever a failure is recorded.
 const RETENTION: Duration = Duration::days(1);
 
-/// Refuse the attempt when the account has [`ACCOUNT_LIMIT`] or more failures
-/// within [`ACCOUNT_WINDOW`]. Runs before the password check, so a throttled
-/// attempt costs no argon2 run.
+/// Refuse the attempt when the account has [`ACCOUNT_LIMIT`] or more `kind`
+/// failures within [`ACCOUNT_WINDOW`]. Runs before the password check, so a
+/// throttled attempt costs no argon2 run.
 ///
 /// # Errors
 /// 429 `too_many_attempts` with `Retry-After` set to the seconds until the
@@ -83,9 +83,9 @@ pub async fn check(
     Ok(())
 }
 
-/// Count one failed sign-in. Runs on the pool, outside any request
-/// transaction, so a rollback cannot lose it. Also deletes rows older than a
-/// day. A username that fails the stored format records nothing.
+/// Count one failed sign-in or Sudo attempt. Runs on the pool, outside any
+/// request transaction, so a rollback cannot lose it. Also deletes rows older
+/// than a day. A username that fails the stored format records nothing.
 ///
 /// # Errors
 /// Fails when the insert or the cleanup fails.
@@ -106,11 +106,11 @@ pub async fn record_failure(
     )
     .execute(db)
     .await
-    .context("recording a failed sign-in")?;
+    .context("recording a failed sign-in or Sudo attempt")?;
     sqlx::query!("DELETE FROM login_failures WHERE at < $1", now - RETENTION)
         .execute(db)
         .await
-        .context("deleting old failed sign-ins")?;
+        .context("deleting old failed sign-in or Sudo attempts")?;
     Ok(())
 }
 
@@ -132,6 +132,6 @@ pub async fn clear(
     )
     .execute(conn)
     .await
-    .context("clearing failed sign-ins")?;
+    .context("clearing failed sign-in or Sudo attempts")?;
     Ok(())
 }
