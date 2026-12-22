@@ -578,11 +578,12 @@ echo "infra-test: backup repository refuses a wrong password"
 # The wrong password is in a file, not in a command line, and the one in the
 # env file is unset so the file is used. Only restic's own message counts.
 as_pranata '(umask 077; echo wrong-password >~/wrong-password)'
-if refusal="$(with_env 'env -u RESTIC_PASSWORD restic --password-file /home/pranata/wrong-password snapshots' 2>&1)"; then
-    echo "infra-test: restic opened the repository with a wrong password" >&2
-    exit 1
-fi
+opened=1
+refusal="$(with_env 'env -u RESTIC_PASSWORD restic --password-file /home/pranata/wrong-password snapshots' 2>&1)" ||
+    opened=0
+# The file goes before the answer is judged, so a failure does not leave it.
 as_pranata 'rm -f ~/wrong-password'
+[ "$opened" = 0 ] || { echo "infra-test: restic opened the repository with a wrong password" >&2; exit 1; }
 case "$refusal" in *"wrong password or no key found"*) ;; *)
     echo "infra-test: restic refused for another reason than the wrong password: $refusal" >&2
     exit 1
