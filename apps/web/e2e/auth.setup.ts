@@ -4,11 +4,17 @@
 import { existsSync } from "node:fs";
 import { expect, request, test as setup } from "@playwright/test";
 import { getGetMeUrl } from "../src/api/generated/auth/auth";
+import type { UserSummary } from "../src/api/generated/model";
+import { getListUsersUrl } from "../src/api/generated/users/users";
 import {
 	ADMINISTRATORS,
 	ANONYMOUS,
+	aRole,
+	aUser,
+	MANAGER,
 	redeem,
 	type SessionName,
+	sessionApi,
 	sessionFile,
 	signIn,
 } from "./helpers/arrange";
@@ -35,10 +41,14 @@ async function stillSignedIn(name: SessionName): Promise<boolean> {
 	return me.ok();
 }
 
-for (const [name, administrator] of Object.entries(ADMINISTRATORS)) {
+const administrators = Object.keys(
+	ADMINISTRATORS,
+) as (keyof typeof ADMINISTRATORS)[];
+
+for (const name of administrators) {
 	setup(`the ${name} Administrator's session`, async () => {
 		if (await stillSignedIn(name)) return;
-		const { username, password, accessLink } = administrator;
+		const { username, password, accessLink } = ADMINISTRATORS[name];
 		const context = await anonymous();
 		const redeemed = await redeem(context, accessLink(), password);
 		// 410: the link is used, so an earlier run set this password.
@@ -48,3 +58,26 @@ for (const [name, administrator] of Object.entries(ADMINISTRATORS)) {
 		await context.dispose();
 	});
 }
+
+// After the Administrators: the first one creates this User.
+setup("the account manager's session", async () => {
+	if (await stillSignedIn("manager")) return;
+	const { username, password, displayName, permissions } = MANAGER;
+	const context = await anonymous();
+	const admin = await sessionApi("access");
+	const users = await admin.get<UserSummary[]>(getListUsersUrl());
+	if (!users.some((user) => user.username === username)) {
+		await admin.sudo(ADMINISTRATORS.access.password);
+		const role = await aRole(admin, displayName, permissions);
+		const user = await aUser(admin, {
+			username,
+			displayName,
+			roleId: role.id,
+		});
+		expect((await redeem(context, user.link, password)).status()).toBe(204);
+	}
+	await admin.context.dispose();
+	await signIn(context, username, password);
+	await context.storageState({ path: sessionFile("manager") });
+	await context.dispose();
+});

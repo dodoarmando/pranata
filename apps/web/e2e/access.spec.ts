@@ -1,30 +1,46 @@
 import {
-	type APIRequestContext,
 	type Browser,
 	type BrowserContext,
 	expect,
 	type Page,
-	request,
 	test,
 } from "@playwright/test";
+import type { Permission } from "../src/api/generated/model";
+import { getUpdateRoleUrl } from "../src/api/generated/roles/roles";
+import { getDeactivateUserUrl } from "../src/api/generated/users/users";
 import { analyzeAxe } from "./axe";
 import {
-	ORIGIN,
-	USERS_ADMIN_PASSWORD,
-	USERS_ADMIN_USERNAME,
-	usersAdminAccessLink,
-} from "./stack";
+	ADMINISTRATORS,
+	ANONYMOUS,
+	type Api,
+	anOfficial,
+	aRole,
+	arrange,
+	aUser,
+	redeem,
+	sessionApi,
+	sessionFile,
+	signIn,
+	tag,
+} from "./helpers/arrange";
 
 const PASSWORD = "neng-password-123";
 const NO_ACCESS = "Anda tidak memiliki hak akses untuk halaman ini.";
+const ADMIN_NAME = "Admin Akses";
 
-test.use({ viewport: { width: 390, height: 844 } });
-test.describe.configure({ mode: "serial" });
+// Every test starts signed in as the access Administrator (auth.setup.ts) and
+// makes the Roles and Users it looks at, so none depends on another.
+test.use({
+	viewport: { width: 390, height: 844 },
+	storageState: sessionFile("access"),
+});
 
+// A browser of somebody else: it does not inherit the saved session.
 async function newContext(browser: Browser): Promise<BrowserContext> {
 	return browser.newContext({
 		ignoreHTTPSErrors: true,
 		viewport: { width: 390, height: 844 },
+		storageState: ANONYMOUS,
 	});
 }
 
@@ -46,41 +62,27 @@ async function redeemAndSignIn(
 	await expect(page).toHaveURL(/\/admin$/);
 }
 
-// The Administrator's own API session, used only to prepare data the screens
-// under test need.
-async function adminApi(): Promise<{
-	api: APIRequestContext;
-	post: (path: string, data: unknown) => Promise<unknown>;
-	put: (path: string, data: unknown) => Promise<unknown>;
-}> {
-	const api = await request.newContext({
-		baseURL: ORIGIN,
-		ignoreHTTPSErrors: true,
+// The access Administrator's API, with Sudo Mode open: creating or changing a
+// Role or a User needs it, and no test counts on another one's window.
+async function withSudo(api: Api): Promise<Api> {
+	await api.sudo(ADMINISTRATORS.access.password);
+	return api;
+}
+
+// A Role of its own and a User on it, both named after this test.
+async function aMember(
+	api: Api,
+	name = "Neng Sari",
+	permissions: Permission[] = ["content.write"],
+) {
+	const suffix = tag();
+	const role = await aRole(api, `Kontributor Web ${suffix}`, permissions);
+	const user = await aUser(api, {
+		username: `neng-${suffix}`,
+		displayName: `${name} ${suffix}`,
+		roleId: role.id,
 	});
-	const login = await api.post("/api/auth/login", {
-		data: { username: USERS_ADMIN_USERNAME, password: USERS_ADMIN_PASSWORD },
-	});
-	expect(login.ok()).toBeTruthy();
-	const { csrf_token: csrf } = (await login.json()) as { csrf_token: string };
-	const headers = { "x-csrf-token": csrf };
-	const sudo = await api.post("/api/auth/sudo", {
-		headers,
-		data: { password: USERS_ADMIN_PASSWORD },
-	});
-	expect(sudo.ok()).toBeTruthy();
-	return {
-		api,
-		post: async (path, data) => {
-			const response = await api.post(path, { headers, data });
-			expect(response.ok(), path).toBeTruthy();
-			return response.json();
-		},
-		put: async (path, data) => {
-			const response = await api.put(path, { headers, data });
-			expect(response.ok(), path).toBeTruthy();
-			return response.json();
-		},
-	};
+	return { role, user };
 }
 
 async function readLinkDialog(page: Page): Promise<string> {
@@ -92,241 +94,196 @@ async function readLinkDialog(page: Page): Promise<string> {
 }
 
 test.describe("users and access links", () => {
-	let admin: BrowserContext;
-	let adminPage: Page;
-	let nengContext: BrowserContext;
-	let nengPage: Page;
-
-	test.beforeAll(async ({ browser }) => {
-		admin = await newContext(browser);
-		adminPage = await admin.newPage();
-		await redeemAndSignIn(
-			adminPage,
-			usersAdminAccessLink(),
-			USERS_ADMIN_USERNAME,
-			USERS_ADMIN_PASSWORD,
-		);
-	});
-
-	test.afterAll(async () => {
-		await admin.close();
-		await nengContext?.close();
-	});
-
 	test("administrator creates an editor role and a user, the user signs in", async ({
+		page,
 		browser,
 	}) => {
-		await adminPage.goto("/admin/sistem/peran");
+		const suffix = tag();
+		const roleName = `Kontributor Web ${suffix}`;
+		const name = `Neng Sari ${suffix}`;
+		const username = `neng-${suffix}`;
+		await withSudo(await arrange(page.request));
+
+		await page.goto("/admin/sistem/peran");
 		await expect(
-			adminPage.getByRole("heading", { name: "Peran", level: 2 }),
+			page.getByRole("heading", { name: "Peran", level: 2 }),
 		).toBeVisible();
-		await adminPage.getByRole("button", { name: "Tambah peran" }).click();
-		await adminPage.getByLabel("Nama peran").fill("Kontributor Web");
-		await adminPage.getByRole("checkbox", { name: /Menulis konten/ }).check();
-		await adminPage
-			.getByRole("button", { name: "Simpan", exact: true })
-			.click();
+		await page.getByRole("button", { name: "Tambah peran" }).click();
+		await page.getByLabel("Nama peran").fill(roleName);
+		await page.getByRole("checkbox", { name: /Menulis konten/ }).check();
+		await page.getByRole("button", { name: "Simpan", exact: true }).click();
 		await expect(
-			adminPage.getByRole("button", { name: /Kontributor Web/ }),
+			page.getByRole("button", { name: new RegExp(roleName) }),
 		).toContainText("0 pengguna · 1 hak akses");
 
-		await adminPage.goto("/admin/sistem/pengguna");
+		await page.goto("/admin/sistem/pengguna");
 		await expect(
-			adminPage.getByRole("heading", { name: "Pengguna", level: 2 }),
+			page.getByRole("heading", { name: "Pengguna", level: 2 }),
 		).toBeVisible();
-		await adminPage.getByRole("button", { name: "Tambah pengguna" }).click();
-		await adminPage.getByLabel("Nama lengkap").fill("Neng Sari");
-		await adminPage.getByLabel("Nama pengguna").fill("neng");
-		await adminPage.getByLabel("Peran", { exact: true }).click();
-		await adminPage.getByRole("option", { name: "Kontributor Web" }).click();
-		await adminPage
-			.getByRole("button", { name: "Simpan", exact: true })
-			.click();
+		await page.getByRole("button", { name: "Tambah pengguna" }).click();
+		await page.getByLabel("Nama lengkap").fill(name);
+		await page.getByLabel("Nama pengguna").fill(username);
+		await page.getByLabel("Peran", { exact: true }).click();
+		await page.getByRole("option", { name: roleName }).click();
+		await page.getByRole("button", { name: "Simpan", exact: true }).click();
 
-		// Signing in opened the Sudo Mode window, so no password prompt here.
-		const link = await readLinkDialog(adminPage);
+		// Sudo Mode is open, so no password prompt here.
+		const link = await readLinkDialog(page);
 		expect(link).toContain("/akses#");
-		await adminPage.getByRole("button", { name: "Selesai" }).click();
+		await page.getByRole("button", { name: "Selesai" }).click();
 		await expect(
-			adminPage.getByRole("row", { name: /Neng Sari/ }),
-		).toContainText("Kontributor Web");
+			page.getByRole("row", { name: new RegExp(name) }),
+		).toContainText(roleName);
 
-		nengContext = await newContext(browser);
-		nengPage = await nengContext.newPage();
-		await redeemAndSignIn(nengPage, link, "neng", PASSWORD);
-		await expect(nengPage.getByText("Sistem", { exact: true })).toHaveCount(0);
-		await nengPage.goto("/admin/desa/profil");
-		await expect(nengPage.getByText(NO_ACCESS)).toBeVisible();
+		const context = await newContext(browser);
+		const member = await context.newPage();
+		await redeemAndSignIn(member, link, username, PASSWORD);
+		await expect(member.getByText("Sistem", { exact: true })).toHaveCount(0);
+		await member.goto("/admin/desa/profil");
+		await expect(member.getByText(NO_ACCESS)).toBeVisible();
+		await context.close();
 	});
 
-	test("an administrator links a user to an official", async () => {
-		// The Administrator's browser session prepares an Official; no further
-		// sign-in is needed. Sudo Mode is not needed for this route.
-		const me = (await (await adminPage.request.get("/api/auth/me")).json()) as {
-			csrf_token: string;
-		};
-		const headers = { "x-csrf-token": me.csrf_token };
-		const create = async (path: string, data: unknown) => {
-			const response = await adminPage.request.post(path, { headers, data });
-			expect(response.ok(), path).toBeTruthy();
-			return (await response.json()) as { id: string };
-		};
-		// No Tenure: the village spec counts the active and ended Tenures of
-		// the shared Installation, so this one must not add any.
-		await create("/api/admin/officials", { name: "Siti Akses" });
+	test("an administrator links a user to an official", async ({ page }) => {
+		const api = await withSudo(await arrange(page.request));
+		const { user } = await aMember(api);
+		// No Tenure: linking does not need one.
+		const official = await anOfficial(api, `Siti Akses ${tag()}`);
 
-		await adminPage.goto("/admin/sistem/pengguna");
-		const row = adminPage.getByRole("row", { name: /Neng Sari/ });
+		await page.goto("/admin/sistem/pengguna");
+		const row = page.getByRole("row", { name: new RegExp(user.displayName) });
 		await expect(row).toContainText("Tidak terhubung");
-		await adminPage
-			.getByRole("button", { name: "Menu untuk Neng Sari" })
+		await page
+			.getByRole("button", { name: `Menu untuk ${user.displayName}` })
 			.click();
-		await adminPage.getByRole("menuitem", { name: "Ubah" }).click();
-		await adminPage.getByLabel("Perangkat desa (opsional)").click();
-		await adminPage.getByRole("option", { name: "Siti Akses" }).click();
-		await adminPage
-			.getByRole("button", { name: "Simpan", exact: true })
-			.click();
-		await expect(row).toContainText("Siti Akses");
+		await page.getByRole("menuitem", { name: "Ubah" }).click();
+		await page.getByLabel("Perangkat desa (opsional)").click();
+		await page.getByRole("option", { name: official.name }).click();
+		await page.getByRole("button", { name: "Simpan", exact: true }).click();
+		await expect(row).toContainText(official.name);
 		await expect(row).not.toContainText("Tidak terhubung");
 	});
 
-	test("deactivation signs the user out", async () => {
-		await adminPage.goto("/admin/sistem/pengguna");
-		await adminPage
-			.getByRole("button", { name: "Menu untuk Neng Sari" })
-			.click();
-		await adminPage.getByRole("menuitem", { name: "Nonaktifkan" }).click();
+	test("deactivation signs the user out", async ({ page, browser }) => {
+		const api = await withSudo(await arrange(page.request));
+		const { user } = await aMember(api);
+		// The session this test ends is its own.
+		const context = await newContext(browser);
+		expect((await redeem(context.request, user.link, PASSWORD)).status()).toBe(
+			204,
+		);
+		await signIn(context.request, user.username, PASSWORD);
+		const member = await context.newPage();
+		await member.goto("/admin");
+		await expect(member).toHaveURL(/\/admin$/);
 		await expect(
-			adminPage.getByText(
-				"Nonaktifkan Neng Sari? Sesi masuknya berakhir dan tautan aksesnya tidak berlaku lagi.",
+			member.getByRole("heading", { name: /^Selamat datang, / }),
+		).toBeVisible();
+
+		await page.goto("/admin/sistem/pengguna");
+		await page
+			.getByRole("button", { name: `Menu untuk ${user.displayName}` })
+			.click();
+		await page.getByRole("menuitem", { name: "Nonaktifkan" }).click();
+		await expect(
+			page.getByText(
+				`Nonaktifkan ${user.displayName}? Sesi masuknya berakhir dan tautan aksesnya tidak berlaku lagi.`,
 			),
 		).toBeVisible();
-		await adminPage
+		await page
 			.getByRole("dialog")
 			.getByRole("button", { name: "Nonaktifkan" })
 			.click();
 		await expect(
-			adminPage.getByRole("row", { name: /Neng Sari/ }),
+			page.getByRole("row", { name: new RegExp(user.displayName) }),
 		).toContainText("Nonaktif");
 
-		await nengPage.goto("/admin");
-		await expect(nengPage).toHaveURL(/\/masuk/);
+		await member.goto("/admin");
+		await expect(member).toHaveURL(/\/masuk/);
+		await context.close();
 	});
 
-	test("role in use cannot be deleted", async () => {
-		await adminPage.goto("/admin/sistem/peran");
-		await adminPage.getByRole("button", { name: /Kontributor Web/ }).click();
-		await adminPage.getByRole("button", { name: "Hapus", exact: true }).click();
-		await adminPage
+	test("role in use cannot be deleted", async ({ page }) => {
+		const api = await withSudo(await arrange(page.request));
+		const { role } = await aMember(api);
+
+		await page.goto("/admin/sistem/peran");
+		await page.getByRole("button", { name: new RegExp(role.name) }).click();
+		await page.getByRole("button", { name: "Hapus", exact: true }).click();
+		await page
 			.getByRole("dialog")
 			.getByRole("button", { name: "Hapus", exact: true })
 			.click();
 		await expect(
-			adminPage.getByText(
-				"Peran masih dipakai pengguna, jadi tidak dapat dihapus.",
-			),
+			page.getByText("Peran masih dipakai pengguna, jadi tidak dapat dihapus."),
 		).toBeVisible();
 	});
 
-	test("a user manager is not offered the Administrator role", async ({
-		browser,
-	}) => {
-		const { api, post, put } = await adminApi();
-		await post("/api/admin/roles", {
-			name: "Pengelola Pengguna",
-			permissions: ["user.manage"],
-		});
-		const roles = (await (await api.get("/api/admin/roles")).json()) as {
-			id: string;
-			name: string;
-		}[];
-		const role = roles.find((r) => r.name === "Pengelola Pengguna");
-		// An edit, so the audit log has an entry with before and after values.
-		await put(`/api/admin/roles/${role?.id}`, {
-			name: "Pengelola Pengguna",
-			permissions: ["user.manage", "audit.read"],
-		});
-		const created = (await post("/api/admin/users", {
-			display_name: "Pengelola",
-			username: "pengelola",
-			role_id: role?.id,
-		})) as { access_link: { url: string } };
-		await api.dispose();
+	test("the roles screen has no axe violations", async ({ page }) => {
+		const api = await withSudo(await arrange(page.request));
+		const { role } = await aMember(api);
 
-		const context = await newContext(browser);
-		const page = await context.newPage();
-		await redeemAndSignIn(page, created.access_link.url, "pengelola", PASSWORD);
-		await page.goto("/admin/sistem/pengguna");
-		await page.getByRole("button", { name: "Tambah pengguna" }).click();
-		await page.getByLabel("Peran", { exact: true }).click();
-		await expect(
-			page.getByRole("option", { name: "Pengelola Pengguna" }),
-		).toBeVisible();
-		await expect(
-			page.getByRole("option", { name: "Administrator" }),
-		).toHaveCount(0);
-		await expect(
-			page.getByRole("option", { name: "Kontributor Web" }),
-		).toHaveCount(0);
-		await context.close();
-	});
-
-	test("the roles screen has no axe violations", async () => {
-		await adminPage.goto("/admin/sistem/peran");
-		await adminPage.getByRole("button", { name: /Kontributor Web/ }).click();
-		await expect(adminPage.getByLabel("Nama peran")).toHaveValue(
-			"Kontributor Web",
-		);
-		const results = await analyzeAxe(adminPage);
+		await page.goto("/admin/sistem/peran");
+		await page.getByRole("button", { name: new RegExp(role.name) }).click();
+		await expect(page.getByLabel("Nama peran")).toHaveValue(role.name);
+		const results = await analyzeAxe(page);
 		expect(results.violations, "/admin/sistem/peran").toEqual([]);
 	});
 
-	test("the users screen and the access link dialog have no axe violations", async () => {
-		await adminPage.goto("/admin/sistem/pengguna");
+	test("the users screen and the access link dialog have no axe violations", async ({
+		page,
+	}) => {
+		const api = await withSudo(await arrange(page.request));
+		const { user } = await aMember(api);
+
+		await page.goto("/admin/sistem/pengguna");
 		await expect(
-			adminPage.getByRole("row", { name: /Pengelola/ }),
+			page.getByRole("row", { name: new RegExp(user.displayName) }),
 		).toBeVisible();
-		const screen = await analyzeAxe(adminPage);
+		const screen = await analyzeAxe(page);
 		expect(screen.violations, "/admin/sistem/pengguna").toEqual([]);
 
-		await adminPage
-			.getByRole("button", { name: "Menu untuk Pengelola" })
+		await page
+			.getByRole("button", { name: `Menu untuk ${user.displayName}` })
 			.click();
-		await adminPage
-			.getByRole("menuitem", { name: "Buat tautan akses" })
-			.click();
-		await readLinkDialog(adminPage);
-		const dialog = await analyzeAxe(adminPage);
+		await page.getByRole("menuitem", { name: "Buat tautan akses" }).click();
+		await readLinkDialog(page);
+		const dialog = await analyzeAxe(page);
 		expect(dialog.violations, "access link dialog").toEqual([]);
 	});
 
-	test("the audit log shows the deactivation and has no axe violations", async () => {
-		await adminPage.goto("/admin/sistem/log-audit");
+	test("the audit log shows the deactivation and has no axe violations", async ({
+		page,
+	}) => {
+		const api = await withSudo(await arrange(page.request));
+		const { user } = await aMember(api);
+		await api.post(getDeactivateUserUrl(user.id));
+		// An edit, so the audit log has an entry with before and after values.
+		const edited = await aRole(api, `Pengelola Pengguna ${tag()}`, [
+			"user.manage",
+		]);
+		await api.put(getUpdateRoleUrl(edited.id), {
+			name: edited.name,
+			permissions: ["user.manage", "audit.read"],
+		});
+
+		await page.goto("/admin/sistem/log-audit");
 		await expect(
-			adminPage.getByRole("heading", { name: "Log audit", level: 2 }),
+			page.getByRole("heading", { name: "Log audit", level: 2 }),
 		).toBeVisible();
-		const entry = adminPage
-			.getByRole("listitem")
-			.filter({ hasText: "Deactivated user neng" });
+		const deactivated = `Deactivated user ${user.username}`;
+		const entry = page.getByRole("listitem").filter({ hasText: deactivated });
 		await expect(entry).toContainText("Menonaktifkan");
-		await expect(entry).toContainText("Pengguna · Deactivated user neng");
+		await expect(entry).toContainText(`Pengguna · ${deactivated}`);
 
-		const edit = adminPage
+		const edit = page
 			.getByRole("listitem")
-			.filter({ hasText: "Edited role Pengelola Pengguna" });
+			.filter({ hasText: `Edited role ${edited.name}` });
 		await edit.locator("summary").click();
-		await expect(
-			edit.getByRole("columnheader", { name: "Kolom" }),
-		).toBeVisible();
-		await expect(
-			edit.getByRole("columnheader", { name: "Sebelum" }),
-		).toBeVisible();
-		await expect(
-			edit.getByRole("columnheader", { name: "Sesudah" }),
-		).toBeVisible();
+		for (const name of ["Kolom", "Sebelum", "Sesudah"])
+			await expect(edit.getByRole("columnheader", { name })).toBeVisible();
 
-		const results = await analyzeAxe(adminPage);
+		const results = await analyzeAxe(page);
 		expect(results.violations, "/admin/sistem/log-audit").toEqual([]);
 	});
 
@@ -351,28 +308,8 @@ test.describe("users and access links", () => {
 
 	const REGISTRATION_START = "**/api/auth/passkeys/registration/start";
 
-	test("cancelling sudo is quiet", async () => {
-		await adminPage.goto("/admin/akun");
-		await requireSudoOnce(adminPage, REGISTRATION_START);
-		await adminPage.getByRole("button", { name: "Tambah passkey" }).click();
-		await adminPage.getByLabel("Nama passkey").fill("Kunci sementara");
-		await adminPage.getByRole("button", { name: "Lanjutkan" }).click();
-
-		const sudo = adminPage.getByRole("dialog");
-		await expect(
-			sudo.getByRole("heading", { name: "Konfirmasi kata sandi" }),
-		).toBeVisible();
-		await sudo.getByRole("button", { name: "Batal" }).click();
-
-		await expect(adminPage.getByRole("dialog")).toBeHidden();
-		// Let a toast or a reopened dialog show up if either were coming.
-		await adminPage.waitForTimeout(500);
-		await expect(adminPage.locator("[data-sonner-toast]")).toHaveCount(0);
-		await expect(adminPage.getByRole("dialog")).toBeHidden();
-	});
-
-	test("own row offers no passkey removal", async () => {
-		const cdp = await admin.newCDPSession(adminPage);
+	async function addVirtualAuthenticator(page: Page) {
+		const cdp = await page.context().newCDPSession(page);
 		await cdp.send("WebAuthn.enable");
 		await cdp.send("WebAuthn.addVirtualAuthenticator", {
 			options: {
@@ -384,34 +321,67 @@ test.describe("users and access links", () => {
 				automaticPresenceSimulation: true,
 			},
 		});
-		await adminPage.goto("/admin/akun");
-		await adminPage.getByRole("button", { name: "Tambah passkey" }).click();
-		await adminPage.getByLabel("Nama passkey").fill("Kunci akses");
-		await adminPage.getByRole("button", { name: "Lanjutkan" }).click();
-		await expect(
-			adminPage.getByRole("listitem").filter({ hasText: "Kunci akses" }),
-		).toBeVisible();
+	}
 
-		await adminPage.goto("/admin/sistem/pengguna");
-		await adminPage
-			.getByRole("button", { name: "Menu untuk Admin Akses" })
-			.click();
+	// Registers a Passkey for the signed-in User, through the account screen.
+	async function addPasskey(page: Page): Promise<void> {
+		const name = `Kunci akses ${tag()}`;
+		await withSudo(await arrange(page.request));
+		await addVirtualAuthenticator(page);
+		await page.goto("/admin/akun");
+		await page.getByRole("button", { name: "Tambah passkey" }).click();
+		await page.getByLabel("Nama passkey").fill(name);
+		await page.getByRole("button", { name: "Lanjutkan" }).click();
 		await expect(
-			adminPage.getByRole("menuitem", { name: "Ubah" }),
+			page.getByRole("listitem").filter({ hasText: name }),
 		).toBeVisible();
+	}
+
+	test("cancelling sudo is quiet", async ({ page }) => {
+		await page.goto("/admin/akun");
+		await requireSudoOnce(page, REGISTRATION_START);
+		await page.getByRole("button", { name: "Tambah passkey" }).click();
+		await page.getByLabel("Nama passkey").fill("Kunci sementara");
+		await page.getByRole("button", { name: "Lanjutkan" }).click();
+
+		const sudo = page.getByRole("dialog");
 		await expect(
-			adminPage.getByRole("menuitem", { name: "Hapus semua passkey" }),
+			sudo.getByRole("heading", { name: "Konfirmasi kata sandi" }),
+		).toBeVisible();
+		await sudo.getByRole("button", { name: "Batal" }).click();
+
+		// The dialog leaves after its closing animation, long after the
+		// cancelled request settled: a toast or a new dialog would be up by then.
+		await expect(page.getByRole("dialog")).toHaveCount(0);
+		await page.waitForLoadState("networkidle");
+		await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+		await expect(page.getByRole("dialog")).toHaveCount(0);
+	});
+
+	test("own row offers no passkey removal", async ({ page }) => {
+		await addPasskey(page);
+
+		await page.goto("/admin/sistem/pengguna");
+		await page
+			.getByRole("button", { name: `Menu untuk ${ADMIN_NAME}` })
+			.click();
+		await expect(page.getByRole("menuitem", { name: "Ubah" })).toBeVisible();
+		await expect(
+			page.getByRole("menuitem", { name: "Hapus semua passkey" }),
 		).toHaveCount(0);
 	});
 
-	test("the sudo dialog has no axe violations on the passkey path", async () => {
-		await adminPage.goto("/admin/akun");
-		await requireSudoOnce(adminPage, REGISTRATION_START);
-		await adminPage.getByRole("button", { name: "Tambah passkey" }).click();
-		await adminPage.getByLabel("Nama passkey").fill("Kunci kedua");
-		await adminPage.getByRole("button", { name: "Lanjutkan" }).click();
+	test("the sudo dialog has no axe violations on the passkey path", async ({
+		page,
+	}) => {
+		// The dialog offers the passkey path only to a User who has one.
+		await addPasskey(page);
+		await requireSudoOnce(page, REGISTRATION_START);
+		await page.getByRole("button", { name: "Tambah passkey" }).click();
+		await page.getByLabel("Nama passkey").fill("Kunci kedua");
+		await page.getByRole("button", { name: "Lanjutkan" }).click();
 
-		const sudo = adminPage.getByRole("dialog");
+		const sudo = page.getByRole("dialog");
 		await expect(
 			sudo.getByRole("heading", { name: "Konfirmasi kata sandi" }),
 		).toBeVisible();
@@ -428,7 +398,7 @@ test.describe("users and access links", () => {
 		const held = new Promise<void>((resolve) => {
 			release = resolve;
 		});
-		await adminPage.route("**/api/auth/sudo/passkey/start", async (route) => {
+		await page.route("**/api/auth/sudo/passkey/start", async (route) => {
 			await held;
 			await route.abort();
 		});
@@ -436,61 +406,51 @@ test.describe("users and access links", () => {
 		await expect(
 			sudo.getByRole("heading", { name: "Konfirmasi dengan passkey" }),
 		).toBeVisible();
-		const results = await analyzeAxe(adminPage);
+		const results = await analyzeAxe(page);
 		expect(results.violations, "sudo dialog, passkey path").toEqual([]);
 
 		release();
 		await sudo.getByRole("button", { name: "Batal" }).click();
-		await expect(adminPage.getByRole("dialog")).toBeHidden();
-		await adminPage.unroute("**/api/auth/sudo/passkey/start");
+		await expect(page.getByRole("dialog")).toBeHidden();
 	});
 });
 
 test.describe("a user who is not an administrator", () => {
-	let context: BrowserContext;
-	let page: Page;
-	let editableRoleId = "";
+	test.use({ storageState: sessionFile("manager") });
 
-	test.beforeAll(async ({ browser }) => {
-		const prepared = await adminApi();
-		await prepared.post("/api/admin/roles", {
-			name: "Pengelola Akses",
-			permissions: ["user.manage", "role.manage", "audit.read"],
-		});
-		await prepared.post("/api/admin/roles", {
-			name: "Peninjau Log",
-			permissions: ["audit.read"],
-		});
-		const roles = (await (
-			await prepared.api.get("/api/admin/roles")
-		).json()) as {
-			id: string;
-			name: string;
-		}[];
-		const byName = (name: string) => roles.find((r) => r.name === name)?.id;
-		editableRoleId = byName("Peninjau Log") ?? "";
-		const created = (await prepared.post("/api/admin/users", {
-			display_name: "Pengelola Akses",
-			username: "pengakses",
-			role_id: byName("Pengelola Akses"),
-		})) as { access_link: { url: string } };
-		await prepared.api.dispose();
+	test("a user manager is not offered the Administrator role", async ({
+		page,
+	}) => {
+		const admin = await withSudo(await sessionApi("access"));
+		const within = await aRole(admin, `Pengelola Pengguna ${tag()}`, [
+			"user.manage",
+			"audit.read",
+		]);
+		const beyond = await aRole(admin, `Kontributor Web ${tag()}`, [
+			"content.write",
+		]);
+		await admin.context.dispose();
 
-		context = await newContext(browser);
-		page = await context.newPage();
-		await redeemAndSignIn(page, created.access_link.url, "pengakses", PASSWORD);
-	});
-
-	test.afterAll(async () => {
-		await context?.close();
-	});
-
-	test("users screen follows canManage", async () => {
 		await page.goto("/admin/sistem/pengguna");
-		await expect(page.getByRole("row", { name: /Admin Akses/ })).toBeVisible();
+		await page.getByRole("button", { name: "Tambah pengguna" }).click();
+		await page.getByLabel("Peran", { exact: true }).click();
+		await expect(page.getByRole("option", { name: within.name })).toBeVisible();
+		await expect(
+			page.getByRole("option", { name: "Administrator" }),
+		).toHaveCount(0);
+		await expect(page.getByRole("option", { name: beyond.name })).toHaveCount(
+			0,
+		);
+	});
+
+	test("users screen follows canManage", async ({ page }) => {
+		await page.goto("/admin/sistem/pengguna");
+		await expect(
+			page.getByRole("row", { name: new RegExp(ADMIN_NAME) }),
+		).toBeVisible();
 		// An Administrator's row offers no menu at all.
 		await expect(
-			page.getByRole("button", { name: "Menu untuk Admin Akses" }),
+			page.getByRole("button", { name: `Menu untuk ${ADMIN_NAME}` }),
 		).toHaveCount(0);
 
 		await page
@@ -500,25 +460,29 @@ test.describe("a user who is not an administrator", () => {
 		await expect(page.getByLabel("Peran", { exact: true })).toBeDisabled();
 	});
 
-	test("roles screen for role.manage without administrator", async () => {
+	test("roles screen for role.manage without administrator", async ({
+		page,
+	}) => {
+		const admin = await withSudo(await sessionApi("access"));
+		const role = await aRole(admin, `Peninjau Log ${tag()}`, ["audit.read"]);
+
 		await page.goto("/admin/sistem/peran");
 		await expect(
 			page.getByRole("heading", { name: "Peran", level: 2 }),
 		).toBeVisible();
-		await page.getByRole("button", { name: /Peninjau Log/ }).click();
-		await expect(page.getByLabel("Nama peran")).toHaveValue("Peninjau Log");
+		await page.getByRole("button", { name: new RegExp(role.name) }).click();
+		await expect(page.getByLabel("Nama peran")).toHaveValue(role.name);
 		await expect(
 			page.getByRole("button", { name: "Simpan", exact: true }),
 		).toBeEnabled();
 
 		// The Role grows past this User after the screen loaded it.
-		const admin = await adminApi();
-		await admin.put(`/api/admin/roles/${editableRoleId}`, {
-			name: "Peninjau Log",
+		await admin.put(getUpdateRoleUrl(role.id), {
+			name: role.name,
 			permissions: ["audit.read", "content.write"],
 		});
-		await admin.api.dispose();
-		await page.getByLabel("Nama peran").fill("Peninjau Log Baru");
+		await admin.context.dispose();
+		await page.getByLabel("Nama peran").fill(`${role.name} Baru`);
 		await page.getByRole("button", { name: "Simpan", exact: true }).click();
 		await expect(
 			page.getByText(
@@ -527,7 +491,7 @@ test.describe("a user who is not an administrator", () => {
 		).toBeVisible();
 	});
 
-	test("audit log refuses a reversed range", async () => {
+	test("audit log refuses a reversed range", async ({ page }) => {
 		const ranged: string[] = [];
 		page.on("request", (request) => {
 			const url = request.url();
@@ -541,10 +505,19 @@ test.describe("a user who is not an administrator", () => {
 		await page.getByLabel("Sampai").fill("2026-01-01");
 		await page.getByLabel("Dari").fill("2026-02-01");
 		await expect(page.getByText("Rentang tanggal tidak valid.")).toBeVisible();
-		await page.waitForTimeout(500);
-		expect(ranged).toEqual([]);
+		await expect(page.getByRole("dialog")).toHaveCount(0);
+		await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
 
+		// A valid range does ask, and a request for the reversed one would have
+		// gone out before it.
+		const answered = page.waitForResponse((res) =>
+			res.url().includes("from=2025-12-01"),
+		);
 		await page.getByLabel("Dari").fill("2025-12-01");
+		await answered;
 		await expect(page.getByText("Rentang tanggal tidak valid.")).toBeHidden();
+		expect(ranged.filter((url) => !url.includes("from=2025-12-01"))).toEqual(
+			[],
+		);
 	});
 });
