@@ -12,10 +12,21 @@ use uuid::Uuid;
 
 use crate::media::{MediaRef, MediaVariant};
 
-/// Deepest node nesting accepted, counting `doc` as depth 1.
-const MAX_DEPTH: usize = 32;
-/// Most nodes accepted in one document.
-const MAX_NODES: usize = 200_000;
+/// The size of a document that is still accepted.
+#[derive(Debug, Clone, Copy)]
+pub struct Limits {
+    /// Most nodes in one document, `doc` included.
+    pub max_nodes: usize,
+    /// Deepest node nesting, counting `doc` as depth 1.
+    pub max_depth: usize,
+}
+
+/// The limits [`validate`] applies.
+pub const LIMITS: Limits = Limits {
+    max_nodes: 200_000,
+    max_depth: 32,
+};
+
 /// Width the `src` fallback aims for.
 const TARGET_WIDTH: i32 = 960;
 const SIZES: &str = "(min-width: 768px) 720px, 100vw";
@@ -59,22 +70,30 @@ impl RichTextDoc {
 /// [`RichTextError::NotADocument`] when the input is not an object of type
 /// `doc`; [`RichTextError::TooLarge`] beyond the depth and size caps.
 pub fn validate(doc: &Value) -> Result<RichTextDoc, RichTextError> {
+    validate_with(doc, LIMITS)
+}
+
+/// [`validate`] with limits of the caller's choosing.
+///
+/// # Errors
+/// As [`validate`].
+pub fn validate_with(doc: &Value, limits: Limits) -> Result<RichTextDoc, RichTextError> {
     if doc.get("type").and_then(Value::as_str) != Some("doc") {
         return Err(RichTextError::NotADocument);
     }
-    check_limits(doc)?;
+    check_limits(doc, limits)?;
     let mut children = Vec::new();
     sanitize_children(doc, "doc", &mut children);
     Ok(RichTextDoc(json!({ "type": "doc", "content": children })))
 }
 
 /// Iterative, so hostile nesting cannot overflow the stack.
-fn check_limits(root: &Value) -> Result<(), RichTextError> {
+fn check_limits(root: &Value, limits: Limits) -> Result<(), RichTextError> {
     let mut stack = vec![(root, 1_usize)];
     let mut nodes = 0_usize;
     while let Some((node, depth)) = stack.pop() {
         nodes += 1;
-        if nodes > MAX_NODES || depth > MAX_DEPTH {
+        if nodes > limits.max_nodes || depth > limits.max_depth {
             return Err(RichTextError::TooLarge);
         }
         if let Some(children) = node.get("content").and_then(Value::as_array) {
@@ -352,7 +371,7 @@ fn render(
 
 fn render_children(node: &Value, ctx: &Render, depth: usize, out: &mut String) {
     // The doc is already bounded; this keeps the renderer safe on its own.
-    if depth > MAX_DEPTH {
+    if depth > LIMITS.max_depth {
         return;
     }
     if let Some(children) = node.get("content").and_then(Value::as_array) {
