@@ -2,7 +2,8 @@
 # Offline test of previous-release.sh: a scratch repository with release tags,
 # and a curl shim that plays the registry. FAKE_PUBLISHED lists the published
 # images as "<app>:<version>"; FAKE_STATUS, when set, answers every manifest
-# lookup with that HTTP status instead.
+# lookup with that HTTP status instead, and FAKE_TOKEN_STATUS every token
+# request (FAKE_TOKEN_BODY replaces the body of a 200).
 #
 #   tools/ci/previous-release.test.sh
 set -euo pipefail
@@ -14,21 +15,43 @@ mkdir -p "$work/bin" "$work/repo"
 
 cat >"$work/bin/curl" <<'SHIM'
 #!/usr/bin/env bash
+# As curl does: -o takes the body, -w prints the status, -f turns a 4xx or 5xx into exit 22.
 url="${*: -1}"
+out=/dev/stdout write="" fail=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -o) out="$2"; shift ;;
+        -w) write=1; shift ;;
+        -f*) fail=1 ;;
+    esac
+    shift
+done
 case "$url" in
-    */token\?*) echo '{"token":"t"}' ;;
+    */token\?*)
+        status="${FAKE_TOKEN_STATUS:-200}"
+        if [ -n "$fail" ] && [ "$status" -ge 400 ]; then exit 22; fi
+        if [ "$status" = 200 ]; then
+            echo "${FAKE_TOKEN_BODY:-{\"token\":\"t\"\}}" >"$out"
+        else
+            echo '{"errors":[{"code":"DENIED"}]}' >"$out"
+        fi
+        ;;
     */manifests/*)
-        if [ -n "${FAKE_STATUS:-}" ]; then printf '%s' "$FAKE_STATUS"; exit 0; fi
         version="${url##*/}"
         app="${url%/manifests/*}"
         app="${app##*/pranata-}"
-        case " ${FAKE_PUBLISHED:-} " in
-            *" $app:$version "*) printf 200 ;;
-            *) printf 404 ;;
-        esac
+        if [ -n "${FAKE_STATUS:-}" ]; then
+            status="$FAKE_STATUS"
+        else
+            case " ${FAKE_PUBLISHED:-} " in
+                *" $app:$version "*) status=200 ;;
+                *) status=404 ;;
+            esac
+        fi
         ;;
     *) echo "curl shim: unexpected $url" >&2; exit 2 ;;
 esac
+[ -z "$write" ] || printf '%s' "$status"
 SHIM
 chmod +x "$work/bin/curl"
 
@@ -73,6 +96,37 @@ if out="$(FAKE_STATUS=500 FAKE_PUBLISHED="$all" run 2>"$work/err")"; then fail "
 [ -z "$out" ] || fail "registry error: printed '$out'"
 grep -q "pranata-api:0.3.0 returned HTTP 500" "$work/err" || fail "registry error: message: $(cat "$work/err")"
 echo "ok: a registry error fails instead of falling back"
+
+# Refused access, at either request: a private or missing package.
+private="is private or missing; make the package public or log in with read:packages"
+for code in 401 403; do
+    for request in FAKE_TOKEN_STATUS FAKE_STATUS; do
+        if out="$(export "$request=$code"; FAKE_PUBLISHED="$all" run 2>"$work/err")"; then
+            fail "$request=$code: exited 0 with '$out'"
+        fi
+        [ -z "$out" ] || fail "$request=$code: printed '$out'"
+        grep -q "previous-release: ghcr.io/dodoarmando/pranata-api $private" "$work/err" ||
+            fail "$request=$code: message: $(cat "$work/err")"
+        if grep -q "skipping" "$work/err"; then fail "$request=$code: skipped a tag: $(cat "$work/err")"; fi
+    done
+done
+echo "ok: 401 or 403, at the token or the manifest -> says the package is private or missing"
+
+if out="$(FAKE_TOKEN_STATUS=403 PRANATA_RELEASE_REGISTRY=registry.example/acme run 2>"$work/err")"; then
+    fail "other registry: exited 0 with '$out'"
+fi
+grep -q "registry.example/acme/pranata-api $private" "$work/err" || fail "other registry: message: $(cat "$work/err")"
+echo "ok: the message names the configured registry"
+
+# Only a 404 on the manifest skips a tag: any other token answer is an error.
+for code in 404 500; do
+    if out="$(FAKE_TOKEN_STATUS=$code FAKE_PUBLISHED="$all" run 2>"$work/err")"; then fail "token $code: exited 0 with '$out'"; fi
+    grep -q "pull token for ghcr.io/dodoarmando/pranata-api: HTTP $code" "$work/err" || fail "token $code: message: $(cat "$work/err")"
+    if grep -q "skipping" "$work/err"; then fail "token $code: skipped a tag: $(cat "$work/err")"; fi
+done
+if out="$(FAKE_TOKEN_BODY='{}' FAKE_PUBLISHED="$all" run 2>"$work/err")"; then fail "no token: exited 0 with '$out'"; fi
+grep -q "no token in the answer" "$work/err" || fail "no token: message: $(cat "$work/err")"
+echo "ok: a failed token request fails instead of falling back"
 
 git -C "$work/repo" tag -d v0.1.0 v0.2.0 v0.3.0 v0.3.1-rc.1 >/dev/null
 if out="$(FAKE_PUBLISHED="$all" run 2>"$work/err")"; then fail "no tags: exited 0 with '$out'"; fi
