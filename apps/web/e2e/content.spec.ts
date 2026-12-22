@@ -276,4 +276,37 @@ test.describe("news posts", () => {
 		await expect(draftRow).toBeVisible();
 		await expect(publishedRow).toHaveCount(0);
 	});
+
+	test("the publication bar menu on a phone works and has no axe violations", async () => {
+		await admin.setViewportSize(PHONE);
+		try {
+			await admin.goto(NEW);
+			await admin
+				.getByLabel("Judul", { exact: true })
+				.fill("Kerja bakti bulan ini");
+			await admin
+				.getByRole("textbox", { name: "Isi" })
+				.fill("Warga membersihkan parit.");
+
+			const more = admin.getByRole("button", { name: "Tindakan lain" });
+			const menu = admin.getByRole("menu");
+			await more.click();
+			await expect(
+				menu.getByRole("menuitem", { name: "Ajukan" }),
+			).toBeVisible();
+			expect((await analyzeAxe(admin)).violations).toEqual([]);
+			await menu.getByRole("menuitem", { name: "Simpan draf" }).click();
+			await expect(admin).toHaveURL(/\/admin\/situs\/berita\/[0-9a-f-]{36}$/);
+			await expect(admin.getByText("Draf tersimpan ·")).toBeVisible();
+
+			// The saved post's menu, with Hapus.
+			await more.click();
+			await expect(menu.getByRole("menuitem", { name: "Hapus" })).toBeVisible();
+			expect((await analyzeAxe(admin)).violations).toEqual([]);
+			await admin.keyboard.press("Escape");
+			await expect(menu).toHaveCount(0);
+		} finally {
+			await admin.setViewportSize(DESKTOP);
+		}
+	});
 });
