@@ -1,13 +1,13 @@
 // API-level setup for the admin specs, on Playwright's request context (Node's
 // fetch cannot trust the pod's internal CA the way seed/client.ts needs).
 //
-// auth.setup.ts signs in once per entry of SESSIONS and saves the cookies,
-// because the API allows one address a burst of 20 sign-ins and then one every
-// 3 seconds. A spec starts from a saved session with
+// auth.setup.ts signs in once per entry of ADMINISTRATORS and SHARED_USERS and
+// saves the cookies, because the API allows one address a burst of 20 sign-ins
+// and then one every 3 seconds. A spec starts from a saved session with
 // `test.use({ storageState: sessionFile(name) })`; `page`, `context` and
 // `request` are then signed in. A test whose subject is signing in, or which
-// ends or loses its session, signs in a User of its own in a context made with
-// `storageState: ANONYMOUS`.
+// ends the session on the server, signs in a User of its own in a context made
+// with `storageState: ANONYMOUS`.
 //
 // Every object a test creates or changes is named with a `tag()` suffix, so
 // tests never share one, and neither does a retry or a repeat run on one pod.
