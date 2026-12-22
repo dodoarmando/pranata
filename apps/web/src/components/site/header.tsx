@@ -2,6 +2,7 @@ import type { MediaRef, VillageProfile } from "@/api/public/model";
 import { SiteMenu } from "@/components/site/menu";
 import { pickVariant } from "@/lib/media";
 import { summariseOfficeHours } from "@/lib/office-hours";
+import { regencyLabel } from "@/lib/region-labels";
 import type { MenuEntry } from "@/lib/site/menu";
 import { zoneAbbreviation } from "@/lib/zone";
 
@@ -65,7 +66,7 @@ export function SiteHeader({ village, menu }: SiteHeaderProps) {
 						<span>
 							<strong>Desa {name}</strong>
 							<small>
-								Kab. {regency}, {province}
+								{regencyLabel(regency)}, {province}
 							</small>
 						</span>
 					</a>

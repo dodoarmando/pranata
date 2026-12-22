@@ -12,3 +12,8 @@ export function hamletLabel(term: string, name: string): string {
 export function headTitle(term: string): string {
 	return `Kepala ${term}`;
 }
+
+/** A regency as printed in a header or address: "Kabupaten X" becomes "Kab. X"; "Kota X" stays. */
+export function regencyLabel(regency: string): string {
+	return regency.trim().replace(/^Kabupaten\s+/, "Kab. ");
+}

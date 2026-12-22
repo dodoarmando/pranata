@@ -90,6 +90,8 @@ describe("start ssr smoke", () => {
 		};
 		expect(out.status).toBe(200);
 		expect(out.html).toContain("Desa");
+		expect(out.html).toContain("Kab. Pelalawan");
+		expect(out.html).not.toContain("Kab. Kabupaten");
 		const n = /'nonce-([^']+)'/.exec(out.csp)?.[1];
 		expect(n).toBeTruthy();
 		expect(out.html).not.toContain("__PRANATA_NONCE__");

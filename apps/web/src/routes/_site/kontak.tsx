@@ -8,6 +8,7 @@ import { IconPhone } from "@/components/site/icons/phone";
 import { IconPin } from "@/components/site/icons/pin";
 import { PageHero } from "@/components/site/page-hero";
 import { groupOfficeHours } from "@/lib/office-hours";
+import { regencyLabel } from "@/lib/region-labels";
 import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { optional } from "@/lib/site/optional";
 import { seoHead } from "@/lib/site/route-options";
@@ -52,7 +53,7 @@ function OfficeCard({
 	const place = [
 		office.address,
 		`Kec. ${village.district}`,
-		`Kab. ${village.regency}`,
+		regencyLabel(village.regency),
 		`${village.province}${office.postal_code ? ` ${office.postal_code}` : ""}`,
 	]
 		.filter(Boolean)

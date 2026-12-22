@@ -1,5 +1,10 @@
 import { describe, expect, it } from "@rstest/core";
-import { hamletLabel, headTitle, unitNumber } from "./region-labels";
+import {
+	hamletLabel,
+	headTitle,
+	regencyLabel,
+	unitNumber,
+} from "./region-labels";
 
 describe("region labels", () => {
 	it("pads a unit number to three digits", () => {
@@ -14,5 +19,16 @@ describe("region labels", () => {
 
 	it("names the head of a Hamlet after the term", () => {
 		expect(headTitle("Banjar")).toBe("Kepala Banjar");
+	});
+
+	it("regencyLabel keeps Kota and shortens every Kabupaten", () => {
+		expect(regencyLabel("Kabupaten Pelalawan")).toBe("Kab. Pelalawan");
+		expect(regencyLabel("Kabupaten Administrasi Kepulauan Seribu")).toBe(
+			"Kab. Administrasi Kepulauan Seribu",
+		);
+		expect(regencyLabel("Kota Pekanbaru")).toBe("Kota Pekanbaru");
+		expect(regencyLabel("Kota Administrasi Jakarta Pusat")).toBe(
+			"Kota Administrasi Jakarta Pusat",
+		);
 	});
 });

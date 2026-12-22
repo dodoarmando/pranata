@@ -23,6 +23,7 @@ import { formatAuditTime, MONTHS } from "@/lib/audit-time";
 import { KIND_LABELS } from "@/lib/content-labels";
 import { messageFor } from "@/lib/errors";
 import { pickVariant } from "@/lib/media";
+import { regencyLabel } from "@/lib/region-labels";
 
 const LOGO_WIDTH = 96;
 
@@ -74,7 +75,8 @@ function VillageSummary({ village }: Readonly<{ village: VillageCard }>) {
 				<div className="grid min-w-0 gap-0.5">
 					<p className="truncate font-semibold">{village.name}</p>
 					<p className="text-sm text-muted-foreground">
-						Kec. {village.district}, Kab. {village.regency}, {village.province}
+						Kec. {village.district}, {regencyLabel(village.regency)},{" "}
+						{village.province}
 					</p>
 					<p className="text-sm text-muted-foreground">
 						Kode desa {village.code}

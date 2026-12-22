@@ -5,6 +5,7 @@ import { IconMail } from "@/components/site/icons/mail";
 import { IconPhone } from "@/components/site/icons/phone";
 import { IconPin } from "@/components/site/icons/pin";
 import { groupOfficeHours } from "@/lib/office-hours";
+import { regencyLabel } from "@/lib/region-labels";
 import { zoneAbbreviation } from "@/lib/zone";
 
 const SOCIAL_LABELS: Record<SocialKind, string> = {
@@ -38,7 +39,7 @@ export function SiteFooter({ village }: Readonly<{ village: VillageProfile }>) {
 	const place = [
 		office.address,
 		`Kec. ${district}`,
-		`Kab. ${regency}`,
+		regencyLabel(regency),
 		`${province}${office.postal_code ? ` ${office.postal_code}` : ""}`,
 	]
 		.filter(Boolean)
