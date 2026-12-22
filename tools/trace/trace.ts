@@ -11,12 +11,60 @@ export type TraceResult = {
 	unknown: string[];
 	ranges: string[];
 	errors: string[];
+	// Warnings only: they do not change `ok` or the exit code.
+	unclosedFences: UnclosedFence[];
 };
+
+export type UnclosedFence = {
+	source: "spec" | "plan";
+	index: number;
+	line: number;
+};
+
+// CommonMark fences: up to three spaces, then three or more backticks or tildes.
+const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 
 const RANGE = /…|\.{3}|D-\d+\s*[–—-]\s*D-\d+/;
 
 function ids(text: string): string[] {
 	return text.match(ID) ?? [];
+}
+
+// The line that opened the fence still open at the end of the text, if any.
+// Calls `visit` for every line outside a fence.
+function scan(
+	text: string,
+	visit: (line: string) => void = () => {},
+): number | undefined {
+	let open: { marker: string; line: number } | undefined;
+	for (const [index, line] of text.split(/\r?\n/).entries()) {
+		const [, marker, rest = ""] = FENCE.exec(line) ?? [];
+		if (open !== undefined) {
+			// Same character, at least as long, and no info string.
+			if (marker?.startsWith(open.marker) && rest.trim() === "") {
+				open = undefined;
+			}
+		} else if (
+			marker !== undefined &&
+			// A backtick fence's info string cannot contain a backtick.
+			!(marker.startsWith("`") && rest.includes("`"))
+		) {
+			open = { marker, line: index + 1 };
+		} else {
+			visit(line);
+		}
+	}
+	return open?.line;
+}
+
+function unclosed(
+	source: UnclosedFence["source"],
+	texts: string[],
+): UnclosedFence[] {
+	return texts.flatMap((text, index) => {
+		const line = scan(text);
+		return line === undefined ? [] : [{ source, index, line }];
+	});
 }
 
 function defined(specs: string[]): Set<string> {
@@ -55,15 +103,7 @@ function cite(plans: string[]): Citations {
 			if (pending !== undefined) result.tasksWithoutDecisions.push(pending);
 			pending = undefined;
 		};
-		let fence: string | undefined;
-		for (const line of plan.split("\n")) {
-			const marker = /^(```|~~~)/.exec(line)?.[1];
-			if (marker !== undefined) {
-				if (fence === undefined) fence = marker;
-				else if (fence === marker) fence = undefined;
-				continue;
-			}
-			if (fence !== undefined) continue;
+		scan(plan, (line) => {
 			if (line.startsWith("### ")) {
 				closeTask();
 				const heading = /^### (Task \d+(?::.*| .*)?)$/.exec(line);
@@ -91,7 +131,7 @@ function cite(plans: string[]): Citations {
 				}
 				for (const id of ids(last)) result.roadmap.add(id);
 			}
-		}
+		});
 		closeTask();
 	}
 	return result;
@@ -126,14 +166,27 @@ export function check(
 		unknown,
 		ranges: cited.ranges,
 		errors,
+		unclosedFences: [...unclosed("spec", specs), ...unclosed("plan", plans)],
 	};
 }
 
-function readMarkdown(dir: string): string[] {
-	return readdirSync(dir)
+function readMarkdown(dir: string): { names: string[]; texts: string[] } {
+	const names = readdirSync(dir)
 		.filter((name) => name.endsWith(".md"))
 		.sort()
-		.map((name) => readFileSync(join(dir, name), "utf8"));
+		.map((name) => join(dir, name));
+	return { names, texts: names.map((name) => readFileSync(name, "utf8")) };
+}
+
+export function warnings(
+	result: TraceResult,
+	specNames: string[],
+	planNames: string[],
+): string[] {
+	return result.unclosedFences.map(({ source, index, line }) => {
+		const names = source === "spec" ? specNames : planNames;
+		return `trace: warning: ${names[index]}:${line}: code fence is never closed`;
+	});
 }
 
 export function report(result: TraceResult, strict: boolean): string {
@@ -165,17 +218,19 @@ export function report(result: TraceResult, strict: boolean): string {
 if (import.meta.main) {
 	const strict = process.argv.includes("--strict");
 	const root = resolve(import.meta.dir, "../..");
-	let result: TraceResult;
+	let specs: ReturnType<typeof readMarkdown>;
+	let plans: ReturnType<typeof readMarkdown>;
 	try {
-		result = check(
-			readMarkdown(join(root, "docs/superpowers/specs")),
-			readMarkdown(join(root, "docs/superpowers/plans")),
-			strict,
-		);
+		specs = readMarkdown(join(root, "docs/superpowers/specs"));
+		plans = readMarkdown(join(root, "docs/superpowers/plans"));
 	} catch (error) {
 		const reason = error instanceof Error ? error.message : String(error);
 		console.error(`trace: cannot read docs directories: ${reason}`);
 		process.exit(1);
+	}
+	const result = check(specs.texts, plans.texts, strict);
+	for (const warning of warnings(result, specs.names, plans.names)) {
+		console.error(warning);
 	}
 	console.log(report(result, strict));
 	process.exit(result.ok ? 0 : 1);

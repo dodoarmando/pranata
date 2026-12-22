@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { check } from "./trace";
+import { check, warnings } from "./trace";
 
 const spec = "**D-01 First.** text\n\n**D-02 Second.** text\n";
 
@@ -159,5 +159,103 @@ describe("check", () => {
 		const result = check([longSpec], [plan], false);
 		expect(result.missing).toContain("D-123");
 		expect(result.unknown).toContain("D-1234");
+	});
+
+	const fenced = (...lines: string[]) =>
+		["### Task 1: Foo", "**Decisions:** D-01, D-02", ...lines].join("\n");
+
+	test("unclosed fence warns and swallows the rest", () => {
+		const plan = fenced("", "```md", "### Task 2: Hidden");
+		const result = check([spec], [plan], false);
+		expect(result.tasksWithoutDecisions).toEqual([]);
+		expect(result.ok).toBe(true);
+		expect(result.unclosedFences).toEqual([
+			{ source: "plan", index: 0, line: 4 },
+		]);
+		expect(warnings(result, ["a-design.md"], ["a-plan.md"])).toEqual([
+			"trace: warning: a-plan.md:4: code fence is never closed",
+		]);
+	});
+
+	test("an unclosed fence in a spec warns too", () => {
+		const plan = "### Task 1: Foo\n**Decisions:** D-01, D-02\n";
+		const result = check([`${spec}~~~\n`], [plan], false);
+		expect(warnings(result, ["a-design.md"], ["a-plan.md"])).toEqual([
+			"trace: warning: a-design.md:4: code fence is never closed",
+		]);
+	});
+
+	test("tildes inside a backtick fence do not close it", () => {
+		const plan = fenced("```md", "~~~", "### Task 2: Example", "```");
+		const result = check([spec], [plan], false);
+		expect(result.tasksWithoutDecisions).toEqual([]);
+		expect(result.unclosedFences).toEqual([]);
+	});
+
+	test("four-backtick fence holds a three-backtick block", () => {
+		const plan = fenced(
+			"````md",
+			"```ts",
+			"```",
+			"### Task 2: Example",
+			"````",
+			"### Task 3: Real",
+		);
+		const result = check([spec], [plan], false);
+		expect(result.tasksWithoutDecisions).toEqual(["Task 3: Real"]);
+		expect(result.unclosedFences).toEqual([]);
+	});
+
+	test("a longer fence closes, one with an info string does not", () => {
+		const plan = fenced(
+			"```",
+			"```ts",
+			"### Task 2: Example",
+			"`````  ",
+			"### Task 3: Real",
+		);
+		const result = check([spec], [plan], false);
+		expect(result.tasksWithoutDecisions).toEqual(["Task 3: Real"]);
+		expect(result.unclosedFences).toEqual([]);
+	});
+
+	test("a fence may be indented up to three spaces", () => {
+		const plan = fenced("   ```", "### Task 2: Example", "   ```");
+		expect(check([spec], [plan], false).tasksWithoutDecisions).toEqual([]);
+		const code = fenced("    ```", "### Task 2: Real");
+		expect(check([spec], [code], false).tasksWithoutDecisions).toEqual([
+			"Task 2: Real",
+		]);
+	});
+
+	test("backticks in the info string open no fence", () => {
+		const plan = fenced("```x``` is inline code", "### Task 2: Real");
+		const result = check([spec], [plan], false);
+		expect(result.tasksWithoutDecisions).toEqual(["Task 2: Real"]);
+		expect(result.unclosedFences).toEqual([]);
+	});
+
+	test("fences work with CRLF line endings", () => {
+		const plan = [
+			"### Task 1: Foo",
+			"**Decisions:** D-02",
+			"```",
+			"**Decisions:** D-01",
+			"```",
+		].join("\r\n");
+		const result = check([spec], [plan], false);
+		expect(result.missing).toEqual(["D-01"]);
+		expect(result.unclosedFences).toEqual([]);
+	});
+
+	test("a roadmap row inside a fence is not a roadmap row", () => {
+		const plan = [
+			"### Task 1: Foo",
+			"**Decisions:** D-01",
+			"```",
+			"| R1-A Access | Roles | D-02 |",
+			"```",
+		].join("\n");
+		expect(check([spec], [plan], false).missing).toEqual(["D-02"]);
 	});
 });
