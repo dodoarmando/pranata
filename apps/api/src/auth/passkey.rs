@@ -344,7 +344,8 @@ fn validate_name(name: &str) -> Result<&str, ApiError> {
 /// # Errors
 /// 422 `validation_failed` (field `name`, code `name_length`); 410
 /// `passkey_challenge_expired`; 401 `passkey_failed` when the credential does
-/// not verify, `unauthenticated` when the User was deactivated meanwhile;
+/// not verify, `unauthenticated` when the User was deactivated or the session
+/// was removed meanwhile;
 /// 409 `passkey_exists` when the credential is registered already.
 pub async fn finish_registration(
     db: &PgPool,
