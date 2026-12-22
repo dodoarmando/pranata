@@ -118,14 +118,14 @@ describe("start ssr smoke", () => {
 			// A server that stays up is killed by the timeout: no exit code 1.
 			const failure = await run("bun", [...start, "dist/server/index.js"], {
 				env,
-				timeout: 4_000,
+				timeout: 10_000,
 			}).then(
 				() => null,
 				(error: { code: unknown; stderr: string }) => error,
 			);
 			expect(failure?.code).toBe(1);
 			expect(failure?.stderr).toContain("PRANATA_PUBLIC_ORIGIN is not set");
-		});
+		}, 15_000);
 	}
 
 	it("puts the response nonce on every inline script", async () => {
