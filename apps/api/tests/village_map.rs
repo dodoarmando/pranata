@@ -586,7 +586,7 @@ async fn tile_follows_the_setting(pool: PgPool) {
         );
         assert_eq!(
             tile["attribution"],
-            "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community"
+            "Tiles © Esri — Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community"
         );
         assert_eq!(tile["max_zoom"], 19);
     }
