@@ -15,9 +15,9 @@ import {
 	ANONYMOUS,
 	aRole,
 	aUser,
-	MANAGER,
 	redeem,
 	type SessionName,
+	SHARED_USERS,
 	sessionApi,
 	sessionFile,
 	signIn,
@@ -63,33 +63,37 @@ for (const name of administrators) {
 	});
 }
 
-// After the Administrators: the first one creates this User.
-setup("the account manager's session", async () => {
-	if (await stillSignedIn("manager")) return;
-	const { username, password, displayName, permissions } = MANAGER;
-	const context = await anonymous();
-	const admin = await sessionApi("access");
-	const users = await admin.get<UserSummary[]>(getListUsersUrl());
-	const found = users.find((user) => user.username === username);
-	if (!found?.has_password) {
-		await admin.sudo(ADMINISTRATORS.access.password);
-		let link: string;
-		if (found) {
-			link = (
-				await admin.post<AccessLinkIssued>(getIssueAccessLinkUrl(found.id))
-			).url;
-		} else {
-			const role = await aRole(admin, displayName, permissions);
-			({ link } = await aUser(admin, {
-				username,
-				displayName,
-				roleId: role.id,
-			}));
+// After the Administrators: the first one creates these Users.
+const shared = Object.keys(SHARED_USERS) as (keyof typeof SHARED_USERS)[];
+
+for (const name of shared) {
+	setup(`the shared ${name}'s session`, async () => {
+		if (await stillSignedIn(name)) return;
+		const { username, password, displayName, permissions } = SHARED_USERS[name];
+		const context = await anonymous();
+		const admin = await sessionApi("access");
+		const users = await admin.get<UserSummary[]>(getListUsersUrl());
+		const found = users.find((user) => user.username === username);
+		if (!found?.has_password) {
+			await admin.sudo(ADMINISTRATORS.access.password);
+			let link: string;
+			if (found) {
+				link = (
+					await admin.post<AccessLinkIssued>(getIssueAccessLinkUrl(found.id))
+				).url;
+			} else {
+				const role = await aRole(admin, displayName, permissions);
+				({ link } = await aUser(admin, {
+					username,
+					displayName,
+					roleId: role.id,
+				}));
+			}
+			expect((await redeem(context, link, password)).status()).toBe(204);
 		}
-		expect((await redeem(context, link, password)).status()).toBe(204);
-	}
-	await admin.context.dispose();
-	await signIn(context, username, password);
-	await context.storageState({ path: sessionFile("manager") });
-	await context.dispose();
-});
+		await admin.context.dispose();
+		await signIn(context, username, password);
+		await context.storageState({ path: sessionFile(name) });
+		await context.dispose();
+	});
+}
