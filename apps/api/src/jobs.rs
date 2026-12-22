@@ -49,7 +49,9 @@ pub enum Job {
     SweepOrphanFiles,
     /// Delete the public copy of a PDF that no Published document uses. It is
     /// queued with the change that unpublishes, deletes or replaces it, and
-    /// after a failed commit whose direct withdrawal failed.
+    /// after a failed commit whose direct withdrawal failed. The job gives up
+    /// after [`MAX_ATTEMPTS`] attempts, about four minutes; the daily sweep of
+    /// orphaned files then removes the copy.
     WithdrawDocument { asset_id: Uuid },
 }
 
@@ -296,7 +298,9 @@ where
             .context("marking a job done")?
             .rows_affected();
             // With the done mark, so there is never a moment with no open
-            // sweep, or with two.
+            // sweep. A sweep that an older release interrupted after it had
+            // queued its successor runs again and queues another; the two
+            // chains are harmless.
             if rows == 1 && matches!(claimed.job, Ok(Job::SweepOrphanFiles)) {
                 enqueue(
                     &mut tx,
