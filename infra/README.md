@@ -576,6 +576,10 @@ without logging in. ghcr.io refuses that for a private package with 401 or 403,
 and also answers 403 for a package that does not exist. The run then fails at
 the task `Pull the images`. Check the package name and tag first.
 
+A wrong tag stays after you correct the inventory. If no run has succeeded yet, do
+not deploy: run `sudo rm /home/pranata/.config/containers/systemd/pranata-api.container`
+on the VPS, then provision again. On a running Installation, keep that file.
+
 For a private package, either the maintainer makes it public, or the VPS logs
 in. The login needs a GitHub personal access token (classic) with only the
 `read:packages` scope, from an account that has been given access to both
