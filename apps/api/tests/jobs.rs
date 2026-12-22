@@ -471,12 +471,35 @@ async fn the_worker_restarts_a_failed_sweep_chain(pool: PgPool) {
         std::time::Duration::from_millis(10),
         std::time::Duration::from_millis(50),
     ));
-    wait_for_a_queued_sweep(&pool, std::time::Duration::from_secs(10)).await;
-
-    sqlx::query!("UPDATE jobs SET failed_at = now() WHERE done_at IS NULL")
-        .execute(&pool)
+    // The first sweep has run and its successor, due in a day, stays put: the
+    // chain to end here.
+    let successor_queued = async {
+        while !sqlx::query_scalar!(
+            r#"SELECT EXISTS (
+                   SELECT 1 FROM jobs
+                   WHERE kind = 'sweep_orphan_files' AND done_at IS NULL
+                     AND failed_at IS NULL AND run_at > now() + interval '1 hour'
+               ) AS "queued!""#
+        )
+        .fetch_one(&pool)
         .await
-        .unwrap();
+        .unwrap()
+        {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(10), successor_queued)
+        .await
+        .expect("the first sweep queues its successor");
+
+    let ended = sqlx::query!(
+        "UPDATE jobs SET failed_at = now() WHERE done_at IS NULL AND failed_at IS NULL"
+    )
+    .execute(&pool)
+    .await
+    .unwrap()
+    .rows_affected();
+    assert_eq!(ended, 1, "the chain was ended");
 
     wait_for_a_queued_sweep(&pool, std::time::Duration::from_secs(1)).await;
     shutdown.cancel();
