@@ -6,7 +6,7 @@
 
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -15,7 +15,7 @@ use crate::{
     ApiError,
     audit::{self, AuditAction, NewAuditEntry},
     ids::{QuickLinkId, UserId},
-    ordering,
+    ordering::{self, OrderedList},
 };
 
 const LABEL_MAX: usize = 30;
@@ -308,32 +308,35 @@ pub async fn delete(db: &PgPool, actor: UserId, id: QuickLinkId) -> Result<i64, 
 /// # Errors
 /// 422 `order_mismatch` unless `ids` is exactly the current Quick Links.
 pub async fn reorder(db: &PgPool, actor: UserId, ids: &[Uuid]) -> Result<Option<i64>, ApiError> {
-    let mut tx = db.begin().await.context("starting transaction")?;
-    lock_village(&mut tx).await?;
-    let current = sqlx::query_scalar!("SELECT id FROM quick_links ORDER BY position, id")
-        .fetch_all(&mut *tx)
-        .await
-        .context("reading the quick links")?;
-    ordering::check_order(ids, &current)?;
-    if ids == current.as_slice() {
-        tx.commit()
+    ordering::reorder::<List>(db, actor, ids).await
+}
+
+struct List;
+
+impl OrderedList for List {
+    const OBJECT_TYPE: &'static str = OBJECT_TYPE;
+    const PLURAL: &'static str = "Quick links";
+
+    async fn ids(conn: &mut PgConnection) -> sqlx::Result<Vec<Uuid>> {
+        sqlx::query_scalar!("SELECT id FROM quick_links ORDER BY position, id")
+            .fetch_all(conn)
             .await
-            .context("ending a reorder that changed nothing")?;
-        return Ok(None);
     }
-    let numbers: Vec<i32> = (0..).take(ids.len()).collect();
-    sqlx::query!(
-        "UPDATE quick_links SET position = t.position
+
+    async fn set_positions(
+        conn: &mut PgConnection,
+        ids: &[Uuid],
+        positions: &[i32],
+    ) -> sqlx::Result<()> {
+        sqlx::query!(
+            "UPDATE quick_links SET position = t.position
          FROM unnest($1::uuid[], $2::int[]) AS t(id, position)
          WHERE quick_links.id = t.id",
-        ids,
-        &numbers,
-    )
-    .execute(&mut *tx)
-    .await
-    .context("reordering the quick links")?;
-    writes::record_reorder(&mut tx, actor, OBJECT_TYPE, "Quick links").await?;
-    let job = enqueue_purge(&mut tx).await?;
-    tx.commit().await.context("committing the order")?;
-    Ok(Some(job))
+            ids,
+            positions,
+        )
+        .execute(conn)
+        .await?;
+        Ok(())
+    }
 }

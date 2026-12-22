@@ -17,7 +17,7 @@ use crate::{
     audit::{self, AuditAction, NewAuditEntry},
     content::{events, news},
     ids::{CategoryId, ContactCategoryId, UserId},
-    ordering,
+    ordering::{self, OrderedList},
 };
 
 const NAME_MAX: usize = 40;
@@ -378,28 +378,27 @@ macro_rules! label_list {
                 actor: UserId,
                 ids: &[Uuid],
             ) -> Result<Option<i64>, ApiError> {
-                let mut tx = db.begin().await.context("starting transaction")?;
-                lock_village(&mut tx).await?;
-                let current = sqlx::query_scalar!($ids)
-                    .fetch_all(&mut *tx)
-                    .await
-                    .context(concat!("reading the ", $plural))?;
-                ordering::check_order(ids, &current)?;
-                if ids == current.as_slice() {
-                    tx.commit()
-                        .await
-                        .context("ending a reorder that changed nothing")?;
-                    return Ok(None);
+                ordering::reorder::<List>(db, actor, ids).await
+            }
+
+            struct List;
+
+            impl OrderedList for List {
+                const OBJECT_TYPE: &'static str = OBJECT_TYPE;
+                const PLURAL: &'static str = $plural;
+
+                async fn ids(conn: &mut PgConnection) -> sqlx::Result<Vec<Uuid>> {
+                    sqlx::query_scalar!($ids).fetch_all(conn).await
                 }
-                let numbers: Vec<i32> = (0..).take(ids.len()).collect();
-                sqlx::query!($order, ids, &numbers,)
-                    .execute(&mut *tx)
-                    .await
-                    .context(concat!("reordering the ", $plural))?;
-                writes::record_reorder(&mut tx, actor, OBJECT_TYPE, $plural).await?;
-                let job = enqueue_purge(&mut tx).await?;
-                tx.commit().await.context("committing the order")?;
-                Ok(Some(job))
+
+                async fn set_positions(
+                    conn: &mut PgConnection,
+                    ids: &[Uuid],
+                    positions: &[i32],
+                ) -> sqlx::Result<()> {
+                    sqlx::query!($order, ids, positions,).execute(conn).await?;
+                    Ok(())
+                }
             }
         }
     };
