@@ -120,7 +120,7 @@ describe("buildHead", () => {
 		expect(described(`${fits}b lagi`)).toBe(`${"a".repeat(154)}…`);
 	});
 
-	it("og image picks the variant closest to 1200 and is absolute", () => {
+	it("og image picks the smallest variant of 1200 or wider and is absolute", () => {
 		const seo: Seo = {
 			title: "Berita",
 			path: "/berita/a",

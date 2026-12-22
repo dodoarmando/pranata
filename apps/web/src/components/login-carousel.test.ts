@@ -46,7 +46,7 @@ describe("photoSlides", () => {
 		},
 	});
 
-	it("shows the variant nearest 960 px, captioned with the album", () => {
+	it("shows the smallest variant of 960 px or wider, captioned with the album", () => {
 		const [slide] = photoSlides([
 			photo("a", [480, 720, 1280], "Tujuh belasan"),
 		]);
@@ -55,7 +55,7 @@ describe("photoSlides", () => {
 			tab: "Tujuh belasan",
 			title: "Tujuh belasan",
 			description: "",
-			image: { src: "/media/ab/a-720.webp" },
+			image: { src: "/media/ab/a-1280.webp" },
 		});
 	});
 

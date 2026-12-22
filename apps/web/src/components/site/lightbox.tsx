@@ -3,8 +3,8 @@ import type { PublicPhoto } from "@/api/public/model";
 import { IconArrow } from "@/components/site/icons/arrow";
 import { IconClose } from "@/components/site/icons/close";
 import { IconLeft } from "@/components/site/icons/left";
-import { largestVariant } from "@/components/site/media-image";
 import { SiteButton, SiteDialog } from "@/components/ui/site";
+import { pickVariant } from "@/lib/media";
 
 type LightboxProps = {
 	photos: PublicPhoto[];
@@ -34,7 +34,9 @@ export function Lightbox({ photos, start, open, onClose }: LightboxProps) {
 	}, [open, last]);
 
 	const photo = photos[index];
-	const image = photo ? largestVariant(photo.photo) : undefined;
+	const image = photo
+		? pickVariant(photo.photo.variants, Number.POSITIVE_INFINITY)
+		: undefined;
 	return (
 		<SiteDialog
 			open={open}
