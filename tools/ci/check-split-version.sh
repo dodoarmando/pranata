@@ -18,13 +18,24 @@ if [[ ! "$split" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     exit 1
 fi
 
+config_path="apps/api/src/config.rs"
+
+# A file that moved says nothing about the split, so it gets its own message.
+missing_config() {
+    echo "check-split-version: $config_path does not exist $1; this check looks for MigrationConfig there. If the file moved or was renamed, update the path in tools/ci/check-split-version.sh." >&2
+    exit 1
+}
+
 tag="v$split"
 if ! git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null; then
     echo "check-split-version: $tag is not cut yet; pranata_split_migrate_since $split holds"
     exit 0
 fi
 
-config="$(git show "$tag:apps/api/src/config.rs" 2>/dev/null || true)"
+if ! git cat-file -e "$tag:$config_path" 2>/dev/null; then
+    missing_config "at $tag"
+fi
+config="$(git show "$tag:$config_path")"
 if grep -q 'MigrationConfig' <<<"$config"; then
     echo "check-split-version: $tag has the split migrate step; pranata_split_migrate_since $split holds"
     exit 0
@@ -32,7 +43,7 @@ fi
 
 cat >&2 <<MSG
 check-split-version: release $tag was cut without the split migrate step
-(apps/api/src/config.rs at $tag has no MigrationConfig), yet $defaults sets
+($config_path at $tag has no MigrationConfig), yet $defaults sets
 pranata_split_migrate_since: "$split". The role would render the split
 api.env and migrate unit for $tag, which still migrates inside serve: a
 deploy of $tag, or a rollback to it, would start it without the owner URL.
