@@ -39,7 +39,7 @@ function Profile() {
 	const { village, menuPages } = useLoaderData({ from: "/_site" });
 	const { edition } = Route.useLoaderData();
 	const group = useMemo(
-		() => buildMenu(menuPages).find((entry) => entry.label === "Profil"),
+		() => buildMenu(menuPages).find((entry) => entry.menu === "profile"),
 		[menuPages],
 	);
 	if (!village) return null;
