@@ -170,6 +170,70 @@ describe("apiFetch", () => {
 		expect(err.code).toBe("api_unavailable");
 	});
 
+	// An answer whose headers arrived but whose body never does.
+	const cutOff = (status: number) =>
+		new Response(
+			new ReadableStream({
+				start(controller) {
+					controller.error(new DOMException("aborted", "AbortError"));
+				},
+			}),
+			{ status, headers: { "content-type": "application/json" } },
+		);
+
+	for (const status of [200, 404]) {
+		it(`an aborted body read is api_unavailable (${status})`, async () => {
+			mockFetch(cutOff(status));
+			const err = (await apiFetch("/api/x").catch(
+				(e: unknown) => e,
+			)) as ApiError;
+			expect(err).toBeInstanceOf(ApiError);
+			expect(err.status).toBe(504);
+			expect(err.code).toBe("api_unavailable");
+		});
+	}
+
+	it("a body that times out is api_unavailable", async () => {
+		rs.useFakeTimers();
+		try {
+			rs.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+				const body = new ReadableStream({
+					start(controller) {
+						init?.signal?.addEventListener("abort", () =>
+							controller.error(init.signal?.reason),
+						);
+					},
+				});
+				return new Response(body, { status: 404 });
+			});
+			const pending = apiFetch("/api/x").catch((e: unknown) => e);
+			await rs.advanceTimersByTimeAsync(5_000);
+			expect(errorCode(await pending)).toBe("api_unavailable");
+		} finally {
+			rs.useRealTimers();
+		}
+	});
+
+	it("keeps the answer's status when a body read fails in the browser", async () => {
+		asBrowser();
+		mockFetch(cutOff(404));
+		const err = (await apiFetch("/api/x").catch((e: unknown) => e)) as ApiError;
+		expect(err.status).toBe(404);
+		expect(err.problem).toBeNull();
+	});
+
+	it("leaves a body failure to a caller with its own signal", async () => {
+		const { signal } = new AbortController();
+		mockFetch(cutOff(200));
+		const err = await apiFetch("/api/x", { signal }).catch((e: unknown) => e);
+		expect((err as Error).name).toBe("AbortError");
+		mockFetch(cutOff(404));
+		const refused = await apiFetch("/api/x", { signal }).catch(
+			(e: unknown) => e,
+		);
+		expect((refused as ApiError).status).toBe(404);
+	});
+
 	it("keeps a caller's own signal on the server", async () => {
 		const spy = mockFetch(Response.json({}));
 		const signal = new AbortController().signal;

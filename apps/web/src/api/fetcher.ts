@@ -52,9 +52,10 @@ function unavailable(): ApiError {
 	});
 }
 
-async function readProblem(response: Response): Promise<Problem | null> {
+// Null when an error answer carries no problem.
+function parseProblem(body: string): Problem | null {
 	try {
-		return (await response.json()) as Problem;
+		return JSON.parse(body) as Problem;
 	} catch {
 		return null;
 	}
@@ -74,9 +75,12 @@ export async function apiFetch<T>(
 		headers.set("x-csrf-token", csrf);
 	}
 
-	const server = typeof window === "undefined";
+	// On the server a failed request or body read is reported as
+	// `api_unavailable`; a caller that brought its own signal handles its own
+	// aborts.
+	const guarded = typeof window === "undefined" && !options.signal;
 	// During SSR a hung API must not hang the page: give up after five seconds.
-	const timeout = server && !options.signal ? new AbortController() : null;
+	const timeout = guarded ? new AbortController() : null;
 	const timer = timeout
 		? setTimeout(() => timeout.abort(), SERVER_TIMEOUT_MS)
 		: null;
@@ -92,15 +96,25 @@ export async function apiFetch<T>(
 				credentials: "include",
 			});
 		} catch (error) {
-			// A caller that brought its own signal handles its own aborts.
-			if (!server || options.signal) {
-				throw error;
-			}
-			throw unavailable();
+			throw guarded ? unavailable() : error;
 		}
 
+		// A body that does not arrive whole is a failed fetch, not an answer:
+		// a 404 cut off midway must not read as "nothing to show".
+		const receive = async <B>(body: Promise<B>): Promise<B> => {
+			try {
+				return await body;
+			} catch (error) {
+				throw guarded ? unavailable() : error;
+			}
+		};
+
 		if (!response.ok) {
-			throw new ApiError(response.status, await readProblem(response));
+			// Elsewhere an unreadable problem still leaves the answer's status.
+			const body = guarded
+				? await receive(response.text())
+				: await response.text().catch(() => "");
+			throw new ApiError(response.status, parseProblem(body));
 		}
 		if (response.status === 204) {
 			return undefined as T;
@@ -108,7 +122,9 @@ export async function apiFetch<T>(
 		const type = response.headers.get("content-type") ?? "";
 		// `updated_at` and other strings pass through untouched: no Date parsing.
 		return (
-			type.includes("json") ? await response.json() : await response.blob()
+			type.includes("json")
+				? JSON.parse(await receive(response.text()))
+				: await receive(response.blob())
 		) as T;
 	} finally {
 		// The timer also bounds reading the body.
