@@ -11,6 +11,9 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export PATH="$root/target/infra/bin:$PATH"
 export ANSIBLE_CONFIG="$root/infra/ansible.cfg"
+# No facts as top-level variables, as from ansible-core 2.24 on: a task that
+# reads one fails here.
+export ANSIBLE_INJECT_FACT_VARS=False
 cd "$root"
 # shellcheck source=infra/default-of.sh
 . infra/default-of.sh

@@ -3,9 +3,10 @@
   ansible.builtin.getent:
     database: passwd
     key: "{{ pranata_user }}"
+  register: pranata_user_getent
 
 - name: Remember how to reach the user's systemd manager
   ansible.builtin.set_fact:
-    pranata_uid: "{{ getent_passwd[pranata_user][1] }}"
+    pranata_uid: "{{ pranata_user_getent.ansible_facts.getent_passwd[pranata_user][1] }}"
     pranata_user_env:
-      XDG_RUNTIME_DIR: "/run/user/{{ getent_passwd[pranata_user][1] }}"
+      XDG_RUNTIME_DIR: "/run/user/{{ pranata_user_getent.ansible_facts.getent_passwd[pranata_user][1] }}"

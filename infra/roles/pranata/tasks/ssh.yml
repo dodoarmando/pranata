@@ -20,10 +20,11 @@
   ansible.builtin.getent:
     database: passwd
     key: "{{ pranata_connect_user.stdout }}"
+  register: pranata_getent
 
 - name: Look for the connecting user's authorized keys
   ansible.builtin.stat:
-    path: "{{ getent_passwd[pranata_connect_user.stdout][4] }}/.ssh/authorized_keys"
+    path: "{{ pranata_getent.ansible_facts.getent_passwd[pranata_connect_user.stdout][4] }}/.ssh/authorized_keys"
   register: pranata_authorized_keys
 
 - name: Refuse to turn off passwords without an authorized key
