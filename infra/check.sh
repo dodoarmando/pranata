@@ -187,6 +187,42 @@ for before in 0.9.0 ""; do
 done
 echo "  reports the failed switch, and says when the record could not be restored"
 
+# Only in a container may the role go on when it cannot set the port sysctl. On
+# a VPS that would leave Caddy unable to bind 80 and 443. The task runs as
+# base.yml has it, against stand-in facts.
+echo "check-infra: pranata_in_container"
+python3 -I - >"$work/in-container.json" <<'PY'
+import json
+
+import yaml
+
+with open("infra/roles/pranata/tasks/base.yml", encoding="utf-8") as tasks:
+    [task] = [t for t in yaml.safe_load(tasks) if t["name"] == "Learn whether this host is a container"]
+cases = [
+    ("the test container", {"virtualization_role": "guest", "virtualization_type": "podman"}, True),
+    ("a container", {"virtualization_role": "guest", "virtualization_type": "container"}, True),
+    ("a VPS", {"virtualization_role": "guest", "virtualization_type": "kvm"}, False),
+    ("a server that runs containers", {"virtualization_role": "host", "virtualization_type": "podman"}, False),
+    ("no facts", {}, False),
+]
+steps = []
+for name, facts, expected in cases:
+    steps.append(task | {"vars": {"ansible_facts": facts}})
+    steps.append(
+        {
+            "name": f"Check {name}",
+            "ansible.builtin.assert": {
+                "that": f"pranata_in_container | bool == {expected}",
+                "fail_msg": f"pranata_in_container is not {expected} for {name}",
+            },
+        }
+    )
+print(json.dumps([{"hosts": "localhost", "connection": "local", "gather_facts": False, "tasks": steps}]))
+PY
+ansible-playbook -i localhost, "$work/in-container.json" >"$work/in-container.log" 2>&1 ||
+    { cat "$work/in-container.log" >&2; echo "check-infra: pranata_in_container is wrong" >&2; exit 1; }
+echo "  true in a container; false on a VPS, on a container host and without facts"
+
 vars='{"pranata_domain":"localhost","pranata_version":"0.0.0","pranata_release":"0.0.0","pranata_tls":"internal","pranata_db_owner_password":"owner","pranata_db_app_password":"app","pranata_purge_token":"token","pranata_media_dir":"/home/pranata/media"}'
 # render <template> <dest> [extra vars as JSON]
 render() {
