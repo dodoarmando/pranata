@@ -23,6 +23,16 @@ describe("optional", () => {
 		).toBeNull();
 	});
 
+	it("a 422 is absorbed only when asked", async () => {
+		const refused = () => Promise.reject(problem(422, "year_out_of_range"));
+		await expect(optional(refused())).rejects.toBeInstanceOf(ApiError);
+		expect(await optional(refused(), [404, 422])).toBeNull();
+		// An absorb list replaces the default: a 404 is then thrown.
+		await expect(
+			optional(Promise.reject(problem(404, "welcome_empty")), [422]),
+		).rejects.toBeInstanceOf(ApiError);
+	});
+
 	it("any other error is thrown", async () => {
 		const error = problem(504, "api_unavailable");
 		await expect(optional(Promise.reject(error))).rejects.toBe(error);

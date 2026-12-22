@@ -58,12 +58,14 @@ function amountOf(amounts: Amounts, key: string): number {
 }
 
 // One year's APBDes; the newest year without `tahun`. A year that is not a
-// plain four-digit one is ignored. Server only (D-08).
+// plain four-digit one is ignored; one out of range shows no data. Server
+// only (D-08).
 const loadApbdes = createIsomorphicFn()
 	.server(async (_ctx: DocumentTarget, search: SiteSearch) => {
 		const year = search.tahun && YEAR.test(search.tahun) ? search.tahun : "";
 		const apbdes = await optional(
 			getPublicApbdes(year ? { year: Number(year) } : undefined),
+			[404, 422],
 		);
 		const seo: Seo = {
 			title: apbdes ? `APBDes ${apbdes.fiscal_year}` : "APBDes",
