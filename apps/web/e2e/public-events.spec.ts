@@ -107,11 +107,13 @@ test("lightbox chunk loads only on click", async ({ page }) => {
 	await page.goto(`/galeri/${siteSeed().albumSlug}`, {
 		waitUntil: "networkidle",
 	});
-	const before = scripts.length;
-	expect(before).toBeGreaterThan(0);
+	const lightbox = () =>
+		scripts.filter((url) => url.split("/").at(-1)?.includes("lightbox"));
+	expect(scripts.length).toBeGreaterThan(0);
+	expect(lightbox()).toEqual([]);
 	await page.locator(PHOTOS).first().click();
 	await expect(page.getByRole("dialog", { name: "Foto" })).toBeVisible();
-	expect(scripts.length).toBeGreaterThan(before);
+	expect(lightbox()).toHaveLength(1);
 });
 
 test("the lightbox opens a new tab on modifier click", async ({
