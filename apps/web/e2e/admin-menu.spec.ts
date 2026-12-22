@@ -2,11 +2,14 @@ import { expect, test } from "@playwright/test";
 import { visibleNav } from "../src/admin/nav";
 import type { Permission } from "../src/api/generated/model";
 import { analyzeAxe } from "./axe";
-import { ADMIN_PASSWORD, ADMIN_USERNAME } from "./stack";
+import { sessionFile } from "./helpers/arrange";
 
 // Every item of the admin menu opens its screen and passes axe (D-03, D-09).
 // The menu is read from `NAV`, so an item added later is covered without
 // editing this file. The Administrator holds every Permission.
+//
+// It runs beside the other admin specs: every screen it opens only reads, and
+// has to open and pass axe whatever they have written by then.
 const ALL_PERMISSIONS: Permission[] = [
 	"village.manage",
 	"content.write",
@@ -17,17 +20,14 @@ const ALL_PERMISSIONS: Permission[] = [
 	"role.manage",
 ];
 
-test.use({ viewport: { width: 1280, height: 800 } });
+test.use({
+	viewport: { width: 1280, height: 800 },
+	storageState: sessionFile("profile"),
+});
 
 test("every menu item opens its screen without axe violations", async ({
 	page,
 }) => {
-	await page.goto("/masuk");
-	await page.getByLabel("Nama pengguna").fill(ADMIN_USERNAME);
-	await page.getByLabel("Kata sandi", { exact: true }).fill(ADMIN_PASSWORD);
-	await page.getByRole("button", { name: "Masuk", exact: true }).click();
-	await expect(page).toHaveURL(/\/admin$/);
-
 	const items = visibleNav(ALL_PERMISSIONS).flatMap((group) => group.items);
 	expect(items.length).toBeGreaterThan(0);
 	for (const item of items) {

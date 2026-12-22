@@ -12,8 +12,7 @@ import { NOINIT_ORIGIN, ORIGIN } from "./e2e/stack";
 //   admin-profile  alone, with nothing else running on the pod: it writes the
 //                  profile, as village.spec.ts does, and its cache test expects
 //                  x-cache HIT then MISS, which any other purge would break;
-//   admin          access, village, content and website;
-//   admin-menu     after admin.
+//   admin          access, village, content, website and admin-menu.
 // fresh-site.spec.ts reads the Village setup.spec.ts creates, so it follows
 // chromium. To run admin specs again on a used pod, skip the earlier projects,
 // whose assertions the admin specs have since changed:
@@ -24,7 +23,7 @@ import { NOINIT_ORIGIN, ORIGIN } from "./e2e/stack";
 // `just compat` rolled back to N-1, and demo-seed.spec.ts only with
 // `--project demo-seed`, against the --no-init pod `just seed-check` filled with
 // the demo seed.
-const ADMIN_SPECS = /\/(access|village|content|website)\.spec\.ts/;
+const ADMIN_SPECS = /\/(access|village|content|website|admin-menu)\.spec\.ts/;
 export default defineConfig({
 	testDir: "./e2e",
 	workers: 1,
@@ -48,7 +47,6 @@ export default defineConfig({
 			testIgnore: [
 				ADMIN_SPECS,
 				/admin-profile\.spec\.ts/,
-				/admin-menu\.spec\.ts/,
 				/fresh-site\.spec\.ts/,
 				/compat\.spec\.ts/,
 				/demo-seed\.spec\.ts/,
@@ -73,12 +71,6 @@ export default defineConfig({
 			name: "admin",
 			testMatch: ADMIN_SPECS,
 			dependencies: ["admin-profile"],
-			use: { ...devices["Desktop Chrome"] },
-		},
-		{
-			name: "admin-menu",
-			testMatch: /admin-menu\.spec\.ts/,
-			dependencies: ["admin"],
 			use: { ...devices["Desktop Chrome"] },
 		},
 		{
