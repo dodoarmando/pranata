@@ -57,6 +57,7 @@ test("sitemap lists fixed routes and seeded items", async ({
 });
 
 test("rss lists nine news posts with absolute links", async ({
+	page,
 	request,
 	baseURL,
 }) => {
@@ -67,7 +68,17 @@ test("rss lists nine news posts with absolute links", async ({
 	);
 	const body = await response.text();
 	const origin = (baseURL ?? "").replace(/\/+$/, "");
-	expect(body).toContain('<rss version="2.0">');
+	// Parsed by the browser's own XML parser, which also checks the namespace.
+	await page.goto("/robots.txt");
+	const self = await page.evaluate((xml) => {
+		const doc = new DOMParser().parseFromString(xml, "application/xml");
+		if (doc.querySelector("parsererror")) throw new Error("not XML");
+		return doc
+			.getElementsByTagNameNS("http://www.w3.org/2005/Atom", "link")[0]
+			?.getAttribute("href");
+	}, body);
+	expect(self).toBe(`${origin}/rss.xml`);
+	expect(body).toContain('<rss version="2.0" ');
 	expect(body).toContain("<language>id</language>");
 	expect(body).toMatch(/<title>Berita Desa [^<]+<\/title>/);
 	const links = [...body.matchAll(/<item>.*?<link>([^<]+)<\/link>/g)].map(
