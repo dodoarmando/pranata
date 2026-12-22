@@ -2,8 +2,15 @@
 # Provisions a disposable Debian 13 + systemd container with infra/provision.yml
 # (tls internal), then asserts the Installation works and that a failing deploy
 # rolls back. The firewall and ssh steps run last, over a real ssh connection as
-# a sudo user, since the ssh step refuses to lock out root. Everything it
-# creates is named pranata-infra-test*; it touches nothing else.
+# a sudo user, since the ssh step refuses to lock out root. Its containers are
+# named pranata-infra-test*, and it removes them at the end.
+#
+# In the host's image store it builds localhost/pranata-infra-test:latest and
+# pulls the Garage image and that image's base; these stay. It tags the local
+# builds with the version of apps/api/Cargo.toml, and release 0.5.0 as
+# localhost/pranata-{api,web}:0.5.0, and takes its own tags off at the end. A
+# 0.5.0 image it pulled from ghcr.io is removed; one that was already there
+# stays. Files go to target/infra-test.
 #
 # A second, smaller container then takes an Installation from before the
 # migrate split to this version and back.
@@ -35,6 +42,7 @@ work="$root/target/infra-test"
 version="$(sed -n 's/^version = "\(.*\)"$/\1/p' apps/api/Cargo.toml | head -n 1)"
 tag="${PRANATA_INFRA_TEST_TAG:-local}"
 tagged=()
+pulled=()
 
 cleanup() {
     local status=$?
@@ -51,6 +59,9 @@ cleanup() {
     done
     for ref in "${tagged[@]}"; do
         podman untag "$ref" "$ref" >/dev/null 2>&1 || true
+    done
+    for ref in "${pulled[@]}"; do
+        podman rmi "$ref" >/dev/null 2>&1 || true
     done
 }
 trap cleanup EXIT
@@ -88,8 +99,12 @@ podman save --multi-image-archive -o "$work/images.tar" \
 for app in api web; do
     ref="localhost/pranata-$app:$presplit"
     if ! podman image exists "$ref"; then
-        podman pull --quiet "ghcr.io/dodoarmando/pranata-$app:$presplit" >/dev/null
-        podman tag "ghcr.io/dodoarmando/pranata-$app:$presplit" "$ref"
+        released="ghcr.io/dodoarmando/pranata-$app:$presplit"
+        if ! podman image exists "$released"; then
+            podman pull --quiet "$released" >/dev/null
+            pulled+=("$released")
+        fi
+        podman tag "$released" "$ref"
         tagged+=("$ref")
     fi
 done
