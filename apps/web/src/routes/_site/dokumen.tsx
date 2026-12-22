@@ -29,8 +29,9 @@ const PER_PAGE = 20;
 const LEAD =
 	"Dokumen resmi pemerintah desa yang terbuka untuk warga: anggaran, laporan, perencanaan, dan peraturan desa.";
 
-// One page of Published documents, filtered by type and year. A slug or year
-// that means nothing is ignored. Server only (D-08).
+// One page of Published documents, filtered by type and year. A type slug that
+// means nothing, or a year that is not four digits, is ignored; a year out of
+// range lists nothing. Server only (D-08).
 const loadDocuments = createIsomorphicFn()
 	.server(async (_ctx: DocumentTarget, search: SiteSearch) => {
 		const page = pageParam(search.halaman);
@@ -42,6 +43,7 @@ const loadDocuments = createIsomorphicFn()
 				type,
 				year: year ? Number(year) : undefined,
 			}),
+			[404, 422],
 		);
 		const query: Record<string, string> = {};
 		if (page > 1) query.halaman = String(page);
@@ -141,7 +143,8 @@ function Documents() {
 							items={typeChips}
 							current={type ?? ""}
 						/>
-						{years.length ? (
+						{/* A refused year lists no years, but "Semua tahun" stays. */}
+						{years.length || year ? (
 							<Chips label="Saring tahun" items={yearChips} current={year} />
 						) : null}
 					</div>
