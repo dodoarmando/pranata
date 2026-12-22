@@ -290,6 +290,16 @@ test("menu lists the seeded pages", async ({ page }) => {
 	).toHaveCount(1);
 });
 
+test("officials share a row on a wide screen", async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto("/pemerintahan");
+	const cards = page.locator("#perangkat li");
+	const first = await cards.nth(0).boundingBox();
+	const second = await cards.nth(1).boundingBox();
+	expect(second?.y).toBe(first?.y);
+	expect(second?.x).toBeGreaterThan(first?.x ?? 0);
+});
+
 test("official cards carry the acting mark", async ({ page }) => {
 	await page.goto("/pemerintahan");
 	const card = page

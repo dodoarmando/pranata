@@ -2153,7 +2153,8 @@ a.site-album:hover {
 .site-hamlets {
 	grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
 }
-.site-officials {
+/* Over the home page's one column of officials beside the welcome. */
+.home-sec .site-officials {
 	grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
 }
 .site-mark-tag {
