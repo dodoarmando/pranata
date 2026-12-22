@@ -56,4 +56,9 @@ rejects "$one_line" '      - run: # just lint'
 rejects "$one_line" '      - run: just # lint'
 echo "ok: a # inside quotes or a word starts no comment; what precedes a comment is still checked"
 
+# U+2003 is a space to a UTF-8 locale, but not to YAML or the shell.
+em_space=$'\xe2\x80\x83'
+LC_ALL=C.UTF-8 rejects "$chains" "      - run: just x${em_space}#;id"
+echo "ok: a # after a Unicode space starts no comment"
+
 echo "check-workflows.test: PASS"
