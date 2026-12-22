@@ -30,7 +30,7 @@ die() {
 
 # The answer of a registry that refuses anonymous access to pranata-$1.
 die_private() {
-    die "$registry/pranata-$1 is private or missing; make the package public or log in with read:packages"
+    die "$registry/pranata-$1 is private or missing; this lookup is anonymous, so the package must be public"
 }
 
 # Prints the HTTP status of the manifest of $registry/pranata-$1:$2. ghcr
