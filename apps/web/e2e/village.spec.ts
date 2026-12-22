@@ -1139,6 +1139,8 @@ test.describe("village", () => {
 		// The delete bumps the token; the form must not adopt it over old facts.
 		await page.getByRole("button", { name: "Hapus batas" }).click();
 		await expect(page.getByText("Batas wilayah dihapus.")).toBeVisible();
+		const drawn = page.locator(".leaflet-overlay-pane path");
+		await expect(drawn).toHaveCount(0);
 
 		await north.fill("Desa Lama");
 		const refused = page.waitForResponse(
@@ -1151,6 +1153,14 @@ test.describe("village", () => {
 		).toBeVisible();
 		const stored = await api.get<VillageMap>(getGetVillageMapUrl());
 		expect(stored.facts.borders?.north).toBe("Desa Baru");
+
+		// An upload onto a map with no boundary draws it.
+		await page.reload();
+		await expect(north).toHaveValue("Desa Baru");
+		await expect(drawn).toHaveCount(0);
+		await page.locator('input[type="file"]').setInputFiles(POLYGON);
+		await expect(page.getByText("Batas wilayah disimpan.")).toBeVisible();
+		await expect(drawn).toHaveCount(1);
 	});
 
 	test("landmark added from the map", async ({ page }) => {
