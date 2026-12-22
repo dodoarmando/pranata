@@ -94,20 +94,20 @@ import { SeedClient } from "../client";
 import {
 	ALBUMS,
 	ANNOUNCEMENTS,
-	APBDES,
+	apbdes,
 	CATEGORIES,
 	type Category,
 	CONTACTS,
-	DOCUMENTS,
 	DRAFT_NEWS,
 	dayFrom,
 	doc,
+	documents,
 	EVENTS,
 	HAMLET_HEADS,
 	HAMLET_TERM,
 	HERO,
-	INDEKS_DESA,
 	INSTITUTIONS,
+	indeksDesa,
 	LOGOS,
 	type Logo,
 	MAP,
@@ -120,6 +120,7 @@ import {
 	PROFILE,
 	QUICK_LINKS,
 	REGION,
+	rpjmdesPeriod,
 	SETTINGS,
 	STAFF,
 	SUBMITTED_NEWS,
@@ -279,7 +280,7 @@ async function fill(api: SeedClient, now: Date): Promise<void> {
 	await api.put(getPutVillageProfileUrl(), {
 		vision: PROFILE.vision,
 		missions: PROFILE.missions,
-		rpjmdes: PROFILE.rpjmdes,
+		rpjmdes: rpjmdesPeriod(now),
 		overview: doc(PROFILE.overview),
 		updated_at: profile.updated_at,
 	});
@@ -363,7 +364,7 @@ async function fill(api: SeedClient, now: Date): Promise<void> {
 
 	// 6. Indeks Desa Editions on both scales.
 	step("indeks desa");
-	for (const edition of INDEKS_DESA) {
+	for (const edition of indeksDesa(now)) {
 		await create(getCreateIndeksDesaEditionUrl(), edition);
 	}
 
@@ -495,7 +496,7 @@ async function fill(api: SeedClient, now: Date): Promise<void> {
 		}
 	}
 
-	for (const document of DOCUMENTS) {
+	for (const document of documents(now)) {
 		await createPublished(getCreateTransparencyDocumentUrl(), {
 			title: document.title,
 			description: document.description,
@@ -505,7 +506,7 @@ async function fill(api: SeedClient, now: Date): Promise<void> {
 		});
 	}
 
-	for (const year of APBDES) {
+	for (const year of apbdes(now)) {
 		for (const version of year.versions) {
 			await api.post(getCreateApbdesVersionUrl(year.year), {
 				adopted_on: version.adoptedOn,

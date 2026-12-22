@@ -46,7 +46,8 @@ export const LOGOS = {
 export type Logo = keyof typeof LOGOS;
 
 // The Village's zone: Pelalawan is in WIB (UTC+7). Dates that must stay
-// current (Announcements, Events) are counted from the day the seed runs.
+// current (Announcements, Events, APBDes, Indeks Desa, the RPJMDes period) are
+// counted from the day the seed runs. Tenures are history and stay fixed.
 const VILLAGE_ZONE = "Asia/Jakarta";
 const VILLAGE_OFFSET = "+07:00";
 
@@ -66,6 +67,11 @@ export function dayFrom(now: Date, days: number): string {
 	return new Date(Date.UTC(year, month - 1, day + days))
 		.toISOString()
 		.slice(0, 10);
+}
+
+// The year of `now`'s day in the Village's zone.
+function yearOf(now: Date): number {
+	return Number(dayFrom(now, 0).slice(0, 4));
 }
 
 // An instant in the Village's zone: the day `days` from `now`, at `time` (HH:MM).
@@ -115,7 +121,6 @@ export const SETTINGS: {
 export const PROFILE: {
 	vision: string;
 	missions: string[];
-	rpjmdes: RpjmdesPeriod;
 	overview: string[];
 } = {
 	vision:
@@ -126,12 +131,17 @@ export const PROFILE: {
 		"Mengembangkan usaha tani, kebun rakyat dan BUMDes untuk menambah pendapatan warga.",
 		"Menjaga kerukunan warga serta kelestarian sungai dan hutan desa.",
 	],
-	rpjmdes: { start: 2020, end: 2026 },
 	overview: [
 		"Desa ini berada di tengah hamparan kebun sawit dan karet rakyat, dengan sawah tadah hujan di sepanjang aliran sungai kecil.",
 		"Sebagian besar warga bekerja sebagai pekebun dan petani; sebagian lain berdagang dan bekerja di BUMDes.",
 	],
 };
+
+// The period that is three years in on the day the seed runs.
+export function rpjmdesPeriod(now: Date): RpjmdesPeriod {
+	const year = yearOf(now);
+	return { start: year - 3, end: year + 3 };
+}
 
 // Four Hamlets; RW numbers run across the Village and RT numbers too.
 export const REGION: {
@@ -308,55 +318,60 @@ export const INSTITUTIONS: NewInstitution[] = [
 	},
 ];
 
-// Two IDM Editions (before 2024) and two Indeks Desa Editions (from 2024).
-export const INDEKS_DESA: NewEdition[] = [
-	{
-		year: 2022,
-		score_units: 6874,
-		status: "developing",
-		dimensions: [
-			{ dimension: "social_resilience", score_units: 7429 },
-			{ dimension: "economic_resilience", score_units: 6167 },
-			{ dimension: "environmental_resilience", score_units: 7026 },
-		],
-	},
-	{
-		year: 2023,
-		score_units: 7158,
-		status: "advanced",
-		dimensions: [
-			{ dimension: "social_resilience", score_units: 7714 },
-			{ dimension: "economic_resilience", score_units: 6500 },
-			{ dimension: "environmental_resilience", score_units: 7260 },
-		],
-	},
-	{
-		year: 2024,
-		score_units: 6512,
-		status: "developing",
-		dimensions: [
-			{ dimension: "basic_services", score_units: 7020 },
-			{ dimension: "social", score_units: 6840 },
-			{ dimension: "economy", score_units: 5930 },
-			{ dimension: "environment", score_units: 6410 },
-			{ dimension: "accessibility", score_units: 6150 },
-			{ dimension: "governance", score_units: 6720 },
-		],
-	},
-	{
-		year: 2025,
-		score_units: 6893,
-		status: "developing",
-		dimensions: [
-			{ dimension: "basic_services", score_units: 7310 },
-			{ dimension: "social", score_units: 7050 },
-			{ dimension: "economy", score_units: 6280 },
-			{ dimension: "environment", score_units: 6730 },
-			{ dimension: "accessibility", score_units: 6600 },
-			{ dimension: "governance", score_units: 7390 },
-		],
-	},
-];
+// Two IDM Editions and two Indeks Desa Editions. IDM ended in 2023 and the API
+// derives the scale from the year, so its years are fixed; the Indeks Desa ones
+// are last year's and this year's.
+export function indeksDesa(now: Date): NewEdition[] {
+	const year = yearOf(now);
+	return [
+		{
+			year: 2022,
+			score_units: 6874,
+			status: "developing",
+			dimensions: [
+				{ dimension: "social_resilience", score_units: 7429 },
+				{ dimension: "economic_resilience", score_units: 6167 },
+				{ dimension: "environmental_resilience", score_units: 7026 },
+			],
+		},
+		{
+			year: 2023,
+			score_units: 7158,
+			status: "advanced",
+			dimensions: [
+				{ dimension: "social_resilience", score_units: 7714 },
+				{ dimension: "economic_resilience", score_units: 6500 },
+				{ dimension: "environmental_resilience", score_units: 7260 },
+			],
+		},
+		{
+			year: year - 1,
+			score_units: 6512,
+			status: "developing",
+			dimensions: [
+				{ dimension: "basic_services", score_units: 7020 },
+				{ dimension: "social", score_units: 6840 },
+				{ dimension: "economy", score_units: 5930 },
+				{ dimension: "environment", score_units: 6410 },
+				{ dimension: "accessibility", score_units: 6150 },
+				{ dimension: "governance", score_units: 6720 },
+			],
+		},
+		{
+			year,
+			score_units: 6893,
+			status: "developing",
+			dimensions: [
+				{ dimension: "basic_services", score_units: 7310 },
+				{ dimension: "social", score_units: 7050 },
+				{ dimension: "economy", score_units: 6280 },
+				{ dimension: "environment", score_units: 6730 },
+				{ dimension: "accessibility", score_units: 6600 },
+				{ dimension: "governance", score_units: 7390 },
+			],
+		},
+	];
+}
 
 // Inside e2e/fixtures/boundary-polygon.geojson, the boundary the seed uploads.
 export const MAP: {
@@ -675,37 +690,41 @@ export const CONTACTS: { category: string; items: Contact[] }[] = [
 ];
 
 // All use e2e/fixtures/doc.pdf as their file.
-export const DOCUMENTS: {
+export function documents(now: Date): {
 	title: string;
 	description: string;
 	type: DocumentType;
 	fiscalYear: number;
-}[] = [
-	{
-		title: "Peraturan Desa tentang RPJMDes 2020-2026",
-		description: "Rencana pembangunan jangka menengah desa.",
-		type: "rpjmdes",
-		fiscalYear: 2020,
-	},
-	{
-		title: "Laporan Realisasi APBDes 2025",
-		description: "Realisasi pendapatan dan belanja sampai 31 Desember 2025.",
-		type: "realisation_report",
-		fiscalYear: 2025,
-	},
-	{
-		title: "APBDes 2026",
-		description: "Anggaran pendapatan dan belanja desa tahun 2026.",
-		type: "apbdes",
-		fiscalYear: 2026,
-	},
-	{
-		title: "APBDes Perubahan 2026",
-		description: "Perubahan anggaran tahun 2026.",
-		type: "apbdes_amendment",
-		fiscalYear: 2026,
-	},
-];
+}[] {
+	const year = yearOf(now);
+	const period = rpjmdesPeriod(now);
+	return [
+		{
+			title: `Peraturan Desa tentang RPJMDes ${period.start}-${period.end}`,
+			description: "Rencana pembangunan jangka menengah desa.",
+			type: "rpjmdes",
+			fiscalYear: period.start,
+		},
+		{
+			title: `Laporan Realisasi APBDes ${year - 1}`,
+			description: `Realisasi pendapatan dan belanja sampai 31 Desember ${year - 1}.`,
+			type: "realisation_report",
+			fiscalYear: year - 1,
+		},
+		{
+			title: `APBDes ${year}`,
+			description: `Anggaran pendapatan dan belanja desa tahun ${year}.`,
+			type: "apbdes",
+			fiscalYear: year,
+		},
+		{
+			title: `APBDes Perubahan ${year}`,
+			description: `Perubahan anggaran tahun ${year}.`,
+			type: "apbdes_amendment",
+			fiscalYear: year,
+		},
+	];
+}
 
 function amounts(
 	income: AmountsInput["income"],
@@ -715,183 +734,191 @@ function amounts(
 	return { income, spending, financing };
 }
 
-// Two fiscal years, each with both Semester realisations (cumulative: up to
-// 30 June, then up to 31 December); 2026 also has an amendment, the newest
-// version, so /apbdes shows "Versi Perubahan" and Semester II.
-export const APBDES: {
+// Two fiscal years, last year and this year, each with both Semester
+// realisations (cumulative: up to 30 June, then up to 31 December); this year
+// also has an amendment, the newest version, so /apbdes shows "Versi Perubahan"
+// and Semester II.
+export function apbdes(now: Date): {
 	year: number;
 	versions: { adoptedOn: string; amounts: AmountsInput }[];
 	realisations: { semester: 1 | 2; amounts: AmountsInput }[];
-}[] = [
-	{
-		year: 2025,
-		versions: [
-			{
-				adoptedOn: "2024-12-20",
-				amounts: amounts(
-					{
-						pad: 45_000_000,
-						dana_desa: 1_020_000_000,
-						tax_share: 38_000_000,
-						add: 610_000_000,
-						province_aid: 100_000_000,
-						regency_aid: 50_000_000,
-						other: 5_000_000,
-					},
-					{
-						governance: 640_000_000,
-						development: 820_000_000,
-						community: 120_000_000,
-						empowerment: 230_000_000,
-						emergency: 80_000_000,
-					},
-					{ receipts: 22_000_000, expenditures: 0 },
-				),
-			},
-		],
-		realisations: [
-			{
-				semester: 1,
-				amounts: amounts(
-					{
-						pad: 19_500_000,
-						dana_desa: 612_000_000,
-						tax_share: 15_200_000,
-						add: 280_000_000,
-						province_aid: 0,
-						regency_aid: 25_000_000,
-						other: 1_800_000,
-					},
-					{
-						governance: 291_000_000,
-						development: 348_500_000,
-						community: 47_000_000,
-						empowerment: 94_000_000,
-						emergency: 18_000_000,
-					},
-					{ receipts: 22_000_000, expenditures: 0 },
-				),
-			},
-			{
-				semester: 2,
-				amounts: amounts(
-					{
-						pad: 43_750_000,
-						dana_desa: 1_020_000_000,
-						tax_share: 36_400_000,
-						add: 610_000_000,
-						province_aid: 100_000_000,
-						regency_aid: 50_000_000,
-						other: 4_600_000,
-					},
-					{
-						governance: 628_300_000,
-						development: 806_000_000,
-						community: 116_500_000,
-						empowerment: 224_000_000,
-						emergency: 61_000_000,
-					},
-					{ receipts: 22_000_000, expenditures: 0 },
-				),
-			},
-		],
-	},
-	{
-		year: 2026,
-		versions: [
-			{
-				adoptedOn: "2025-12-22",
-				amounts: amounts(
-					{
-						pad: 48_000_000,
-						dana_desa: 1_050_000_000,
-						tax_share: 40_000_000,
-						add: 640_000_000,
-						province_aid: 100_000_000,
-						regency_aid: 60_000_000,
-						other: 5_000_000,
-					},
-					{
-						governance: 660_000_000,
-						development: 850_000_000,
-						community: 125_000_000,
-						empowerment: 240_000_000,
-						emergency: 70_000_000,
-					},
-					{ receipts: 52_000_000, expenditures: 0 },
-				),
-			},
-			{
-				adoptedOn: "2026-08-14",
-				amounts: amounts(
-					{
-						pad: 48_000_000,
-						dana_desa: 1_050_000_000,
-						tax_share: 40_000_000,
-						add: 640_000_000,
-						province_aid: 150_000_000,
-						regency_aid: 60_000_000,
-						other: 5_000_000,
-					},
-					{
-						governance: 660_000_000,
-						development: 900_000_000,
-						community: 125_000_000,
-						empowerment: 240_000_000,
-						emergency: 70_000_000,
-					},
-					{ receipts: 52_000_000, expenditures: 0 },
-				),
-			},
-		],
-		realisations: [
-			{
-				semester: 1,
-				amounts: amounts(
-					{
-						pad: 21_000_000,
-						dana_desa: 630_000_000,
-						tax_share: 16_500_000,
-						add: 300_000_000,
-						province_aid: 0,
-						regency_aid: 30_000_000,
-						other: 2_000_000,
-					},
-					{
-						governance: 305_000_000,
-						development: 362_000_000,
-						community: 51_000_000,
-						empowerment: 99_000_000,
-						emergency: 15_000_000,
-					},
-					{ receipts: 52_000_000, expenditures: 0 },
-				),
-			},
-			{
-				semester: 2,
-				amounts: amounts(
-					{
-						pad: 46_200_000,
-						dana_desa: 1_050_000_000,
-						tax_share: 38_900_000,
-						add: 640_000_000,
-						province_aid: 150_000_000,
-						regency_aid: 60_000_000,
-						other: 4_300_000,
-					},
-					{
-						governance: 648_500_000,
-						development: 884_000_000,
-						community: 121_000_000,
-						empowerment: 233_500_000,
-						emergency: 52_000_000,
-					},
-					{ receipts: 52_000_000, expenditures: 0 },
-				),
-			},
-		],
-	},
-];
+}[] {
+	const year = yearOf(now);
+	// 14 August, or yesterday while that is still to come.
+	const august = `${year}-08-14`;
+	const yesterday = dayFrom(now, -1);
+	const amendedOn = yesterday < august ? yesterday : august;
+	return [
+		{
+			year: year - 1,
+			versions: [
+				{
+					adoptedOn: `${year - 2}-12-20`,
+					amounts: amounts(
+						{
+							pad: 45_000_000,
+							dana_desa: 1_020_000_000,
+							tax_share: 38_000_000,
+							add: 610_000_000,
+							province_aid: 100_000_000,
+							regency_aid: 50_000_000,
+							other: 5_000_000,
+						},
+						{
+							governance: 640_000_000,
+							development: 820_000_000,
+							community: 120_000_000,
+							empowerment: 230_000_000,
+							emergency: 80_000_000,
+						},
+						{ receipts: 22_000_000, expenditures: 0 },
+					),
+				},
+			],
+			realisations: [
+				{
+					semester: 1,
+					amounts: amounts(
+						{
+							pad: 19_500_000,
+							dana_desa: 612_000_000,
+							tax_share: 15_200_000,
+							add: 280_000_000,
+							province_aid: 0,
+							regency_aid: 25_000_000,
+							other: 1_800_000,
+						},
+						{
+							governance: 291_000_000,
+							development: 348_500_000,
+							community: 47_000_000,
+							empowerment: 94_000_000,
+							emergency: 18_000_000,
+						},
+						{ receipts: 22_000_000, expenditures: 0 },
+					),
+				},
+				{
+					semester: 2,
+					amounts: amounts(
+						{
+							pad: 43_750_000,
+							dana_desa: 1_020_000_000,
+							tax_share: 36_400_000,
+							add: 610_000_000,
+							province_aid: 100_000_000,
+							regency_aid: 50_000_000,
+							other: 4_600_000,
+						},
+						{
+							governance: 628_300_000,
+							development: 806_000_000,
+							community: 116_500_000,
+							empowerment: 224_000_000,
+							emergency: 61_000_000,
+						},
+						{ receipts: 22_000_000, expenditures: 0 },
+					),
+				},
+			],
+		},
+		{
+			year,
+			versions: [
+				{
+					adoptedOn: `${year - 1}-12-22`,
+					amounts: amounts(
+						{
+							pad: 48_000_000,
+							dana_desa: 1_050_000_000,
+							tax_share: 40_000_000,
+							add: 640_000_000,
+							province_aid: 100_000_000,
+							regency_aid: 60_000_000,
+							other: 5_000_000,
+						},
+						{
+							governance: 660_000_000,
+							development: 850_000_000,
+							community: 125_000_000,
+							empowerment: 240_000_000,
+							emergency: 70_000_000,
+						},
+						{ receipts: 52_000_000, expenditures: 0 },
+					),
+				},
+				{
+					adoptedOn: amendedOn,
+					amounts: amounts(
+						{
+							pad: 48_000_000,
+							dana_desa: 1_050_000_000,
+							tax_share: 40_000_000,
+							add: 640_000_000,
+							province_aid: 150_000_000,
+							regency_aid: 60_000_000,
+							other: 5_000_000,
+						},
+						{
+							governance: 660_000_000,
+							development: 900_000_000,
+							community: 125_000_000,
+							empowerment: 240_000_000,
+							emergency: 70_000_000,
+						},
+						{ receipts: 52_000_000, expenditures: 0 },
+					),
+				},
+			],
+			realisations: [
+				{
+					semester: 1,
+					amounts: amounts(
+						{
+							pad: 21_000_000,
+							dana_desa: 630_000_000,
+							tax_share: 16_500_000,
+							add: 300_000_000,
+							province_aid: 0,
+							regency_aid: 30_000_000,
+							other: 2_000_000,
+						},
+						{
+							governance: 305_000_000,
+							development: 362_000_000,
+							community: 51_000_000,
+							empowerment: 99_000_000,
+							emergency: 15_000_000,
+						},
+						{ receipts: 52_000_000, expenditures: 0 },
+					),
+				},
+				{
+					semester: 2,
+					amounts: amounts(
+						{
+							pad: 46_200_000,
+							dana_desa: 1_050_000_000,
+							tax_share: 38_900_000,
+							add: 640_000_000,
+							province_aid: 150_000_000,
+							regency_aid: 60_000_000,
+							other: 4_300_000,
+						},
+						{
+							governance: 648_500_000,
+							development: 884_000_000,
+							community: 121_000_000,
+							empowerment: 233_500_000,
+							emergency: 52_000_000,
+						},
+						{ receipts: 52_000_000, expenditures: 0 },
+					),
+				},
+			],
+		},
+	];
+}
 
 export const PARTNERS: { name: string; url: string | null; logo: Logo }[] = [
 	{ name: "BUMDes Mukti Sejahtera", url: null, logo: "bumdes" },
