@@ -16,7 +16,6 @@ test("list pages by nine", async ({ page, request }) => {
 		total: number;
 	};
 	expect(total).toBeGreaterThan(PER_PAGE);
-	expect(total).toBeLessThanOrEqual(2 * PER_PAGE);
 	await page.goto("/berita");
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
 		"Berita desa",
@@ -30,7 +29,9 @@ test("list pages by nine", async ({ page, request }) => {
 		.getByRole("link", { name: "Halaman 2" })
 		.click();
 	await expect(page).toHaveURL(/\/berita\?halaman=2$/);
-	await expect(page.locator(CARDS)).toHaveCount(total - PER_PAGE);
+	await expect(page.locator(CARDS)).toHaveCount(
+		Math.min(total - PER_PAGE, PER_PAGE),
+	);
 	await expect(
 		page
 			.getByRole("navigation", { name: "Halaman berita" })
