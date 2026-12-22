@@ -173,7 +173,6 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-      - run: just playwright-install
       - run: just e2e
         env:
           PRANATA_SKIP_IMAGES: "1"
@@ -213,7 +212,6 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-      - run: just playwright-install
       - run: just compat
         env:
           PRANATA_SKIP_IMAGES: "1"
@@ -246,7 +244,6 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-      - run: just playwright-install
       - run: just perf
         env:
           PRANATA_SKIP_IMAGES: "1"
