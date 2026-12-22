@@ -992,7 +992,10 @@ pub async fn change_slug(
         let value = summary(&mut tx, actor, id).await?;
         return writes::unchanged(tx, value).await;
     }
-    slug::change(&mut tx, item.kind, id, new).await?;
+    let Some(current) = item.slug.as_deref() else {
+        return Err(ApiError::Conflict("slug_not_fixed"));
+    };
+    slug::change(&mut tx, item.kind, id, current, new).await?;
     sqlx::query!(
         "UPDATE content_items SET updated_at = clock_timestamp() WHERE id = $1",
         id.0
@@ -1002,7 +1005,7 @@ pub async fn change_slug(
     .context("touching the content item")?;
     let change = FieldChange {
         field: "slug".to_owned(),
-        before: item.slug.clone().map_or(Value::Null, Value::String),
+        before: Value::String(current.to_owned()),
         after: Value::String(new.to_owned()),
     };
     record(

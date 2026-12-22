@@ -239,34 +239,23 @@ pub async fn assign(
     }
 }
 
-/// Give a published item the Slug `new`. The old Slug becomes a redirect to
-/// the item; taking back one of the item's own redirects removes it. Runs in
-/// the caller's transaction, under the item's row lock.
+/// Move an item from the Slug `current` to `new`. The old Slug becomes a
+/// redirect to the item; taking back one of the item's own redirects removes
+/// it.
+///
+/// For [`super::change_slug`], which has already checked the format of `new`,
+/// that it differs from `current`, and, under the item's row lock that its
+/// transaction still holds, that the item is of `kind` and holds `current`.
 ///
 /// # Errors
-/// 422 `validation_failed` (field `slug`, code `slug_invalid`); 409
-/// `slug_not_fixed` when the item was never published, `slug_taken` when
-/// another item has `new` as its Slug or redirect.
-pub async fn change(
+/// 409 `slug_taken` when another item has `new` as its Slug or redirect.
+pub(crate) async fn change(
     conn: &mut PgConnection,
     kind: ContentKind,
     id: ContentId,
+    current: &str,
     new: &str,
 ) -> Result<(), ApiError> {
-    check_format(new)?;
-    let current = sqlx::query_scalar!(
-        "SELECT slug FROM content_items WHERE id = $1 AND kind = $2 FOR UPDATE",
-        id.0,
-        kind.as_str()
-    )
-    .fetch_optional(&mut *conn)
-    .await
-    .context("reading the slug")?
-    .ok_or(ApiError::NotFound("content_not_found"))?
-    .ok_or(ApiError::Conflict("slug_not_fixed"))?;
-    if current == new {
-        return Ok(());
-    }
     let taken = sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM content_items WHERE kind = $1 AND slug = $2 AND id <> $3)
                OR EXISTS (SELECT 1 FROM slug_redirects
