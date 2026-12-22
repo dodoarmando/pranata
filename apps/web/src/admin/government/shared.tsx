@@ -9,13 +9,11 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { pickVariant } from "@/lib/media";
 import { errorMessage } from "./error-message";
 
 function photoUrl(photo: MediaRef | null | undefined): string | null {
-	const variants = [...(photo?.variants ?? [])].sort(
-		(a, b) => a.width - b.width,
-	);
-	return (variants.find((v) => v.width >= 96) ?? variants.at(-1))?.url ?? null;
+	return pickVariant(photo?.variants ?? [], 96)?.url ?? null;
 }
 
 export function Avatar({
