@@ -248,6 +248,57 @@ ANSIBLE_INJECT_FACT_VARS=False ansible-playbook -i localhost, "$work/user-env.ym
     { cat "$work/user-env.log" >&2; echo "check-infra: user_env.yml reads an injected fact" >&2; exit 1; }
 echo "  user_env.yml works without them"
 
+# The infra test reads the loaded firewall with this checker, so it must accept
+# the rules that open no port however nft prints them, and give a verdict, not
+# a crash, on the ones it cannot judge.
+echo "check-infra: the ruleset checker"
+# ruleset <left> <op> <right>: the role's rules plus one accept rule with that match
+ruleset() {
+    python3 -I -c '
+import json, sys
+
+left, op, right = json.loads(sys.argv[1]), sys.argv[2], json.loads(sys.argv[3])
+chain = {"family": "inet", "table": "filter", "name": "input", "hook": "input", "policy": "drop"}
+
+
+def rule(match):
+    return {"rule": {"family": "inet", "table": "filter", "chain": "input", "expr": [{"match": match}, {"accept": None}]}}
+
+
+ports = {"left": {"payload": {"protocol": "tcp", "field": "dport"}}, "op": "==", "right": {"set": [22, 80, 443]}}
+print(json.dumps({"nftables": [{"chain": chain}, rule(ports), rule({"left": left, "op": op, "right": right})]}))
+' "$@"
+}
+# expect_verdict <harmless|refused> <left> <op> <right>
+expect_verdict() {
+    local want="$1" got=harmless
+    ruleset "${@:2}" | python3 -I infra/test/ruleset.py >"$work/ruleset.log" 2>&1 || got=refused
+    if [ "$got" = refused ] && ! grep -q '^AssertionError: an accept rule that is not for a port' "$work/ruleset.log"; then
+        got="no verdict"
+    fi
+    [ "$got" = "$want" ] ||
+        { cat "$work/ruleset.log" >&2; echo "check-infra: the ruleset checker says $got for '${*:2}', want $want" >&2; exit 1; }
+}
+iif='{"meta":{"key":"iif"}}'
+state='{"ct":{"key":"state"}}'
+proto='{"meta":{"key":"l4proto"}}'
+expect_verdict harmless "$iif" == '"lo"'
+expect_verdict harmless "$state" in '["established","related"]'
+expect_verdict harmless "$proto" == '"icmp"'
+expect_verdict harmless "$iif" == '{"set":["lo"]}'
+expect_verdict harmless "$state" in '{"set":["established","related"]}'
+expect_verdict harmless "$proto" == '{"set":["icmp","ipv6-icmp"]}'
+expect_verdict refused "$iif" == '{"set":["lo","eth0"]}'
+expect_verdict refused "$state" in '{"set":["established","new"]}'
+expect_verdict refused "$proto" == '{"set":["icmp","udp"]}'
+expect_verdict refused "$proto" '!=' '{"set":["icmp"]}'
+expect_verdict refused "$proto" == '{"set":[]}'
+expect_verdict refused "$state" in '{"set":[{"elem":{"val":"established"}}]}'
+expect_verdict refused "$state" in '{"range":["established","related"]}'
+expect_verdict refused "$proto" == '{"map":{"key":"icmp"}}'
+expect_verdict refused "$iif" == '"@interfaces"'
+echo "  accepts sets of harmless members, refuses what it cannot judge"
+
 vars='{"pranata_domain":"localhost","pranata_version":"0.0.0","pranata_release":"0.0.0","pranata_tls":"internal","pranata_db_owner_password":"owner","pranata_db_app_password":"app","pranata_purge_token":"token","pranata_media_dir":"/home/pranata/media"}'
 # render <template> <dest> [extra vars as JSON]
 render() {
