@@ -9,7 +9,7 @@
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
-use time::OffsetDateTime;
+use time::{Duration, OffsetDateTime};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -532,6 +532,7 @@ pub async fn update(
     let replaced = published && before.file_asset_id != fields.file;
     if replaced {
         publish_file(state, &mut tx, fields.file).await?;
+        enqueue_withdrawal(&mut tx, before.file_asset_id).await?;
     }
     let value = detail(&mut tx, actor, id).await?;
     if let Err(error) = tx.commit().await {
@@ -541,7 +542,7 @@ pub async fn update(
         return Err(error.into());
     }
     if replaced {
-        withdraw_file(state, before.file_asset_id).await;
+        withdraw_queued_file(state, before.file_asset_id).await;
     }
     Ok(Outcome::Changed { value, purge_job })
 }
@@ -578,12 +579,43 @@ pub async fn publish_file(
     Ok(())
 }
 
+/// How long a queued withdrawal waits, so that the direct call that follows the
+/// commit goes first.
+const WITHDRAWAL_DELAY: Duration = Duration::seconds(30);
+
+/// Queue the withdrawal of `asset` in the transaction of the change that makes
+/// its public copy unneeded, so the withdrawal happens even when the request is
+/// cut off after the commit. The caller then calls [`withdraw_queued_file`].
+///
+/// # Errors
+/// 500 when the insert fails.
+pub async fn enqueue_withdrawal(conn: &mut PgConnection, asset: Uuid) -> Result<(), ApiError> {
+    jobs::enqueue(
+        conn,
+        Job::WithdrawDocument { asset_id: asset },
+        OffsetDateTime::now_utc() + WITHDRAWAL_DELAY,
+    )
+    .await?;
+    Ok(())
+}
+
+/// Withdraw the public copy of `asset` at once, after the change committed with
+/// its [`enqueue_withdrawal`]. A failure is only logged: the job retries it.
+pub async fn withdraw_queued_file(state: &AppState, asset: Uuid) {
+    if let Err(error) = media::withdraw_document(state, asset).await {
+        tracing::warn!(
+            %asset,
+            error = ?error,
+            "could not withdraw a public pdf; the queued job will retry"
+        );
+    }
+}
+
 /// Withdraw the public copy of `asset` once no Published document needs it,
-/// after the change that made it unneeded (or the failed commit that would
-/// have needed it) is settled. The change is committed already, so a failure
-/// is not answered: the withdrawal is queued as a job, which retries it. When
-/// even that fails, it is logged, and the next sweep of orphaned files removes
-/// the copy as a last resort.
+/// after the failed commit of a publish or a file replacement, which leaves no
+/// transaction to queue a job in. A failure is not answered: the withdrawal is
+/// queued as a job, which retries it. When even that fails, it is logged, and
+/// the next sweep of orphaned files removes the copy as a last resort.
 pub async fn withdraw_file(state: &AppState, asset: Uuid) {
     let Err(error) = media::withdraw_document(state, asset).await else {
         return;
