@@ -181,8 +181,13 @@ superuser_sign_in() {
 expect_sign_in() {
     local out
     if out="$(superuser_sign_in "$1" 2>&1)"; then
-        [ "$2" = works ] && [ "$out" = "1" ] && return 0
-        echo "infra-test: $3: the sign-in worked, want it refused (got: $out)" >&2
+        if [ "$2" != works ]; then
+            echo "infra-test: $3: the sign-in worked, want it refused (got: $out)" >&2
+        elif [ "$out" != "1" ]; then
+            echo "infra-test: $3: the sign-in worked but did not answer 1 (got: $out)" >&2
+        else
+            return 0
+        fi
         return 1
     fi
     if [ "$2" = refused ] && echo "$out" | grep -q 'password authentication failed'; then
