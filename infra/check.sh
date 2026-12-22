@@ -252,22 +252,26 @@ echo "  user_env.yml works without them"
 # the rules that open no port however nft prints them, and give a verdict, not
 # a crash, on the ones it cannot judge.
 echo "check-infra: the ruleset checker"
-# ruleset <left> <op> <right>: the role's rules plus one accept rule with that match
-ruleset() {
+# sample <policy> <expressions>: the role's rules, with that policy, plus one more rule
+sample() {
     python3 -I -c '
 import json, sys
 
-left, op, right = json.loads(sys.argv[1]), sys.argv[2], json.loads(sys.argv[3])
-chain = {"family": "inet", "table": "filter", "name": "input", "hook": "input", "policy": "drop"}
+chain = {"family": "inet", "table": "filter", "name": "input", "hook": "input", "policy": sys.argv[1]}
 
 
-def rule(match):
-    return {"rule": {"family": "inet", "table": "filter", "chain": "input", "expr": [{"match": match}, {"accept": None}]}}
+def rule(expr):
+    return {"rule": {"family": "inet", "table": "filter", "chain": "input", "expr": expr}}
 
 
 ports = {"left": {"payload": {"protocol": "tcp", "field": "dport"}}, "op": "==", "right": {"set": [22, 80, 443]}}
-print(json.dumps({"nftables": [{"chain": chain}, rule(ports), rule({"left": left, "op": op, "right": right})]}))
+extra = json.loads(sys.argv[2])
+print(json.dumps({"nftables": [{"chain": chain}, rule([{"match": ports}, {"accept": None}]), rule(extra)]}))
 ' "$@"
+}
+# ruleset <left> <op> <right>: the role's rules plus one accept rule with that match
+ruleset() {
+    sample drop "[{\"match\":{\"left\":$1,\"op\":\"$2\",\"right\":$3}},{\"accept\":null}]"
 }
 # expect_verdict <harmless|refused> <left> <op> <right>
 expect_verdict() {
@@ -298,6 +302,23 @@ expect_verdict refused "$state" in '{"range":["established","related"]}'
 expect_verdict refused "$proto" == '{"map":{"key":"icmp"}}'
 expect_verdict refused "$iif" == '"@interfaces"'
 echo "  accepts sets of harmless members, refuses what it cannot judge"
+# What the checker is there to catch, each refused for its own reason.
+# expect_refusal <message> <policy> <expressions of one more rule>
+expect_refusal() {
+    if sample "$2" "$3" | python3 -I infra/test/ruleset.py >"$work/ruleset.log" 2>&1; then
+        echo "check-infra: the ruleset checker passed policy $2 with the rule $3" >&2
+        exit 1
+    fi
+    grep -qF "AssertionError: $1" "$work/ruleset.log" ||
+        { cat "$work/ruleset.log" >&2; echo "check-infra: the ruleset checker refused '$3' (policy $2) without saying: $1" >&2; exit 1; }
+}
+port_8080='{"match":{"left":{"payload":{"protocol":"tcp","field":"dport"}},"op":"==","right":8080}}'
+loopback="{\"match\":{\"left\":$iif,\"op\":\"==\",\"right\":\"lo\"}}"
+expect_refusal "accepted tcp ports [22, 80, 443, 8080]" drop "[$port_8080,{\"accept\":null}]"
+expect_refusal "an accept rule that is not for a port" drop '[{"accept":null}]'
+expect_refusal "a rule leaves the input chain" drop '[{"jump":{"target":"other"}}]'
+expect_refusal "want one input chain with policy drop" accept "[$loopback,{\"accept\":null}]"
+echo "  refuses an extra port, an accept without a match, a jump and policy accept"
 
 # The expectation the infra test compares restic's forget with. A count of 0
 # switches its rule off, as restic 0.20 does: no monthly snapshot is kept, and
