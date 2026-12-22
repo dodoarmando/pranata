@@ -2,7 +2,10 @@
 
 use std::{
     io::{Read, Write},
-    sync::{Arc, Mutex, OnceLock},
+    sync::{
+        Arc, Mutex, OnceLock,
+        atomic::{AtomicUsize, Ordering},
+    },
 };
 
 use async_trait::async_trait;
@@ -238,6 +241,58 @@ impl Storage for RecordingStorage {
     }
 
     async fn delete(&self, rel: &str) -> anyhow::Result<()> {
+        self.inner.delete(rel).await
+    }
+
+    async fn modified(&self, rel: &str) -> anyhow::Result<Option<time::OffsetDateTime>> {
+        self.inner.modified(rel).await
+    }
+
+    async fn list(&self, prefix: &str) -> anyhow::Result<Vec<StoredFile>> {
+        self.inner.list(prefix).await
+    }
+}
+
+/// A [`Storage`] whose next few deletes fail, as a full or unreachable disk
+/// would; everything else passes through.
+#[allow(dead_code)]
+pub struct FlakyStorage {
+    inner: LocalStorage,
+    failing_deletes: AtomicUsize,
+}
+
+#[allow(dead_code)]
+impl FlakyStorage {
+    #[must_use]
+    pub fn new(inner: LocalStorage) -> Arc<Self> {
+        Arc::new(Self {
+            inner,
+            failing_deletes: AtomicUsize::new(0),
+        })
+    }
+
+    /// Make the next `n` deletes fail.
+    pub fn fail_deletes(&self, n: usize) {
+        self.failing_deletes.store(n, Ordering::SeqCst);
+    }
+}
+
+#[async_trait]
+impl Storage for FlakyStorage {
+    async fn put(&self, rel: &str, bytes: Bytes) -> anyhow::Result<()> {
+        self.inner.put(rel, bytes).await
+    }
+
+    async fn get(&self, rel: &str) -> anyhow::Result<Bytes> {
+        self.inner.get(rel).await
+    }
+
+    async fn delete(&self, rel: &str) -> anyhow::Result<()> {
+        let fails = self
+            .failing_deletes
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+            .is_ok();
+        anyhow::ensure!(!fails, "storage refused to delete {rel}");
         self.inner.delete(rel).await
     }
 
