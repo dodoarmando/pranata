@@ -329,6 +329,18 @@ for path in / /api/healthz /media/probe.txt; do
 done
 echo "  no Server header on /, /api/healthz and /media/"
 
+echo "infra-test: port 80 redirects to https and names no server"
+headers="$(in_container curl -s -o /dev/null -D - 'http://localhost/berita?q=a%20b&page=2' | tr -d '\r')"
+echo "$headers" | sed 's/^/  /'
+echo "$headers" | head -n 1 | grep -qx 'HTTP/1.1 308 Permanent Redirect' ||
+    { echo "infra-test: port 80 does not answer with a permanent redirect" >&2; exit 1; }
+echo "$headers" | grep -qixF 'location: https://localhost/berita?q=a%20b&page=2' ||
+    { echo "infra-test: port 80 does not redirect to the same host, path and query over https" >&2; exit 1; }
+if echo "$headers" | grep -qi '^server:'; then
+    echo "infra-test: port 80 names the server software" >&2
+    exit 1
+fi
+
 echo "infra-test: caddy unit is read-only"
 caddy_state="$(as_pranata "podman inspect --format '{{.HostConfig.ReadonlyRootfs}} {{len .EffectiveCaps}}' pranata-caddy")"
 caddy_security="$(as_pranata "podman inspect --format '{{json .HostConfig.SecurityOpt}}' pranata-caddy")"
