@@ -1085,6 +1085,39 @@ async fn sweep_removes_orphans_only(pool: PgPool) {
     assert!((next - 86_400.0).abs() < 60.0, "next sweep in {next} s");
 }
 
+#[sqlx::test]
+async fn sweep_removes_old_temp_files_only(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let name = || format!(".{}.tmp", uuid::Uuid::new_v4());
+    let left_behind = [
+        format!("originals/ab/{}", name()),
+        format!("public/cd/{}", name()),
+    ];
+    let fresh = format!("originals/ab/{}", name());
+    let not_ours = "originals/ab/.notes.tmp".to_owned();
+    for rel in left_behind.iter().chain([&fresh, &not_ours]) {
+        h.state
+            .storage
+            .put(rel, bytes::Bytes::from_static(b"x"))
+            .await
+            .unwrap();
+    }
+    for rel in left_behind.iter().chain([&not_ours]) {
+        age_file(&h, rel, std::time::Duration::from_hours(2));
+    }
+
+    pranata::media::sweep_orphans(&h.state).await.unwrap();
+
+    for rel in &left_behind {
+        assert!(h.state.storage.get(rel).await.is_err(), "{rel}");
+    }
+    assert!(
+        h.state.storage.get(&fresh).await.is_ok(),
+        "an upload may be writing it right now"
+    );
+    assert!(h.state.storage.get(&not_ours).await.is_ok());
+}
+
 /// Storage that, at the sweep's re-check of a candidate, lets an identical upload land: the
 /// file is rewritten and an asset row owns its hex, as it happens when an
 /// upload runs between the sweep's listing and its deletion. It fires once, on the first

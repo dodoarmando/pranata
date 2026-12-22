@@ -254,8 +254,9 @@ const ORPHAN_GRACE: time::Duration = time::Duration::hours(1);
 
 /// The `SweepOrphanFiles` job: delete files under `originals/` and `public/`
 /// that are older than an hour and whose hex name has no `media_assets` row,
-/// the raw uploads of images that failed for good, and public PDFs that no
-/// Published document uses. An upload writes its file inside the transaction
+/// the raw uploads of images that failed for good, public PDFs that no
+/// Published document uses, and temporary files of that age, which a crash left
+/// behind. An upload writes its file inside the transaction
 /// that inserts the row, so the grace period keeps the sweep away from rows
 /// that are not committed yet.
 ///
@@ -266,10 +267,15 @@ pub async fn sweep_orphans(state: &AppState) -> Result<()> {
     let mut old = Vec::new();
     for prefix in ["originals", "public"] {
         for file in state.storage.list(prefix).await? {
-            if file.modified < cutoff
-                && let Some(name) = owner_hex(&file.path)
-            {
+            if file.modified >= cutoff {
+                continue;
+            }
+            if let Some(name) = owner_hex(&file.path) {
                 old.push((name.to_owned(), file.path));
+            } else if storage::is_temp_file(&file.path) {
+                // Its name is never used twice, so nothing to check again.
+                tracing::info!(path = %file.path, "deleting a temporary file left behind");
+                state.storage.delete(&file.path).await?;
             }
         }
     }

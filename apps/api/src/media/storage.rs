@@ -82,6 +82,41 @@ impl LocalStorage {
     }
 }
 
+/// The name of the file [`LocalStorage`] writes before it renames it.
+fn temp_name(id: Uuid) -> String {
+    format!(".{id}.tmp")
+}
+
+/// Whether `path` names such a temporary file, exactly as [`temp_name`] makes
+/// it. One that a crash left behind is for the orphan sweep to delete.
+pub(crate) fn is_temp_file(path: &str) -> bool {
+    path.rsplit('/').next().is_some_and(|name| {
+        name.strip_prefix('.')
+            .and_then(|rest| rest.strip_suffix(".tmp"))
+            .and_then(|id| Uuid::parse_str(id).ok())
+            .is_some_and(|id| temp_name(id) == name)
+    })
+}
+
+/// Run `write`, which fills `temp`, then move it to `path`. When either step
+/// fails, `temp` is removed: a partial upload still carries its metadata.
+async fn move_into_place(
+    temp: &Path,
+    path: &Path,
+    write: impl Future<Output = std::io::Result<()>> + Send,
+) -> Result<()> {
+    let moved = match write.await {
+        Ok(()) => tokio::fs::rename(temp, path)
+            .await
+            .with_context(|| format!("moving into {}", path.display())),
+        Err(error) => Err(error).with_context(|| format!("writing {}", temp.display())),
+    };
+    if moved.is_err() {
+        let _ = tokio::fs::remove_file(temp).await;
+    }
+    moved
+}
+
 #[async_trait]
 impl Storage for LocalStorage {
     async fn put(&self, rel: &str, bytes: Bytes) -> Result<()> {
@@ -91,15 +126,8 @@ impl Storage for LocalStorage {
             .await
             .with_context(|| format!("creating {}", dir.display()))?;
         // Write beside the target and rename, so the file appears whole.
-        let temp = dir.join(format!(".{}.tmp", Uuid::new_v4()));
-        tokio::fs::write(&temp, &bytes)
-            .await
-            .with_context(|| format!("writing {}", temp.display()))?;
-        if let Err(error) = tokio::fs::rename(&temp, &path).await {
-            let _ = tokio::fs::remove_file(&temp).await;
-            return Err(error).with_context(|| format!("moving into {}", path.display()));
-        }
-        Ok(())
+        let temp = dir.join(temp_name(Uuid::new_v4()));
+        move_into_place(&temp, &path, tokio::fs::write(&temp, &bytes)).await
     }
 
     async fn get(&self, rel: &str) -> Result<Bytes> {
@@ -191,6 +219,38 @@ mod tests {
         );
         let leftovers = std::fs::read_dir(storage.root.join("a/b")).unwrap().count();
         assert_eq!(leftovers, 1, "no temp file may remain");
+    }
+
+    #[tokio::test]
+    async fn a_failed_write_leaves_no_temp_file() {
+        let storage = storage();
+        std::fs::create_dir_all(&storage.root).unwrap();
+        let temp = storage.root.join(temp_name(Uuid::new_v4()));
+        let path = storage.root.join("photo.jpg");
+        // As a full disk would: part of the bytes arrive, then the write fails.
+        let partial = async {
+            tokio::fs::write(&temp, b"half a ph").await?;
+            Err(std::io::ErrorKind::StorageFull.into())
+        };
+        assert!(move_into_place(&temp, &path, partial).await.is_err());
+        assert!(!temp.exists(), "the partial file must be removed");
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn only_a_temp_name_of_our_own_is_a_temp_file() {
+        let ours = temp_name(Uuid::new_v4());
+        assert!(is_temp_file(&format!("originals/ab/{ours}")));
+        assert!(is_temp_file(&ours));
+        for other in [
+            ".notes.tmp",
+            ".3f2b8c1e9a4d4f6bb0c2d5e7f8a9b0c1.tmp",
+            ".3F2B8C1E-9A4D-4F6B-B0C2-D5E7F8A9B0C1.tmp",
+            "3f2b8c1e-9a4d-4f6b-b0c2-d5e7f8a9b0c1.tmp",
+            ".3f2b8c1e-9a4d-4f6b-b0c2-d5e7f8a9b0c1.jpg",
+        ] {
+            assert!(!is_temp_file(&format!("originals/ab/{other}")), "{other}");
+        }
     }
 
     #[tokio::test]
