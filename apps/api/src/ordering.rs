@@ -2,9 +2,66 @@
 
 use std::collections::HashSet;
 
+use anyhow::Context;
+use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
-use crate::ApiError;
+use crate::writes::{self, enqueue_purge, lock_village};
+use crate::{ApiError, ids::UserId};
+
+/// A status-less ordered list that [`reorder`] can reorder. An implementation
+/// holds its two queries, which `SQLx` needs as literals (D-39).
+pub(crate) trait OrderedList {
+    /// The `object_type` of its Audit Entries.
+    const OBJECT_TYPE: &'static str;
+    /// What the Audit Entry's summary calls the list.
+    const PLURAL: &'static str;
+
+    /// Every id, in order.
+    fn ids(conn: &mut PgConnection) -> impl Future<Output = sqlx::Result<Vec<Uuid>>> + Send;
+
+    /// Give each of `ids` the position at the same index of `positions`.
+    fn set_positions(
+        conn: &mut PgConnection,
+        ids: &[Uuid],
+        positions: &[i32],
+    ) -> impl Future<Output = sqlx::Result<()>> + Send;
+}
+
+/// Put the list in the submitted order: one transaction, under the Village
+/// lock, holds the positions, the Audit Entry and the cache purge job, whose
+/// id is returned. `None` when `ids` is already the current order: nothing is
+/// written.
+///
+/// # Errors
+/// 422 `order_mismatch` unless `ids` is exactly the current list; 404
+/// `village_not_initialized`.
+pub(crate) async fn reorder<L: OrderedList>(
+    db: &PgPool,
+    actor: UserId,
+    ids: &[Uuid],
+) -> Result<Option<i64>, ApiError> {
+    let mut tx = db.begin().await.context("starting transaction")?;
+    lock_village(&mut tx).await?;
+    let current = L::ids(&mut tx)
+        .await
+        .with_context(|| format!("reading the {}", L::PLURAL.to_lowercase()))?;
+    check_order(ids, &current)?;
+    if ids == current.as_slice() {
+        tx.commit()
+            .await
+            .context("ending a reorder that changed nothing")?;
+        return Ok(None);
+    }
+    let positions: Vec<i32> = (0..).take(ids.len()).collect();
+    L::set_positions(&mut tx, ids, &positions)
+        .await
+        .with_context(|| format!("reordering the {}", L::PLURAL.to_lowercase()))?;
+    writes::record_reorder(&mut tx, actor, L::OBJECT_TYPE, L::PLURAL).await?;
+    let job = enqueue_purge(&mut tx).await?;
+    tx.commit().await.context("committing the order")?;
+    Ok(Some(job))
+}
 
 /// A reorder must name every current id exactly once.
 ///
