@@ -23,6 +23,7 @@ use crate::{
     ApiError, AppState, FieldError,
     audit::{self, AuditAction, NewAuditEntry},
     ids::{ContentId, UserId},
+    jobs::{self, Job},
     media::{self, document_public_path, variant_url},
     writes::{self, Outcome, enqueue_purge, invalid},
 };
@@ -580,12 +581,37 @@ pub async fn publish_file(
 /// Withdraw the public copy of `asset` once no Published document needs it,
 /// after the change that made it unneeded (or the failed commit that would
 /// have needed it) is settled. The change is committed already, so a failure
-/// is logged rather than answered: the next sweep of orphaned files removes
-/// the copy.
+/// is not answered: the withdrawal is queued as a job, which retries it. When
+/// even that fails, it is logged, and the next sweep of orphaned files removes
+/// the copy as a last resort.
 pub async fn withdraw_file(state: &AppState, asset: Uuid) {
-    if let Err(error) = media::withdraw_document(state, asset).await {
-        tracing::warn!(%asset, error = ?error, "could not withdraw a public pdf; the sweep will");
+    let Err(error) = media::withdraw_document(state, asset).await else {
+        return;
+    };
+    match queue_withdrawal(&state.db, asset).await {
+        Ok(()) => tracing::warn!(
+            %asset,
+            error = ?error,
+            "could not withdraw a public pdf; queued a job to retry"
+        ),
+        Err(enqueue_error) => tracing::error!(
+            %asset,
+            error = ?error,
+            enqueue_error = ?enqueue_error,
+            "could not withdraw a public pdf or queue a retry; the sweep will"
+        ),
     }
+}
+
+async fn queue_withdrawal(db: &PgPool, asset: Uuid) -> anyhow::Result<()> {
+    let mut conn = db.acquire().await.context("acquiring a connection")?;
+    jobs::enqueue(
+        &mut conn,
+        Job::WithdrawDocument { asset_id: asset },
+        OffsetDateTime::now_utc(),
+    )
+    .await?;
+    Ok(())
 }
 
 /// A page of Published documents, newest fiscal year first and the newest

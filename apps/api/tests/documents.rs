@@ -5,11 +5,12 @@ use axum::{
     body::Body,
     http::{Method, Request, StatusCode, header},
 };
+use common::{FlakyStorage, RecordingStorage};
 use content_harness::{CONTENT, Harness, Reply};
 use http_body_util::BodyExt;
 use pranata::{
     jobs::{self, Job},
-    media::document_public_path,
+    media::{LocalStorage, Storage, document_public_path},
 };
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -693,4 +694,105 @@ async fn a_role_without_content_permissions_is_403(pool: PgPool) {
         .await;
     assert_eq!(reply.status, StatusCode::FORBIDDEN, "{}", reply.body);
     assert_eq!(reply.code(), "permission_denied");
+}
+
+/// Rebuild the app of `h` on top of `storage`; sessions live in the database,
+/// so they stay signed in.
+fn use_storage(h: &mut Harness, storage: std::sync::Arc<dyn Storage>) {
+    h.state.storage = storage;
+    h.app = pranata::app(h.state.clone());
+}
+
+fn local_storage(h: &Harness) -> LocalStorage {
+    LocalStorage::new(h.state.config.media_dir.clone())
+}
+
+#[sqlx::test]
+async fn failed_withdrawal_is_retried_by_a_job(pool: PgPool) {
+    let mut h = Harness::new(pool).await;
+    let flaky = FlakyStorage::new(local_storage(&h));
+    use_storage(&mut h, flaky.clone());
+    let asset = h.upload_pdf("a").await;
+    let id = h.draft_document("APBDes", "apbdes", 2027, &asset).await;
+    h.publish_document(&id).await;
+
+    flaky.fail_deletes(1);
+    h.unpublish_document(&id).await;
+    assert!(h.is_public(&asset).await, "the delete failed");
+    let queued: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM jobs WHERE kind = 'withdraw_document'")
+            .fetch_one(&h.pool)
+            .await
+            .unwrap();
+    assert_eq!(queued, 1);
+
+    while jobs::claim_and_run(&h.state).await.unwrap() {}
+    assert!(!h.is_public(&asset).await);
+}
+
+#[sqlx::test]
+async fn a_failed_publish_commit_withdraws_the_copy(pool: PgPool) {
+    let mut h = Harness::new(pool).await;
+    let recorder = RecordingStorage::new(local_storage(&h));
+    use_storage(&mut h, recorder.clone());
+    let asset = h.upload_pdf("a").await;
+    let id = h.draft_document("APBDes", "apbdes", 2027, &asset).await;
+    // Every audit entry written from now on fails its transaction at commit.
+    sqlx::query(
+        "CREATE FUNCTION fail_commit() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN RAISE EXCEPTION 'marked at commit'; END $$",
+    )
+    .execute(&h.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "CREATE CONSTRAINT TRIGGER fail_commit AFTER INSERT ON audit_entries
+         DEFERRABLE INITIALLY DEFERRED
+         FOR EACH ROW EXECUTE FUNCTION fail_commit()",
+    )
+    .execute(&h.pool)
+    .await
+    .unwrap();
+
+    let reply = h.move_document(&id, "publish").await;
+
+    assert_eq!(reply.status, StatusCode::INTERNAL_SERVER_ERROR);
+    let path = h.public_path(&asset).await;
+    assert!(
+        recorder.puts().contains(&path),
+        "the copy was made before the commit"
+    );
+    assert!(!h.is_public(&asset).await);
+}
+
+#[sqlx::test]
+async fn concurrent_publish_and_withdraw_of_a_shared_file_keep_it_public(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let asset = h.upload_pdf("a").await;
+    let first = h.draft_document("APBDes", "apbdes", 2027, &asset).await;
+    let second = h
+        .draft_document("Salinan APBDes", "apbdes", 2027, &asset)
+        .await;
+    h.publish_document(&first).await;
+
+    // Hold the asset's row so the publish and the withdrawal overlap, the
+    // publish first in line.
+    let mut holder = h.pool.begin().await.unwrap();
+    sqlx::query("SELECT id FROM media_assets FOR NO KEY UPDATE")
+        .execute(&mut *holder)
+        .await
+        .unwrap();
+    tokio::join!(
+        h.publish_document(&second),
+        async {
+            common::wait_for_lock_waits(&h.pool, 1).await;
+            h.unpublish_document(&first).await;
+        },
+        async {
+            common::wait_for_lock_waits(&h.pool, 2).await;
+            holder.commit().await.unwrap();
+        }
+    );
+
+    assert!(h.is_public(&asset).await);
 }

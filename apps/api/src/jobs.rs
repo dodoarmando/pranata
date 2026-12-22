@@ -47,6 +47,9 @@ pub enum Job {
     /// Delete stored media files that nothing needs any more. Its done mark
     /// queues the next sweep.
     SweepOrphanFiles,
+    /// Delete the public copy of a PDF that no Published document uses, after
+    /// the withdrawal that follows a change failed.
+    WithdrawDocument { asset_id: Uuid },
 }
 
 impl Job {
@@ -234,6 +237,7 @@ async fn handle(state: AppState, job: Job) -> Result<()> {
         Job::ProcessImage { asset_id } => media::process_asset(&state, asset_id).await,
         Job::PurgePublicCache => state.purger.purge_all().await,
         Job::SweepOrphanFiles => media::sweep_orphans(&state).await,
+        Job::WithdrawDocument { asset_id } => media::withdraw_document(&state, asset_id).await,
     }
 }
 

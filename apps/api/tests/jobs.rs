@@ -379,6 +379,7 @@ async fn lease_follows_the_kind(pool: PgPool) {
     assert!((purge - 30.0).abs() < 5.0, "purge lease {purge} s");
     assert!((image - 600.0).abs() < 5.0, "image lease {image} s");
     assert!((Job::lease_secs("sweep_orphan_files") - 600.0).abs() < f64::EPSILON);
+    assert!((Job::lease_secs("withdraw_document") - 300.0).abs() < f64::EPSILON);
     assert!((Job::lease_secs("something_else") - 300.0).abs() < f64::EPSILON);
 }
 
