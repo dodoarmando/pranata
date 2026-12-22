@@ -98,7 +98,7 @@ grep -q "pranata-api:0.3.0 returned HTTP 500" "$work/err" || fail "registry erro
 echo "ok: a registry error fails instead of falling back"
 
 # Refused access, at either request: a private or missing package.
-private="is private or missing; make the package public or log in with read:packages"
+private="is private or missing; this lookup is anonymous, so the package must be public"
 for code in 401 403; do
     for request in FAKE_TOKEN_STATUS FAKE_STATUS; do
         if out="$(export "$request=$code"; FAKE_PUBLISHED="$all" run 2>"$work/err")"; then
