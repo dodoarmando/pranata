@@ -419,18 +419,24 @@ test.describe("a user who is not an administrator", () => {
 	test.use({ storageState: sessionFile("manager") });
 
 	test("a user manager is not offered the Administrator role", async ({
-		page,
+		browser,
 	}) => {
+		// A User of its own with user.manage and no role.manage: the shared
+		// manager holds both, and either one lets the Roles load.
 		const admin = await withSudo(await sessionApi("access"));
-		const within = await aRole(admin, `Pengelola Pengguna ${tag()}`, [
+		const { role: within, user } = await aMember(admin, "Pengelola", [
 			"user.manage",
 			"audit.read",
 		]);
-		const beyond = await aRole(admin, `Kontributor Web ${tag()}`, [
-			"content.write",
-		]);
+		const beyond = await aRole(admin, `Penulis ${tag()}`, ["content.write"]);
 		await admin.context.dispose();
 
+		const context = await newContext(browser);
+		expect((await redeem(context.request, user.link, PASSWORD)).status()).toBe(
+			204,
+		);
+		await signIn(context.request, user.username, PASSWORD);
+		const page = await context.newPage();
 		await page.goto("/admin/sistem/pengguna");
 		await page.getByRole("button", { name: "Tambah pengguna" }).click();
 		await page.getByLabel("Peran", { exact: true }).click();
@@ -441,6 +447,7 @@ test.describe("a user who is not an administrator", () => {
 		await expect(page.getByRole("option", { name: beyond.name })).toHaveCount(
 			0,
 		);
+		await context.close();
 	});
 
 	test("users screen follows canManage", async ({ page }) => {
