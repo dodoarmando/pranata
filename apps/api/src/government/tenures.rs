@@ -57,17 +57,6 @@ pub struct TenureDetail {
     pub decree_number: Option<String>,
 }
 
-impl TenureDetail {
-    fn summary(&self) -> TenureSummary {
-        TenureSummary {
-            id: self.id,
-            official: self.official.clone(),
-            kind: self.kind,
-            starts_on: self.starts_on,
-        }
-    }
-}
-
 /// Which Tenures a listing shows.
 #[derive(Debug, Clone, Copy, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
@@ -300,23 +289,67 @@ pub async fn list(
     details(db, found).await
 }
 
-/// The active Tenure of each Position, by Position id.
-pub(super) async fn current(db: &PgPool) -> Result<HashMap<Uuid, TenureSummary>, ApiError> {
-    Ok(list(db, Some(TenureStatus::Active))
-        .await?
+/// The active Tenure of each of `positions`, by Position id.
+async fn current(
+    db: &PgPool,
+    positions: &[Uuid],
+) -> Result<HashMap<Uuid, TenureSummary>, ApiError> {
+    let rows = sqlx::query!(
+        "SELECT t.position_id, t.id, t.kind, t.starts_on, o.id AS official_id, o.name, o.nipd,
+                o.photo_asset_id
+         FROM tenures t
+         JOIN officials o ON o.id = t.official_id
+         WHERE t.ends_on IS NULL AND t.position_id = ANY($1)",
+        positions,
+    )
+    .fetch_all(db)
+    .await
+    .context("reading the current Tenures")?;
+    let photos: Vec<Uuid> = rows.iter().filter_map(|row| row.photo_asset_id).collect();
+    let refs = media::refs(db, &photos).await?;
+    Ok(rows
         .into_iter()
-        .map(|tenure| (tenure.position.id.0, tenure.summary()))
-        .collect())
+        .map(|row| -> anyhow::Result<_> {
+            let summary = TenureSummary {
+                id: TenureId(row.id),
+                official: OfficialRef {
+                    id: OfficialId(row.official_id),
+                    name: row.name,
+                    nipd: row.nipd,
+                    photo: row.photo_asset_id.and_then(|id| refs.get(&id).cloned()),
+                },
+                kind: TenureKind::from_db(&row.kind)?,
+                starts_on: row.starts_on,
+            };
+            Ok((row.position_id, summary))
+        })
+        .collect::<anyhow::Result<_>>()?)
 }
 
 /// The titles of the Positions each Official holds now, in Position order.
 pub(crate) async fn held_titles(db: &PgPool) -> Result<HashMap<Uuid, Vec<String>>, ApiError> {
+    let rows = sqlx::query!(
+        r#"SELECT t.official_id, p.kind AS position_kind, p.name AS position_name,
+                  h.name AS "hamlet_name?", v.hamlet_term
+           FROM tenures t
+           JOIN positions p ON p.id = t.position_id
+           LEFT JOIN region_units h ON h.id = p.hamlet_id
+           JOIN village v ON v.id = 1
+           WHERE t.ends_on IS NULL
+           ORDER BY p.position, t.starts_on DESC, t.id"#
+    )
+    .fetch_all(db)
+    .await
+    .context("reading the held Positions")?;
     let mut titles: HashMap<Uuid, Vec<String>> = HashMap::new();
-    for tenure in list(db, Some(TenureStatus::Active)).await? {
-        titles
-            .entry(tenure.official.id.0)
-            .or_default()
-            .push(tenure.position.title);
+    for row in rows {
+        let title = position_title(
+            PositionKind::from_db(&row.position_kind)?,
+            row.position_name.as_deref(),
+            row.hamlet_name.as_deref(),
+            &row.hamlet_term,
+        );
+        titles.entry(row.official_id).or_default().push(title);
     }
     Ok(titles)
 }
@@ -359,7 +392,8 @@ pub(super) async fn with_current(
     db: &PgPool,
     mut positions: Vec<super::positions::PositionDetail>,
 ) -> Result<Vec<super::positions::PositionDetail>, ApiError> {
-    let mut current = current(db).await?;
+    let ids: Vec<Uuid> = positions.iter().map(|position| position.id.0).collect();
+    let mut current = current(db, &ids).await?;
     for position in &mut positions {
         position.current = current.remove(&position.id.0);
     }
