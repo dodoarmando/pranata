@@ -22,6 +22,10 @@ import {
 	getSetPasswordWithAccessLinkUrl,
 } from "../../src/api/generated/auth/auth";
 import {
+	getPublishContentUrl,
+	getSubmitContentUrl,
+} from "../../src/api/generated/content/content";
+import {
 	getCreateOfficialUrl,
 	getCreatePositionUrl,
 	getCreateTenureUrl,
@@ -31,11 +35,17 @@ import {
 	getListIndeksDesaEditionsUrl,
 } from "../../src/api/generated/indeks-desa/indeks-desa";
 import { getCreateInstitutionUrl } from "../../src/api/generated/institutions/institutions";
+import {
+	getGetMediaUrl,
+	getUploadMediaUrl,
+} from "../../src/api/generated/media/media";
 import type {
 	CreatedUser,
 	Edition,
+	MediaAsset,
 	Member,
 	NewPosition,
+	NewsPost,
 	Permission,
 	PositionDetail,
 	Profile,
@@ -44,6 +54,7 @@ import type {
 	VillageSettings,
 	VillageSettingsUpdate,
 } from "../../src/api/generated/model";
+import { getCreateNewsPostUrl } from "../../src/api/generated/news/news";
 import {
 	getCreateHamletUrl,
 	getCreateRegionChildUrl,
@@ -62,7 +73,7 @@ import {
 	getPutVillageBoundaryUrl,
 	getPutVillageMapUrl,
 } from "../../src/api/generated/village-map/village-map";
-import { SEED } from "../seed/site-seed";
+import { doc, SEED } from "../seed/site-seed";
 import {
 	ORIGIN,
 	sessionFile,
@@ -72,6 +83,9 @@ import {
 	VILLAGE_ADMIN_PASSWORD,
 	VILLAGE_ADMIN_USERNAME,
 	villageAdminAccessLink,
+	WEBSITE_ADMIN_PASSWORD,
+	WEBSITE_ADMIN_USERNAME,
+	websiteAdminAccessLink,
 } from "../stack";
 
 export { sessionFile };
@@ -96,6 +110,11 @@ export const ADMINISTRATORS = {
 		password: VILLAGE_ADMIN_PASSWORD,
 		accessLink: villageAdminAccessLink,
 	},
+	content: {
+		username: WEBSITE_ADMIN_USERNAME,
+		password: WEBSITE_ADMIN_PASSWORD,
+		accessLink: websiteAdminAccessLink,
+	},
 } satisfies Record<string, Administrator>;
 
 // A User who manages accounts without being an Administrator, shared by the
@@ -107,7 +126,20 @@ export const MANAGER = {
 	permissions: ["user.manage", "role.manage", "audit.read"] as Permission[],
 };
 
-export type SessionName = keyof typeof ADMINISTRATORS | "manager";
+// A User who writes content but cannot publish it, shared likewise.
+export const WRITER = {
+	username: "penulis",
+	password: "penulis-password-123",
+	displayName: "Penulis Konten",
+	permissions: ["content.write"] as Permission[],
+};
+
+// The sessions of Users who are not Administrators.
+export const SHARED_USERS = { manager: MANAGER, writer: WRITER };
+
+export type SessionName =
+	| keyof typeof ADMINISTRATORS
+	| keyof typeof SHARED_USERS;
 
 // For a context that must not inherit the spec's saved session.
 export const ANONYMOUS = { cookies: [], origins: [] };
@@ -150,6 +182,17 @@ export async function arrange(context: APIRequestContext) {
 		post: <T>(path: string, data?: unknown) => send<T>("POST", path, data),
 		put: <T>(path: string, data: unknown) => send<T>("PUT", path, data),
 		delete: (path: string) => send<void>("DELETE", path),
+		upload: async (
+			kind: "image" | "document",
+			file: { name: string; mimeType: string; buffer: Buffer },
+		): Promise<MediaAsset> => {
+			const response = await context.post(getUploadMediaUrl(), {
+				headers: { "x-csrf-token": csrf },
+				multipart: { kind, file },
+			});
+			expect(response.ok(), `upload ${file.name}`).toBeTruthy();
+			return response.json();
+		},
 		// Opens Sudo Mode for 10 minutes. A test that needs it calls this itself.
 		sudo: (password: string) =>
 			send<void>("POST", getConfirmSudoUrl(), { password }),
@@ -187,6 +230,90 @@ export async function redeem(
 ) {
 	return context.post(getSetPasswordWithAccessLinkUrl(), {
 		data: { token: new URL(link).hash.slice(1), password },
+	});
+}
+
+// A User of the test's own, on a Role of its own. Needs an Administrator's
+// password, for Sudo Mode. The User has no password until `link` is redeemed.
+export async function aLinkedUser(
+	admin: Api,
+	adminPassword: string,
+	permissions: Permission[],
+) {
+	await admin.sudo(adminPassword);
+	const name = `uji-${tag()}`;
+	const role = await aRole(admin, `Peran ${name}`, permissions);
+	return aUser(admin, { username: name, displayName: name, roleId: role.id });
+}
+
+// The same, with a password set and signed in on `context`. Returns the
+// password.
+export async function aSignedInUser(
+	context: APIRequestContext,
+	admin: Api,
+	adminPassword: string,
+	permissions: Permission[],
+): Promise<string> {
+	const user = await aLinkedUser(admin, adminPassword, permissions);
+	const password = `${user.username}-password-123`;
+	expect((await redeem(context, user.link, password)).status()).toBe(204);
+	await signIn(context, user.username, password);
+	return password;
+}
+
+// The API keeps one asset per file content, so the same bytes give the same
+// asset. Answers once its variants are processed.
+export async function anAsset(
+	api: Api,
+	kind: "image" | "document",
+	file: { name: string; mimeType: string; buffer: Buffer },
+): Promise<MediaAsset> {
+	const { id } = await api.upload(kind, file);
+	let asset: MediaAsset | undefined;
+	await expect
+		.poll(
+			async () => {
+				asset = await api.get<MediaAsset>(getGetMediaUrl(id));
+				return asset.status;
+			},
+			{ timeout: 45_000 },
+		)
+		.toBe("ready");
+	return asset as MediaAsset;
+}
+
+// A Draft News Post by the signed-in User.
+export async function aNewsPost(
+	api: Api,
+	title: string,
+	options: { categoryId?: string; coverId?: string; caption?: string } = {},
+): Promise<NewsPost> {
+	return api.post(getCreateNewsPostUrl(), {
+		title,
+		body: doc(`Isi ${title}.`),
+		category_id: options.categoryId ?? null,
+		cover_asset_id: options.coverId ?? null,
+		cover_caption: options.caption ?? null,
+	});
+}
+
+type Versioned = { id: string; updated_at: string };
+
+export async function submit<T extends Versioned>(
+	api: Api,
+	item: Versioned,
+): Promise<T> {
+	return api.post(getSubmitContentUrl(item.id), {
+		updated_at: item.updated_at,
+	});
+}
+
+export async function publish<T extends Versioned & { slug?: string | null }>(
+	api: Api,
+	item: Versioned,
+): Promise<T> {
+	return api.post(getPublishContentUrl(item.id), {
+		updated_at: item.updated_at,
 	});
 }
 
