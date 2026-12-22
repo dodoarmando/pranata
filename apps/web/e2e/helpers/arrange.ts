@@ -12,6 +12,8 @@
 // Every object a test creates or changes is named with a `tag()` suffix, so
 // tests never share one, and neither does a retry or a repeat run on one pod.
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { type APIRequestContext, expect, request } from "@playwright/test";
 import {
 	getConfirmSudoUrl,
@@ -19,16 +21,57 @@ import {
 	getLoginUrl,
 	getSetPasswordWithAccessLinkUrl,
 } from "../../src/api/generated/auth/auth";
-import { getCreateOfficialUrl } from "../../src/api/generated/government/government";
-import type { CreatedUser, Permission } from "../../src/api/generated/model";
+import {
+	getCreateOfficialUrl,
+	getCreatePositionUrl,
+	getCreateTenureUrl,
+} from "../../src/api/generated/government/government";
+import {
+	getDeleteIndeksDesaEditionUrl,
+	getListIndeksDesaEditionsUrl,
+} from "../../src/api/generated/indeks-desa/indeks-desa";
+import { getCreateInstitutionUrl } from "../../src/api/generated/institutions/institutions";
+import type {
+	CreatedUser,
+	Edition,
+	Member,
+	NewPosition,
+	Permission,
+	PositionDetail,
+	Profile,
+	ProfileUpdate,
+	VillageMap,
+	VillageSettings,
+	VillageSettingsUpdate,
+} from "../../src/api/generated/model";
+import {
+	getCreateHamletUrl,
+	getCreateRegionChildUrl,
+} from "../../src/api/generated/region/region";
 import { getCreateRoleUrl } from "../../src/api/generated/roles/roles";
 import { getCreateUserUrl } from "../../src/api/generated/users/users";
+import {
+	getGetVillageProfileUrl,
+	getGetVillageSettingsUrl,
+	getPutVillageProfileUrl,
+	getPutVillageSettingsUrl,
+} from "../../src/api/generated/village/village";
+import {
+	getCreateLandmarkUrl,
+	getGetVillageMapUrl,
+	getPutVillageBoundaryUrl,
+	getPutVillageMapUrl,
+} from "../../src/api/generated/village-map/village-map";
+import { SEED } from "../seed/site-seed";
 import {
 	ORIGIN,
 	sessionFile,
 	USERS_ADMIN_PASSWORD,
 	USERS_ADMIN_USERNAME,
 	usersAdminAccessLink,
+	VILLAGE_ADMIN_PASSWORD,
+	VILLAGE_ADMIN_USERNAME,
+	villageAdminAccessLink,
 } from "../stack";
 
 export { sessionFile };
@@ -47,6 +90,11 @@ export const ADMINISTRATORS = {
 		username: USERS_ADMIN_USERNAME,
 		password: USERS_ADMIN_PASSWORD,
 		accessLink: usersAdminAccessLink,
+	},
+	village: {
+		username: VILLAGE_ADMIN_USERNAME,
+		password: VILLAGE_ADMIN_PASSWORD,
+		accessLink: villageAdminAccessLink,
 	},
 } satisfies Record<string, Administrator>;
 
@@ -191,4 +239,153 @@ export async function anOfficial(
 		name,
 	});
 	return { id, name };
+}
+
+// `title` is what the screens call it: the name, or "Kepala Dusun <Hamlet>".
+export async function aPosition(
+	api: Api,
+	position: NewPosition,
+): Promise<{ id: string; title: string }> {
+	const { id, title } = await api.post<PositionDetail>(
+		getCreatePositionUrl(),
+		position,
+	);
+	return { id, title };
+}
+
+// Running unless `endsOn` is given.
+export async function aTenure(
+	api: Api,
+	tenure: {
+		positionId: string;
+		officialId: string;
+		startsOn: string;
+		endsOn?: string;
+	},
+): Promise<void> {
+	await api.post(getCreateTenureUrl(), {
+		position_id: tenure.positionId,
+		official_id: tenure.officialId,
+		kind: "definitive",
+		starts_on: tenure.startsOn,
+		ends_on: tenure.endsOn ?? null,
+	});
+}
+
+export async function aHamlet(
+	api: Api,
+	name: string,
+): Promise<{ id: string; name: string }> {
+	const { id } = await api.post<{ id: string }>(getCreateHamletUrl(), { name });
+	return { id, name };
+}
+
+// An RW under a Hamlet, or an RT under an RW.
+export async function aRegionChild(
+	api: Api,
+	parentId: string,
+	number: number,
+): Promise<{ id: string }> {
+	return api.post(getCreateRegionChildUrl(parentId), { number });
+}
+
+export async function anInstitution(
+	api: Api,
+	name: string,
+	members: Member[] = [],
+): Promise<{ id: string; name: string }> {
+	const { id } = await api.post<{ id: string }>(getCreateInstitutionUrl(), {
+		name,
+		members,
+	});
+	return { id, name };
+}
+
+export async function aLandmark(api: Api, name: string): Promise<void> {
+	await api.post(getCreateLandmarkUrl(), {
+		name,
+		category: "education",
+		latitude: -0.46,
+		longitude: 101.64,
+	});
+}
+
+// Village Settings, the profile and the map exist once per pod: a test that
+// reads or changes one first puts it in the state it needs.
+
+// The seed's colour, Monday to Friday 08:00-15:00, no social links, "Dusun"
+// over RW over RT.
+export async function setVillageSettings(api: Api): Promise<void> {
+	const current = await api.get<VillageSettings>(getGetVillageSettingsUrl());
+	const update: VillageSettingsUpdate = {
+		hamlet_term: "Dusun",
+		region_has_rw: true,
+		primary_colour: SEED.settings.primaryColour,
+		office_hours: [1, 2, 3, 4, 5].map((day) => ({
+			day,
+			opens: "08:00",
+			closes: "15:00",
+		})),
+		social_links: [],
+		logo_asset_id: current.logo?.id ?? null,
+		office: current.office,
+		service_url: current.service_url ?? null,
+		tile_source: current.tile_source,
+		updated_at: current.updated_at,
+	};
+	await api.put(getPutVillageSettingsUrl(), update);
+}
+
+// Keeps the overview, and replaces the rest.
+export async function setVillageProfile(
+	api: Api,
+	profile: Pick<ProfileUpdate, "vision" | "missions" | "rpjmdes">,
+): Promise<void> {
+	const current = await api.get<Profile>(getGetVillageProfileUrl());
+	await api.put(getPutVillageProfileUrl(), {
+		...profile,
+		overview: current.overview ?? null,
+		updated_at: current.updated_at,
+	});
+}
+
+// The seed's office point and facts, with `change` over them.
+export async function setVillageMap(
+	api: Api,
+	change: { office?: null; north?: string } = {},
+): Promise<void> {
+	const current = await api.get<VillageMap>(getGetVillageMapUrl());
+	const { facts } = SEED.map;
+	await api.put(getPutVillageMapUrl(), {
+		office: change.office === null ? null : SEED.map.office,
+		facts: {
+			...facts,
+			borders: {
+				...facts.borders,
+				north: change.north ?? facts.borders.north,
+			},
+		},
+		updated_at: current.updated_at,
+	});
+}
+
+export async function setBoundary(api: Api): Promise<void> {
+	const file = resolve(
+		import.meta.dirname,
+		"../fixtures/boundary-polygon.geojson",
+	);
+	await api.put(
+		getPutVillageBoundaryUrl(),
+		JSON.parse(readFileSync(file, "utf8")),
+	);
+}
+
+// Editions are unique by year: a test that records one clears its year first
+// and afterwards, so the public site keeps the seed's two.
+export async function removeEditions(api: Api, years: number[]): Promise<void> {
+	const editions = await api.get<Edition[]>(getListIndeksDesaEditionsUrl());
+	for (const edition of editions) {
+		if (years.includes(edition.year))
+			await api.delete(getDeleteIndeksDesaEditionUrl(edition.id));
+	}
 }

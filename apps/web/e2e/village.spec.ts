@@ -1,22 +1,48 @@
 import { resolve } from "node:path";
 import {
-	type Browser,
-	type BrowserContext,
 	type Dialog,
 	expect,
 	type Locator,
 	type Page,
 	test,
 } from "@playwright/test";
+import { getReorderPositionsUrl } from "../src/api/generated/government/government";
+import { getReorderInstitutionsUrl } from "../src/api/generated/institutions/institutions";
+import type { RegionTree, VillageMap } from "../src/api/generated/model";
+import {
+	getDeactivateRegionUnitUrl,
+	getGetRegionTreeUrl,
+} from "../src/api/generated/region/region";
+import {
+	getGetVillageMapUrl,
+	getPutVillageMapUrl,
+} from "../src/api/generated/village-map/village-map";
+import { unitNumber } from "../src/lib/region-labels";
 import { analyzeAxe } from "./axe";
 import {
-	VILLAGE_ADMIN_PASSWORD,
-	VILLAGE_ADMIN_USERNAME,
-	villageAdminAccessLink,
-} from "./stack";
+	ADMINISTRATORS,
+	type Api,
+	aHamlet,
+	aLandmark,
+	anInstitution,
+	anOfficial,
+	aPosition,
+	aRegionChild,
+	aRole,
+	arrange,
+	aTenure,
+	aUser,
+	removeEditions,
+	sessionFile,
+	setBoundary,
+	setVillageMap,
+	setVillageProfile,
+	setVillageSettings,
+	tag,
+} from "./helpers/arrange";
+import { SEED } from "./seed/site-seed";
 
-// Village screens of R1-B. Every later R1-B task extends this file, so the
-// Administrator signs in once, in beforeAll (sign-ins share a per-IP burst).
+// Village screens of R1-B.
 const SETTINGS = "/admin/desa/pengaturan";
 const PROFILE = "/admin/desa/profil";
 const REGION = "/admin/desa/wilayah";
@@ -44,10 +70,15 @@ const TILE_HOSTS =
 const CONTRAST_COPY =
 	"Warna terlalu terang: teks putih di atasnya sulit dibaca. Pilih warna yang lebih gelap.";
 
-test.use({ viewport: { width: 1280, height: 800 } });
-// A retry of a serial block starts in the middle of its state, so it would fail
-// for the wrong reason or pass by accident: it must fail once, loudly.
-test.describe.configure({ mode: "serial", retries: 0 });
+// The years "editions on both scales" records, beside the seed's 2023 and 2024.
+const EDITION_YEARS = [2022, 2026];
+
+// Every test starts signed in as the village Administrator (auth.setup.ts) and
+// sets up what it reads, so none depends on another.
+test.use({
+	viewport: { width: 1280, height: 800 },
+	storageState: sessionFile("village"),
+});
 
 async function save(page: Page) {
 	const saved = page.waitForResponse(
@@ -93,37 +124,55 @@ async function recordTenure(
 	return dialog;
 }
 
-test.describe("village", () => {
-	let context: BrowserContext;
-	let page: Page;
+// Waits for the order to be stored, so a reload does not cut the request off.
+function waitForReorder(page: Page, path: string) {
+	return page.waitForResponse(
+		(res) =>
+			res.request().method() === "PUT" &&
+			new URL(res.url()).pathname === path &&
+			res.ok(),
+	);
+}
 
-	test.beforeAll(async ({ browser }: { browser: Browser }) => {
-		context = await browser.newContext({
-			ignoreHTTPSErrors: true,
-			viewport: { width: 1280, height: 800 },
-		});
+// RW numbers are unique in the whole Village, so a test takes one above all.
+async function freeRwNumber(api: Api): Promise<number> {
+	const tree = await api.get<RegionTree>(getGetRegionTreeUrl());
+	const taken = tree.hamlets.flatMap((h) => h.rws.map((rw) => rw.number));
+	return Math.max(0, ...taken) + 1;
+}
+
+// A Hamlet of its own with an RW and its RT 001 and 002, and its card on the
+// Wilayah screen. Needs the RW level (setVillageSettings).
+async function aRegionBranch(page: Page, api: Api) {
+	const hamlet = await aHamlet(api, `II Melur ${tag()}`);
+	const number = await freeRwNumber(api);
+	const rw = await aRegionChild(api, hamlet.id, number);
+	const rts = [
+		await aRegionChild(api, rw.id, 1),
+		await aRegionChild(api, rw.id, 2),
+	] as const;
+	const card = page.getByRole("region", { name: `Dusun ${hamlet.name}` });
+	return { rts, card, rwName: `RW ${unitNumber(number)}` };
+}
+
+// The tab's number is the number of rows under it (one more row is the header).
+async function expectTabToCountRows(page: Page, name: "Menjabat" | "Riwayat") {
+	await expect(async () => {
+		const tab = page.getByRole("tab", { name: new RegExp(`^${name}`) });
+		const rows = await page.getByRole("tabpanel").getByRole("row").count();
+		expect(await tab.textContent()).toContain(`(${rows - 1})`);
+	}).toPass();
+}
+
+test.describe("village", () => {
+	test.beforeEach(async ({ context }) => {
 		await context.route(TILE_HOSTS, (route) =>
 			route.fulfill({ contentType: "image/png", body: TILE }),
 		);
-		page = await context.newPage();
-		await page.goto(`/akses${new URL(villageAdminAccessLink()).hash}`);
-		await page.getByLabel("Kata sandi baru").fill(VILLAGE_ADMIN_PASSWORD);
-		await page.getByLabel("Ulangi kata sandi").fill(VILLAGE_ADMIN_PASSWORD);
-		await page.getByRole("button", { name: "Simpan kata sandi" }).click();
-		await expect(page).toHaveURL(/\/masuk$/);
-		await page.getByLabel("Nama pengguna").fill(VILLAGE_ADMIN_USERNAME);
-		await page
-			.getByLabel("Kata sandi", { exact: true })
-			.fill(VILLAGE_ADMIN_PASSWORD);
-		await page.getByRole("button", { name: "Masuk", exact: true }).click();
-		await expect(page).toHaveURL(/\/admin$/);
 	});
 
-	test.afterAll(async () => {
-		await context.close();
-	});
-
-	test("settings are saved and shown back", async () => {
+	test("settings are saved and shown back", async ({ page }) => {
+		await setVillageSettings(await arrange(page.request));
 		await page.goto(SETTINGS);
 		await expect(
 			page.getByRole("heading", { name: "Pengaturan desa", level: 2 }),
@@ -131,8 +180,9 @@ test.describe("village", () => {
 
 		await page.getByRole("button", { name: "Banjar", exact: true }).click();
 		await page.getByLabel("Warna utama").fill("#7A1F2B");
-		// The site seed opens Monday to Friday: closing Wednesday and opening
-		// Saturday are the changes. An unticked day opens with the default hours.
+		// The office opens Monday to Friday (setVillageSettings): closing
+		// Wednesday and opening Saturday are the changes. An unticked day opens
+		// with the default hours.
 		await page.getByRole("checkbox", { name: "Buka Rabu" }).click();
 		await page.getByRole("checkbox", { name: "Buka Sabtu" }).click();
 		await expect(page.getByLabel("Jam buka Sabtu")).toHaveValue("08:00");
@@ -169,7 +219,8 @@ test.describe("village", () => {
 		);
 	});
 
-	test("a light colour warns before saving", async () => {
+	test("a light colour warns before saving", async ({ page }) => {
+		await setVillageSettings(await arrange(page.request));
 		await page.goto(SETTINGS);
 		await page.getByLabel("Warna utama").fill("#FFD500");
 		await expect(page.getByText(CONTRAST_COPY)).toBeVisible();
@@ -178,7 +229,8 @@ test.describe("village", () => {
 		).toBeDisabled();
 	});
 
-	test("the settings screen has no axe violations", async () => {
+	test("the settings screen has no axe violations", async ({ page }) => {
+		await setVillageSettings(await arrange(page.request));
 		await page.goto(SETTINGS);
 		await expect(
 			page.getByRole("heading", { name: "Pengaturan desa", level: 2 }),
@@ -187,7 +239,13 @@ test.describe("village", () => {
 		expect(result.violations).toEqual([]);
 	});
 
-	test("missions keep their order", async () => {
+	test("missions keep their order", async ({ page }) => {
+		// No missions yet, so the three added here are the list.
+		await setVillageProfile(await arrange(page.request), {
+			vision: null,
+			missions: [],
+			rpjmdes: null,
+		});
 		await page.goto(PROFILE);
 		await expect(page.getByText("Visi & misi", { exact: true })).toBeVisible();
 		await page
@@ -219,35 +277,38 @@ test.describe("village", () => {
 		);
 	});
 
-	test("the profile screen has no axe violations", async () => {
+	test("the profile screen has no axe violations", async ({ page }) => {
+		await setVillageProfile(await arrange(page.request), SEED.profile);
 		await page.goto(PROFILE);
 		await expect(page.getByText("Visi & misi", { exact: true })).toBeVisible();
 		const result = await analyzeAxe(page);
 		expect(result.violations).toEqual([]);
 	});
 
-	test("build and prune the region tree", async () => {
+	test("build and prune the region tree", async ({ page }) => {
+		const api = await arrange(page.request);
+		await setVillageSettings(api);
+		const rwNumber = await freeRwNumber(api);
+		const rwName = `RW ${unitNumber(rwNumber)}`;
+		const name = `I Cikadu ${tag()}`;
 		await page.goto(REGION);
 		await expect(
 			page.getByRole("heading", { name: "Wilayah", level: 2 }),
 		).toBeVisible();
-		// The settings test may have renamed the term; read it off the button.
-		const addHamlet = page.getByRole("button", { name: /^Tambah (?!RW|RT)/ });
-		const term = ((await addHamlet.textContent()) ?? "")
-			.replace("Tambah ", "")
-			.trim();
+		const term = "Dusun";
+		const addHamlet = page.getByRole("button", { name: `Tambah ${term}` });
 
 		await addHamlet.click();
-		await page.getByLabel(`Nama ${term}`).fill("I Cikadu");
+		await page.getByLabel(`Nama ${term}`).fill(name);
 		await page.getByRole("button", { name: "Simpan", exact: true }).click();
-		const card = page.getByRole("region", { name: `${term} I Cikadu` });
+		const card = page.getByRole("region", { name: `${term} ${name}` });
 		await expect(card).toBeVisible();
 		await expect(card.getByText("Perlu dilengkapi")).toBeVisible();
 
 		await card.getByRole("button", { name: "Tambah RW" }).click();
-		await page.getByLabel("Nomor").fill("1");
+		await page.getByLabel("Nomor").fill(String(rwNumber));
 		await page.getByRole("button", { name: "Simpan", exact: true }).click();
-		await expect(card.getByText("RW 001")).toBeVisible();
+		await expect(card.getByText(rwName)).toBeVisible();
 
 		for (const number of ["1", "2"]) {
 			await card.getByRole("button", { name: "Tambah RT" }).click();
@@ -257,7 +318,7 @@ test.describe("village", () => {
 		}
 
 		await card
-			.getByRole("button", { name: "RT 002 di RW 001", exact: true })
+			.getByRole("button", { name: `RT 002 di ${rwName}`, exact: true })
 			.click();
 		await page.getByRole("menuitem", { name: "Nonaktifkan" }).click();
 		await expect(card.getByText("RT 002 nonaktif")).toBeVisible();
@@ -265,7 +326,7 @@ test.describe("village", () => {
 		// two "Ubah nomor" items on the page.
 		await expect(page.getByRole("menu")).toHaveCount(0);
 
-		await card.getByRole("button", { name: "Menu RW 001" }).click();
+		await card.getByRole("button", { name: `Menu ${rwName}` }).click();
 		await expect(
 			page.getByRole("menuitem", { name: "Ubah nomor" }),
 		).toBeVisible();
@@ -273,27 +334,32 @@ test.describe("village", () => {
 		await page.keyboard.press("Escape");
 	});
 
-	test("rt badges name their rw", async () => {
+	test("rt badges name their rw", async ({ page }) => {
+		const api = await arrange(page.request);
+		await setVillageSettings(api);
+		const { rts, card, rwName } = await aRegionBranch(page, api);
+		await api.post(getDeactivateRegionUnitUrl(rts[1].id));
 		await page.goto(REGION);
-		const card = page.getByRole("region").filter({ hasText: "RW 001" }).first();
 		await expect(
-			card.getByRole("button", { name: "RT 001 di RW 001", exact: true }),
+			card.getByRole("button", { name: `RT 001 di ${rwName}`, exact: true }),
 		).toBeVisible();
 		await expect(
-			card.getByRole("button", { name: "RT 002 nonaktif di RW 001" }),
+			card.getByRole("button", { name: `RT 002 nonaktif di ${rwName}` }),
 		).toBeVisible();
 		await expect(
 			card.getByRole("button", { name: "RT 001", exact: true }),
 		).toHaveCount(0);
 	});
 
-	test("delete asks for confirmation", async () => {
+	test("delete asks for confirmation", async ({ page }) => {
+		const api = await arrange(page.request);
+		await setVillageSettings(api);
+		const { card, rwName } = await aRegionBranch(page, api);
 		await page.goto(REGION);
-		const card = page.getByRole("region").filter({ hasText: "RW 001" }).first();
 		await card.getByRole("button", { name: "Tambah RT" }).click();
 		await page.getByLabel("Nomor").fill("3");
 		await page.getByRole("button", { name: "Simpan", exact: true }).click();
-		const badge = card.getByRole("button", { name: "RT 003 di RW 001" });
+		const badge = card.getByRole("button", { name: `RT 003 di ${rwName}` });
 		await expect(badge).toBeVisible();
 
 		await badge.click();
@@ -311,57 +377,56 @@ test.describe("village", () => {
 		await expect(badge).toHaveCount(0);
 	});
 
-	test("the region screen has no axe violations", async () => {
+	test("the region screen has no axe violations", async ({ page }) => {
+		const api = await arrange(page.request);
+		await setVillageSettings(api);
+		const { card } = await aRegionBranch(page, api);
 		await page.goto(REGION);
 		await expect(
 			page.getByRole("heading", { name: "Wilayah", level: 2 }),
 		).toBeVisible();
-		await page.getByRole("button", { name: /^Tambah (?!RW|RT)/ }).click();
+		await expect(card).toBeVisible();
+		await page.getByRole("button", { name: "Tambah Dusun" }).click();
 		await expect(page.getByRole("dialog")).toBeVisible();
 		const result = await analyzeAxe(page);
 		expect(result.violations).toEqual([]);
 	});
-	test("record and end a tenure", async () => {
+
+	test("record and end a tenure", async ({ page }) => {
+		const suffix = tag();
+		const position = `Kaur Umum ${suffix}`;
+		const holder = `Budi Santoso ${suffix}`;
 		await page.goto(GOVERNMENT);
 		await expect(
 			page.getByRole("heading", { name: "Perangkat desa", level: 2 }),
 		).toBeVisible();
 
-		// The site seed already holds the village head and the secretary, so the
-		// test adds a Position of its own and counts the tabs relative to it.
 		await page.getByRole("button", { name: "Tambah jabatan" }).click();
 		const added = page.getByRole("dialog", { name: "Tambah jabatan" });
-		await added.getByLabel("Nama jabatan").fill("Kaur Umum");
+		await added.getByLabel("Nama jabatan").fill(position);
 		await added.getByRole("button", { name: "Simpan", exact: true }).click();
 		await expect(added).toBeHidden();
-		const countOf = async (tab: RegExp) =>
-			Number(
-				/\((\d+)\)/.exec(
-					(await page.getByRole("tab", { name: tab }).textContent()) ?? "",
-				)?.[1],
-			);
-		const serving = await countOf(/^Menjabat/);
-		const history = await countOf(/^Riwayat/);
-
-		const recorded = await recordTenure(page, "Kaur Umum", {
-			newName: "Budi Santoso",
+		const recorded = await recordTenure(page, position, {
+			newName: holder,
 		});
 		await expect(recorded).toBeHidden();
-		await expect(
-			page.getByRole("tab", { name: `Menjabat (${serving + 1})` }),
-		).toBeVisible();
-		const row = page.getByRole("row", { name: /Budi Santoso/ });
-		await expect(row).toContainText("Kaur Umum");
+		const row = page.getByRole("row", { name: new RegExp(holder) });
+		await expect(row).toContainText(position);
 		await expect(row).toContainText("Tanpa NIPD");
 		await expect(row).toContainText("Definitif");
+		await expectTabToCountRows(page, "Menjabat");
 
 		// The Position is held, so a second Official cannot take it.
 		await page.getByRole("button", { name: "Catat masa jabatan" }).click();
 		const second = page.getByRole("dialog", { name: "Catat masa jabatan" });
-		await choose(second, "Jabatan", /^Kaur Umum · dipegang Budi Santoso/);
+		await choose(
+			second,
+			"Jabatan",
+			new RegExp(`^${position} · dipegang ${holder}`),
+		);
 		await choose(second, "Perangkat desa", "Tambah perangkat desa baru…");
 		const nested = page.getByRole("dialog", { name: "Tambah perangkat desa" });
-		await nested.getByLabel("Nama lengkap").fill("Siti Aminah");
+		await nested.getByLabel("Nama lengkap").fill(`Siti Aminah ${suffix}`);
 		await nested.getByRole("button", { name: "Simpan", exact: true }).click();
 		await expect(nested).toBeHidden();
 		await second.getByRole("button", { name: "Simpan", exact: true }).click();
@@ -372,35 +437,37 @@ test.describe("village", () => {
 		await expect(second).toBeHidden();
 
 		await page
-			.getByRole("button", { name: "Menu Budi Santoso, Kaur Umum" })
+			.getByRole("button", { name: `Menu ${holder}, ${position}` })
 			.click();
 		await page.getByRole("menuitem", { name: "Akhiri masa jabatan" }).click();
 		const end = page.getByRole("dialog", { name: "Akhiri masa jabatan" });
 		await end.getByRole("button", { name: "Akhiri", exact: true }).click();
 		await expect(end).toBeHidden();
 
-		await expect(
-			page.getByRole("tab", { name: `Riwayat (${history + 1})` }),
-		).toBeVisible();
 		await page.getByRole("tab", { name: /^Riwayat/ }).click();
-		await expect(page.getByRole("row", { name: /Budi Santoso/ })).toBeVisible();
+		await expect(row).toBeVisible();
+		await expectTabToCountRows(page, "Riwayat");
 		await page.getByRole("tab", { name: /^Menjabat/ }).click();
-		await expect(page.getByText("Budi Santoso")).toHaveCount(0);
+		await expect(page.getByText(holder)).toHaveCount(0);
 	});
 
-	test("an ended tenure can be reopened", async () => {
+	test("an ended tenure can be reopened", async ({ page }) => {
+		const suffix = tag();
+		const position = `Bendahara ${suffix}`;
+		const rina = `Rina Pertiwi ${suffix}`;
+		const dedi = `Dedi Kurniawan ${suffix}`;
 		await page.goto(GOVERNMENT);
 		await page.getByRole("button", { name: "Tambah jabatan" }).click();
 		const added = page.getByRole("dialog", { name: "Tambah jabatan" });
-		await added.getByLabel("Nama jabatan").fill("Bendahara");
+		await added.getByLabel("Nama jabatan").fill(position);
 		await added.getByRole("button", { name: "Simpan", exact: true }).click();
 		await expect(added).toBeHidden();
 
 		// Past dates keep the scenario independent of today.
 		const recorded = await recordTenure(
 			page,
-			"Bendahara",
-			{ newName: "Rina Pertiwi" },
+			position,
+			{ newName: rina },
 			{ start: "2020-01-01", end: "2021-12-31" },
 		);
 		await expect(recorded).toBeHidden();
@@ -408,7 +475,7 @@ test.describe("village", () => {
 		const reopen = async () => {
 			await page.getByRole("tab", { name: /^Riwayat/ }).click();
 			await page
-				.getByRole("button", { name: "Menu Rina Pertiwi, Bendahara" })
+				.getByRole("button", { name: `Menu ${rina}, ${position}` })
 				.click();
 			await page.getByRole("menuitem", { name: "Ubah", exact: true }).click();
 			const dialog = page.getByRole("dialog", { name: "Ubah masa jabatan" });
@@ -422,7 +489,7 @@ test.describe("village", () => {
 		const endAgain = async (name: string, on: string) => {
 			await page.getByRole("tab", { name: /^Menjabat/ }).click();
 			await page
-				.getByRole("button", { name: `Menu ${name}, Bendahara` })
+				.getByRole("button", { name: `Menu ${name}, ${position}` })
 				.click();
 			await page.getByRole("menuitem", { name: "Akhiri masa jabatan" }).click();
 			const end = page.getByRole("dialog", { name: "Akhiri masa jabatan" });
@@ -431,17 +498,19 @@ test.describe("village", () => {
 			await expect(end).toBeHidden();
 		};
 
-		// Nothing else holds Bendahara, so the Tenure runs again.
+		// Nothing else holds the Position, so the Tenure runs again.
 		await expect(await reopen()).toBeHidden();
 		await page.getByRole("tab", { name: /^Menjabat/ }).click();
-		await expect(page.getByRole("row", { name: /Rina Pertiwi/ })).toBeVisible();
-		await endAgain("Rina Pertiwi", "2021-12-31");
+		await expect(
+			page.getByRole("row", { name: new RegExp(rina) }),
+		).toBeVisible();
+		await endAgain(rina, "2021-12-31");
 
-		// Someone else now holds Bendahara.
+		// Someone else now holds the Position.
 		const next = await recordTenure(
 			page,
-			"Bendahara",
-			{ newName: "Dedi Kurniawan" },
+			position,
+			{ newName: dedi },
 			{ start: "2022-01-01" },
 		);
 		await expect(next).toBeHidden();
@@ -451,24 +520,23 @@ test.describe("village", () => {
 		await expect(held).toBeHidden();
 
 		// The other Tenure ended, but its dates still overlap.
-		await endAgain("Dedi Kurniawan", "2022-06-30");
+		await endAgain(dedi, "2022-06-30");
 		const overlap = await reopen();
 		await expect(overlap.getByRole("alert")).toHaveText(OVERLAPS);
 		await overlap.getByRole("button", { name: "Batal" }).click();
 		await expect(overlap).toBeHidden();
 	});
 
-	test("hamlet head follows the region", async () => {
-		// Read the Hamlet that the region test left without a head.
+	test("hamlet head follows the region", async ({ page }) => {
+		const api = await arrange(page.request);
+		await setVillageSettings(api);
+		const term = "Dusun";
+		const { name: hamlet } = await aHamlet(api, `Krajan ${tag()}`);
+		const label = `${term} ${hamlet}`;
+		const holder = `Wayan Sudiarta ${tag()}`;
 		await page.goto(REGION);
-		const card = page
-			.getByRole("region")
-			.filter({ hasText: "Perlu dilengkapi" })
-			.first();
-		await expect(card).toBeVisible();
-		const label = (await card.getAttribute("aria-label")) ?? "";
-		const [term = "", ...rest] = label.split(" ");
-		const hamlet = rest.join(" ");
+		const card = page.getByRole("region", { name: label });
+		await expect(card.getByText("Perlu dilengkapi")).toBeVisible();
 		await expect(card.getByText(`Kepala ${term} belum tercatat`)).toBeVisible();
 
 		await page.goto(GOVERNMENT);
@@ -502,18 +570,38 @@ test.describe("village", () => {
 
 		await page.goto(GOVERNMENT);
 		const recorded = await recordTenure(page, `Kepala ${term} ${hamlet}`, {
-			newName: "Wayan Sudiarta",
+			newName: holder,
 		});
 		await expect(recorded).toBeHidden();
 		await page.goto(REGION);
 		await expect(
 			page
 				.getByRole("region", { name: label })
-				.getByText(`Kepala ${term}: Wayan Sudiarta`),
+				.getByText(`Kepala ${term}: ${holder}`),
 		).toBeVisible();
 	});
 
-	test("the government screen has no axe violations", async () => {
+	test("the government screen has no axe violations", async ({ page }) => {
+		// A running and an ended Tenure, so both tables have a row of their own.
+		const api = await arrange(page.request);
+		const suffix = tag();
+		const position = await aPosition(api, {
+			kind: "other",
+			name: `Kaur Tata Usaha ${suffix}`,
+		});
+		const former = await anOfficial(api, `Joko Lama ${suffix}`);
+		const holder = await anOfficial(api, `Joko Baru ${suffix}`);
+		await aTenure(api, {
+			positionId: position.id,
+			officialId: former.id,
+			startsOn: "2018-01-01",
+			endsOn: "2019-12-31",
+		});
+		await aTenure(api, {
+			positionId: position.id,
+			officialId: holder.id,
+			startsOn: "2020-01-01",
+		});
 		await page.goto(GOVERNMENT);
 		await expect(
 			page.getByRole("heading", { name: "Perangkat desa", level: 2 }),
@@ -537,16 +625,24 @@ test.describe("village", () => {
 		expect(result.violations).toEqual([]);
 	});
 
-	test("government edit, toggle, reorder and photo", async () => {
+	test("government edit, toggle, reorder and photo", async ({ page }) => {
+		const api = await arrange(page.request);
+		const suffix = tag();
+		const { name } = await anOfficial(api, `Budi Santoso ${suffix}`);
+		const renamed = `${name} Putra`;
+		// Two Positions of this test's own, listed in the order made.
+		const [upper, lower] = [`Kaur Umum ${suffix}`, `Kaur Tani ${suffix}`];
+		await aPosition(api, { kind: "other", name: upper });
+		await aPosition(api, { kind: "other", name: lower });
 		await page.goto(GOVERNMENT);
 		await page.getByRole("tab", { name: "Daftar perangkat" }).click();
-		const row = page.getByRole("row", { name: /Budi Santoso/ });
+		const row = page.getByRole("row", { name: new RegExp(name) });
 
 		// Edit, with a photo.
-		await row.getByRole("button", { name: "Menu Budi Santoso" }).click();
+		await row.getByRole("button", { name: `Menu ${name}` }).click();
 		await page.getByRole("menuitem", { name: "Ubah", exact: true }).click();
 		const dialog = page.getByRole("dialog", { name: "Ubah perangkat desa" });
-		await dialog.getByLabel("Nama lengkap").fill("Budi Santoso Putra");
+		await dialog.getByLabel("Nama lengkap").fill(renamed);
 		await dialog.getByLabel("NIPD (bila ada)").fill("1987");
 		await dialog.locator('input[type="file"]').setInputFiles(PHOTO);
 		await expect(dialog.getByText("Foto siap disimpan.")).toBeVisible({
@@ -554,7 +650,7 @@ test.describe("village", () => {
 		});
 		await dialog.getByRole("button", { name: "Simpan", exact: true }).click();
 		await expect(dialog).toBeHidden();
-		const edited = page.getByRole("row", { name: /Budi Santoso Putra/ });
+		const edited = page.getByRole("row", { name: new RegExp(renamed) });
 		await expect(edited).toContainText("NIPD 1987");
 		await expect(edited.locator("img")).toBeVisible();
 
@@ -563,9 +659,7 @@ test.describe("village", () => {
 		await expect(edited.locator("img")).toBeVisible();
 
 		// The photo can be dropped again.
-		await edited
-			.getByRole("button", { name: "Menu Budi Santoso Putra" })
-			.click();
+		await edited.getByRole("button", { name: `Menu ${renamed}` }).click();
 		await page.getByRole("menuitem", { name: "Ubah", exact: true }).click();
 		await dialog.getByRole("button", { name: "Hapus foto" }).click();
 		await dialog.getByRole("button", { name: "Simpan", exact: true }).click();
@@ -573,14 +667,10 @@ test.describe("village", () => {
 		await expect(edited.locator("img")).toHaveCount(0);
 
 		// Toggle.
-		await edited
-			.getByRole("button", { name: "Menu Budi Santoso Putra" })
-			.click();
+		await edited.getByRole("button", { name: `Menu ${renamed}` }).click();
 		await page.getByRole("menuitem", { name: "Nonaktifkan" }).click();
 		await expect(edited).toContainText("Nonaktif");
-		await edited
-			.getByRole("button", { name: "Menu Budi Santoso Putra" })
-			.click();
+		await edited.getByRole("button", { name: `Menu ${renamed}` }).click();
 		await page.getByRole("menuitem", { name: "Aktifkan kembali" }).click();
 		await expect(edited).toContainText("Aktif");
 		await expect(edited).not.toContainText("Nonaktif");
@@ -590,12 +680,10 @@ test.describe("village", () => {
 		await page.route(officials, (route) =>
 			route.request().method() === "GET" ? route.abort() : route.fallback(),
 		);
-		await edited
-			.getByRole("button", { name: "Menu Budi Santoso Putra" })
-			.click();
+		await edited.getByRole("button", { name: `Menu ${renamed}` }).click();
 		await page.getByRole("menuitem", { name: "Nonaktifkan" }).click();
 		await expect(
-			page.getByText("Budi Santoso Putra dinonaktifkan.").last(),
+			page.getByText(`${renamed} dinonaktifkan.`).last(),
 		).toBeVisible();
 		await expect(page.getByText("Daftar gagal dimuat ulang.")).toBeVisible();
 		await expect(edited).toBeVisible();
@@ -604,73 +692,69 @@ test.describe("village", () => {
 		await expect(page.getByText("Daftar gagal dimuat ulang.")).toHaveCount(0);
 		await expect(edited).toContainText("Nonaktif");
 
-		// Reorder positions.
+		// Reorder positions: only the two of this test, among themselves.
 		await page.getByRole("tab", { name: "Jabatan" }).click();
 		const titles = page.locator("tbody tr td:first-child .font-medium");
-		await expect(titles.nth(1)).toBeVisible();
-		const [first, second] = await titles.allTextContents();
-		await page.getByRole("button", { name: `Naikkan ${second}` }).click();
-		await expect(titles.first()).toHaveText(second ?? "");
+		const order = async () =>
+			(await titles.allTextContents()).filter(
+				(title) => title === upper || title === lower,
+			);
+		await expect.poll(order).toEqual([upper, lower]);
+		const reordered = waitForReorder(page, getReorderPositionsUrl());
+		await page.getByRole("button", { name: `Naikkan ${lower}` }).click();
+		await reordered;
+		await expect.poll(order).toEqual([lower, upper]);
 		await page.reload();
 		await page.getByRole("tab", { name: "Jabatan" }).click();
-		await expect(titles.first()).toHaveText(second ?? "");
-		await expect(titles.nth(1)).toHaveText(first ?? "");
+		await expect.poll(order).toEqual([lower, upper]);
 	});
 
-	test("users screen shows the official label", async () => {
-		const api = page.request;
-		const me = (await (await api.get("/api/auth/me")).json()) as {
-			csrf_token: string;
-		};
-		const headers = { "x-csrf-token": me.csrf_token };
-		const sudo = await api.post("/api/auth/sudo", {
-			headers,
-			data: { password: VILLAGE_ADMIN_PASSWORD },
+	test("users screen shows the official label", async ({ page }) => {
+		const api = await arrange(page.request);
+		await setVillageSettings(api);
+		await api.sudo(ADMINISTRATORS.village.password);
+		const suffix = tag();
+		const hamlet = await aHamlet(api, `Suka ${suffix}`);
+		const head = await aPosition(api, {
+			kind: "hamlet_head",
+			hamlet_id: hamlet.id,
 		});
-		expect(sudo.ok()).toBeTruthy();
-		const officials = (await (
-			await api.get("/api/admin/officials")
-		).json()) as {
-			id: string;
-			name: string;
-		}[];
-		const roles = (await (await api.get("/api/admin/roles")).json()) as {
-			id: string;
-			name: string;
-		}[];
-		const created = await api.post("/api/admin/users", {
-			headers,
-			data: {
-				display_name: "Wayan Sudiarta",
-				username: "wayan",
-				role_id: roles.find((r) => r.name === "Administrator")?.id,
-				official_id: officials.find((o) => o.name === "Wayan Sudiarta")?.id,
-			},
+		const official = await anOfficial(api, `Wayan Sudiarta ${suffix}`);
+		await aTenure(api, {
+			positionId: head.id,
+			officialId: official.id,
+			startsOn: "2024-01-01",
 		});
-		expect(created.ok()).toBeTruthy();
+		const role = await aRole(api, `Peninjau Desa ${suffix}`, ["audit.read"]);
+		const user = await aUser(api, {
+			username: `wayan-${suffix}`,
+			displayName: official.name,
+			roleId: role.id,
+			officialId: official.id,
+		});
 
 		await page.goto(USERS);
-		const row = page.getByRole("row", { name: /@wayan|wayan/i }).first();
-		await expect(row).toContainText(/Wayan Sudiarta · Kepala /);
+		const row = page.getByRole("row", { name: new RegExp(user.username) });
+		await expect(row).toContainText(`${official.name} · ${head.title}`);
 	});
 
-	test("institution with ordered members", async () => {
+	test("institution with ordered members", async ({ page }) => {
+		const name = `Karang Taruna ${tag()}`;
 		await page.goto(INSTITUTIONS);
 		await expect(
 			page.getByRole("heading", { name: "Lembaga desa", level: 2 }),
 		).toBeVisible();
 
 		await page.getByRole("button", { name: "Tambah lembaga" }).click();
-		// The site seed already has the BPD, so this one is another Institution.
-		await page.getByLabel("Nama lembaga").fill("Karang Taruna");
+		await page.getByLabel("Nama lembaga").fill(name);
 		await page.getByLabel("Singkatan").fill("KT");
-		for (const [index, [name, role]] of [
+		for (const [index, [member, role]] of [
 			["Ani", "Ketua"],
 			["Budi", "Wakil ketua"],
 			["Citra", "Anggota"],
 		].entries()) {
 			await page.getByRole("button", { name: "Tambah pengurus" }).click();
-			await page.getByLabel(`Nama pengurus ${index + 1}`).fill(name ?? "");
+			await page.getByLabel(`Nama pengurus ${index + 1}`).fill(member ?? "");
 			await page.getByLabel(`Jabatan pengurus ${index + 1}`).fill(role ?? "");
 		}
 		await page.getByRole("button", { name: "Naikkan pengurus 3" }).click();
@@ -682,21 +766,23 @@ test.describe("village", () => {
 		await expect(page.getByText("Lembaga disimpan.")).toBeVisible();
 
 		await page.reload();
-		await page.getByRole("button", { name: /^Karang Taruna/ }).click();
-		await expect(page.getByText("3 orang")).toBeVisible();
-		for (const [index, name] of ["Ani", "Citra", "Budi"].entries()) {
+		await page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+		await expect(
+			page.getByRole("button", { name: new RegExp(`^${name}`) }),
+		).toContainText("3 orang");
+		for (const [index, member] of ["Ani", "Citra", "Budi"].entries()) {
 			await expect(page.getByLabel(`Nama pengurus ${index + 1}`)).toHaveValue(
-				name,
+				member,
 			);
 		}
 
 		await page.getByRole("button", { name: "Naikkan pengurus 3" }).click();
 		await save(page);
 		await page.reload();
-		await page.getByRole("button", { name: /^Karang Taruna/ }).click();
-		for (const [index, name] of ["Ani", "Budi", "Citra"].entries()) {
+		await page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+		for (const [index, member] of ["Ani", "Budi", "Citra"].entries()) {
 			await expect(page.getByLabel(`Nama pengurus ${index + 1}`)).toHaveValue(
-				name,
+				member,
 			);
 		}
 		await expect(page.getByLabel("Jabatan pengurus 2")).toHaveValue(
@@ -704,18 +790,47 @@ test.describe("village", () => {
 		);
 	});
 
-	test("the institutions screen has no axe violations", async () => {
+	test("the institutions screen has no axe violations", async ({ page }) => {
+		const institution = await anInstitution(
+			await arrange(page.request),
+			`Karang Taruna ${tag()}`,
+			[
+				{ name: "Ani", role: "Ketua" },
+				{ name: "Budi", role: "Wakil ketua" },
+				{ name: "Citra", role: "Anggota" },
+			],
+		);
+		const listed = page.getByRole("button", {
+			name: new RegExp(`^${institution.name}`),
+		});
 		await page.goto(INSTITUTIONS);
 		await expect(
 			page.getByRole("heading", { name: "Lembaga desa", level: 2 }),
 		).toBeVisible();
-		await expect(page.getByLabel("Nama pengurus 1")).toBeVisible();
+		await listed.click();
+		await expect(page.getByLabel("Nama pengurus 3")).toHaveValue("Citra");
 		const result = await analyzeAxe(page);
 		expect(result.violations).toEqual([]);
 	});
-	test("leaving institutions with unsaved members asks first", async () => {
+
+	test("leaving institutions with unsaved members asks first", async ({
+		page,
+	}) => {
+		const institution = await anInstitution(
+			await arrange(page.request),
+			`Karang Taruna ${tag()}`,
+			[
+				{ name: "Ani", role: "Ketua" },
+				{ name: "Budi", role: "Wakil ketua" },
+				{ name: "Citra", role: "Anggota" },
+			],
+		);
+		const listed = page.getByRole("button", {
+			name: new RegExp(`^${institution.name}`),
+		});
 		await page.goto(INSTITUTIONS);
-		await expect(page.getByLabel("Nama pengurus 1")).toBeVisible();
+		await listed.click();
+		await expect(page.getByLabel("Nama pengurus 3")).toHaveValue("Citra");
 		const unloadBlocked = () =>
 			page.evaluate(() => {
 				const event = new Event("beforeunload", { cancelable: true });
@@ -737,7 +852,7 @@ test.describe("village", () => {
 		expect(asked).toBe(false);
 
 		await page.goto(INSTITUTIONS);
-		await page.getByRole("button", { name: /^Karang Taruna/ }).click();
+		await listed.click();
 		await page.getByRole("button", { name: "Tambah pengurus" }).click();
 		await page.getByLabel("Nama pengurus 4").fill("Dewi");
 		expect(await unloadBlocked()).toBe(true);
@@ -760,106 +875,117 @@ test.describe("village", () => {
 		await expect(page.getByLabel("Nama pengurus 4")).toHaveCount(0);
 	});
 
-	test("institutions edit, reorder and delete", async () => {
+	test("institutions edit, reorder and delete", async ({ page }) => {
+		const suffix = tag();
+		const { name: older } = await anInstitution(
+			await arrange(page.request),
+			`Karang Taruna ${suffix}`,
+		);
+		const newer = `LPM ${suffix}`;
 		await page.goto(INSTITUTIONS);
 		await page.getByRole("button", { name: "Tambah lembaga" }).click();
-		await page.getByLabel("Nama lembaga").fill("LPM");
+		await page.getByLabel("Nama lembaga").fill(newer);
 		await page.getByRole("button", { name: "Simpan", exact: true }).click();
 		await expect(page.getByText("Lembaga disimpan.")).toBeVisible();
 
-		// Reorder: the new institution goes above Karang Taruna (the site seed's
-		// Badan Permusyawaratan Desa stays first).
+		// Reorder: the new Institution goes above the one made before it.
 		const names = page.locator("button[aria-current] .truncate");
-		await expect(names).toHaveText([
-			"Badan Permusyawaratan Desa",
-			"Karang Taruna",
-			"LPM",
-		]);
-		await page.getByRole("button", { name: "Naikkan LPM" }).click();
-		await expect(names).toHaveText([
-			"Badan Permusyawaratan Desa",
-			"LPM",
-			"Karang Taruna",
-		]);
+		const order = async () =>
+			(await names.allTextContents()).filter(
+				(name) => name === older || name === newer,
+			);
+		await expect.poll(order).toEqual([older, newer]);
+		const reordered = waitForReorder(page, getReorderInstitutionsUrl());
+		await page.getByRole("button", { name: `Naikkan ${newer}` }).click();
+		await reordered;
+		await expect.poll(order).toEqual([newer, older]);
 		await page.reload();
-		await expect(names).toHaveText([
-			"Badan Permusyawaratan Desa",
-			"LPM",
-			"Karang Taruna",
-		]);
+		await expect.poll(order).toEqual([newer, older]);
 
 		// Edit.
-		await page.getByRole("button", { name: /^Karang Taruna/ }).click();
+		await page.getByRole("button", { name: new RegExp(`^${older}`) }).click();
 		await page.getByLabel("Singkatan").fill("KT-X");
 		await page.getByLabel("Deskripsi").fill("Wadah kegiatan pemuda.");
 		await save(page);
 		await page.reload();
-		await page.getByRole("button", { name: /^Karang Taruna/ }).click();
+		await page.getByRole("button", { name: new RegExp(`^${older}`) }).click();
 		await expect(page.getByLabel("Singkatan")).toHaveValue("KT-X");
 		await expect(page.getByLabel("Deskripsi")).toHaveValue(
 			"Wadah kegiatan pemuda.",
 		);
 
 		// Delete asks first.
-		await page.getByRole("button", { name: /^LPM/ }).click();
+		await page.getByRole("button", { name: new RegExp(`^${newer}`) }).click();
 		await page.getByRole("button", { name: "Hapus lembaga" }).click();
 		const dialog = page.getByRole("dialog", { name: "Hapus lembaga" });
 		await dialog.getByRole("button", { name: "Hapus", exact: true }).click();
 		await expect(page.getByText("Lembaga dihapus.")).toBeVisible();
-		await expect(names).toHaveText([
-			"Badan Permusyawaratan Desa",
-			"Karang Taruna",
-		]);
+		await expect.poll(order).toEqual([older]);
 	});
 
-	test("editions on both scales", async () => {
-		await page.goto(INDEKS_DESA);
-		await expect(
-			page.getByRole("heading", { name: "Indeks Desa", level: 2 }),
-		).toBeVisible();
+	test.describe("recording editions", () => {
+		// Also after a failure: the public site shows every Edition there is.
+		test.afterEach(async ({ page }) => {
+			await removeEditions(await arrange(page.request), EDITION_YEARS);
+		});
 
-		await page.getByRole("button", { name: "Tambah edisi" }).click();
-		const idm = page.getByRole("dialog", { name: "Tambah edisi" });
-		await idm.getByLabel("Tahun", { exact: true }).fill("2022");
-		await idm.getByLabel("Skor", { exact: true }).fill("0,7142");
-		await choose(idm, "Status", "Maju");
-		await expect(idm.getByLabel("Ketahanan Sosial")).toBeVisible();
-		await expect(idm.getByLabel("Layanan Dasar")).toBeHidden();
-		await idm.getByRole("button", { name: "Simpan", exact: true }).click();
-		await expect(idm).toBeHidden();
+		test("editions on both scales", async ({ page }) => {
+			await removeEditions(await arrange(page.request), EDITION_YEARS);
+			await page.goto(INDEKS_DESA);
+			await expect(
+				page.getByRole("heading", { name: "Indeks Desa", level: 2 }),
+			).toBeVisible();
 
-		await page.getByRole("button", { name: "Tambah edisi" }).click();
-		const current = page.getByRole("dialog", { name: "Tambah edisi" });
-		await current.getByLabel("Tahun", { exact: true }).fill("2026");
-		await current.getByLabel("Skor", { exact: true }).fill("72.48");
-		await choose(current, "Status", "Berkembang");
-		await expect(current.getByLabel("Layanan Dasar")).toBeVisible();
-		await expect(current.getByLabel("Ketahanan Sosial")).toBeHidden();
-		await current.getByLabel("Layanan Dasar").fill("65,5");
-		await current.getByLabel("Tata Kelola Pemerintahan").fill("80");
-		await current.getByRole("button", { name: "Simpan", exact: true }).click();
-		await expect(current).toBeHidden();
+			await page.getByRole("button", { name: "Tambah edisi" }).click();
+			const idm = page.getByRole("dialog", { name: "Tambah edisi" });
+			await idm.getByLabel("Tahun", { exact: true }).fill("2022");
+			await idm.getByLabel("Skor", { exact: true }).fill("0,7142");
+			await choose(idm, "Status", "Maju");
+			await expect(idm.getByLabel("Ketahanan Sosial")).toBeVisible();
+			await expect(idm.getByLabel("Layanan Dasar")).toBeHidden();
+			await idm.getByRole("button", { name: "Simpan", exact: true }).click();
+			await expect(idm).toBeHidden();
 
-		await page.reload();
-		// The site seed holds 2024 and 2023, so the new ones sit around them.
-		const rows = page.getByRole("row");
-		await expect(rows.nth(1)).toContainText("2026");
-		await expect(rows.nth(1)).toContainText("72,48");
-		await expect(rows.nth(1)).toContainText("Berkembang");
-		await expect(rows.nth(4)).toContainText("2022 · IDM");
-		await expect(rows.nth(4)).toContainText("0,7142");
-		await expect(rows.nth(4)).toContainText("Maju");
+			await page.getByRole("button", { name: "Tambah edisi" }).click();
+			const current = page.getByRole("dialog", { name: "Tambah edisi" });
+			await current.getByLabel("Tahun", { exact: true }).fill("2026");
+			await current.getByLabel("Skor", { exact: true }).fill("72.48");
+			await choose(current, "Status", "Berkembang");
+			await expect(current.getByLabel("Layanan Dasar")).toBeVisible();
+			await expect(current.getByLabel("Ketahanan Sosial")).toBeHidden();
+			await current.getByLabel("Layanan Dasar").fill("65,5");
+			await current.getByLabel("Tata Kelola Pemerintahan").fill("80");
+			await current
+				.getByRole("button", { name: "Simpan", exact: true })
+				.click();
+			await expect(current).toBeHidden();
 
-		// The newest edition is selected and shows the dimensions typed.
-		await expect(page.getByText("Edisi 2026")).toBeVisible();
-		await expect(
-			page.getByRole("progressbar", { name: "Layanan Dasar" }),
-		).toBeVisible();
-		await expect(page.getByText("65,50")).toBeVisible();
-		await expect(page.getByText("80,00")).toBeVisible();
+			await page.reload();
+			// The site seed holds 2024 and 2023, so the new ones sit around them.
+			const rows = page.getByRole("row");
+			const current2026 = rows.filter({ hasText: "2026" });
+			await expect(current2026).toContainText("72,48");
+			await expect(current2026).toContainText("Berkembang");
+			const idm2022 = rows.filter({ hasText: "2022 · IDM" });
+			await expect(idm2022).toContainText("0,7142");
+			await expect(idm2022).toContainText("Maju");
+			const years = async () =>
+				(await rows.allTextContents()).flatMap(
+					(text) => /20(22|23|24|26)/.exec(text)?.[0] ?? [],
+				);
+			await expect.poll(years).toEqual(["2026", "2024", "2023", "2022"]);
+
+			// The newest edition is selected and shows the dimensions typed.
+			await expect(page.getByText("Edisi 2026")).toBeVisible();
+			await expect(
+				page.getByRole("progressbar", { name: "Layanan Dasar" }),
+			).toBeVisible();
+			await expect(page.getByText("65,50")).toBeVisible();
+			await expect(page.getByText("80,00")).toBeVisible();
+		});
 	});
 
-	test("the indeks desa screen has no axe violations", async () => {
+	test("the indeks desa screen has no axe violations", async ({ page }) => {
 		await page.goto(INDEKS_DESA);
 		await expect(
 			page.getByRole("heading", { name: "Indeks Desa", level: 2 }),
@@ -869,15 +995,20 @@ test.describe("village", () => {
 		expect(result.violations).toEqual([]);
 	});
 
-	test("office is set by clicking the map", async () => {
+	test("office is set by clicking the map", async ({ page }) => {
+		const api = await arrange(page.request);
+		await setBoundary(api);
+		// No office yet, so the coordinates the click fills in are new.
+		await setVillageMap(api, { office: null });
 		await page.goto(MAP);
 		await expect(
 			page.getByRole("heading", { name: "Peta desa", level: 2 }),
 		).toBeVisible();
 		const map = page.getByRole("region", { name: "Peta desa" });
 		await expect(map.locator(".leaflet-tile-pane")).toBeAttached();
-		await map.click();
 		const latitude = page.getByLabel("Lintang", { exact: true });
+		await expect(latitude).toHaveValue("");
+		await map.click();
 		const longitude = page.getByLabel("Bujur", { exact: true });
 		await expect(latitude).toHaveValue(/^-?\d+,\d+$/);
 		const [lat, lng] = [
@@ -892,7 +1023,9 @@ test.describe("village", () => {
 		await expect(page.getByLabel("Bujur", { exact: true })).toHaveValue(lng);
 	});
 
-	test("facts are saved with a decimal comma", async () => {
+	test("facts are saved with a decimal comma", async ({ page }) => {
+		// The seed's facts, so each value typed here is a change.
+		await setVillageMap(await arrange(page.request));
 		await page.goto(MAP);
 		await page.getByLabel("Luas wilayah (km²)").fill("7,86");
 		await page.getByLabel("Jarak ke kantor kecamatan (km)").fill("4,5");
@@ -907,7 +1040,8 @@ test.describe("village", () => {
 		await expect(page.getByLabel("Batas utara")).toHaveValue("Desa Tetangga");
 	});
 
-	test("boundary upload rejects a projected file", async () => {
+	test("boundary upload rejects a projected file", async ({ page }) => {
+		await setBoundary(await arrange(page.request));
 		await page.goto(MAP);
 		const drawn = page.locator(".leaflet-overlay-pane path");
 		await expect(drawn).toHaveCount(1);
@@ -918,7 +1052,7 @@ test.describe("village", () => {
 		await expect(page.getByRole("alert")).toHaveText(
 			"Koordinat berada di luar wilayah Indonesia.",
 		);
-		// The rejected file leaves the boundary the site seed drew in place.
+		// The rejected file leaves the boundary drawn before it in place.
 		await expect(drawn).toHaveCount(1);
 		await expect(drawn).toHaveAttribute("d", before ?? "");
 
@@ -934,41 +1068,32 @@ test.describe("village", () => {
 		await expect(page.getByText("Peta desa disimpan.")).toBeVisible();
 	});
 
-	test("a stale map form does not overwrite a newer change", async () => {
+	test("a stale map form does not overwrite a newer change", async ({
+		page,
+	}) => {
+		const api = await arrange(page.request);
+		await setBoundary(api);
+		await setVillageMap(api, { north: "Desa Tetangga" });
 		await page.goto(MAP);
 		const north = page.getByLabel("Batas utara");
 		await expect(north).toHaveValue("Desa Tetangga");
 
 		// Another Administrator changes a fact while this form is open.
-		const me = (await (await page.request.get("/api/auth/me")).json()) as {
-			csrf_token: string;
-		};
-		type MapBody = {
-			office: unknown;
-			facts: { borders: Record<string, string | null> } & object;
-			updated_at: string;
-		};
-		const current = (await (
-			await page.request.get("/api/admin/village/map")
-		).json()) as MapBody;
-		const newer = await page.request.put("/api/admin/village/map", {
-			headers: { "x-csrf-token": me.csrf_token },
-			data: {
-				office: current.office,
-				facts: {
-					...current.facts,
-					borders: { ...current.facts.borders, north: "Desa Lain" },
-				},
-				updated_at: current.updated_at,
+		const current = await api.get<VillageMap>(getGetVillageMapUrl());
+		await api.put(getPutVillageMapUrl(), {
+			office: current.office,
+			facts: {
+				...current.facts,
+				borders: { ...current.facts.borders, north: "Desa Lain" },
 			},
+			updated_at: current.updated_at,
 		});
-		expect(newer.ok()).toBeTruthy();
 
 		// A focus refetch brings the newer map into the cache, not the form.
 		const refetched = page.waitForResponse(
 			(res) =>
 				res.request().method() === "GET" &&
-				res.url().endsWith("/api/admin/village/map") &&
+				res.url().endsWith(getGetVillageMapUrl()) &&
 				res.ok(),
 		);
 		await page.evaluate(() =>
@@ -986,41 +1111,30 @@ test.describe("village", () => {
 		await expect(
 			page.getByText("Data sudah diubah orang lain. Muat ulang halaman."),
 		).toBeVisible();
-		const stored = (await (
-			await page.request.get("/api/admin/village/map")
-		).json()) as MapBody;
-		expect(stored.facts.borders.north).toBe("Desa Lain");
+		const stored = await api.get<VillageMap>(getGetVillageMapUrl());
+		expect(stored.facts.borders?.north).toBe("Desa Lain");
 	});
 
-	test("deleting the boundary does not refresh a stale form's token", async () => {
+	test("deleting the boundary does not refresh a stale form's token", async ({
+		page,
+	}) => {
+		const api = await arrange(page.request);
+		await setBoundary(api);
+		await setVillageMap(api, { north: "Desa Lain" });
 		await page.goto(MAP);
 		const north = page.getByLabel("Batas utara");
 		await expect(north).toHaveValue("Desa Lain");
 
 		// Another Administrator changes a fact while this form is open.
-		const me = (await (await page.request.get("/api/auth/me")).json()) as {
-			csrf_token: string;
-		};
-		type MapBody = {
-			office: unknown;
-			facts: { borders: Record<string, string | null> } & object;
-			updated_at: string;
-		};
-		const current = (await (
-			await page.request.get("/api/admin/village/map")
-		).json()) as MapBody;
-		const newer = await page.request.put("/api/admin/village/map", {
-			headers: { "x-csrf-token": me.csrf_token },
-			data: {
-				office: current.office,
-				facts: {
-					...current.facts,
-					borders: { ...current.facts.borders, north: "Desa Baru" },
-				},
-				updated_at: current.updated_at,
+		const current = await api.get<VillageMap>(getGetVillageMapUrl());
+		await api.put(getPutVillageMapUrl(), {
+			office: current.office,
+			facts: {
+				...current.facts,
+				borders: { ...current.facts.borders, north: "Desa Baru" },
 			},
+			updated_at: current.updated_at,
 		});
-		expect(newer.ok()).toBeTruthy();
 
 		// The delete bumps the token; the form must not adopt it over old facts.
 		await page.getByRole("button", { name: "Hapus batas" }).click();
@@ -1035,50 +1149,48 @@ test.describe("village", () => {
 		await expect(
 			page.getByText("Data sudah diubah orang lain. Muat ulang halaman."),
 		).toBeVisible();
-		const stored = (await (
-			await page.request.get("/api/admin/village/map")
-		).json()) as MapBody;
-		expect(stored.facts.borders.north).toBe("Desa Baru");
-
-		// Put the boundary back for the tests that follow.
-		await page.reload();
-		await page.locator('input[type="file"]').setInputFiles(POLYGON);
-		await expect(page.getByText("Batas wilayah disimpan.")).toBeVisible();
-		await expect(page.locator(".leaflet-overlay-pane path")).toHaveCount(1);
+		const stored = await api.get<VillageMap>(getGetVillageMapUrl());
+		expect(stored.facts.borders?.north).toBe("Desa Baru");
 	});
 
-	test("landmark added from the map", async () => {
+	test("landmark added from the map", async ({ page }) => {
+		await setBoundary(await arrange(page.request));
+		const name = `SDN 1 Cikadu ${tag()}`;
 		await page.goto(MAP);
 		await expect(page.locator(".leaflet-overlay-pane path")).toHaveCount(1);
 		await page.getByRole("button", { name: "Tambah titik penting" }).click();
 		const dialog = page.getByRole("dialog", { name: "Tambah titik penting" });
-		await dialog.getByLabel("Nama", { exact: true }).fill("SDN 1 Cikadu");
+		await dialog.getByLabel("Nama", { exact: true }).fill(name);
 		await choose(dialog, "Kategori", "Pendidikan");
 		await dialog.getByRole("button", { name: "Pilih di peta" }).click();
 		await expect(dialog).toBeHidden();
 		await page.getByRole("region", { name: "Peta desa" }).click();
 		await expect(dialog).toBeVisible();
-		await expect(dialog.getByLabel("Nama", { exact: true })).toHaveValue(
-			"SDN 1 Cikadu",
-		);
+		await expect(dialog.getByLabel("Nama", { exact: true })).toHaveValue(name);
 		await expect(dialog.getByLabel("Lintang")).toHaveValue(/^-?\d+,\d+$/);
 		await dialog.getByRole("button", { name: "Simpan", exact: true }).click();
 		await expect(dialog).toBeHidden();
 
-		const row = page.getByRole("row", { name: /SDN 1 Cikadu/ });
+		const row = page.getByRole("row", { name: new RegExp(name) });
 		await expect(row).toContainText("Pendidikan");
 		await expect(row).toContainText("Aktif");
-		await row.getByRole("button", { name: "Menu SDN 1 Cikadu" }).click();
+		await row.getByRole("button", { name: `Menu ${name}` }).click();
 		await page.getByRole("menuitem", { name: "Nonaktifkan" }).click();
 		await expect(row).toContainText("Nonaktif");
 	});
 
-	test("the map screen has no axe violations", async () => {
+	test("the map screen has no axe violations", async ({ page }) => {
+		const api = await arrange(page.request);
+		await setBoundary(api);
+		const name = `SDN 2 Cikadu ${tag()}`;
+		await aLandmark(api, name);
 		await page.goto(MAP);
 		await expect(
 			page.getByRole("heading", { name: "Peta desa", level: 2 }),
 		).toBeVisible();
-		await expect(page.getByRole("row", { name: /SDN 1 Cikadu/ })).toBeVisible();
+		await expect(
+			page.getByRole("row", { name: new RegExp(name) }),
+		).toBeVisible();
 		await expect(page.locator(".leaflet-overlay-pane path")).toHaveCount(1);
 		const result = await analyzeAxe(page);
 		expect(result.violations).toEqual([]);
