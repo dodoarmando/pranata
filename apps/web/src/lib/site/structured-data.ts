@@ -1,4 +1,5 @@
 import type { MediaRef, PublicEvent, PublicNewsPost } from "@/api/public/model";
+import { pickVariant } from "@/lib/media";
 
 // schema.org JSON-LD for the public pages (D-19). Dates are ISO 8601 in UTC
 // and images are absolute, as crawlers read them away from the page.
@@ -6,9 +7,8 @@ import type { MediaRef, PublicEvent, PublicNewsPost } from "@/api/public/model";
 const iso = (value: string) => new Date(value).toISOString();
 
 function imageUrl(cover: MediaRef | null | undefined, base: string) {
-	const largest = cover?.variants.reduce((best, v) =>
-		v.width > best.width ? v : best,
-	);
+	const largest =
+		cover && pickVariant(cover.variants, Number.POSITIVE_INFINITY);
 	return largest ? new URL(largest.url, base).href : null;
 }
 

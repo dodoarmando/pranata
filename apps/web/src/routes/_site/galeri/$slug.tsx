@@ -4,9 +4,10 @@ import { type ComponentType, type MouseEvent, useState } from "react";
 import { getPublicAlbum } from "@/api/public/client";
 import type { PublicPhoto } from "@/api/public/model";
 import { IconCalendar } from "@/components/site/icons/calendar";
-import { largestVariant, MediaImage } from "@/components/site/media-image";
+import { MediaImage } from "@/components/site/media-image";
 import { NotFound } from "@/components/site/not-found";
 import { PageHero } from "@/components/site/page-hero";
+import { pickVariant } from "@/lib/media";
 import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { longDate } from "@/lib/site/format";
 import { keyed } from "@/lib/site/keys";
@@ -116,7 +117,10 @@ function AlbumPage() {
 							return (
 								<li key={key}>
 									<a
-										href={largestVariant(item.photo)?.url}
+										href={
+											pickVariant(item.photo.variants, Number.POSITIVE_INFINITY)
+												?.url
+										}
 										aria-label={`Perbesar foto: ${caption}`}
 										onClick={(event) => open(event, index)}
 									>

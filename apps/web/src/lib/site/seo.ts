@@ -1,4 +1,5 @@
 import type { MediaRef } from "@/api/public/model";
+import { pickVariant } from "@/lib/media";
 
 // What a public route's loader says about its page; `seoHead` turns it into
 // head tags. `path` is the canonical path and `query` holds only the page's
@@ -73,15 +74,6 @@ function canonicalUrl(origin: string, seo: Seo): string {
 	return `${origin}${seo.path}${params ? `?${params}` : ""}`;
 }
 
-function ogImage(image: MediaRef | null | undefined) {
-	if (!image || image.variants.length === 0) return null;
-	return image.variants.reduce((best, v) =>
-		Math.abs(v.width - OG_IMAGE_WIDTH) < Math.abs(best.width - OG_IMAGE_WIDTH)
-			? v
-			: best,
-	);
-}
-
 // JSON inside <script> must never contain "</script>"; escaping every "<"
 // keeps it valid JSON and inert HTML.
 function jsonLdScript(entry: object): Script {
@@ -113,7 +105,7 @@ export function buildHead(
 			: `${seo.title} · ${siteName}`;
 	const description = seo.description || textFromHtml(village.overview_html);
 	const url = canonicalUrl(origin, seo);
-	const image = ogImage(seo.image);
+	const image = seo.image && pickVariant(seo.image.variants, OG_IMAGE_WIDTH);
 
 	const meta: Meta[] = [{ title }];
 	if (description)

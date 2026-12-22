@@ -41,8 +41,8 @@ const SLIDES: readonly Slide[] = [
 const PHOTO_WIDTH = 960;
 
 // One slide per photo of the sign-in carousel, captioned with its Album's
-// title and showing the variant nearest 960 px. A photo without variants, or
-// one that repeats an earlier slide, is left out.
+// title and showing a variant of 960 px or wider where there is one. A photo
+// without variants, or one that repeats an earlier slide, is left out.
 export function photoSlides(photos: readonly SignInPhoto[]): Slide[] {
 	const seen = new Set<string>();
 	return photos.flatMap(({ photo, caption }) => {
