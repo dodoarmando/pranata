@@ -253,9 +253,11 @@ pub async fn withdraw_document(state: &AppState, asset_id: Uuid) -> Result<()> {
 const ORPHAN_GRACE: time::Duration = time::Duration::hours(1);
 
 /// The `SweepOrphanFiles` job: delete files under `originals/` and `public/`
-/// whose hex name has no `media_assets` row and that are older than an hour.
-/// An upload writes its file inside the transaction that inserts the row, so
-/// the grace period keeps the sweep away from rows that are not committed yet.
+/// that are older than an hour and whose hex name has no `media_assets` row,
+/// the raw uploads of images that failed for good, and public PDFs that no
+/// Published document uses. An upload writes its file inside the transaction
+/// that inserts the row, so the grace period keeps the sweep away from rows
+/// that are not committed yet.
 ///
 /// # Errors
 /// Fails when listing, a query or a deletion fails; the job is retried.
@@ -279,6 +281,8 @@ pub async fn sweep_orphans(state: &AppState) -> Result<()> {
         } else if still_orphaned(state, &hex, &path, cutoff).await? {
             tracing::info!(%path, "deleting an orphaned media file");
             state.storage.delete(&path).await?;
+        } else if path.starts_with("originals/") {
+            sweep_failed_raw(state, &hex, &path, cutoff).await?;
         }
     }
     Ok(())
@@ -308,6 +312,45 @@ async fn still_orphaned(
     .await
     .context("looking up the owner of a stored file")?;
     Ok(!owned)
+}
+
+/// Delete the original of an image that failed for good: it was never
+/// re-encoded, so it still carries the upload's metadata, and a re-upload
+/// brings the bytes again. An identical re-upload rewrites this file and sets
+/// the asset back to `pending` while it holds the row lock, so both the status
+/// and the file's age are read under that lock: after waiting for a re-upload,
+/// the query no longer finds a `failed` row.
+async fn sweep_failed_raw(
+    state: &AppState,
+    hex: &str,
+    path: &str,
+    cutoff: time::OffsetDateTime,
+) -> Result<()> {
+    let mut tx = state.db.begin().await.context("starting a transaction")?;
+    let failed = sqlx::query_scalar!(
+        "SELECT id FROM media_assets
+         WHERE sha256 = decode($1, 'hex') AND kind = 'image' AND status = 'failed'
+         FOR NO KEY UPDATE",
+        hex
+    )
+    .fetch_optional(&mut *tx)
+    .await
+    .context("locking the failed owner of an original")?;
+    if failed.is_none() {
+        return Ok(());
+    }
+    let Some(modified) = state.storage.modified(path).await? else {
+        return Ok(());
+    };
+    if modified >= cutoff {
+        return Ok(());
+    }
+    tracing::info!(%path, "deleting the raw upload of a failed image");
+    state.storage.delete(path).await?;
+    tx.commit()
+        .await
+        .context("ending the sweep of a raw upload")?;
+    Ok(())
 }
 
 /// Delete a stale public PDF unless a Published document references its
