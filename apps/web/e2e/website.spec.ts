@@ -967,3 +967,68 @@ test.describe("dashboard", () => {
 		expect((await analyzeAxe(admin)).violations).toEqual([]);
 	});
 });
+
+test.describe("editor accessibility", () => {
+	test("the new-item screens have no axe violations", async () => {
+		for (const kind of [
+			"berita",
+			"pengumuman",
+			"agenda",
+			"halaman",
+			"galeri",
+		]) {
+			const path = `/admin/situs/${kind}/baru`;
+			await admin.goto(path);
+			await expect(admin.getByLabel("Judul", { exact: true })).toBeVisible();
+			await expect(
+				admin.getByRole("button", { name: "Terbitkan" }),
+			).toBeVisible();
+			// The rich text editor loads after the form.
+			if (kind !== "galeri") {
+				await expect(admin.getByRole("textbox", { name: "Isi" })).toBeVisible();
+			}
+			expect((await analyzeAxe(admin)).violations, path).toEqual([]);
+		}
+	});
+
+	test("the read-only editor has no axe violations", async ({ browser }) => {
+		const title = "Berita hanya untuk dibaca";
+		await admin.goto("/admin/situs/berita/baru");
+		await admin.getByLabel("Judul", { exact: true }).fill(title);
+		await admin.getByRole("textbox", { name: "Isi" }).fill("Isi berita.");
+		await admin.getByRole("button", { name: "Terbitkan" }).click();
+		await expect(admin).toHaveURL(ID_PATH);
+		const address = admin.url();
+
+		const account = await createContributor(admin.request, {
+			username: "pembaca-berita",
+			permissions: ["content.write"],
+			adminPassword: WEBSITE_ADMIN2_PASSWORD,
+		});
+		const readerContext = await browser.newContext({
+			ignoreHTTPSErrors: true,
+			viewport: DESKTOP,
+		});
+		try {
+			const reader = await readerContext.newPage();
+			const login = await reader.request.post("/api/auth/login", {
+				data: { username: account.username, password: account.password },
+			});
+			expect(login.ok()).toBeTruthy();
+			await reader.goto(address);
+			await expect(reader.getByLabel("Judul", { exact: true })).toHaveValue(
+				title,
+			);
+			await expect(reader.getByText("Isi berita.")).toBeVisible();
+			await expect(
+				reader.getByRole("button", { name: "Terbitkan" }),
+			).toHaveCount(0);
+			await expect(reader.getByRole("button", { name: "Simpan" })).toHaveCount(
+				0,
+			);
+			expect((await analyzeAxe(reader)).violations).toEqual([]);
+		} finally {
+			await readerContext.close();
+		}
+	});
+});
