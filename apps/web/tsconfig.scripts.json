@@ -1,0 +1,8 @@
+{
+	// The Bun scripts (and their tests), checked with Bun's types; the app's
+	// own projects stay without the Bun globals.
+	"extends": "./tsconfig.json",
+	"compilerOptions": { "types": ["bun-types"], "moduleDetection": "force" },
+	"include": ["scripts"],
+	"exclude": []
+}
