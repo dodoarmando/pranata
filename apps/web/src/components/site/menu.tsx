@@ -13,6 +13,7 @@ import { IconExternal } from "@/components/site/icons/external";
 import { IconMenu } from "@/components/site/icons/menu";
 import { IconSearch } from "@/components/site/icons/search";
 import { SiteButton } from "@/components/ui/site";
+import { keyed } from "@/lib/site/keys";
 import type { MenuEntry } from "@/lib/site/menu";
 
 // The width from which the menu is a bar instead of a drawer (styles.css).
@@ -150,9 +151,9 @@ export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 				onClick={onNavClick}
 			>
 				<ul className="site-nav-list">
-					{menu.map((entry) =>
+					{keyed(menu, (entry) => entry.label).map(({ key, item: entry }) =>
 						entry.children ? (
-							<li key={entry.label}>
+							<li key={key}>
 								<details onToggle={onToggle}>
 									<summary
 										className={
@@ -177,7 +178,7 @@ export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 								</details>
 							</li>
 						) : (
-							<li key={entry.label}>
+							<li key={key}>
 								<a
 									href={entry.to}
 									aria-current={entry.to ? current(entry.to) : undefined}

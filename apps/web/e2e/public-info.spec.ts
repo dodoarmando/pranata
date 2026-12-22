@@ -5,7 +5,7 @@ import { SEED } from "./seed/site-seed";
 // at 390x844.
 test.use({ viewport: { width: 390, height: 844 } });
 
-const { apbdes, document: doc, contacts, settings } = SEED;
+const { apbdes, document: doc, sharedDocument, contacts, settings } = SEED;
 // Another spec may add an APBDes year, so the seeded year is asked for.
 const YEAR = String(apbdes.year);
 // A word that occurs in the title of the first seeded News Post.
@@ -56,6 +56,24 @@ test("document link downloads the pdf", async ({ page, request }) => {
 	await expect(
 		page.getByRole("link", { name: `Unduh ${doc.title}` }),
 	).toHaveCount(0);
+});
+
+// Guards that both documents render. It does not guard their unique keys, which
+// a server-rendered load never exercises: list-keys.test.ts does.
+test("documents sharing a file both show", async ({ page }) => {
+	await page.goto(`/dokumen?tahun=${doc.fiscalYear}`);
+	const list = page.getByRole("main");
+	for (const { title } of [doc, sharedDocument]) {
+		await expect(
+			list.getByRole("heading", { name: title, level: 2 }),
+		).toHaveCount(1);
+	}
+	// The home section lists the newest three, so both show there too.
+	await page.goto("/");
+	const section = page.getByRole("region", { name: "Dokumen terbaru" });
+	for (const { title } of [doc, sharedDocument]) {
+		await expect(section.getByRole("heading", { name: title })).toHaveCount(1);
+	}
 });
 
 test("contacts call by tel and open the map", async ({ page, request }) => {

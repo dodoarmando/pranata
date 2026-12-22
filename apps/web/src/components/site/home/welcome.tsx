@@ -1,6 +1,7 @@
 import type { PublicHolder, PublicWelcome } from "@/api/public/model";
 import { HeadWelcome, initials } from "@/components/site/head-welcome";
 import { MediaImage } from "@/components/site/media-image";
+import { keyed } from "@/lib/site/keys";
 import { HomeSection } from "./section";
 
 type WelcomeProps = {
@@ -26,21 +27,23 @@ export function Welcome({ welcome, officials, zone }: WelcomeProps) {
 					<div>
 						{welcome ? <h3>Perangkat desa</h3> : null}
 						<ul className="home-people">
-							{officials.map(({ title, official }) => (
-								<li key={title} className="home-card">
-									{official?.photo ? (
-										<MediaImage media={official.photo} sizes="3.5rem" />
-									) : (
-										<span aria-hidden="true">
-											{initials(official?.name ?? "")}
-										</span>
-									)}
-									<div>
-										<strong>{official?.name}</strong>
-										{title}
-									</div>
-								</li>
-							))}
+							{keyed(officials, (holder) => holder.title).map(
+								({ key, item: { title, official } }) => (
+									<li key={key} className="home-card">
+										{official?.photo ? (
+											<MediaImage media={official.photo} sizes="3.5rem" />
+										) : (
+											<span aria-hidden="true">
+												{initials(official?.name ?? "")}
+											</span>
+										)}
+										<div>
+											<strong>{official?.name}</strong>
+											{title}
+										</div>
+									</li>
+								),
+							)}
 						</ul>
 					</div>
 				) : null}

@@ -304,6 +304,13 @@ export const SEED = {
 		type: "apbdes",
 		fiscalYear: 2026,
 	},
+	// Shares the first document's PDF: both must show, each once.
+	sharedDocument: {
+		title: "Rencana Kerja Pemerintah Desa 2026",
+		description: "Dokumen RKPDes tahun 2026, memakai berkas yang sama.",
+		type: "rkpdes",
+		fiscalYear: 2026,
+	},
 	apbdes: {
 		year: 2026,
 		adoptedOn: "2026-01-10",

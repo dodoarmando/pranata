@@ -1,6 +1,7 @@
 import type { PublicApbdes } from "@/api/public/model";
 import { formatRupiah } from "@/lib/rupiah";
 import { decimal, longDate } from "@/lib/site/format";
+import { keyed } from "@/lib/site/keys";
 import { HomeSection } from "./section";
 
 // The spending lines' bidang, as `spending_shares` names them.
@@ -46,15 +47,17 @@ export function ApbdesSummary({ apbdes, zone }: ApbdesSummaryProps) {
 				</dl>
 				<div className="home-bars">
 					<h3>Belanja per bidang</h3>
-					{apbdes.spending_shares.map(({ line, basis_points }) => (
-						<div key={line}>
-							<p>
-								{BIDANG[line] ?? line}
-								<b>{decimal(basis_points / 100)}%</b>
-							</p>
-							<i style={{ backgroundSize: `${basis_points / 100}% 100%` }} />
-						</div>
-					))}
+					{keyed(apbdes.spending_shares, (share) => share.line).map(
+						({ key, item: { line, basis_points } }) => (
+							<div key={key}>
+								<p>
+									{BIDANG[line] ?? line}
+									<b>{decimal(basis_points / 100)}%</b>
+								</p>
+								<i style={{ backgroundSize: `${basis_points / 100}% 100%` }} />
+							</div>
+						),
+					)}
 				</div>
 			</div>
 		</HomeSection>

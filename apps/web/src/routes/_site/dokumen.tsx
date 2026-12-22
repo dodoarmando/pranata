@@ -12,6 +12,7 @@ import { SiteButton, SiteInput } from "@/components/ui/site";
 import { DOCUMENT_TYPE_LABELS } from "@/lib/document-types";
 import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { fileSize } from "@/lib/site/format";
+import { keyed } from "@/lib/site/keys";
 import { optional } from "@/lib/site/optional";
 import { pageParam } from "@/lib/site/pagination";
 import {
@@ -146,8 +147,8 @@ function Documents() {
 					</div>
 					{items.length ? (
 						<ul className="home-rows site-rows">
-							{items.map((doc) => (
-								<li key={doc.file.url} className="home-card">
+							{keyed(items, (doc) => doc.file.url).map(({ key, item: doc }) => (
+								<li key={key} className="home-card">
 									<span className="home-icon">
 										<IconFile />
 									</span>

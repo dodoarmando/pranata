@@ -11,6 +11,7 @@ import { SiteButton, SiteInput } from "@/components/ui/site";
 import { KIND_LABELS, SLUG_PREFIX } from "@/lib/content-labels";
 import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { longDate } from "@/lib/site/format";
+import { keyed } from "@/lib/site/keys";
 import { pageParam } from "@/lib/site/pagination";
 import {
 	type SearchPageSearch,
@@ -145,14 +146,14 @@ function SearchResults() {
 						<p className="site-empty">Ketik minimal 2 huruf.</p>
 					) : items.length ? (
 						<ul className="site-hits">
-							{items.map((hit) => {
+							{keyed(
+								items,
+								(hit) => `${hit.kind}${hit.slug ?? hit.file_url}`,
+							).map(({ key, item: hit }) => {
 								const to = hitHref(hit);
 								const title = to ? <a href={to}>{hit.title}</a> : hit.title;
 								return (
-									<li
-										key={`${hit.kind}${hit.slug ?? hit.file_url}`}
-										className="home-card"
-									>
+									<li key={key} className="home-card">
 										<div>
 											<p className="site-hit-kind">{KIND_LABELS[hit.kind]}</p>
 											<h2>{title}</h2>

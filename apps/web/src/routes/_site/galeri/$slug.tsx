@@ -9,6 +9,7 @@ import { NotFound } from "@/components/site/not-found";
 import { PageHero } from "@/components/site/page-hero";
 import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { longDate } from "@/lib/site/format";
+import { keyed } from "@/lib/site/keys";
 import { loadDetail } from "@/lib/site/load-detail";
 import { seoHead } from "@/lib/site/route-options";
 import type { Seo } from "@/lib/site/seo";
@@ -107,10 +108,13 @@ function AlbumPage() {
 						<span>{album.photos.length} foto</span>
 					</p>
 					<ul className="site-photos">
-						{album.photos.map((item, index) => {
+						{keyed(
+							album.photos.map((photo, index) => ({ photo, index })),
+							({ photo }) => photo.photo.variants[0]?.url ?? "",
+						).map(({ key, item: { photo: item, index } }) => {
 							const caption = item.caption || `foto ${index + 1}`;
 							return (
-								<li key={item.photo.variants[0]?.url ?? index}>
+								<li key={key}>
 									<a
 										href={largestVariant(item.photo)?.url}
 										aria-label={`Perbesar foto: ${caption}`}
