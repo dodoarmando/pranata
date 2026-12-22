@@ -4,10 +4,15 @@ use axum::{
     Router,
     body::Body,
     http::{Method, Request, StatusCode, header},
+    response::Response,
 };
 use common::{administrator_role, test_state_with_clock};
 use http_body_util::BodyExt;
-use pranata::{access::Permission, auth, ids::RoleId};
+use pranata::{
+    access::Permission,
+    auth,
+    ids::{RoleId, UserId},
+};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
@@ -17,6 +22,26 @@ const PASSWORD: &str = "correct horse battery";
 struct Reply {
     status: StatusCode,
     body: Value,
+}
+
+/// The reply and the cookie it sets, as `name=value`.
+async fn reply_of(response: Response) -> (Reply, Option<String>) {
+    let (parts, body) = response.into_parts();
+    let cookie = parts.headers.get(header::SET_COOKIE).map(|value| {
+        value
+            .to_str()
+            .unwrap()
+            .split(';')
+            .next()
+            .unwrap()
+            .to_owned()
+    });
+    let bytes = body.collect().await.unwrap().to_bytes();
+    let reply = Reply {
+        status: parts.status,
+        body: serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    };
+    (reply, cookie)
 }
 
 struct Harness {
@@ -53,38 +78,22 @@ impl Harness {
         id
     }
 
-    async fn user(&self, username: &str, role: RoleId) {
+    async fn user(&self, username: &str, role: RoleId) -> UserId {
         let hash = auth::password::hash_password(PASSWORD).unwrap();
-        sqlx::query!(
-            "INSERT INTO users (username, display_name, password_hash, role_id)
-             VALUES ($1, 'Budi Santoso', $2, $3)",
+        sqlx::query_scalar!(
+            r#"INSERT INTO users (username, display_name, password_hash, role_id)
+               VALUES ($1, 'Budi Santoso', $2, $3) RETURNING id AS "id: UserId""#,
             username,
             hash,
             role.0
         )
-        .execute(&self.pool)
+        .fetch_one(&self.pool)
         .await
-        .unwrap();
+        .unwrap()
     }
 
     async fn send(&self, request: Request<Body>) -> (Reply, Option<String>) {
-        let response = self.app.clone().oneshot(request).await.unwrap();
-        let (parts, body) = response.into_parts();
-        let cookie = parts.headers.get(header::SET_COOKIE).map(|value| {
-            value
-                .to_str()
-                .unwrap()
-                .split(';')
-                .next()
-                .unwrap()
-                .to_owned()
-        });
-        let bytes = body.collect().await.unwrap().to_bytes();
-        let reply = Reply {
-            status: parts.status,
-            body: serde_json::from_slice(&bytes).unwrap_or(Value::Null),
-        };
-        (reply, cookie)
+        reply_of(self.app.clone().oneshot(request).await.unwrap()).await
     }
 
     /// Sign in and return the cookie and CSRF token.
@@ -364,4 +373,165 @@ async fn permission_is_checked_before_the_request_body(pool: PgPool) {
     let (denied, _) = h.send(upload).await;
     assert_eq!(denied.status, StatusCode::FORBIDDEN);
     assert_eq!(denied.body["code"], "permission_denied");
+}
+
+/// A POST with a JSON body, signed in when `session` (cookie and CSRF token)
+/// is given.
+fn post(uri: &str, session: Option<&(String, String)>, body: &Value) -> Request<Body> {
+    let mut builder = Request::builder()
+        .method(Method::POST)
+        .uri(uri)
+        .header(header::CONTENT_TYPE, "application/json");
+    if let Some((cookie, csrf)) = session {
+        builder = builder
+            .header(header::COOKIE, cookie)
+            .header("x-csrf-token", csrf);
+    }
+    builder.body(Body::from(body.to_string())).unwrap()
+}
+
+/// Send `first` and then `second` while `user`'s row is locked. Each one is
+/// waiting for the lock before the test goes on, and PostgreSQL hands the row
+/// over in the order they queued, so `first` commits first.
+async fn queue_behind_user_lock(
+    h: &Harness,
+    user: UserId,
+    first: Request<Body>,
+    second: Request<Body>,
+) -> (Reply, Reply) {
+    let holder = common::lock_user(&h.pool, user).await;
+    let spawn = |request: Request<Body>| {
+        let app = h.app.clone();
+        tokio::spawn(async move { reply_of(app.oneshot(request).await.unwrap()).await.0 })
+    };
+    let first = spawn(first);
+    common::wait_for_lock_waits(&h.pool, 1).await;
+    let second = spawn(second);
+    common::wait_for_lock_waits(&h.pool, 2).await;
+    holder.commit().await.unwrap();
+    (first.await.unwrap(), second.await.unwrap())
+}
+
+async fn link_token(h: &Harness, user: UserId) -> String {
+    let mut conn = h.pool.acquire().await.unwrap();
+    auth::access_link::create(&mut conn, user, None, h.clock.now_for_test())
+        .await
+        .unwrap()
+}
+
+fn redeem_request(token: &str) -> Request<Body> {
+    post(
+        "/api/auth/access-links/redeem",
+        None,
+        &json!({"token": token, "password": "a brand new password"}),
+    )
+}
+
+#[sqlx::test]
+async fn redeem_races_deactivation(pool: PgPool) {
+    let h = Harness::new(pool);
+    let admin_role = administrator_role(&h.pool).await;
+    h.user("admin", admin_role).await;
+    let admin = h.login("admin").await;
+    let writer = h.role("Penulis", &["content.write"]).await;
+
+    // The redemption queues first: both succeed, and the deactivation wins
+    // in the end.
+    let budi = h.user("budi", writer).await;
+    let token = link_token(&h, budi).await;
+    let (redeemed, deactivated) = queue_behind_user_lock(
+        &h,
+        budi,
+        redeem_request(&token),
+        post(
+            &format!("/api/admin/users/{}/deactivate", budi.0),
+            Some(&admin),
+            &json!({}),
+        ),
+    )
+    .await;
+    assert_eq!(redeemed.status, StatusCode::NO_CONTENT, "{}", redeemed.body);
+    assert_eq!(deactivated.status, StatusCode::OK, "{}", deactivated.body);
+    assert_eq!(deactivated.body["is_active"], false);
+
+    // The deactivation queues first: the link is revoked.
+    let siti = h.user("siti", writer).await;
+    let token = link_token(&h, siti).await;
+    let (deactivated, redeemed) = queue_behind_user_lock(
+        &h,
+        siti,
+        post(
+            &format!("/api/admin/users/{}/deactivate", siti.0),
+            Some(&admin),
+            &json!({}),
+        ),
+        redeem_request(&token),
+    )
+    .await;
+    assert_eq!(deactivated.status, StatusCode::OK, "{}", deactivated.body);
+    assert_eq!(redeemed.status, StatusCode::GONE, "{}", redeemed.body);
+    assert_eq!(redeemed.body["code"], "access_link_revoked");
+    let used = sqlx::query_scalar!(
+        r#"SELECT used_at IS NOT NULL AS "used!" FROM access_links WHERE user_id = $1"#,
+        siti.0
+    )
+    .fetch_one(&h.pool)
+    .await
+    .unwrap();
+    assert!(!used);
+}
+
+#[sqlx::test]
+async fn issue_link_races_deactivation(pool: PgPool) {
+    let h = Harness::new(pool);
+    let admin_role = administrator_role(&h.pool).await;
+    h.user("admin", admin_role).await;
+    let admin = h.login("admin").await;
+    let writer = h.role("Penulis", &["content.write"]).await;
+    let issue = |user: UserId| {
+        post(
+            &format!("/api/admin/users/{}/access-links", user.0),
+            Some(&admin),
+            &json!({}),
+        )
+    };
+    let deactivate = |user: UserId| {
+        post(
+            &format!("/api/admin/users/{}/deactivate", user.0),
+            Some(&admin),
+            &json!({}),
+        )
+    };
+
+    // The link is issued first: the deactivation revokes it.
+    let budi = h.user("budi", writer).await;
+    let (issued, deactivated) =
+        queue_behind_user_lock(&h, budi, issue(budi), deactivate(budi)).await;
+    assert_eq!(issued.status, StatusCode::CREATED, "{}", issued.body);
+    assert_eq!(deactivated.status, StatusCode::OK, "{}", deactivated.body);
+    let token = issued.body["url"]
+        .as_str()
+        .unwrap()
+        .split_once('#')
+        .unwrap()
+        .1;
+    let (redeemed, _) = h.send(redeem_request(token)).await;
+    assert_eq!(redeemed.status, StatusCode::GONE, "{}", redeemed.body);
+    assert_eq!(redeemed.body["code"], "access_link_revoked");
+
+    // The deactivation queues first: no link is issued.
+    let siti = h.user("siti", writer).await;
+    let (deactivated, issued) =
+        queue_behind_user_lock(&h, siti, deactivate(siti), issue(siti)).await;
+    assert_eq!(deactivated.status, StatusCode::OK, "{}", deactivated.body);
+    assert_eq!(issued.status, StatusCode::CONFLICT, "{}", issued.body);
+    assert_eq!(issued.body["code"], "user_inactive");
+    let links = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "count!" FROM access_links WHERE user_id = $1"#,
+        siti.0
+    )
+    .fetch_one(&h.pool)
+    .await
+    .unwrap();
+    assert_eq!(links, 0);
 }

@@ -400,3 +400,49 @@ async fn range_invalid_is_422(pool: PgPool) {
         );
     }
 }
+
+#[sqlx::test]
+async fn query_errors_and_unknown_parameters(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let session = h.reader().await;
+    let errors = |field: &str| json!([{"field": field, "code": "invalid"}]);
+
+    // A repeated parameter fails the whole query, on both routes.
+    for uri in [
+        "/api/admin/audit?actor=a&actor=b",
+        "/api/admin/audit?limit=1&limit=2",
+        "/api/admin/audit?before=a&before=b",
+        "/api/admin/audit.csv?to=a&to=b",
+    ] {
+        let reply = h.get(uri, &session).await;
+        assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY, "{uri}");
+        assert_eq!(reply.json()["errors"], errors("query"), "{uri}");
+    }
+
+    // Every bad value is named at once, the shared ones and the list's own.
+    let reply = h
+        .get(
+            "/api/admin/audit?actor=nobody&from=soon&before=x&limit=many",
+            &session,
+        )
+        .await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        reply.json()["errors"],
+        json!([
+            {"field": "actor", "code": "invalid"},
+            {"field": "from", "code": "invalid"},
+            {"field": "before", "code": "invalid"},
+            {"field": "limit", "code": "invalid"},
+        ])
+    );
+
+    // Unknown and empty parameters are ignored; the export takes no page.
+    for uri in [
+        "/api/admin/audit?page=2&actor=&limit=&action=",
+        "/api/admin/audit.csv?limit=many&before=x",
+    ] {
+        let reply = h.get(uri, &session).await;
+        assert_eq!(reply.status, StatusCode::OK, "{uri}");
+    }
+}
