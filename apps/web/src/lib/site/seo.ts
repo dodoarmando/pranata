@@ -132,6 +132,10 @@ export function buildHead(
 		meta.push(
 			{ property: "og:image", content: `${origin}${image.url}` },
 			{ property: "og:image:width", content: String(image.width) },
+			{
+				property: "og:image:alt",
+				content: seo.image?.alt?.trim() || seo.title,
+			},
 		);
 	}
 	meta.push({

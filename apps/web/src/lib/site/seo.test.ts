@@ -152,6 +152,36 @@ describe("buildHead", () => {
 		expect(meta(plain, "twitter:card")).toBe("summary");
 	});
 
+	it("og image has alt", () => {
+		const altOf = (alt: string | null) =>
+			meta(
+				buildHead(
+					{
+						title: "Panen raya",
+						path: "/berita/a",
+						image: {
+							id: "m1",
+							alt,
+							variants: [{ url: "/media/a-1280.webp", width: 1280 }],
+						},
+					},
+					VILLAGE,
+					ORIGIN,
+				),
+				"og:image:alt",
+			);
+		expect(altOf("Petani di sawah")).toBe("Petani di sawah");
+		expect(altOf(null)).toBe("Panen raya");
+		expect(altOf("  ")).toBe("Panen raya");
+
+		const plain = buildHead(
+			{ title: "Berita", path: "/berita" },
+			VILLAGE,
+			ORIGIN,
+		);
+		expect(meta(plain, "og:image:alt")).toBeUndefined();
+	});
+
 	it("json-ld escapes the closing script tag", () => {
 		const head = buildHead(
 			{
