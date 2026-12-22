@@ -810,54 +810,8 @@ play -i "$work/ssh-connection.yml" infra/provision.yml --tags firewall,ssh | tee
 
 echo "infra-test: firewall allows only ssh, http and https"
 ruleset="$(in_container nft -j list ruleset)"
-echo "$ruleset" | python3 -I -c '
-import json, sys
-
-objects = json.load(sys.stdin)["nftables"]
-# A packet passes every base chain on the input hook; the one whose policy
-# drops it decides what gets in, whatever another chain accepts.
-inputs = [o["chain"] for o in objects if o.get("chain", {}).get("hook") == "input"]
-owners = [c for c in inputs if c.get("policy") == "drop"]
-assert len(owners) == 1, f"want one input chain with policy drop, got {inputs}"
-chain = owners[0]
-
-
-def harmless(match):
-    """iif lo, an established or related connection, or ICMP: the accept rules that open no port."""
-    left, right, op = match["left"], match["right"], match.get("op")
-    if left.get("meta", {}).get("key") in ("iif", "iifname"):
-        return op == "==" and right == "lo"
-    if left.get("ct", {}).get("key") == "state":
-        states = right if isinstance(right, list) else [right]
-        return op in ("==", "in") and set(states) <= {"established", "related"}
-    if left.get("meta", {}).get("key") == "l4proto":
-        return op == "==" and right in ("icmp", "ipv6-icmp")
-    return False
-
-
-ports = set()
-for o in objects:
-    rule = o.get("rule")
-    if not rule or (rule["family"], rule["table"], rule["chain"]) != (chain["family"], chain["table"], chain["name"]):
-        continue
-    expr = rule["expr"]
-    # A jump or goto would hand the decision to a chain this check does not read.
-    assert not any("jump" in e or "goto" in e for e in expr), f"a rule leaves the input chain: {expr}"
-    if not any("accept" in e for e in expr):
-        continue
-    matches = [e["match"] for e in expr if "match" in e]
-    dports = [m for m in matches if m["left"].get("payload", {}).get("field") == "dport"]
-    if not dports:
-        assert matches and all(harmless(m) for m in matches), f"an accept rule that is not for a port: {expr}"
-        continue
-    for m in dports:
-        assert m["left"]["payload"]["protocol"] == "tcp", f"a non-tcp port is accepted: {m}"
-        assert m.get("op") == "==", f"a port match that is not equality: {m}"
-        right = m["right"]
-        ports.update(right["set"] if isinstance(right, dict) and "set" in right else [right])
-assert ports == {22, 80, 443}, f"accepted tcp ports {sorted(ports)}, want [22, 80, 443]"
-print(f"  input policy drop; tcp ports accepted: {sorted(ports)}")
-' || { echo "infra-test: the firewall does not allow exactly ssh, http and https" >&2; echo "$ruleset" >&2; exit 1; }
+echo "$ruleset" | python3 -I infra/test/ruleset.py ||
+    { echo "infra-test: the firewall does not allow exactly ssh, http and https" >&2; echo "$ruleset" >&2; exit 1; }
 # Only the ruleset can be checked here: rootless Podman's forwarder delivers a
 # published port's connections from an address of the container itself, so
 # they arrive on lo, which the rules accept. The site must still answer.
