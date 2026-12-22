@@ -49,20 +49,33 @@
 
     # The host runs the release it left again, so the record must keep naming
     # the release before that one: the target of the next `just rollback`.
-    - name: Put the record back as it was
-      ansible.builtin.copy:
-        dest: "{{ pranata_home }}/.pranata-version"
-        content: "{{ pranata_record_before_content.content | b64decode }}"
-        owner: "{{ pranata_user }}"
-        group: "{{ pranata_user }}"
-        mode: "0644"
-      when: pranata_record_before.stat.exists
+    # A failure here must not stand in for the report of the failed move, so
+    # it says both.
+    - name: Restore the record
+      block:
+        - name: Put the record back as it was
+          ansible.builtin.copy:
+            dest: "{{ pranata_home }}/.pranata-version"
+            content: "{{ pranata_record_before_content.content | b64decode }}"
+            owner: "{{ pranata_user }}"
+            group: "{{ pranata_user }}"
+            mode: "0644"
+          when: pranata_record_before.stat.exists
 
-    - name: Remove the record the move wrote
-      ansible.builtin.file:
-        path: "{{ pranata_home }}/.pranata-version"
-        state: absent
-      when: not pranata_record_before.stat.exists
+        - name: Remove the record the move wrote
+          ansible.builtin.file:
+            path: "{{ pranata_home }}/.pranata-version"
+            state: absent
+          when: not pranata_record_before.stat.exists
+      rescue:
+        - name: Report the record that could not be restored
+          ansible.builtin.fail:
+            msg: >-
+              could not restore .pranata-version after a failed switch
+              ({{ ansible_failed_result.msg | default('no reason given') }}).
+              {{ 'It should hold ' ~ (pranata_record_before_content.content | b64decode | trim)
+                 if pranata_record_before.stat.exists else 'It should not exist' }};
+              fix it before the next just rollback. {{ pranata_switch_failed }}
 
     - name: Report the failed move
       ansible.builtin.fail:
