@@ -410,6 +410,18 @@ test.describe("albums", () => {
 		}));
 	}
 
+	// Pictures no other Album has, so what shows them is this one.
+	function ownPictures() {
+		const fill = () =>
+			`#${Math.floor(Math.random() * 0x1000000)
+				.toString(16)
+				.padStart(6, "0")}`;
+		return [
+			{ name: "satu.jpg", fill: fill(), height: 600 },
+			{ name: "dua.jpg", fill: fill(), height: 600 },
+		];
+	}
+
 	// A published Album of the test's own two photos, the first one captioned.
 	async function anAlbum(page: Page, title: string) {
 		const api = await arrange(page.request);
@@ -418,7 +430,7 @@ test.describe("albums", () => {
 			held_on: "2026-08-17",
 		});
 		const assets: string[] = [];
-		for (const file of await photos(page)) {
+		for (const file of await photos(page, ownPictures())) {
 			assets.push((await anAsset(api, "image", file)).id);
 		}
 		await api.post(getAddAlbumPhotosUrl(draft.id), { asset_ids: assets });
