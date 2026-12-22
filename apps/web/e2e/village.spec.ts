@@ -899,8 +899,12 @@ test.describe("village", () => {
 		await page.getByRole("button", { name: `Naikkan ${newer}` }).click();
 		await reordered;
 		await expect.poll(order).toEqual([newer, older]);
+		// One place up, not to the top: the seed's Institution stays first.
+		const seeded = SEED.government.institution.name;
+		await expect(names.first()).toHaveText(seeded);
 		await page.reload();
 		await expect.poll(order).toEqual([newer, older]);
+		await expect(names.first()).toHaveText(seeded);
 
 		// Edit.
 		await page.getByRole("button", { name: new RegExp(`^${older}`) }).click();
