@@ -26,7 +26,7 @@ Where execution proved this plan wrong. The sentences these corrections touch ar
 - Task 10: `/`, `/kontak` and `/wilayah` all load the map without the boundary; the interactive map fetches it in the browser. The failure message takes focus only after a tap. The `kontak` check is in `ssr-smoke.test.ts`.
 - Task 11: `pickVariant` takes the variants and a target width. The `content-labels.ts` import stays: the public models lack two types that the module needs.
 - Task 12: a retry already kept its pick index; the defect was that the end-of-batch reorder skipped a retried photo.
-- Task 13: `alreadySeeded` asks for the first seeded News Post, not the Village, which every main pod has. `just e2e` tears its pod down, so it cannot run twice on one pod.
+- Task 13: `alreadySeeded` asks for the first seeded News Post, not the Village, which every main pod has. `just e2e` tears its pod down, so it cannot run twice on one pod. The two IDM Editions (2022, 2023) and the Tenure dates stay fixed: they are history.
 - Task 14: the arrange helper uses Playwright's request context, not `seed/client.ts`: Node's `fetch` cannot trust the pod's internal CA that way. A setup project saves the sessions.
 - Task 15: the D-38 rule had no lint fixture test to copy, and `admin-shell.test.ts` already covered `/masuk/` and `/akses/`.
 - Task 16: `config.rs` needed no change; the misleading message was in `check-split-version.sh`. The private-package message says the package must be public, because that lookup is anonymous.
@@ -435,7 +435,7 @@ This task fixes the predicate, and pins `jit` off as a guard.
 - [ ] **Step 1: Write the failing tests:**
   - `village_map.rs`: `public_map_without_boundary`;
   - `landmark-labels.test.ts` (new): `unknown category reads Lainnya`;
-  - `public-village.spec.ts`: `map load failure offers a retry` (block the map chunk with `page.route`, assert the message has focus and the button is the next tab stop, unblock, click → the map renders) and, in `ssr-smoke.test.ts`, `kontak does not fetch the boundary`.
+  - `public-village.spec.ts`: `map load failure offers a retry` (block the map chunk with `page.route`, assert the message has focus and the button is the next tab stop, unblock, click → the map renders) and, in `ssr-smoke.test.ts`, `/, /kontak and /wilayah ask for the map with boundary=false only`.
 - [ ] **Step 2: Run** the tests → FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** `just check`, then `just e2e` → PASS.

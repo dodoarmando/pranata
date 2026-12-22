@@ -843,4 +843,5 @@ Not R1 work. From the R1-F plan and its execution:
 - The Bun srvx crash in the web container (`ERR_INVALID_STATE: FileHandle closed during garbage collection`), if it recurs.
 - Builder-stage caching, if CI time grows.
 - The first search after a bulk seed took 5 s once; not reproduced after R1-F Task 2, cause not found.
+- Photos still uploading are lost without a warning when the admin leaves the Album.
 - Open decision: on port 80, a request by IP address or by a foreign host name is still answered by Caddy's own catch-all redirect, which names the server (D-36).
