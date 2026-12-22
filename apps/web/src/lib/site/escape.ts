@@ -6,7 +6,9 @@ const layers: (() => void)[] = [];
 export function pushEscape(close: () => void): () => void {
 	layers.push(close);
 	return () => {
-		layers.splice(layers.indexOf(close), 1);
+		const at = layers.indexOf(close);
+		// -1 would take out the last layer, which belongs to someone else.
+		if (at >= 0) layers.splice(at, 1);
 	};
 }
 
