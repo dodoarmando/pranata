@@ -45,7 +45,7 @@ pub struct AuditPage {
 /// The filters both routes share. Empty text counts as absent.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
-pub struct ExportQuery {
+pub struct FilterQuery {
     /// Only entries by this User.
     actor: Option<String>,
     /// Only this action, for example `update`.
@@ -61,19 +61,16 @@ pub struct ExportQuery {
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct ListQuery {
-    /// Only entries by this User.
-    actor: Option<String>,
-    /// Only this action, for example `update`.
-    action: Option<String>,
-    /// Only this kind of object, for example `user`.
-    object_type: Option<String>,
-    /// First day, `YYYY-MM-DD` in the Village's time zone.
-    from: Option<String>,
-    /// Last day, inclusive, `YYYY-MM-DD` in the Village's time zone.
-    to: Option<String>,
+    // utoipa does not expand a flattened field, so the path names
+    // `FilterQuery` as parameters of its own.
+    #[serde(flatten)]
+    #[param(ignore)]
+    filter: FilterQuery,
     /// The `next` value of the previous page.
     before: Option<String>,
     /// Page size, 1 to 200; 50 when absent.
+    // A string in the contract on purpose: a bad value then answers the field
+    // error `limit`/`invalid` instead of failing the whole query.
     limit: Option<String>,
 }
 
@@ -98,7 +95,7 @@ fn parse_date(field: &str, value: Option<&String>, errors: &mut Vec<FieldError>)
 }
 
 /// Read the filters shared by both routes; `limit` is left for the caller.
-fn parse_filter(query: &ExportQuery, errors: &mut Vec<FieldError>) -> AuditFilter {
+fn parse_filter(query: &FilterQuery, errors: &mut Vec<FieldError>) -> AuditFilter {
     let actor = present(query.actor.as_ref()).and_then(|text| {
         let id = Uuid::parse_str(text).ok().map(UserId);
         if id.is_none() {
@@ -147,7 +144,7 @@ fn failed(errors: Vec<FieldError>) -> Result<(), ApiError> {
     path = "/admin/audit",
     operation_id = "listAuditEntries",
     tag = "audit",
-    params(ListQuery),
+    params(FilterQuery, ListQuery),
     security(("session" = [])),
     responses(
         (status = 200, description = "A page of entries and the cursor of the next page", body = AuditPage),
@@ -164,16 +161,7 @@ pub async fn list_audit_entries(
     user.require(Permission::AuditRead)?;
     let Query(query) = query.map_err(rejected)?;
     let mut errors = Vec::new();
-    let mut filter = parse_filter(
-        &ExportQuery {
-            actor: query.actor.clone(),
-            action: query.action.clone(),
-            object_type: query.object_type.clone(),
-            from: query.from.clone(),
-            to: query.to.clone(),
-        },
-        &mut errors,
-    );
+    let mut filter = parse_filter(&query.filter, &mut errors);
     filter.before = present(query.before.as_ref()).and_then(|text| {
         let cursor = AuditCursor::decode(text);
         if cursor.is_none() {
@@ -273,7 +261,7 @@ fn csv_body(rows: &[AuditRow], offset: time::UtcOffset) -> anyhow::Result<Vec<u8
     path = "/admin/audit.csv",
     operation_id = "exportAuditEntries",
     tag = "audit",
-    params(ExportQuery),
+    params(FilterQuery),
     security(("session" = [])),
     responses(
         (status = 200, description = "A CSV file with the columns waktu, pengguna, tindakan, objek, id_objek, ringkasan, perubahan", content_type = "text/csv", body = String),
@@ -285,7 +273,7 @@ fn csv_body(rows: &[AuditRow], offset: time::UtcOffset) -> anyhow::Result<Vec<u8
 pub async fn export_audit_entries(
     State(state): State<AppState>,
     user: CurrentUser,
-    query: Result<Query<ExportQuery>, QueryRejection>,
+    query: Result<Query<FilterQuery>, QueryRejection>,
 ) -> Result<Response, ApiError> {
     user.require(Permission::AuditRead)?;
     let Query(query) = query.map_err(rejected)?;
