@@ -21,6 +21,14 @@ runroot = "$work/store/run"
 CONF
 export CONTAINERS_STORAGE_CONF="$work/storage.conf"
 
+# A remote podman ignores CONTAINERS_STORAGE_CONF: this test would then build
+# into, and remove images from, the developer's own store.
+graph_root="$(podman info --format '{{.Store.GraphRoot}}')"
+if [ "$graph_root" != "$work/store/root" ]; then
+    echo "publish-images.test: podman uses the store $graph_root, not the temporary $work/store/root; a remote podman ignores CONTAINERS_STORAGE_CONF, so this test would build and remove images in that store. Run it with a local podman." >&2
+    exit 1
+fi
+
 # Stand-in images carrying the revision and version labels.
 printf 'FROM scratch\n' >"$work/Containerfile"
 for app in api web; do
