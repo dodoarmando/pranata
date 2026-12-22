@@ -1139,7 +1139,7 @@ test.describe("dashboard", () => {
 			expect(
 				pending?.by_kind.find((entry) => entry.kind === "news_post")?.count,
 			).toBe(submitted.total);
-		}).toPass();
+		}).toPass({ timeout: 10_000 });
 		const own = await api.get<ContentList>(
 			getListContentUrl({
 				kind: "news_post",
