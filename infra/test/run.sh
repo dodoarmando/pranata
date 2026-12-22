@@ -621,45 +621,44 @@ expect_release "$version" "after the first rollback" || exit 1
 just_infra "$work/inventory.yml" rollback "$name" | tee "$work/rollback-2.log"
 expect_release "$local2" "after the second rollback" || exit 1
 
+# rollback_with_record <record to roll back with, empty for none> <log>:
+# sets the record, runs `just rollback` and puts the record back before the
+# result is judged, so a failed assertion leaves it as it was. Sets
+# rollback_status and record_left, what the rollback left behind.
+rollback_with_record() {
+    in_container mv /home/pranata/.pranata-version /home/pranata/.pranata-version.kept
+    [ -z "$1" ] || in_container sh -c "echo '$1' > /home/pranata/.pranata-version"
+    rollback_status=0
+    just_infra "$work/inventory.yml" rollback "$name" | tee "$work/$2" || rollback_status=$?
+    record_left="$(recorded)"
+    in_container mv -f /home/pranata/.pranata-version.kept /home/pranata/.pranata-version
+}
+
 echo "infra-test: rollback refuses an Installation with no recorded version"
-in_container mv /home/pranata/.pranata-version /home/pranata/.pranata-version.kept
-if just_infra "$work/inventory.yml" rollback "$name" | tee "$work/rollback-none.log"; then
-    echo "infra-test: a rollback without a recorded version should fail" >&2
-    exit 1
-fi
+rollback_with_record "" rollback-none.log
+[ "$rollback_status" -ne 0 ] || { echo "infra-test: a rollback without a recorded version should fail" >&2; exit 1; }
 grep -q "no recorded previous version on $name; deploy a version with just deploy instead" "$work/rollback-none.log" ||
     { echo "infra-test: the rollback did not say that no version is recorded" >&2; exit 1; }
-in_container mv /home/pranata/.pranata-version.kept /home/pranata/.pranata-version
 expect_release "$local2" "after the refused rollback" || exit 1
 
 echo "infra-test: rollback refuses a record that names the running version"
-in_container cp -p /home/pranata/.pranata-version /home/pranata/.pranata-version.kept
-in_container sh -c "echo '$local2' > /home/pranata/.pranata-version"
-if just_infra "$work/inventory.yml" rollback "$name" | tee "$work/rollback-same.log"; then
-    echo "infra-test: a rollback to the running version should fail" >&2
-    exit 1
-fi
+rollback_with_record "$local2" rollback-same.log
+[ "$rollback_status" -ne 0 ] || { echo "infra-test: a rollback to the running version should fail" >&2; exit 1; }
 grep -q "the recorded version on $name is the one it runs; nothing to roll back to" "$work/rollback-same.log" ||
     { echo "infra-test: the rollback did not say that the record names the running version" >&2; exit 1; }
-in_container mv /home/pranata/.pranata-version.kept /home/pranata/.pranata-version
 expect_release "$local2" "after the refused rollback to the running version" || exit 1
 
 echo "infra-test: a failed rollback returns to the running release"
 # A record that names a tag the Installation does not have: the move to it
 # fails, the host returns to $local2 and the record stays as it was.
 absent="$version-absent"
-in_container cp -p /home/pranata/.pranata-version /home/pranata/.pranata-version.kept
-in_container sh -c "echo '$absent' > /home/pranata/.pranata-version"
-if just_infra "$work/inventory.yml" rollback "$name" | tee "$work/rollback-absent.log"; then
-    echo "infra-test: a rollback to a missing tag should fail" >&2
-    exit 1
-fi
+rollback_with_record "$absent" rollback-absent.log
+[ "$rollback_status" -ne 0 ] || { echo "infra-test: a rollback to a missing tag should fail" >&2; exit 1; }
 grep -qF "Rolling back to $absent failed its health check; returned to $local2." "$work/rollback-absent.log" ||
     { echo "infra-test: the rollback did not report that it returned to $local2" >&2; exit 1; }
 expect_release "$local2" "after the failed rollback" || exit 1
-[ "$(recorded)" = "$absent" ] ||
-    { echo "infra-test: the failed rollback left the record at '$(recorded)', want $absent" >&2; exit 1; }
-in_container mv /home/pranata/.pranata-version.kept /home/pranata/.pranata-version
+[ "$record_left" = "$absent" ] ||
+    { echo "infra-test: the failed rollback left the record at '$record_left', want $absent" >&2; exit 1; }
 
 # A host that refuses connections at once. Each inventory is a directory whose
 # files Ansible reads in name order, which sets the order of the deploy.
