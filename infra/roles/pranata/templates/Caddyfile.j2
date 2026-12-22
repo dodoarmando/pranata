@@ -17,6 +17,14 @@
 	}
 }
 
+# Caddy would add this redirect itself, but its own names the server (D-36).
+# It still answers Let's Encrypt's HTTP challenge on this port: it does so
+# before any site's routes.
+http://{{ pranata_domain }} {
+	header -Server
+	redir https://{host}{{ '' if pranata_https_port == 443 else ':' ~ pranata_https_port }}{uri} 308
+}
+
 {{ pranata_domain }} {
 {% if pranata_tls == 'internal' %}
 	tls internal

@@ -219,6 +219,21 @@ servers_block "$work/Caddyfile" | grep -q 'read_header 10s' ||
 
 # Without trusted proxies Caddy overwrites a client's X-Forwarded-For with the
 # real address, which the api trusts for its per-address limit (D-34, ADR 0009).
+# Caddy's own port-80 redirect names the server, so the role writes its own,
+# which must send the visitor to the port Caddy serves https on (D-36).
+echo "check-infra: the port-80 redirect"
+# redirect_block <Caddyfile>
+redirect_block() { sed -n '/^http:\/\/localhost {$/,/^}$/p' "$1"; }
+render Caddyfile.j2 "$work/Caddyfile-8443" '{"pranata_https_port":8443}'
+for expected in "$work/Caddyfile|https://{host}{uri}" "$work/Caddyfile-8443|https://{host}:8443{uri}"; do
+    block="$(redirect_block "${expected%%|*}")"
+    grep -qxF "	redir ${expected#*|} 308" <<<"$block" ||
+        { echo "check-infra: port 80 does not redirect to ${expected#*|}" >&2; exit 1; }
+    grep -qxF "	header -Server" <<<"$block" ||
+        { echo "check-infra: the port-80 redirect names the server" >&2; exit 1; }
+done
+echo "  redirects to https, with the port when it is not 443, without a Server header"
+
 echo "check-infra: no trusted_proxies in the Caddyfiles"
 for caddyfile in "$work/Caddyfile" infra/dev/Caddyfile; do
     if grep -En '^[^#]*trusted_proxies' "$caddyfile" >&2; then
