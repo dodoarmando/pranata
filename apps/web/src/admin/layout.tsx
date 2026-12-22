@@ -206,7 +206,10 @@ export function AdminLayout({
 				<SidebarInset>
 					<header className="flex h-14 items-center gap-2 border-b px-4">
 						<SidebarTrigger aria-label="Buka atau tutup menu" />
-						<Separator orientation="vertical" className="h-5" />
+						<Separator
+							orientation="vertical"
+							className="h-5 data-[orientation=vertical]:self-center"
+						/>
 						<h1 className="text-sm font-medium">{title}</h1>
 					</header>
 					<div id="konten" className="flex-1 p-4 md:p-6">
