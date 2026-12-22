@@ -125,6 +125,20 @@ function toResponse(
 	return new Response(withNonce(result.html, n), { ...init, headers });
 }
 
+// A HEAD answer: the GET's status and headers, with the GET body's length.
+async function withoutBody(answer: Response): Promise<Response> {
+	const headers = new Headers(answer.headers);
+	headers.set(
+		"content-length",
+		String((await answer.arrayBuffer()).byteLength),
+	);
+	return new Response(null, {
+		status: answer.status,
+		statusText: answer.statusText,
+		headers,
+	});
+}
+
 export function createHandler<Ctx = undefined>(deps: HandlerDeps<Ctx>) {
 	// Bumped by every purge: a render that began earlier must not repopulate.
 	let generation = 0;
@@ -133,50 +147,12 @@ export function createHandler<Ctx = undefined>(deps: HandlerDeps<Ctx>) {
 	const renderBuffered = async (request: Request, ctx: Ctx) =>
 		buffer(await deps.render(request, ctx));
 
-	return async (request: Request, ctx?: Ctx): Promise<Response> => {
-		const context = ctx as Ctx;
-		const url = new URL(request.url);
-
-		// The admin app renders in the browser: every one of its addresses gets
-		// the same shell, before the cache is even looked at (ADR 0010).
-		if (
-			(request.method === "GET" || request.method === "HEAD") &&
-			isAdminPath(url.pathname)
-		) {
-			return deps.adminShell(nonce());
-		}
-
-		const segment = firstSegment(url.pathname);
-
-		if (segment === "_internal") {
-			if (
-				url.pathname === PURGE_PATH &&
-				request.method === "POST" &&
-				tokenMatches(
-					request.headers.get("x-pranata-purge-token"),
-					deps.purgeToken,
-				)
-			) {
-				generation += 1;
-				inflight.clear();
-				deps.cache.purgeAll();
-				return new Response(null, { status: 204 });
-			}
-			return new Response("Not found", { status: 404 });
-		}
-
-		const cacheable =
-			request.method === "GET" &&
-			segment !== null &&
-			!PRIVATE_SEGMENTS.has(segment) &&
-			!SESSION_COOKIE.test(request.headers.get("cookie") ?? "");
-
-		// Null for search and for parameters that are not what a page reads.
-		const key = cacheable ? cacheKey(url) : null;
-		if (key === null) {
-			return toResponse(await renderBuffered(request, context), "BYPASS");
-		}
-
+	// The answer to a cacheable GET.
+	const fromCache = async (
+		request: Request,
+		context: Ctx,
+		key: string,
+	): Promise<Response> => {
 		const hit = deps.cache.get(key);
 		if (hit !== undefined) {
 			return toResponse(renderedFrom(hit), "HIT");
@@ -234,5 +210,57 @@ export function createHandler<Ctx = undefined>(deps: HandlerDeps<Ctx>) {
 				inflight.delete(key);
 			}
 		}
+	};
+
+	return async (request: Request, ctx?: Ctx): Promise<Response> => {
+		const context = ctx as Ctx;
+		const url = new URL(request.url);
+
+		// The admin app renders in the browser: every one of its addresses gets
+		// the same shell, before the cache is even looked at (ADR 0010).
+		if (
+			(request.method === "GET" || request.method === "HEAD") &&
+			isAdminPath(url.pathname)
+		) {
+			return deps.adminShell(nonce());
+		}
+
+		const segment = firstSegment(url.pathname);
+
+		if (segment === "_internal") {
+			if (
+				url.pathname === PURGE_PATH &&
+				request.method === "POST" &&
+				tokenMatches(
+					request.headers.get("x-pranata-purge-token"),
+					deps.purgeToken,
+				)
+			) {
+				generation += 1;
+				inflight.clear();
+				deps.cache.purgeAll();
+				return new Response(null, { status: 204 });
+			}
+			return new Response("Not found", { status: 404 });
+		}
+
+		const head = request.method === "HEAD";
+		const cacheable =
+			(request.method === "GET" || head) &&
+			segment !== null &&
+			!PRIVATE_SEGMENTS.has(segment) &&
+			!SESSION_COOKIE.test(request.headers.get("cookie") ?? "");
+
+		// Null for search and for parameters that are not what a page reads.
+		const key = cacheable ? cacheKey(url) : null;
+		if (key === null) {
+			return toResponse(await renderBuffered(request, context), "BYPASS");
+		}
+		if (!head) {
+			return fromCache(request, context, key);
+		}
+		// A HEAD renders, stores and shares a flight exactly as a GET would.
+		const get = new Request(request, { method: "GET" });
+		return withoutBody(await fromCache(get, context, key));
 	};
 }
