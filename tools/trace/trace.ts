@@ -3,6 +3,8 @@ import { join, resolve } from "node:path";
 
 const ID = /\bD-\d+\b/g;
 const DEFINITION = /^\*\*(D-\d+) /;
+const DECISIONS_PREFIX = "**Decisions:**";
+const NOT_BUILT_PREFIX = "**Not built:**";
 
 export type TraceResult = {
 	ok: boolean;
@@ -112,15 +114,19 @@ function cite(plans: string[]): Citations {
 					current = pending;
 					result.taskCount++;
 				}
-			} else if (line.startsWith("**Decisions:**")) {
+			} else if (line.startsWith(DECISIONS_PREFIX)) {
 				if (RANGE.test(line)) {
-					result.ranges.push(`${current}: ${line.slice(14).trim()}`);
+					result.ranges.push(
+						`${current}: ${line.slice(DECISIONS_PREFIX.length).trim()}`,
+					);
 				}
 				for (const id of ids(line)) result.task.add(id);
 				pending = undefined;
-			} else if (line.startsWith("**Not built:**")) {
+			} else if (line.startsWith(NOT_BUILT_PREFIX)) {
 				if (RANGE.test(line)) {
-					result.ranges.push(`Not built: ${line.slice(14).trim()}`);
+					result.ranges.push(
+						`Not built: ${line.slice(NOT_BUILT_PREFIX.length).trim()}`,
+					);
 				}
 				for (const id of ids(line)) result.notBuilt.add(id);
 			} else if (/^\|\s*R\d+-[A-Z]\b/.test(line)) {
