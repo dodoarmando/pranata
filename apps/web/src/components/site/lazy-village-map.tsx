@@ -114,7 +114,7 @@ export function LazyVillageMap({ map, label, tapOnly }: LazyVillageMapProps) {
 	const { office, tile } = map;
 	const busy = attempt > 0 && !failed;
 	return (
-		<div ref={box} className="home-map" aria-busy={busy || undefined}>
+		<div ref={box} className="home-map">
 			<p>
 				<IconPin />
 				{office
@@ -127,13 +127,16 @@ export function LazyVillageMap({ map, label, tapOnly }: LazyVillageMapProps) {
 				ref={message}
 				role="status"
 				aria-live={asked ? "off" : undefined}
-				tabIndex={failed ? -1 : undefined}
+				// Kept through a retry: the message may still hold the focus.
+				tabIndex={asked ? -1 : undefined}
 				className="empty:sr-only"
 			>
 				{failed ? "Peta gagal dimuat." : null}
 			</p>
 			{/* One button through every state, so a retry keeps the focus. */}
-			<SiteButton variant="outline" onClick={ask}>
+			{/* Busy sits here, never around the live region, which a screen reader
+			may hold back while an ancestor is busy. */}
+			<SiteButton variant="outline" aria-busy={busy || undefined} onClick={ask}>
 				{failed || attempt > 1 ? "Coba lagi" : "Tampilkan peta interaktif"}
 			</SiteButton>
 			<small>{textFromHtml(tile.attribution)}</small>

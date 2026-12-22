@@ -247,13 +247,19 @@ for (const [name, chunk] of [
 			await route.continue();
 		});
 		await retry.click();
-		await expect(box).toHaveAttribute("aria-busy", "true");
+		await expect(retry).toHaveAttribute("aria-busy", "true");
+		// A busy region may keep what it says from a screen reader.
+		await expect(
+			page.locator('[aria-busy] [role="status"], [aria-busy][role="status"]'),
+		).toHaveCount(0);
+		// The message may hold the focus: it stays focusable through a retry.
+		await expect(status).toHaveAttribute("tabindex", "-1");
 		await expect(status).toHaveText("");
 		await expect(retry).toBeFocused();
 		release();
 		await expect(box.locator(".leaflet-container")).toBeVisible();
 		await expect(box.locator(".leaflet-container")).toBeFocused();
-		await expect(box).not.toHaveAttribute("aria-busy");
+		await expect(page.locator("[aria-busy]")).toHaveCount(0);
 	});
 }
 
