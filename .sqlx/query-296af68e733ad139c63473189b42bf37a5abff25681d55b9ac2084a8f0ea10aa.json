@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE jobs SET failed_at = now() WHERE done_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "296af68e733ad139c63473189b42bf37a5abff25681d55b9ac2084a8f0ea10aa"
+}

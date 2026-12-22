@@ -147,15 +147,19 @@ async fn worker_runs_due_jobs_and_stops_on_cancel(pool: PgPool) {
         state,
         shutdown.clone(),
         std::time::Duration::from_millis(20),
+        std::time::Duration::from_hours(1),
     ));
 
     let done = async {
         loop {
-            let open =
-                sqlx::query_scalar!(r#"SELECT count(*) AS "n!" FROM jobs WHERE done_at IS NULL"#)
-                    .fetch_one(&pool)
-                    .await
-                    .unwrap();
+            // The worker also keeps a sweep queued, so only the purge counts.
+            let open = sqlx::query_scalar!(
+                r#"SELECT count(*) AS "n!" FROM jobs
+                   WHERE kind = 'purge_public_cache' AND done_at IS NULL"#
+            )
+            .fetch_one(&pool)
+            .await
+            .unwrap();
             if open == 0 {
                 break;
             }
@@ -376,4 +380,104 @@ async fn lease_follows_the_kind(pool: PgPool) {
     assert!((image - 600.0).abs() < 5.0, "image lease {image} s");
     assert!((Job::lease_secs("sweep_orphan_files") - 600.0).abs() < f64::EPSILON);
     assert!((Job::lease_secs("something_else") - 300.0).abs() < f64::EPSILON);
+}
+
+/// Sweeps that are neither done nor given up on.
+async fn open_sweeps(pool: &PgPool) -> i64 {
+    sqlx::query_scalar!(
+        r#"SELECT count(*) AS "n!" FROM jobs
+           WHERE kind = 'sweep_orphan_files' AND done_at IS NULL AND failed_at IS NULL"#
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+/// Wait until exactly one sweep is open and it has not run yet.
+async fn wait_for_a_queued_sweep(pool: &PgPool, within: std::time::Duration) {
+    let queued = async {
+        while open_sweeps(pool).await != 1 {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(within, queued)
+        .await
+        .expect("a sweep is queued");
+}
+
+#[sqlx::test]
+async fn next_sweep_is_queued_with_the_done_mark(pool: PgPool) {
+    let state = test_state(pool.clone());
+    enqueue_now(&pool, Job::SweepOrphanFiles).await;
+
+    assert!(
+        jobs::claim_and_run_with(&state, |_state, _job| async { Ok(()) })
+            .await
+            .unwrap()
+    );
+
+    let rows = sqlx::query!(
+        r#"SELECT done_at IS NOT NULL AS "done!",
+                  EXTRACT(EPOCH FROM (run_at - now()))::float8 AS "secs!"
+           FROM jobs WHERE kind = 'sweep_orphan_files' ORDER BY id"#
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(rows.len(), 2);
+    assert!(rows[0].done);
+    assert!(!rows[1].done);
+    assert!(
+        (rows[1].secs - 86_400.0).abs() < 60.0,
+        "next sweep in {} s",
+        rows[1].secs
+    );
+}
+
+#[sqlx::test]
+async fn a_stale_sweep_result_queues_nothing(pool: PgPool) {
+    let state = test_state(pool.clone());
+    enqueue_now(&pool, Job::SweepOrphanFiles).await;
+    let taken_over = pool.clone();
+
+    // Another worker takes the job over while this handler runs.
+    assert!(
+        jobs::claim_and_run_with(&state, move |_state, _job| async move {
+            sqlx::query!("UPDATE jobs SET attempts = attempts + 1")
+                .execute(&taken_over)
+                .await?;
+            Ok(())
+        })
+        .await
+        .unwrap()
+    );
+
+    let total = sqlx::query_scalar!(r#"SELECT count(*) AS "n!" FROM jobs"#)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(total, 1);
+    assert_eq!(open_sweeps(&pool).await, 1);
+}
+
+#[sqlx::test]
+async fn the_worker_restarts_a_failed_sweep_chain(pool: PgPool) {
+    let state = test_state(pool.clone());
+    let shutdown = tokio_util::sync::CancellationToken::new();
+    let worker = tokio::spawn(jobs::run_worker_every(
+        state,
+        shutdown.clone(),
+        std::time::Duration::from_millis(10),
+        std::time::Duration::from_millis(50),
+    ));
+    wait_for_a_queued_sweep(&pool, std::time::Duration::from_secs(10)).await;
+
+    sqlx::query!("UPDATE jobs SET failed_at = now() WHERE done_at IS NULL")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    wait_for_a_queued_sweep(&pool, std::time::Duration::from_secs(1)).await;
+    shutdown.cancel();
+    worker.await.unwrap();
 }

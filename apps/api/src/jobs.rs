@@ -11,7 +11,7 @@
 //! longer than its lease may be started a second time, so handlers must be
 //! idempotent.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow};
 use serde::{Deserialize, Serialize};
@@ -32,6 +32,9 @@ const MAX_BACKOFF_SECS: i64 = 300;
 /// How long an idle worker waits before it looks for work again.
 pub const POLL_INTERVAL: Duration = Duration::from_secs(2);
 
+/// How often a worker makes sure that a sweep is still queued.
+pub const SWEEP_CHECK_INTERVAL: Duration = Duration::from_secs(3600);
+
 /// Work a worker can be asked to do. The variant name is stored in `jobs.kind`
 /// and the fields in `jobs.payload`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -41,8 +44,8 @@ pub enum Job {
     ProcessImage { asset_id: Uuid },
     /// Ask the web server to drop its cached public pages.
     PurgePublicCache,
-    /// Delete stored media files that no asset row owns, then queue the next
-    /// sweep.
+    /// Delete stored media files that nothing needs any more. Its done mark
+    /// queues the next sweep.
     SweepOrphanFiles,
 }
 
@@ -230,17 +233,7 @@ async fn handle(state: AppState, job: Job) -> Result<()> {
     match job {
         Job::ProcessImage { asset_id } => media::process_asset(&state, asset_id).await,
         Job::PurgePublicCache => state.purger.purge_all().await,
-        Job::SweepOrphanFiles => {
-            media::sweep_orphans(&state).await?;
-            let mut conn = state.db.acquire().await.context("acquiring a connection")?;
-            enqueue(
-                &mut conn,
-                Job::SweepOrphanFiles,
-                OffsetDateTime::now_utc() + SWEEP_INTERVAL,
-            )
-            .await?;
-            Ok(())
-        }
+        Job::SweepOrphanFiles => media::sweep_orphans(&state).await,
     }
 }
 
@@ -286,16 +279,29 @@ where
     // Every write is tied to the attempt this worker claimed: when the lease
     // ran out and another worker took the job over, this result is stale.
     let applied = match outcome {
-        Ok(()) => sqlx::query!(
-            "UPDATE jobs SET done_at = now(), locked_until = NULL
+        Ok(()) => {
+            let rows = sqlx::query!(
+                "UPDATE jobs SET done_at = now(), locked_until = NULL
                  WHERE id = $1 AND attempts = $2 AND done_at IS NULL AND failed_at IS NULL",
-            claimed.id,
-            claimed.attempts,
-        )
-        .execute(&mut *tx)
-        .await
-        .context("marking a job done")?
-        .rows_affected(),
+                claimed.id,
+                claimed.attempts,
+            )
+            .execute(&mut *tx)
+            .await
+            .context("marking a job done")?
+            .rows_affected();
+            // With the done mark, so there is never a moment with no open
+            // sweep, or with two.
+            if rows == 1 && matches!(claimed.job, Ok(Job::SweepOrphanFiles)) {
+                enqueue(
+                    &mut tx,
+                    Job::SweepOrphanFiles,
+                    OffsetDateTime::now_utc() + SWEEP_INTERVAL,
+                )
+                .await?;
+            }
+            rows
+        }
         Err(error) => {
             let attempts = claimed.attempts;
             tracing::warn!(job_id = claimed.id, attempts, error = ?error, "job failed");
@@ -343,16 +349,27 @@ where
 /// Run jobs until `shutdown` is cancelled, looking for work every
 /// [`POLL_INTERVAL`] when idle.
 pub async fn run_worker(state: AppState, shutdown: CancellationToken) {
-    if let Err(error) = ensure_sweep_scheduled(&state.db).await {
-        tracing::error!(error = ?error, "could not schedule the orphan file sweep");
-    }
-    run_worker_every(state, shutdown, POLL_INTERVAL).await;
+    run_worker_every(state, shutdown, POLL_INTERVAL, SWEEP_CHECK_INTERVAL).await;
 }
 
-/// [`run_worker`] with a chosen idle interval (tests use a short one).
-pub async fn run_worker_every(state: AppState, shutdown: CancellationToken, interval: Duration) {
+/// [`run_worker`] with chosen intervals (tests use short ones). The worker
+/// makes sure a sweep is queued when it starts and then every `sweep_check`,
+/// so a chain that ended in a failed job starts again without a restart.
+pub async fn run_worker_every(
+    state: AppState,
+    shutdown: CancellationToken,
+    interval: Duration,
+    sweep_check: Duration,
+) {
     tracing::info!("job worker started");
+    let mut checked: Option<Instant> = None;
     while !shutdown.is_cancelled() {
+        if checked.is_none_or(|at| at.elapsed() >= sweep_check) {
+            if let Err(error) = ensure_sweep_scheduled(&state.db).await {
+                tracing::error!(error = ?error, "could not schedule the orphan file sweep");
+            }
+            checked = Some(Instant::now());
+        }
         let idle = match claim_and_run(&state).await {
             Ok(ran) => !ran,
             Err(error) => {
