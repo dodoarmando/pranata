@@ -245,10 +245,24 @@ impl Harness {
         csrf: bool,
         body: Option<Value>,
     ) -> Reply {
+        self.request_from(&self.fresh_ip(), method, uri, session, csrf, body)
+            .await
+    }
+
+    /// Like [`Harness::request`], from the client address `ip`.
+    async fn request_from(
+        &self,
+        ip: &str,
+        method: Method,
+        uri: &str,
+        session: Option<&Session>,
+        csrf: bool,
+        body: Option<Value>,
+    ) -> Reply {
         let mut builder = Request::builder()
             .method(method)
             .uri(uri)
-            .header("x-forwarded-for", self.fresh_ip());
+            .header("x-forwarded-for", ip);
         if let Some(session) = session {
             builder = builder.header(header::COOKIE, &session.cookie);
             if csrf {
@@ -335,6 +349,43 @@ impl Harness {
             Some(json!({"challenge_id": challenge_id, "name": name, "credential": credential})),
         )
         .await
+    }
+
+    /// The finish of a registration as a request, for tests that send it in
+    /// the background.
+    fn finish_registration_request(
+        session: &Session,
+        challenge_id: &Value,
+        credential: &RegisterPublicKeyCredential,
+    ) -> Request<Body> {
+        let body = json!({
+            "challenge_id": challenge_id,
+            "name": "Laptop kantor",
+            "credential": credential,
+        });
+        Request::builder()
+            .method(Method::POST)
+            .uri("/api/auth/passkeys/registration/finish")
+            .header(header::COOKIE, &session.cookie)
+            .header("x-csrf-token", &session.csrf)
+            .header("x-forwarded-for", "10.9.9.9")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    }
+
+    /// Send `request` in the background and return its status and body.
+    fn spawn(&self, request: Request<Body>) -> tokio::task::JoinHandle<(StatusCode, Value)> {
+        let app = self.app.clone();
+        tokio::spawn(async move {
+            let response = app.oneshot(request).await.unwrap();
+            let status = response.status();
+            let bytes = response.into_body().collect().await.unwrap().to_bytes();
+            (
+                status,
+                serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+            )
+        })
     }
 
     /// Register a passkey on `key` and return the finish reply.
@@ -1012,7 +1063,6 @@ async fn administrator_removes_a_users_passkeys(pool: PgPool) {
 #[sqlx::test]
 async fn registration_finish_after_remove_all_passkeys_is_refused(pool: PgPool) {
     let h = Harness::new(pool).await;
-    let (_, admin_session) = h.admin("admin").await;
     let writer = h.role("Penulis", &["content.write"]).await;
     let budi = h.user("budi", writer).await;
     let budi_session = h.login("budi").await;
@@ -1024,39 +1074,13 @@ async fn registration_finish_after_remove_all_passkeys_is_refused(pool: PgPool) 
     // "Hapus semua passkey" ends the session while the finish request is in
     // flight: the finish has passed the session check and consumed the
     // challenge, and waits for the User row that the removal holds.
-    let holder = common::lock_user(&h.pool, budi).await;
-    let finish = {
-        let (app, csrf, cookie) = (
-            h.app.clone(),
-            budi_session.csrf.clone(),
-            budi_session.cookie.clone(),
-        );
-        let body = json!({
-            "challenge_id": start.body["challenge_id"],
-            "name": "Laptop kantor",
-            "credential": credential,
-        });
-        tokio::spawn(async move {
-            let request = Request::builder()
-                .method(Method::POST)
-                .uri("/api/auth/passkeys/registration/finish")
-                .header(header::COOKIE, cookie)
-                .header("x-csrf-token", csrf)
-                .header("x-forwarded-for", "10.9.9.9")
-                .header(header::CONTENT_TYPE, "application/json")
-                .body(Body::from(body.to_string()))
-                .unwrap();
-            let response = app.oneshot(request).await.unwrap();
-            let status = response.status();
-            let bytes = response.into_body().collect().await.unwrap().to_bytes();
-            (
-                status,
-                serde_json::from_slice::<Value>(&bytes).unwrap_or(Value::Null),
-            )
-        })
-    };
+    let mut holder = common::lock_user(&h.pool, budi).await;
+    let finish = h.spawn(Harness::finish_registration_request(
+        &budi_session,
+        &start.body["challenge_id"],
+        &credential,
+    ));
     common::wait_for_a_lock_wait(&h.pool).await;
-    let mut holder = holder;
     sqlx::query!("DELETE FROM sessions WHERE user_id = $1", budi.0)
         .execute(&mut *holder)
         .await
@@ -1075,7 +1099,6 @@ async fn registration_finish_after_remove_all_passkeys_is_refused(pool: PgPool) 
     .unwrap();
     assert_eq!(passkeys, 0);
     assert_eq!(h.audit_count("create", "passkey").await, 0);
-    drop(admin_session);
 }
 
 #[sqlx::test]
@@ -1246,4 +1269,137 @@ async fn the_last_administrator_keeps_their_only_passkey(pool: PgPool) {
         )
         .await;
     assert_eq!(all.status, StatusCode::NO_CONTENT, "{}", all.body);
+}
+
+#[sqlx::test]
+async fn passkey_sign_in_past_the_ip_limit_is_throttled(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let (_, session) = h.admin("budi").await;
+    let mut key = Authenticator::new();
+    h.add_passkey(&session, &mut key).await;
+    let start = async |ip: &str| {
+        h.request_from(
+            ip,
+            Method::POST,
+            "/api/auth/passkey-login/start",
+            None,
+            false,
+            None,
+        )
+        .await
+    };
+
+    for n in 0..20 {
+        let reply = start("203.0.113.7").await;
+        assert_eq!(reply.status, StatusCode::OK, "request {n}: {}", reply.body);
+    }
+    let limited = start("203.0.113.7").await;
+    assert_problem(&limited, StatusCode::TOO_MANY_REQUESTS, "too_many_requests");
+    assert!(limited.headers.contains_key(header::RETRY_AFTER));
+
+    // The finish shares the limit, so a valid assertion is refused too.
+    let other = start("203.0.113.8").await;
+    assert_eq!(other.status, StatusCode::OK, "{}", other.body);
+    let assertion = key.get(&other.body["options"]);
+    let finish = json!({"challenge_id": other.body["challenge_id"], "credential": assertion});
+    let limited = h
+        .request_from(
+            "203.0.113.7",
+            Method::POST,
+            "/api/auth/passkey-login/finish",
+            None,
+            false,
+            Some(finish.clone()),
+        )
+        .await;
+    assert_problem(&limited, StatusCode::TOO_MANY_REQUESTS, "too_many_requests");
+    assert!(limited.cookie().is_none());
+
+    // The refused request did not use the challenge up.
+    let reply = h
+        .request_from(
+            "203.0.113.8",
+            Method::POST,
+            "/api/auth/passkey-login/finish",
+            None,
+            false,
+            Some(finish),
+        )
+        .await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+}
+
+#[sqlx::test]
+async fn registration_finish_after_deactivation_mid_ceremony_is_refused(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let (_, admin_session) = h.admin("admin").await;
+    let writer = h.role("Penulis", &["content.write"]).await;
+    let budi = h.user("budi", writer).await;
+    let budi_session = h.login("budi").await;
+    let mut key = Authenticator::new();
+    let start = h.start_registration(&budi_session).await;
+    assert_eq!(start.status, StatusCode::OK, "{}", start.body);
+    let credential = key.create(&start.body["options"]);
+
+    // The deactivation queues for the User row first, and the finish passes
+    // the session check while it has not committed yet.
+    let holder = common::lock_user(&h.pool, budi).await;
+    let deactivate = h.spawn(
+        Request::builder()
+            .method(Method::POST)
+            .uri(format!("/api/admin/users/{}/deactivate", budi.0))
+            .header(header::COOKIE, &admin_session.cookie)
+            .header("x-csrf-token", &admin_session.csrf)
+            .body(Body::empty())
+            .unwrap(),
+    );
+    common::wait_for_lock_waits(&h.pool, 1).await;
+    let finish = h.spawn(Harness::finish_registration_request(
+        &budi_session,
+        &start.body["challenge_id"],
+        &credential,
+    ));
+    common::wait_for_lock_waits(&h.pool, 2).await;
+    holder.commit().await.unwrap();
+
+    let (status, body) = deactivate.await.unwrap();
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let (status, body) = finish.await.unwrap();
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
+    assert_eq!(body["code"], "unauthenticated");
+    assert_eq!(h.audit_count("create", "passkey").await, 0);
+}
+
+#[sqlx::test]
+async fn sudo_finish_after_its_passkey_was_deleted_is_refused(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let (_, session) = h.admin("budi").await;
+    let mut key = Authenticator::new();
+    let passkey = h.add_passkey(&session, &mut key).await;
+    h.clock.advance(Duration::minutes(11));
+
+    let start = h
+        .call(Method::POST, "/api/auth/sudo/passkey/start", &session, None)
+        .await;
+    assert_eq!(start.status, StatusCode::OK, "{}", start.body);
+    let credential = key.get(&start.body["options"]);
+    sqlx::query!(
+        "DELETE FROM passkeys WHERE id = $1",
+        passkey.parse::<uuid::Uuid>().unwrap()
+    )
+    .execute(&h.pool)
+    .await
+    .unwrap();
+
+    let reply = h
+        .call(
+            Method::POST,
+            "/api/auth/sudo/passkey/finish",
+            &session,
+            Some(json!({"challenge_id": start.body["challenge_id"], "credential": credential})),
+        )
+        .await;
+    assert_problem(&reply, StatusCode::UNAUTHORIZED, "passkey_failed");
+    assert_eq!(h.me(&session.cookie).await.body["sudo_until"], Value::Null);
+    assert_eq!(h.audit_count("reauthenticate", "user").await, 0);
 }

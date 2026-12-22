@@ -134,3 +134,36 @@ async fn healthz_stays_up_without_the_database(pool: PgPool) {
     let response = get(pool, "/api/healthz", None).await;
     assert_eq!(response.status(), StatusCode::OK);
 }
+
+/// Axum's default body limit, which no route outside uploads and the map
+/// boundary raises.
+const BODY_LIMIT: usize = 2 * 1024 * 1024;
+
+#[sqlx::test]
+async fn body_over_two_megabytes_answers_413(pool: PgPool) {
+    let app = pranata::app(common::test_state(pool));
+    let login = async |length: usize| {
+        let empty = json!({"username": "", "password": ""}).to_string();
+        let body =
+            json!({"username": "a".repeat(length - empty.len()), "password": ""}).to_string();
+        assert_eq!(body.len(), length);
+        let request = Request::builder()
+            .method("POST")
+            .uri("/api/auth/login")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body))
+            .unwrap();
+        let response = app.clone().oneshot(request).await.unwrap();
+        let status = response.status();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        (status, body)
+    };
+
+    let (status, body) = login(BODY_LIMIT + 1).await;
+    assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE, "{body}");
+    assert_eq!(body["code"], "file_too_large");
+
+    let (status, body) = login(BODY_LIMIT).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
+}
