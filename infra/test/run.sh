@@ -866,6 +866,15 @@ echo "infra-test: provision over ssh as a sudo user"
 # always works.
 play -i "$work/ssh-connection.yml" infra/provision.yml | tee "$work/provision-ssh.log"
 
+echo "infra-test: the firewall and ssh steps take effect after a run that stopped early"
+# Such a run leaves both files in place and neither loaded.
+in_container sh -c 'drop_in=/etc/ssh/sshd_config.d/10-pranata.conf
+    systemctl stop nftables
+    mv "$drop_in" /root/drop-in && systemctl reload ssh && sleep 1 && mv /root/drop-in "$drop_in"'
+[ -z "$(in_container nft list ruleset)" ] ||
+    { echo "infra-test: the firewall should be off for this check" >&2; exit 1; }
+play -i "$work/ssh-connection.yml" infra/provision.yml --tags firewall,ssh | tee "$work/firewall-ssh.log"
+
 echo "infra-test: firewall allows only ssh, http and https"
 ruleset="$(in_container nft -j list ruleset)"
 echo "$ruleset" | python3 -I infra/test/ruleset.py ||

@@ -50,7 +50,7 @@
           PasswordAuthentication no
           KbdInteractiveAuthentication no
           PermitRootLogin no
-      notify: Reload sshd
+      register: pranata_sshd_drop_in
 
     # Checks the whole configuration, as sshd would read it with the drop-in.
     - name: Check the combined sshd configuration
@@ -65,3 +65,11 @@
     - name: Report the invalid sshd configuration
       ansible.builtin.fail:
         msg: The sshd configuration with the Pranata drop-in did not validate; the drop-in was removed and sshd was not reloaded.
+
+# On every run, not from a handler, for the same reason as the firewall rules:
+# a run that stops early must not leave password login on for good.
+- name: Load the sshd configuration
+  ansible.builtin.service:
+    name: ssh
+    state: reloaded
+  changed_when: pranata_sshd_drop_in is changed
