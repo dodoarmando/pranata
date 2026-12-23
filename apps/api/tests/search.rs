@@ -290,6 +290,18 @@ async fn search_tolerates_punctuation(pool: PgPool) {
     }
 }
 
+/// PostgreSQL refuses a NUL in a text, so it must never reach a query.
+#[sqlx::test]
+async fn a_nul_separates_words_like_a_space(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    h.news_published("Rapat desa", "Apbdes dibahas.").await;
+    assert_eq!(h.found("rapat%00").await, ["Rapat desa"]);
+    assert_eq!(h.found("rapat%00desa").await, ["Rapat desa"]);
+    let short = h.public(&format!("{PUBLIC}?q=a%00")).await;
+    assert_eq!(short.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(short.field_error(), ("q", "query_length"));
+}
+
 #[sqlx::test]
 async fn short_or_long_query_is_422(pool: PgPool) {
     let h = Harness::new(pool).await;
