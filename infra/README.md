@@ -1439,11 +1439,34 @@ The commands run on the VPS, in the `pranata` shell (see [What runs](#what-runs)
 | `resolves to ..., but this server's public address is ...` | The DNS check. The domain does not point at the VPS yet. See [The certificate is not issued](#the-certificate-is-not-issued). |
 | `Attempting to decrypt but no vault secrets found` | Ansible has no vault password. Export `ANSIBLE_VAULT_PASSWORD_FILE` or `ANSIBLE_ASK_VAULT_PASS=true` in this shell (see [Set up the vault password](#set-up-the-vault-password)). |
 | `Decryption failed` | The vault password does not match the one the secrets were encrypted with. Use the same vault password for every secret of the inventory. |
+| `/dev/vda does not exist, so cannot grub-install to it!` | The provider's Debian image names the wrong disk for the boot loader, so upgrading `grub-pc` fails. See [The boot loader names the wrong disk](#the-boot-loader-names-the-wrong-disk). |
 | `Permission denied (publickey)` or `UNREACHABLE` | Ansible cannot log in. Check that `ssh <ansible_user>@<vps-ip> sudo -n true` works from this computer (see [A non-root sudo user on the VPS](#a-non-root-sudo-user-on-the-vps)), and that `ansible_host` and `ansible_port` are right. |
 
 The SSH guard exists because disabling passwords for a user without a key would
 lock you out. Do not skip it with `--skip-tags ssh` unless you know another way
 into the VPS.
+
+### The boot loader names the wrong disk
+
+Some providers build their Debian image on a disk called `/dev/vda` and run it
+on one called `/dev/sda`. The first upgrade of `grub-pc` then fails, and
+provisioning stops at "Upgrade the installed packages". On the VPS, find the
+disk that holds `/`; it is the line of type `disk`, for example `sda`:
+
+```sh
+lsblk -o NAME,TYPE,MOUNTPOINT
+```
+
+Then name it, with your disk in place of `/dev/sda`, and finish the upgrade:
+
+```sh
+echo 'grub-pc grub-pc/install_devices multiselect /dev/sda' | sudo debconf-set-selections
+sudo DEBIAN_FRONTEND=noninteractive dpkg --configure -a
+```
+
+It should print `Installation finished. No error reported.` Run
+`just provision <host>` again. Reboot the VPS once before you enter any
+content, to see that it starts.
 
 ### The certificate is not issued
 
