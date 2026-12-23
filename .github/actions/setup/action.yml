@@ -18,7 +18,7 @@ inputs:
   # renovate: datasource=github-releases depName=casey/just
   just-version:
     description: just version.
-    default: "1.59.0"
+    default: "1.60.0"
   # renovate: datasource=github-releases depName=oven-sh/bun extractVersion=^bun-v(?<version>.+)$
   bun-version:
     description: Bun version.
