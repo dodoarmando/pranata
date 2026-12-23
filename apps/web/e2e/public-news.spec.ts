@@ -87,6 +87,13 @@ test("draft is not listed and is 404", async ({ page, request }) => {
 	await expect(page.locator('nav[aria-label="Menu utama"]')).toHaveCount(1);
 });
 
+test("an address with a NUL is 404", async ({ request }) => {
+	for (const path of ["/berita", "/pengumuman", "/agenda", "/galeri"]) {
+		const res = await request.get(`${path}/a%00`);
+		expect(res.status(), path).toBe(404);
+	}
+});
+
 test("news without cover renders no broken image", async ({ page }) => {
 	const failed: string[] = [];
 	page.on("requestfailed", (req) => failed.push(req.url()));

@@ -307,7 +307,8 @@ pub(crate) async fn change(
     Ok(())
 }
 
-/// Where a public address of `kind` leads. Only Published items resolve.
+/// Where a public address of `kind` leads. Only Published items resolve. A
+/// `slug` with a NUL leads nowhere: PostgreSQL refuses one in a text.
 ///
 /// # Errors
 /// Fails when reading fails.
@@ -316,6 +317,9 @@ pub async fn resolve(
     kind: ContentKind,
     slug: &str,
 ) -> anyhow::Result<Option<Resolved>> {
+    if slug.contains('\0') {
+        return Ok(None);
+    }
     let current = sqlx::query_scalar!(
         r#"SELECT id AS "id: ContentId" FROM content_items
            WHERE kind = $1 AND slug = $2 AND status = 'published'"#,
