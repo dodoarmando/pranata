@@ -31,9 +31,10 @@ release only publishes images.
 ## When CI failed on the release commit
 
 The images job then stops with "CI did not pass for <sha>; nothing published".
-Fix the problem on `main` and let release-please cut the next patch release,
-which publishes its own tested images. Never re-run the release by hand with a
-rebuild: that would publish images CI did not test.
+Unless one of the two cases below applies, fix the problem on `main` and let
+release-please cut the next patch release, which publishes its own tested
+images. Never re-run the release by hand with a rebuild: that would publish
+images CI did not test.
 
 When that CI run was **cancelled** rather than failed (a runner lost, a timeout
 in the queue, someone pressed Cancel), the commit was never judged. Re-run that
@@ -43,6 +44,13 @@ That is not a rebuild: the job waits for the re-run CI run to pass and
 publishes the images it built and tested for the same commit. Do it within the
 3 days the `images` artifact is kept. If the re-run CI fails, follow the
 paragraph above.
+
+A run that failed only for an **outside reason** counts as cancelled. The log of
+every failed job must name that reason: a download that timed out, a name that
+did not resolve, a registry's pull limit. A failed test, check or build of ours
+is never one, however flaky it looks. Then re-run only the failed jobs
+(`gh run rerun <run-id> --failed`), so the images stay the ones the first
+attempt built, and re-run the `images` job once they pass.
 
 `just check-versions` (run by the `lint` job) fails when those files disagree
 with the manifest, so `--version`, `/api/healthz` and the image tag always match.
