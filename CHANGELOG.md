@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.8.0](https://github.com/dodoarmando/pranata/compare/v0.7.0...v0.8.0) (2026-12-23)
+
+
+### Features
+
+* **infra:** let a staging site stay out of search results ([e2ee2f5](https://github.com/dodoarmando/pranata/commit/e2ee2f51895a86724a5dff4a0ce040c8af17468b))
+
+
+### Bug Fixes
+
+* **api:** answer 404 for a slug with a NUL ([a4452b6](https://github.com/dodoarmando/pranata/commit/a4452b6b695ec35e15369472006c70b4e6ff6b7c))
+* **api:** read a NUL in a search as a space ([57e6e56](https://github.com/dodoarmando/pranata/commit/57e6e5641807ae8d6d4494a16e080c3c65b98d09))
+* **infra:** install acl so a sudo user can provision ([22f925d](https://github.com/dodoarmando/pranata/commit/22f925d2768d12e91a1938840fc574f3f123b9a9))
+* **infra:** load the firewall and sshd settings on every run ([d588059](https://github.com/dodoarmando/pranata/commit/d588059b76c1744da58f12fe359c1e1988758ee9))
+* **infra:** wait longer for sudo on a busy server ([1442d0f](https://github.com/dodoarmando/pranata/commit/1442d0f8a7d5ee448c24c601b6e7089205a13a3e))
+
 ## [0.7.0](https://github.com/dodoarmando/pranata/compare/v0.6.0...v0.7.0) (2026-12-23)
 
 
