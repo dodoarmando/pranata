@@ -8,6 +8,9 @@
 - name: Install the base packages
   ansible.builtin.apt:
     name:
+      # Ansible connects as one ordinary user and becomes another, pranata; it
+      # hands its files over with setfacl, which plain Debian does not have.
+      - acl
       - ca-certificates
       - curl
       - nftables

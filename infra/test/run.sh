@@ -860,8 +860,11 @@ all:
       # sshd listens on 22 in the container; $ssh_port is only this host's forward.
       pranata_ssh_port: 22
 YAML
-echo "infra-test: the firewall and ssh steps over ssh"
-play -i "$work/ssh-connection.yml" infra/provision.yml --tags firewall,ssh | tee "$work/firewall-ssh.log"
+echo "infra-test: provision over ssh as a sudo user"
+# Every step, not only firewall and ssh: from here Ansible becomes the pranata
+# user from another unprivileged user, as on a VPS. From root, above, that
+# always works.
+play -i "$work/ssh-connection.yml" infra/provision.yml | tee "$work/provision-ssh.log"
 
 echo "infra-test: firewall allows only ssh, http and https"
 ruleset="$(in_container nft -j list ruleset)"
