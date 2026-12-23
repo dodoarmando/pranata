@@ -7,9 +7,19 @@
     group: root
     mode: "0644"
     validate: /usr/sbin/nft -c -f %s
-  notify: Reload nftables
+  register: pranata_nftables_conf
 
 - name: Enable nftables at boot
   ansible.builtin.service:
     name: nftables
     enabled: true
+
+# On every run, not from a handler: a run that stops after the file is written
+# loses its handlers, and the next run finds nothing to change, so the rules
+# would never load. The file starts with `flush ruleset`, so this swaps them
+# atomically.
+- name: Load the nftables rules
+  ansible.builtin.service:
+    name: nftables
+    state: reloaded
+  changed_when: pranata_nftables_conf is changed
