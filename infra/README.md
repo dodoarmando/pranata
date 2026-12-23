@@ -339,6 +339,7 @@ column 11, ten spaces in.
 | `pranata_monitor_ping_urls` | Optional | Ping URLs, see [Monitoring](#monitoring).                                               |
 | `pranata_dns_check`         | Optional, default `true` | Set `false` only when a CDN or proxy sits in front of the domain (see [The certificate is not issued](#the-certificate-is-not-issued)). |
 | `pranata_public_ip`         | Optional, default: the VPS's IPv4 address | The address the domain must resolve to. Set it behind NAT, or for a domain with only an AAAA record. |
+| `pranata_search_indexing`   | Optional, default `true` | `false` asks search engines to leave the site out of their results. Set it for a staging or demo Installation. |
 | `pranata_https_port`        | Optional, default 443 | Leave it. Only tests change it.                                           |
 | `pranata_image_registry`    | Optional, default `ghcr.io/dodoarmando` | Where the `pranata-api` and `pranata-web` images come from. Leave it. |
 | `pranata_health_timeout`    | Optional, default 120 | Seconds a deploy waits for the new version to answer.                       |
@@ -696,6 +697,11 @@ Administrator would: it runs the Setup Wizard with an invented village and adds
 pages, news, photos, documents and the rest. Use it on a staging or demo
 Installation, never on a village's production site. It refuses an Installation
 that already has a Village.
+
+The demo village carries the name of a real one, with invented officials, news
+and budget figures. Before you provision, set `pranata_search_indexing: false`
+for the staging host in the inventory, so that search engines leave the site
+out of their results. Anyone with the address can still open it.
 
 It runs on your computer and needs [Bun](https://bun.sh). Once, in the
 repository:

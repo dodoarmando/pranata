@@ -11,6 +11,8 @@ pranata_dns_check: true
 # The address the domain must resolve to; the default is the address of the
 # host's default IPv4 route. Set it when the server sits behind NAT.
 pranata_public_ip: "{{ ansible_facts['default_ipv4']['address'] | default('') }}"
+# false asks search engines to leave the site out, for a staging or demo site.
+pranata_search_indexing: true
 
 # First Administrator, used only while no User exists. The Village is set up
 # afterwards in the Setup Wizard.
