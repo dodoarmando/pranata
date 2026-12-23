@@ -1,5 +1,80 @@
 # Changelog
 
+## [0.7.0](https://github.com/dodoarmando/pranata/compare/v0.6.0...v0.7.0) (2026-12-23)
+
+
+### Features
+
+* **api:** let the public map leave out the boundary ([ff12f7e](https://github.com/dodoarmando/pranata/commit/ff12f7edae310916f7efa8cb70924545f5ecbf32))
+* **web:** mark acting and appointed officials on the home page ([89fb381](https://github.com/dodoarmando/pranata/commit/89fb38159db216515c6bdf5372ee4c26329bb035))
+
+
+### Bug Fixes
+
+* **api:** convert profiles whose tone curves are not srgb ([3827b95](https://github.com/dodoarmando/pranata/commit/3827b95b32364ab14d4ca573406f48928c56f981))
+* **api:** credit Vantor in the Esri imagery attribution ([b917e0c](https://github.com/dodoarmando/pranata/commit/b917e0ce6e273378939b943175267a6296439e34))
+* **api:** drop the login failure index that ignores kind ([5fb0e44](https://github.com/dodoarmando/pranata/commit/5fb0e44dc1d08573d6e29bea37dfe474d158b2ab))
+* **api:** keep the newest entries when the sitemap is cut ([2d0a444](https://github.com/dodoarmando/pranata/commit/2d0a444545c04819e79ed5fcacd25fd593616b2f))
+* **api:** leave no temporary upload file behind ([fc8c47f](https://github.com/dodoarmando/pranata/commit/fc8c47f6fcd64dbb6779efa1691769c66260191f))
+* **api:** queue a PDF's withdrawal with the change that needs it ([bce2f15](https://github.com/dodoarmando/pranata/commit/bce2f15de2d35a80133f34f8b687b17831195f35))
+* **api:** queue the next orphan sweep with the done mark and recheck hourly ([4e507cf](https://github.com/dodoarmando/pranata/commit/4e507cf7301d1a27e14476e3d8ebb5f26444ecba))
+* **api:** retry a failed pdf withdrawal as a job ([3b76de1](https://github.com/dodoarmando/pranata/commit/3b76de15e3982e90401c1da697a6097207a97bcb))
+* **api:** sweep the raw upload of an image that failed for good ([cffc2ce](https://github.com/dodoarmando/pranata/commit/cffc2ce88f2e311341bb487a619d514cccdfa2f6))
+* **api:** type the contact category reference as its own id ([d36fb6a](https://github.com/dodoarmando/pranata/commit/d36fb6a2a3ebd7d628366a5ee5fbe4346f49ec05))
+* **infra:** compare the server's address with DNS as an address ([44a145a](https://github.com/dodoarmando/pranata/commit/44a145ad5b61aaf80e4fd6fdd7a364732dba0960))
+* **infra:** drop the site seed record with the main e2e pod ([9fe5594](https://github.com/dodoarmando/pranata/commit/9fe55941ebb0d81a65a01e550d6882ba61125b41))
+* **infra:** fail the swap check when this change's image is missing ([2b34ad8](https://github.com/dodoarmando/pranata/commit/2b34ad81e86de1f6a681f1d62195c53208f28fa5))
+* **infra:** read the user database from what getent registers ([dc3492a](https://github.com/dodoarmando/pranata/commit/dc3492af99280a28bfd4e12bd4bc0ef857e72636))
+* **infra:** say when a failed switch cannot restore the version record ([558d84d](https://github.com/dodoarmando/pranata/commit/558d84d8e661aa75ce46fb6afb612111f24e306b))
+* **infra:** stop naming the server on the port-80 redirect ([4289f44](https://github.com/dodoarmando/pranata/commit/4289f4447d19ac81e88dda49ce8f6784bbadee6a))
+* **tools:** check the split step before the release tag exists ([c25d711](https://github.com/dodoarmando/pranata/commit/c25d711c8a19d88cd9148048eb241a82f74a5a4d))
+* **tools:** drop the login hint from the anonymous release lookup ([788103a](https://github.com/dodoarmando/pranata/commit/788103a2792bd152788cd6324c9dc239c9578f74))
+* **tools:** follow CommonMark fence rules in the decision trace ([6b10d70](https://github.com/dodoarmando/pranata/commit/6b10d70cc33e57507b23894b2ca984136f3c12b5))
+* **tools:** ignore a trailing comment on a workflow run line ([f6ca3ad](https://github.com/dodoarmando/pranata/commit/f6ca3ad71024a77700e7b32bbed5ae5cc93bc20d))
+* **tools:** refuse the publish test on a podman outside its store ([7f1c192](https://github.com/dodoarmando/pranata/commit/7f1c1928a6072e4d4410dabc217e7fc7885994be))
+* **tools:** report a missing config.rs apart from a missing split ([f37c602](https://github.com/dodoarmando/pranata/commit/f37c602d8e0c93872dbdd7655578216c54ff363b))
+* **tools:** say when a release package is private or missing ([bc8fa7a](https://github.com/dodoarmando/pranata/commit/bc8fa7a86c1a600953d9cee68e25b8fce0b5bcac))
+* **tools:** start a workflow comment only after a space or tab ([4274389](https://github.com/dodoarmando/pranata/commit/427438957d3c491af864f663ab18af1593afcced))
+* **web:** ask only for the first page of a newly opened tab ([452df0f](https://github.com/dodoarmando/pranata/commit/452df0fd260549e2a1fffb22aed22dea73201638))
+* **web:** check the public origin at start ([bddb700](https://github.com/dodoarmando/pranata/commit/bddb70080d4dd947728512698d7d3cb4c8d74806))
+* **web:** close only the last opened layer on escape ([d5023ee](https://github.com/dodoarmando/pranata/commit/d5023eecd0851d35343f92289b3e29ad6723283b))
+* **web:** colour the boundary with the village colour and name unknown landmarks ([c4a5d7c](https://github.com/dodoarmando/pranata/commit/c4a5d7cb8c4f4c81fe5c6bcc1d9fafc628c5b249))
+* **web:** date the demo seed from the day it runs ([c3d58ea](https://github.com/dodoarmando/pranata/commit/c3d58ead429c9464dce06724fb8992ba9fcb4dd9))
+* **web:** do not split words at inline tags in descriptions ([20a76b5](https://github.com/dodoarmando/pranata/commit/20a76b52d2ded9f0e0813245be899e7b15f10216))
+* **web:** give the lazy map a busy state and a retry ([268d281](https://github.com/dodoarmando/pranata/commit/268d2814c76c0255c48df4db4251bc608d097679))
+* **web:** give the shared image a text alternative ([482f71b](https://github.com/dodoarmando/pranata/commit/482f71b559c1d46b60d6e129ee8236412b5c0f62))
+* **web:** keep a shared render alive when its first visitor leaves ([856d0b7](https://github.com/dodoarmando/pranata/commit/856d0b7ea9cef198a2a5df5c8f499d3baeca3016))
+* **web:** keep a word that just fits in the description ([4972e2b](https://github.com/dodoarmando/pranata/commit/4972e2b63a40e06a4d0670003cfa27fd18222308))
+* **web:** keep list keys unique when items repeat ([60158a3](https://github.com/dodoarmando/pranata/commit/60158a3e2392b115afff3c6b101ae4315cbd1db5))
+* **web:** keep the drawer under the header when the screen changes ([3f6f4fa](https://github.com/dodoarmando/pranata/commit/3f6f4fa4f033a694f941470d3a6bc11c421324c2))
+* **web:** keep the map's failure message heard and focusable ([1a1d838](https://github.com/dodoarmando/pranata/commit/1a1d838d7a774c319c2e7ec85afcffdc2f7f7701))
+* **web:** keep the page when a link points at the address already open ([226deb2](https://github.com/dodoarmando/pranata/commit/226deb27058e5966abd5386ddc3caf2be2e65ace))
+* **web:** keep the pick order of retried and abandoned uploads ([ad70041](https://github.com/dodoarmando/pranata/commit/ad700416186fe69cc6989c744b056067c078f069))
+* **web:** lay the officials out in columns on wide screens ([d0f65f6](https://github.com/dodoarmando/pranata/commit/d0f65f68dc3e3c1432ff1d3895173560f8421402))
+* **web:** name a photo picked twice once in the album order ([e49186a](https://github.com/dodoarmando/pranata/commit/e49186a14f754d1594d933ce7f850632b0a7a518))
+* **web:** name the news feed's own address ([e431e5d](https://github.com/dodoarmando/pranata/commit/e431e5db9da881c05257401363525723b0f705be))
+* **web:** never let a stale page be cached downstream ([9eb57a7](https://github.com/dodoarmando/pranata/commit/9eb57a7f3d0de4c6bde707734581978ddc580c34))
+* **web:** pick the smallest image variant that is wide enough ([037c59a](https://github.com/dodoarmando/pranata/commit/037c59a7e9609b497d7795a17474d974ad084909))
+* **web:** print the regency once, as Kab. or Kota ([36018bd](https://github.com/dodoarmando/pranata/commit/36018bdea4590765bf113d723018f3cf53d64df0))
+* **web:** read the open content list tab from the address ([b0652a0](https://github.com/dodoarmando/pranata/commit/b0652a067b20439386e9ab6d1a5ae1dce3ee3601))
+* **web:** report an aborted api body as api unavailable ([dbc9b59](https://github.com/dodoarmando/pranata/commit/dbc9b590af7ffc8637319842870522b49ef51f02))
+* **web:** serve head requests from the html cache ([9b242b9](https://github.com/dodoarmando/pranata/commit/9b242b9b480bebfb3b16c642a21d43490a45a7cd))
+* **web:** serve robots.txt without asking the API ([0adf548](https://github.com/dodoarmando/pranata/commit/0adf548d30b79db8bc9b9c0f933cb1c935611113))
+* **web:** show an empty list for a document year out of range ([ffdde89](https://github.com/dodoarmando/pranata/commit/ffdde89b1869f3c2131fc9e45643294c553650ac))
+* **web:** show no data for an apbdes year out of range ([5a7c5cc](https://github.com/dodoarmando/pranata/commit/5a7c5cc4b513ba84bda61d91d3dea08b48977914))
+* **web:** size separators by the attribute Base UI sets ([0e4db61](https://github.com/dodoarmando/pranata/commit/0e4db6137fcd42885e569f42fd8ffabfffe71a5f))
+* **web:** skip the boundary in the page loaders ([79c2f18](https://github.com/dodoarmando/pranata/commit/79c2f1829384892919da3b6f855fed2fd547ea15))
+* **web:** take out only the Escape layer that registered ([5d53f6f](https://github.com/dodoarmando/pranata/commit/5d53f6fb45bac92e11b90695d7398300baf030a1))
+* **web:** tell a half-finished site seed from a finished one ([f437bfd](https://github.com/dodoarmando/pranata/commit/f437bfd3d47601c536a16d1838a71f613f22ca0d))
+* **web:** trim the search query again after cutting it ([2898cf6](https://github.com/dodoarmando/pranata/commit/2898cf66b0f7b72ee644759743399394f829c77d))
+
+
+### Performance Improvements
+
+* **api:** let the search typo arm use the trigram index ([d406cb3](https://github.com/dodoarmando/pranata/commit/d406cb37b5ba033d8b95c875e51112811af60015))
+* **api:** read the current government without the full list ([4218dd6](https://github.com/dodoarmando/pranata/commit/4218dd68965704a4ba7e14c3dac0a36976c2eff2))
+* **api:** run the app pool without jit ([334aac2](https://github.com/dodoarmando/pranata/commit/334aac2f2ed818f68e3718761cd562356533395d))
+
 ## [0.6.0](https://github.com/dodoarmando/pranata/compare/v0.5.0...v0.6.0) (2026-12-15)
 
 
