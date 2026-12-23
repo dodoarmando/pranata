@@ -359,6 +359,10 @@ for path in / /api/healthz; do
     done
 done
 echo "  security headers once on / and /api/healthz"
+if in_container curl -sk -o /dev/null -D - https://localhost/ | grep -i '^x-robots-tag:' >&2; then
+    echo "infra-test: search engines are told to leave the site out by default" >&2
+    exit 1
+fi
 
 purge="$(in_container curl -sk -o /dev/null -w '%{http_code}' -X POST https://localhost/_internal/cache/purge)"
 echo "  /_internal/cache/purge: $purge"
@@ -864,7 +868,12 @@ echo "infra-test: provision over ssh as a sudo user"
 # Every step, not only firewall and ssh: from here Ansible becomes the pranata
 # user from another unprivileged user, as on a VPS. From root, above, that
 # always works.
-play -i "$work/ssh-connection.yml" infra/provision.yml | tee "$work/provision-ssh.log"
+play -i "$work/ssh-connection.yml" infra/provision.yml -e pranata_search_indexing=false | tee "$work/provision-ssh.log"
+
+echo "infra-test: pranata_search_indexing: false keeps the site out of search results"
+headers="$(in_container curl -sk -o /dev/null -D - https://localhost/ | tr -d '\r')"
+echo "$headers" | grep -qix 'x-robots-tag: noindex, nofollow' ||
+    { echo "infra-test: / lacks the noindex header" >&2; echo "$headers" >&2; exit 1; }
 
 echo "infra-test: the firewall and ssh steps take effect after a run that stopped early"
 # Such a run leaves both files in place and neither loaded.

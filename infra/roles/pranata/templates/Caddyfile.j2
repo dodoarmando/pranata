@@ -37,6 +37,11 @@ http://{{ pranata_domain }} {
 		?Strict-Transport-Security "max-age=31536000"
 		?X-Content-Type-Options "nosniff"
 		?Referrer-Policy "strict-origin-when-cross-origin"
+{% if not pranata_search_indexing | bool %}
+		# A staging or demo site: keep it out of search results. Crawlers must
+		# still be able to fetch the pages to see this, so robots.txt allows them.
+		X-Robots-Tag "noindex, nofollow"
+{% endif %}
 	}
 	# Do not name the server software (D-36).
 	header -Server
