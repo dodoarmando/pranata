@@ -66,12 +66,13 @@ pub struct SearchPage {
     pub total: i64,
 }
 
-/// The query text trimmed, 2 to 100 characters.
+/// The query text trimmed, 2 to 100 characters. A NUL counts as a space:
+/// PostgreSQL refuses one in a text.
 ///
 /// # Errors
 /// A `query_length` error on `q` for anything else.
 pub fn validated_query(q: Option<&str>) -> Result<String, crate::FieldError> {
-    let q = q.unwrap_or_default().trim().to_owned();
+    let q = q.unwrap_or_default().replace('\0', " ").trim().to_owned();
     if (QUERY_MIN..=QUERY_MAX).contains(&q.chars().count()) {
         Ok(q)
     } else {

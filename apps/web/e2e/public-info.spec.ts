@@ -129,7 +129,7 @@ test("search finds the seeded news", async ({ page }) => {
 });
 
 test("search tolerates odd input", async ({ request }) => {
-	for (const q of ["", "a", "a".repeat(101), "!!!", '"apbdes']) {
+	for (const q of ["", "a", "a".repeat(101), "!!!", '"apbdes', "ab\0"]) {
 		const response = await request.get(`/cari?q=${encodeURIComponent(q)}`);
 		expect(response.status(), `q=${q}`).toBe(200);
 		expect(response.headers()["x-cache"], `q=${q}`).not.toBe("HIT");
