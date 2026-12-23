@@ -649,3 +649,19 @@ async fn content_routes_need_a_content_permission(pool: PgPool) {
         .await;
     assert_eq!(missing.code(), "content_not_found");
 }
+
+/// PostgreSQL refuses a NUL in a text; no Slug has one, so it is not found.
+#[sqlx::test]
+async fn a_slug_with_a_nul_is_404(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    for path in ["news", "pages", "announcements", "events", "albums"] {
+        let reply = h.public(&format!("/api/public/{path}/a%00")).await;
+        assert_eq!(
+            reply.status,
+            StatusCode::NOT_FOUND,
+            "{path}: {}",
+            reply.body
+        );
+        assert_eq!(reply.body["code"], "not_found", "{path}");
+    }
+}
