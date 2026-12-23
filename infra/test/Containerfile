@@ -27,6 +27,8 @@ RUN apt-get update \
 RUN mkdir -p /etc/containers \
     && printf '[storage]\ndriver = "vfs"\n' > /etc/containers/storage.conf
 
+COPY dockerhub-mirror.conf /etc/containers/registries.conf.d/
+
 # A rootless container's user namespace maps only 65537 ids, so the nested
 # user's subordinate ids must fit inside it, and must not include the user's
 # own ids. The test inventory gives that user uid and gid 65536 (useradd does

@@ -8,6 +8,8 @@
 #   2. starts (lingers) the runner's user manager,
 #   3. exports the user bus so later steps talk to it and podman uses the
 #      systemd cgroup manager.
+# It also makes Podman try a Docker Hub mirror first, because runners share
+# addresses and so share Docker Hub's limit on anonymous pulls.
 # Run it as the runner user; it uses sudo for the system parts.
 set -euo pipefail
 
@@ -24,6 +26,10 @@ sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 >/dev/null 2>&1 ||
 
 sudo apt-get update -qq
 sudo apt-get install -y -qq --no-install-recommends podman uidmap slirp4netns passt dbus-user-session >/dev/null
+
+here="$(cd "$(dirname "$0")" && pwd)"
+sudo install -D -m 0644 "$here/../../infra/test/dockerhub-mirror.conf" \
+    /etc/containers/registries.conf.d/dockerhub-mirror.conf
 
 sudo mkdir -p /etc/systemd/system/user@.service.d
 printf '[Service]\nDelegate=cpu cpuset io memory pids\n' |
