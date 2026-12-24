@@ -1,6 +1,5 @@
 import { useRouterState } from "@tanstack/react-router";
 import { type ReactNode, useMemo, useState } from "react";
-import { DashboardScreen } from "@/admin/dashboard";
 import { placeOf, visibleNav } from "@/admin/nav";
 import { NOT_FOUND_TITLE } from "@/admin/not-found";
 import { AdminSidebar } from "@/admin/sidebar";
@@ -81,8 +80,4 @@ export function AdminLayout({
 			</TooltipProvider>
 		</SudoProvider>
 	);
-}
-
-export function AdminHome({ name }: Readonly<{ name: string }>) {
-	return <DashboardScreen name={name} />;
 }

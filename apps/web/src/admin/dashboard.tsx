@@ -1,33 +1,33 @@
-import { Link } from "@tanstack/react-router";
-import { TriangleAlertIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { Link, type LinkProps } from "@tanstack/react-router";
+import { ChevronRightIcon, CircleCheckIcon, PlusIcon } from "lucide-react";
+import { type ReactNode, useId } from "react";
 import { useTimeZone } from "@/admin/content/use-time-zone";
+import { type AdminPath, iconOf } from "@/admin/nav";
+import { AdminPage, PageError } from "@/admin/page";
 import { useGetDashboard } from "@/api/generated/dashboard/dashboard";
 import type {
 	ContentKind,
+	CurrentUser,
 	Dashboard,
+	EndingAnnouncement,
 	IncompleteItem,
 	VillageCard,
+	WelcomeWarning,
 } from "@/api/generated/model";
 import { Badge } from "@/components/ui/badge";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+import { ButtonLink } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { actionLabel, objectLabel } from "@/lib/audit-labels";
+import { auditSentence } from "@/lib/audit-labels";
 import { formatAuditTime, MONTHS } from "@/lib/audit-time";
 import { KIND_LABELS } from "@/lib/content-labels";
 import { messageFor } from "@/lib/errors";
 import { pickVariant } from "@/lib/media";
-import { regencyLabel } from "@/lib/region-labels";
+import { headTitle, regencyLabel } from "@/lib/region-labels";
 
 const LOGO_WIDTH = 96;
 
-// The list of each kind, which the pending card opens on its "Diajukan" tab.
+// The list of each kind, which a waiting item opens on its "Diajukan" tab.
 const LIST_PATHS = {
 	news_post: "/admin/situs/berita",
 	announcement: "/admin/situs/pengumuman",
@@ -36,7 +36,7 @@ const LIST_PATHS = {
 	album: "/admin/situs/galeri",
 	important_contact: "/admin/situs/kontak",
 	transparency_document: "/admin/situs/dokumen",
-} as const satisfies Record<ContentKind, string>;
+} as const satisfies Record<ContentKind, AdminPath>;
 
 function longDate(timeZone: string): string {
 	return new Intl.DateTimeFormat("id-ID", {
@@ -51,225 +51,214 @@ function formatEndDay(date: string): string {
 	return `${Number(day)} ${MONTHS[Number(month) - 1]} ${year}`;
 }
 
-function VillageSummary({ village }: Readonly<{ village: VillageCard }>) {
-	const logo = village.logo
-		? pickVariant(village.logo.variants, LOGO_WIDTH)
-		: undefined;
+// What staff write most, one tap from the first screen.
+function Shortcuts() {
 	return (
-		<Card>
-			<CardContent className="flex items-center gap-4">
-				{logo ? (
-					<img
-						src={logo.url}
-						alt=""
-						className="size-14 shrink-0 rounded-lg object-contain"
-					/>
-				) : (
-					<span
-						aria-hidden="true"
-						className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-primary text-xl font-semibold text-primary-foreground"
-					>
-						{village.name.charAt(0).toUpperCase()}
-					</span>
-				)}
-				<div className="grid min-w-0 gap-0.5">
-					<p className="truncate font-semibold">{village.name}</p>
-					<p className="text-xs/relaxed text-muted-foreground">
-						Kec. {village.district}, {regencyLabel(village.regency)},{" "}
-						{village.province}
-					</p>
-					<p className="text-xs/relaxed text-muted-foreground">
-						Kode desa {village.code}
-						{village.head_name ? ` · Kepala Desa ${village.head_name}` : ""}
-					</p>
-				</div>
-			</CardContent>
-		</Card>
+		<>
+			<ButtonLink render={<Link to="/admin/situs/berita/baru" />}>
+				<PlusIcon data-icon="inline-start" />
+				Tulis berita
+			</ButtonLink>
+			<ButtonLink
+				variant="outline"
+				render={<Link to="/admin/situs/pengumuman/baru" />}
+			>
+				<PlusIcon data-icon="inline-start" />
+				Buat pengumuman
+			</ButtonLink>
+			<ButtonLink
+				variant="outline"
+				render={<Link to="/admin/situs/agenda/baru" />}
+			>
+				<PlusIcon data-icon="inline-start" />
+				Tambah agenda
+			</ButtonLink>
+		</>
 	);
 }
 
-function PendingCard({
-	pending,
-}: Readonly<{ pending: NonNullable<Dashboard["pending_content"]> }>) {
-	return (
-		<Card>
-			<CardHeader>
-				<CardDescription>Konten menunggu terbit</CardDescription>
-				<CardTitle className="text-3xl">{pending.total}</CardTitle>
-			</CardHeader>
-			<CardContent>
-				{pending.by_kind.length === 0 ? (
-					<p className="text-xs/relaxed text-muted-foreground">
-						Tidak ada yang menunggu.
-					</p>
-				) : (
-					<ul className="flex flex-wrap gap-x-2 gap-y-1 text-xs/relaxed">
-						{pending.by_kind.map((entry, index) => (
-							<li key={entry.kind}>
-								<Link
-									to={LIST_PATHS[entry.kind]}
-									search={{ tab: "submitted" }}
-									className="underline-offset-4 hover:underline"
-								>
-									{entry.count} {KIND_LABELS[entry.kind].toLowerCase()}
-								</Link>
-								{index < pending.by_kind.length - 1 ? " ·" : ""}
-							</li>
-						))}
-					</ul>
-				)}
-			</CardContent>
-		</Card>
-	);
-}
-
-function MyContentCard({
-	mine,
-}: Readonly<{ mine: NonNullable<Dashboard["my_content"]> }>) {
-	return (
-		<Card>
-			<CardHeader>
-				<CardDescription>Konten saya</CardDescription>
-				<CardTitle className="text-xl">
-					{mine.draft} draf · {mine.submitted} diajukan
-				</CardTitle>
-			</CardHeader>
-		</Card>
-	);
-}
-
-type Target = {
-	label: string;
-	to:
-		| "/admin/desa/pengaturan"
-		| "/admin/desa/profil"
-		| "/admin/desa/perangkat"
-		| "/admin/desa/peta";
-};
-
-function incompleteTarget(item: IncompleteItem, term: string): Target {
-	switch (item.code) {
-		case "logo_missing":
-			return {
-				label: "Logo desa belum diunggah",
-				to: "/admin/desa/pengaturan",
-			};
-		case "missions_missing":
-			return { label: "Misi belum diisi", to: "/admin/desa/profil" };
-		case "hamlet_head_missing":
-			return {
-				label: `Kepala ${term} ${item.hamlet ?? ""} belum tercatat`,
-				to: "/admin/desa/perangkat",
-			};
-		case "village_head_missing":
-			return {
-				label: "Kepala Desa belum tercatat",
-				to: "/admin/desa/perangkat",
-			};
-		case "office_location_missing":
-			return {
-				label: "Lokasi kantor desa belum ditandai di peta",
-				to: "/admin/desa/peta",
-			};
-	}
-}
-
-function WarningLine({
-	to,
+// A titled box of the dashboard. `aside` goes at the end of its title's row.
+function Panel({
+	title,
+	aside,
 	children,
-}: Readonly<{ to: string; children: ReactNode }>) {
+}: Readonly<{ title: string; aside?: ReactNode; children: ReactNode }>) {
+	const id = useId();
 	return (
-		<li className="flex items-start gap-2 text-xs/relaxed">
-			<TriangleAlertIcon
-				aria-hidden="true"
-				className="mt-0.5 size-4 shrink-0 text-amber-600"
-			/>
-			<Link to={to} className="underline-offset-4 hover:underline">
+		<section aria-labelledby={id}>
+			<Card className="gap-0 py-0">
+				<div className="flex items-center justify-between gap-4 border-b px-4 py-3">
+					<h2 id={id} className="text-sm font-medium">
+						{title}
+					</h2>
+					{aside}
+				</div>
 				{children}
-			</Link>
+			</Card>
+		</section>
+	);
+}
+
+// One thing to act on. The whole row opens the screen where it is done, and
+// carries that screen's icon.
+function Todo({
+	screen,
+	link,
+	title,
+	detail,
+	badge,
+}: Readonly<{
+	screen: AdminPath;
+	// Where the row leads, when that is not the screen itself.
+	link?: Pick<LinkProps, "to" | "params" | "search">;
+	title: string;
+	detail: string;
+	badge?: string;
+}>) {
+	const Icon = iconOf(screen);
+	return (
+		<li className="relative flex items-center gap-3 px-4 py-3 has-[a:hover]:bg-muted/60">
+			<Icon aria-hidden="true" className="size-4 shrink-0 text-warning" />
+			<div className="grid min-w-0 flex-1 gap-0.5">
+				<Link
+					{...(link ?? { to: screen })}
+					className="font-medium wrap-anywhere outline-none after:absolute after:inset-0 focus-visible:after:ring-1 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+				>
+					{title}
+				</Link>
+				<span className="text-muted-foreground">{detail}</span>
+			</div>
+			{badge ? <Badge variant="secondary">{badge}</Badge> : null}
+			<ChevronRightIcon
+				aria-hidden="true"
+				className="size-4 shrink-0 text-muted-foreground"
+			/>
 		</li>
 	);
 }
 
-function IncompleteCard({
-	items,
+function IncompleteTodo({
+	item,
 	term,
-}: Readonly<{ items: IncompleteItem[]; term: string }>) {
+}: Readonly<{ item: IncompleteItem; term: string }>) {
+	switch (item.code) {
+		case "logo_missing":
+			return (
+				<Todo
+					screen="/admin/desa/pengaturan"
+					title="Logo desa belum diunggah"
+					detail="Lengkapi di Pengaturan desa"
+				/>
+			);
+		case "missions_missing":
+			return (
+				<Todo
+					screen="/admin/desa/profil"
+					title="Misi belum diisi"
+					detail="Lengkapi di Profil desa"
+				/>
+			);
+		case "hamlet_head_missing":
+			return (
+				<Todo
+					screen="/admin/desa/perangkat"
+					title={`${headTitle(term)} ${item.hamlet ?? ""} belum tercatat`}
+					detail="Catat di Perangkat desa"
+				/>
+			);
+		case "village_head_missing":
+			return (
+				<Todo
+					screen="/admin/desa/perangkat"
+					title="Kepala Desa belum tercatat"
+					detail="Catat di Perangkat desa"
+				/>
+			);
+		case "office_location_missing":
+			return (
+				<Todo
+					screen="/admin/desa/peta"
+					title="Lokasi kantor desa belum ditandai"
+					detail="Lengkapi di Peta"
+				/>
+			);
+	}
+}
+
+const WELCOME_REASONS: Record<WelcomeWarning, string> = {
+	head_tenure_ended: "Masa jabatan penanda tangannya sudah berakhir",
+	no_village_head: "Belum ada Kepala Desa yang menandatanganinya",
+};
+
+function EndingTodo({ item }: Readonly<{ item: EndingAnnouncement }>) {
 	return (
-		<Card>
-			<CardHeader>
-				<CardTitle>Data desa perlu dilengkapi</CardTitle>
-			</CardHeader>
-			<CardContent>
-				<ul className="grid gap-2">
-					{items.map((item) => {
-						const target = incompleteTarget(item, term);
-						return (
-							<WarningLine
-								key={`${item.code}-${item.hamlet ?? ""}`}
-								to={target.to}
-							>
-								{target.label}
-							</WarningLine>
-						);
-					})}
-				</ul>
-			</CardContent>
-		</Card>
+		<Todo
+			screen="/admin/situs/pengumuman"
+			link={{ to: "/admin/situs/pengumuman/$id", params: { id: item.id } }}
+			title={item.title}
+			detail={`Pengumuman berakhir ${formatEndDay(item.ends_on)}`}
+			badge={item.days_left === 0 ? "Hari ini" : `${item.days_left} hari lagi`}
+		/>
 	);
 }
 
-function EndingCard({
-	items,
-}: Readonly<{ items: NonNullable<Dashboard["ending_announcements"]> }>) {
+// Everything that waits for the User, in one list. The API leaves out what
+// the User's Permissions do not cover, and so does this: no list at all for
+// a User nothing can wait for.
+function Todos({ data }: Readonly<{ data: Dashboard }>) {
+	const pending = data.pending_content?.by_kind ?? [];
+	const incomplete = data.incomplete_village ?? [];
+	const ending = data.ending_announcements ?? [];
+	if (!data.pending_content && !data.incomplete_village && !ending.length) {
+		return null;
+	}
+	const count =
+		pending.length +
+		incomplete.length +
+		ending.length +
+		(data.welcome_warning ? 1 : 0);
 	return (
-		<Card>
-			<CardHeader>
-				<CardTitle>Pengumuman segera berakhir</CardTitle>
-			</CardHeader>
-			<CardContent>
-				<ul className="grid gap-3">
-					{items.map((item) => (
-						<li
-							key={item.id}
-							className="flex items-center gap-3 text-xs/relaxed"
-						>
-							<div className="grid min-w-0 flex-1 gap-0.5">
-								<Link
-									to="/admin/situs/pengumuman/$id"
-									params={{ id: item.id }}
-									className="truncate font-medium underline-offset-4 hover:underline"
-								>
-									{item.title}
-								</Link>
-								<span className="text-muted-foreground">
-									Berakhir {formatEndDay(item.ends_on)}
-								</span>
-							</div>
-							<Badge variant="secondary">{item.days_left} hari</Badge>
-						</li>
+		<Panel title="Perlu ditindak">
+			{count === 0 ? (
+				<p className="flex items-center gap-3 px-4 py-3 text-muted-foreground">
+					<CircleCheckIcon aria-hidden="true" className="size-4 shrink-0" />
+					Tidak ada yang menunggu.
+				</p>
+			) : (
+				<ul className="divide-y">
+					{pending.map(({ kind, count: waiting }) => (
+						<Todo
+							key={kind}
+							screen={LIST_PATHS[kind]}
+							link={{ to: LIST_PATHS[kind], search: { tab: "submitted" } }}
+							title={`${waiting} ${KIND_LABELS[kind].toLowerCase()}`}
+							detail="Diajukan, menunggu terbit"
+						/>
+					))}
+					{data.welcome_warning ? (
+						<Todo
+							screen="/admin/situs/sambutan"
+							title="Sambutan Kepala Desa perlu diperbarui"
+							detail={WELCOME_REASONS[data.welcome_warning]}
+						/>
+					) : null}
+					{ending.map((item) => (
+						<EndingTodo key={item.id} item={item} />
+					))}
+					{incomplete.map((item) => (
+						<IncompleteTodo
+							key={`${item.code}-${item.hamlet ?? ""}`}
+							item={item}
+							term={data.village?.hamlet_term ?? ""}
+						/>
 					))}
 				</ul>
-			</CardContent>
-		</Card>
+			)}
+		</Panel>
 	);
 }
 
-function WelcomeCard() {
-	return (
-		<Card>
-			<CardContent>
-				<ul>
-					<WarningLine to="/admin/situs/sambutan">
-						Sambutan Kepala Desa perlu diperbarui
-					</WarningLine>
-				</ul>
-			</CardContent>
-		</Card>
-	);
-}
-
-function RecentCard({
+function RecentChanges({
 	rows,
 	timeZone,
 }: Readonly<{
@@ -277,117 +266,174 @@ function RecentCard({
 	timeZone: string;
 }>) {
 	return (
-		<Card>
-			<CardHeader>
-				<CardTitle>Perubahan terbaru</CardTitle>
-			</CardHeader>
-			<CardContent className="grid gap-3">
-				{rows.length === 0 ? (
-					<p className="text-xs/relaxed text-muted-foreground">
-						Belum ada perubahan.
-					</p>
-				) : (
-					<ul className="grid gap-3">
-						{rows.map((row) => (
-							<li key={row.id} className="grid gap-0.5 text-xs/relaxed">
-								<span>
-									{row.actor?.display_name ?? "Sistem"}{" "}
-									{actionLabel(row.action).toLowerCase()}{" "}
-									{objectLabel(row.object_type).toLowerCase()}
-								</span>
-								<span className="text-xs text-muted-foreground">
-									{formatAuditTime(row.at, timeZone)}
-								</span>
-							</li>
-						))}
-					</ul>
-				)}
+		<Panel
+			title="Perubahan terbaru"
+			aside={
 				<Link
 					to="/admin/sistem/log-audit"
-					className="text-xs/relaxed underline-offset-4 hover:underline"
+					className="underline-offset-4 hover:underline"
 				>
-					Log audit
+					Lihat log audit
 				</Link>
+			}
+		>
+			{rows.length === 0 ? (
+				<p className="px-4 py-3 text-muted-foreground">Belum ada perubahan.</p>
+			) : (
+				<ul className="divide-y">
+					{rows.map((row) => (
+						<li
+							key={row.id}
+							className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5 px-4 py-3"
+						>
+							<span className="min-w-0 wrap-anywhere">
+								<span className="font-medium">
+									{row.actor?.display_name ?? "Sistem"}
+								</span>{" "}
+								{auditSentence(row)}
+							</span>
+							<time
+								dateTime={row.at}
+								className="shrink-0 text-muted-foreground"
+							>
+								{formatAuditTime(row.at, timeZone)}
+							</time>
+						</li>
+					))}
+				</ul>
+			)}
+		</Panel>
+	);
+}
+
+function Facts({
+	facts,
+}: Readonly<{ facts: [label: string, value: ReactNode][] }>) {
+	return (
+		<dl className="grid gap-2">
+			{facts.map(([label, value]) => (
+				<div key={label} className="flex items-baseline justify-between gap-4">
+					<dt className="shrink-0 text-muted-foreground">{label}</dt>
+					<dd className="min-w-0 text-right wrap-anywhere">{value}</dd>
+				</div>
+			))}
+		</dl>
+	);
+}
+
+function VillageSummary({ village }: Readonly<{ village: VillageCard }>) {
+	const logo = village.logo
+		? pickVariant(village.logo.variants, LOGO_WIDTH)
+		: undefined;
+	return (
+		<Card>
+			<CardContent className="grid gap-4">
+				<div className="flex items-center gap-3">
+					{logo ? (
+						<img
+							src={logo.url}
+							alt=""
+							className="size-12 shrink-0 object-contain"
+						/>
+					) : null}
+					<p className="min-w-0 text-sm font-medium wrap-anywhere">
+						Desa {village.name}
+					</p>
+				</div>
+				<Facts
+					facts={[
+						["Kepala Desa", village.head_name ?? "Belum tercatat"],
+						["Kecamatan", village.district],
+						["Kabupaten/kota", regencyLabel(village.regency)],
+						["Provinsi", village.province],
+						["Kode desa", village.code],
+					]}
+				/>
 			</CardContent>
 		</Card>
 	);
 }
 
-function UsersCard({
+function MyContent({
+	mine,
+}: Readonly<{ mine: NonNullable<Dashboard["my_content"]> }>) {
+	return (
+		<Panel title="Konten saya">
+			<CardContent className="py-4">
+				<Facts
+					facts={[
+						["Draf", mine.draft],
+						["Diajukan, menunggu terbit", mine.submitted],
+					]}
+				/>
+			</CardContent>
+		</Panel>
+	);
+}
+
+function ActiveUsers({
 	users,
 }: Readonly<{ users: NonNullable<Dashboard["active_users"]> }>) {
 	return (
-		<Card>
-			<CardHeader>
-				<CardDescription>Pengguna aktif</CardDescription>
-				<CardTitle className="text-3xl">{users.active}</CardTitle>
-			</CardHeader>
-			<CardContent>
-				<p className="text-xs/relaxed text-muted-foreground">
-					dari {users.total} pengguna
-				</p>
+		<Panel
+			title="Pengguna"
+			aside={
+				<Link
+					to="/admin/sistem/pengguna"
+					className="underline-offset-4 hover:underline"
+				>
+					Kelola
+				</Link>
+			}
+		>
+			<CardContent className="py-4">
+				<Facts facts={[["Aktif", `${users.active} dari ${users.total}`]]} />
 			</CardContent>
-		</Card>
+		</Panel>
 	);
 }
 
-/** The admin home: what needs the signed-in User's attention (D-23). */
-export function DashboardScreen({ name }: Readonly<{ name: string }>) {
+/** The admin home: what waits for the signed-in User comes first (D-23). */
+export function DashboardScreen({ user }: Readonly<{ user: CurrentUser }>) {
 	const timeZone = useTimeZone();
 	const dashboard = useGetDashboard();
 	const data = dashboard.data;
-	const heading = (
-		<div className="grid gap-1">
-			<h1 className="text-xl font-medium tracking-tight">
-				Selamat datang, {name}
-			</h1>
-			<p className="text-xs/relaxed text-muted-foreground">
-				{longDate(timeZone)}
-			</p>
-		</div>
-	);
+	const writes =
+		user.permissions.includes("content.write") ||
+		user.permissions.includes("content.publish");
 
-	if (dashboard.isError) {
-		return (
-			<div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
-				{heading}
-				<p role="alert" className="text-destructive">
-					{messageFor(dashboard.error.messageCode)}
-				</p>
-			</div>
-		);
-	}
-	if (!data) {
-		return (
-			<div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
-				{heading}
-				<Skeleton className="h-24 w-full" />
-				<Skeleton className="h-40 w-full" />
-			</div>
-		);
-	}
-
-	const incomplete = data.incomplete_village ?? [];
-	const ending = data.ending_announcements ?? [];
 	return (
-		<div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
-			{heading}
-			{data.village ? <VillageSummary village={data.village} /> : null}
-			<div className="grid gap-4 md:grid-cols-2">
-				{data.pending_content ? (
-					<PendingCard pending={data.pending_content} />
-				) : null}
-				{data.my_content ? <MyContentCard mine={data.my_content} /> : null}
-				{data.active_users ? <UsersCard users={data.active_users} /> : null}
-				{data.welcome_warning ? <WelcomeCard /> : null}
-				{incomplete.length > 0 && data.village ? (
-					<IncompleteCard items={incomplete} term={data.village.hamlet_term} />
-				) : null}
-				{ending.length > 0 ? <EndingCard items={ending} /> : null}
-				{data.recent_changes ? (
-					<RecentCard rows={data.recent_changes} timeZone={timeZone} />
-				) : null}
-			</div>
-		</div>
+		<AdminPage
+			title={`Selamat datang, ${user.display_name}`}
+			description={longDate(timeZone)}
+			actions={writes ? <Shortcuts /> : undefined}
+		>
+			{dashboard.isError ? (
+				<PageError>{messageFor(dashboard.error.messageCode)}</PageError>
+			) : null}
+			{dashboard.isPending ? (
+				<div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+					<Skeleton className="h-64" />
+					<Skeleton className="h-40" />
+				</div>
+			) : null}
+			{data ? (
+				<div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+					<div className="grid gap-5">
+						<Todos data={data} />
+						{data.recent_changes ? (
+							<RecentChanges rows={data.recent_changes} timeZone={timeZone} />
+						) : null}
+					</div>
+					<div className="grid gap-5">
+						{data.my_content ? <MyContent mine={data.my_content} /> : null}
+						{data.village ? <VillageSummary village={data.village} /> : null}
+						{data.active_users ? (
+							<ActiveUsers users={data.active_users} />
+						) : null}
+					</div>
+				</div>
+			) : null}
+		</AdminPage>
 	);
 }

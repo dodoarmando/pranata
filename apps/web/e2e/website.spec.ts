@@ -1150,9 +1150,16 @@ test.describe("dashboard", () => {
 
 		// The contributor's own card counts it.
 		await writer.goto("/admin");
-		await expect(writer.getByText("Konten saya")).toBeVisible();
-		await expect(writer.getByText("0 draf · 1 diajukan")).toBeVisible();
-		await expect(writer.getByText("Konten menunggu terbit")).toHaveCount(0);
+		const card = writer.getByRole("region", { name: "Konten saya" });
+		await expect(card.getByRole("term")).toHaveText([
+			"Draf",
+			"Diajukan, menunggu terbit",
+		]);
+		await expect(card.getByRole("definition")).toHaveText(["0", "1"]);
+		// Publishing is not theirs, so nothing is listed for them to publish.
+		await expect(
+			writer.getByRole("link", { name: /^\d+ berita$/ }),
+		).toHaveCount(0);
 		await context.close();
 
 		// Other specs submit posts at the same time, so no total is exact: what
@@ -1179,8 +1186,10 @@ test.describe("dashboard", () => {
 		expect(own.total).toBe(1);
 
 		await page.goto("/admin");
-		await expect(page.getByText("Konten menunggu terbit")).toBeVisible();
-		await page.getByRole("link", { name: /^\d+ berita$/ }).click();
+		await page
+			.getByRole("region", { name: "Perlu ditindak" })
+			.getByRole("link", { name: /^\d+ berita$/ })
+			.click();
 		await expect(page).toHaveURL(/\/admin\/situs\/berita\?tab=submitted$/);
 		await expect(
 			page.getByRole("tab", { name: /^Diajukan/, selected: true }),
@@ -1189,7 +1198,7 @@ test.describe("dashboard", () => {
 	});
 
 	test("the dashboard has no axe violations", async ({ page }) => {
-		// So the pending card, with its links, is among what is checked.
+		// So the list of what waits, with its links, is among what is checked.
 		await aPendingPost(`Berita menunggu terbit ${tag()}`);
 		await page.goto("/admin");
 		await expect(

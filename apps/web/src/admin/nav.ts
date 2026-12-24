@@ -286,6 +286,17 @@ export const NAV: NavGroup[] = [
 	},
 ];
 
+const ICONS = new Map(
+	NAV.flatMap((group) => group.items).flatMap((item) =>
+		item.to === null ? [] : [[item.to, item.icon] as const],
+	),
+);
+
+// The icon a screen has in the menu, so a link to it elsewhere can carry it.
+export function iconOf(to: AdminPath): LucideIcon {
+	return ICONS.get(to) ?? FileTextIcon;
+}
+
 export interface VisibleItem extends Screen {
 	to: AdminPath;
 }
