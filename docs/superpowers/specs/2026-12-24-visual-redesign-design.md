@@ -132,7 +132,7 @@ One moment: the plaque's frame opens from its centre when the home page loads. E
 
 ### 5.3 Frame
 
-- Top bar: menu button, breadcrumb, and "Lihat di situs", which opens the public page the current screen feeds.
+- Top bar: menu button, breadcrumb, and "Lihat situs", which opens the public page the current screen feeds.
 - One page heading, one content width, one left edge.
 - Simpan sits in a bar at the bottom of the window on every form.
 - A skip link comes first.
