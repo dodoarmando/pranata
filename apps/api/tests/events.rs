@@ -240,6 +240,39 @@ async fn writer_cannot_cancel_a_published_event(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn the_admin_list_of_a_time_is_in_the_order_of_the_calendar(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    // Written in another order than they happen in.
+    h.schedule_published("Pekan depan", DAY * 7, HOUR).await;
+    h.schedule_published("Besok", DAY, HOUR).await;
+    h.schedule_published("Bulan depan", DAY * 30, HOUR).await;
+    h.schedule_published("Pekan lalu", DAY * -7, HOUR).await;
+    h.schedule_published("Kemarin", -DAY, HOUR).await;
+
+    for (when, expected) in [
+        ("upcoming", vec!["Besok", "Pekan depan", "Bulan depan"]),
+        ("past", vec!["Kemarin", "Pekan lalu"]),
+    ] {
+        let reply = h
+            .call(
+                &h.admin,
+                Method::GET,
+                &format!("{CONTENT}?kind=event&when={when}"),
+                None,
+            )
+            .await;
+        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        let titles: Vec<_> = reply.body["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| item["title"].as_str().unwrap())
+            .collect();
+        assert_eq!(titles, expected, "{when}");
+    }
+}
+
+#[sqlx::test]
 async fn upcoming_and_past_split_on_the_end_time(pool: PgPool) {
     let h = Harness::new(pool).await;
     h.schedule_published("Berlangsung", -HOUR, Duration::hours(2))
