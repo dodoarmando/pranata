@@ -4,6 +4,7 @@ import { KeyRoundIcon, PlusIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { useDocumentTitle } from "@/admin/document-title";
+import { AdminPage, FormSection } from "@/admin/page";
 import { useSudo } from "@/admin/sudo";
 import { SudoCancelled } from "@/admin/sudo-retry";
 import { errorCode } from "@/api/fetcher";
@@ -18,13 +19,6 @@ import {
 	getPublicVillage,
 } from "@/api/generated/public/public";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
 import {
 	Dialog,
 	DialogContent,
@@ -111,76 +105,73 @@ function AccountPage() {
 	}
 
 	return (
-		<div className="mx-auto flex max-w-2xl flex-col gap-4">
-			<h2 className="text-2xl font-semibold">Keamanan akun</h2>
-			<Card>
-				<CardHeader>
-					<CardTitle>Passkey</CardTitle>
-					<CardDescription>
-						Masuk dengan sidik jari, wajah, atau kunci layar perangkat Anda.
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="flex flex-col gap-4">
-					{passkeys.error ? (
-						<p role="alert" className="text-destructive">
-							{errorMessage(passkeys.error)}
-						</p>
-					) : !passkeys.data ? (
-						<Skeleton className="h-16 w-full" />
-					) : passkeys.data.length === 0 ? (
-						<p className="text-xs/relaxed text-muted-foreground">
-							Belum ada passkey. Dengan passkey, Anda bisa masuk tanpa kata
-							sandi, dan tetap bisa masuk jika lupa kata sandi.
-						</p>
-					) : (
-						<ul className="flex flex-col divide-y rounded-lg border">
-							{passkeys.data.map((passkey) => (
-								<li
-									key={passkey.id}
-									className="flex items-center justify-between gap-3 p-3"
-								>
-									<div className="flex items-center gap-3">
-										<KeyRoundIcon
-											aria-hidden="true"
-											className="size-4 text-muted-foreground"
-										/>
-										<div className="grid leading-tight">
-											<span className="font-medium">{passkey.name}</span>
-											<span className="text-xs text-muted-foreground">
-												Dibuat {formatDay(passkey.created_at, timeZone)}
-												{" · "}
-												{passkey.last_used_at
-													? `Terakhir dipakai ${formatDay(passkey.last_used_at, timeZone)}`
-													: "Belum pernah dipakai"}
-											</span>
-										</div>
+		<AdminPage
+			title="Keamanan akun"
+			description="Cara Anda masuk ke admin desa."
+		>
+			<FormSection
+				title="Passkey"
+				description="Masuk dengan sidik jari, wajah, atau kunci layar perangkat Anda."
+			>
+				{passkeys.error ? (
+					<p role="alert" className="text-destructive">
+						{errorMessage(passkeys.error)}
+					</p>
+				) : !passkeys.data ? (
+					<Skeleton className="h-16 w-full" />
+				) : passkeys.data.length === 0 ? (
+					<p className="text-xs/relaxed text-muted-foreground">
+						Belum ada passkey. Dengan passkey, Anda bisa masuk tanpa kata sandi,
+						dan tetap bisa masuk jika lupa kata sandi.
+					</p>
+				) : (
+					<ul className="flex flex-col divide-y rounded-lg border">
+						{passkeys.data.map((passkey) => (
+							<li
+								key={passkey.id}
+								className="flex items-center justify-between gap-3 p-3"
+							>
+								<div className="flex items-center gap-3">
+									<KeyRoundIcon
+										aria-hidden="true"
+										className="size-4 text-muted-foreground"
+									/>
+									<div className="grid leading-tight">
+										<span className="font-medium">{passkey.name}</span>
+										<span className="text-xs text-muted-foreground">
+											Dibuat {formatDay(passkey.created_at, timeZone)}
+											{" · "}
+											{passkey.last_used_at
+												? `Terakhir dipakai ${formatDay(passkey.last_used_at, timeZone)}`
+												: "Belum pernah dipakai"}
+										</span>
 									</div>
-									<Button
-										type="button"
-										variant="destructive"
-										size="sm"
-										aria-label={`Hapus passkey ${passkey.name}`}
-										disabled={deleting === passkey.id}
-										onClick={() => void confirmDelete(passkey)}
-									>
-										Hapus
-									</Button>
-								</li>
-							))}
-						</ul>
-					)}
-					<div>
-						<Button
-							type="button"
-							disabled={!passkeysSupported()}
-							onClick={() => setAdding(true)}
-						>
-							<PlusIcon data-icon="inline-start" />
-							Tambah passkey
-						</Button>
-					</div>
-				</CardContent>
-			</Card>
+								</div>
+								<Button
+									type="button"
+									variant="destructive"
+									size="sm"
+									aria-label={`Hapus passkey ${passkey.name}`}
+									disabled={deleting === passkey.id}
+									onClick={() => void confirmDelete(passkey)}
+								>
+									Hapus
+								</Button>
+							</li>
+						))}
+					</ul>
+				)}
+				<div>
+					<Button
+						type="button"
+						disabled={!passkeysSupported()}
+						onClick={() => setAdding(true)}
+					>
+						<PlusIcon data-icon="inline-start" />
+						Tambah passkey
+					</Button>
+				</div>
+			</FormSection>
 
 			<Dialog open={adding} onOpenChange={setAdding}>
 				<DialogContent>
@@ -218,6 +209,6 @@ function AccountPage() {
 					</form>
 				</DialogContent>
 			</Dialog>
-		</div>
+		</AdminPage>
 	);
 }

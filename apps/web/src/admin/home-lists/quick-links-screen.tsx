@@ -3,6 +3,7 @@ import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDeleteDialog } from "@/admin/apbdes/shared";
+import { DataTable } from "@/admin/data-table";
 import { Empty, RefreshFailed, RowMenu } from "@/admin/government/shared";
 import {
 	QuickLinkDialog,
@@ -10,6 +11,7 @@ import {
 } from "@/admin/home-lists/quick-link-dialog";
 import { failureMessage } from "@/admin/home-lists/shared";
 import { OrderButtons } from "@/admin/order-buttons";
+import { AdminPage, PageError, PageLoading } from "@/admin/page";
 import type { QuickLink } from "@/api/generated/model";
 import {
 	getListQuickLinksQueryKey,
@@ -19,15 +21,6 @@ import {
 } from "@/api/generated/quick-links/quick-links";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-	Table,
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "@/components/ui/table";
 import { move } from "@/lib/reorder";
 
 // At most this many fit under the search box (the API refuses more).
@@ -44,19 +37,22 @@ export function QuickLinksScreen() {
 	const refresh = () =>
 		queryClient.invalidateQueries({ queryKey: getListQuickLinksQueryKey() });
 
+	const head = {
+		title: "Tautan cepat",
+		description: "Pintasan di bawah kotak pencarian beranda, paling banyak 6.",
+	};
 	if (links.isError && !links.data) {
 		return (
-			<p role="alert" className="text-destructive">
-				{failureMessage(links.error)}
-			</p>
+			<AdminPage {...head}>
+				<PageError>{failureMessage(links.error)}</PageError>
+			</AdminPage>
 		);
 	}
 	if (!links.data) {
 		return (
-			<div className="mx-auto flex max-w-5xl flex-col gap-4">
-				<Skeleton className="h-8 w-48" />
-				<Skeleton className="h-64 w-full" />
-			</div>
+			<AdminPage {...head}>
+				<PageLoading />
+			</AdminPage>
 		);
 	}
 	const list = links.data;
@@ -87,14 +83,9 @@ export function QuickLinksScreen() {
 	}
 
 	return (
-		<div className="mx-auto flex max-w-5xl flex-col gap-4">
-			<div className="flex flex-wrap items-start justify-between gap-3">
-				<div className="grid gap-1">
-					<h2 className="text-2xl font-semibold">Tautan cepat</h2>
-					<p className="text-xs/relaxed text-muted-foreground">
-						Pintasan di bawah kotak pencarian beranda, paling banyak 6.
-					</p>
-				</div>
+		<AdminPage
+			{...head}
+			actions={
 				<Button
 					type="button"
 					disabled={list.length >= QUICK_LINKS_MAX}
@@ -103,8 +94,8 @@ export function QuickLinksScreen() {
 					<PlusIcon data-icon="inline-start" />
 					Tambah tautan
 				</Button>
-			</div>
-
+			}
+		>
 			{links.isRefetchError ? (
 				<RefreshFailed onRetry={() => void links.refetch()} />
 			) : null}
@@ -112,44 +103,42 @@ export function QuickLinksScreen() {
 			{list.length === 0 ? (
 				<Empty>Belum ada tautan cepat.</Empty>
 			) : (
-				<Table>
-					<TableHeader>
-						<TableRow>
-							<TableHead>Teks</TableHead>
-							<TableHead>Tujuan</TableHead>
-							<TableHead>Urutan</TableHead>
-							<TableHead>
-								<span className="sr-only">Aksi</span>
-							</TableHead>
-						</TableRow>
-					</TableHeader>
-					<TableBody>
-						{list.map((link, index) => (
-							<TableRow key={link.id}>
-								<TableCell className="font-medium">{link.label}</TableCell>
-								<TableCell className="break-all">{link.target}</TableCell>
-								<TableCell>
-									<OrderButtons
-										index={index}
-										count={list.length}
-										label={link.label}
-										onMove={(to) => void moveTo(index, to)}
-									/>
-								</TableCell>
-								<TableCell className="text-right">
-									<RowMenu label={`Menu ${link.label}`}>
-										<DropdownMenuItem onClick={() => setTarget(link)}>
-											Ubah
-										</DropdownMenuItem>
-										<DropdownMenuItem onClick={() => setDoomed(link)}>
-											Hapus
-										</DropdownMenuItem>
-									</RowMenu>
-								</TableCell>
-							</TableRow>
-						))}
-					</TableBody>
-				</Table>
+				<DataTable
+					rows={list}
+					rowKey={(link) => link.id}
+					columns={[
+						{
+							header: "Teks",
+							cell: (link) => <span className="font-medium">{link.label}</span>,
+						},
+						{
+							header: "Tujuan",
+							cell: (link) => <span className="break-all">{link.target}</span>,
+						},
+						{
+							header: "Urutan",
+							control: true,
+							cell: (link, index) => (
+								<OrderButtons
+									index={index}
+									count={list.length}
+									label={link.label}
+									onMove={(to) => void moveTo(index, to)}
+								/>
+							),
+						},
+					]}
+					menu={(link) => (
+						<RowMenu label={`Menu ${link.label}`}>
+							<DropdownMenuItem onClick={() => setTarget(link)}>
+								Ubah
+							</DropdownMenuItem>
+							<DropdownMenuItem onClick={() => setDoomed(link)}>
+								Hapus
+							</DropdownMenuItem>
+						</RowMenu>
+					)}
+				/>
 			)}
 
 			<QuickLinkDialog
@@ -165,6 +154,6 @@ export function QuickLinksScreen() {
 				onConfirm={() => doomed && void destroy(doomed)}
 				onClose={() => setDoomed(null)}
 			/>
-		</div>
+		</AdminPage>
 	);
 }

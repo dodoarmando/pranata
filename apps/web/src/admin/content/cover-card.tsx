@@ -62,6 +62,7 @@ export function CoverCard({
 									type="button"
 									variant="ghost"
 									size="sm"
+									className="-ml-2.5"
 									onClick={() => onChange(null)}
 								>
 									Hapus foto sampul

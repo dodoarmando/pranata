@@ -338,7 +338,9 @@ export function DashboardScreen({ name }: Readonly<{ name: string }>) {
 	const data = dashboard.data;
 	const heading = (
 		<div className="grid gap-1">
-			<h2 className="text-2xl font-semibold">Selamat datang, {name}</h2>
+			<h1 className="text-xl font-medium tracking-tight">
+				Selamat datang, {name}
+			</h1>
 			<p className="text-xs/relaxed text-muted-foreground">
 				{longDate(timeZone)}
 			</p>
@@ -347,7 +349,7 @@ export function DashboardScreen({ name }: Readonly<{ name: string }>) {
 
 	if (dashboard.isError) {
 		return (
-			<div className="mx-auto flex max-w-5xl flex-col gap-4">
+			<div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
 				{heading}
 				<p role="alert" className="text-destructive">
 					{messageFor(dashboard.error.messageCode)}
@@ -357,7 +359,7 @@ export function DashboardScreen({ name }: Readonly<{ name: string }>) {
 	}
 	if (!data) {
 		return (
-			<div className="mx-auto flex max-w-5xl flex-col gap-4">
+			<div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
 				{heading}
 				<Skeleton className="h-24 w-full" />
 				<Skeleton className="h-40 w-full" />
@@ -368,7 +370,7 @@ export function DashboardScreen({ name }: Readonly<{ name: string }>) {
 	const incomplete = data.incomplete_village ?? [];
 	const ending = data.ending_announcements ?? [];
 	return (
-		<div className="mx-auto flex max-w-5xl flex-col gap-4">
+		<div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
 			{heading}
 			{data.village ? <VillageSummary village={data.village} /> : null}
 			<div className="grid gap-4 md:grid-cols-2">

@@ -16,7 +16,9 @@ import {
 } from "@/admin/content/content-actions";
 import { StatusBadge } from "@/admin/content/status-badge";
 import { useTimeZone } from "@/admin/content/use-time-zone";
+import { DataTable } from "@/admin/data-table";
 import type { AdminPath } from "@/admin/nav";
+import { AdminPage, PageError, PageLoading } from "@/admin/page";
 import { useListContent } from "@/api/generated/content/content";
 import type {
 	ContentKind,
@@ -24,7 +26,7 @@ import type {
 	ListContentParams,
 	StatusCounts,
 } from "@/api/generated/model";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -33,15 +35,6 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-	Table,
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
 	availableActions,
@@ -56,7 +49,10 @@ const SEARCH_DELAY_MS = 300;
 
 export interface ContentColumn {
 	header: string;
-	// `link` wraps the cell's text in the link to the item's screen.
+	// On a phone, writes the header before the value (admin/data-table.tsx).
+	labelled?: boolean;
+	// Null when the item has nothing to say here. `link` wraps the cell's text
+	// in the link to the item's screen.
 	cell: (
 		item: ContentSummary,
 		helpers: { link: (children: ReactNode) => ReactNode; timeZone: string },
@@ -77,7 +73,8 @@ export interface ContentTab {
 	label: string;
 	// Added to the list request while the tab is open.
 	params: Pick<ListContentParams, "status" | "effect" | "when">;
-	// Absent when the counts by status say nothing about the tab.
+	// Absent when the counts by status say nothing about the tab. They are
+	// left out while a filter is on, too: they always cover the whole kind.
 	count?: (counts: StatusCounts) => number;
 }
 
@@ -116,10 +113,11 @@ export const statusColumn: ContentColumn = {
 
 export const firstPublishedColumn: ContentColumn = {
 	header: "Terbit pertama",
+	labelled: true,
 	cell: (item, { timeZone }) =>
 		item.first_published_at
 			? formatDay(item.first_published_at, timeZone)
-			: "—",
+			: null,
 };
 
 // The title as a link, with a second line under it (the author by default).
@@ -131,8 +129,8 @@ export function titleColumn(
 		header: "Judul",
 		cell: (item, { link }) => (
 			<div className="grid min-w-0 gap-0.5">
-				<span className="font-medium">{link(item.title)}</span>
-				<span className="text-xs text-muted-foreground">{under(item)}</span>
+				<span className="font-medium wrap-anywhere">{link(item.title)}</span>
+				<span className="text-muted-foreground">{under(item)}</span>
 			</div>
 		),
 	};
@@ -219,26 +217,57 @@ export function ContentListScreen({
 	const actions = useContentActions({});
 	const noun = KIND_LABELS[kind].toLowerCase();
 
+	// The counts by status cover every item of the kind, whatever the filter.
+	const filtered = Object.keys(params ?? {}).length > 0;
+
+	const menuOf = (item: ContentSummary) => (
+		<RowMenu
+			item={item}
+			to={rowTo?.(item.id)}
+			onOpen={onOpen}
+			busy={actions.busy}
+			onTransition={(move) => void actions.transition(move, item)}
+			onDelete={() => actions.askDelete(item)}
+			extras={extras?.actionsFor(item) ?? []}
+		/>
+	);
+	const linkTo = (item: ContentSummary) => (children: ReactNode) =>
+		onOpen ? (
+			<Button
+				type="button"
+				variant="link"
+				className="h-auto justify-start p-0 text-left font-medium whitespace-normal text-foreground"
+				onClick={() => onOpen(item)}
+			>
+				{children}
+			</Button>
+		) : (
+			<Link
+				to={rowTo?.(item.id) ?? ""}
+				className="underline-offset-4 hover:underline"
+			>
+				{children}
+			</Link>
+		);
+
 	return (
-		<div className="mx-auto flex max-w-5xl flex-col gap-4">
-			<div className="flex flex-wrap items-start justify-between gap-3">
-				<div className="grid gap-1">
-					<h2 className="text-2xl font-semibold">{title}</h2>
-					<p className="text-xs/relaxed text-muted-foreground">{description}</p>
-				</div>
-				{newTo ? (
-					<Button render={<Link to={newTo} />}>
+		<AdminPage
+			title={title}
+			description={description}
+			actions={
+				newTo ? (
+					<ButtonLink render={<Link to={newTo} />}>
 						<PlusIcon data-icon="inline-start" />
 						{newLabel}
-					</Button>
+					</ButtonLink>
 				) : (
 					<Button type="button" onClick={onNew}>
 						<PlusIcon data-icon="inline-start" />
 						{newLabel}
 					</Button>
-				)}
-			</div>
-
+				)
+			}
+		>
 			<Tabs
 				value={tabValue}
 				onValueChange={(value) =>
@@ -249,35 +278,39 @@ export function ContentListScreen({
 					})
 				}
 			>
-				<TabsList className="max-w-full overflow-x-auto">
-					{tabs.map((t) => (
-						<TabsTrigger key={t.value} value={t.value}>
-							{t.label}
-							{list.data && t.count ? ` (${t.count(list.data.counts)})` : ""}
-						</TabsTrigger>
-					))}
-				</TabsList>
-				<div className="flex flex-wrap items-center gap-2">
-					<Input
-						type="search"
-						aria-label="Cari judul"
-						placeholder="Cari judul"
-						autoComplete="off"
-						className="max-w-xs"
-						value={search}
-						onChange={(event) => setSearch(event.target.value)}
-					/>
-					{toolbar}
+				<div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+					<div className="no-scrollbar max-w-full overflow-x-auto">
+						<TabsList>
+							{tabs.map((t) => (
+								<TabsTrigger key={t.value} value={t.value}>
+									{t.label}
+									{list.data && t.count && !filtered
+										? ` (${t.count(list.data.counts)})`
+										: ""}
+								</TabsTrigger>
+							))}
+						</TabsList>
+					</div>
+					<div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+						{toolbar}
+						<Input
+							type="search"
+							aria-label="Cari judul"
+							placeholder="Cari judul"
+							autoComplete="off"
+							className="min-w-40 flex-1 sm:w-64 sm:flex-none"
+							value={search}
+							onChange={(event) => setSearch(event.target.value)}
+						/>
+					</div>
 				</div>
 				<TabsContent value={tabValue} className="flex flex-col gap-3">
 					{list.isError && !list.data ? (
-						<p role="alert" className="text-destructive">
-							{messageFor(list.error.messageCode)}
-						</p>
+						<PageError>{messageFor(list.error.messageCode)}</PageError>
 					) : !list.data ? (
-						<Skeleton className="h-64 w-full" />
+						<PageLoading />
 					) : list.data.items.length === 0 ? (
-						<p className="py-8 text-center text-xs/relaxed text-muted-foreground">
+						<p className="border border-dashed py-10 text-center text-muted-foreground">
 							{q ? `Tidak ada ${noun} dengan judul itu.` : `Belum ada ${noun}.`}
 						</p>
 					) : card ? (
@@ -286,90 +319,36 @@ export function ContentListScreen({
 								<li key={item.id} className="min-w-0">
 									{card(item, {
 										to: rowTo?.(item.id) ?? "",
-										menu: (
-											<RowMenu
-												item={item}
-												to={rowTo?.(item.id)}
-												onOpen={onOpen}
-												busy={actions.busy}
-												onTransition={(move) =>
-													void actions.transition(move, item)
-												}
-												onDelete={() => actions.askDelete(item)}
-												extras={extras?.actionsFor(item) ?? []}
-											/>
-										),
+										menu: menuOf(item),
 									})}
 								</li>
 							))}
 						</ul>
 					) : (
-						<Table>
-							<TableHeader>
-								<TableRow>
-									{columns.map((column) => (
-										<TableHead key={column.header}>{column.header}</TableHead>
-									))}
-									<TableHead className="w-10">
-										<span className="sr-only">Tindakan</span>
-									</TableHead>
-								</TableRow>
-							</TableHeader>
-							<TableBody>
-								{list.data.items.map((item, index) => (
-									<TableRow key={item.id}>
-										{columns.map((column) => (
-											<TableCell key={column.header}>
-												{column.cell(item, {
-													timeZone,
-													link: (children) =>
-														onOpen ? (
-															<Button
-																type="button"
-																variant="link"
-																className="h-auto justify-start p-0 text-left font-medium text-foreground whitespace-normal"
-																onClick={() => onOpen(item)}
-															>
-																{children}
-															</Button>
-														) : (
-															<Link
-																to={rowTo?.(item.id) ?? ""}
-																className="hover:underline"
-															>
-																{children}
-															</Link>
-														),
-												})}
-											</TableCell>
-										))}
-										<TableCell className="whitespace-nowrap text-right">
-											{rowEnd?.(item, {
-												index,
-												items: list.data.items,
-												complete:
-													!q &&
-													!tab?.params.status &&
-													!tab?.params.effect &&
-													!tab?.params.when &&
-													list.data.items.length === list.data.total,
-											})}
-											<RowMenu
-												item={item}
-												to={rowTo?.(item.id)}
-												onOpen={onOpen}
-												busy={actions.busy}
-												onTransition={(move) =>
-													void actions.transition(move, item)
-												}
-												onDelete={() => actions.askDelete(item)}
-												extras={extras?.actionsFor(item) ?? []}
-											/>
-										</TableCell>
-									</TableRow>
-								))}
-							</TableBody>
-						</Table>
+						<DataTable
+							rows={list.data.items}
+							rowKey={(item) => item.id}
+							columns={columns.map((column) => ({
+								...column,
+								cell: (item: ContentSummary) =>
+									column.cell(item, { timeZone, link: linkTo(item) }),
+							}))}
+							menu={(item, index) => (
+								<>
+									{rowEnd?.(item, {
+										index,
+										items: list.data.items,
+										complete:
+											!q &&
+											!tab?.params.status &&
+											!tab?.params.effect &&
+											!tab?.params.when &&
+											list.data.items.length === list.data.total,
+									})}
+									{menuOf(item)}
+								</>
+							)}
+						/>
 					)}
 
 					{list.data ? (
@@ -384,7 +363,7 @@ export function ContentListScreen({
 			</Tabs>
 			{actions.dialog}
 			{extras?.dialog}
-		</div>
+		</AdminPage>
 	);
 }
 

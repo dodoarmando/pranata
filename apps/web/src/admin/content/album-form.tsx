@@ -1,16 +1,14 @@
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
 import { AlbumPhotos } from "@/admin/content/album-photos";
+import { EditorColumns, EditorPage } from "@/admin/content/editor-page";
 import { NewContentBar, PublicationBar } from "@/admin/content/publication-bar";
 import { summaryOf } from "@/admin/content/summary";
 import {
 	savedAtState,
 	useContentEditor,
 } from "@/admin/content/use-content-editor";
-import {
-	EditorHeading,
-	useContentFlow,
-} from "@/admin/content/use-content-flow";
+import { useContentFlow } from "@/admin/content/use-content-flow";
 import { useTimeZone } from "@/admin/content/use-time-zone";
 import {
 	getAlbum,
@@ -108,81 +106,84 @@ export function AlbumForm({ item }: Readonly<{ item: Album | null }>) {
 	});
 
 	return (
-		<div className="mx-auto flex max-w-3xl flex-col gap-4">
-			<EditorHeading
-				heading={item ? (readOnly ? "Album" : "Ubah album") : "Buat album"}
-				saved={item && item.status !== "draft" ? "Tersimpan" : "Draf tersimpan"}
-				savedAt={editor.savedAt}
-				readOnly={readOnly}
-				timeZone={timeZone}
-			/>
+		<EditorPage
+			heading={item ? (readOnly ? "Album" : "Ubah album") : "Buat album"}
+			saved={item && item.status !== "draft" ? "Tersimpan" : "Draf tersimpan"}
+			savedAt={editor.savedAt}
+			readOnly={readOnly}
+			timeZone={timeZone}
+		>
 			{editor.banner}
 
-			<Card>
-				<CardContent className="flex flex-col gap-4">
-					<Field data-invalid={editor.fieldErrors.title ? true : undefined}>
-						<FieldLabel htmlFor="album-title">Judul</FieldLabel>
-						<Input
-							id="album-title"
-							name="title"
-							maxLength={TITLE_MAX}
-							autoComplete="off"
-							readOnly={readOnly}
-							value={title}
-							aria-invalid={editor.fieldErrors.title ? true : undefined}
-							onChange={(event) => setTitle(event.target.value)}
-						/>
-						{editor.fieldErrors.title ? (
-							<FieldError role="alert">{editor.fieldErrors.title}</FieldError>
-						) : null}
-					</Field>
-					<Field data-invalid={editor.fieldErrors.held_on ? true : undefined}>
-						<FieldLabel htmlFor="album-held-on">Tanggal kegiatan</FieldLabel>
-						<Input
-							id="album-held-on"
-							name="held_on"
-							type="date"
-							readOnly={readOnly}
-							value={heldOn}
-							aria-invalid={editor.fieldErrors.held_on ? true : undefined}
-							onChange={(event) => setHeldOn(event.target.value)}
-						/>
-						{editor.fieldErrors.held_on ? (
-							<FieldError role="alert">{editor.fieldErrors.held_on}</FieldError>
-						) : null}
-					</Field>
-					<Field
-						data-invalid={editor.fieldErrors.description ? true : undefined}
-					>
-						<FieldLabel htmlFor="album-description">Keterangan</FieldLabel>
-						<Textarea
-							id="album-description"
-							name="description"
-							maxLength={DESCRIPTION_MAX}
-							readOnly={readOnly}
-							value={description}
-							aria-invalid={editor.fieldErrors.description ? true : undefined}
-							onChange={(event) => setDescription(event.target.value)}
-						/>
-						{editor.fieldErrors.description ? (
-							<FieldError role="alert">
-								{editor.fieldErrors.description}
-							</FieldError>
-						) : null}
-					</Field>
-				</CardContent>
-			</Card>
+			<EditorColumns>
+				<Card>
+					<CardContent className="flex flex-col gap-4">
+						<Field data-invalid={editor.fieldErrors.title ? true : undefined}>
+							<FieldLabel htmlFor="album-title">Judul</FieldLabel>
+							<Input
+								id="album-title"
+								name="title"
+								maxLength={TITLE_MAX}
+								autoComplete="off"
+								readOnly={readOnly}
+								value={title}
+								aria-invalid={editor.fieldErrors.title ? true : undefined}
+								onChange={(event) => setTitle(event.target.value)}
+							/>
+							{editor.fieldErrors.title ? (
+								<FieldError role="alert">{editor.fieldErrors.title}</FieldError>
+							) : null}
+						</Field>
+						<Field data-invalid={editor.fieldErrors.held_on ? true : undefined}>
+							<FieldLabel htmlFor="album-held-on">Tanggal kegiatan</FieldLabel>
+							<Input
+								id="album-held-on"
+								name="held_on"
+								type="date"
+								readOnly={readOnly}
+								value={heldOn}
+								aria-invalid={editor.fieldErrors.held_on ? true : undefined}
+								onChange={(event) => setHeldOn(event.target.value)}
+							/>
+							{editor.fieldErrors.held_on ? (
+								<FieldError role="alert">
+									{editor.fieldErrors.held_on}
+								</FieldError>
+							) : null}
+						</Field>
+						<Field
+							data-invalid={editor.fieldErrors.description ? true : undefined}
+						>
+							<FieldLabel htmlFor="album-description">Keterangan</FieldLabel>
+							<Textarea
+								id="album-description"
+								name="description"
+								maxLength={DESCRIPTION_MAX}
+								readOnly={readOnly}
+								value={description}
+								aria-invalid={editor.fieldErrors.description ? true : undefined}
+								onChange={(event) => setDescription(event.target.value)}
+							/>
+							{editor.fieldErrors.description ? (
+								<FieldError role="alert">
+									{editor.fieldErrors.description}
+								</FieldError>
+							) : null}
+						</Field>
+					</CardContent>
+				</Card>
 
-			{item ? (
-				<AlbumPhotos album={item} readOnly={readOnly} />
-			) : (
-				<p
-					role="note"
-					className="rounded-lg border bg-muted/40 p-3 text-xs/relaxed"
-				>
-					Simpan album lebih dulu untuk menambahkan foto.
-				</p>
-			)}
+				{item ? (
+					<AlbumPhotos album={item} readOnly={readOnly} />
+				) : (
+					<p
+						role="note"
+						className="rounded-lg border bg-muted/40 p-3 text-xs/relaxed"
+					>
+						Simpan album lebih dulu untuk menambahkan foto.
+					</p>
+				)}
+			</EditorColumns>
 
 			{editor.dialog}
 			{flow.actions.dialog}
@@ -203,6 +204,6 @@ export function AlbumForm({ item }: Readonly<{ item: Album | null }>) {
 					onMove={(move) => flow.createAndMove(move, editor.save)}
 				/>
 			)}
-		</div>
+		</EditorPage>
 	);
 }

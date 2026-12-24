@@ -3,6 +3,7 @@ import { visibleNav } from "../src/admin/nav";
 import type { Permission } from "../src/api/generated/model";
 import { analyzeAxe } from "./axe";
 import { sessionFile } from "./helpers/arrange";
+import { SEED } from "./seed/site-seed";
 
 // Every item of the admin menu opens its screen and passes axe (D-03, D-09).
 // The menu is read from `NAV`, so an item added later is covered without
@@ -95,6 +96,30 @@ test("minimised, the menu is a rail of icons that name themselves, and stays so"
 	expect((await menu.boundingBox())?.width).toBeGreaterThan(200);
 });
 
+test("the skip link is first and moves past the menu", async ({ page }) => {
+	await page.goto("/admin/situs/berita");
+	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+	await page.keyboard.press("Tab");
+	const skip = page.getByRole("link", { name: "Langsung ke konten" });
+	await expect(skip).toBeFocused();
+	await expect(skip).toBeInViewport();
+	await page.keyboard.press("Enter");
+	await expect(page.locator("#konten")).toBeFocused();
+});
+
+test("the top bar leads back up and out to the site", async ({ page }) => {
+	await page.goto("/admin/situs/berita/baru");
+	const trail = page.getByRole("navigation", { name: "Breadcrumb" });
+	await expect(trail).toContainText("Konten situs");
+	await expect(trail.getByText("Baru")).toHaveAttribute("aria-current", "page");
+	const site = page.getByRole("link", { name: "Lihat situs" });
+	await expect(site).toHaveAttribute("href", "/berita");
+	await trail.getByRole("link", { name: "Berita" }).click();
+	await expect(page).toHaveURL(/\/admin\/situs\/berita$/);
+	await page.goto("/admin/desa/perangkat");
+	await expect(site).toHaveAttribute("href", "/pemerintahan");
+});
+
 test.describe("on a phone", () => {
 	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
@@ -110,5 +135,35 @@ test.describe("on a phone", () => {
 		await expect(
 			page.getByRole("heading", { level: 1, name: "Pengumuman" }),
 		).toBeVisible();
+	});
+
+	test("no screen scrolls sideways", async ({ page }) => {
+		const items = visibleNav(ALL_PERMISSIONS).flatMap((group) => group.items);
+		for (const path of ["/admin", ...items.map((item) => item.to)]) {
+			await page.goto(path);
+			await expect(page.getByRole("heading", { level: 1 }), path).toBeVisible();
+			await expect(page.locator('[data-slot="skeleton"]'), path).toHaveCount(0);
+			const spare = await page.evaluate(
+				() =>
+					document.documentElement.clientWidth -
+					document.documentElement.scrollWidth,
+			);
+			expect(spare, path).toBeGreaterThanOrEqual(0);
+		}
+	});
+
+	test("a list shows the status and the menu of each item", async ({
+		page,
+	}) => {
+		const title = SEED.news[0]?.title ?? "";
+		await page.goto("/admin/situs/berita");
+		await page.getByLabel("Cari judul").fill(title);
+		const post = page.locator("#konten li").filter({ hasText: title });
+		await expect(post.getByText("Terbit", { exact: true })).toBeInViewport({
+			ratio: 1,
+		});
+		await expect(
+			post.getByRole("button", { name: `Menu ${title}` }),
+		).toBeInViewport({ ratio: 1 });
 	});
 });

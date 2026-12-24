@@ -4,6 +4,13 @@ import { TriangleAlertIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { fieldMessages } from "@/admin/home-lists/shared";
+import {
+	AdminPage,
+	FormBar,
+	FormSection,
+	PageError,
+	PageLoading,
+} from "@/admin/page";
 import { useStaleWrite } from "@/admin/stale-write";
 import type { HeadsWelcome } from "@/api/generated/model";
 import {
@@ -16,19 +23,11 @@ import { ImageUpload } from "@/components/image-upload";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
-import {
 	Field,
 	FieldDescription,
 	FieldError,
 	FieldLabel,
 } from "@/components/ui/field";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { messageFor } from "@/lib/errors";
 import { pickVariant } from "@/lib/media";
@@ -36,22 +35,26 @@ import { formatDate } from "@/lib/tenure-labels";
 
 const TEXT_MAX = 3000;
 
+const HEAD = {
+	title: "Sambutan Kepala Desa",
+	description: "Sambutan singkat dengan foto potret Kepala Desa di beranda.",
+};
+
 /** "Sambutan Kepala Desa": the short welcome and portrait on the home page. */
 export function WelcomeScreen() {
 	const welcome = useGetHeadsWelcome();
 	if (welcome.isError) {
 		return (
-			<p role="alert" className="text-destructive">
-				{messageFor(welcome.error.messageCode)}
-			</p>
+			<AdminPage {...HEAD}>
+				<PageError>{messageFor(welcome.error.messageCode)}</PageError>
+			</AdminPage>
 		);
 	}
 	if (!welcome.data) {
 		return (
-			<div className="mx-auto flex max-w-3xl flex-col gap-4">
-				<Skeleton className="h-8 w-48" />
-				<Skeleton className="h-80 w-full" />
-			</div>
+			<AdminPage {...HEAD}>
+				<PageLoading />
+			</AdminPage>
 		);
 	}
 	return <WelcomeForm welcome={welcome.data} />;
@@ -150,44 +153,20 @@ function WelcomeForm({ welcome }: Readonly<{ welcome: HeadsWelcome }>) {
 	const signer = welcome.signer;
 
 	return (
-		<form
-			className="mx-auto flex max-w-3xl flex-col gap-4"
-			onSubmit={(event) => {
-				event.preventDefault();
-				void submit();
-			}}
-		>
-			<div className="flex flex-wrap items-start justify-between gap-3">
-				<div>
-					<h2 className="text-xl font-semibold">Sambutan Kepala Desa</h2>
-					<p className="text-xs/relaxed text-muted-foreground">
-						Sambutan singkat dengan foto potret Kepala Desa di beranda.
-					</p>
-				</div>
-				<div className="flex items-center gap-2">
-					<Button
-						variant="outline"
-						nativeButton={false}
-						render={<a href="/" target="_blank" rel="noreferrer" />}
-					>
-						Lihat situs
-					</Button>
-					<Button type="submit" disabled={save.isPending}>
-						{save.isPending ? "Menyimpan…" : "Simpan"}
-					</Button>
-				</div>
-			</div>
+		<AdminPage {...HEAD}>
+			<form
+				className="flex flex-1 flex-col gap-5"
+				onSubmit={(event) => {
+					event.preventDefault();
+					void submit();
+				}}
+			>
+				<SignerWarning welcome={welcome} />
 
-			<SignerWarning welcome={welcome} />
-
-			<Card>
-				<CardHeader>
-					<CardTitle>Foto Kepala Desa</CardTitle>
-					<CardDescription>
-						PNG latar transparan, potret setengah badan.
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="flex flex-col gap-4">
+				<FormSection
+					title="Foto Kepala Desa"
+					description="PNG latar transparan, potret setengah badan."
+				>
 					{preview ? (
 						<img
 							src={preview.url}
@@ -212,6 +191,7 @@ function WelcomeForm({ welcome }: Readonly<{ welcome: HeadsWelcome }>) {
 								type="button"
 								variant="ghost"
 								size="sm"
+								className="-ml-2.5"
 								onClick={() => setPortrait(null)}
 							>
 								Hapus foto
@@ -223,14 +203,9 @@ function WelcomeForm({ welcome }: Readonly<{ welcome: HeadsWelcome }>) {
 							{errors.portrait_asset_id}
 						</p>
 					) : null}
-				</CardContent>
-			</Card>
+				</FormSection>
 
-			<Card>
-				<CardHeader>
-					<CardTitle>Teks sambutan</CardTitle>
-				</CardHeader>
-				<CardContent className="flex flex-col gap-4">
+				<FormSection title="Teks sambutan">
 					<div className="flex flex-col gap-1">
 						<p className="text-xs/relaxed font-medium">
 							Penanda tangan:{" "}
@@ -257,10 +232,16 @@ function WelcomeForm({ welcome }: Readonly<{ welcome: HeadsWelcome }>) {
 							<FieldError role="alert">{errors.text}</FieldError>
 						) : null}
 					</Field>
-				</CardContent>
-			</Card>
+				</FormSection>
 
-			{stale.dialog}
-		</form>
+				{stale.dialog}
+
+				<FormBar>
+					<Button type="submit" disabled={save.isPending}>
+						{save.isPending ? "Menyimpan…" : "Simpan"}
+					</Button>
+				</FormBar>
+			</form>
+		</AdminPage>
 	);
 }

@@ -1,19 +1,13 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { errorMessage } from "@/admin/government/error-message";
+import { FormSection } from "@/admin/page";
 import type { VillageMap } from "@/api/generated/model";
 import {
 	useDeleteVillageBoundary,
 	usePutVillageBoundary,
 } from "@/api/generated/village-map/village-map";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
 import { FilePicker } from "@/components/ui/file-picker";
 import { messageFor } from "@/lib/errors";
 
@@ -82,46 +76,43 @@ export function BoundaryCard({
 	}
 
 	return (
-		<Card>
-			<CardHeader>
-				<CardTitle>Batas wilayah</CardTitle>
-				<CardDescription>
-					{hasBoundary
-						? "Batas wilayah sudah diunggah dan tampil di peta."
-						: "Belum ada batas wilayah."}
-				</CardDescription>
-			</CardHeader>
-			<CardContent className="flex flex-col gap-3">
-				<div className="flex flex-wrap gap-2">
-					<FilePicker
-						accept=".geojson,.json,application/geo+json,application/json"
-						variant="outline"
+		<FormSection
+			title="Batas wilayah"
+			description={
+				hasBoundary
+					? "Batas wilayah sudah diunggah dan tampil di peta."
+					: "Belum ada batas wilayah."
+			}
+		>
+			<div className="flex flex-wrap gap-2">
+				<FilePicker
+					accept=".geojson,.json,application/geo+json,application/json"
+					variant="outline"
+					disabled={busy}
+					onFiles={(files) => void upload(files)}
+				>
+					{hasBoundary ? "Ganti berkas batas" : "Unggah berkas batas"}
+				</FilePicker>
+				{hasBoundary ? (
+					<Button
+						type="button"
+						variant="ghost"
 						disabled={busy}
-						onFiles={(files) => void upload(files)}
+						onClick={() => void clear()}
 					>
-						{hasBoundary ? "Ganti berkas batas" : "Unggah berkas batas"}
-					</FilePicker>
-					{hasBoundary ? (
-						<Button
-							type="button"
-							variant="ghost"
-							disabled={busy}
-							onClick={() => void clear()}
-						>
-							Hapus batas
-						</Button>
-					) : null}
-				</div>
-				<p className="text-xs/relaxed text-muted-foreground">
-					GeoJSON dengan koordinat bujur/lintang (WGS 84). Batas resmi biasanya
-					tersedia dari pemerintah kabupaten.
-				</p>
-				{error ? (
-					<p role="alert" className="text-xs/relaxed text-destructive">
-						{error}
-					</p>
+						Hapus batas
+					</Button>
 				) : null}
-			</CardContent>
-		</Card>
+			</div>
+			<p className="text-xs/relaxed text-muted-foreground">
+				GeoJSON dengan koordinat bujur/lintang (WGS 84). Batas resmi biasanya
+				tersedia dari pemerintah kabupaten.
+			</p>
+			{error ? (
+				<p role="alert" className="text-xs/relaxed text-destructive">
+					{error}
+				</p>
+			) : null}
+		</FormSection>
 	);
 }

@@ -7,6 +7,7 @@ import { useDocumentTitle } from "@/admin/document-title";
 import { errorMessage } from "@/admin/government/error-message";
 import { RefreshFailed } from "@/admin/government/shared";
 import { OrderButtons } from "@/admin/order-buttons";
+import { AdminPage, PageError, PageLoading } from "@/admin/page";
 import { RequirePermission } from "@/admin/require-permission";
 import type { HamletNode, RwNode } from "@/api/generated/model";
 import {
@@ -39,7 +40,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { messageFor } from "@/lib/errors";
 import { hamletLabel, headTitle, unitNumber } from "@/lib/region-labels";
 import { move } from "@/lib/reorder";
@@ -112,6 +112,11 @@ function rtUnit(
 	};
 }
 
+const HEAD = {
+	title: "Wilayah",
+	description: "Wilayah yang sudah dipakai tidak dihapus, hanya dinonaktifkan.",
+};
+
 function RegionPage() {
 	const queryClient = useQueryClient();
 	const tree = useGetRegionTree();
@@ -121,17 +126,16 @@ function RegionPage() {
 	// A refetch that fails keeps the old tree on screen; only a first load fails the page.
 	if (tree.isError && !tree.data) {
 		return (
-			<p role="alert" className="text-destructive">
-				{errorMessage(tree.error)}
-			</p>
+			<AdminPage {...HEAD}>
+				<PageError>{errorMessage(tree.error)}</PageError>
+			</AdminPage>
 		);
 	}
 	if (!tree.data) {
 		return (
-			<div className="mx-auto flex max-w-3xl flex-col gap-4">
-				<Skeleton className="h-8 w-48" />
-				<Skeleton className="h-48 w-full" />
-			</div>
+			<AdminPage {...HEAD}>
+				<PageLoading />
+			</AdminPage>
 		);
 	}
 
@@ -154,15 +158,10 @@ function RegionPage() {
 	}
 
 	return (
-		<div className="mx-auto flex max-w-3xl flex-col gap-4">
-			<div className="flex flex-wrap items-start justify-between gap-3">
-				<div>
-					<h2 className="text-xl font-semibold">Wilayah</h2>
-					<p className="text-xs/relaxed text-muted-foreground">
-						{term} → {hasRw ? "RW → " : ""}RT. Wilayah yang sudah dipakai tidak
-						dihapus, hanya dinonaktifkan.
-					</p>
-				</div>
+		<AdminPage
+			title={HEAD.title}
+			description={`${term} → ${hasRw ? "RW → " : ""}RT. ${HEAD.description}`}
+			actions={
 				<Button
 					type="button"
 					onClick={() => setDialogue({ type: "add-hamlet" })}
@@ -170,8 +169,8 @@ function RegionPage() {
 					<PlusIcon aria-hidden="true" />
 					Tambah {term}
 				</Button>
-			</div>
-
+			}
+		>
 			{tree.isRefetchError ? (
 				<RefreshFailed onRetry={() => void tree.refetch()} />
 			) : null}
@@ -202,7 +201,7 @@ function RegionPage() {
 				onClose={() => setDialogue(null)}
 				onChanged={refresh}
 			/>
-		</div>
+		</AdminPage>
 	);
 }
 

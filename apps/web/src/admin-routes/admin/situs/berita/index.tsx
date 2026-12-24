@@ -30,9 +30,7 @@ function NewsList() {
 					cell: (item) =>
 						item.category ? (
 							<Badge variant="outline">{item.category.name}</Badge>
-						) : (
-							"—"
-						),
+						) : null,
 				},
 				statusColumn,
 				firstPublishedColumn,

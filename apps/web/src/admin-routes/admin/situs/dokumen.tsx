@@ -2,7 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import {
 	ContentListScreen,
-	type ContentTab,
 	statusColumn,
 	titleColumn,
 } from "@/admin/content/content-list";
@@ -25,13 +24,6 @@ export const Route = createFileRoute("/admin/situs/dokumen")({
 	validateSearch: tabSearch,
 	component: DocumentList,
 });
-
-const TABS: ContentTab[] = [
-	{ value: "all", label: "Semua", params: {} },
-	{ value: "published", label: "Terbit", params: { status: "published" } },
-	{ value: "draft", label: "Draf", params: { status: "draft" } },
-	{ value: "submitted", label: "Diajukan", params: { status: "submitted" } },
-];
 
 const ANY_YEAR = "all";
 const FIRST_YEARS = 6;
@@ -62,7 +54,6 @@ function DocumentList() {
 				description="Dokumen anggaran dan perencanaan resmi per tahun anggaran."
 				newLabel="Unggah dokumen"
 				onNew={() => setTarget("new")}
-				tabs={TABS}
 				params={year === ANY_YEAR ? {} : { year: Number(year) }}
 				toolbar={
 					<Select
@@ -89,11 +80,12 @@ function DocumentList() {
 						cell: (item) =>
 							item.document_type
 								? DOCUMENT_TYPE_LABELS[item.document_type]
-								: "—",
+								: null,
 					},
 					{
 						header: "Tahun anggaran",
-						cell: (item) => item.fiscal_year ?? "—",
+						labelled: true,
+						cell: (item) => item.fiscal_year ?? null,
 					},
 					{
 						header: "Berkas",

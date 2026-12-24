@@ -1014,7 +1014,7 @@ test.describe("home hero and head's welcome", () => {
 		await setHero(await arrange(page.request));
 		await page.goto(HERO);
 		await expect(
-			page.getByRole("heading", { name: "Hero beranda", level: 2 }),
+			page.getByRole("heading", { name: "Hero beranda", level: 1 }),
 		).toBeVisible();
 		await page.getByLabel("Judul", { exact: true }).fill(heading);
 		await page.getByLabel("Teks tombol").fill("Profil");
@@ -1071,7 +1071,7 @@ test.describe("home hero and head's welcome", () => {
 
 			await page.goto(WELCOME);
 			await expect(
-				page.getByRole("heading", { name: "Sambutan Kepala Desa", level: 2 }),
+				page.getByRole("heading", { name: "Sambutan Kepala Desa", level: 1 }),
 			).toBeVisible();
 			const alert = page.getByRole("alert").filter({
 				hasText: "Sambutan Kepala Desa perlu diperbarui",
@@ -1112,7 +1112,8 @@ test.describe("home hero and head's welcome", () => {
 		await setWelcome(api, SEED.welcome.paragraphs.join("\n\n"));
 		for (const path of [HERO, WELCOME]) {
 			await page.goto(path);
-			await expect(page.getByRole("heading", { level: 2 })).toBeVisible();
+			await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+			await expect(page.locator('[data-slot="skeleton"]'), path).toHaveCount(0);
 			expect((await analyzeAxe(page)).violations, path).toEqual([]);
 		}
 	});

@@ -8,11 +8,7 @@ import {
 	ContactDialog,
 	type ContactTarget,
 } from "@/admin/content/contact-dialog";
-import {
-	ContentListScreen,
-	type ContentTab,
-	statusColumn,
-} from "@/admin/content/content-list";
+import { ContentListScreen, statusColumn } from "@/admin/content/content-list";
 import { useDocumentTitle } from "@/admin/document-title";
 import { can } from "@/lib/permissions";
 import { tabSearch } from "@/lib/tab-search";
@@ -21,14 +17,6 @@ export const Route = createFileRoute("/admin/situs/kontak")({
 	validateSearch: tabSearch,
 	component: ContactList,
 });
-
-// The counts by status are those of every contact; the tabs only filter.
-const TABS: ContentTab[] = [
-	{ value: "all", label: "Semua", params: {} },
-	{ value: "draft", label: "Draf", params: { status: "draft" } },
-	{ value: "submitted", label: "Diajukan", params: { status: "submitted" } },
-	{ value: "published", label: "Terbit", params: { status: "published" } },
-];
 
 function ContactList() {
 	useDocumentTitle("Kontak penting");
@@ -44,7 +32,6 @@ function ContactList() {
 				description="Nomor telepon yang mungkin dibutuhkan warga, dikelompokkan per kategori."
 				newLabel="Tambah kontak"
 				onNew={() => setTarget("new")}
-				tabs={TABS}
 				toolbar={
 					canManage ? (
 						<CategoryListDialog
@@ -61,8 +48,8 @@ function ContactList() {
 							<span className="font-medium">{link(item.title)}</span>
 						),
 					},
-					{ header: "Kategori", cell: (item) => item.category?.name ?? "—" },
-					{ header: "Telepon", cell: (item) => item.phone ?? "—" },
+					{ header: "Kategori", cell: (item) => item.category?.name ?? null },
+					{ header: "Telepon", cell: (item) => item.phone ?? null },
 					statusColumn,
 				]}
 				onOpen={(item) => setTarget({ id: item.id })}

@@ -4,7 +4,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 import {
 	ContentListScreen,
-	type ContentTab,
 	statusColumn,
 	titleColumn,
 } from "@/admin/content/content-list";
@@ -41,15 +40,6 @@ const MENU_ITEMS = [
 	})),
 ];
 
-// The counts by status cover every menu, so they would not describe the list
-// once a menu is chosen.
-const TABS: ContentTab[] = [
-	{ value: "all", label: "Semua", params: {} },
-	{ value: "draft", label: "Draf", params: { status: "draft" } },
-	{ value: "submitted", label: "Diajukan", params: { status: "submitted" } },
-	{ value: "published", label: "Terbit", params: { status: "published" } },
-];
-
 function PageList() {
 	useDocumentTitle("Halaman");
 	const { session } = useRouteContext({ from: "/admin" });
@@ -77,7 +67,6 @@ function PageList() {
 			description="Konten tanpa tanggal di bawah menu induk yang tetap."
 			newLabel="Buat halaman"
 			newTo="/admin/situs/halaman/baru"
-			tabs={TABS}
 			params={menu ? { menu } : {}}
 			toolbar={
 				<Select
@@ -104,7 +93,7 @@ function PageList() {
 				{
 					header: "Menu induk",
 					cell: (item) =>
-						item.parent_menu ? PAGE_MENU_LABELS[item.parent_menu] : "—",
+						item.parent_menu ? PAGE_MENU_LABELS[item.parent_menu] : null,
 				},
 				statusColumn,
 			]}

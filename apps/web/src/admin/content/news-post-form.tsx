@@ -2,16 +2,14 @@ import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
 import { CategoryCard, useCategoryChoice } from "@/admin/content/category-card";
 import { CoverCard } from "@/admin/content/cover-card";
+import { EditorColumns, EditorPage } from "@/admin/content/editor-page";
 import { NewContentBar, PublicationBar } from "@/admin/content/publication-bar";
 import { summaryOf } from "@/admin/content/summary";
 import {
 	savedAtState,
 	useContentEditor,
 } from "@/admin/content/use-content-editor";
-import {
-	EditorHeading,
-	useContentFlow,
-} from "@/admin/content/use-content-flow";
+import { useContentFlow } from "@/admin/content/use-content-flow";
 import { useTimeZone } from "@/admin/content/use-time-zone";
 import type { MediaRef, NewsPost } from "@/api/generated/model";
 import {
@@ -142,17 +140,63 @@ export function NewsPostForm({ post }: Readonly<{ post: NewsPost | null }>) {
 		: "Draf tersimpan";
 
 	return (
-		<div className="mx-auto flex max-w-5xl flex-col gap-4">
-			<EditorHeading
-				heading={post ? (readOnly ? "Berita" : "Ubah berita") : "Tulis berita"}
-				saved={savedLabel}
-				savedAt={editor.savedAt}
-				readOnly={readOnly}
-				timeZone={timeZone}
-			/>
+		<EditorPage
+			heading={post ? (readOnly ? "Berita" : "Ubah berita") : "Tulis berita"}
+			saved={savedLabel}
+			savedAt={editor.savedAt}
+			readOnly={readOnly}
+			timeZone={timeZone}
+		>
 			{editor.banner}
 
-			<div className="grid items-start gap-4 md:grid-cols-[1fr_20rem]">
+			<EditorColumns
+				aside={
+					<>
+						<CategoryCard
+							label="Kategori berita"
+							choice={choice}
+							onChange={setCategoryId}
+							readOnly={readOnly}
+							canPublish={canPublish}
+							error={editor.fieldErrors.category_id}
+						/>
+
+						<CoverCard
+							cover={cover}
+							onChange={setCover}
+							readOnly={readOnly}
+							error={editor.fieldErrors.cover_asset_id}
+						>
+							<Field
+								data-invalid={
+									editor.fieldErrors.cover_caption ? true : undefined
+								}
+							>
+								<FieldLabel htmlFor="news-cover-caption">
+									Keterangan foto
+								</FieldLabel>
+								<Input
+									id="news-cover-caption"
+									name="cover_caption"
+									maxLength={CAPTION_MAX}
+									autoComplete="off"
+									readOnly={readOnly}
+									value={coverCaption}
+									aria-invalid={
+										editor.fieldErrors.cover_caption ? true : undefined
+									}
+									onChange={(event) => setCoverCaption(event.target.value)}
+								/>
+								{editor.fieldErrors.cover_caption ? (
+									<FieldError role="alert">
+										{editor.fieldErrors.cover_caption}
+									</FieldError>
+								) : null}
+							</Field>
+						</CoverCard>
+					</>
+				}
+			>
 				<Card>
 					<CardContent className="flex flex-col gap-4">
 						<Field data-invalid={editor.fieldErrors.title ? true : undefined}>
@@ -188,50 +232,7 @@ export function NewsPostForm({ post }: Readonly<{ post: NewsPost | null }>) {
 						</div>
 					</CardContent>
 				</Card>
-
-				<div className="flex flex-col gap-4">
-					<CategoryCard
-						label="Kategori berita"
-						choice={choice}
-						onChange={setCategoryId}
-						readOnly={readOnly}
-						canPublish={canPublish}
-						error={editor.fieldErrors.category_id}
-					/>
-
-					<CoverCard
-						cover={cover}
-						onChange={setCover}
-						readOnly={readOnly}
-						error={editor.fieldErrors.cover_asset_id}
-					>
-						<Field
-							data-invalid={editor.fieldErrors.cover_caption ? true : undefined}
-						>
-							<FieldLabel htmlFor="news-cover-caption">
-								Keterangan foto
-							</FieldLabel>
-							<Input
-								id="news-cover-caption"
-								name="cover_caption"
-								maxLength={CAPTION_MAX}
-								autoComplete="off"
-								readOnly={readOnly}
-								value={coverCaption}
-								aria-invalid={
-									editor.fieldErrors.cover_caption ? true : undefined
-								}
-								onChange={(event) => setCoverCaption(event.target.value)}
-							/>
-							{editor.fieldErrors.cover_caption ? (
-								<FieldError role="alert">
-									{editor.fieldErrors.cover_caption}
-								</FieldError>
-							) : null}
-						</Field>
-					</CoverCard>
-				</div>
-			</div>
+			</EditorColumns>
 
 			{editor.dialog}
 			{flow.actions.dialog}
@@ -252,6 +253,6 @@ export function NewsPostForm({ post }: Readonly<{ post: NewsPost | null }>) {
 					onMove={(move) => flow.createAndMove(move, editor.save)}
 				/>
 			)}
-		</div>
+		</EditorPage>
 	);
 }

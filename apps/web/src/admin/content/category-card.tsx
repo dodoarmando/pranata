@@ -79,7 +79,7 @@ export function CategoryCard({
 					</p>
 				) : null}
 				{canPublish ? (
-					<div>
+					<div className="-ml-2.5">
 						<CategoryListDialog
 							title="Kelola kategori"
 							hooks={NEWS_CATEGORY_HOOKS}

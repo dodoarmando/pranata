@@ -1,4 +1,6 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
+import { mergeProps } from "@base-ui/react/merge-props";
+import { useRender } from "@base-ui/react/use-render";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
@@ -56,4 +58,24 @@ function Button({
 	);
 }
 
-export { Button, buttonVariants };
+// A link that looks like a button. Button would give it the button role; this
+// stays a link, to a screen reader and to a middle click.
+function ButtonLink({
+	className,
+	variant = "default",
+	size = "default",
+	render,
+	...props
+}: useRender.ComponentProps<"a"> & VariantProps<typeof buttonVariants>) {
+	return useRender({
+		defaultTagName: "a",
+		props: mergeProps<"a">(
+			{ className: cn(buttonVariants({ variant, size, className })) },
+			props,
+		),
+		render,
+		state: { slot: "button", variant, size },
+	});
+}
+
+export { Button, ButtonLink, buttonVariants };

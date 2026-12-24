@@ -14,7 +14,7 @@ function EditAlbum() {
 	const album = useGetAlbum(id, FRESH_DETAIL);
 	// Keyed by id so moving between items never carries one's edits to another.
 	return (
-		<ContentDetail query={album}>
+		<ContentDetail title="Ubah album" query={album}>
 			{(item) => <AlbumForm key={item.id} item={item} />}
 		</ContentDetail>
 	);

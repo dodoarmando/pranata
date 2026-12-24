@@ -5,6 +5,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useDocumentTitle } from "@/admin/document-title";
 import { OrderButtons } from "@/admin/order-buttons";
+import {
+	AdminPage,
+	FormBar,
+	FormSection,
+	PageError,
+	PageLoading,
+} from "@/admin/page";
 import { RequirePermission } from "@/admin/require-permission";
 import { useStaleWrite } from "@/admin/stale-write";
 import type { Profile } from "@/api/generated/model";
@@ -16,16 +23,8 @@ import {
 } from "@/api/generated/village/village";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { DraftBanner } from "@/lib/draft-banner";
 import { messageFor } from "@/lib/errors";
@@ -74,6 +73,11 @@ function fieldsOf(profile: Profile): ProfileFields {
 
 const DRAFT_KEY = "pranata:draft:profil:desa";
 
+const HEAD = {
+	title: "Profil desa",
+	description: "Perubahan langsung tampil di situs saat disimpan.",
+};
+
 export const Route = createFileRoute("/admin/desa/profil")({
 	component: () => {
 		useDocumentTitle("Profil desa");
@@ -90,17 +94,16 @@ function ProfilePage() {
 
 	if (profile.isError) {
 		return (
-			<p role="alert" className="text-destructive">
-				{messageFor(profile.error.messageCode)}
-			</p>
+			<AdminPage {...HEAD}>
+				<PageError>{messageFor(profile.error.messageCode)}</PageError>
+			</AdminPage>
 		);
 	}
 	if (!profile.data) {
 		return (
-			<div className="mx-auto flex max-w-3xl flex-col gap-4">
-				<Skeleton className="h-8 w-48" />
-				<Skeleton className="h-80 w-full" />
-			</div>
+			<AdminPage {...HEAD}>
+				<PageLoading />
+			</AdminPage>
 		);
 	}
 	return <ProfileForm profile={profile.data} />;
@@ -255,46 +258,30 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 	}
 
 	return (
-		<div className="mx-auto flex max-w-3xl flex-col gap-4">
-			<div>
-				<h2 className="text-xl font-semibold">Profil desa</h2>
-				<p className="text-xs/relaxed text-muted-foreground">
-					Perubahan langsung tampil di beranda situs saat disimpan.
-				</p>
-			</div>
-
+		<AdminPage {...HEAD}>
 			<DraftBanner
 				pending={draft.pending}
 				onRestore={restoreDraft}
 				onDiscard={draft.discard}
 			/>
 
-			<Card>
-				<CardHeader>
-					<CardTitle>Gambaran umum</CardTitle>
-					<CardDescription>
-						Pengantar singkat tentang desa di beranda situs.
-					</CardDescription>
-				</CardHeader>
-				<CardContent>
-					<RichTextEditor
-						key={editorKey}
-						value={overview}
-						onChange={setOverview}
-						label="Gambaran umum"
-					/>
-				</CardContent>
-			</Card>
+			<FormSection
+				title="Gambaran umum"
+				description="Pengantar singkat tentang desa di beranda situs."
+			>
+				<RichTextEditor
+					key={editorKey}
+					value={overview}
+					onChange={setOverview}
+					label="Gambaran umum"
+				/>
+			</FormSection>
 
-			<Card>
-				<CardHeader>
-					<CardTitle>Visi &amp; misi</CardTitle>
-					<CardDescription>
-						Tampil di halaman profil desa. Urutan misi mengikuti daftar di
-						bawah.
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="flex flex-col gap-6">
+			<FormSection
+				title={<>Visi &amp; misi</>}
+				description="Tampil di halaman profil desa. Urutan misi mengikuti daftar di bawah."
+			>
+				<div className="flex flex-col gap-6">
 					<div className="flex flex-col gap-2">
 						<Label htmlFor="visi">Visi</Label>
 						<Textarea
@@ -430,21 +417,20 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 							{periodError}
 						</p>
 					</fieldset>
-				</CardContent>
-			</Card>
+				</div>
+			</FormSection>
 
 			{stale.dialog}
 
-			<div className="sticky bottom-0 -mx-4 border-t bg-background/95 p-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
+			<FormBar>
 				<Button
 					type="button"
-					size="lg"
 					disabled={save.isPending || period === undefined}
 					onClick={() => void submit()}
 				>
 					{save.isPending ? "Menyimpan…" : "Simpan"}
 				</Button>
-			</div>
-		</div>
+			</FormBar>
+		</AdminPage>
 	);
 }

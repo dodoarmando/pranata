@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { DataTable } from "@/admin/data-table";
 import { useDocumentTitle } from "@/admin/document-title";
 import { errorMessage } from "@/admin/government/error-message";
 import {
@@ -25,6 +26,7 @@ import {
 	TenureDialog,
 	type TenureTarget,
 } from "@/admin/government/tenure-dialog";
+import { AdminPage, PageError, PageLoading } from "@/admin/page";
 import { RequirePermission } from "@/admin/require-permission";
 import {
 	getListOfficialsQueryKey,
@@ -47,15 +49,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-	Table,
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { move } from "@/lib/reorder";
 import { formatDate, TENURE_KIND_LABELS, todayIn } from "@/lib/tenure-labels";
@@ -70,6 +63,12 @@ export const Route = createFileRoute("/admin/desa/perangkat")({
 		);
 	},
 });
+
+const HEAD = {
+	title: "Perangkat desa",
+	description:
+		"Masa jabatan disimpan sebagai riwayat dan tidak pernah dihapus.",
+};
 
 function GovernmentPage() {
 	const queryClient = useQueryClient();
@@ -95,9 +94,9 @@ function GovernmentPage() {
 	const refreshFailed = queries.filter((q) => q.isRefetchError);
 	if (failed) {
 		return (
-			<p role="alert" className="text-destructive">
-				{errorMessage(failed.error)}
-			</p>
+			<AdminPage {...HEAD}>
+				<PageError>{errorMessage(failed.error)}</PageError>
+			</AdminPage>
 		);
 	}
 	if (
@@ -109,10 +108,9 @@ function GovernmentPage() {
 		!village.data
 	) {
 		return (
-			<div className="mx-auto flex max-w-5xl flex-col gap-4">
-				<Skeleton className="h-8 w-48" />
-				<Skeleton className="h-64 w-full" />
-			</div>
+			<AdminPage {...HEAD}>
+				<PageLoading />
+			</AdminPage>
 		);
 	}
 
@@ -154,15 +152,10 @@ function GovernmentPage() {
 	}
 
 	return (
-		<div className="mx-auto flex max-w-5xl flex-col gap-4">
-			<div className="flex flex-wrap items-start justify-between gap-3">
-				<div className="grid gap-1">
-					<h2 className="text-xl font-semibold">Perangkat desa</h2>
-					<p className="text-xs/relaxed text-muted-foreground">
-						Masa jabatan disimpan sebagai riwayat dan tidak pernah dihapus.
-					</p>
-				</div>
-				<div className="flex flex-wrap gap-2">
+		<AdminPage
+			{...HEAD}
+			actions={
+				<>
 					<Button
 						type="button"
 						variant="outline"
@@ -174,9 +167,9 @@ function GovernmentPage() {
 						<PlusIcon aria-hidden="true" />
 						Catat masa jabatan
 					</Button>
-				</div>
-			</div>
-
+				</>
+			}
+		>
 			{refreshFailed.length > 0 ? (
 				<RefreshFailed
 					onRetry={() => {
@@ -186,16 +179,18 @@ function GovernmentPage() {
 			) : null}
 
 			<Tabs defaultValue="menjabat">
-				<TabsList>
-					<TabsTrigger value="menjabat">
-						Menjabat ({active.data.length})
-					</TabsTrigger>
-					<TabsTrigger value="riwayat">
-						Riwayat ({ended.data.length})
-					</TabsTrigger>
-					<TabsTrigger value="jabatan">Jabatan</TabsTrigger>
-					<TabsTrigger value="perangkat">Daftar perangkat</TabsTrigger>
-				</TabsList>
+				<div className="no-scrollbar max-w-full overflow-x-auto">
+					<TabsList>
+						<TabsTrigger value="menjabat">
+							Menjabat ({active.data.length})
+						</TabsTrigger>
+						<TabsTrigger value="riwayat">
+							Riwayat ({ended.data.length})
+						</TabsTrigger>
+						<TabsTrigger value="jabatan">Jabatan</TabsTrigger>
+						<TabsTrigger value="perangkat">Daftar perangkat</TabsTrigger>
+					</TabsList>
+				</div>
 				<TabsContent value="menjabat">
 					<TenureTable
 						rows={active.data}
@@ -249,7 +244,7 @@ function GovernmentPage() {
 				onClose={() => setOfficial(null)}
 				onSaved={refresh}
 			/>
-		</div>
+		</AdminPage>
 	);
 }
 
@@ -274,54 +269,52 @@ function TenureTable({
 		);
 	}
 	return (
-		<Table>
-			<TableHeader>
-				<TableRow>
-					<TableHead>Perangkat desa</TableHead>
-					<TableHead>Jabatan</TableHead>
-					<TableHead>Jenis</TableHead>
-					<TableHead>Mulai</TableHead>
-					{history ? <TableHead>Selesai</TableHead> : null}
-					<TableHead>Nomor SK</TableHead>
-					<TableHead>
-						<span className="sr-only">Aksi</span>
-					</TableHead>
-				</TableRow>
-			</TableHeader>
-			<TableBody>
-				{rows.map((row) => (
-					<TableRow key={row.id}>
-						<TableCell>
-							<OfficialCell official={row.official} />
-						</TableCell>
-						<TableCell>{row.position.title}</TableCell>
-						<TableCell>
-							<Badge variant="secondary">{TENURE_KIND_LABELS[row.kind]}</Badge>
-						</TableCell>
-						<TableCell>{formatDate(row.starts_on)}</TableCell>
-						{history ? (
-							<TableCell>
-								{row.ends_on ? formatDate(row.ends_on) : "—"}
-							</TableCell>
-						) : null}
-						<TableCell>{row.decree_number || "—"}</TableCell>
-						<TableCell className="text-right">
-							<RowMenu
-								label={`Menu ${row.official.name}, ${row.position.title}`}
-							>
-								<DropdownMenuItem onClick={() => onEdit(row)}>
-									Ubah
-								</DropdownMenuItem>
-								{history ? null : (
-									<DropdownMenuItem onClick={() => onEnd(row)}>
-										Akhiri masa jabatan
-									</DropdownMenuItem>
-								)}
-							</RowMenu>
-						</TableCell>
-					</TableRow>
-				))}
-			</TableBody>
-		</Table>
+		<DataTable
+			rows={rows}
+			rowKey={(row) => row.id}
+			columns={[
+				{
+					header: "Perangkat desa",
+					cell: (row) => <OfficialCell official={row.official} />,
+				},
+				{ header: "Jabatan", cell: (row) => row.position.title },
+				{
+					header: "Jenis",
+					cell: (row) => (
+						<Badge variant="secondary">{TENURE_KIND_LABELS[row.kind]}</Badge>
+					),
+				},
+				{
+					header: "Mulai",
+					labelled: true,
+					cell: (row) => formatDate(row.starts_on),
+				},
+				...(history
+					? [
+							{
+								header: "Selesai",
+								labelled: true,
+								cell: (row: TenureDetail) =>
+									row.ends_on ? formatDate(row.ends_on) : null,
+							},
+						]
+					: []),
+				{
+					header: "Nomor SK",
+					labelled: true,
+					cell: (row) => row.decree_number || null,
+				},
+			]}
+			menu={(row) => (
+				<RowMenu label={`Menu ${row.official.name}, ${row.position.title}`}>
+					<DropdownMenuItem onClick={() => onEdit(row)}>Ubah</DropdownMenuItem>
+					{history ? null : (
+						<DropdownMenuItem onClick={() => onEnd(row)}>
+							Akhiri masa jabatan
+						</DropdownMenuItem>
+					)}
+				</RowMenu>
+			)}
+		/>
 	);
 }

@@ -11,6 +11,13 @@ import {
 	type LandmarkDraft,
 } from "@/admin/map/landmark-dialog";
 import { LandmarksCard } from "@/admin/map/landmarks-card";
+import {
+	AdminPage,
+	FormBar,
+	FormSection,
+	PageError,
+	PageLoading,
+} from "@/admin/page";
 import { RequirePermission } from "@/admin/require-permission";
 import type {
 	Landmark,
@@ -25,16 +32,8 @@ import {
 	useReorderLandmarks,
 } from "@/api/generated/village-map/village-map";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { VillageMap } from "@/components/village-map";
 import { messageFor } from "@/lib/errors";
 import {
@@ -59,6 +58,12 @@ export const Route = createFileRoute("/admin/desa/peta")({
 	},
 });
 
+const HEAD = {
+	title: "Peta",
+	description:
+		"Lokasi kantor, data wilayah, batas, dan titik penting untuk peta di situs.",
+};
+
 const COORDINATE_COPY =
 	"Isi lintang dan bujur dengan angka desimal, mis. -6,2088 dan 106,8456.";
 const BORDERS = [
@@ -73,17 +78,16 @@ function MapPage() {
 
 	if (map.isError) {
 		return (
-			<p role="alert" className="text-destructive">
-				{messageFor(map.error.messageCode)}
-			</p>
+			<AdminPage {...HEAD}>
+				<PageError>{messageFor(map.error.messageCode)}</PageError>
+			</AdminPage>
 		);
 	}
 	if (!map.data) {
 		return (
-			<div className="mx-auto flex max-w-3xl flex-col gap-4">
-				<Skeleton className="h-8 w-48" />
-				<Skeleton className="h-96 w-full" />
-			</div>
+			<AdminPage {...HEAD}>
+				<PageLoading />
+			</AdminPage>
 		);
 	}
 	return <MapForm map={map.data} />;
@@ -285,87 +289,74 @@ function MapForm({ map }: Readonly<{ map: MapData }>) {
 	}
 
 	return (
-		<div className="mx-auto flex max-w-3xl flex-col gap-4">
-			<div>
-				<h2 className="text-xl font-semibold">Peta desa</h2>
-				<p className="text-xs/relaxed text-muted-foreground">
-					Lokasi kantor, titik penting, dan batas wilayah untuk peta di situs.
-				</p>
-			</div>
-
+		<AdminPage {...HEAD}>
 			<form
-				className="flex flex-col gap-4"
+				className="flex flex-col gap-5"
 				noValidate
 				onSubmit={(event) => {
 					event.preventDefault();
 					submit();
 				}}
 			>
-				<Card>
-					<CardHeader>
-						<CardTitle>Lokasi kantor desa</CardTitle>
-						<CardDescription>
-							{picking
-								? "Klik peta untuk memilih lokasi titik penting."
-								: "Klik peta untuk memindahkan lokasi kantor desa."}
-						</CardDescription>
-					</CardHeader>
-					<CardContent className="flex flex-col gap-4">
-						<VillageMap
-							label="Peta desa"
-							tile={map.tile}
-							office={office}
-							landmarks={map.landmarks}
-							boundary={map.boundary ?? null}
-							onPick={onPick}
-						/>
-						{picking ? (
-							<div>
-								<Button
-									type="button"
-									variant="outline"
-									onClick={() => setPicking(false)}
-								>
-									Batal memilih di peta
-								</Button>
-							</div>
-						) : null}
-						<div className="grid gap-3 sm:grid-cols-2">
-							<FieldRow
-								id="office-latitude"
-								label="Lintang"
-								error={errors.office}
+				<FormSection
+					title="Lokasi kantor desa"
+					description={
+						picking
+							? "Klik peta untuk memilih lokasi titik penting."
+							: "Klik peta untuk memindahkan lokasi kantor desa."
+					}
+				>
+					<VillageMap
+						label="Peta desa"
+						tile={map.tile}
+						office={office}
+						landmarks={map.landmarks}
+						boundary={map.boundary ?? null}
+						onPick={onPick}
+					/>
+					{picking ? (
+						<div>
+							<Button
+								type="button"
+								variant="outline"
+								onClick={() => setPicking(false)}
 							>
-								<Input
-									id="office-latitude"
-									autoComplete="off"
-									value={latitude}
-									aria-invalid={errors.office ? true : undefined}
-									aria-describedby="office-latitude-error"
-									onChange={(event) => setLatitude(event.target.value)}
-								/>
-							</FieldRow>
-							<FieldRow id="office-longitude" label="Bujur">
-								<Input
-									id="office-longitude"
-									autoComplete="off"
-									value={longitude}
-									aria-invalid={errors.office ? true : undefined}
-									onChange={(event) => setLongitude(event.target.value)}
-								/>
-							</FieldRow>
+								Batal memilih di peta
+							</Button>
 						</div>
-					</CardContent>
-				</Card>
+					) : null}
+					<div className="grid gap-3 sm:grid-cols-2">
+						<FieldRow
+							id="office-latitude"
+							label="Lintang"
+							error={errors.office}
+						>
+							<Input
+								id="office-latitude"
+								autoComplete="off"
+								value={latitude}
+								aria-invalid={errors.office ? true : undefined}
+								aria-describedby="office-latitude-error"
+								onChange={(event) => setLatitude(event.target.value)}
+							/>
+						</FieldRow>
+						<FieldRow id="office-longitude" label="Bujur">
+							<Input
+								id="office-longitude"
+								autoComplete="off"
+								value={longitude}
+								aria-invalid={errors.office ? true : undefined}
+								onChange={(event) => setLongitude(event.target.value)}
+							/>
+						</FieldRow>
+					</div>
+				</FormSection>
 
-				<Card>
-					<CardHeader>
-						<CardTitle>Data wilayah</CardTitle>
-						<CardDescription>
-							Angka yang tampil di profil desa. Boleh dikosongkan.
-						</CardDescription>
-					</CardHeader>
-					<CardContent className="grid gap-4 sm:grid-cols-2">
+				<FormSection
+					title="Data wilayah"
+					description="Angka yang tampil di profil desa. Boleh dikosongkan."
+				>
+					<div className="grid gap-4 sm:grid-cols-2">
 						<FieldRow
 							id="facts-area"
 							label="Luas wilayah (km²)"
@@ -422,14 +413,15 @@ function MapForm({ map }: Readonly<{ map: MapData }>) {
 								/>
 							</FieldRow>
 						))}
-					</CardContent>
-				</Card>
+					</div>
+				</FormSection>
 
-				<div>
+				{/* Ends with the form: what follows saves by itself. */}
+				<FormBar className="mb-0 md:mb-0">
 					<Button type="submit" disabled={save.isPending || boundaryBusy}>
 						{save.isPending ? "Menyimpan…" : "Simpan"}
 					</Button>
-				</div>
+				</FormBar>
 			</form>
 
 			<BoundaryCard
@@ -468,6 +460,6 @@ function MapForm({ map }: Readonly<{ map: MapData }>) {
 				}}
 				onSaved={refresh}
 			/>
-		</div>
+		</AdminPage>
 	);
 }

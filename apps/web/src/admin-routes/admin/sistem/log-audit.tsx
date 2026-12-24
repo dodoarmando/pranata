@@ -3,6 +3,7 @@ import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { ChevronDownIcon, DownloadIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useDocumentTitle } from "@/admin/document-title";
+import { AdminPage } from "@/admin/page";
 import { RequirePermission } from "@/admin/require-permission";
 import { errorCode } from "@/api/fetcher";
 import {
@@ -20,7 +21,7 @@ import {
 } from "@/api/generated/public/public";
 import { useListUsers } from "@/api/generated/users/users";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
@@ -165,12 +166,12 @@ function EntryRow({
 	);
 }
 
-// One page of entries, as the `<li>`s of the list that holds every page.
 // Both are `YYYY-MM-DD`, so comparing them as text compares the days.
 function isReversed(from: string, to: string): boolean {
 	return from !== "" && to !== "" && from > to;
 }
 
+// One page of entries, as the `<li>`s of the list that holds every page.
 function EntryPage({
 	params,
 	before,
@@ -187,7 +188,7 @@ function EntryPage({
 	const page = useListAuditEntries({ ...params, ...(before && { before }) });
 	if (page.error) {
 		return (
-			<li role="alert" className="px-4 py-3.5 text-destructive">
+			<li role="alert" className="px-4 py-3 text-destructive">
 				{errorMessage(page.error)}
 			</li>
 		);
@@ -203,7 +204,7 @@ function EntryPage({
 	return (
 		<>
 			{entries.length === 0 && before === undefined ? (
-				<li className="px-4 py-3.5 text-xs/relaxed text-muted-foreground">
+				<li className="px-4 py-3 text-muted-foreground">
 					Belum ada catatan untuk filter ini.
 				</li>
 			) : null}
@@ -278,24 +279,16 @@ function AuditLogPage() {
 	const timeZone = village.data?.time_zone ?? FALLBACK_TIME_ZONE;
 
 	return (
-		<div className="mx-auto flex max-w-5xl flex-col gap-4">
-			<div className="flex flex-wrap items-start justify-between gap-3">
-				<div className="grid gap-1">
-					<h2 className="text-2xl font-semibold">Log audit</h2>
-					<p className="text-xs/relaxed text-muted-foreground">
-						Setiap perubahan data, siapa yang mengubah, dan kapan.
-					</p>
-				</div>
-				<Button
-					variant="outline"
-					nativeButton={false}
-					render={<a href={getExportAuditEntriesUrl(params)} />}
-				>
+		<AdminPage
+			title="Log audit"
+			description="Setiap perubahan data, siapa yang mengubah, dan kapan."
+			actions={
+				<ButtonLink variant="outline" href={getExportAuditEntriesUrl(params)}>
 					<DownloadIcon data-icon="inline-start" />
 					Unduh CSV
-				</Button>
-			</div>
-
+				</ButtonLink>
+			}
+		>
 			<div className="flex flex-wrap items-end gap-3">
 				{canPickUser ? (
 					<Field className="w-auto">
@@ -375,6 +368,6 @@ function AuditLogPage() {
 					timeZone={timeZone}
 				/>
 			)}
-		</div>
+		</AdminPage>
 	);
 }

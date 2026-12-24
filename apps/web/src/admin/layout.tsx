@@ -6,13 +6,9 @@ import { NOT_FOUND_TITLE } from "@/admin/not-found";
 import { AdminSidebar } from "@/admin/sidebar";
 import { menuStartsOpen } from "@/admin/sidebar-state";
 import { SudoProvider } from "@/admin/sudo";
+import { TopBar } from "@/admin/top-bar";
 import type { CurrentUser } from "@/api/generated/model";
-import { Separator } from "@/components/ui/separator";
-import {
-	SidebarInset,
-	SidebarProvider,
-	SidebarTrigger,
-} from "@/components/ui/sidebar";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 // The screens the menu does not lead to.
@@ -20,6 +16,24 @@ const OTHER_TITLES: Record<string, string> = {
 	"/admin": "Beranda",
 	"/admin/akun": "Keamanan akun",
 };
+
+// First in the tab order, so a keyboard user need not pass the whole menu.
+// It moves the focus itself: following the address would load the route again.
+function SkipLink() {
+	return (
+		// biome-ignore lint/a11y/useValidAnchor: it does go to its address, only without a route load.
+		<a
+			href="#konten"
+			className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-primary focus:px-3 focus:py-2 focus:text-xs focus:text-primary-foreground"
+			onClick={(event) => {
+				event.preventDefault();
+				document.getElementById("konten")?.focus();
+			}}
+		>
+			Langsung ke konten
+		</a>
+	);
+}
 
 export function AdminLayout({
 	user,
@@ -38,30 +52,28 @@ export function AdminLayout({
 		() => visibleNav(user.permissions),
 		[user.permissions],
 	);
-	const title = notFound
-		? NOT_FOUND_TITLE
-		: (placeOf(groups, pathname)?.item.label ??
-			OTHER_TITLES[pathname] ??
-			NOT_FOUND_TITLE);
 
 	return (
 		<SudoProvider>
 			<TooltipProvider>
 				<SidebarProvider defaultOpen={startsOpen}>
+					<SkipLink />
 					<AdminSidebar groups={groups} pathname={pathname} user={user} />
 					<SidebarInset className="min-w-0">
-						<header className="flex h-12 items-center gap-2 border-b px-4">
-							<SidebarTrigger
-								aria-label="Buka atau tutup menu"
-								className="-ml-1.5"
-							/>
-							<Separator
-								orientation="vertical"
-								className="mr-1 h-4 data-[orientation=vertical]:self-center"
-							/>
-							<h1 className="text-xs/relaxed font-medium">{title}</h1>
-						</header>
-						<main id="konten" className="flex-1 p-4 md:p-6">
+						<TopBar
+							place={notFound ? null : placeOf(groups, pathname)}
+							pathname={pathname}
+							title={
+								notFound
+									? NOT_FOUND_TITLE
+									: (OTHER_TITLES[pathname] ?? NOT_FOUND_TITLE)
+							}
+						/>
+						<main
+							id="konten"
+							tabIndex={-1}
+							className="flex flex-1 flex-col p-4 outline-none md:p-6"
+						>
 							{children}
 						</main>
 					</SidebarInset>

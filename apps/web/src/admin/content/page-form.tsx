@@ -1,15 +1,13 @@
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
+import { EditorColumns, EditorPage } from "@/admin/content/editor-page";
 import { NewContentBar, PublicationBar } from "@/admin/content/publication-bar";
 import { summaryOf } from "@/admin/content/summary";
 import {
 	savedAtState,
 	useContentEditor,
 } from "@/admin/content/use-content-editor";
-import {
-	EditorHeading,
-	useContentFlow,
-} from "@/admin/content/use-content-flow";
+import { useContentFlow } from "@/admin/content/use-content-flow";
 import { useTimeZone } from "@/admin/content/use-time-zone";
 import type { Page, PageMenu } from "@/api/generated/model";
 import {
@@ -123,84 +121,83 @@ export function PageForm({ item }: Readonly<{ item: Page | null }>) {
 	});
 
 	return (
-		<div className="mx-auto flex max-w-3xl flex-col gap-4">
-			<EditorHeading
-				heading={
-					item ? (readOnly ? "Halaman" : "Ubah halaman") : "Buat halaman"
-				}
-				saved={item && item.status !== "draft" ? "Tersimpan" : "Draf tersimpan"}
-				savedAt={editor.savedAt}
-				readOnly={readOnly}
-				timeZone={timeZone}
-			/>
+		<EditorPage
+			heading={item ? (readOnly ? "Halaman" : "Ubah halaman") : "Buat halaman"}
+			saved={item && item.status !== "draft" ? "Tersimpan" : "Draf tersimpan"}
+			savedAt={editor.savedAt}
+			readOnly={readOnly}
+			timeZone={timeZone}
+		>
 			{editor.banner}
 
-			<Card>
-				<CardContent className="flex flex-col gap-4">
-					<Field data-invalid={editor.fieldErrors.title ? true : undefined}>
-						<FieldLabel htmlFor="page-title">Judul</FieldLabel>
-						<Input
-							id="page-title"
-							name="title"
-							maxLength={TITLE_MAX}
-							autoComplete="off"
-							readOnly={readOnly}
-							value={title}
-							aria-invalid={editor.fieldErrors.title ? true : undefined}
-							onChange={(event) => setTitle(event.target.value)}
-						/>
-						{editor.fieldErrors.title ? (
-							<FieldError role="alert">{editor.fieldErrors.title}</FieldError>
-						) : null}
-					</Field>
-					<Field
-						data-invalid={editor.fieldErrors.parent_menu ? true : undefined}
-					>
-						<FieldLabel htmlFor="page-menu">Menu induk</FieldLabel>
-						<Select
-							items={MENU_ITEMS}
-							value={menu}
-							disabled={readOnly}
-							onValueChange={(value) => value && setMenu(value)}
+			<EditorColumns>
+				<Card>
+					<CardContent className="flex flex-col gap-4">
+						<Field data-invalid={editor.fieldErrors.title ? true : undefined}>
+							<FieldLabel htmlFor="page-title">Judul</FieldLabel>
+							<Input
+								id="page-title"
+								name="title"
+								maxLength={TITLE_MAX}
+								autoComplete="off"
+								readOnly={readOnly}
+								value={title}
+								aria-invalid={editor.fieldErrors.title ? true : undefined}
+								onChange={(event) => setTitle(event.target.value)}
+							/>
+							{editor.fieldErrors.title ? (
+								<FieldError role="alert">{editor.fieldErrors.title}</FieldError>
+							) : null}
+						</Field>
+						<Field
+							data-invalid={editor.fieldErrors.parent_menu ? true : undefined}
 						>
-							<SelectTrigger id="page-menu" className="w-full">
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{MENU_ITEMS.map((option) => (
-									<SelectItem key={option.value} value={option.value}>
-										{option.label}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-						{editor.fieldErrors.parent_menu ? (
-							<FieldError role="alert">
-								{editor.fieldErrors.parent_menu}
-							</FieldError>
-						) : null}
-						<p className="text-xs text-muted-foreground">
-							Menu hanya menempatkan halaman di navigasi; alamatnya tidak
-							berubah.
-						</p>
-					</Field>
-					<div className="flex flex-col gap-2">
-						<span className="text-xs/relaxed font-medium">Isi</span>
-						<RichTextEditor
-							key={editorKey}
-							value={body}
-							onChange={setBody}
-							label="Isi"
-							readOnly={readOnly}
-						/>
-						{editor.fieldErrors.body ? (
-							<p role="alert" className="text-xs/relaxed text-destructive">
-								{editor.fieldErrors.body}
+							<FieldLabel htmlFor="page-menu">Menu induk</FieldLabel>
+							<Select
+								items={MENU_ITEMS}
+								value={menu}
+								disabled={readOnly}
+								onValueChange={(value) => value && setMenu(value)}
+							>
+								<SelectTrigger id="page-menu" className="w-full">
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									{MENU_ITEMS.map((option) => (
+										<SelectItem key={option.value} value={option.value}>
+											{option.label}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+							{editor.fieldErrors.parent_menu ? (
+								<FieldError role="alert">
+									{editor.fieldErrors.parent_menu}
+								</FieldError>
+							) : null}
+							<p className="text-xs text-muted-foreground">
+								Menu hanya menempatkan halaman di navigasi; alamatnya tidak
+								berubah.
 							</p>
-						) : null}
-					</div>
-				</CardContent>
-			</Card>
+						</Field>
+						<div className="flex flex-col gap-2">
+							<span className="text-xs/relaxed font-medium">Isi</span>
+							<RichTextEditor
+								key={editorKey}
+								value={body}
+								onChange={setBody}
+								label="Isi"
+								readOnly={readOnly}
+							/>
+							{editor.fieldErrors.body ? (
+								<p role="alert" className="text-xs/relaxed text-destructive">
+									{editor.fieldErrors.body}
+								</p>
+							) : null}
+						</div>
+					</CardContent>
+				</Card>
+			</EditorColumns>
 
 			{editor.dialog}
 			{flow.actions.dialog}
@@ -221,6 +218,6 @@ export function PageForm({ item }: Readonly<{ item: Page | null }>) {
 					onMove={(move) => flow.createAndMove(move, editor.save)}
 				/>
 			)}
-		</div>
+		</EditorPage>
 	);
 }

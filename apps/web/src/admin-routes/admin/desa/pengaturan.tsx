@@ -3,6 +3,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { useDocumentTitle } from "@/admin/document-title";
+import {
+	AdminPage,
+	FormBar,
+	FormSection,
+	PageError,
+	PageLoading,
+} from "@/admin/page";
 import { RequirePermission } from "@/admin/require-permission";
 import { useStaleWrite } from "@/admin/stale-write";
 import type {
@@ -25,13 +32,6 @@ import {
 } from "@/api/generated/village/village";
 import { ImageUpload } from "@/components/image-upload";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -42,11 +42,15 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { contrastWithWhite, isHexColour, MIN_CONTRAST } from "@/lib/colour";
 import { messageFor } from "@/lib/errors";
 import { pickVariant } from "@/lib/media";
 import { DAY_LABELS, groupOfficeHours } from "@/lib/office-hours";
+
+const HEAD = {
+	title: "Pengaturan desa",
+	description: "Pilihan desa yang tidak ditentukan oleh kode desa.",
+};
 
 export const Route = createFileRoute("/admin/desa/pengaturan")({
 	component: () => {
@@ -99,17 +103,16 @@ function SettingsPage() {
 
 	if (settings.isError) {
 		return (
-			<p role="alert" className="text-destructive">
-				{messageFor(settings.error.messageCode)}
-			</p>
+			<AdminPage {...HEAD}>
+				<PageError>{messageFor(settings.error.messageCode)}</PageError>
+			</AdminPage>
 		);
 	}
 	if (!settings.data) {
 		return (
-			<div className="mx-auto flex max-w-3xl flex-col gap-4">
-				<Skeleton className="h-8 w-48" />
-				<Skeleton className="h-80 w-full" />
-			</div>
+			<AdminPage {...HEAD}>
+				<PageLoading />
+			</AdminPage>
 		);
 	}
 	const zone = village.data
@@ -282,155 +285,135 @@ function SettingsForm({
 	const logoVariant = logo ? pickVariant(logo.variants) : undefined;
 
 	return (
-		<div className="mx-auto flex max-w-3xl flex-col gap-4">
-			<div>
-				<h2 className="text-xl font-semibold">Pengaturan desa</h2>
-				<p className="text-xs/relaxed text-muted-foreground">
-					Pilihan desa yang tidak ditentukan oleh kode desa.
-				</p>
-			</div>
-
-			<Card>
-				<CardHeader>
-					<CardTitle>Identitas visual</CardTitle>
-					<CardDescription>
-						Logo dan warna utama yang tampil di situs desa.
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="flex flex-col gap-4">
-					<div className="flex flex-col gap-2">
-						<Label>Logo desa</Label>
-						{logoVariant ? (
-							<img
-								src={logoVariant.url}
-								alt="Logo desa saat ini"
-								className="max-h-24 w-fit rounded-lg border object-contain p-2"
-							/>
-						) : (
-							<p className="text-xs/relaxed text-muted-foreground">
-								Belum ada logo.
-							</p>
-						)}
-						<ImageUpload
-							multiple={false}
-							label={logo ? "Ganti logo" : "Unggah logo"}
-							onUploaded={(asset) =>
-								setLogo({ id: asset.id, variants: asset.variants })
-							}
+		<AdminPage {...HEAD}>
+			<FormSection
+				title="Identitas visual"
+				description="Logo dan warna utama yang tampil di situs desa."
+			>
+				<div className="flex flex-col gap-2">
+					<Label>Logo desa</Label>
+					{logoVariant ? (
+						<img
+							src={logoVariant.url}
+							alt="Logo desa saat ini"
+							className="max-h-24 w-fit rounded-lg border object-contain p-2"
 						/>
+					) : (
 						<p className="text-xs/relaxed text-muted-foreground">
-							PNG atau WebP, sebaiknya berlatar transparan.
+							Belum ada logo.
 						</p>
-						{logo ? (
-							<div>
-								<Button
-									type="button"
-									variant="ghost"
-									size="sm"
-									onClick={() => setLogo(null)}
-								>
-									Hapus logo
-								</Button>
-							</div>
-						) : null}
-					</div>
-					<Row
-						id="warna"
-						label="Warna utama"
-						hint={`Kode heksadesimal, mis. ${PRODUCT_COLOUR.toUpperCase()}. Kosongkan untuk warna bawaan.`}
-						error={colourError}
-					>
-						<div className="flex flex-wrap items-center gap-3">
-							<Input
-								id="warna"
-								name="primary_colour"
-								autoComplete="off"
-								placeholder={PRODUCT_COLOUR.toUpperCase()}
-								className="w-40"
-								value={colour}
-								aria-invalid={colourError ? true : undefined}
-								aria-describedby="warna-hint warna-error"
-								onChange={(event) => setColour(event.target.value)}
-							/>
-							<span
-								aria-hidden="true"
-								data-testid="colour-swatch"
-								className="size-8 rounded-md border"
-								style={{ backgroundColor: shown }}
-							/>
-							<span
-								aria-hidden="true"
-								className="rounded-lg px-3 py-1.5 text-xs/relaxed font-medium text-white"
-								style={{ backgroundColor: shown }}
+					)}
+					<ImageUpload
+						multiple={false}
+						label={logo ? "Ganti logo" : "Unggah logo"}
+						onUploaded={(asset) =>
+							setLogo({ id: asset.id, variants: asset.variants })
+						}
+					/>
+					<p className="text-xs/relaxed text-muted-foreground">
+						PNG atau WebP, sebaiknya berlatar transparan.
+					</p>
+					{logo ? (
+						<div>
+							<Button
+								type="button"
+								variant="ghost"
+								size="sm"
+								className="-ml-2.5"
+								onClick={() => setLogo(null)}
 							>
-								Layanan Desa
-							</span>
+								Hapus logo
+							</Button>
 						</div>
-					</Row>
-				</CardContent>
-			</Card>
-
-			<Card>
-				<CardHeader>
-					<CardTitle>Wilayah</CardTitle>
-					<CardDescription>
-						Sebutan wilayah di bawah desa dan tingkat RW.
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="flex flex-col gap-4">
-					<Row
-						id="sebutan"
-						label="Sebutan wilayah di bawah desa"
-						error={fieldErrors.hamlet_term ?? null}
-					>
+					) : null}
+				</div>
+				<Row
+					id="warna"
+					label="Warna utama"
+					hint={`Kode heksadesimal, mis. ${PRODUCT_COLOUR.toUpperCase()}. Kosongkan untuk warna bawaan.`}
+					error={colourError}
+				>
+					<div className="flex flex-wrap items-center gap-3">
 						<Input
-							id="sebutan"
-							name="hamlet_term"
-							maxLength={TERM_MAX}
+							id="warna"
+							name="primary_colour"
 							autoComplete="off"
-							aria-describedby="sebutan-error"
-							value={term}
-							onChange={(event) => setTerm(event.target.value)}
+							placeholder={PRODUCT_COLOUR.toUpperCase()}
+							className="w-40"
+							value={colour}
+							aria-invalid={colourError ? true : undefined}
+							aria-describedby="warna-hint warna-error"
+							onChange={(event) => setColour(event.target.value)}
 						/>
-						<div className="flex flex-wrap gap-2">
-							{TERM_SUGGESTIONS.map((suggestion) => (
-								<Button
-									key={suggestion}
-									type="button"
-									variant="outline"
-									size="sm"
-									onClick={() => setTerm(suggestion)}
-								>
-									{suggestion}
-								</Button>
-							))}
-						</div>
-					</Row>
-					<div className="flex flex-col gap-1">
-						<Label className="gap-2 font-normal">
-							<Checkbox
-								checked={hasRw}
-								aria-describedby="rw-hint"
-								onCheckedChange={(checked) => setHasRw(checked === true)}
-							/>
-							Desa memakai RW
-						</Label>
-						<p id="rw-hint" className="text-xs/relaxed text-muted-foreground">
-							Bila tidak, RT langsung berada di bawah {term.trim() || "wilayah"}
-							.
-						</p>
+						<span
+							aria-hidden="true"
+							data-testid="colour-swatch"
+							className="size-8 rounded-md border"
+							style={{ backgroundColor: shown }}
+						/>
+						<span
+							aria-hidden="true"
+							className="rounded-lg px-3 py-1.5 text-xs/relaxed font-medium text-white"
+							style={{ backgroundColor: shown }}
+						>
+							Layanan Desa
+						</span>
 					</div>
-				</CardContent>
-			</Card>
+				</Row>
+			</FormSection>
 
-			<Card>
-				<CardHeader>
-					<CardTitle>Kantor desa</CardTitle>
-					<CardDescription>
-						Kontak yang tampil di bagian bawah situs. Semua boleh kosong.
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="grid gap-4 sm:grid-cols-2">
+			<FormSection
+				title="Wilayah"
+				description="Sebutan wilayah di bawah desa dan tingkat RW."
+			>
+				<Row
+					id="sebutan"
+					label="Sebutan wilayah di bawah desa"
+					error={fieldErrors.hamlet_term ?? null}
+				>
+					<Input
+						id="sebutan"
+						name="hamlet_term"
+						maxLength={TERM_MAX}
+						autoComplete="off"
+						aria-describedby="sebutan-error"
+						value={term}
+						onChange={(event) => setTerm(event.target.value)}
+					/>
+					<div className="flex flex-wrap gap-2">
+						{TERM_SUGGESTIONS.map((suggestion) => (
+							<Button
+								key={suggestion}
+								type="button"
+								variant="outline"
+								size="sm"
+								onClick={() => setTerm(suggestion)}
+							>
+								{suggestion}
+							</Button>
+						))}
+					</div>
+				</Row>
+				<div className="flex flex-col gap-1">
+					<Label className="gap-2 font-normal">
+						<Checkbox
+							checked={hasRw}
+							aria-describedby="rw-hint"
+							onCheckedChange={(checked) => setHasRw(checked === true)}
+						/>
+						Desa memakai RW
+					</Label>
+					<p id="rw-hint" className="text-xs/relaxed text-muted-foreground">
+						Bila tidak, RT langsung berada di bawah {term.trim() || "wilayah"}.
+					</p>
+				</div>
+			</FormSection>
+
+			<FormSection
+				title="Kantor desa"
+				description="Kontak yang tampil di bagian bawah situs. Semua boleh kosong."
+			>
+				<div className="grid gap-4 sm:grid-cols-2">
 					<div className="sm:col-span-2">
 						<Row
 							id="alamat"
@@ -507,17 +490,14 @@ function SettingsForm({
 							onChange={(event) => setEmail(event.target.value)}
 						/>
 					</Row>
-				</CardContent>
-			</Card>
+				</div>
+			</FormSection>
 
-			<Card>
-				<CardHeader>
-					<CardTitle>Jam pelayanan</CardTitle>
-					<CardDescription>
-						Centang "Buka" pada hari kantor melayani.
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="flex flex-col gap-3">
+			<FormSection
+				title="Jam pelayanan"
+				description={<>Centang "Buka" pada hari kantor melayani.</>}
+			>
+				<div className="flex flex-col gap-3">
 					{DAYS.map((day) => {
 						const state = days[day] as DayState;
 						const name = DAY_LABELS[day];
@@ -574,108 +554,92 @@ function SettingsForm({
 							))}
 						</ul>
 					</div>
-				</CardContent>
-			</Card>
+				</div>
+			</FormSection>
 
-			<Card>
-				<CardHeader>
-					<CardTitle>Media sosial</CardTitle>
-					<CardDescription>
-						Tautan https di situs milik jaringannya sendiri. Kosongkan bila
-						tidak ada.
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="flex flex-col gap-4">
-					{SOCIAL.map(({ kind, label }) => (
-						<Row key={kind} id={`sosial-${kind}`} label={label}>
-							<Input
-								id={`sosial-${kind}`}
-								name={kind}
-								type="url"
-								autoComplete="off"
-								value={social[kind]}
-								onChange={(event) =>
-									setSocial((current) => ({
-										...current,
-										[kind]: event.target.value,
-									}))
-								}
-							/>
-						</Row>
-					))}
-					{fieldErrors.social_links ? (
-						<p role="alert" className="text-xs/relaxed text-destructive">
-							{fieldErrors.social_links}
-						</p>
-					) : null}
-				</CardContent>
-			</Card>
-
-			<Card>
-				<CardHeader>
-					<CardTitle>Peta</CardTitle>
-					<CardDescription>Gambar dasar peta di situs.</CardDescription>
-				</CardHeader>
-				<CardContent>
-					<Select
-						items={TILE_ITEMS}
-						value={tiles}
-						onValueChange={(value) => {
-							if (value) setTiles(value as TileSource);
-						}}
-					>
-						<SelectTrigger aria-label="Sumber peta" className="w-60">
-							<SelectValue />
-						</SelectTrigger>
-						<SelectContent>
-							{TILE_ITEMS.map((item) => (
-								<SelectItem key={item.value} value={item.value}>
-									{item.label}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-				</CardContent>
-			</Card>
-
-			<Card>
-				<CardHeader>
-					<CardTitle>Layanan desa</CardTitle>
-					<CardDescription>Alamat layanan di luar situs ini.</CardDescription>
-				</CardHeader>
-				<CardContent>
-					<Row
-						id="layanan"
-						label="Alamat layanan"
-						hint={'Tombol "Layanan Desa" di situs hanya tampil bila diisi.'}
-						error={fieldErrors.service_url ?? null}
-					>
+			<FormSection
+				title="Media sosial"
+				description="Tautan https di situs milik jaringannya sendiri. Kosongkan bila tidak ada."
+			>
+				{SOCIAL.map(({ kind, label }) => (
+					<Row key={kind} id={`sosial-${kind}`} label={label}>
 						<Input
-							id="layanan"
-							name="service_url"
+							id={`sosial-${kind}`}
+							name={kind}
 							type="url"
 							autoComplete="off"
-							aria-describedby="layanan-hint layanan-error"
-							value={serviceUrl}
-							onChange={(event) => setServiceUrl(event.target.value)}
+							value={social[kind]}
+							onChange={(event) =>
+								setSocial((current) => ({
+									...current,
+									[kind]: event.target.value,
+								}))
+							}
 						/>
 					</Row>
-				</CardContent>
-			</Card>
+				))}
+				{fieldErrors.social_links ? (
+					<p role="alert" className="text-xs/relaxed text-destructive">
+						{fieldErrors.social_links}
+					</p>
+				) : null}
+			</FormSection>
+
+			<FormSection title="Peta" description="Gambar dasar peta di situs.">
+				<Select
+					items={TILE_ITEMS}
+					value={tiles}
+					onValueChange={(value) => {
+						if (value) setTiles(value as TileSource);
+					}}
+				>
+					<SelectTrigger aria-label="Sumber peta" className="w-60">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						{TILE_ITEMS.map((item) => (
+							<SelectItem key={item.value} value={item.value}>
+								{item.label}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+			</FormSection>
+
+			<FormSection
+				title="Layanan desa"
+				description="Alamat layanan di luar situs ini."
+			>
+				<Row
+					id="layanan"
+					label="Alamat layanan"
+					hint={'Tombol "Layanan Desa" di situs hanya tampil bila diisi.'}
+					error={fieldErrors.service_url ?? null}
+				>
+					<Input
+						id="layanan"
+						name="service_url"
+						type="url"
+						autoComplete="off"
+						aria-describedby="layanan-hint layanan-error"
+						value={serviceUrl}
+						onChange={(event) => setServiceUrl(event.target.value)}
+					/>
+				</Row>
+			</FormSection>
 
 			{stale.dialog}
 
-			<div className="sticky bottom-0 -mx-4 border-t bg-background/95 p-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
+			<FormBar>
 				<Button
 					type="button"
-					size="lg"
 					disabled={save.isPending || !colourOk || tooLight}
 					onClick={() => void submit()}
 				>
 					{save.isPending ? "Menyimpan…" : "Simpan"}
 				</Button>
-			</div>
-		</div>
+			</FormBar>
+		</AdminPage>
 	);
 }
 

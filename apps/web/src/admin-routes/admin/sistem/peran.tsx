@@ -4,6 +4,7 @@ import { LockIcon, PlusIcon, TrashIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { useDocumentTitle } from "@/admin/document-title";
+import { AdminPage, FormBar, PageError, PageLoading } from "@/admin/page";
 import { RequirePermission } from "@/admin/require-permission";
 import { useSudo } from "@/admin/sudo";
 import { SudoCancelled } from "@/admin/sudo-retry";
@@ -23,7 +24,6 @@ import {
 import { Button } from "@/components/ui/button";
 import {
 	Card,
-	CardAction,
 	CardContent,
 	CardDescription,
 	CardHeader,
@@ -47,7 +47,6 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import { messageFor } from "@/lib/errors";
 import { PERMISSION_GROUPS, PERMISSION_LABELS } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
@@ -81,6 +80,12 @@ function isReadOnly(me: CurrentUser, role: RoleDetail): boolean {
 	);
 }
 
+const HEAD = {
+	title: "Peran",
+	description:
+		"Daftar hak akses tetap dari sistem; administrator hanya memilih hak akses tiap peran.",
+};
+
 function RolesPage() {
 	const { session } = useRouteContext({ from: "/admin" });
 	const me = session.user;
@@ -89,17 +94,16 @@ function RolesPage() {
 
 	if (roles.error) {
 		return (
-			<p role="alert" className="text-destructive">
-				{errorMessage(roles.error)}
-			</p>
+			<AdminPage {...HEAD}>
+				<PageError>{errorMessage(roles.error)}</PageError>
+			</AdminPage>
 		);
 	}
 	if (!roles.data) {
 		return (
-			<div className="mx-auto flex max-w-5xl flex-col gap-4">
-				<Skeleton className="h-8 w-48" />
-				<Skeleton className="h-64 w-full" />
-			</div>
+			<AdminPage {...HEAD}>
+				<PageLoading />
+			</AdminPage>
 		);
 	}
 	const roleList = roles.data;
@@ -110,22 +114,16 @@ function RolesPage() {
 	const currentKey = selected === NEW_ROLE ? NEW_ROLE : current?.id;
 
 	return (
-		<div className="mx-auto flex max-w-5xl flex-col gap-4">
-			<div className="flex flex-wrap items-start justify-between gap-3">
-				<div className="grid gap-1">
-					<h2 className="text-2xl font-semibold">Peran</h2>
-					<p className="text-xs/relaxed text-muted-foreground">
-						Daftar hak akses tetap dari sistem; administrator hanya memilih hak
-						akses tiap peran.
-					</p>
-				</div>
+		<AdminPage
+			{...HEAD}
+			actions={
 				<Button type="button" onClick={() => setSelected(NEW_ROLE)}>
 					<PlusIcon data-icon="inline-start" />
 					Tambah peran
 				</Button>
-			</div>
-
-			<div className="grid items-start gap-4 md:grid-cols-[300px_1fr]">
+			}
+		>
+			<div className="grid items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
 				<Card size="sm">
 					<CardContent className="grid gap-1">
 						{roleList.map((role) => (
@@ -134,15 +132,15 @@ function RolesPage() {
 								type="button"
 								variant="ghost"
 								aria-current={role.id === currentKey}
-								className="h-auto justify-start gap-2 py-2 text-left aria-[current=true]:ring-1 aria-[current=true]:ring-foreground/30"
+								className="h-auto min-w-0 shrink justify-start gap-2 py-2 text-left whitespace-normal aria-[current=true]:ring-1 aria-[current=true]:ring-foreground/30"
 								onClick={() => setSelected(role.id)}
 							>
-								<span className="grid flex-1 leading-tight">
+								<span className="grid min-w-0 flex-1 gap-0.5 leading-tight">
 									<span className="font-medium">{role.name}</span>
 									<span className="text-xs font-normal text-foreground/70">
 										{role.is_administrator
 											? "Semua hak akses, tidak dapat diubah"
-											: `${role.user_count} pengguna · ${role.permissions.length} hak akses`}
+											: `${role.user_count} pengguna, ${role.permissions.length} hak akses`}
 									</span>
 								</span>
 								{role.is_administrator ? (
@@ -164,7 +162,7 @@ function RolesPage() {
 					onDeleted={() => setSelected(null)}
 				/>
 			</div>
-		</div>
+		</AdminPage>
 	);
 }
 
@@ -237,8 +235,8 @@ function RoleEditor({
 	}
 
 	return (
-		<Card>
-			<form onSubmit={save} className="grid gap-4">
+		<form onSubmit={save} className="grid min-w-0 gap-4">
+			<Card>
 				<CardHeader>
 					<CardTitle>{role ? role.name : "Peran baru"}</CardTitle>
 					<CardDescription>
@@ -246,31 +244,9 @@ function RoleEditor({
 							? `Dipakai ${role.user_count} pengguna.`
 							: "Pilih hak akses yang diberikan peran ini."}
 					</CardDescription>
-					{readOnly ? null : (
-						<CardAction className="flex gap-2">
-							{role ? (
-								<Button
-									type="button"
-									variant="ghost"
-									size="sm"
-									onClick={() => setConfirmDelete(true)}
-								>
-									<TrashIcon data-icon="inline-start" />
-									Hapus
-								</Button>
-							) : null}
-							<Button
-								type="submit"
-								size="sm"
-								disabled={pending || !name.trim()}
-							>
-								{pending ? "Menyimpan…" : "Simpan"}
-							</Button>
-						</CardAction>
-					)}
 				</CardHeader>
 				<CardContent className="grid gap-6">
-					<Field className="max-w-xs">
+					<Field className="max-w-sm">
 						<FieldLabel htmlFor="role-name">Nama peran</FieldLabel>
 						<Input
 							id="role-name"
@@ -319,7 +295,24 @@ function RoleEditor({
 						))}
 					</div>
 				</CardContent>
-			</form>
+			</Card>
+			{readOnly ? null : (
+				<FormBar className="mb-0 justify-between md:mb-0">
+					<Button type="submit" disabled={pending || !name.trim()}>
+						{pending ? "Menyimpan…" : "Simpan"}
+					</Button>
+					{role ? (
+						<Button
+							type="button"
+							variant="ghost"
+							onClick={() => setConfirmDelete(true)}
+						>
+							<TrashIcon data-icon="inline-start" />
+							Hapus peran
+						</Button>
+					) : null}
+				</FormBar>
+			)}
 			<Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
 				<DialogContent>
 					<DialogHeader>
@@ -348,6 +341,6 @@ function RoleEditor({
 					</DialogFooter>
 				</DialogContent>
 			</Dialog>
-		</Card>
+		</form>
 	);
 }

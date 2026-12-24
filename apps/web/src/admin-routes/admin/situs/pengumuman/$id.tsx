@@ -14,7 +14,7 @@ function EditAnnouncement() {
 	const announcement = useGetAnnouncement(id, FRESH_DETAIL);
 	// Keyed by id so moving between items never carries one's edits to another.
 	return (
-		<ContentDetail query={announcement}>
+		<ContentDetail title="Ubah pengumuman" query={announcement}>
 			{(item) => <AnnouncementForm key={item.id} item={item} />}
 		</ContentDetail>
 	);

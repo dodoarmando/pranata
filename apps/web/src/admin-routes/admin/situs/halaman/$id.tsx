@@ -14,7 +14,7 @@ function EditPage() {
 	const page = useGetPage(id, FRESH_DETAIL);
 	// Keyed by id so moving between items never carries one's edits to another.
 	return (
-		<ContentDetail query={page}>
+		<ContentDetail title="Ubah halaman" query={page}>
 			{(item) => <PageForm key={item.id} item={item} />}
 		</ContentDetail>
 	);

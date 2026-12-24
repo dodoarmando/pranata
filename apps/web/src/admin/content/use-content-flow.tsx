@@ -3,8 +3,6 @@ import { useRef } from "react";
 import { useContentActions } from "@/admin/content/content-actions";
 import { summaryOf, withSummary } from "@/admin/content/summary";
 import type { ContentKind, ContentSummary } from "@/api/generated/model";
-import { formatClock } from "@/lib/content-labels";
-import { messageFor } from "@/lib/errors";
 
 type Item = Parameters<typeof summaryOf>[1];
 
@@ -73,42 +71,4 @@ export function useContentFlow<T extends Item>(opts: {
 			queryClient.setQueryData(queryKey(item.id), withSummary(item, summary));
 		},
 	};
-}
-
-// The heading of an editor, when it last saved, and the notice of one that
-// the User may only read.
-export function EditorHeading({
-	heading,
-	saved,
-	savedAt,
-	readOnly,
-	timeZone,
-}: Readonly<{
-	heading: string;
-	// "Draf tersimpan" or "Tersimpan".
-	saved: string;
-	savedAt: string | null;
-	readOnly: boolean;
-	timeZone: string;
-}>) {
-	return (
-		<>
-			<div>
-				<h2 className="text-2xl font-semibold">{heading}</h2>
-				{savedAt ? (
-					<p className="text-xs/relaxed text-muted-foreground">
-						{saved} · {formatClock(savedAt, timeZone)}
-					</p>
-				) : null}
-			</div>
-			{readOnly ? (
-				<p
-					role="note"
-					className="rounded-lg border bg-muted/40 p-3 text-xs/relaxed"
-				>
-					{messageFor("content_not_editable")}
-				</p>
-			) : null}
-		</>
-	);
 }

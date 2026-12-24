@@ -7,6 +7,7 @@ import { useDocumentTitle } from "@/admin/document-title";
 import { errorMessage } from "@/admin/government/error-message";
 import { Empty, RefreshFailed } from "@/admin/government/shared";
 import { OrderButtons } from "@/admin/order-buttons";
+import { AdminPage, FormBar, PageError, PageLoading } from "@/admin/page";
 import { RequirePermission } from "@/admin/require-permission";
 import {
 	getListInstitutionsQueryKey,
@@ -36,15 +37,6 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-	Table,
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { move } from "@/lib/reorder";
 
@@ -63,6 +55,12 @@ const NEW_INSTITUTION = "new";
 const MEMBERS_MAX = 100;
 const UNSAVED_MEMBERS = "Perubahan anggota belum disimpan. Tinggalkan halaman?";
 
+const HEAD = {
+	title: "Lembaga desa",
+	description:
+		"Badan di luar pemerintah desa. Pengurusnya tidak menandatangani surat.",
+};
+
 function InstitutionsPage() {
 	const queryClient = useQueryClient();
 	const institutions = useListInstitutions();
@@ -71,17 +69,16 @@ function InstitutionsPage() {
 
 	if (institutions.isError && !institutions.data) {
 		return (
-			<p role="alert" className="text-destructive">
-				{errorMessage(institutions.error)}
-			</p>
+			<AdminPage {...HEAD}>
+				<PageError>{errorMessage(institutions.error)}</PageError>
+			</AdminPage>
 		);
 	}
 	if (!institutions.data) {
 		return (
-			<div className="mx-auto flex max-w-5xl flex-col gap-4">
-				<Skeleton className="h-8 w-48" />
-				<Skeleton className="h-64 w-full" />
-			</div>
+			<AdminPage {...HEAD}>
+				<PageLoading />
+			</AdminPage>
 		);
 	}
 	const list = institutions.data;
@@ -108,21 +105,15 @@ function InstitutionsPage() {
 	}
 
 	return (
-		<div className="mx-auto flex max-w-5xl flex-col gap-4">
-			<div className="flex flex-wrap items-start justify-between gap-3">
-				<div className="grid gap-1">
-					<h2 className="text-2xl font-semibold">Lembaga desa</h2>
-					<p className="text-xs/relaxed text-muted-foreground">
-						Badan di luar pemerintah desa. Pengurusnya tidak menandatangani
-						surat.
-					</p>
-				</div>
+		<AdminPage
+			{...HEAD}
+			actions={
 				<Button type="button" onClick={() => setSelected(NEW_INSTITUTION)}>
 					<PlusIcon data-icon="inline-start" />
 					Tambah lembaga
 				</Button>
-			</div>
-
+			}
+		>
 			{institutions.isRefetchError ? (
 				<RefreshFailed onRetry={() => void institutions.refetch()} />
 			) : null}
@@ -173,7 +164,7 @@ function InstitutionsPage() {
 					}}
 				/>
 			</div>
-		</div>
+		</AdminPage>
 	);
 }
 
@@ -269,75 +260,48 @@ function InstitutionEditor({
 	}
 
 	return (
-		<div className="grid gap-4">
+		<form onSubmit={save} className="grid gap-4">
 			<Card>
-				<form onSubmit={save} className="grid gap-4">
-					<CardHeader>
-						<CardTitle>
-							{institution ? institution.name : "Lembaga baru"}
-						</CardTitle>
-						<CardDescription>
-							Simpan menyimpan data lembaga sekaligus daftar pengurusnya.
-						</CardDescription>
-						<CardAction className="flex gap-2">
-							{institution ? (
-								<Button
-									type="button"
-									variant="ghost"
-									size="sm"
-									onClick={() => setConfirmDelete(true)}
-								>
-									<TrashIcon data-icon="inline-start" />
-									Hapus lembaga
-								</Button>
-							) : null}
-							<Button
-								type="submit"
-								size="sm"
-								disabled={pending || !name.trim()}
-							>
-								{pending ? "Menyimpan…" : "Simpan"}
-							</Button>
-						</CardAction>
-					</CardHeader>
-					<CardContent className="grid gap-4">
-						<Field>
-							<FieldLabel htmlFor="institution-name">Nama lembaga</FieldLabel>
-							<Input
-								id="institution-name"
-								required
-								maxLength={150}
-								autoComplete="off"
-								value={name}
-								onChange={(e) => setName(e.target.value)}
-							/>
-						</Field>
-						<Field className="max-w-xs">
-							<FieldLabel htmlFor="institution-abbreviation">
-								Singkatan
-							</FieldLabel>
-							<Input
-								id="institution-abbreviation"
-								maxLength={20}
-								autoComplete="off"
-								value={abbreviation}
-								onChange={(e) => setAbbreviation(e.target.value)}
-							/>
-						</Field>
-						<Field>
-							<FieldLabel htmlFor="institution-description">
-								Deskripsi
-							</FieldLabel>
-							<Textarea
-								id="institution-description"
-								maxLength={1000}
-								rows={3}
-								value={description}
-								onChange={(e) => setDescription(e.target.value)}
-							/>
-						</Field>
-					</CardContent>
-				</form>
+				<CardHeader>
+					<CardTitle>
+						{institution ? institution.name : "Lembaga baru"}
+					</CardTitle>
+				</CardHeader>
+				<CardContent className="grid gap-4">
+					<Field>
+						<FieldLabel htmlFor="institution-name">Nama lembaga</FieldLabel>
+						<Input
+							id="institution-name"
+							required
+							maxLength={150}
+							autoComplete="off"
+							value={name}
+							onChange={(e) => setName(e.target.value)}
+						/>
+					</Field>
+					<Field className="max-w-xs">
+						<FieldLabel htmlFor="institution-abbreviation">
+							Singkatan
+						</FieldLabel>
+						<Input
+							id="institution-abbreviation"
+							maxLength={20}
+							autoComplete="off"
+							value={abbreviation}
+							onChange={(e) => setAbbreviation(e.target.value)}
+						/>
+					</Field>
+					<Field>
+						<FieldLabel htmlFor="institution-description">Deskripsi</FieldLabel>
+						<Textarea
+							id="institution-description"
+							maxLength={1000}
+							rows={3}
+							value={description}
+							onChange={(e) => setDescription(e.target.value)}
+						/>
+					</Field>
+				</CardContent>
 			</Card>
 
 			<Card>
@@ -363,69 +327,70 @@ function InstitutionEditor({
 					{members.length === 0 ? (
 						<Empty>Belum ada pengurus.</Empty>
 					) : (
-						<Table>
-							<TableHeader>
-								<TableRow>
-									<TableHead>Nama</TableHead>
-									<TableHead>Jabatan di lembaga</TableHead>
-									<TableHead>
-										<span className="sr-only">Aksi</span>
-									</TableHead>
-								</TableRow>
-							</TableHeader>
-							<TableBody>
-								{members.map((member, index) => (
-									<TableRow key={member.key}>
-										<TableCell>
-											<Input
-												aria-label={`Nama pengurus ${index + 1}`}
-												maxLength={100}
-												autoComplete="off"
-												value={member.name}
-												onChange={(e) =>
-													edit(member.key, { name: e.target.value })
-												}
-											/>
-										</TableCell>
-										<TableCell>
-											<Input
-												aria-label={`Jabatan pengurus ${index + 1}`}
-												maxLength={100}
-												autoComplete="off"
-												value={member.role}
-												onChange={(e) =>
-													edit(member.key, { role: e.target.value })
-												}
-											/>
-										</TableCell>
-										<TableCell className="whitespace-nowrap text-right">
-											<OrderButtons
-												index={index}
-												count={members.length}
-												label={`pengurus ${index + 1}`}
-												onMove={(to) => setMembers(move(members, index, to))}
-											/>
-											<Button
-												type="button"
-												variant="ghost"
-												size="icon"
-												aria-label={`Hapus pengurus ${index + 1}`}
-												onClick={() =>
-													setMembers(
-														members.filter((m) => m.key !== member.key),
-													)
-												}
-											>
-												<TrashIcon aria-hidden="true" />
-											</Button>
-										</TableCell>
-									</TableRow>
-								))}
-							</TableBody>
-						</Table>
+						<ul className="grid gap-3 max-sm:divide-y max-sm:[&>li]:pb-3">
+							{members.map((member, index) => (
+								<li
+									key={member.key}
+									className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+								>
+									<Input
+										aria-label={`Nama pengurus ${index + 1}`}
+										placeholder="Nama"
+										maxLength={100}
+										autoComplete="off"
+										value={member.name}
+										onChange={(e) => edit(member.key, { name: e.target.value })}
+									/>
+									<Input
+										aria-label={`Jabatan pengurus ${index + 1}`}
+										placeholder="Jabatan"
+										className="max-sm:row-start-2"
+										maxLength={100}
+										autoComplete="off"
+										value={member.role}
+										onChange={(e) => edit(member.key, { role: e.target.value })}
+									/>
+									<div className="flex whitespace-nowrap max-sm:row-span-2 max-sm:flex-col">
+										<OrderButtons
+											index={index}
+											count={members.length}
+											label={`pengurus ${index + 1}`}
+											onMove={(to) => setMembers(move(members, index, to))}
+										/>
+										<Button
+											type="button"
+											variant="ghost"
+											size="icon"
+											aria-label={`Hapus pengurus ${index + 1}`}
+											onClick={() =>
+												setMembers(members.filter((m) => m.key !== member.key))
+											}
+										>
+											<TrashIcon aria-hidden="true" />
+										</Button>
+									</div>
+								</li>
+							))}
+						</ul>
 					)}
 				</CardContent>
 			</Card>
+
+			<FormBar className="mb-0 justify-between md:mb-0">
+				<Button type="submit" disabled={pending || !name.trim()}>
+					{pending ? "Menyimpan…" : "Simpan"}
+				</Button>
+				{institution ? (
+					<Button
+						type="button"
+						variant="ghost"
+						onClick={() => setConfirmDelete(true)}
+					>
+						<TrashIcon data-icon="inline-start" />
+						Hapus lembaga
+					</Button>
+				) : null}
+			</FormBar>
 
 			<Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
 				<DialogContent>
@@ -455,6 +420,6 @@ function InstitutionEditor({
 					</DialogFooter>
 				</DialogContent>
 			</Dialog>
-		</div>
+		</form>
 	);
 }

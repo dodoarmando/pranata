@@ -2,18 +2,17 @@ import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
 import { CategoryCard, useCategoryChoice } from "@/admin/content/category-card";
 import { CoverCard } from "@/admin/content/cover-card";
+import { EditorColumns, EditorPage } from "@/admin/content/editor-page";
 import { NewContentBar, PublicationBar } from "@/admin/content/publication-bar";
 import { summaryOf } from "@/admin/content/summary";
 import {
 	savedAtState,
 	useContentEditor,
 } from "@/admin/content/use-content-editor";
-import {
-	EditorHeading,
-	useContentFlow,
-} from "@/admin/content/use-content-flow";
+import { useContentFlow } from "@/admin/content/use-content-flow";
 import { useEventCancel } from "@/admin/content/use-event-cancel";
 import { useVillageTimeZone } from "@/admin/content/use-time-zone";
+import { AdminPage, PageLoading } from "@/admin/page";
 import { ApiError } from "@/api/fetcher";
 import {
 	getEvent,
@@ -27,7 +26,6 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { can } from "@/lib/permissions";
 import { asDoc, type RichTextDoc, sanitizeDoc } from "@/lib/rich-text";
 import {
@@ -109,10 +107,9 @@ export function EventForm({ event }: Readonly<{ event: Event | null }>) {
 	const zone = useVillageTimeZone();
 	if (!zone) {
 		return (
-			<div className="mx-auto flex max-w-5xl flex-col gap-4">
-				<Skeleton className="h-8 w-48" />
-				<Skeleton className="h-80 w-full" />
-			</div>
+			<AdminPage title={event ? "Ubah agenda" : "Tambah agenda"}>
+				<PageLoading />
+			</AdminPage>
 		);
 	}
 	return <EventEditor event={event} zone={zone} />;
@@ -236,18 +233,13 @@ function EventEditor({
 	const errors = editor.fieldErrors;
 
 	return (
-		<div className="mx-auto flex max-w-5xl flex-col gap-4">
-			<EditorHeading
-				heading={
-					event ? (readOnly ? "Agenda" : "Ubah agenda") : "Tambah agenda"
-				}
-				saved={
-					event && event.status !== "draft" ? "Tersimpan" : "Draf tersimpan"
-				}
-				savedAt={editor.savedAt}
-				readOnly={readOnly}
-				timeZone={zone}
-			/>
+		<EditorPage
+			heading={event ? (readOnly ? "Agenda" : "Ubah agenda") : "Tambah agenda"}
+			saved={event && event.status !== "draft" ? "Tersimpan" : "Draf tersimpan"}
+			savedAt={editor.savedAt}
+			readOnly={readOnly}
+			timeZone={zone}
+		>
 			{event?.cancelled ? (
 				<div className="flex flex-wrap items-center gap-2 text-xs/relaxed">
 					<Badge variant="destructive">Dibatalkan</Badge>
@@ -260,7 +252,26 @@ function EventEditor({
 			) : null}
 			{editor.banner}
 
-			<div className="grid items-start gap-4 md:grid-cols-[1fr_20rem]">
+			<EditorColumns
+				aside={
+					<>
+						<CategoryCard
+							label="Kategori"
+							choice={choice}
+							onChange={setCategoryId}
+							readOnly={readOnly}
+							canPublish={canPublish}
+							error={errors.category_id}
+						/>
+						<CoverCard
+							cover={cover}
+							onChange={setCover}
+							readOnly={readOnly}
+							error={errors.cover_asset_id}
+						/>
+					</>
+				}
+			>
 				<Card>
 					<CardContent className="flex flex-col gap-4">
 						<Field data-invalid={errors.title ? true : undefined}>
@@ -334,24 +345,7 @@ function EventEditor({
 						</div>
 					</CardContent>
 				</Card>
-
-				<div className="flex flex-col gap-4">
-					<CategoryCard
-						label="Kategori"
-						choice={choice}
-						onChange={setCategoryId}
-						readOnly={readOnly}
-						canPublish={canPublish}
-						error={errors.category_id}
-					/>
-					<CoverCard
-						cover={cover}
-						onChange={setCover}
-						readOnly={readOnly}
-						error={errors.cover_asset_id}
-					/>
-				</div>
-			</div>
+			</EditorColumns>
 
 			{editor.dialog}
 			{flow.actions.dialog}
@@ -373,7 +367,7 @@ function EventEditor({
 					onMove={(move) => flow.createAndMove(move, editor.save)}
 				/>
 			)}
-		</div>
+		</EditorPage>
 	);
 }
 
