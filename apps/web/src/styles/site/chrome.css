@@ -26,8 +26,9 @@ html {
 }
 .site-display {
 	font-family: var(--display);
-	font-weight: 400;
+	font-weight: 600;
 	line-height: 1.15;
+	letter-spacing: -0.015em;
 	text-wrap: balance;
 	overflow-wrap: break-word;
 }
@@ -99,13 +100,13 @@ html {
 	border-color: var(--primary);
 	background: var(--primary-tint);
 }
-/* For stone only. */
-.site-btn-brass {
-	background: var(--brass-bright);
-	color: #14110f;
+/* For the deep ground only. */
+.site-btn-accent {
+	background: var(--accent-deep);
+	color: #1a1405;
 }
-.site-btn-brass:hover {
-	background: #efd7a8;
+.site-btn-accent:hover {
+	background: #ffd673;
 }
 
 /* header */
@@ -113,7 +114,7 @@ html {
 	position: sticky;
 	top: 0;
 	z-index: 50;
-	padding-bottom: 6px;
+	border-bottom: 1px solid var(--border);
 }
 /* The glass sits on a layer behind the header: a backdrop-filter on the header
    itself would make it the containing block of the fixed menu drawer. */
@@ -125,18 +126,6 @@ html {
 	background: rgb(255 255 255 / 0.94);
 	-webkit-backdrop-filter: var(--blur);
 	backdrop-filter: var(--blur);
-}
-/* The double rule under a letterhead: a thick line, a gap, a thin one. */
-.site-header::after {
-	content: "";
-	position: absolute;
-	inset: auto 0 0;
-	height: 6px;
-	background: linear-gradient(
-		var(--primary) 3px,
-		transparent 3px 5px,
-		var(--primary) 5px
-	);
 }
 .site-bar {
 	display: flex;
@@ -163,8 +152,9 @@ html {
 .site-brand strong {
 	display: block;
 	font-family: var(--display);
-	font-size: min(1.1875rem, 5.4vw);
-	font-weight: 400;
+	font-size: min(1.125rem, 5.1vw);
+	font-weight: 600;
+	letter-spacing: -0.01em;
 }
 .site-brand small {
 	display: block;
@@ -218,7 +208,7 @@ span.site-mark {
 .site-nav {
 	display: none;
 	position: fixed;
-	inset: 4.375rem 0 0;
+	inset: 4rem 0 0;
 	z-index: 2;
 	flex-direction: column;
 	overflow-y: auto;
@@ -243,8 +233,8 @@ span.site-mark {
 	align-items: center;
 	gap: 0.25rem;
 	min-height: 3rem;
-	font-family: var(--display);
-	font-size: 1.25rem;
+	font-size: 1.125rem;
+	font-weight: 600;
 	line-height: 1.2;
 	cursor: pointer;
 	list-style: none;
@@ -312,7 +302,7 @@ span.site-mark {
 		min-height: 5rem;
 	}
 	.site-brand strong {
-		font-size: 1.375rem;
+		font-size: 1.25rem;
 	}
 	.site-brand small {
 		font-size: 0.8125rem;
@@ -346,7 +336,7 @@ span.site-mark {
 		gap: min(1.5rem, 2vw);
 	}
 	.site-brand strong {
-		font-size: min(1.375rem, 1.8vw);
+		font-size: min(1.25rem, 1.65vw);
 	}
 	.site-menu-btn {
 		display: none;
@@ -379,7 +369,6 @@ span.site-mark {
 	.site-nav-list summary {
 		position: relative;
 		min-height: 2.75rem;
-		font-family: inherit;
 		font-size: min(0.9375rem, 1.32vw);
 		font-weight: 500;
 		white-space: nowrap;
@@ -390,7 +379,8 @@ span.site-mark {
 		content: "";
 		position: absolute;
 		inset: auto 0 0.375rem;
-		height: 2px;
+		height: 3px;
+		border-radius: 2px;
 		background: var(--primary);
 		transform: scaleX(0);
 		transition: transform 0.15s;
@@ -414,9 +404,9 @@ span.site-mark {
 		width: 19rem;
 		padding: 0.5rem;
 		border: 1px solid var(--border);
-		border-top: 3px solid var(--primary);
+		border-radius: var(--radius-box);
 		background: #fff;
-		box-shadow: 0 1.25rem 2.5rem -1rem rgb(20 17 15 / 0.35);
+		box-shadow: 0 1.25rem 2.5rem -1rem rgb(6 16 12 / 0.35);
 	}
 	/* The last groups open towards the middle, not off the screen. */
 	.site-nav-list > li:nth-last-child(-n + 3) .site-submenu {
@@ -427,6 +417,7 @@ span.site-mark {
 	.site-submenu a[aria-current="page"] {
 		padding: 0.5rem 0.75rem;
 		border-left: 0;
+		border-radius: var(--radius);
 	}
 	.site-submenu a:hover {
 		background: var(--muted);
@@ -449,13 +440,12 @@ span.site-mark {
 
 /* footer */
 .site-footer {
-	border-top: 3px double var(--brass-bright);
-	background: var(--stone);
+	background: var(--deep);
 	color: rgb(255 255 255 / 0.86);
 	font-size: 0.9375rem;
 }
 .site-footer :is(a, button):focus-visible {
-	outline-color: var(--brass-bright);
+	outline-color: var(--accent-deep);
 }
 .site-footer-cols {
 	display: grid;
@@ -465,7 +455,7 @@ span.site-mark {
 .site-footer h2 {
 	margin-bottom: 0.75rem;
 	color: #fff;
-	font-size: 1.25rem;
+	font-size: 1.125rem;
 }
 .site-footer a:not(.site-btn):hover {
 	color: #fff;
@@ -481,11 +471,11 @@ span.site-mark {
 .site-footer-brand strong {
 	color: #fff;
 	font-family: var(--display);
-	font-size: 1.375rem;
-	font-weight: 400;
+	font-size: 1.25rem;
+	font-weight: 600;
 	line-height: 1.2;
 }
-/* A logo with a white ground sits on the stone as well as a clear one. */
+/* A logo with a white ground sits on the deep ground as well as a clear one. */
 .site-footer img.site-mark {
 	padding: 0.25rem;
 	border-radius: var(--radius);
@@ -507,7 +497,7 @@ span.site-mark {
 	margin-top: 0.25rem;
 }
 .site-footer .site-contact svg {
-	color: var(--brass-bright);
+	color: var(--accent-deep);
 }
 .site-contact address {
 	font-style: normal;

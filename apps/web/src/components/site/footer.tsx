@@ -136,7 +136,7 @@ export function SiteFooter({ village }: Readonly<{ village: VillageProfile }>) {
 								href={settings.service_url}
 								target="_blank"
 								rel="noopener"
-								className="site-btn site-btn-brass"
+								className="site-btn site-btn-accent"
 							>
 								Buka Layanan Desa <IconExternal />
 							</a>

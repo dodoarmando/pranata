@@ -72,7 +72,7 @@ function Government() {
 					id="perangkat-judul"
 					anchor="perangkat"
 					title="Perangkat desa yang menjabat"
-					className="is-marble"
+					className="is-tint"
 				>
 					<ul className="site-people">
 						{keyed(holders, (holder) => holder.title).map(({ key, item }) => (

@@ -12,7 +12,7 @@ export function UpcomingEvents({ items, zone }: UpcomingEventsProps) {
 			id="agenda-judul"
 			title="Agenda mendatang"
 			more={["/agenda", "Semua agenda"]}
-			className="is-marble"
+			className="is-tint"
 		>
 			<ul className="site-list">
 				{items.map((event) => (

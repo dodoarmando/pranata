@@ -1,8 +1,8 @@
 /*
- * The public site's tokens. The Village's own colour is the only hue: the
- * site layout sets it as `--primary`, and the stone, the tint and the focus
- * ring are mixed from it. Registering `--primary` as a colour makes its
- * computed value one that those mixes can use.
+ * The public site's tokens. The Village's own colour is the only hue but one:
+ * the site layout sets it as `--primary`, and the deep ground, the tints and
+ * the focus ring are mixed from it. Registering `--primary` as a colour makes
+ * its computed value one that those mixes can use.
  */
 @property --primary {
 	syntax: "<color>";
@@ -12,35 +12,58 @@
 
 :root {
 	--background: #ffffff;
-	--foreground: #1a1714;
+	--foreground: #17201c;
 	--primary: #006d4b;
 	--primary-foreground: #ffffff;
-	/* Marble: page heads and every other section. */
-	--muted: #f4f4f2;
-	--muted-foreground: #5a5651;
+	--muted-foreground: #505a55;
 	--destructive: #b42318;
-	--border: #dddbd6;
 	/* The edge of a field: 3:1 on white (WCAG 1.4.11). */
-	--input: #8a8680;
-	--radius: 2px;
-	/* Brass is ornament, never text; the bright one may be, on stone only. */
-	--brass: #a67c37;
-	--brass-bright: #e3c58c;
-	/* One weight, and zeros as wide as an O: headings only, never amounts. */
-	--display: "Marcellus", "Times New Roman", serif;
+	--input: #7f8a85;
+	/* Controls; pictures and boxes that stand alone take the larger one. */
+	--radius: 0.625rem;
+	--radius-box: 1.125rem;
+	/* Kunyit, turmeric: the one accent, on the deep ground only. */
+	--accent-deep: #ffc845;
+	/* Headings only: a slab like the letters on a village's signboards. */
+	--display: "Besley Variable", "Rockwell", Georgia, serif;
 }
 
 /* Mixed from --primary where it is set, so a Village colour carries over. */
 :root,
 .site {
 	--primary-dark: color-mix(in oklch, var(--primary), black 25%);
-	--primary-tint: color-mix(in oklch, var(--primary) 8%, white);
+	--primary-tint: color-mix(in oklab, var(--primary) 9%, white);
+	--muted: color-mix(in oklab, var(--primary) 4%, #fafafa);
+	--border: color-mix(in oklab, var(--primary) 12%, #dedede);
 	--ring: color-mix(in oklch, var(--primary) 90%, white);
-	/* The plaque, the budget and the footer. Half the Village's colour, so it
-	   stays that colour, and dark enough for white and bright brass. */
-	--stone: color-mix(in oklab, var(--primary), #14110f);
+	/* The home page's top, page heads, the budget and the footer: the
+	   Village's colour, dark enough for white and turmeric. */
+	--deep: color-mix(in oklab, var(--primary) 66%, #06100c);
 }
 
 @theme inline {
-	--font-sans: "Plus Jakarta Sans Variable", system-ui, sans-serif;
+	--font-sans: "Inter Variable", system-ui, sans-serif;
+}
+
+/* A ground of plaited strips: the page's empty pictures and, faded in from
+   one side, the deep grounds. */
+.site-weave {
+	position: relative;
+	overflow: hidden;
+	background: var(--primary-tint);
+}
+.site-weave::before,
+.site-weave::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: var(--primary);
+	-webkit-mask: var(--weave-a) 50% 50% / 5rem 5rem;
+	mask: var(--weave-a) 50% 50% / 5rem 5rem;
+	opacity: 0.32;
+}
+.site-weave::after {
+	-webkit-mask-image: var(--weave-b);
+	mask-image: var(--weave-b);
+	opacity: 0.18;
 }

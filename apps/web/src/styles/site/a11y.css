@@ -13,8 +13,9 @@
 	padding: 1.25rem;
 	border: 1px solid var(--border);
 	border-top: 0;
+	border-radius: 0 0 var(--radius-box) var(--radius-box);
 	background: rgb(255 255 255 / 0.96);
-	box-shadow: 0 1.25rem 2.5rem -1rem rgb(20 17 15 / 0.35);
+	box-shadow: 0 1.25rem 2.5rem -1rem rgb(6 16 12 / 0.35);
 	-webkit-backdrop-filter: var(--blur);
 	backdrop-filter: var(--blur);
 	transition:
@@ -150,8 +151,8 @@
 	--muted-foreground: #333;
 	--border: #767676;
 	--muted: #fff;
-	--brass-bright: #fff;
-	--stone: color-mix(in oklab, var(--primary) 25%, #0b0908);
+	--accent-deep: #fff;
+	--deep: color-mix(in oklab, var(--primary) 25%, #06100c);
 }
 :is(.a11y-solid, .a11y-contrast) .site-header::before,
 :is(.a11y-solid, .a11y-contrast) :is(.site-nav, .a11y-panel) {

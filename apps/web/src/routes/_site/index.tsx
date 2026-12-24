@@ -125,12 +125,10 @@ function Home() {
 
 	return (
 		<>
-			<div className="home-top">
-				<HomeHero village={village} links={data.links} />
-				<div className="home-side">
-					<AnnouncementBar item={data.announcement} />
-					<OfficeBox village={village} />
-				</div>
+			<HomeHero village={village} links={data.links} />
+			<div className="home-board">
+				<OfficeBox village={village} />
+				<AnnouncementBar item={data.announcement} />
 			</div>
 			<Tiles />
 			<LatestNews items={data.news} zone={zone} />

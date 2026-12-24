@@ -1,5 +1,4 @@
 import type { PublicAlbumSummary } from "@/api/public/model";
-import { IconImage } from "@/components/site/icons/image";
 import { MediaImage } from "@/components/site/media-image";
 import { longDate } from "@/lib/site/format";
 
@@ -20,9 +19,7 @@ export function AlbumCard({ album, zone, sizes, level }: AlbumCardProps) {
 			{album.cover ? (
 				<MediaImage media={album.cover} sizes={sizes} />
 			) : (
-				<span className="site-album-empty" aria-hidden="true">
-					<IconImage />
-				</span>
+				<span className="site-weave" aria-hidden="true" />
 			)}
 			<Heading className="site-display">{album.title}</Heading>
 			<p>

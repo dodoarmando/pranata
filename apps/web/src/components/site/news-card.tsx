@@ -14,13 +14,17 @@ type NewsCardProps = {
 };
 
 // One News Post as one link: the home page's, the news list's and the ones
-// beside an article. Without a cover its text takes the whole width, so a
-// missing photo leaves no hole.
+// beside an article. A post without a cover shows plaited strips in the
+// Village's colour instead, so rows and grids keep their shape.
 export function NewsCard({ post, zone, sizes, level, excerpt }: NewsCardProps) {
 	const Heading = level === 2 ? "h2" : "h3";
 	return (
 		<a href={`/berita/${post.slug}`} className="site-news">
-			{post.cover ? <MediaImage media={post.cover} sizes={sizes} /> : null}
+			{post.cover ? (
+				<MediaImage media={post.cover} sizes={sizes} />
+			) : (
+				<span className="site-weave" aria-hidden="true" />
+			)}
 			<div>
 				<time dateTime={post.published_at}>
 					{longDate(post.published_at, zone)}
