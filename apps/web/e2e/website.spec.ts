@@ -468,18 +468,19 @@ test.describe("albums", () => {
 		const grid = phone.getByRole("img", { name: /^Foto \d$/ });
 		await expect(grid).toHaveCount(2, { timeout: 60_000 });
 
-		// Two columns: the photos sit side by side.
-		const first = await grid.nth(0).boundingBox();
-		const second = await grid.nth(1).boundingBox();
-		expect(Math.abs((first?.y ?? 0) - (second?.y ?? 99))).toBeLessThan(2);
-		expect(second?.x ?? 0).toBeGreaterThan((first?.x ?? 0) + 100);
+		// The photo sits beside its caption, which has the wider part of the row.
+		const caption = phone.getByLabel("Keterangan foto 1");
+		const photo = await grid.nth(0).boundingBox();
+		const field = await caption.boundingBox();
+		expect(field?.x ?? 0).toBeGreaterThan((photo?.x ?? 0) + 100);
+		expect(field?.y ?? 0).toBeLessThan((photo?.y ?? 0) + 10);
+		expect(field?.width ?? 0).toBeGreaterThan(photo?.width ?? 999);
 
 		const saved = phone.waitForResponse(
 			(response) =>
 				response.request().method() === "PATCH" &&
 				response.url().includes("/photos/"),
 		);
-		const caption = phone.getByLabel("Keterangan foto 1");
 		await caption.fill(CAPTION);
 		await caption.blur();
 		await saved;
