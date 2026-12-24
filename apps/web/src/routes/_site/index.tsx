@@ -23,6 +23,7 @@ import { UpcomingEvents } from "@/components/site/home/events";
 import { Gallery } from "@/components/site/home/gallery";
 import { HomeHero } from "@/components/site/home/hero";
 import { LatestNews } from "@/components/site/home/news";
+import { OfficeBox } from "@/components/site/home/office";
 import { Partners } from "@/components/site/home/partners";
 import { Region } from "@/components/site/home/region";
 import { Tiles } from "@/components/site/home/tiles";
@@ -76,7 +77,7 @@ const loadHome = createIsomorphicFn()
 		return {
 			seo: SEO,
 			announcement: announcements?.[0] ?? null,
-			news: news?.items.slice(0, 4) ?? [],
+			news: news?.items.slice(0, 5) ?? [],
 			events: events?.items.slice(0, 3) ?? [],
 			albums: albums?.items.slice(0, 4) ?? [],
 			apbdes,
@@ -124,12 +125,17 @@ function Home() {
 
 	return (
 		<>
-			<HomeHero village={village} links={data.links} />
-			<AnnouncementBar item={data.announcement} />
+			<div className="home-top">
+				<HomeHero village={village} links={data.links} />
+				<div className="home-side">
+					<AnnouncementBar item={data.announcement} />
+					<OfficeBox village={village} />
+				</div>
+			</div>
 			<Tiles />
 			<LatestNews items={data.news} zone={zone} />
 			<UpcomingEvents items={data.events} zone={zone} />
-			<Gallery items={data.albums} />
+			<Gallery items={data.albums} zone={zone} />
 			<ApbdesSummary apbdes={data.apbdes} zone={zone} />
 			<Region
 				map={data.map}

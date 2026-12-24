@@ -7,7 +7,7 @@ import { HomeSection } from "./section";
 export function Partners({ items }: Readonly<{ items: PublicPartner[] }>) {
 	if (!items.length) return null;
 	return (
-		<HomeSection id="mitra-judul" title="Mitra desa">
+		<HomeSection id="mitra-judul" title="Mitra desa" className="is-ruled">
 			<ul className="home-partners">
 				{keyed(items, (partner) => partner.name).map(
 					({ key, item: partner }) => {
@@ -19,7 +19,7 @@ export function Partners({ items }: Readonly<{ items: PublicPartner[] }>) {
 							/>
 						);
 						return (
-							<li key={key} className="home-card">
+							<li key={key}>
 								{partner.url ? (
 									<a href={partner.url} target="_blank" rel="noopener">
 										{logo}

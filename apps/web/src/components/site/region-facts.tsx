@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { PublicVillageMap } from "@/api/public/model";
 import { IconExternal } from "@/components/site/icons/external";
 import { coordinates } from "@/lib/site/coordinates";
@@ -18,14 +19,13 @@ type RegionFactsProps = {
 	withCoordinates?: boolean;
 };
 
-// The village's facts and borders, and the link to directions to its office.
+// The village's figures, and the link to directions to its office.
 export function RegionFacts({
 	map,
 	hasRw,
 	withCoordinates,
 }: Readonly<RegionFactsProps>) {
 	const { facts, region, office } = map;
-	const borders = SIDES.filter(([side]) => facts.borders?.[side]?.trim());
 	const rows: [string, string][] = [];
 	if (facts.area_m2)
 		rows.push(["Luas wilayah", `${decimal(facts.area_m2 / 1e6)} km²`]);
@@ -52,9 +52,9 @@ export function RegionFacts({
 		);
 
 	return (
-		<div>
+		<div className="site-facts">
 			{rows.length ? (
-				<dl className="home-card home-facts">
+				<dl>
 					{keyed(rows, ([term]) => term).map(({ key, item: [term, value] }) => (
 						<div key={key}>
 							<dt>{term}</dt>
@@ -62,19 +62,6 @@ export function RegionFacts({
 						</div>
 					))}
 				</dl>
-			) : null}
-			{borders.length ? (
-				<div className="home-card home-facts">
-					<h3>Batas wilayah</h3>
-					<dl>
-						{borders.map(([side, label]) => (
-							<div key={side}>
-								<dt>{label}</dt>
-								<dd>{facts.borders?.[side]}</dd>
-							</div>
-						))}
-					</dl>
-				</div>
 			) : null}
 			{office && map.directions_url ? (
 				<a
@@ -86,6 +73,34 @@ export function RegionFacts({
 					Petunjuk arah
 					<IconExternal />
 				</a>
+			) : null}
+		</div>
+	);
+}
+
+// What lies beyond the village on each side, written along the edges of its
+// map as on a printed one. A side without a name leaves its edge empty.
+export function MapWithBorders({
+	map,
+	children,
+}: Readonly<{ map: PublicVillageMap; children: ReactNode }>) {
+	const { borders } = map.facts;
+	const named = SIDES.filter(([side]) => borders?.[side]?.trim());
+	return (
+		<div className="site-map">
+			{children}
+			{named.length ? (
+				<>
+					<h3 className="sr-only">Batas wilayah</h3>
+					<dl>
+						{named.map(([side, label]) => (
+							<div key={side} data-side={side}>
+								<dt>{label}</dt>
+								<dd>{borders?.[side]}</dd>
+							</div>
+						))}
+					</dl>
+				</>
 			) : null}
 		</div>
 	);

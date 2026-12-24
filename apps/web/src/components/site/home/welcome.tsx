@@ -20,22 +20,19 @@ export function Welcome({ welcome, officials, zone }: WelcomeProps) {
 			id="sambutan-judul"
 			title={welcome ? "Sambutan Kepala Desa" : "Perangkat desa"}
 			more={["/pemerintahan", "Struktur lengkap"]}
+			className="is-marble"
 		>
-			<div className="home-gov">
-				{welcome ? <HeadWelcome welcome={welcome} zone={zone} /> : null}
-				{officials.length ? (
-					<div>
-						{welcome ? <h3>Perangkat desa</h3> : null}
-						<ul className="home-people">
-							{keyed(officials, (holder) => holder.title).map(
-								({ key, item }) => (
-									<OfficialCard key={key} holder={item} />
-								),
-							)}
-						</ul>
-					</div>
-				) : null}
-			</div>
+			{welcome ? <HeadWelcome welcome={welcome} zone={zone} /> : null}
+			{officials.length ? (
+				<div className="home-officials">
+					{welcome ? <h3>Perangkat desa</h3> : null}
+					<ul className="site-people">
+						{keyed(officials, (holder) => holder.title).map(({ key, item }) => (
+							<OfficialCard key={key} holder={item} />
+						))}
+					</ul>
+				</div>
+			) : null}
 		</HomeSection>
 	);
 }

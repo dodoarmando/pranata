@@ -115,6 +115,7 @@ function NewsList() {
 										post={post}
 										zone={village.time_zone}
 										sizes="(min-width: 48rem) 20rem, 100vw"
+										level={2}
 										excerpt
 									/>
 								</li>

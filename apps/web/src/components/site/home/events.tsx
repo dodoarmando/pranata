@@ -1,7 +1,5 @@
 import type { PublicEventSummary } from "@/api/public/model";
-import { IconCalendar } from "@/components/site/icons/calendar";
-import { IconPin } from "@/components/site/icons/pin";
-import { clock, longDate } from "@/lib/site/format";
+import { EventRow } from "@/components/site/event-row";
 import { HomeSection } from "./section";
 
 type UpcomingEventsProps = { items: PublicEventSummary[]; zone: string };
@@ -14,30 +12,12 @@ export function UpcomingEvents({ items, zone }: UpcomingEventsProps) {
 			id="agenda-judul"
 			title="Agenda mendatang"
 			more={["/agenda", "Semua agenda"]}
+			className="is-marble"
 		>
-			<ul className="home-events">
+			<ul className="site-list">
 				{items.map((event) => (
 					<li key={event.slug}>
-						<a
-							href={`/agenda/${event.slug}`}
-							className={`home-card${event.cancelled ? " is-cancelled" : ""}`}
-						>
-							{event.cancelled ? (
-								<span className="home-badge">Dibatalkan</span>
-							) : null}
-							<h3>{event.title}</h3>
-							<p>
-								<IconCalendar />
-								<time dateTime={event.starts_at}>
-									{longDate(event.starts_at, zone)},{" "}
-									{clock(event.starts_at, zone)}
-								</time>
-							</p>
-							<p>
-								<IconPin />
-								{event.location}
-							</p>
-						</a>
+						<EventRow event={event} zone={zone} level={3} />
 					</li>
 				))}
 			</ul>

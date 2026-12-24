@@ -4,7 +4,7 @@ import { getPublicVillageMap } from "@/api/public/client";
 import { HomeSection } from "@/components/site/home/section";
 import { LazyVillageMap } from "@/components/site/lazy-village-map";
 import { PageHero } from "@/components/site/page-hero";
-import { RegionFacts } from "@/components/site/region-facts";
+import { MapWithBorders, RegionFacts } from "@/components/site/region-facts";
 import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { optional } from "@/lib/site/optional";
 import { seoHead } from "@/lib/site/route-options";
@@ -55,13 +55,16 @@ function Region() {
 						id="fakta-judul"
 						anchor="fakta"
 						title="Peta dan fakta wilayah"
+						wide
 					>
-						<div className="home-region">
-							<LazyVillageMap
-								map={map}
-								label={`Peta wilayah Desa ${village.name}`}
-								tapOnly
-							/>
+						<div className="site-region">
+							<MapWithBorders map={map}>
+								<LazyVillageMap
+									map={map}
+									label={`Peta wilayah Desa ${village.name}`}
+									tapOnly
+								/>
+							</MapWithBorders>
 							<RegionFacts map={map} hasRw={hasRw} withCoordinates />
 						</div>
 					</HomeSection>

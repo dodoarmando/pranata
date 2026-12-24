@@ -1,5 +1,5 @@
 import type { PublicContact } from "@/api/public/model";
-import { IconPhone } from "@/components/site/icons/phone";
+import { ContactRow } from "@/components/site/contact-row";
 import { keyed } from "@/lib/site/keys";
 import { HomeSection } from "./section";
 
@@ -15,24 +15,12 @@ export function ImportantContacts({
 			id="kontak-judul"
 			title="Kontak penting"
 			more={["/kontak", "Semua kontak"]}
+			className="is-ruled"
 		>
-			<ul className="home-rows">
+			<ul className="site-list">
 				{keyed(items, (contact) => `${contact.name}${contact.tel}`).map(
-					({ key, item: contact }) => (
-						<li key={key} className="home-card">
-							<div>
-								<h3>{contact.name}</h3>
-								<p>{contact.category}</p>
-							</div>
-							<a
-								href={contact.tel}
-								aria-label={`Telepon ${contact.name}, ${contact.phone}`}
-								className="site-btn site-btn-outline"
-							>
-								<IconPhone />
-								{contact.phone}
-							</a>
-						</li>
+					({ key, item }) => (
+						<ContactRow key={key} contact={item} note={item.category} />
 					),
 				)}
 			</ul>

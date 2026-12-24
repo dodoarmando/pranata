@@ -9,6 +9,7 @@
 @import "./site/tokens.css";
 @import "./site/chrome.css";
 @import "./site/a11y.css";
+@import "./site/parts.css";
 @import "./site/home.css";
 @import "./site/pages.css";
 

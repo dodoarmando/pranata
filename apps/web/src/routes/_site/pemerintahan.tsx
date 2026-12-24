@@ -76,7 +76,7 @@ function Government() {
 					anchor="perangkat"
 					title="Perangkat desa yang menjabat"
 				>
-					<ul className="home-people site-officials">
+					<ul className="site-people">
 						{keyed(holders, (holder) => holder.title).map(({ key, item }) => (
 							<OfficialCard key={key} holder={item} />
 						))}

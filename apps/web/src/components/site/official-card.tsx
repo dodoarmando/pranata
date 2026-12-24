@@ -10,25 +10,27 @@ export const KIND_MARKS: Record<TenureKind, string | null> = {
 	acting: "Plt.",
 };
 
-// A card of the village head or of an official; a vacant Position reads
-// "Belum terisi". The home page and the government page show the same card.
+// The village head or an official in a list of people; a vacant Position reads
+// "Belum terisi". The home page and the government page show the same entry.
 export function OfficialCard({ holder }: Readonly<{ holder: PublicHolder }>) {
 	const { official, title, kind } = holder;
 	const mark = kind ? KIND_MARKS[kind] : null;
 	return (
-		<li className="home-card">
+		<li>
 			{official?.photo ? (
-				<MediaImage media={official.photo} sizes="3.5rem" />
+				<MediaImage media={official.photo} sizes="4rem" />
 			) : (
-				<span aria-hidden="true">
+				<span aria-hidden="true" className="site-initials">
 					{official ? initials(official.name) : "—"}
 				</span>
 			)}
 			<div>
-				<strong>{official ? official.name : "Belum terisi"}</strong>
+				<strong>
+					{mark ? <small>{mark}</small> : null}
+					{official ? official.name : "Belum terisi"}
+				</strong>
 				{title}
 			</div>
-			{mark ? <small className="site-mark-tag">{mark}</small> : null}
 		</li>
 	);
 }
