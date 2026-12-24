@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@rstest/core";
 import { toSiteAddress } from "./site-address";
 
-const ORIGIN = "https://sidomukti.desa.id";
+const ORIGIN = "https://contoh.desa.id";
 
 describe("toSiteAddress", () => {
 	it("cuts a whole address on this site to its path", () => {
@@ -17,7 +17,7 @@ describe("toSiteAddress", () => {
 			"",
 			ORIGIN,
 			"https://lain.id/berita",
-			"https://sidomukti.desa.id.lain.id/x",
+			"https://contoh.desa.id.lain.id/x",
 		]) {
 			expect(toSiteAddress(typed, ORIGIN)).toBe(typed);
 		}
