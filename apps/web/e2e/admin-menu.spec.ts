@@ -31,6 +31,13 @@ test("every menu item opens its screen without axe violations", async ({
 }) => {
 	const items = visibleNav(ALL_PERMISSIONS).flatMap((group) => group.items);
 	expect(items.length).toBeGreaterThan(0);
+	const errors: string[] = [];
+	page.on("console", (message) => {
+		// The map's tiles are another host's, which a test must not depend on.
+		if (message.type() === "error" && !/tile/.test(message.location().url)) {
+			errors.push(`${page.url()}: ${message.text()}`);
+		}
+	});
 	for (const item of items) {
 		await page.goto(item.to);
 		await expect(
@@ -43,6 +50,8 @@ test("every menu item opens its screen without axe violations", async ({
 		);
 		expect((await analyzeAxe(page)).violations, item.to).toEqual([]);
 	}
+	// Among them what the CSP refused, such as a font.
+	expect(errors).toEqual([]);
 });
 
 test("minimised, the menu is a rail of icons that name themselves, and stays so", async ({
