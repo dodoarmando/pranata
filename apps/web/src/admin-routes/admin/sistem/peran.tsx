@@ -114,7 +114,7 @@ function RolesPage() {
 			<div className="flex flex-wrap items-start justify-between gap-3">
 				<div className="grid gap-1">
 					<h2 className="text-2xl font-semibold">Peran</h2>
-					<p className="text-sm text-muted-foreground">
+					<p className="text-xs/relaxed text-muted-foreground">
 						Daftar hak akses tetap dari sistem; administrator hanya memilih hak
 						akses tiap peran.
 					</p>

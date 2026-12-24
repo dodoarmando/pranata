@@ -97,7 +97,7 @@ function ApbdesPage() {
 		<div className="mx-auto flex max-w-3xl flex-col gap-4">
 			<div>
 				<h2 className="text-xl font-semibold">Ringkasan APBDes</h2>
-				<p className="text-sm text-muted-foreground">
+				<p className="text-xs/relaxed text-muted-foreground">
 					Ringkasan APBDes per tahun anggaran, dalam rupiah penuh.
 				</p>
 			</div>
@@ -134,7 +134,7 @@ function ApbdesPage() {
 			</div>
 
 			{year === null ? (
-				<p className="text-sm text-muted-foreground">
+				<p className="text-xs/relaxed text-muted-foreground">
 					Belum ada APBDes. Mulai dengan "Tahun anggaran baru".
 				</p>
 			) : (
@@ -216,7 +216,7 @@ function NewYearDialog({
 						<p
 							id="tahun-baru-error"
 							role={error ? "alert" : undefined}
-							className="text-sm text-destructive empty:hidden"
+							className="text-xs/relaxed text-destructive empty:hidden"
 						>
 							{error}
 						</p>

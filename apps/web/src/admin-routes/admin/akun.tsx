@@ -128,7 +128,7 @@ function AccountPage() {
 					) : !passkeys.data ? (
 						<Skeleton className="h-16 w-full" />
 					) : passkeys.data.length === 0 ? (
-						<p className="text-sm text-muted-foreground">
+						<p className="text-xs/relaxed text-muted-foreground">
 							Belum ada passkey. Dengan passkey, Anda bisa masuk tanpa kata
 							sandi, dan tetap bisa masuk jika lupa kata sandi.
 						</p>

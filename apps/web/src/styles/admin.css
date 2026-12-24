@@ -4,7 +4,7 @@
  */
 @import "tailwindcss" source(none);
 @import "tw-animate-css";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/jetbrains-mono";
 @import "./theme.css";
 @import "./admin/tokens.css";
 @import "./admin/rich-text-editor.css";

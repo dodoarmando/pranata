@@ -160,7 +160,7 @@ function WelcomeForm({ welcome }: Readonly<{ welcome: HeadsWelcome }>) {
 			<div className="flex flex-wrap items-start justify-between gap-3">
 				<div>
 					<h2 className="text-xl font-semibold">Sambutan Kepala Desa</h2>
-					<p className="text-sm text-muted-foreground">
+					<p className="text-xs/relaxed text-muted-foreground">
 						Sambutan singkat dengan foto potret Kepala Desa di beranda.
 					</p>
 				</div>
@@ -195,7 +195,9 @@ function WelcomeForm({ welcome }: Readonly<{ welcome: HeadsWelcome }>) {
 							className="max-h-64 w-auto max-w-full self-start rounded-lg border bg-muted/40 object-contain"
 						/>
 					) : (
-						<p className="text-sm text-muted-foreground">Belum ada foto.</p>
+						<p className="text-xs/relaxed text-muted-foreground">
+							Belum ada foto.
+						</p>
 					)}
 					<ImageUpload
 						multiple={false}
@@ -217,7 +219,7 @@ function WelcomeForm({ welcome }: Readonly<{ welcome: HeadsWelcome }>) {
 						</div>
 					) : null}
 					{errors.portrait_asset_id ? (
-						<p role="alert" className="text-sm text-destructive">
+						<p role="alert" className="text-xs/relaxed text-destructive">
 							{errors.portrait_asset_id}
 						</p>
 					) : null}
@@ -230,11 +232,11 @@ function WelcomeForm({ welcome }: Readonly<{ welcome: HeadsWelcome }>) {
 				</CardHeader>
 				<CardContent className="flex flex-col gap-4">
 					<div className="flex flex-col gap-1">
-						<p className="text-sm font-medium">
+						<p className="text-xs/relaxed font-medium">
 							Penanda tangan:{" "}
 							{signer ? `${signer.name} · ${signer.title}` : "—"}
 						</p>
-						<p className="text-sm text-muted-foreground">
+						<p className="text-xs/relaxed text-muted-foreground">
 							Diambil dari perangkat desa yang sedang menjabat.
 						</p>
 					</div>

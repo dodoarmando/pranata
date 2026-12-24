@@ -15,11 +15,11 @@ function Progress({
 		>
 			<ProgressPrimitive.Track
 				data-slot="progress-track"
-				className="relative h-1.5 w-full overflow-hidden rounded-full bg-muted"
+				className="relative h-1 w-full overflow-hidden rounded-none bg-muted"
 			>
 				<ProgressPrimitive.Indicator
 					data-slot="progress-indicator"
-					className="h-full rounded-full bg-primary transition-all"
+					className="h-full bg-primary transition-all"
 				/>
 			</ProgressPrimitive.Track>
 		</ProgressPrimitive.Root>

@@ -74,11 +74,11 @@ function VillageSummary({ village }: Readonly<{ village: VillageCard }>) {
 				)}
 				<div className="grid min-w-0 gap-0.5">
 					<p className="truncate font-semibold">{village.name}</p>
-					<p className="text-sm text-muted-foreground">
+					<p className="text-xs/relaxed text-muted-foreground">
 						Kec. {village.district}, {regencyLabel(village.regency)},{" "}
 						{village.province}
 					</p>
-					<p className="text-sm text-muted-foreground">
+					<p className="text-xs/relaxed text-muted-foreground">
 						Kode desa {village.code}
 						{village.head_name ? ` · Kepala Desa ${village.head_name}` : ""}
 					</p>
@@ -99,11 +99,11 @@ function PendingCard({
 			</CardHeader>
 			<CardContent>
 				{pending.by_kind.length === 0 ? (
-					<p className="text-sm text-muted-foreground">
+					<p className="text-xs/relaxed text-muted-foreground">
 						Tidak ada yang menunggu.
 					</p>
 				) : (
-					<ul className="flex flex-wrap gap-x-2 gap-y-1 text-sm">
+					<ul className="flex flex-wrap gap-x-2 gap-y-1 text-xs/relaxed">
 						{pending.by_kind.map((entry, index) => (
 							<li key={entry.kind}>
 								<Link
@@ -179,7 +179,7 @@ function WarningLine({
 	children,
 }: Readonly<{ to: string; children: ReactNode }>) {
 	return (
-		<li className="flex items-start gap-2 text-sm">
+		<li className="flex items-start gap-2 text-xs/relaxed">
 			<TriangleAlertIcon
 				aria-hidden="true"
 				className="mt-0.5 size-4 shrink-0 text-amber-600"
@@ -230,7 +230,10 @@ function EndingCard({
 			<CardContent>
 				<ul className="grid gap-3">
 					{items.map((item) => (
-						<li key={item.id} className="flex items-center gap-3 text-sm">
+						<li
+							key={item.id}
+							className="flex items-center gap-3 text-xs/relaxed"
+						>
 							<div className="grid min-w-0 flex-1 gap-0.5">
 								<Link
 									to="/admin/situs/pengumuman/$id"
@@ -280,11 +283,13 @@ function RecentCard({
 			</CardHeader>
 			<CardContent className="grid gap-3">
 				{rows.length === 0 ? (
-					<p className="text-sm text-muted-foreground">Belum ada perubahan.</p>
+					<p className="text-xs/relaxed text-muted-foreground">
+						Belum ada perubahan.
+					</p>
 				) : (
 					<ul className="grid gap-3">
 						{rows.map((row) => (
-							<li key={row.id} className="grid gap-0.5 text-sm">
+							<li key={row.id} className="grid gap-0.5 text-xs/relaxed">
 								<span>
 									{row.actor?.display_name ?? "Sistem"}{" "}
 									{actionLabel(row.action).toLowerCase()}{" "}
@@ -299,7 +304,7 @@ function RecentCard({
 				)}
 				<Link
 					to="/admin/sistem/log-audit"
-					className="text-sm underline-offset-4 hover:underline"
+					className="text-xs/relaxed underline-offset-4 hover:underline"
 				>
 					Log audit
 				</Link>
@@ -318,7 +323,7 @@ function UsersCard({
 				<CardTitle className="text-3xl">{users.active}</CardTitle>
 			</CardHeader>
 			<CardContent>
-				<p className="text-sm text-muted-foreground">
+				<p className="text-xs/relaxed text-muted-foreground">
 					dari {users.total} pengguna
 				</p>
 			</CardContent>
@@ -334,7 +339,9 @@ export function DashboardScreen({ name }: Readonly<{ name: string }>) {
 	const heading = (
 		<div className="grid gap-1">
 			<h2 className="text-2xl font-semibold">Selamat datang, {name}</h2>
-			<p className="text-sm text-muted-foreground">{longDate(timeZone)}</p>
+			<p className="text-xs/relaxed text-muted-foreground">
+				{longDate(timeZone)}
+			</p>
 		</div>
 	);
 

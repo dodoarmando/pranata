@@ -96,13 +96,16 @@ export function EditorHeading({
 			<div>
 				<h2 className="text-2xl font-semibold">{heading}</h2>
 				{savedAt ? (
-					<p className="text-sm text-muted-foreground">
+					<p className="text-xs/relaxed text-muted-foreground">
 						{saved} · {formatClock(savedAt, timeZone)}
 					</p>
 				) : null}
 			</div>
 			{readOnly ? (
-				<p role="note" className="rounded-lg border bg-muted/40 p-3 text-sm">
+				<p
+					role="note"
+					className="rounded-lg border bg-muted/40 p-3 text-xs/relaxed"
+				>
 					{messageFor("content_not_editable")}
 				</p>
 			) : null}

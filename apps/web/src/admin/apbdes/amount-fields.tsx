@@ -50,7 +50,7 @@ export function AmountField({
 			<p
 				id={`${id}-error`}
 				role={error ? "alert" : undefined}
-				className="text-sm text-destructive empty:hidden"
+				className="text-xs/relaxed text-destructive empty:hidden"
 			>
 				{error}
 			</p>
@@ -131,7 +131,7 @@ export function AmountsCards({
 function Figure({ label, value }: Readonly<{ label: string; value: number }>) {
 	return (
 		<div className="flex items-baseline justify-between gap-3 sm:flex-col sm:items-start">
-			<dt className="text-sm text-muted-foreground">{label}</dt>
+			<dt className="text-xs/relaxed text-muted-foreground">{label}</dt>
 			<dd className="font-medium tabular-nums">{formatRupiah(value)}</dd>
 		</div>
 	);
@@ -147,7 +147,7 @@ export function ShareBar({
 				value={bp === null ? 0 : bp / 100}
 				aria-label={`Porsi ${label} dari total belanja`}
 			/>
-			<span className="w-16 shrink-0 text-right text-sm tabular-nums text-muted-foreground">
+			<span className="w-16 shrink-0 text-right text-xs/relaxed tabular-nums text-muted-foreground">
 				{formatPercent(bp)}
 			</span>
 		</div>

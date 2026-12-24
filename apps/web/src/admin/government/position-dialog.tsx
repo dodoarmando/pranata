@@ -202,7 +202,7 @@ function PositionForm({
 				</Field>
 			)}
 			{error ? (
-				<p role="alert" className="text-sm text-destructive">
+				<p role="alert" className="text-xs/relaxed text-destructive">
 					{error}
 				</p>
 			) : null}

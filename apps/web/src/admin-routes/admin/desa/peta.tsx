@@ -107,12 +107,16 @@ function FieldRow({
 			<FieldLabel htmlFor={id}>{label}</FieldLabel>
 			{children}
 			{hint ? (
-				<p id={`${id}-hint`} className="text-sm text-muted-foreground">
+				<p id={`${id}-hint`} className="text-xs/relaxed text-muted-foreground">
 					{hint}
 				</p>
 			) : null}
 			{error ? (
-				<p id={`${id}-error`} role="alert" className="text-sm text-destructive">
+				<p
+					id={`${id}-error`}
+					role="alert"
+					className="text-xs/relaxed text-destructive"
+				>
 					{error}
 				</p>
 			) : null}
@@ -284,7 +288,7 @@ function MapForm({ map }: Readonly<{ map: MapData }>) {
 		<div className="mx-auto flex max-w-3xl flex-col gap-4">
 			<div>
 				<h2 className="text-xl font-semibold">Peta desa</h2>
-				<p className="text-sm text-muted-foreground">
+				<p className="text-xs/relaxed text-muted-foreground">
 					Lokasi kantor, titik penting, dan batas wilayah untuk peta di situs.
 				</p>
 			</div>

@@ -44,3 +44,7 @@
 	--primary-dark: color-mix(in oklch, var(--primary), black 25%);
 	--ring: color-mix(in oklch, var(--primary) 90%, white);
 }
+
+@theme inline {
+	--font-sans: "Geist Variable", system-ui, sans-serif;
+}

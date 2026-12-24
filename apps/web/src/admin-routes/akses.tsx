@@ -87,7 +87,7 @@ function Access() {
 			subtitle="Buat kata sandi untuk masuk ke admin desa."
 		>
 			{state.status === "missing" ? (
-				<p role="alert" className="text-center text-sm">
+				<p role="alert" className="text-center text-xs/relaxed">
 					{EXPIRED}
 				</p>
 			) : (
@@ -117,7 +117,7 @@ function Access() {
 						/>
 					</div>
 					{error ? (
-						<p role="alert" className="text-sm text-destructive">
+						<p role="alert" className="text-xs/relaxed text-destructive">
 							{error}
 						</p>
 					) : null}

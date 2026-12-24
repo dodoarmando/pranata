@@ -80,7 +80,7 @@ export function RowMenu({
 
 export function Empty({ children }: Readonly<{ children: React.ReactNode }>) {
 	return (
-		<p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+		<p className="rounded-lg border border-dashed p-6 text-center text-xs/relaxed text-muted-foreground">
 			{children}
 		</p>
 	);
@@ -94,7 +94,7 @@ export function RefreshFailed({ onRetry }: Readonly<{ onRetry: () => void }>) {
 	return (
 		<div
 			role="alert"
-			className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/40 p-3 text-sm"
+			className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/40 p-3 text-xs/relaxed"
 		>
 			<span className="text-destructive">Daftar gagal dimuat ulang.</span>
 			<Button type="button" variant="outline" size="sm" onClick={onRetry}>
