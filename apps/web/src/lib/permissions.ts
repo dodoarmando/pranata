@@ -10,6 +10,19 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
 	"role.manage": "Mengelola peran",
 };
 
+// What each lets a User do, in a sentence, for whoever builds a Role.
+export const PERMISSION_HINTS: Record<Permission, string> = {
+	"village.manage":
+		"Profil, wilayah, peta, perangkat, lembaga, dan pengaturan desa.",
+	"content.write": "Menulis berita dan lainnya, lalu mengajukannya.",
+	"content.publish":
+		"Menerbitkan, mengubah yang sudah terbit, dan mengatur halaman depan.",
+	"budget.manage": "Mengisi APBDes dan realisasinya.",
+	"audit.read": "Melihat siapa mengubah apa dan kapan.",
+	"user.manage": "Menambah pengguna dan membuat tautan akses.",
+	"role.manage": "Membuat peran dan memilih hak aksesnya.",
+};
+
 export const PERMISSION_GROUPS: { label: string; permissions: Permission[] }[] =
 	[
 		{ label: "Desa", permissions: ["village.manage"] },

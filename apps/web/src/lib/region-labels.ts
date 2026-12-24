@@ -17,3 +17,15 @@ export function headTitle(term: string): string {
 export function regencyLabel(regency: string): string {
 	return regency.trim().replace(/^Kabupaten\s+/, "Kab. ");
 }
+
+/**
+ * A Hamlet's name without the word the village calls its Hamlets, which the
+ * site puts in front itself: "Dusun Mekar Sari" is stored as "Mekar Sari".
+ */
+export function withoutTerm(name: string, term: string): string {
+	const trimmed = name.trim();
+	const prefix = `${term.trim()} `;
+	return trimmed.toLowerCase().startsWith(prefix.toLowerCase())
+		? trimmed.slice(prefix.length).trim()
+		: trimmed;
+}

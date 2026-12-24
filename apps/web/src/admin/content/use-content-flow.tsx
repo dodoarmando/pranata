@@ -18,6 +18,9 @@ export function useContentFlow<T extends Item>(opts: {
 	item: T | null;
 	queryKey: (id: string) => readonly unknown[];
 	open: (saved: T, savedAt: string | null) => void;
+	// Instead of `open` once a new item was submitted or published: a dialog
+	// has nothing left to do then.
+	onMoved?: () => void;
 }) {
 	const { kind, item, queryKey, open } = opts;
 	const queryClient = useQueryClient();
@@ -52,11 +55,14 @@ export function useContentFlow<T extends Item>(opts: {
 			}
 			const made = created.current;
 			if (!made) return;
-			await actions.transition(
+			const moved = await actions.transition(
 				move,
 				summaryOf(kind, made.item, made.item.updated_at),
+				made.item.updated_at,
+				true,
 			);
-			openCreated();
+			if (moved && opts.onMoved) opts.onMoved();
+			else openCreated();
 		},
 		// Takes the item the server answers with after a change of its own
 		// (an Event's cancellation).

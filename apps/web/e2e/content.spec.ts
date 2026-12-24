@@ -217,8 +217,10 @@ test.describe("news posts", () => {
 		await page.getByRole("link", { name: title }).click();
 		await expect(page.getByText(/^Alamat: \/berita\//)).toBeVisible();
 
-		await page.getByRole("button", { name: "Batalkan terbit" }).click();
-		await expect(page.getByText("Berita kembali menjadi draf.")).toBeVisible();
+		await page.getByRole("button", { name: "Tarik dari situs" }).click();
+		await expect(
+			page.getByText("Berita ditarik dari situs dan kembali menjadi draf."),
+		).toBeVisible();
 		await expect(page.getByText("Draf", { exact: true })).toBeVisible();
 	});
 

@@ -26,10 +26,12 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { messageFor } from "@/lib/errors";
 import { can } from "@/lib/permissions";
 import { asDoc, type RichTextDoc, sanitizeDoc } from "@/lib/rich-text";
 import {
 	fromZonedInput,
+	shiftEnd,
 	toZonedInput,
 	zoneAbbreviation,
 } from "@/lib/village-time";
@@ -230,6 +232,20 @@ function EventEditor({
 		onSaved: flow.onSaved,
 	});
 
+	// Moving the start takes the end along, so an event stays as long as it was
+	// instead of ending before it begins.
+	function moveStart(date: string, time: string) {
+		const shifted = shiftEnd(
+			{ date: startDate, time: startTime },
+			{ date, time },
+			{ date: endDate, time: endTime },
+		);
+		setStartDate(date);
+		setStartTime(time);
+		setEndDate(shifted.date);
+		setEndTime(shifted.time);
+	}
+
 	const errors = editor.fieldErrors;
 
 	return (
@@ -312,8 +328,8 @@ function EventEditor({
 							abbreviation={abbreviation}
 							date={startDate}
 							time={startTime}
-							onDate={setStartDate}
-							onTime={setStartTime}
+							onDate={(date) => moveStart(date, startTime)}
+							onTime={(time) => moveStart(startDate, time)}
 							readOnly={readOnly}
 							error={errors.starts_at}
 						/>
@@ -326,7 +342,11 @@ function EventEditor({
 							onDate={setEndDate}
 							onTime={setEndTime}
 							readOnly={readOnly}
-							error={errors.ends_at}
+							error={
+								errors.ends_at === messageFor("range_invalid")
+									? "Waktu selesai harus sesudah waktu mulai."
+									: errors.ends_at
+							}
 						/>
 						<div className="flex flex-col gap-2">
 							<span className="text-sm/relaxed font-medium">Isi</span>

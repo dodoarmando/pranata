@@ -41,7 +41,12 @@ import {
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { messageFor } from "@/lib/errors";
-import { hamletLabel, headTitle, unitNumber } from "@/lib/region-labels";
+import {
+	hamletLabel,
+	headTitle,
+	unitNumber,
+	withoutTerm,
+} from "@/lib/region-labels";
 import { move } from "@/lib/reorder";
 
 export const Route = createFileRoute("/admin/desa/wilayah")({
@@ -534,12 +539,14 @@ function UnitDialogs({
 		const number = Number(value.trim());
 		switch (dialogue.type) {
 			case "add-hamlet":
-				await createHamlet.mutateAsync({ data: { name: value.trim() } });
+				await createHamlet.mutateAsync({
+					data: { name: withoutTerm(value, term) },
+				});
 				break;
 			case "rename":
 				await update.mutateAsync({
 					id: dialogue.unit.id,
-					data: { name: value.trim() },
+					data: { name: withoutTerm(value, term) },
 				});
 				break;
 			case "add-child":
@@ -553,6 +560,7 @@ function UnitDialogs({
 				break;
 		}
 		await onChanged();
+		toast.success("Wilayah disimpan.");
 	}
 
 	const named = dialogue.type === "add-hamlet" || dialogue.type === "rename";

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, useBlocker } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { PlusIcon, TrashIcon } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -9,6 +9,7 @@ import { Empty, RefreshFailed } from "@/admin/government/shared";
 import { OrderButtons } from "@/admin/order-buttons";
 import { AdminPage, FormBar, PageError, PageLoading } from "@/admin/page";
 import { RequirePermission } from "@/admin/require-permission";
+import { leaveForm, useUnsavedGuard } from "@/admin/unsaved-guard";
 import {
 	getListInstitutionsQueryKey,
 	useCreateInstitution,
@@ -53,7 +54,6 @@ export const Route = createFileRoute("/admin/desa/lembaga")({
 
 const NEW_INSTITUTION = "new";
 const MEMBERS_MAX = 100;
-const UNSAVED_MEMBERS = "Perubahan anggota belum disimpan. Tinggalkan halaman?";
 
 const HEAD = {
 	title: "Lembaga desa",
@@ -108,7 +108,10 @@ function InstitutionsPage() {
 		<AdminPage
 			{...HEAD}
 			actions={
-				<Button type="button" onClick={() => setSelected(NEW_INSTITUTION)}>
+				<Button
+					type="button"
+					onClick={() => leaveForm(() => setSelected(NEW_INSTITUTION))}
+				>
 					<PlusIcon data-icon="inline-start" />
 					Tambah lembaga
 				</Button>
@@ -129,7 +132,7 @@ function InstitutionsPage() {
 									variant="ghost"
 									aria-current={institution.id === currentKey}
 									className="h-auto min-w-0 flex-1 justify-start gap-2 py-2 text-left aria-[current=true]:ring-1 aria-[current=true]:ring-foreground/30"
-									onClick={() => setSelected(institution.id)}
+									onClick={() => leaveForm(() => setSelected(institution.id))}
 								>
 									<span className="grid min-w-0 flex-1 leading-tight">
 										<span className="truncate font-medium">
@@ -201,22 +204,19 @@ function InstitutionEditor({
 	const [members, setMembers] = useState<MemberRow[]>(() =>
 		(institution?.members ?? []).map((m) => newRow(m.name, m.role)),
 	);
+	const [half, setHalf] = useState<number | null>(null);
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const pending = create.isPending || update.isPending;
 
-	// Member edits are only kept by "Simpan"; leaving or reloading drops them.
-	const saved = institution?.members ?? [];
-	const membersDirty =
-		members.length !== saved.length ||
-		members.some(
-			(m, i) => m.name !== saved[i]?.name || m.role !== saved[i]?.role,
-		);
-	useBlocker({
-		shouldBlockFn: () =>
-			membersDirty ? !window.confirm(UNSAVED_MEMBERS) : false,
-		enableBeforeUnload: () => membersDirty,
-		disabled: !membersDirty,
-	});
+	const guard = useUnsavedGuard(
+		{
+			name,
+			abbreviation,
+			description,
+			members: members.map((m) => [m.name, m.role]),
+		},
+		institution?.updated_at ?? null,
+	);
 
 	function edit(key: number, change: Partial<Omit<MemberRow, "key">>) {
 		setMembers(members.map((m) => (m.key === key ? { ...m, ...change } : m)));
@@ -224,11 +224,16 @@ function InstitutionEditor({
 
 	async function save(event: FormEvent) {
 		event.preventDefault();
+		// A row left blank is dropped; a half-filled one is pointed at.
+		const filled = members.filter((m) => m.name.trim() || m.role.trim());
+		const half = filled.find((m) => !m.name.trim() || !m.role.trim());
+		setHalf(half?.key ?? null);
+		if (half) return;
 		const data = {
 			name: name.trim(),
 			abbreviation: abbreviation.trim() || null,
 			description: description.trim() || null,
-			members: members.map((m) => ({
+			members: filled.map((m) => ({
 				name: m.name.trim(),
 				role: m.role.trim(),
 			})),
@@ -339,6 +344,11 @@ function InstitutionEditor({
 										maxLength={100}
 										autoComplete="off"
 										value={member.name}
+										aria-invalid={
+											half === member.key && !member.name.trim()
+												? true
+												: undefined
+										}
 										onChange={(e) => edit(member.key, { name: e.target.value })}
 									/>
 									<Input
@@ -348,6 +358,11 @@ function InstitutionEditor({
 										maxLength={100}
 										autoComplete="off"
 										value={member.role}
+										aria-invalid={
+											half === member.key && !member.role.trim()
+												? true
+												: undefined
+										}
 										onChange={(e) => edit(member.key, { role: e.target.value })}
 									/>
 									<div className="flex whitespace-nowrap max-sm:row-span-2 max-sm:flex-col">
@@ -369,6 +384,15 @@ function InstitutionEditor({
 											<TrashIcon aria-hidden="true" />
 										</Button>
 									</div>
+									{half === member.key ? (
+										<p
+											role="alert"
+											className="col-span-full text-sm text-destructive"
+										>
+											Isi nama dan jabatan pengurus {index + 1}, atau hapus
+											barisnya.
+										</p>
+									) : null}
 								</li>
 							))}
 						</ul>
@@ -391,6 +415,8 @@ function InstitutionEditor({
 					</Button>
 				) : null}
 			</FormBar>
+
+			{guard}
 
 			<Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
 				<DialogContent>

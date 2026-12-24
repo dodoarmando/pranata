@@ -48,7 +48,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { messageFor } from "@/lib/errors";
-import { PERMISSION_GROUPS, PERMISSION_LABELS } from "@/lib/permissions";
+import {
+	PERMISSION_GROUPS,
+	PERMISSION_HINTS,
+	PERMISSION_LABELS,
+} from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/sistem/peran")({
@@ -285,7 +289,7 @@ function RoleEditor({
 											<span className="grid gap-0.5 leading-tight">
 												<span>{PERMISSION_LABELS[permission]}</span>
 												<span className="text-sm font-normal text-foreground/70">
-													{permission}
+													{PERMISSION_HINTS[permission]}
 												</span>
 											</span>
 										</Label>

@@ -5,8 +5,16 @@ import type * as React from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+// A click beside it does not close it: most dialogs hold a form, and one stray
+// tap would throw away what was typed. Escape, × and Batal do.
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-	return <DialogPrimitive.Root data-slot="dialog" {...props} />;
+	return (
+		<DialogPrimitive.Root
+			data-slot="dialog"
+			disablePointerDismissal
+			{...props}
+		/>
+	);
 }
 
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {

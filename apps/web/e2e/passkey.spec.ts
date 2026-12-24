@@ -15,7 +15,7 @@ test("/masuk hydrates without warnings and offers the Passkey button", async ({
 	page.on("console", (message) => messages.push(message.text()));
 	page.on("pageerror", (error) => messages.push(error.message));
 	await page.goto("/masuk");
-	await expect(page.getByRole("button", { name: "Passkey" })).toBeVisible();
+	await expect(page.getByRole("button", { name: /^Sidik jari/ })).toBeVisible();
 	expect(messages.filter((m) => /hydrat/i.test(m))).toEqual([]);
 });
 
@@ -65,7 +65,7 @@ test("add a passkey, sign out, sign in with it", async ({ page, context }) => {
 	await page.getByRole("button", { name: /Admin Sandi/ }).click();
 	await page.getByRole("menuitem", { name: "Keluar" }).click();
 	await expect(page).toHaveURL(/\/masuk/);
-	await page.getByRole("button", { name: "Passkey" }).click();
+	await page.getByRole("button", { name: /^Sidik jari/ }).click();
 	await expect(page).toHaveURL(/\/admin$/);
 
 	// Signing in with a passkey opens Sudo Mode too, so removing it goes through.

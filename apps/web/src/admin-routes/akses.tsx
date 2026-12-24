@@ -55,7 +55,14 @@ function Access() {
 	}, []);
 
 	const redeem = useSetPasswordWithAccessLink({
-		mutation: { onSuccess: () => void router.navigate({ to: "/masuk" }) },
+		mutation: {
+			onSuccess: () =>
+				void router.navigate({
+					to: "/masuk",
+					search: {},
+					state: { passwordSet: true } as Record<string, unknown>,
+				}),
+		},
 	});
 
 	function onSubmit(event: FormEvent<HTMLFormElement>) {

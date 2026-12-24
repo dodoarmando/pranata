@@ -405,7 +405,7 @@ function SummaryStep({
 				tabIndex={-1}
 				className="text-base font-medium outline-none"
 			>
-				Selesai
+				Periksa kembali
 			</h2>
 			<dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border p-4 text-sm/relaxed">
 				<dt className="text-muted-foreground">Desa</dt>

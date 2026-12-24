@@ -24,8 +24,8 @@ import { messageFor } from "@/lib/errors";
 
 const NOTE_MAX = 200;
 
-// "Batalkan agenda" (with an optional note, behind a dialog) and "Batalkan
-// pembatalan" for a Published Event, in the list's row menu and the editor's
+// "Tandai dibatalkan" (with an optional note, behind a dialog) and "Jadikan
+// aktif lagi" for a Published Event, in the list's row menu and the editor's
 // bar (D-26). `onDone` takes the Event the server answers with.
 export function useEventCancel(onDone?: (event: Event) => void): ExtraActions {
 	const queryClient = useQueryClient();
@@ -64,7 +64,7 @@ export function useEventCancel(onDone?: (event: Event) => void): ExtraActions {
 				id: summary.id,
 				data: { updated_at: summary.updated_at },
 			});
-			await finish(result, "Pembatalan agenda dicabut.");
+			await finish(result, "Agenda aktif lagi.");
 		} catch (cause) {
 			toast.error(messageFor(errorCode(cause) ?? "internal_error"));
 			await queryClient.invalidateQueries({
@@ -79,13 +79,13 @@ export function useEventCancel(onDone?: (event: Event) => void): ExtraActions {
 			return summary.cancelled
 				? [
 						{
-							label: "Batalkan pembatalan",
+							label: "Jadikan aktif lagi",
 							run: () => void reinstateOne(summary),
 						},
 					]
 				: [
 						{
-							label: "Batalkan agenda",
+							label: "Tandai dibatalkan",
 							run: () => {
 								setNote("");
 								setError(null);
@@ -102,10 +102,10 @@ export function useEventCancel(onDone?: (event: Event) => void): ExtraActions {
 				<DialogContent>
 					<form onSubmit={confirmCancel} className="grid gap-4">
 						<DialogHeader>
-							<DialogTitle>Batalkan {target?.title}?</DialogTitle>
+							<DialogTitle>Tandai {target?.title} dibatalkan?</DialogTitle>
 							<DialogDescription>
-								Agenda tetap tampil di situs dengan tanda dibatalkan. Pembatalan
-								dapat dicabut kapan saja.
+								Agenda tetap tampil di situs dengan tanda dibatalkan. Agenda
+								dapat dijadikan aktif lagi kapan saja.
 							</DialogDescription>
 						</DialogHeader>
 						<Field data-invalid={error ? true : undefined}>
@@ -140,7 +140,7 @@ export function useEventCancel(onDone?: (event: Event) => void): ExtraActions {
 								variant="destructive"
 								disabled={cancel.isPending}
 							>
-								{cancel.isPending ? "Membatalkan…" : "Batalkan agenda"}
+								{cancel.isPending ? "Menyimpan…" : "Tandai dibatalkan"}
 							</Button>
 						</DialogFooter>
 					</form>

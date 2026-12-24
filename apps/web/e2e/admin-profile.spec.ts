@@ -347,7 +347,7 @@ test.describe("admin profile", () => {
 		await page.goto("/admin/situs/hero");
 		await page.locator('input[type="file"]').setInputFiles(PHOTO);
 		await expect(page.getByText("Selesai")).toBeVisible({ timeout: 45_000 });
-		await expect(page.getByAltText("Foto hero saat ini")).toBeVisible();
+		await expect(page.getByAltText("Foto pembuka saat ini")).toBeVisible();
 		const saved = page.waitForResponse(
 			(res) => res.request().method() === "PUT" && res.status() === 200,
 		);

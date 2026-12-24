@@ -21,7 +21,8 @@ const MESSAGES: Record<string, string> = {
 	access_link_expired: LINK_INVALID,
 	access_link_not_found: LINK_INVALID,
 	password_length: "Kata sandi 10–128 karakter.",
-	username_invalid: "Nama pengguna tidak valid.",
+	username_invalid:
+		"Nama pengguna 3–64 karakter: huruf kecil, angka, titik, garis bawah atau tanda hubung, tanpa spasi. Mis. sri.wahyuni.",
 	unsupported_media_type:
 		"Format foto tidak didukung. Gunakan JPEG, PNG, atau WebP.",
 	file_too_large: "Ukuran berkas melebihi batas.",
@@ -38,7 +39,7 @@ const MESSAGES: Record<string, string> = {
 	required: "Isian ini wajib diisi.",
 	duplicate: "Isian ini hanya boleh dikirim satu kali.",
 	invalid: "Isian tidak valid. Periksa kembali.",
-	range_invalid: "Rentang tanggal tidak valid.",
+	range_invalid: "Tanggal selesai harus sesudah tanggal mulai.",
 	database_unavailable: "Layanan sedang terganggu. Coba lagi sebentar lagi.",
 	invalid_multipart: "Unggahan tidak dapat dibaca. Coba lagi.",
 	media_not_found: "Foto tidak ditemukan.",
@@ -90,7 +91,8 @@ const MESSAGES: Record<string, string> = {
 	contact_category_not_found: "Kategori tidak ditemukan.",
 	partner_not_found: "Mitra tidak ditemukan.",
 	quick_link_not_found: "Tautan tidak ditemukan.",
-	link_target_invalid: "Tujuan harus alamat di situs ini, diawali /.",
+	link_target_invalid:
+		"Pilih halaman dari daftar, atau tulis alamat di situs ini yang diawali /.",
 	hero_target_invalid:
 		"Tujuan harus alamat di situs ini (diawali /) atau alamat https://.",
 	welcome_empty: "Sambutan belum diisi.",
@@ -99,14 +101,14 @@ const MESSAGES: Record<string, string> = {
 	content_not_editable:
 		"Anda tidak dapat mengubah konten ini. Konten yang sudah terbit atau milik orang lain hanya dapat diubah oleh penerbit.",
 	invalid_transition: "Status konten sudah berubah. Muat ulang halaman.",
-	title_length: "Judul 1–150 karakter.",
+	title_length: "Belum diisi, atau lebih dari 150 karakter.",
 	query_length: "Kata pencarian 2–100 karakter.",
-	body_required: "Isi tidak boleh kosong.",
+	body_required: "Isi belum ditulis.",
 	body_invalid: "Isi tidak valid. Periksa kembali isiannya.",
 	body_too_large: "Isi terlalu besar.",
 	event_cancelled: "Agenda ini sudah dibatalkan.",
 	event_not_cancelled: "Agenda ini tidak sedang dibatalkan.",
-	location_length: "Lokasi 1–150 karakter.",
+	location_length: "Lokasi belum diisi, atau lebih dari 150 karakter.",
 	cover_not_ready: "Foto sampul masih diproses. Tunggu sebentar.",
 	photo_not_image: "Berkas ini bukan foto.",
 	album_empty:
@@ -147,7 +149,8 @@ const MESSAGES: Record<string, string> = {
 	tenure_not_found: "Masa jabatan tidak ditemukan.",
 	setup_completed: "Desa sudah disiapkan.",
 	hamlet_term_length: "Sebutan wilayah 1–20 karakter.",
-	colour_invalid: "Warna harus berupa kode heksadesimal, mis. #006D4B.",
+	colour_invalid:
+		"Kode warna tidak dikenali. Pilih warna di atas, atau tulis kode seperti #006D4B.",
 	colour_contrast:
 		"Warna terlalu terang: teks putih di atasnya sulit dibaca. Pilih warna yang lebih gelap.",
 	postal_code_invalid: "Kode pos terdiri dari 5 angka.",
@@ -157,7 +160,7 @@ const MESSAGES: Record<string, string> = {
 	too_many_items: "Jumlah butir melebihi batas.",
 	period_invalid: "Periode RPJMDes tidak valid.",
 	hours_invalid: "Jam pelayanan tidak valid. Periksa jam buka dan tutup.",
-	social_url_invalid: "Tautan tidak sesuai dengan media sosialnya.",
+	social_url_invalid: "Tempel alamat lengkap halamannya, seperti pada contoh.",
 	url_invalid: "Alamat tautan harus diawali https://.",
 	outside_indonesia: "Koordinat berada di luar wilayah Indonesia.",
 	boundary_invalid:

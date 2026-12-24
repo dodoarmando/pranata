@@ -4,6 +4,7 @@ import {
 	formatPeriod,
 	fromZonedInput,
 	periodEffect,
+	shiftEnd,
 	toZonedInput,
 	zoneAbbreviation,
 } from "./village-time";
@@ -89,6 +90,37 @@ describe("periodEffect", () => {
 		);
 		expect(periodEffect("2026-11-10", "2026-11-20", "Asia/Jakarta", now)).toBe(
 			"ended",
+		);
+	});
+});
+
+describe("shiftEnd", () => {
+	const at = (date: string, time: string) => ({ date, time });
+
+	it("keeps the length when the start moves", () => {
+		expect(
+			shiftEnd(
+				at("2026-12-24", "08:00"),
+				at("2027-01-31", "13:30"),
+				at("2026-12-24", "10:00"),
+			),
+		).toEqual(at("2027-01-31", "15:30"));
+		// Over midnight, and over the end of a month.
+		expect(
+			shiftEnd(
+				at("2026-12-24", "20:00"),
+				at("2026-12-31", "23:00"),
+				at("2026-12-25", "01:00"),
+			),
+		).toEqual(at("2027-01-01", "04:00"));
+	});
+
+	it("leaves the end alone when there is nothing to keep", () => {
+		const end = at("2026-12-24", "07:00");
+		const start = at("2026-12-24", "08:00");
+		expect(shiftEnd(start, at("2026-12-25", "08:00"), end)).toEqual(end);
+		expect(shiftEnd(start, at("", "08:00"), at("2026-12-24", "10:00"))).toEqual(
+			at("2026-12-24", "10:00"),
 		);
 	});
 });

@@ -6,6 +6,7 @@ import { VersionEditor } from "@/admin/apbdes/version-editor";
 import { useDocumentTitle } from "@/admin/document-title";
 import { AdminPage, PageError, PageLoading } from "@/admin/page";
 import { RequirePermission } from "@/admin/require-permission";
+import { leaveForm } from "@/admin/unsaved-guard";
 import {
 	useGetApbdesYear,
 	useListApbdesYears,
@@ -59,7 +60,8 @@ const REALISATION = "realisasi";
 
 const HEAD = {
 	title: "Ringkasan APBDes",
-	description: "Per tahun anggaran, dalam rupiah penuh.",
+	description:
+		"Per tahun anggaran, dalam rupiah penuh. Yang disimpan langsung tampil di situs.",
 };
 
 function ApbdesPage() {
@@ -110,7 +112,9 @@ function ApbdesPage() {
 								label: String(value),
 							}))}
 							value={String(year)}
-							onValueChange={(value) => value && setPicked(Number(value))}
+							onValueChange={(value) =>
+								value && leaveForm(() => setPicked(Number(value)))
+							}
 						>
 							<SelectTrigger aria-label="Tahun anggaran" className="w-40">
 								<SelectValue />
@@ -127,7 +131,7 @@ function ApbdesPage() {
 					<Button
 						type="button"
 						variant="outline"
-						onClick={() => setAskYear(true)}
+						onClick={() => leaveForm(() => setAskYear(true))}
 					>
 						Tahun anggaran baru
 					</Button>
@@ -301,7 +305,7 @@ function YearView({ year }: Readonly<{ year: number }>) {
 			<Tabs
 				className="flex-1"
 				value={current}
-				onValueChange={(value) => setTab(String(value))}
+				onValueChange={(value) => leaveForm(() => setTab(String(value)))}
 			>
 				<div className="flex flex-wrap items-center justify-between gap-3">
 					<TabsList className="h-auto flex-wrap">
@@ -323,10 +327,12 @@ function YearView({ year }: Readonly<{ year: number }>) {
 						<Button
 							type="button"
 							variant="outline"
-							onClick={() => {
-								setAdding(true);
-								setTab(NEW_VERSION);
-							}}
+							onClick={() =>
+								leaveForm(() => {
+									setAdding(true);
+									setTab(NEW_VERSION);
+								})
+							}
 						>
 							Tambah perubahan APBDes
 						</Button>

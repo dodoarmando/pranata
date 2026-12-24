@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useCallback, useState } from "react";
 import { toast } from "sonner";
+import { SAVE_TOAST } from "@/admin/content/use-content-editor";
 import { useSudo } from "@/admin/sudo";
 import { SudoCancelled } from "@/admin/sudo-retry";
 import { errorCode } from "@/api/fetcher";
@@ -47,7 +48,7 @@ export const ACTION_LABELS: Record<Action, string> = {
 	submit: "Ajukan",
 	publish: "Terbitkan",
 	withdraw: "Tarik kembali",
-	unpublish: "Batalkan terbit",
+	unpublish: "Tarik dari situs",
 	delete: "Hapus",
 };
 
@@ -60,7 +61,7 @@ function done(transition: Transition, kind: string): string {
 		case "publish":
 			return `${kind} diterbitkan.`;
 		case "unpublish":
-			return `${kind} kembali menjadi draf.`;
+			return `${kind} ditarik dari situs dan kembali menjadi draf.`;
 	}
 }
 
@@ -77,7 +78,9 @@ export function useContentActions(opts: {
 		move: Transition,
 		summary: ContentSummary,
 		token?: string,
-	) => Promise<void>;
+		// Whether this press also created the item, as a Draft.
+		created?: boolean,
+	) => Promise<boolean>;
 	askDelete: (summary: ContentSummary) => void;
 	dialog: ReactNode;
 } {
@@ -103,7 +106,8 @@ export function useContentActions(opts: {
 		move: Transition,
 		summary: ContentSummary,
 		token: string = summary.updated_at,
-	) {
+		created = false,
+	): Promise<boolean> {
 		const mutation = { submit, withdraw, publish, unpublish }[move];
 		setBusy(true);
 		try {
@@ -111,12 +115,22 @@ export function useContentActions(opts: {
 				id: summary.id,
 				data: { updated_at: token },
 			});
-			toast.success(done(move, KIND_LABELS[summary.kind]));
+			toast.success(done(move, KIND_LABELS[summary.kind]), {
+				id: SAVE_TOAST,
+			});
 			await refreshLists();
 			onChanged?.(next);
+			return true;
 		} catch (error) {
-			toast.error(messageFor(errorCode(error) ?? "internal_error"));
+			const reason = messageFor(errorCode(error) ?? "internal_error");
+			toast.error(
+				created
+					? `Disimpan sebagai draf, belum ${move === "publish" ? "terbit" : "diajukan"}.`
+					: reason,
+				{ id: SAVE_TOAST, description: created ? reason : undefined },
+			);
 			await refreshLists();
+			return false;
 		} finally {
 			setBusy(false);
 		}

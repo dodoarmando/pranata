@@ -10,6 +10,7 @@ import { downscaleImage } from "@/lib/downscale-image";
 import { messageFor } from "@/lib/errors";
 import { PollGaveUp, PollTimedOut, waitUntilReady } from "@/lib/poll";
 import { UploadTimeout, uploadWithProgress } from "@/lib/upload-request";
+import { useReportUpload } from "@/lib/uploads";
 
 export type Phase =
 	| "queued"
@@ -99,6 +100,10 @@ export function ImageUpload({
 			abort.current?.abort();
 		};
 	}, []);
+
+	useReportUpload(
+		items.some((item) => item.phase !== "ready" && item.phase !== "failed"),
+	);
 
 	const patch = useCallback((key: number, change: Partial<UploadItem>) => {
 		if (!alive.current) return;

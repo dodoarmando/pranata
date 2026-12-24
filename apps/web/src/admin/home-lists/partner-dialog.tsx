@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { toast } from "sonner";
 import { failureMessage, fieldMessages } from "@/admin/home-lists/shared";
+import { SaveButton } from "@/admin/page";
 import type { MediaRef, Partner } from "@/api/generated/model";
 import {
 	useCreatePartner,
@@ -94,6 +96,7 @@ function PartnerForm({
 			if (Object.keys(fields).length === 0) setFailure(failureMessage(error));
 			return;
 		}
+		toast.success("Mitra disimpan.");
 		await onSaved();
 		onClose();
 	}
@@ -167,9 +170,7 @@ function PartnerForm({
 				<Button type="button" variant="outline" onClick={onClose}>
 					Batal
 				</Button>
-				<Button type="submit" disabled={incomplete || pending}>
-					{pending ? "Menyimpan…" : "Simpan"}
-				</Button>
+				<SaveButton pending={pending} disabled={incomplete} />
 			</DialogFooter>
 		</form>
 	);

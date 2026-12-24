@@ -1,5 +1,10 @@
 import { describe, expect, it } from "@rstest/core";
-import { contrastWithWhite } from "./colour";
+import {
+	contrastWithWhite,
+	isHexColour,
+	MIN_CONTRAST,
+	VILLAGE_COLOURS,
+} from "./colour";
 
 describe("contrastWithWhite", () => {
 	it("reads the product colour with white text", () => {
@@ -17,5 +22,14 @@ describe("contrastWithWhite", () => {
 
 	it("counts a malformed value as white", () => {
 		expect(contrastWithWhite("#06d")).toBeCloseTo(1, 3);
+	});
+});
+
+describe("VILLAGE_COLOURS", () => {
+	it("offers only colours the API accepts", () => {
+		for (const { name, hex } of VILLAGE_COLOURS) {
+			expect(isHexColour(hex), name).toBe(true);
+			expect(contrastWithWhite(hex), name).toBeGreaterThanOrEqual(MIN_CONTRAST);
+		}
 	});
 });

@@ -53,8 +53,8 @@ describe("visibleNav", () => {
 		expect(menuOf(ALL)).toEqual([
 			["Konten situs", ["Berita", "Pengumuman", "Agenda", "Galeri", "Halaman"]],
 			[
-				"Beranda situs",
-				["Hero beranda", "Sambutan Kepala Desa", "Tautan cepat", "Mitra"],
+				"Halaman depan",
+				["Foto pembuka", "Sambutan Kepala Desa", "Tautan cepat", "Mitra"],
 			],
 			[
 				"Informasi publik",

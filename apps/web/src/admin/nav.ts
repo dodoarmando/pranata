@@ -138,11 +138,11 @@ export const NAV: NavGroup[] = [
 		],
 	},
 	{
-		label: "Beranda situs",
+		label: "Halaman depan",
 		icon: LayoutTemplateIcon,
 		items: [
 			{
-				label: "Hero beranda",
+				label: "Foto pembuka",
 				icon: PanelTopIcon,
 				to: "/admin/situs/hero",
 				site: "/",

@@ -175,6 +175,10 @@ export function PhotoBatchUpload({
 		pump();
 	}
 
+	// Once a photo stands in the album below, its row here has said its piece.
+	const shown = items.filter((item) => item.attach !== "done");
+	const finished = items.length - shown.length;
+
 	return (
 		<div className="flex flex-col gap-3">
 			<FilePicker
@@ -188,9 +192,18 @@ export function PhotoBatchUpload({
 				<ImagePlusIcon />
 				Tambah foto
 			</FilePicker>
-			{items.length > 0 ? (
+			{finished > 0 ? (
+				<p role="status" className="flex items-center gap-2 text-sm">
+					<CheckCircle2Icon
+						aria-hidden="true"
+						className="size-4 text-primary"
+					/>
+					{finished} foto ditambahkan ke album.
+				</p>
+			) : null}
+			{shown.length > 0 ? (
 				<ul className="flex flex-col gap-3" aria-live="polite">
-					{items.map((item) => (
+					{shown.map((item) => (
 						<li
 							key={item.key}
 							className="flex flex-col gap-1.5 text-sm/relaxed"

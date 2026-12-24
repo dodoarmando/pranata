@@ -1,6 +1,8 @@
+import { TriangleAlertIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { AmountsForm } from "@/admin/amounts-form";
 import { FormSection } from "@/admin/page";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
@@ -45,6 +47,8 @@ export function AmountField({
 				aria-describedby={`${id}-error`}
 				value={form.text[line]}
 				onChange={(event) => form.change(line, event.target.value)}
+				placeholder="0"
+				onFocus={() => form.focus(line)}
 				onBlur={() => form.blur(line)}
 			/>
 			<p
@@ -101,6 +105,17 @@ export function AmountsCards({
 					<Figure label="Surplus/defisit" value={sums.surplus} />
 					<Figure label="Sisa lebih (SiLPA)" value={sums.remaining} />
 				</dl>
+				{sums.remaining < 0 ? (
+					<Alert>
+						<TriangleAlertIcon aria-hidden="true" />
+						<AlertTitle>Anggaran belum seimbang</AlertTitle>
+						<AlertDescription>
+							Belanja melebihi pendapatan dan pembiayaan sebesar{" "}
+							{formatRupiah(-sums.remaining)}. Periksa lagi angkanya sebelum
+							disimpan.
+						</AlertDescription>
+					</Alert>
+				) : null}
 			</FormSection>
 		</>
 	);

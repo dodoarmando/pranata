@@ -224,10 +224,12 @@ test.describe("events", () => {
 		await expect(page).toHaveURL(ID_PATH);
 		await expect(page.getByText(/^Alamat: \/agenda\//)).toBeVisible();
 
-		await page.getByRole("button", { name: "Batalkan agenda" }).click();
-		const dialog = page.getByRole("dialog", { name: `Batalkan ${title}?` });
+		await page.getByRole("button", { name: "Tandai dibatalkan" }).click();
+		const dialog = page.getByRole("dialog", {
+			name: `Tandai ${title} dibatalkan?`,
+		});
 		await dialog.getByLabel("Catatan pembatalan").fill("Hujan deras");
-		await dialog.getByRole("button", { name: "Batalkan agenda" }).click();
+		await dialog.getByRole("button", { name: "Tandai dibatalkan" }).click();
 		await expect(page.getByText("Dibatalkan", { exact: true })).toBeVisible();
 		await expect(page.getByText("Hujan deras")).toBeVisible();
 
@@ -238,7 +240,7 @@ test.describe("events", () => {
 
 		// Taking it back from the list's row menu.
 		await page.getByRole("button", { name: `Menu ${title}` }).click();
-		await page.getByRole("menuitem", { name: "Batalkan pembatalan" }).click();
+		await page.getByRole("menuitem", { name: "Jadikan aktif lagi" }).click();
 		await expect(row).toBeVisible();
 		await expect(row.getByText("Dibatalkan")).toHaveCount(0);
 	});
@@ -453,12 +455,15 @@ test.describe("albums", () => {
 		await phone.goto(`${ALBUMS}/baru`);
 		await phone.getByLabel("Judul", { exact: true }).fill(title);
 		await phone.getByLabel("Tanggal kegiatan").fill("2026-08-17");
-		await phone.getByRole("button", { name: "Tindakan lain" }).click();
-		await phone.getByRole("menuitem", { name: "Simpan draf" }).click();
+		await phone.getByRole("button", { name: "Lanjut tambah foto" }).click();
 		await expect(phone).toHaveURL(ID_PATH);
 
 		// The upload button spans the width of the card on a phone.
-		const upload = phone.getByRole("button", { name: "Tambah foto" });
+		const upload = phone.getByRole("button", {
+			name: "Tambah foto",
+			exact: true,
+		});
+		await expect(upload).toBeVisible();
 		const width = (await upload.boundingBox())?.width ?? 0;
 		expect(width).toBeGreaterThan(280);
 
@@ -551,7 +556,7 @@ test.describe("albums", () => {
 			.getByLabel("Judul", { exact: true })
 			.fill(`Urutan foto setelah gagal ${tag()}`);
 		await admin.getByLabel("Tanggal kegiatan").fill("2026-08-18");
-		await admin.getByRole("button", { name: "Simpan draf" }).click();
+		await admin.getByRole("button", { name: "Lanjut tambah foto" }).click();
 		await expect(admin).toHaveURL(ID_PATH);
 		const id = admin.url().split("/").at(-1);
 
@@ -642,9 +647,11 @@ test.describe("important contacts", () => {
 		await dialog.getByLabel("Telepon").fill("0761 123 456");
 		await dialog.getByLabel("Keterangan").fill("Layanan kesehatan desa.");
 		await dialog.getByRole("button", { name: "Terbitkan" }).click();
-		// The dialog moves to the saved contact: it can be unpublished now.
+		// Published: nothing is left to do here, so the dialog closes.
+		await expect(dialog).toHaveCount(0);
+		await admin.getByRole("button", { name: NAME, exact: true }).click();
 		await expect(
-			dialog.getByRole("button", { name: "Batalkan terbit" }),
+			dialog.getByRole("button", { name: "Tarik dari situs" }),
 		).toBeVisible();
 		await expect(dialog.getByLabel("Nama", { exact: true })).toHaveValue(NAME);
 		expect((await analyzeAxe(admin)).violations).toEqual([]);
@@ -710,9 +717,7 @@ test.describe("transparency documents", () => {
 			.fill("Anggaran pendapatan dan belanja.");
 		expect((await analyzeAxe(admin)).violations).toEqual([]);
 		await dialog.getByRole("button", { name: "Terbitkan" }).click();
-		await expect(
-			dialog.getByRole("button", { name: "Batalkan terbit" }),
-		).toBeVisible();
+		await expect(dialog).toHaveCount(0);
 
 		const listed = await admin.request.get("/api/public/documents?year=2027");
 		const page = (await listed.json()) as {
@@ -725,10 +730,11 @@ test.describe("transparency documents", () => {
 		expect(served.status()).toBe(200);
 		expect(served.headers()["content-type"]).toContain("application/pdf");
 
-		await dialog.getByRole("button", { name: "Batalkan terbit" }).click();
+		await admin.getByRole("button", { name: TITLE, exact: true }).click();
+		await dialog.getByRole("button", { name: "Tarik dari situs" }).click();
 		const confirm = admin.getByRole("alertdialog");
 		if (await confirm.isVisible().catch(() => false)) {
-			await confirm.getByRole("button", { name: "Batalkan terbit" }).click();
+			await confirm.getByRole("button", { name: "Tarik dari situs" }).click();
 		}
 		await expect(
 			dialog.getByRole("button", { name: "Terbitkan" }),
@@ -775,6 +781,47 @@ test.describe("apbdes", () => {
 
 	test.afterEach(async ({ page }) => {
 		await removeYear(await arrange(page.request));
+	});
+
+	test("a figure typed over the 0 is not joined to it", async ({ page }) => {
+		await page.goto("/admin/situs/apbdes");
+		await page.getByRole("button", { name: "Tahun anggaran baru" }).click();
+		await page
+			.getByLabel("Tahun anggaran", { exact: true })
+			.last()
+			.fill("2031");
+		await page.getByRole("button", { name: "Lanjut" }).click();
+		await page.getByRole("button", { name: "Isi APBDes awal" }).click();
+		const field = page.getByLabel("Dana Desa", { exact: true });
+		await expect(field).toHaveValue("0");
+		// Where a mouse lands: before the 0, in the middle, and after it.
+		const width = (await field.boundingBox())?.width ?? 0;
+		for (const x of [6, width / 2, width - 6]) {
+			await field.click({ position: { x, y: 10 } });
+			await page.keyboard.type("45000000");
+			await page.keyboard.press("Tab");
+			await expect(field).toHaveValue("45.000.000");
+			await field.fill("0");
+			await page.keyboard.press("Tab");
+			await expect(field).toHaveValue("0");
+		}
+
+		// Spending without income to match is said before it is saved.
+		await page
+			.getByLabel("Pembinaan Kemasyarakatan", { exact: true })
+			.fill("20000000");
+		await expect(page.getByText("Anggaran belum seimbang")).toBeVisible();
+
+		// Nor is what was typed lost without a word.
+		await page.getByRole("link", { name: "Kontak penting" }).click();
+		const ask = page.getByRole("dialog", { name: "Perubahan belum disimpan" });
+		await ask.getByRole("button", { name: "Tetap di sini" }).click();
+		await expect(
+			page.getByLabel("Pembinaan Kemasyarakatan", { exact: true }),
+		).toHaveValue("20.000.000");
+		await page.getByRole("link", { name: "Kontak penting" }).click();
+		await ask.getByRole("button", { name: "Tinggalkan" }).click();
+		await expect(page).toHaveURL(/\/admin\/situs\/kontak$/);
 	});
 
 	test("apbdes year with an amendment and realisation", async ({
@@ -945,9 +992,7 @@ test.describe("home page lists", () => {
 		await dialog.getByLabel("Teks").fill("Luar");
 		await dialog.getByLabel("Tujuan").fill("https://luar.id");
 		await dialog.getByRole("button", { name: "Simpan" }).click();
-		await expect(
-			dialog.getByText("Tujuan harus alamat di situs ini, diawali /."),
-		).toBeVisible();
+		await expect(dialog.getByText(/^Pilih halaman dari daftar/)).toBeVisible();
 		await dialog.getByRole("button", { name: "Batal" }).click();
 		await moveUp(page, `Naikkan ${history}`, getReorderQuickLinksUrl());
 		await expect(
@@ -1015,7 +1060,7 @@ test.describe("home hero and head's welcome", () => {
 		await setHero(await arrange(page.request));
 		await page.goto(HERO);
 		await expect(
-			page.getByRole("heading", { name: "Hero beranda", level: 1 }),
+			page.getByRole("heading", { name: "Foto pembuka", level: 1 }),
 		).toBeVisible();
 		await page.getByLabel("Judul", { exact: true }).fill(heading);
 		await page.getByLabel("Teks tombol").fill("Profil");
@@ -1030,7 +1075,7 @@ test.describe("home hero and head's welcome", () => {
 		await page.getByLabel("Tujuan tombol").fill("/halaman/profil");
 		await page.getByLabel("Subjudul").fill("Desa yang rukun.");
 		await page.getByRole("button", { name: "Simpan", exact: true }).click();
-		await expect(page.getByText("Hero beranda disimpan.")).toBeVisible();
+		await expect(page.getByText("Foto pembuka disimpan.")).toBeVisible();
 
 		const village = await page.request.get("/api/public/village");
 		expect(village.ok()).toBeTruthy();
@@ -1225,8 +1270,11 @@ test.describe("editor accessibility", () => {
 			const path = `/admin/situs/${kind}/baru`;
 			await page.goto(path);
 			await expect(page.getByLabel("Judul", { exact: true })).toBeVisible();
+			// An album gets its photos before it can be published.
 			await expect(
-				page.getByRole("button", { name: "Terbitkan" }),
+				page.getByRole("button", {
+					name: kind === "galeri" ? "Lanjut tambah foto" : "Terbitkan",
+				}),
 			).toBeVisible();
 			// The rich text editor loads after the form.
 			if (kind !== "galeri") {

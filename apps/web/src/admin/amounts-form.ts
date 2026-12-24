@@ -30,6 +30,13 @@ export function useAmountsForm(initial: LineValues) {
 		setErrors((current) => ({ ...current, [key]: undefined }));
 	}
 
+	// A line at 0 empties, so what is typed next is not joined to the 0.
+	function focus(key: LineKey) {
+		setText((current) =>
+			current[key] === "0" ? { ...current, [key]: "" } : current,
+		);
+	}
+
 	function blur(key: LineKey) {
 		const parsed = parseRupiah(text[key]);
 		if (parsed === null) {
@@ -69,7 +76,7 @@ export function useAmountsForm(initial: LineValues) {
 		setErrors({});
 	}
 
-	return { text, values, errors, change, blur, check, show, reset };
+	return { text, values, errors, change, focus, blur, check, show, reset };
 }
 
 export type AmountsForm = ReturnType<typeof useAmountsForm>;

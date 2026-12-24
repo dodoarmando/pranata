@@ -516,7 +516,9 @@ test.describe("a user who is not an administrator", () => {
 		).toBeVisible();
 		await page.getByLabel("Sampai").fill("2026-01-01");
 		await page.getByLabel("Dari").fill("2026-02-01");
-		await expect(page.getByText("Rentang tanggal tidak valid.")).toBeVisible();
+		await expect(
+			page.getByText("Tanggal selesai harus sesudah tanggal mulai."),
+		).toBeVisible();
 		await expect(page.getByRole("dialog")).toHaveCount(0);
 		await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
 
@@ -527,7 +529,9 @@ test.describe("a user who is not an administrator", () => {
 		);
 		await page.getByLabel("Dari").fill("2025-12-01");
 		await answered;
-		await expect(page.getByText("Rentang tanggal tidak valid.")).toBeHidden();
+		await expect(
+			page.getByText("Tanggal selesai harus sesudah tanggal mulai."),
+		).toBeHidden();
 		expect(ranged.filter((url) => !url.includes("from=2025-12-01"))).toEqual(
 			[],
 		);

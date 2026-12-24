@@ -11,6 +11,7 @@ import {
 } from "@/admin/apbdes/shared";
 import { FormSection } from "@/admin/page";
 import { useStaleWrite } from "@/admin/stale-write";
+import { leaveForm, useUnsavedGuard } from "@/admin/unsaved-guard";
 import {
 	getApbdesYear,
 	getGetApbdesYearQueryKey,
@@ -74,7 +75,9 @@ export function RealisationEditor({
 				<Select
 					items={SEMESTERS}
 					value={semester}
-					onValueChange={(value) => value && setSemester(value)}
+					onValueChange={(value) =>
+						value && leaveForm(() => setSemester(value))
+					}
 				>
 					<SelectTrigger aria-label="Semester" className="w-72">
 						<SelectValue />
@@ -187,6 +190,8 @@ function SemesterForm({
 		},
 	});
 
+	const guard = useUnsavedGuard(form.values, updatedAt);
+
 	async function submit() {
 		if (!form.check()) return;
 		try {
@@ -218,6 +223,7 @@ function SemesterForm({
 				)}
 			/>
 			{stale.dialog}
+			{guard}
 			<SaveBar pending={put.isPending} onSave={() => void submit()}>
 				{existing ? (
 					<Button

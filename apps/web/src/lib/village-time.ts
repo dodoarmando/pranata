@@ -75,6 +75,27 @@ export function fromZonedInput(
 	return `${new Date(ms).toISOString().slice(0, 19)}Z`;
 }
 
+interface ClockInput {
+	date: string;
+	time: string;
+}
+
+// The end that keeps an event as long as it was when its start moves. All
+// three are readings of the same clock, so no zone is needed. An input left
+// blank, or an end that was before the start, stays as it is.
+export function shiftEnd(
+	from: ClockInput,
+	to: ClockInput,
+	end: ClockInput,
+): ClockInput {
+	const wall = ({ date, time }: ClockInput) => Date.parse(`${date}T${time}Z`);
+	const length = wall(end) - wall(from);
+	const moved = wall(to) + length;
+	if (Number.isNaN(moved) || length < 0) return end;
+	const iso = new Date(moved).toISOString();
+	return { date: iso.slice(0, 10), time: iso.slice(11, 16) };
+}
+
 // Where a period of days lies relative to today in the zone, as the API
 // decides it for the Announcements tabs.
 export function periodEffect(

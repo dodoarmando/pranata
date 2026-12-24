@@ -4,6 +4,7 @@ import {
 	headTitle,
 	regencyLabel,
 	unitNumber,
+	withoutTerm,
 } from "./region-labels";
 
 describe("region labels", () => {
@@ -30,5 +31,18 @@ describe("region labels", () => {
 		expect(regencyLabel("Kota Administrasi Jakarta Pusat")).toBe(
 			"Kota Administrasi Jakarta Pusat",
 		);
+	});
+});
+
+describe("withoutTerm", () => {
+	it("drops the word the site writes in front itself", () => {
+		expect(withoutTerm("Dusun Mekar Sari", "Dusun")).toBe("Mekar Sari");
+		expect(withoutTerm(" dusun  Mekar", "Dusun")).toBe("Mekar");
+	});
+
+	it("keeps a name that only starts alike, or is nothing but the word", () => {
+		expect(withoutTerm("Dusunan", "Dusun")).toBe("Dusunan");
+		expect(withoutTerm("Dusun", "Dusun")).toBe("Dusun");
+		expect(withoutTerm("Mekar Dusun Baru", "Dusun")).toBe("Mekar Dusun Baru");
 	});
 });

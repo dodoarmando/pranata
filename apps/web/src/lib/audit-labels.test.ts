@@ -212,7 +212,7 @@ const EXAMPLES: Record<
 	"Head's welcome updated": [
 		["village", "Head's welcome updated", "Sambutan Kepala Desa"],
 	],
-	"Home hero updated": [["village", "Home hero updated", "Hero beranda"]],
+	"Home hero updated": [["village", "Home hero updated", "Foto pembuka"]],
 	"Issued an Access Link for {}": [
 		["user", "Issued an Access Link for budi", "Pengguna budi"],
 	],
