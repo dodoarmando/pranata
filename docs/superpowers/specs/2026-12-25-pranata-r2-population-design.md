@@ -1,7 +1,7 @@
 # Pranata R2 (Population) — Design
 
 - Date: 2026-12-25
-- Status: Draft, awaiting approval
+- Status: Approved on 2026-12-25
 - Scope: R2: residents and families, population events, the monthly recap, printed books and lists, public figures, and what protects all of it. Letters (R3) come after and read from these records.
 - Inputs: section 7 of `2026-11-24-pranata-r1-cms-design.md`, ADR 0005, the archived attempt (`pranata-archive`: `CONTEXT.md`, ADRs 0003 and 0004, `docs/research/`), and the brainstorming conversation of 2026-12-25.
 - Amends in `2026-11-24-pranata-r1-cms-design.md`: D-04, D-21, D-33, D-35, D-53, D-56, D-58 and the R2 row of section 7. Each is edited there by the PR that makes the change. Every other R1 decision (UI components, audit, tests, CI, budgets) applies to R2 as it stands.
