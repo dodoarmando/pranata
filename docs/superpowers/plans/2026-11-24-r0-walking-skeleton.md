@@ -617,6 +617,17 @@ Plans are named after their release. This plan is R0 (the walking skeleton). The
 
 **Not built:** D-05 (WordPress import is a non-goal).
 
+## R2 roadmap
+
+The R2 design is `docs/superpowers/specs/2026-12-25-pranata-r2-population-design.md`; its section 7 explains the order. Each plan is written with the writing-plans skill once the plan before it has landed.
+
+| Plan | Scope | Decisions |
+|---|---|---|
+| R2-A Protected server | Encrypted volume unlocked by hand, the resident data switch, the guide's requirements, readers first for Permissions and the Audit Log, strict trace per release | D-64, D-65, D-66, D-69, D-70, D-71, D-93 |
+| R2-B Residents and Families | Permissions and masking, the family screen, value lists, search, the Check List and filtered lists, the PDF engine and its measurement, demo residents | D-61, D-62, D-63, D-67, D-68, D-69, D-70, D-71, D-72, D-73, D-74, D-75, D-76, D-77, D-84, D-85, D-87, D-88, D-90 |
+| R2-C Events and books | The lock, Population Events, Internal Moves, splits and joins, the Monthly Recap, books B.1 to B.4, Temporary Stays, stored public figures | D-61, D-62, D-73, D-78, D-80, D-81, D-82, D-83, D-84, D-86, D-87, D-88, D-89, D-90, D-91, D-92 |
+| R2-D Public figures and import | The public page and home page section, spreadsheet import before the lock | D-61, D-79, D-89, D-90 |
+
 ---
 
 ## Carry-over into R1 plans

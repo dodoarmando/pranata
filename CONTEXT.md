@@ -74,6 +74,76 @@ _Avoid_: Ranking, IDM score (for current editions)
 A place of public interest shown on the village map, such as a school, health post, mosque or field, with a name, category and coordinates; deactivated, never deleted, once published.
 _Avoid_: POI, place, marker, titik penting (in code)
 
+### Population
+
+**Resident**:
+A person recorded as living in the Village, with an NIK when one is known; once the Baseline is locked never deleted, only made inactive by a Death or a Departure.
+_Avoid_: Citizen, person, warga, penduduk (in code)
+
+**NIK**:
+A person's 16-digit national identity number, unique across every Resident the Installation has ever recorded.
+_Avoid_: ID number, KTP number
+
+**Family**:
+One family card (Kartu Keluarga): its number, which may not be known yet, its head, and its address at one RT; every active Resident belongs to exactly one.
+_Avoid_: Household, KK (in code), keluarga (in code)
+
+**Check List**:
+The printed list of one RT's Families, without NIK or family card numbers, that the RT head marks by hand before the Baseline is locked.
+_Avoid_: Verification form, daftar periksa (in code)
+
+**Baseline**:
+The population as it stood when the Village locked its initial data, which is the opening balance of the first Monthly Recap; after it, people join only through Births and Arrivals.
+_Avoid_: Initial data (once locked), go-live, opening import
+
+**Population Event**:
+A dated Birth, Death, Arrival or Departure of one Resident: after the Baseline, the only thing that changes how many people the Village has. It is voided with a reason, never edited or deleted.
+_Avoid_: Event (reserved for village activities), mutation, peristiwa (in code)
+
+**Birth**:
+The Population Event that adds a newborn to a Family of the Village, wherever the birth took place.
+_Avoid_: Kelahiran, lahir (in code)
+
+**Death**:
+The Population Event that makes a Resident inactive because they died.
+_Avoid_: Kematian, meninggal (in code)
+
+**Arrival**:
+The Population Event that adds a person moving into the Village, reopening their earlier Resident record if they once lived here.
+_Avoid_: Kedatangan, datang (in code), move in
+
+**Departure**:
+The Population Event that makes a Resident inactive because they moved out of the Village.
+_Avoid_: Kepindahan, pindah (in code), move out, transfer
+
+**Internal Move**:
+A dated change of a Family's RT inside the Village, because the Family moved or because the region tree changed; it is not a Population Event.
+_Avoid_: Region correction, transfer, mutation
+
+**Monthly Recap**:
+The per-Hamlet count of Residents and Families for one month with everything that changed it (Permendagri 47/2016 book B.3).
+_Avoid_: Monthly report, rekap (in code)
+
+**Sent**:
+The state of a Monthly Recap that has been reported to the district; it is frozen, and a later change dated in that month counts in the first month not yet Sent.
+_Avoid_: Final, closed, terkirim (in code)
+
+**Resident Register**:
+The book of all active Residents, Family by Family (Permendagri 47/2016 book B.1).
+_Avoid_: Buku induk (in code), population list
+
+**Mutation Register**:
+The month-by-month book of Population Events that are not voided (Permendagri 47/2016 book B.2).
+_Avoid_: Buku mutasi (in code), event log
+
+**Temporary Stay**:
+One stay in the Village by a person who is not a Resident, from arrival to departure, recorded with their host; voided with a reason, never deleted, and never part of a population count.
+_Avoid_: Temporary Resident, visitor, guest, penduduk sementara (in code)
+
+**Temporary Stay Register**:
+The yearly book of Temporary Stays that are not voided, in order of arrival (Permendagri 47/2016 book B.4).
+_Avoid_: Buku penduduk sementara (in code), guest book
+
 ### Website
 
 **Draft**:
@@ -196,4 +266,4 @@ _Avoid_: Activity log, history
 
 ## Reserved for later releases
 
-These terms are defined in the archived attempt and will be restated here when their release is designed: Resident, NIK, Family, Population Event (Birth, Death, Arrival, Departure), Baseline, Monthly Recap, Sent, Resident Register, Mutation Register, Temporary Stay (R2); Letter Type, Layout, Service Letter, Recorded Letter, Letter Number, Issued, Cancelled, Verification Code, Outgoing Letter Agenda (R3); Letter Request, Complaint (R4); Retention Schedule, Destruction (R2).
+These terms are defined in the archived attempt and will be restated here when their release is designed: Letter Type, Layout, Service Letter, Recorded Letter, Letter Number, Issued, Cancelled, Verification Code, Outgoing Letter Agenda, Retention Schedule, Destruction (R3); Letter Request, Complaint (R4).
