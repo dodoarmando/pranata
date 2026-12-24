@@ -131,7 +131,7 @@ Every decision has an ID. The implementation plan must reference each ID from at
 
 **D-08 Page weight.** Lighthouse mobile performance ≥ 90 on home, news detail and gallery album. The shared entry chunk stays at or below 120 KB gzip, and the first load of each public route, counting every script it loads, at or below 135 KB gzip (amended 2026-12-08 in plan R1-D, where the framework alone is about 110 KB of the entry chunk; raised from 130 KB to 135 KB on 2026-12-09, because every public route adds its stub to the shared entry chunk). Public routes may not import admin modules. *Check:* Lighthouse CI; size-limit on the entry chunk; a Playwright budget test per public route; import-boundary lint rule.
 
-**D-09 Accessibility.** WCAG 2.2 AA. An accessibility panel on public pages (text size, high contrast, solid backgrounds, underlined links, wider spacing) is applied before first paint, as in the prototype. *Check:* axe in Playwright with zero violations on every public route and admin screen; e2e test of the panel.
+**D-09 Accessibility.** WCAG 2.2 AA. An accessibility panel on public pages (text size, high contrast, solid backgrounds, underlined links, wider spacing) is applied before first paint, as in the prototype. It opens from the header (amended 2026-12-24 in the visual redesign: as a tab floating over the page it covered controls on phones). *Check:* axe in Playwright with zero violations on every public route and admin screen; e2e test of the panel.
 
 ### 6.2 Architecture
 
@@ -160,7 +160,7 @@ Every decision has an ID. The implementation plan must reference each ID from at
 
 **D-19 SEO.** `sitemap.xml`, RSS for News Posts, canonical URLs, Open Graph and Twitter cards with the cover image, structured data for articles and events, and a real 404. *Check:* e2e and unit tests.
 
-**D-20 Self-hosted fonts.** Geist is bundled (e.g. via Fontsource); no requests to Google Fonts or other third parties from public pages. *Check:* e2e asserts no third-party requests on public pages, except YouTube after a click.
+**D-20 Self-hosted fonts.** Fonts are bundled via Fontsource: Marcellus and Plus Jakarta Sans on the public site, JetBrains Mono in the admin (amended 2026-12-24 in the visual redesign; Geist before); no requests to Google Fonts or other third parties from public pages. *Check:* e2e asserts no third-party requests on public pages, except YouTube after a click.
 
 ### 6.3 Domain rules
 
@@ -223,7 +223,7 @@ Every decision has an ID. The implementation plan must reference each ID from at
 
 ### 6.5 Quality
 
-**D-38 UI components only through `components/ui`.** shadcn components (Base UI variant) are installed in `apps/web/src/components/ui`. Feature code may not use raw `<button>`, `<input>`, `<select>`, `<textarea>` or `<dialog>`; a Biome GritQL rule enforces this. The visual language follows the prototype (admin: shadcn neutral; public: the prototype's green theme, driven by the village's primary colour). *Check:* CI lint; ADR 0008. This is the direct answer to archive issue #77.
+**D-38 UI components only through `components/ui`.** shadcn components (Base UI variant) are installed in `apps/web/src/components/ui`. Feature code may not use raw `<button>`, `<input>`, `<select>`, `<textarea>` or `<dialog>`; a Biome GritQL rule enforces this. The visual language follows the visual redesign (`2026-12-24-visual-redesign-design.md`, amended 2026-12-24; the prototype before): shadcn's Lyra style in neutral for the admin, and a public site whose palette derives from the village's primary colour. *Check:* CI lint; ADR 0008. This is the direct answer to archive issue #77.
 
 **D-39 TDD for domain rules.** D-21 to D-29, D-31 and D-33 are written test-first. Rust integration tests run against a real PostgreSQL (`sqlx::test`). SQL is written with SQLx's compile-time checked macros (`query!`, `query_as!`, `query_scalar!`), with the offline data in `.sqlx/` committed and verified by `cargo sqlx prepare --check`; runtime-built queries are allowed only where SQL must be assembled dynamically, with a comment saying why. *Check:* CI `test` job; review.
 
