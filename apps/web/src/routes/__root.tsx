@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { ErrorPage } from "@/components/site/error-page";
 import { NONCE_PLACEHOLDER } from "@/lib/nonce";
 import { A11Y_PREPAINT } from "@/lib/site/a11y-prepaint";
-import "@/styles.css";
+import "@/styles/site.css";
 
 export const Route = createRootRoute({
 	head: () => ({

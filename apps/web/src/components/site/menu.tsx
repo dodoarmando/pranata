@@ -17,7 +17,7 @@ import { pushEscape } from "@/lib/site/escape";
 import { keyed } from "@/lib/site/keys";
 import type { MenuEntry } from "@/lib/site/menu";
 
-// The width from which the menu is a bar instead of a drawer (styles.css).
+// The width from which the menu is a bar instead of a drawer (styles/site/chrome.css).
 const DESKTOP = "(min-width: 64rem)";
 
 type SiteMenuProps = {
