@@ -694,6 +694,8 @@ async fn summary_rows(
              AND ($10::text IS NULL OR p.parent_menu = $10)
              AND ($11::smallint IS NULL OR td.fiscal_year = $11)
            ORDER BY CASE WHEN $10::text IS NOT NULL THEN p.menu_position END,
+                    CASE WHEN $8::text = 'upcoming' THEN e.starts_at END,
+                    CASE WHEN $8::text = 'past' THEN e.starts_at END DESC,
                     CASE WHEN $10::text IS NULL THEN c.updated_at END DESC,
                     c.id DESC
            LIMIT $12 OFFSET $13"#,
