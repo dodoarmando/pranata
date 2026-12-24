@@ -44,6 +44,7 @@ import {
 	SLUG_PREFIX,
 } from "@/lib/content-labels";
 import { messageFor } from "@/lib/errors";
+import { useUploading } from "@/lib/uploads";
 
 // What the primary button does, first match wins.
 const PRIMARY: Action[] = [
@@ -134,6 +135,11 @@ export function PublicationBar({
 			{/* One line, however long the address: the bar covers what is under it. */}
 			<div className="flex max-w-full min-w-0 items-center gap-3 text-sm/relaxed max-md:w-full md:order-last">
 				<StatusBadge status={summary.status} />
+				{dirty ? (
+					<span className="shrink-0 font-medium text-warning">
+						Belum disimpan
+					</span>
+				) : null}
 				{summary.slug && prefix ? (
 					<>
 						<span className="min-w-0 truncate text-muted-foreground max-md:flex-1">
@@ -198,7 +204,7 @@ function ActionRow({
 	rest,
 	canDelete,
 	extras = [],
-	busy,
+	busy: working,
 	label,
 	onRun,
 }: Readonly<{
@@ -211,6 +217,8 @@ function ActionRow({
 	onRun: (action: Action) => void;
 }>) {
 	const mobile = useIsMobile();
+	const uploading = useUploading();
+	const busy = working || uploading;
 	const menuItems = mobile ? rest : [];
 	if (!primary && !canDelete && extras.length === 0) return null;
 	return (
@@ -223,7 +231,11 @@ function ActionRow({
 					disabled={busy}
 					onClick={() => onRun(primary)}
 				>
-					{busy ? "Memproses…" : label(primary)}
+					{working
+						? "Memproses…"
+						: uploading
+							? "Menunggu foto…"
+							: label(primary)}
 				</Button>
 			) : null}
 			{mobile

@@ -16,7 +16,6 @@ import {
 import StarterKit from "@tiptap/starter-kit";
 import {
 	BoldIcon,
-	HeadingIcon,
 	ImageIcon,
 	ItalicIcon,
 	LinkIcon,
@@ -44,6 +43,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
 import { pickVariant } from "@/lib/media";
 import { type RichTextDoc, sanitizeDoc } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
@@ -219,6 +225,49 @@ function Divider() {
 	);
 }
 
+type Style = "text" | "h2" | "h3" | "h4";
+
+// The words Word uses for them, each shown at its weight in the list.
+const STYLES: { value: Style; label: string; className: string }[] = [
+	{ value: "text", label: "Teks biasa", className: "" },
+	{ value: "h2", label: "Judul besar", className: "text-lg font-semibold" },
+	{ value: "h3", label: "Judul sedang", className: "text-base font-semibold" },
+	{ value: "h4", label: "Judul kecil", className: "font-semibold" },
+];
+
+// What the paragraph under the cursor is, and what it becomes.
+function BlockStyle({
+	value,
+	onChange,
+}: Readonly<{ value: Style; onChange: (style: Style) => void }>) {
+	return (
+		<Select
+			items={STYLES}
+			value={value}
+			onValueChange={(next) => next && onChange(next as Style)}
+		>
+			<SelectTrigger
+				size="sm"
+				aria-label="Gaya paragraf"
+				className="w-36 shrink-0"
+			>
+				<SelectValue />
+			</SelectTrigger>
+			<SelectContent>
+				{STYLES.map((style) => (
+					<SelectItem
+						key={style.value}
+						value={style.value}
+						className={style.className}
+					>
+						{style.label}
+					</SelectItem>
+				))}
+			</SelectContent>
+		</Select>
+	);
+}
+
 const IDLE_TOOLBAR = {
 	h2: false,
 	h3: false,
@@ -313,35 +362,21 @@ export function RichTextEditor({
 				<div
 					role="toolbar"
 					aria-label="Format teks"
-					className="flex items-center gap-0.5 overflow-x-auto border-b bg-sidebar p-1"
+					className="flex flex-wrap items-center gap-0.5 border-b bg-sidebar p-1"
 				>
-					<ToolButton
-						label="Judul besar"
-						active={state.h2}
-						onClick={() =>
-							editor.chain().focus().toggleHeading({ level: 2 }).run()
-						}
-					>
-						<HeadingIcon />
-					</ToolButton>
-					<ToolButton
-						label="Judul sedang"
-						active={state.h3}
-						onClick={() =>
-							editor.chain().focus().toggleHeading({ level: 3 }).run()
-						}
-					>
-						<span className="text-sm font-semibold">H3</span>
-					</ToolButton>
-					<ToolButton
-						label="Judul kecil"
-						active={state.h4}
-						onClick={() =>
-							editor.chain().focus().toggleHeading({ level: 4 }).run()
-						}
-					>
-						<span className="text-sm font-semibold">H4</span>
-					</ToolButton>
+					<BlockStyle
+						value={state.h2 ? "h2" : state.h3 ? "h3" : state.h4 ? "h4" : "text"}
+						onChange={(style) => {
+							const chain = editor.chain();
+							if (style === "text") chain.setParagraph().run();
+							else {
+								const level = Number(style.slice(1)) as 2 | 3 | 4;
+								chain.setHeading({ level }).run();
+							}
+							// Back to the text, once the list has given the focus back.
+							setTimeout(() => editor.commands.focus());
+						}}
+					/>
 					<Divider />
 					<ToolButton
 						label="Tebal"
@@ -464,7 +499,20 @@ export function RichTextEditor({
 				open={linkOpen}
 				onOpenChange={setLinkOpen}
 				initial={String(editor.getAttributes("link").href ?? "")}
-				onSubmit={(href) => {
+				needsText={editor.state.selection.empty && !state.link}
+				onSubmit={(href, text) => {
+					if (href !== "" && editor.state.selection.empty && !state.link) {
+						editor
+							.chain()
+							.focus()
+							.insertContent({
+								type: "text",
+								text: text || href,
+								marks: [{ type: "link", attrs: { href } }],
+							})
+							.run();
+						return;
+					}
 					const chain = editor.chain().focus().extendMarkRange("link");
 					if (href === "") chain.unsetLink().run();
 					else chain.setLink({ href }).run();
@@ -490,7 +538,13 @@ export function RichTextEditor({
 							diunggah.
 						</DialogDescription>
 					</DialogHeader>
-					<ImageUpload onUploaded={insertImage} />
+					<ImageUpload
+						multiple={false}
+						onUploaded={(asset) => {
+							insertImage(asset);
+							setImageOpen(false);
+						}}
+					/>
 					<DialogFooter showCloseButton />
 				</DialogContent>
 			</Dialog>
@@ -504,12 +558,15 @@ function LinkDialog({
 	open,
 	onOpenChange,
 	initial,
+	needsText,
 	onSubmit,
 }: Readonly<{
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	initial: string;
-	onSubmit: (href: string) => void;
+	// Nothing is selected, so the link needs words of its own.
+	needsText: boolean;
+	onSubmit: (href: string, text: string) => void;
 }>) {
 	const [error, setError] = useState<string | null>(null);
 
@@ -517,15 +574,15 @@ function LinkDialog({
 		event.preventDefault();
 		// Portaled forms still bubble through the React tree.
 		event.stopPropagation();
-		const href = String(
-			new FormData(event.currentTarget).get("href") ?? "",
-		).trim();
+		const form = new FormData(event.currentTarget);
+		const href = String(form.get("href") ?? "").trim();
+		const text = String(form.get("text") ?? "").trim();
 		if (href !== "" && !SAFE_HREF.test(href)) {
 			setError("Tautan harus diawali http://, https://, mailto: atau tel:.");
 			return;
 		}
 		setError(null);
-		onSubmit(href);
+		onSubmit(href, text);
 		onOpenChange(false);
 	}
 
@@ -536,9 +593,22 @@ function LinkDialog({
 					<DialogHeader>
 						<DialogTitle>Tautan</DialogTitle>
 						<DialogDescription>
-							Pilih teks lebih dulu. Kosongkan isian untuk melepas tautan.
+							{needsText
+								? "Tulis kata yang dapat diklik dan alamat tujuannya."
+								: "Kosongkan alamat untuk melepas tautan."}
 						</DialogDescription>
 					</DialogHeader>
+					{needsText ? (
+						<div className="grid gap-2">
+							<Label htmlFor="link-text">Teks tautan</Label>
+							<Input
+								id="link-text"
+								name="text"
+								autoComplete="off"
+								placeholder="mis. Unduh formulir"
+							/>
+						</div>
+					) : null}
 					<div className="grid gap-2">
 						<Label htmlFor="link-href">Alamat tautan</Label>
 						<Input
@@ -547,7 +617,7 @@ function LinkDialog({
 							defaultValue={initial}
 							inputMode="url"
 							placeholder="https://"
-							className="h-10 md:h-8"
+							className="h-10 md:h-9"
 						/>
 						{error ? (
 							<p role="alert" className="text-sm/relaxed text-destructive">

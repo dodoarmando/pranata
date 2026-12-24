@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, useRouteContext } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
 import { Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -115,6 +115,7 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 		asDoc(profile.overview),
 	);
 	const nextKey = useRef(0);
+	const [added, setAdded] = useState<number | null>(null);
 	const draftsFrom = (texts: readonly string[]): MissionDraft[] =>
 		texts.map((text) => ({ key: nextKey.current++, text }));
 	const [vision, setVision] = useState(profile.vision ?? "");
@@ -267,7 +268,19 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 
 			<FormSection
 				title="Gambaran umum"
-				description="Pengantar singkat tentang desa di beranda situs."
+				description={
+					<>
+						Pengantar singkat di halaman Profil. Sejarah desa ditulis sebagai
+						halaman sendiri:{" "}
+						<Link
+							to="/admin/situs/halaman/baru"
+							className="text-foreground underline underline-offset-4"
+						>
+							tulis halaman sejarah
+						</Link>
+						, lalu pilih menu Profil.
+					</>
+				}
 			>
 				<RichTextEditor
 					key={editorKey}
@@ -319,6 +332,8 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 										</span>
 										<Input
 											aria-label={`Misi ${index + 1}`}
+											// The row just added is where the User types next.
+											autoFocus={mission.key === added}
 											value={mission.text}
 											onChange={(event) =>
 												setMissions((all) =>
@@ -365,12 +380,11 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 								type="button"
 								variant="outline"
 								disabled={missions.length >= MISSIONS_MAX}
-								onClick={() =>
-									setMissions((all) => [
-										...all,
-										{ key: nextKey.current++, text: "" },
-									])
-								}
+								onClick={() => {
+									const key = nextKey.current++;
+									setMissions((all) => [...all, { key, text: "" }]);
+									setAdded(key);
+								}}
 							>
 								Tambah misi
 							</Button>

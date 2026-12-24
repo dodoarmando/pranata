@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useDocumentTitle } from "@/admin/document-title";
 import { errorMessage } from "@/admin/government/error-message";
@@ -19,6 +19,7 @@ import {
 	PageLoading,
 } from "@/admin/page";
 import { RequirePermission } from "@/admin/require-permission";
+import { useUnsavedGuard } from "@/admin/unsaved-guard";
 import type {
 	Landmark,
 	LatLng,
@@ -171,6 +172,7 @@ function MapForm({ map }: Readonly<{ map: MapData }>) {
 	const [errors, setErrors] = useState<Record<string, string>>({});
 	const [draft, setDraft] = useState<LandmarkDraft | null>(null);
 	const [picking, setPicking] = useState(false);
+	const mapBox = useRef<HTMLDivElement>(null);
 	const [boundaryBusy, setBoundaryBusy] = useState(false);
 	// The stale-write token for the fields above, with the stored office and
 	// facts it belongs to. It moves on with this form's own map saves. A
@@ -202,10 +204,23 @@ function MapForm({ map }: Readonly<{ map: MapData }>) {
 		},
 	});
 
+	const guard = useUnsavedGuard(
+		{ latitude, longitude, area, elevation, distance, borders },
+		base.fields,
+	);
+
 	const lat = parseCoordinate(latitude);
 	const lng = parseCoordinate(longitude);
 	const office: LatLng | null =
 		lat !== null && lng !== null ? { latitude: lat, longitude: lng } : null;
+
+	// The dialog gives way to the map, which stands far above the list.
+	function startPicking() {
+		setPicking(true);
+		requestAnimationFrame(() =>
+			mapBox.current?.scrollIntoView({ block: "center" }),
+		);
+	}
 
 	function onPick(point: LatLng) {
 		if (picking && draft) {
@@ -306,25 +321,38 @@ function MapForm({ map }: Readonly<{ map: MapData }>) {
 							: "Klik peta untuk memindahkan lokasi kantor desa."
 					}
 				>
-					<VillageMap
-						label="Peta desa"
-						tile={map.tile}
-						office={office}
-						landmarks={map.landmarks}
-						boundary={map.boundary ?? null}
-						onPick={onPick}
-					/>
 					{picking ? (
-						<div>
+						<div
+							role="status"
+							className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warning-tint px-4 py-3 font-medium text-warning"
+						>
+							Klik peta di tempat {draft?.name.trim() || "titik penting"}{" "}
+							berada.
 							<Button
 								type="button"
 								variant="outline"
+								size="sm"
 								onClick={() => setPicking(false)}
 							>
 								Batal memilih di peta
 							</Button>
 						</div>
 					) : null}
+					<div
+						ref={mapBox}
+						className={
+							picking ? "rounded-lg ring-3 ring-warning/60" : undefined
+						}
+					>
+						<VillageMap
+							label="Peta desa"
+							tile={map.tile}
+							office={office}
+							landmarks={map.landmarks}
+							boundary={map.boundary ?? null}
+							onPick={onPick}
+						/>
+					</div>
 					<div className="grid gap-3 sm:grid-cols-2">
 						<FieldRow
 							id="office-latitude"
@@ -424,6 +452,8 @@ function MapForm({ map }: Readonly<{ map: MapData }>) {
 				</FormBar>
 			</form>
 
+			{guard}
+
 			<BoundaryCard
 				hasBoundary={map.boundary !== null && map.boundary !== undefined}
 				onBusy={setBoundaryBusy}
@@ -453,7 +483,7 @@ function MapForm({ map }: Readonly<{ map: MapData }>) {
 				draft={draft}
 				open={!picking}
 				onChange={(patch) => setDraft((d) => (d ? { ...d, ...patch } : d))}
-				onPickOnMap={() => setPicking(true)}
+				onPickOnMap={startPicking}
 				onClose={() => {
 					setDraft(null);
 					setPicking(false);

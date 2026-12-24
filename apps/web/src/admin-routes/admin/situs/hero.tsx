@@ -5,7 +5,7 @@ import { HeroScreen } from "@/admin/website/hero-screen";
 
 export const Route = createFileRoute("/admin/situs/hero")({
 	component: () => {
-		useDocumentTitle("Hero beranda");
+		useDocumentTitle("Foto pembuka");
 		return (
 			<RequirePermission permission="content.publish">
 				<HeroScreen />

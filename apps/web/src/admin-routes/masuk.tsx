@@ -1,4 +1,8 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import {
+	createFileRoute,
+	useLocation,
+	useRouter,
+} from "@tanstack/react-router";
 import { EyeIcon, EyeOffIcon, KeyRoundIcon } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { errorCode } from "@/api/fetcher";
@@ -45,9 +49,15 @@ function SignIn() {
 	}, []);
 	const { ke } = Route.useSearch();
 	const router = useRouter();
+	// Whoever just set a password through an Access Link.
+	const passwordSet = useLocation({
+		select: (location) =>
+			(location.state as { passwordSet?: boolean }).passwordSet === true,
+	});
 	const [showPassword, setShowPassword] = useState(false);
 	const [remember, setRemember] = useState(false);
 	const [supported] = useState(passkeysSupported);
+	const [incomplete, setIncomplete] = useState(false);
 	const [passkeyPending, setPasskeyPending] = useState(false);
 	const [passkeyError, setPasskeyError] = useState<string | null>(null);
 
@@ -78,10 +88,15 @@ function SignIn() {
 	function onSubmit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		const form = new FormData(event.currentTarget);
+		const username = String(form.get("username") ?? "").trim();
+		const password = String(form.get("password") ?? "");
+		const blank = username === "" || password === "";
+		setIncomplete(blank);
+		if (blank) return;
 		login.mutate({
 			data: {
-				username: String(form.get("username") ?? "").trim(),
-				password: String(form.get("password") ?? ""),
+				username,
+				password,
 				remember,
 			},
 		});
@@ -93,6 +108,15 @@ function SignIn() {
 			subtitle="Kelola isi situs dan data desa."
 			slides={slides.length > 0 ? slides : undefined}
 		>
+			{passwordSet ? (
+				<p
+					role="status"
+					className="mb-6 rounded-lg bg-primary-tint px-4 py-3 text-sm/relaxed"
+				>
+					<strong className="font-semibold">Kata sandi tersimpan.</strong> Masuk
+					dengan nama pengguna yang diberikan bersama tautan Anda.
+				</p>
+			) : null}
 			<form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
 				<div className="flex flex-col gap-2">
 					<Label htmlFor="username">Nama pengguna</Label>
@@ -141,9 +165,11 @@ function SignIn() {
 					/>
 					Ingat saya di perangkat ini
 				</Label>
-				{login.error ? (
+				{incomplete || login.error ? (
 					<p role="alert" className="text-sm/relaxed text-destructive">
-						{messageFor(login.error.messageCode)}
+						{incomplete
+							? "Isi nama pengguna dan kata sandi."
+							: messageFor(login.error?.messageCode ?? "internal_error")}
 					</p>
 				) : null}
 				<Button type="submit" size="lg" disabled={login.isPending}>
@@ -170,7 +196,7 @@ function SignIn() {
 						onClick={() => void onPasskey()}
 					>
 						<KeyRoundIcon data-icon="inline-start" />
-						Passkey
+						Sidik jari, wajah, atau PIN perangkat
 					</Button>
 				</div>
 			) : null}

@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { toast } from "sonner";
 import { failureMessage, fieldMessages } from "@/admin/home-lists/shared";
+import { SiteAddressInput } from "@/admin/site-address-input";
 import type { QuickLink } from "@/api/generated/model";
 import {
 	useCreateQuickLink,
@@ -90,6 +92,7 @@ function QuickLinkForm({
 			if (Object.keys(fields).length === 0) setFailure(failureMessage(error));
 			return;
 		}
+		toast.success("Tautan cepat disimpan.");
 		await onSaved();
 		onClose();
 	}
@@ -126,17 +129,17 @@ function QuickLinkForm({
 			</Field>
 			<Field data-invalid={errors.target ? true : undefined}>
 				<FieldLabel htmlFor="quick-link-target">Tujuan</FieldLabel>
-				<Input
+				<SiteAddressInput
 					id="quick-link-target"
 					maxLength={TARGET_MAX}
-					autoComplete="off"
+					placeholder="Pilih halaman"
 					aria-describedby="quick-link-target-hint"
 					value={destination}
 					aria-invalid={errors.target ? true : undefined}
-					onChange={(event) => setDestination(event.target.value)}
+					onValue={setDestination}
 				/>
 				<FieldDescription id="quick-link-target-hint">
-					Alamat di situs ini, diawali /, mis. /berita atau /halaman/sejarah.
+					Klik kolom ini untuk memilih halaman di situs desa.
 				</FieldDescription>
 				{errors.target ? (
 					<FieldError role="alert">{errors.target}</FieldError>

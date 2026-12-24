@@ -10,8 +10,10 @@ import {
 	FormSection,
 	PageError,
 	PageLoading,
+	SaveButton,
 } from "@/admin/page";
 import { useStaleWrite } from "@/admin/stale-write";
+import { useUnsavedGuard } from "@/admin/unsaved-guard";
 import type { HeadsWelcome } from "@/api/generated/model";
 import {
 	getGetHeadsWelcomeQueryKey,
@@ -141,6 +143,8 @@ function WelcomeForm({ welcome }: Readonly<{ welcome: HeadsWelcome }>) {
 		discard: adopt,
 	});
 
+	const guard = useUnsavedGuard({ portrait, text }, updatedAt);
+
 	async function submit() {
 		try {
 			await send(updatedAt);
@@ -165,7 +169,7 @@ function WelcomeForm({ welcome }: Readonly<{ welcome: HeadsWelcome }>) {
 
 				<FormSection
 					title="Foto Kepala Desa"
-					description="PNG latar transparan, potret setengah badan."
+					description="Potret setengah badan. JPG atau PNG; latar apa pun boleh."
 				>
 					{preview ? (
 						<img
@@ -235,11 +239,10 @@ function WelcomeForm({ welcome }: Readonly<{ welcome: HeadsWelcome }>) {
 				</FormSection>
 
 				{stale.dialog}
+				{guard}
 
 				<FormBar>
-					<Button type="submit" disabled={save.isPending}>
-						{save.isPending ? "Menyimpan…" : "Simpan"}
-					</Button>
+					<SaveButton pending={save.isPending} />
 				</FormBar>
 			</form>
 		</AdminPage>

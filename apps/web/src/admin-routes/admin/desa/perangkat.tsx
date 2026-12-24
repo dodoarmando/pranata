@@ -137,6 +137,12 @@ function GovernmentPage() {
 		);
 	};
 
+	const allOfficials = officials.data;
+	function editPerson(id: string) {
+		const found = allOfficials.find((one) => one.id === id);
+		if (found) setOfficial({ kind: "edit", official: found });
+	}
+
 	async function movePosition(from: number, to: number) {
 		const ids = move(
 			allPositions.map((p) => p.id),
@@ -165,7 +171,7 @@ function GovernmentPage() {
 					</Button>
 					<Button type="button" onClick={() => setTenure({ kind: "create" })}>
 						<PlusIcon aria-hidden="true" />
-						Catat masa jabatan
+						Tambah perangkat
 					</Button>
 				</>
 			}
@@ -195,6 +201,7 @@ function GovernmentPage() {
 					<TenureTable
 						rows={active.data}
 						history={false}
+						onPerson={editPerson}
 						onEdit={(t) => setTenure({ kind: "edit", tenure: t })}
 						onEnd={(t) => setTenure({ kind: "end", tenure: t })}
 					/>
@@ -203,6 +210,7 @@ function GovernmentPage() {
 					<TenureTable
 						rows={ended.data}
 						history
+						onPerson={editPerson}
 						onEdit={(t) => setTenure({ kind: "edit", tenure: t })}
 						onEnd={() => undefined}
 					/>
@@ -227,6 +235,7 @@ function GovernmentPage() {
 			<TenureDialog
 				target={tenure}
 				positions={allPositions.filter((p) => p.is_active)}
+				retired={allPositions.filter((p) => !p.is_active).map((p) => p.title)}
 				officials={officials.data.filter((o) => o.is_active)}
 				today={today}
 				onClose={() => setTenure(null)}
@@ -253,9 +262,12 @@ function TenureTable({
 	history,
 	onEdit,
 	onEnd,
+	onPerson,
 }: Readonly<{
 	rows: TenureDetail[];
 	history: boolean;
+	// Opens the person's own form: name, NIPD and photo.
+	onPerson: (officialId: string) => void;
 	onEdit: (tenure: TenureDetail) => void;
 	onEnd: (tenure: TenureDetail) => void;
 }>) {
@@ -307,7 +319,12 @@ function TenureTable({
 			]}
 			menu={(row) => (
 				<RowMenu label={`Menu ${row.official.name}, ${row.position.title}`}>
-					<DropdownMenuItem onClick={() => onEdit(row)}>Ubah</DropdownMenuItem>
+					<DropdownMenuItem onClick={() => onPerson(row.official.id)}>
+						Ubah nama &amp; foto
+					</DropdownMenuItem>
+					<DropdownMenuItem onClick={() => onEdit(row)}>
+						Ubah masa jabatan
+					</DropdownMenuItem>
 					{history ? null : (
 						<DropdownMenuItem onClick={() => onEnd(row)}>
 							Akhiri masa jabatan

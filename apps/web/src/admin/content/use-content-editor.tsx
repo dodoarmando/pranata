@@ -14,6 +14,10 @@ import { DraftBanner } from "@/lib/draft-banner";
 import { messageFor } from "@/lib/errors";
 import { useLocalDraft } from "@/lib/local-draft";
 
+// The toast of a save. "Terbitkan" on a new item saves and then moves it, and
+// says how that ended in the same toast.
+export const SAVE_TOAST = "content-save";
+
 // A new item's editor moves to the saved item's screen with this history
 // state, so that screen can say when the draft was saved.
 export function savedAtState(savedAt: string | null): Record<string, unknown> {
@@ -58,6 +62,8 @@ export function useContentEditor<F, T extends { updated_at: string }>(opts: {
 	// Render both above the form.
 	banner: ReactNode;
 	dialog: ReactNode;
+	// Drops the message under a field once the User has put it right.
+	clearError: (field: string) => void;
 } {
 	const {
 		draftKey,
@@ -101,7 +107,8 @@ export function useContentEditor<F, T extends { updated_at: string }>(opts: {
 				setFieldErrors({});
 				draft.discard();
 				onSaved(result, at);
-				toast.success("Tersimpan.");
+				// One toast per press: what a move right after says replaces this.
+				toast.success("Tersimpan.", { id: SAVE_TOAST });
 				return result;
 			} catch (error) {
 				// The stale-write dialog asks what to do; no toast on top of it.
@@ -186,5 +193,7 @@ export function useContentEditor<F, T extends { updated_at: string }>(opts: {
 			/>
 		),
 		dialog: stale.dialog,
+		clearError: (field) =>
+			setFieldErrors(({ [field]: _, ...others }) => others),
 	};
 }

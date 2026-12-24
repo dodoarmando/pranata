@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 /** Naikkan/Turunkan buttons that reorder a list item without dragging (D-38). */
@@ -7,6 +7,7 @@ export function OrderButtons({
 	count,
 	label,
 	disabled = false,
+	sideways = false,
 	onMove,
 }: Readonly<{
 	index: number;
@@ -14,6 +15,8 @@ export function OrderButtons({
 	label: string;
 	// While a change is on its way.
 	disabled?: boolean;
+	// For items that stand beside each other instead of under each other.
+	sideways?: boolean;
 	onMove: (to: number) => void;
 }>) {
 	return (
@@ -26,7 +29,11 @@ export function OrderButtons({
 				disabled={disabled || index <= 0}
 				onClick={() => onMove(index - 1)}
 			>
-				<ArrowUp aria-hidden="true" />
+				{sideways ? (
+					<ArrowLeft aria-hidden="true" />
+				) : (
+					<ArrowUp aria-hidden="true" />
+				)}
 			</Button>
 			<Button
 				type="button"
@@ -36,7 +43,11 @@ export function OrderButtons({
 				disabled={disabled || index >= count - 1}
 				onClick={() => onMove(index + 1)}
 			>
-				<ArrowDown aria-hidden="true" />
+				{sideways ? (
+					<ArrowRight aria-hidden="true" />
+				) : (
+					<ArrowDown aria-hidden="true" />
+				)}
 			</Button>
 		</>
 	);

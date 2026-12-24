@@ -1,5 +1,7 @@
-import { type ReactNode, useId } from "react";
+import { type ComponentProps, type ReactNode, useId } from "react";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useUploading } from "@/lib/uploads";
 import { cn } from "@/lib/utils";
 
 // The frame of every admin screen: one heading, one width and one left edge,
@@ -83,6 +85,27 @@ export function FormSection({
 			</div>
 			<div className="flex max-w-3xl min-w-0 flex-col gap-4">{children}</div>
 		</section>
+	);
+}
+
+// "Simpan". While a photo is still on its way it waits and says so: a form
+// saved before its photo has arrived is stored without it.
+export function SaveButton({
+	pending,
+	disabled,
+	children = "Simpan",
+	...props
+}: Omit<ComponentProps<typeof Button>, "children"> &
+	Readonly<{ pending: boolean; children?: string }>) {
+	const uploading = useUploading();
+	return (
+		<Button
+			type="submit"
+			disabled={pending || uploading || disabled}
+			{...props}
+		>
+			{pending ? "Menyimpan…" : uploading ? "Menunggu foto…" : children}
+		</Button>
 	);
 }
 

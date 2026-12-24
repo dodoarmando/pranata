@@ -12,6 +12,7 @@ import {
 } from "@/admin/apbdes/shared";
 import { FormSection } from "@/admin/page";
 import { useStaleWrite } from "@/admin/stale-write";
+import { leaveForm, useUnsavedGuard } from "@/admin/unsaved-guard";
 import {
 	getApbdesYear,
 	getGetApbdesYearQueryKey,
@@ -159,6 +160,8 @@ export function VersionEditor({
 		},
 	});
 
+	const guard = useUnsavedGuard({ values: form.values, adoptedOn }, updatedAt);
+
 	async function submit() {
 		setDateError(null);
 		const datePresent = adoptedOn !== "";
@@ -221,12 +224,17 @@ export function VersionEditor({
 			/>
 
 			{stale.dialog}
+			{guard}
 			<SaveBar
 				pending={create.isPending || put.isPending}
 				onSave={() => void submit()}
 			>
 				{onCancel ? (
-					<Button type="button" variant="ghost" onClick={onCancel}>
+					<Button
+						type="button"
+						variant="ghost"
+						onClick={() => leaveForm(onCancel)}
+					>
 						Batal
 					</Button>
 				) : null}

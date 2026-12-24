@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { toast } from "sonner";
 import {
 	useCreatePosition,
 	useUpdatePosition,
@@ -120,6 +121,7 @@ function PositionForm({
 					data: { kind: "other", name: name.trim() },
 				});
 			}
+			toast.success("Jabatan disimpan.");
 			await onSaved();
 			onClose();
 		} catch (failure) {

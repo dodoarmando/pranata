@@ -9,9 +9,11 @@ import {
 	FormSection,
 	PageError,
 	PageLoading,
+	SaveButton,
 } from "@/admin/page";
 import { RequirePermission } from "@/admin/require-permission";
 import { useStaleWrite } from "@/admin/stale-write";
+import { useUnsavedGuard } from "@/admin/unsaved-guard";
 import type {
 	MediaRef,
 	OfficeHours,
@@ -42,15 +44,92 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import { contrastWithWhite, isHexColour, MIN_CONTRAST } from "@/lib/colour";
+import {
+	contrastWithWhite,
+	isHexColour,
+	MIN_CONTRAST,
+	VILLAGE_COLOURS,
+} from "@/lib/colour";
 import { messageFor } from "@/lib/errors";
 import { pickVariant } from "@/lib/media";
 import { DAY_LABELS, groupOfficeHours } from "@/lib/office-hours";
+import { isSocialLink, SOCIAL_EXAMPLES, withHttps } from "@/lib/social-links";
 
 const HEAD = {
 	title: "Pengaturan desa",
 	description: "Pilihan desa yang tidak ditentukan oleh kode desa.",
 };
+
+// The Village's colour: ready ones to tap, the browser's own picker for any
+// other, and its code for whoever has one from the logo's designer.
+function ColourField({
+	value,
+	shown,
+	invalid,
+	onChange,
+}: Readonly<{
+	value: string;
+	// The colour in effect: the typed one, or the product's while none is valid.
+	shown: string;
+	invalid: boolean;
+	onChange: (colour: string) => void;
+}>) {
+	return (
+		<div className="grid gap-3">
+			<fieldset className="flex flex-wrap gap-2">
+				<legend className="sr-only">Warna siap pakai</legend>
+				{VILLAGE_COLOURS.map(({ name, hex }) => {
+					const chosen = shown.toLowerCase() === hex;
+					return (
+						<Button
+							key={hex}
+							type="button"
+							variant="outline"
+							size="sm"
+							aria-pressed={chosen}
+							className="aria-pressed:border-foreground aria-pressed:ring-1 aria-pressed:ring-foreground"
+							onClick={() => onChange(hex)}
+						>
+							<span
+								aria-hidden="true"
+								className="size-4 rounded-full"
+								style={{ backgroundColor: hex }}
+							/>
+							{name}
+						</Button>
+					);
+				})}
+			</fieldset>
+			<div className="flex flex-wrap items-center gap-3">
+				<Input
+					type="color"
+					aria-label="Ambil warna lain"
+					className="w-12 cursor-pointer p-1"
+					value={shown.toLowerCase()}
+					onChange={(event) => onChange(event.target.value)}
+				/>
+				<Input
+					id="warna"
+					name="primary_colour"
+					autoComplete="off"
+					placeholder={PRODUCT_COLOUR.toUpperCase()}
+					className="w-32"
+					value={value}
+					aria-invalid={invalid ? true : undefined}
+					aria-describedby="warna-hint warna-error"
+					onChange={(event) => onChange(event.target.value)}
+				/>
+				<span
+					aria-hidden="true"
+					className="rounded-lg px-3 py-1.5 text-sm/relaxed font-medium text-white"
+					style={{ backgroundColor: shown }}
+				>
+					Contoh tombol
+				</span>
+			</div>
+		</div>
+	);
+}
 
 export const Route = createFileRoute("/admin/desa/pengaturan")({
 	component: () => {
@@ -166,6 +245,7 @@ function SettingsForm({
 	const [email, setEmail] = useState(settings.office.email ?? "");
 	const [days, setDays] = useState(() => daysFrom(settings.office_hours));
 	const [social, setSocial] = useState(() => socialFrom(settings.social_links));
+	const [badSocial, setBadSocial] = useState<SocialKind[]>([]);
 	const [tiles, setTiles] = useState<TileSource>(settings.tile_source);
 	const [serviceUrl, setServiceUrl] = useState(settings.service_url ?? "");
 	// Opaque concurrency token: sent back exactly as received, never parsed.
@@ -213,7 +293,7 @@ function SettingsForm({
 			: [];
 	});
 	const socialLinks: SocialLink[] = SOCIAL.flatMap(({ kind }) => {
-		const url = social[kind].trim();
+		const url = withHttps(social[kind]);
 		return url === "" ? [] : [{ kind, url }];
 	});
 
@@ -274,7 +354,38 @@ function SettingsForm({
 		discard: adopt,
 	});
 
+	const guard = useUnsavedGuard(
+		{
+			logo,
+			colour,
+			term,
+			hasRw,
+			address,
+			postalCode,
+			phone,
+			whatsapp,
+			email,
+			days,
+			social,
+			tiles,
+			serviceUrl,
+		},
+		updatedAt,
+	);
+
 	async function submit() {
+		// What is wrong may be far above the button: go there.
+		const bad = socialLinks
+			.filter(({ kind, url }) => !isSocialLink(kind, url))
+			.map(({ kind }) => kind);
+		setBadSocial(bad);
+		const wrong =
+			!colourOk || tooLight ? "warna" : bad[0] ? `sosial-${bad[0]}` : null;
+		if (wrong) {
+			document.getElementById(wrong)?.focus();
+			toast.error(messageFor("validation_failed"));
+			return;
+		}
 		try {
 			await send(updatedAt);
 		} catch (error) {
@@ -311,7 +422,7 @@ function SettingsForm({
 						}
 					/>
 					<p className="text-sm/relaxed text-muted-foreground">
-						PNG atau WebP, sebaiknya berlatar transparan.
+						PNG, JPG atau WebP. Paling baik PNG berlatar transparan.
 					</p>
 					{logo ? (
 						<div>
@@ -330,35 +441,15 @@ function SettingsForm({
 				<Row
 					id="warna"
 					label="Warna utama"
-					hint={`Kode heksadesimal, mis. ${PRODUCT_COLOUR.toUpperCase()}. Kosongkan untuk warna bawaan.`}
+					hint="Pilih salah satu warna, atau ambil warna lain dengan kotak warna. Kosongkan kodenya untuk warna bawaan."
 					error={colourError}
 				>
-					<div className="flex flex-wrap items-center gap-3">
-						<Input
-							id="warna"
-							name="primary_colour"
-							autoComplete="off"
-							placeholder={PRODUCT_COLOUR.toUpperCase()}
-							className="w-40"
-							value={colour}
-							aria-invalid={colourError ? true : undefined}
-							aria-describedby="warna-hint warna-error"
-							onChange={(event) => setColour(event.target.value)}
-						/>
-						<span
-							aria-hidden="true"
-							data-testid="colour-swatch"
-							className="size-8 rounded-md border"
-							style={{ backgroundColor: shown }}
-						/>
-						<span
-							aria-hidden="true"
-							className="rounded-lg px-3 py-1.5 text-sm/relaxed font-medium text-white"
-							style={{ backgroundColor: shown }}
-						>
-							Layanan Desa
-						</span>
-					</div>
+					<ColourField
+						value={colour}
+						shown={shown}
+						invalid={colourError !== null}
+						onChange={setColour}
+					/>
 				</Row>
 			</FormSection>
 
@@ -559,16 +650,35 @@ function SettingsForm({
 
 			<FormSection
 				title="Media sosial"
-				description="Tautan https di situs milik jaringannya sendiri. Kosongkan bila tidak ada."
+				description="Tempel alamat halaman resmi desa. Kosongkan bila tidak ada."
 			>
 				{SOCIAL.map(({ kind, label }) => (
-					<Row key={kind} id={`sosial-${kind}`} label={label}>
+					<Row
+						key={kind}
+						id={`sosial-${kind}`}
+						label={label}
+						error={
+							badSocial.includes(kind)
+								? `Tempel alamat lengkapnya, mis. https://${SOCIAL_EXAMPLES[kind]}.`
+								: null
+						}
+					>
 						<Input
 							id={`sosial-${kind}`}
 							name={kind}
-							type="url"
+							type="text"
+							inputMode="url"
 							autoComplete="off"
+							placeholder={SOCIAL_EXAMPLES[kind]}
 							value={social[kind]}
+							aria-invalid={badSocial.includes(kind) ? true : undefined}
+							aria-describedby={`sosial-${kind}-error`}
+							onBlur={() =>
+								setSocial((current) => ({
+									...current,
+									[kind]: withHttps(current[kind]),
+								}))
+							}
 							onChange={(event) =>
 								setSocial((current) => ({
 									...current,
@@ -629,15 +739,14 @@ function SettingsForm({
 			</FormSection>
 
 			{stale.dialog}
+			{guard}
 
 			<FormBar>
-				<Button
+				<SaveButton
 					type="button"
-					disabled={save.isPending || !colourOk || tooLight}
+					pending={save.isPending}
 					onClick={() => void submit()}
-				>
-					{save.isPending ? "Menyimpan…" : "Simpan"}
-				</Button>
+				/>
 			</FormBar>
 		</AdminPage>
 	);

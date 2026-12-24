@@ -8,8 +8,11 @@ import {
 	FormSection,
 	PageError,
 	PageLoading,
+	SaveButton,
 } from "@/admin/page";
+import { SiteAddressInput } from "@/admin/site-address-input";
 import { useStaleWrite } from "@/admin/stale-write";
+import { useUnsavedGuard } from "@/admin/unsaved-guard";
 import type { HomeHero } from "@/api/generated/model";
 import {
 	getGetHomeHeroQueryKey,
@@ -35,11 +38,11 @@ const LABEL_MAX = 30;
 const TARGET_MAX = 500;
 
 const HEAD = {
-	title: "Hero beranda",
+	title: "Foto pembuka",
 	description: "Foto dan teks pembuka di bagian atas beranda situs.",
 };
 
-/** "Hero beranda": the photo and the opening text at the top of the home page. */
+/** "Foto pembuka": the photo and the opening text at the top of the home page. */
 export function HeroScreen() {
 	const hero = useGetHomeHero();
 	if (hero.isError) {
@@ -75,7 +78,7 @@ function HeroForm({ hero }: Readonly<{ hero: HomeHero }>) {
 				setUpdatedAt(saved.updated_at);
 				setErrors({});
 				queryClient.setQueryData(getGetHomeHeroQueryKey(), saved);
-				toast.success("Hero beranda disimpan.");
+				toast.success("Foto pembuka disimpan.");
 			},
 			onError: (error) => {
 				// The stale-write dialog asks what to do; no toast on top of it.
@@ -123,6 +126,11 @@ function HeroForm({ hero }: Readonly<{ hero: HomeHero }>) {
 		discard: adopt,
 	});
 
+	const guard = useUnsavedGuard(
+		{ photo, heading, lead, label, target },
+		updatedAt,
+	);
+
 	async function submit() {
 		try {
 			await send(updatedAt);
@@ -132,6 +140,8 @@ function HeroForm({ hero }: Readonly<{ hero: HomeHero }>) {
 	}
 
 	const preview = photo ? pickVariant(photo.variants) : undefined;
+	const small =
+		photo !== null && Math.max(...photo.variants.map((v) => v.width)) < 1600;
 
 	return (
 		<AdminPage {...HEAD}>
@@ -143,23 +153,23 @@ function HeroForm({ hero }: Readonly<{ hero: HomeHero }>) {
 				}}
 			>
 				<FormSection
-					title="Foto hero"
-					description="Minimal 1920 × 1080 px. Sisi gelap untuk teks."
+					title="Foto"
+					description="Foto mendatar, paling baik 1920 × 1080 piksel atau lebih. Bagian kirinya tertutup warna desa untuk teks."
 				>
 					{preview ? (
 						<img
 							src={preview.url}
-							alt="Foto hero saat ini"
+							alt="Foto pembuka saat ini"
 							className="max-h-64 w-full rounded-lg object-cover"
 						/>
 					) : (
 						<p className="text-sm/relaxed text-muted-foreground">
-							Belum ada foto hero.
+							Belum ada foto.
 						</p>
 					)}
 					<ImageUpload
 						multiple={false}
-						label={photo ? "Ganti foto hero" : "Unggah foto hero"}
+						label={photo ? "Ganti foto" : "Unggah foto"}
 						onUploaded={(asset) =>
 							setPhoto({ id: asset.id, variants: asset.variants })
 						}
@@ -173,9 +183,15 @@ function HeroForm({ hero }: Readonly<{ hero: HomeHero }>) {
 								className="-ml-2.5"
 								onClick={() => setPhoto(null)}
 							>
-								Hapus foto hero
+								Hapus foto
 							</Button>
 						</div>
+					) : null}
+					{small ? (
+						<p className="text-sm/relaxed font-medium text-warning">
+							Foto ini kecil dan bisa tampak buram di layar lebar. Pakai foto
+							yang lebih besar bila ada.
+						</p>
 					) : null}
 					{photoError ? (
 						<p role="alert" className="text-sm/relaxed text-destructive">
@@ -185,7 +201,7 @@ function HeroForm({ hero }: Readonly<{ hero: HomeHero }>) {
 				</FormSection>
 
 				<FormSection
-					title="Teks hero"
+					title="Teks"
 					description="Tombol tampil bila teks dan tujuannya sama-sama diisi."
 				>
 					<Field data-invalid={errors.heading ? true : undefined}>
@@ -235,15 +251,13 @@ function HeroForm({ hero }: Readonly<{ hero: HomeHero }>) {
 							<FieldLabel htmlFor="hero-tujuan-tombol">
 								Tujuan tombol
 							</FieldLabel>
-							<Input
+							<SiteAddressInput
 								id="hero-tujuan-tombol"
-								inputMode="url"
 								maxLength={TARGET_MAX}
-								autoComplete="off"
-								placeholder="/berita atau https://"
+								placeholder="Pilih halaman atau https://"
 								value={target}
 								aria-invalid={errors.button_target ? true : undefined}
-								onChange={(event) => setTarget(event.target.value)}
+								onValue={setTarget}
 							/>
 							{errors.button_target ? (
 								<FieldError role="alert">{errors.button_target}</FieldError>
@@ -251,16 +265,16 @@ function HeroForm({ hero }: Readonly<{ hero: HomeHero }>) {
 						</Field>
 					</div>
 					<FieldDescription>
-						Tujuan berupa alamat di situs ini (diawali /) atau alamat https://.
+						Klik kolom tujuan untuk memilih halaman, atau tempel alamat situs
+						lain yang diawali https://.
 					</FieldDescription>
 				</FormSection>
 
 				{stale.dialog}
+				{guard}
 
 				<FormBar>
-					<Button type="submit" disabled={save.isPending}>
-						{save.isPending ? "Menyimpan…" : "Simpan"}
-					</Button>
+					<SaveButton pending={save.isPending} />
 				</FormBar>
 			</form>
 		</AdminPage>

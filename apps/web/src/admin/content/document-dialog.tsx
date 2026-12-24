@@ -138,10 +138,13 @@ function ExistingDocument({
 	const document = useGetTransparencyDocument(id, FRESH_DETAIL);
 	return (
 		<>
-			<DialogHeader>
-				<DialogTitle>Dokumen transparansi</DialogTitle>
-				<DialogDescription>Berkas PDF dan keterangannya.</DialogDescription>
-			</DialogHeader>
+			{/* The form brings its own heading. */}
+			{document.data ? null : (
+				<DialogHeader>
+					<DialogTitle>Dokumen transparansi</DialogTitle>
+					<DialogDescription>Berkas PDF dan keterangannya.</DialogDescription>
+				</DialogHeader>
+			)}
 			<ContentDetail query={document}>
 				{(item) => (
 					<DocumentForm
@@ -172,6 +175,7 @@ function DocumentForm({ item, onClose, onOpenItem }: BodyProps) {
 		item,
 		queryKey: getGetTransparencyDocumentQueryKey,
 		open: (saved) => onOpenItem(saved.id),
+		onMoved: onClose,
 	});
 	const create = useCreateTransparencyDocument();
 	const put = usePutTransparencyDocument();
@@ -267,6 +271,7 @@ function DocumentForm({ item, onClose, onOpenItem }: BodyProps) {
 				},
 			);
 			setFileId(created.id);
+			editor.clearError("file_asset_id");
 			setFile({ name: picked.name, bytes: picked.size });
 		} catch (error) {
 			if (!signal.aborted) setUploadFailure(uploadError(error));
@@ -424,7 +429,12 @@ function DocumentForm({ item, onClose, onOpenItem }: BodyProps) {
 						summary={summaryOf("transparency_document", item, editor.token)}
 						dirty={editor.dirty}
 						onSave={editor.save}
-						onChanged={(summary) => flow.changed(summary, editor.adoptToken)}
+						onChanged={(summary) => {
+							const moved = summary.status !== item.status;
+							flow.changed(summary, editor.adoptToken);
+							// Published or submitted: nothing is left to do here.
+							if (moved && summary.status !== "draft") onClose();
+						}}
 						onDeleted={onClose}
 					/>
 				) : (

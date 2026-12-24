@@ -105,7 +105,7 @@ const WORDINGS: [
 	],
 	[/^Uploaded image (.+)$/, (_, name = "") => ({ kind: "Foto", name })],
 	[/^Uploaded document (.+)$/, (_, name = "") => ({ kind: "Berkas", name })],
-	[/^Home hero updated$/, () => only("Hero beranda")],
+	[/^Home hero updated$/, () => only("Foto pembuka")],
 	[/^Head's welcome updated$/, () => only("Sambutan Kepala Desa")],
 	[/^Village profile updated$/, () => only("Profil desa")],
 	[/^Village settings updated$/, () => only("Pengaturan desa")],

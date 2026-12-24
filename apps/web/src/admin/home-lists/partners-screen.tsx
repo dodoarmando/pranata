@@ -103,7 +103,7 @@ export function PartnersScreen() {
 						<li key={partner.id}>
 							<Card size="sm" className="h-full">
 								<CardContent className="grid gap-3">
-									<div className="grid h-24 place-items-center rounded-lg bg-muted/40 p-2">
+									<div className="flex h-28 items-center justify-center rounded-lg bg-muted p-3">
 										{logo ? (
 											<img
 												src={logo.url}
@@ -112,10 +112,8 @@ export function PartnersScreen() {
 											/>
 										) : null}
 									</div>
+									<p className="font-medium wrap-anywhere">{partner.name}</p>
 									<div className="flex items-center gap-1">
-										<span className="min-w-0 flex-1 truncate font-medium">
-											{partner.name}
-										</span>
 										<OrderButtons
 											index={index}
 											count={list.length}

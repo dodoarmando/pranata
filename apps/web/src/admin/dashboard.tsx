@@ -205,10 +205,14 @@ function EndingTodo({ item }: Readonly<{ item: EndingAnnouncement }>) {
 // Everything that waits for the User, in one list. The API leaves out what
 // the User's Permissions do not cover, and so does this: no list at all for
 // a User nothing can wait for.
-function Todos({ data }: Readonly<{ data: Dashboard }>) {
+function Todos({
+	data,
+	publishes,
+}: Readonly<{ data: Dashboard; publishes: boolean }>) {
 	const pending = data.pending_content?.by_kind ?? [];
 	const incomplete = data.incomplete_village ?? [];
-	const ending = data.ending_announcements ?? [];
+	// Only a publisher can extend one that is live.
+	const ending = publishes ? (data.ending_announcements ?? []) : [];
 	if (!data.pending_content && !data.incomplete_village && !ending.length) {
 		return null;
 	}
@@ -420,7 +424,10 @@ export function DashboardScreen({ user }: Readonly<{ user: CurrentUser }>) {
 			{data ? (
 				<div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
 					<div className="grid gap-5">
-						<Todos data={data} />
+						<Todos
+							data={data}
+							publishes={user.permissions.includes("content.publish")}
+						/>
 						{data.recent_changes ? (
 							<RecentChanges rows={data.recent_changes} timeZone={timeZone} />
 						) : null}

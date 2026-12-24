@@ -1,8 +1,8 @@
-import { useNavigate, useRouteContext } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
 import { AlbumPhotos } from "@/admin/content/album-photos";
 import { EditorColumns, EditorPage } from "@/admin/content/editor-page";
-import { NewContentBar, PublicationBar } from "@/admin/content/publication-bar";
+import { PublicationBar } from "@/admin/content/publication-bar";
 import { summaryOf } from "@/admin/content/summary";
 import {
 	savedAtState,
@@ -10,6 +10,7 @@ import {
 } from "@/admin/content/use-content-editor";
 import { useContentFlow } from "@/admin/content/use-content-flow";
 import { useTimeZone } from "@/admin/content/use-time-zone";
+import { FormBar } from "@/admin/page";
 import {
 	getAlbum,
 	getGetAlbumQueryKey,
@@ -17,11 +18,11 @@ import {
 	usePutAlbum,
 } from "@/api/generated/albums/albums";
 import type { Album } from "@/api/generated/model";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { can } from "@/lib/permissions";
 
 const TITLE_MAX = 150;
 const DESCRIPTION_MAX = 500;
@@ -46,7 +47,6 @@ function fieldsOf(item: Album): AlbumFields {
 // the first save.
 export function AlbumForm({ item }: Readonly<{ item: Album | null }>) {
 	const navigate = useNavigate();
-	const { session } = useRouteContext({ from: "/admin" });
 	const timeZone = useTimeZone();
 	const flow = useContentFlow<Album>({
 		kind: "album",
@@ -69,7 +69,6 @@ export function AlbumForm({ item }: Readonly<{ item: Album | null }>) {
 	const [heldOn, setHeldOn] = useState(initial.heldOn);
 	const [description, setDescription] = useState(initial.description);
 	const readOnly = item !== null && !item.can_edit;
-	const canPublish = can(session, "content.publish");
 
 	const fields = useMemo<AlbumFields>(
 		() => ({ title, heldOn, description }),
@@ -180,7 +179,8 @@ export function AlbumForm({ item }: Readonly<{ item: Album | null }>) {
 						role="note"
 						className="rounded-lg border bg-muted/40 p-3 text-sm/relaxed"
 					>
-						Simpan album lebih dulu untuk menambahkan foto.
+						Isi judulnya, lalu tekan Lanjut tambah foto. Album dapat diterbitkan
+						setelah berisi foto.
 					</p>
 				)}
 			</EditorColumns>
@@ -197,12 +197,16 @@ export function AlbumForm({ item }: Readonly<{ item: Album | null }>) {
 					onDeleted={() => void navigate({ to: "/admin/situs/galeri" })}
 				/>
 			) : (
-				<NewContentBar
-					pending={editor.pending || flow.actions.busy}
-					canPublish={canPublish}
-					onSave={editor.save}
-					onMove={(move) => flow.createAndMove(move, editor.save)}
-				/>
+				// Photos need a saved album, and publishing needs a photo.
+				<FormBar>
+					<Button
+						type="button"
+						disabled={editor.pending}
+						onClick={() => editor.save().catch(() => undefined)}
+					>
+						{editor.pending ? "Menyimpan…" : "Lanjut tambah foto"}
+					</Button>
+				</FormBar>
 			)}
 		</EditorPage>
 	);

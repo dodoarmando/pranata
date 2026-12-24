@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { TrashIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { ConfirmDeleteDialog } from "@/admin/apbdes/shared";
 import { PhotoBatchUpload } from "@/admin/content/photo-batch-upload";
 import { OrderButtons } from "@/admin/order-buttons";
 import { errorCode } from "@/api/fetcher";
@@ -90,6 +91,18 @@ export function AlbumPhotos({
 		}
 	}
 
+	const [doomed, setDoomed] = useState<{ id: string; number: number } | null>(
+		null,
+	);
+
+	async function destroy(assetId: string) {
+		await run(async () => {
+			await remove.mutateAsync({ id: album.id, assetId });
+			toast.success("Foto dihapus dari album.");
+		});
+		setDoomed(null);
+	}
+
 	// A photo cannot move or go while another change is on its way.
 	const busy = add.isPending || remove.isPending || reorder.isPending;
 
@@ -119,12 +132,7 @@ export function AlbumPhotos({
 								readOnly={readOnly}
 								busy={busy}
 								onRemove={() =>
-									void run(() =>
-										remove.mutateAsync({
-											id: album.id,
-											assetId: photo.asset.id,
-										}),
-									)
+									setDoomed({ id: photo.asset.id, number: index + 1 })
 								}
 								onMove={(to) =>
 									void run(() =>
@@ -145,6 +153,14 @@ export function AlbumPhotos({
 						))}
 					</ul>
 				) : null}
+				<ConfirmDeleteDialog
+					open={doomed !== null}
+					title={`Hapus foto ${doomed?.number ?? ""}?`}
+					description="Foto ini langsung hilang dari album, juga di situs bila albumnya sudah terbit."
+					busy={remove.isPending}
+					onConfirm={() => doomed && void destroy(doomed.id)}
+					onClose={() => setDoomed(null)}
+				/>
 			</CardContent>
 		</Card>
 	);
@@ -199,13 +215,13 @@ function PhotoCard({
 	// A phone sets the photo beside its caption and buttons: two cards to a row
 	// would leave a caption no room to be read.
 	return (
-		<li className="grid min-w-0 grid-cols-[6.5rem_minmax(0,1fr)] content-start items-start gap-3 border p-2 sm:grid-cols-1 sm:gap-2">
+		<li className="grid min-w-0 grid-cols-[6.5rem_minmax(0,1fr)] content-start items-start gap-3 rounded-lg border p-2 sm:grid-cols-1 sm:gap-2">
 			{variant ? (
 				<img
 					src={variant.url}
 					alt={`Foto ${number}`}
 					loading="lazy"
-					className="aspect-4/3 w-full object-cover"
+					className="aspect-4/3 w-full rounded-md object-cover"
 				/>
 			) : (
 				<div
@@ -240,6 +256,7 @@ function PhotoCard({
 								index={index}
 								count={count}
 								label={`foto ${number}`}
+								sideways
 								disabled={busy}
 								onMove={onMove}
 							/>

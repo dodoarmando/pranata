@@ -262,7 +262,8 @@ function UserForm({
 						onChange={(e) => setUsername(e.target.value)}
 					/>
 					<FieldDescription>
-						Tidak dapat diubah setelah dibuat.
+						Huruf kecil dan angka tanpa spasi, mis. sri.wahyuni. Tidak dapat
+						diubah setelah dibuat.
 					</FieldDescription>
 				</Field>
 			)}

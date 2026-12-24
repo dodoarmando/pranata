@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { toast } from "sonner";
+import { SaveButton } from "@/admin/page";
 import {
 	useCreateOfficial,
 	useUpdateOfficial,
@@ -16,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { pickVariant } from "@/lib/media";
 import { errorMessage } from "./error-message";
 
 export type OfficialTarget =
@@ -87,6 +90,7 @@ function OfficialForm({
 			const saved = official
 				? await update.mutateAsync({ id: official.id, data })
 				: await create.mutateAsync({ data });
+			toast.success("Data perangkat disimpan.");
 			await onSaved(saved);
 			onClose();
 		} catch (failure) {
@@ -136,10 +140,12 @@ function OfficialForm({
 					</p>
 				) : null}
 				{photoId && official?.photo?.id === photoId ? (
-					<div className="flex items-center gap-2 text-sm/relaxed">
-						<span className="text-muted-foreground">
-							Foto saat ini dipakai.
-						</span>
+					<div className="flex items-center gap-3">
+						<img
+							src={pickVariant(official.photo.variants, 160)?.url}
+							alt={`Foto ${official.name} saat ini`}
+							className="h-20 w-16 rounded-md object-cover"
+						/>
 						<Button
 							type="button"
 							variant="outline"
@@ -165,9 +171,7 @@ function OfficialForm({
 				<Button type="button" variant="outline" onClick={onClose}>
 					Batal
 				</Button>
-				<Button type="submit" disabled={empty || pending}>
-					{pending ? "Menyimpan…" : "Simpan"}
-				</Button>
+				<SaveButton pending={pending} disabled={empty} />
 			</DialogFooter>
 		</form>
 	);

@@ -7,7 +7,12 @@ import { summaryOf } from "@/admin/content/summary";
 import { useContentEditor } from "@/admin/content/use-content-editor";
 import { useContentFlow } from "@/admin/content/use-content-flow";
 import { useTimeZone } from "@/admin/content/use-time-zone";
-import { useListContactCategories } from "@/api/generated/categories/categories";
+import { errorCode } from "@/api/fetcher";
+import {
+	getListContactCategoriesQueryKey,
+	useCreateContactCategory,
+	useListContactCategories,
+} from "@/api/generated/categories/categories";
 import {
 	getGetImportantContactQueryKey,
 	getImportantContact,
@@ -17,6 +22,7 @@ import {
 } from "@/api/generated/contacts/contacts";
 import { getListContentQueryKey } from "@/api/generated/content/content";
 import type { ContactCategory, ImportantContact } from "@/api/generated/model";
+import { Button } from "@/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
@@ -24,7 +30,12 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import {
+	Field,
+	FieldDescription,
+	FieldError,
+	FieldLabel,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
 	Select,
@@ -123,10 +134,13 @@ function ExistingContact({
 	const contact = useGetImportantContact(id, FRESH_DETAIL);
 	return (
 		<>
-			<DialogHeader>
-				<DialogTitle>Kontak penting</DialogTitle>
-				<DialogDescription>Nama, nomor dan kategorinya.</DialogDescription>
-			</DialogHeader>
+			{/* The form brings its own heading. */}
+			{contact.data ? null : (
+				<DialogHeader>
+					<DialogTitle>Kontak penting</DialogTitle>
+					<DialogDescription>Nama, nomor dan kategorinya.</DialogDescription>
+				</DialogHeader>
+			)}
 			<ContentDetail query={contact}>
 				{(item) => (
 					<ContactCategories
@@ -162,18 +176,76 @@ function ContactCategories(props: BodyProps) {
 						Kontak dikelompokkan per kategori.
 					</DialogDescription>
 				</DialogHeader>
-				<p
-					role="note"
-					className="rounded-lg border bg-muted/40 p-3 text-sm/relaxed"
-				>
-					{canManage
-						? 'Belum ada kategori kontak. Tambahkan kategori lebih dulu lewat "Kelola kategori kontak" di daftar kontak.'
-						: "Belum ada kategori kontak. Minta penerbit menambahkan kategori kontak lebih dulu."}
-				</p>
+				{canManage ? (
+					<FirstCategory />
+				) : (
+					<p
+						role="note"
+						className="rounded-lg border bg-muted/40 p-3 text-sm/relaxed"
+					>
+						Belum ada kategori kontak. Minta penerbit menambahkan kategori
+						kontak lebih dulu.
+					</p>
+				)}
 			</>
 		);
 	}
 	return <ContactForm {...props} categories={categories.data} />;
+}
+
+// Contacts stand in categories, and a new village has none: the first one is
+// made here, and the form for the contact follows.
+function FirstCategory() {
+	const queryClient = useQueryClient();
+	const create = useCreateContactCategory();
+	const [name, setName] = useState("Darurat");
+	const [error, setError] = useState<string | null>(null);
+
+	async function submit() {
+		setError(null);
+		try {
+			await create.mutateAsync({ data: { name: name.trim() } });
+			await queryClient.invalidateQueries({
+				queryKey: getListContactCategoriesQueryKey(),
+			});
+		} catch (cause) {
+			setError(messageFor(errorCode(cause) ?? "internal_error"));
+		}
+	}
+
+	return (
+		<form
+			className="grid gap-4"
+			onSubmit={(event) => {
+				event.preventDefault();
+				void submit();
+			}}
+		>
+			<Field data-invalid={error ? true : undefined}>
+				<FieldLabel htmlFor="first-category">Nama kategori pertama</FieldLabel>
+				<Input
+					id="first-category"
+					autoComplete="off"
+					maxLength={50}
+					value={name}
+					aria-invalid={error ? true : undefined}
+					onChange={(event) => setName(event.target.value)}
+				/>
+				<FieldDescription>
+					Misalnya Darurat, Kesehatan, atau Pemerintahan. Kategori lain dapat
+					ditambahkan kapan saja.
+				</FieldDescription>
+				{error ? <FieldError role="alert">{error}</FieldError> : null}
+			</Field>
+			<Button
+				type="submit"
+				className="justify-self-start"
+				disabled={create.isPending || name.trim() === ""}
+			>
+				{create.isPending ? "Menyimpan…" : "Lanjut isi kontak"}
+			</Button>
+		</form>
+	);
 }
 
 function ContactForm({
@@ -190,6 +262,7 @@ function ContactForm({
 		item,
 		queryKey: getGetImportantContactQueryKey,
 		open: (saved) => onOpenItem(saved.id),
+		onMoved: onClose,
 	});
 	const create = useCreateImportantContact();
 	const put = usePutImportantContact();
@@ -367,7 +440,12 @@ function ContactForm({
 						summary={summaryOf("important_contact", item, editor.token)}
 						dirty={editor.dirty}
 						onSave={editor.save}
-						onChanged={(summary) => flow.changed(summary, editor.adoptToken)}
+						onChanged={(summary) => {
+							const moved = summary.status !== item.status;
+							flow.changed(summary, editor.adoptToken);
+							// Published or submitted: nothing is left to do here.
+							if (moved && summary.status !== "draft") onClose();
+						}}
 						onDeleted={onClose}
 					/>
 				) : (

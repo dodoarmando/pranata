@@ -1,0 +1,95 @@
+import { useBlocker } from "@tanstack/react-router";
+import { type ReactNode, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "@/components/ui/dialog";
+
+// The form on screen, asked before something inside the same screen replaces
+// it: another year, tab or item. A screen has at most one guarded form.
+let askFirst: ((go: () => void) => void) | null = null;
+
+/**
+ * Runs `go` at once, or after the User agreed to lose what they typed in the
+ * guarded form on screen.
+ */
+export function leaveForm(go: () => void): void {
+	if (askFirst) askFirst(go);
+	else go();
+}
+
+/**
+ * Asks before unsaved changes are lost: to another screen, to a reload, and
+ * through `leaveForm`. `version` is the token of what the server holds: once
+ * it moves on, after a save or a fresh load, what stands in the form counts
+ * as saved. Render the result inside the screen.
+ */
+export function useUnsavedGuard(
+	fields: unknown,
+	version: string | null,
+): ReactNode {
+	const now = JSON.stringify(fields);
+	const [base, setBase] = useState({ version, fields: now });
+	if (base.version !== version) setBase({ version, fields: now });
+	const dirty = base.version === version && base.fields !== now;
+	const [next, setNext] = useState<{ go: () => void } | null>(null);
+
+	const blocker = useBlocker({
+		// Sign-in comes up when the session ends; nothing can be saved then.
+		shouldBlockFn: ({ current, next: to }) =>
+			dirty && to.pathname !== "/masuk" && current.pathname !== to.pathname,
+		enableBeforeUnload: () => dirty,
+		withResolver: true,
+	});
+
+	useEffect(() => {
+		if (!dirty) return;
+		const ask = (go: () => void) => setNext({ go });
+		askFirst = ask;
+		return () => {
+			if (askFirst === ask) askFirst = null;
+		};
+	}, [dirty]);
+
+	const open = blocker.status === "blocked" || next !== null;
+
+	function stay() {
+		setNext(null);
+		blocker.reset?.();
+	}
+
+	function leave() {
+		const { proceed } = blocker;
+		// The same form may go on with other values: they are the new start.
+		setBase({ version, fields: now });
+		setNext(null);
+		next?.go();
+		proceed?.();
+	}
+
+	return (
+		<Dialog open={open} onOpenChange={(value) => !value && stay()}>
+			<DialogContent showCloseButton={false}>
+				<DialogHeader>
+					<DialogTitle>Perubahan belum disimpan</DialogTitle>
+					<DialogDescription>
+						Isian yang baru Anda ubah hilang bila halaman ini ditinggalkan.
+					</DialogDescription>
+				</DialogHeader>
+				<DialogFooter>
+					<Button type="button" variant="outline" onClick={leave}>
+						Tinggalkan
+					</Button>
+					<Button type="button" onClick={stay}>
+						Tetap di sini
+					</Button>
+				</DialogFooter>
+			</DialogContent>
+		</Dialog>
+	);
+}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { toast } from "sonner";
 import { errorMessage } from "@/admin/government/error-message";
 import type { LandmarkCategory } from "@/api/generated/model";
 import {
@@ -122,6 +123,7 @@ function LandmarkForm({
 		try {
 			if (draft.id) await update.mutateAsync({ id: draft.id, data });
 			else await create.mutateAsync({ data });
+			toast.success("Titik penting disimpan.");
 			await onSaved();
 			onClose();
 		} catch (failure) {

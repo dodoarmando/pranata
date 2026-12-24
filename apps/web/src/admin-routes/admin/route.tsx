@@ -54,7 +54,12 @@ function AdminShell() {
 					<Outlet />
 				</AdminLayout>
 			)}
-			<Toaster position="top-center" />
+			{/* Clear of the headings above and of the save bar below. */}
+			<Toaster
+				position="bottom-right"
+				offset={{ bottom: "5rem", right: "1.5rem" }}
+				mobileOffset={{ bottom: "5.5rem" }}
+			/>
 		</AppQueryProvider>
 	);
 }
