@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { TrashIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PhotoBatchUpload } from "@/admin/content/photo-batch-upload";
@@ -107,7 +108,7 @@ export function AlbumPhotos({
 					<PhotoBatchUpload onUploaded={attach} onReorder={keepPickOrder} />
 				)}
 				{photos.length > 0 ? (
-					<ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+					<ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
 						{photos.map((photo, index) => (
 							<PhotoCard
 								key={photo.asset.id}
@@ -195,63 +196,67 @@ function PhotoCard({
 		}
 	}
 
+	// A phone sets the photo beside its caption and buttons: two cards to a row
+	// would leave a caption no room to be read.
 	return (
-		<li className="flex min-w-0 flex-col gap-2 rounded-lg border p-2">
+		<li className="grid min-w-0 grid-cols-[6.5rem_minmax(0,1fr)] content-start items-start gap-3 border p-2 sm:grid-cols-1 sm:gap-2">
 			{variant ? (
 				<img
 					src={variant.url}
 					alt={`Foto ${number}`}
 					loading="lazy"
-					className="aspect-4/3 w-full rounded-md object-cover"
+					className="aspect-4/3 w-full object-cover"
 				/>
 			) : (
 				<div
 					role="img"
 					aria-label={`Foto ${number}`}
-					className="grid aspect-4/3 w-full place-items-center rounded-md bg-muted text-xs text-muted-foreground"
+					className="grid aspect-4/3 w-full place-items-center bg-muted text-center text-xs text-muted-foreground"
 				>
 					{photo.asset.status === "failed" ? "Gagal diproses" : "Memproses…"}
 				</div>
 			)}
-			<Input
-				aria-label={`Keterangan foto ${number}`}
-				placeholder="Keterangan"
-				maxLength={CAPTION_MAX}
-				autoComplete="off"
-				readOnly={readOnly}
-				value={caption}
-				aria-invalid={error ? true : undefined}
-				onChange={(event) => setCaption(event.target.value)}
-				onBlur={() => void save()}
-			/>
-			{error ? (
-				<p role="alert" className="text-xs text-destructive">
-					{error}
-				</p>
-			) : null}
-			{readOnly ? null : (
-				<div className="flex flex-wrap items-center justify-between gap-1">
-					<div className="flex">
-						<OrderButtons
-							index={index}
-							count={count}
-							label={`foto ${number}`}
+			<div className="grid min-w-0 gap-2">
+				<Input
+					aria-label={`Keterangan foto ${number}`}
+					placeholder="Keterangan"
+					maxLength={CAPTION_MAX}
+					autoComplete="off"
+					readOnly={readOnly}
+					value={caption}
+					aria-invalid={error ? true : undefined}
+					onChange={(event) => setCaption(event.target.value)}
+					onBlur={() => void save()}
+				/>
+				{error ? (
+					<p role="alert" className="text-xs text-destructive">
+						{error}
+					</p>
+				) : null}
+				{readOnly ? null : (
+					<div className="flex items-center justify-between gap-1">
+						<div className="flex">
+							<OrderButtons
+								index={index}
+								count={count}
+								label={`foto ${number}`}
+								disabled={busy}
+								onMove={onMove}
+							/>
+						</div>
+						<Button
+							type="button"
+							variant="ghost"
+							size="icon-sm"
+							aria-label={`Hapus foto ${number}`}
 							disabled={busy}
-							onMove={onMove}
-						/>
+							onClick={onRemove}
+						>
+							<TrashIcon />
+						</Button>
 					</div>
-					<Button
-						type="button"
-						variant="ghost"
-						size="sm"
-						aria-label={`Hapus foto ${number}`}
-						disabled={busy}
-						onClick={onRemove}
-					>
-						Hapus foto
-					</Button>
-				</div>
-			)}
+				)}
+			</div>
 		</li>
 	);
 }
