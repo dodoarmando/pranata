@@ -50,6 +50,25 @@ describe("buildHead", () => {
 		});
 	});
 
+	it("the tab shows the village's logo", () => {
+		const variant = (width: number) => ({
+			width,
+			url: `/media/l-${width}.webp`,
+		});
+		const logo = { id: "l", variants: [32, 96, 480].map(variant) };
+		const seo = { title: "Profil", path: "/profil" };
+		const icons = (head: { links: Tag[] }) =>
+			head.links.filter((link) => link.rel === "icon");
+		expect(
+			icons(buildHead(seo, { ...VILLAGE, settings: { logo } }, ORIGIN)),
+		).toEqual([{ rel: "icon", href: "/media/l-96.webp" }]);
+		// Without a logo, the product's: a browser with no icon asks for
+		// /favicon.ico, which is not there.
+		const fallback = [{ rel: "icon", href: "/assets/icon.svg" }];
+		expect(icons(buildHead(seo, VILLAGE, ORIGIN))).toEqual(fallback);
+		expect(icons(notFoundHead(VILLAGE))).toEqual(fallback);
+	});
+
 	it("page title gets the village suffix", () => {
 		const head = buildHead(
 			{ title: "Berita", path: "/berita" },
@@ -254,7 +273,8 @@ describe("unpreparedHead", () => {
 		const head = unpreparedHead();
 		expect(title(head)).toBe("Situs desa belum disiapkan");
 		expect(meta(head, "robots")).toBe("noindex");
-		expect(head.links).toEqual([]);
+		// Nothing but the tab's icon: no address of a site that does not exist.
+		expect(head.links).toEqual([{ rel: "icon", href: "/assets/icon.svg" }]);
 	});
 });
 
