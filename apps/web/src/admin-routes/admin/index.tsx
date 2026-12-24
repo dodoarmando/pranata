@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { DashboardScreen } from "@/admin/dashboard";
 import { useDocumentTitle } from "@/admin/document-title";
-import { AdminHome } from "@/admin/layout";
 
 export const Route = createFileRoute("/admin/")({
 	component: Home,
@@ -9,5 +9,5 @@ export const Route = createFileRoute("/admin/")({
 function Home() {
 	useDocumentTitle("Beranda");
 	const { session } = Route.useRouteContext();
-	return <AdminHome name={session.user.display_name} />;
+	return <DashboardScreen user={session.user} />;
 }
