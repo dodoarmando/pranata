@@ -124,9 +124,13 @@ _Avoid_: Region correction, transfer, mutation
 The per-Hamlet count of Residents and Families for one month with everything that changed it (Permendagri 47/2016 book B.3).
 _Avoid_: Monthly report, rekap (in code)
 
+**Closed**:
+The state of a Monthly Recap whose figures and prints are fixed so that they can be signed; it can be reopened until it is Sent.
+_Avoid_: Final, locked (reserved for the Baseline), ditutup (in code)
+
 **Sent**:
-The state of a Monthly Recap that has been reported to the district; it is frozen, and a later change dated in that month counts in the first month not yet Sent.
-_Avoid_: Final, closed, terkirim (in code)
+The state of a closed Monthly Recap that has been reported to the district; it is never reopened, and a later change dated in that month counts in the first open month.
+_Avoid_: Final, submitted (reserved for website items), terkirim (in code)
 
 **Resident Register**:
 The book of all active Residents, Family by Family (Permendagri 47/2016 book B.1).
