@@ -1,7 +1,7 @@
 # Visual redesign: public site and admin — Design
 
 - Date: 2026-12-24
-- Status: Built on its own branch for the maintainer to accept or drop. `main` keeps the previous look until then.
+- Status: Accepted on 2026-12-24 as a base, not as the final look: the maintainer plans another design pass. Release 0.8.0 is the last with the previous look.
 - Scope: how the public site and the admin look and how people move through them. No domain rule changes.
 - Amends in `2026-11-24-pranata-r1-cms-design.md`: D-09, D-20, D-38.
 
