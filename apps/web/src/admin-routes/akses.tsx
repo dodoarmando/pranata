@@ -87,7 +87,7 @@ function Access() {
 			subtitle="Buat kata sandi untuk masuk ke admin desa."
 		>
 			{state.status === "missing" ? (
-				<p role="alert" className="text-xs/relaxed">
+				<p role="alert" className="text-sm/relaxed">
 					{EXPIRED}
 				</p>
 			) : (
@@ -103,7 +103,7 @@ function Access() {
 							maxLength={MAX}
 							required
 						/>
-						<p className="text-xs text-muted-foreground">10–128 karakter.</p>
+						<p className="text-sm text-muted-foreground">10–128 karakter.</p>
 					</div>
 					<div className="flex flex-col gap-2">
 						<Label htmlFor="confirmation">Ulangi kata sandi</Label>
@@ -117,7 +117,7 @@ function Access() {
 						/>
 					</div>
 					{error ? (
-						<p role="alert" className="text-xs/relaxed text-destructive">
+						<p role="alert" className="text-sm/relaxed text-destructive">
 							{error}
 						</p>
 					) : null}

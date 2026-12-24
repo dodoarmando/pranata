@@ -88,7 +88,7 @@ function Panel({
 		<section aria-labelledby={id}>
 			<Card className="gap-0 py-0">
 				<div className="flex items-center justify-between gap-4 border-b px-4 py-3">
-					<h2 id={id} className="text-sm font-medium">
+					<h2 id={id} className="text-base font-medium">
 						{title}
 					</h2>
 					{aside}
@@ -336,7 +336,7 @@ function VillageSummary({ village }: Readonly<{ village: VillageCard }>) {
 							className="size-12 shrink-0 object-contain"
 						/>
 					) : null}
-					<p className="min-w-0 text-sm font-medium wrap-anywhere">
+					<p className="min-w-0 text-base font-medium wrap-anywhere">
 						Desa {village.name}
 					</p>
 				</div>

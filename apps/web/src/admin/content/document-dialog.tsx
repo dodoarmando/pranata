@@ -296,7 +296,7 @@ function DocumentForm({ item, onClose, onOpenItem }: BodyProps) {
 			{readOnly ? (
 				<p
 					role="note"
-					className="rounded-lg border bg-muted/40 p-3 text-xs/relaxed"
+					className="rounded-lg border bg-muted/40 p-3 text-sm/relaxed"
 				>
 					{messageFor("content_not_editable")}
 				</p>
@@ -318,7 +318,7 @@ function DocumentForm({ item, onClose, onOpenItem }: BodyProps) {
 						</FilePicker>
 					)}
 					{file ? (
-						<span className="min-w-0 truncate text-xs/relaxed">
+						<span className="min-w-0 truncate text-sm/relaxed">
 							{file.name}{" "}
 							<span className="text-muted-foreground">
 								({formatBytes(file.bytes)})

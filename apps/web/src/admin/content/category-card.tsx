@@ -74,7 +74,7 @@ export function CategoryCard({
 					</SelectContent>
 				</Select>
 				{error ? (
-					<p role="alert" className="text-xs/relaxed text-destructive">
+					<p role="alert" className="text-sm/relaxed text-destructive">
 						{error}
 					</p>
 				) : null}

@@ -58,7 +58,7 @@ function SetupPage() {
 
 function NotAllowed() {
 	return (
-		<p role="alert" className="text-xs/relaxed">
+		<p role="alert" className="text-sm/relaxed">
 			Desa belum disiapkan. Minta Administrator menyelesaikan penyiapan.
 		</p>
 	);
@@ -122,7 +122,7 @@ function Wizard() {
 	return (
 		<div className="flex flex-col gap-4">
 			<div className="grid gap-2">
-				<p className="text-xs text-muted-foreground">Langkah {step} dari 3</p>
+				<p className="text-sm text-muted-foreground">Langkah {step} dari 3</p>
 				<div aria-hidden="true" className="grid grid-cols-3 gap-1">
 					{([1, 2, 3] as const).map((n) => (
 						<span
@@ -234,20 +234,20 @@ function CodeStep({
 				<h2
 					id="langkah-kode"
 					tabIndex={-1}
-					className="text-sm font-medium outline-none"
+					className="text-base font-medium outline-none"
 				>
 					Kode desa
 				</h2>
 				<div className="flex flex-col gap-1 border p-4">
 					<p className="font-medium">Desa {village.village}</p>
-					<p className="text-xs/relaxed">
+					<p className="text-sm/relaxed">
 						Kec. {village.district}, {village.regency}, {village.province}
 					</p>
-					<p className="text-xs/relaxed text-muted-foreground">
+					<p className="text-sm/relaxed text-muted-foreground">
 						{zoneLabel(village.time_zone)}
 					</p>
 				</div>
-				<p className="text-xs/relaxed text-muted-foreground">
+				<p className="text-sm/relaxed text-muted-foreground">
 					Bukan desa Anda? Periksa kembali kodenya.
 				</p>
 				<div className="flex gap-2">
@@ -267,7 +267,7 @@ function CodeStep({
 			<h2
 				id="langkah-kode"
 				tabIndex={-1}
-				className="text-sm font-medium outline-none"
+				className="text-base font-medium outline-none"
 			>
 				Kode desa
 			</h2>
@@ -284,13 +284,13 @@ function CodeStep({
 				/>
 				<p
 					id="kode-desa-hint"
-					className="text-xs/relaxed text-muted-foreground"
+					className="text-sm/relaxed text-muted-foreground"
 				>
 					10 angka dari Kemendagri, dengan atau tanpa titik.
 				</p>
 			</div>
 			{error ? (
-				<p role="alert" className="text-xs/relaxed text-destructive">
+				<p role="alert" className="text-sm/relaxed text-destructive">
 					{error}
 				</p>
 			) : null}
@@ -323,7 +323,7 @@ function AreaStep({
 			<h2
 				id="langkah-wilayah"
 				tabIndex={-1}
-				className="text-sm font-medium outline-none"
+				className="text-base font-medium outline-none"
 			>
 				Wilayah
 			</h2>
@@ -360,7 +360,7 @@ function AreaStep({
 					/>
 					Desa memakai RW
 				</Label>
-				<p id="rw-hint" className="text-xs/relaxed text-muted-foreground">
+				<p id="rw-hint" className="text-sm/relaxed text-muted-foreground">
 					Bila tidak, RT langsung berada di bawah {term.trim() || "wilayah"}.
 				</p>
 			</div>
@@ -403,11 +403,11 @@ function SummaryStep({
 			<h2
 				id="langkah-selesai"
 				tabIndex={-1}
-				className="text-sm font-medium outline-none"
+				className="text-base font-medium outline-none"
 			>
 				Selesai
 			</h2>
-			<dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border p-4 text-xs/relaxed">
+			<dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border p-4 text-sm/relaxed">
 				<dt className="text-muted-foreground">Desa</dt>
 				<dd>
 					{village.village}, Kec. {village.district}, {village.regency},{" "}
@@ -423,7 +423,7 @@ function SummaryStep({
 				<dd>{hasRw ? "RW dan RT" : "RT saja"}</dd>
 			</dl>
 			{error ? (
-				<p role="alert" className="text-xs/relaxed text-destructive">
+				<p role="alert" className="text-sm/relaxed text-destructive">
 					{error}
 				</p>
 			) : null}

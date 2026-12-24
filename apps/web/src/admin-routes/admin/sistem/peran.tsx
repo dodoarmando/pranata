@@ -137,7 +137,7 @@ function RolesPage() {
 							>
 								<span className="grid min-w-0 flex-1 gap-0.5 leading-tight">
 									<span className="font-medium">{role.name}</span>
-									<span className="text-xs font-normal text-foreground/70">
+									<span className="text-sm font-normal text-foreground/70">
 										{role.is_administrator
 											? "Semua hak akses, tidak dapat diubah"
 											: `${role.user_count} pengguna, ${role.permissions.length} hak akses`}
@@ -284,7 +284,7 @@ function RoleEditor({
 											/>
 											<span className="grid gap-0.5 leading-tight">
 												<span>{PERMISSION_LABELS[permission]}</span>
-												<span className="text-xs font-normal text-foreground/70">
+												<span className="text-sm font-normal text-foreground/70">
 													{permission}
 												</span>
 											</span>

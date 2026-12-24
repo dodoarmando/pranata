@@ -241,7 +241,7 @@ function EntryList({
 	const [cursors, setCursors] = useState<string[]>([]);
 	const befores = [undefined, ...cursors];
 	return (
-		<ul className="divide-y border text-xs/relaxed">
+		<ul className="divide-y border text-sm/relaxed">
 			{befores.map((before, index) => (
 				<EntryPage
 					key={before ?? "first"}
@@ -364,7 +364,7 @@ function AuditLogPage() {
 			</div>
 
 			{reversed ? (
-				<p role="alert" className="text-xs/relaxed text-destructive">
+				<p role="alert" className="text-sm/relaxed text-destructive">
 					{messageFor("range_invalid")}
 				</p>
 			) : null}

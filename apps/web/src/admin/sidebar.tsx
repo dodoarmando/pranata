@@ -6,32 +6,36 @@ import {
 	LogOutIcon,
 	ShieldCheckIcon,
 } from "lucide-react";
-import { Fragment, useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import type { VisibleGroup } from "@/admin/nav";
+import { placeOf, type VisibleGroup, type VisibleItem } from "@/admin/nav";
 import { initials } from "@/admin/session";
 import { useVillage, VillageMark } from "@/admin/village-mark";
 import { useLogout } from "@/api/generated/auth/auth";
 import type { CurrentUser } from "@/api/generated/model";
 import {
+	Accordion,
+	AccordionContent,
+	AccordionItem,
+	AccordionTrigger,
+} from "@/components/ui/accordion";
+import {
 	DropdownMenu,
 	DropdownMenuContent,
+	DropdownMenuGroup,
 	DropdownMenuItem,
+	DropdownMenuLabel,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
 	Sidebar,
 	SidebarContent,
 	SidebarFooter,
-	SidebarGroup,
-	SidebarGroupContent,
-	SidebarGroupLabel,
 	SidebarHeader,
 	SidebarMenu,
 	SidebarMenuButton,
 	SidebarMenuItem,
 	SidebarRail,
-	SidebarSeparator,
 	useSidebar,
 } from "@/components/ui/sidebar";
 import { setCsrfToken } from "@/lib/csrf";
@@ -85,7 +89,7 @@ function UserMenu({
 			>
 				<span
 					aria-hidden="true"
-					className="grid size-8 shrink-0 place-items-center bg-muted font-medium"
+					className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
 				>
 					{initials(user.display_name)}
 				</span>
@@ -118,9 +122,134 @@ function UserMenu({
 	);
 }
 
-// The admin menu. On a desktop it shrinks to a rail of icons, each with its
-// name in a tooltip; on a phone it is a sheet over the page, which closes
-// once an item is chosen.
+const isOpen = (item: VisibleItem, pathname: string) =>
+	pathname === item.to || pathname.startsWith(`${item.to}/`);
+
+// The groups as an accordion: opening one folds the one before it, so the
+// whole menu stays on one screen. The group of the open screen unfolds by
+// itself, also for whoever arrives through a link.
+function GroupAccordion({
+	groups,
+	pathname,
+	onChosen,
+}: Readonly<{
+	groups: VisibleGroup[];
+	pathname: string;
+	onChosen: () => void;
+}>) {
+	const current = placeOf(groups, pathname)?.group;
+	// On the home screen the group staff write in most, which comes first.
+	const [open, setOpen] = useState(current ?? groups[0]?.label);
+	useEffect(() => {
+		if (current) setOpen(current);
+	}, [current]);
+
+	return (
+		<Accordion
+			value={open ? [open] : []}
+			onValueChange={(value: string[]) => setOpen(value[0])}
+			className="gap-0.5"
+		>
+			{groups.map((group) => (
+				<AccordionItem key={group.label} value={group.label}>
+					<AccordionTrigger
+						header={<div />}
+						data-sidebar="menu-button"
+						data-current={group.label === current ? "" : undefined}
+						className="h-10 px-2.5 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-current:text-sidebar-accent-foreground"
+					>
+						<group.icon aria-hidden="true" />
+						{group.label}
+					</AccordionTrigger>
+					<AccordionContent className="pt-0.5 pb-2">
+						{/* The line ties the items to their group's icon. */}
+						<SidebarMenu className="ml-[1.1rem] w-auto border-l pl-2.5">
+							{group.items.map((item) => (
+								<SidebarMenuItem key={item.to}>
+									<SidebarMenuButton
+										isActive={isOpen(item, pathname)}
+										className="font-normal text-sidebar-foreground/85 data-active:font-semibold"
+										render={
+											<Link
+												to={item.to}
+												aria-current={pathname === item.to ? "page" : undefined}
+												onClick={onChosen}
+											/>
+										}
+									>
+										<span>{item.label}</span>
+									</SidebarMenuButton>
+								</SidebarMenuItem>
+							))}
+						</SidebarMenu>
+					</AccordionContent>
+				</AccordionItem>
+			))}
+		</Accordion>
+	);
+}
+
+// Minimised, the menu is a rail with one icon per group, which opens the
+// group's items beside it.
+function GroupRail({
+	groups,
+	pathname,
+}: Readonly<{ groups: VisibleGroup[]; pathname: string }>) {
+	const current = placeOf(groups, pathname)?.group;
+	return (
+		<SidebarMenu className="gap-1">
+			{groups.map((group) => (
+				<SidebarMenuItem key={group.label}>
+					<DropdownMenu>
+						<DropdownMenuTrigger
+							openOnHover
+							delay={120}
+							render={
+								<SidebarMenuButton
+									isActive={group.label === current}
+									className="data-popup-open:bg-sidebar-accent"
+								/>
+							}
+						>
+							<group.icon aria-hidden="true" />
+							<span className="sr-only">{group.label}</span>
+						</DropdownMenuTrigger>
+						<DropdownMenuContent
+							side="right"
+							align="start"
+							sideOffset={10}
+							className="w-auto min-w-56"
+						>
+							<DropdownMenuGroup>
+								<DropdownMenuLabel>{group.label}</DropdownMenuLabel>
+								{group.items.map((item) => (
+									<DropdownMenuItem
+										key={item.to}
+										className="data-current:bg-accent data-current:font-medium"
+										data-current={isOpen(item, pathname) ? "" : undefined}
+										render={
+											<Link
+												to={item.to}
+												aria-current={pathname === item.to ? "page" : undefined}
+											/>
+										}
+									>
+										<item.icon />
+										{item.label}
+									</DropdownMenuItem>
+								))}
+							</DropdownMenuGroup>
+						</DropdownMenuContent>
+					</DropdownMenu>
+				</SidebarMenuItem>
+			))}
+		</SidebarMenu>
+	);
+}
+
+// The admin menu: an accordion of groups. On a desktop it shrinks to a rail of
+// icons; on a phone it is a sheet over the page, which closes once an item is
+// chosen.
 export function AdminSidebar({
 	groups,
 	pathname,
@@ -130,80 +259,48 @@ export function AdminSidebar({
 	pathname: string;
 	user: CurrentUser;
 }>) {
-	const { setOpenMobile } = useSidebar();
+	const { isMobile, setOpenMobile, state } = useSidebar();
 	const close = () => setOpenMobile(false);
-	const content = useRef<HTMLDivElement>(null);
-
-	// The menu is taller than a laptop's screen: bring the open screen's item
-	// into view, for whoever arrives through a link.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: runs again for each screen.
-	useEffect(() => {
-		content.current
-			?.querySelector("[data-active]")
-			?.scrollIntoView({ block: "nearest" });
-	}, [pathname]);
+	const rail = !isMobile && state === "collapsed";
 
 	return (
 		<Sidebar collapsible="icon">
-			<SidebarHeader>
+			<SidebarHeader className="border-b">
 				<Brand onChosen={close} />
 			</SidebarHeader>
-			<SidebarContent
-				ref={content}
-				className="[scrollbar-width:thin] group-data-[collapsible=icon]:overflow-auto group-data-[collapsible=icon]:[scrollbar-width:none]"
-			>
-				<nav aria-label="Menu admin">
-					<SidebarGroup className="py-1">
-						<SidebarMenu>
-							<SidebarMenuItem>
-								<SidebarMenuButton
-									tooltip="Beranda"
-									isActive={pathname === "/admin"}
-									render={
-										<Link
-											to="/admin"
-											activeOptions={{ exact: true }}
-											onClick={close}
-										/>
-									}
-								>
-									<HouseIcon />
-									<span>Beranda</span>
-								</SidebarMenuButton>
-							</SidebarMenuItem>
-						</SidebarMenu>
-					</SidebarGroup>
-					{groups.map((group) => (
-						<Fragment key={group.label}>
-							{/* The rail has no room for labels: a line parts the groups. */}
-							<SidebarSeparator className="my-1 hidden group-data-[collapsible=icon]:block" />
-							<SidebarGroup className="py-1">
-								<SidebarGroupLabel>{group.label}</SidebarGroupLabel>
-								<SidebarGroupContent>
-									<SidebarMenu>
-										{group.items.map((item) => (
-											<SidebarMenuItem key={item.to}>
-												<SidebarMenuButton
-													tooltip={item.label}
-													isActive={
-														pathname === item.to ||
-														pathname.startsWith(`${item.to}/`)
-													}
-													render={<Link to={item.to} onClick={close} />}
-												>
-													<item.icon />
-													<span>{item.label}</span>
-												</SidebarMenuButton>
-											</SidebarMenuItem>
-										))}
-									</SidebarMenu>
-								</SidebarGroupContent>
-							</SidebarGroup>
-						</Fragment>
-					))}
+			<SidebarContent className="[scrollbar-width:thin]">
+				<nav aria-label="Menu admin" className="grid gap-0.5 p-2">
+					<SidebarMenu>
+						<SidebarMenuItem>
+							<SidebarMenuButton
+								tooltip="Beranda"
+								isActive={pathname === "/admin"}
+								className="h-10 px-2.5"
+								render={
+									<Link
+										to="/admin"
+										activeOptions={{ exact: true }}
+										onClick={close}
+									/>
+								}
+							>
+								<HouseIcon />
+								<span>Beranda</span>
+							</SidebarMenuButton>
+						</SidebarMenuItem>
+					</SidebarMenu>
+					{rail ? (
+						<GroupRail groups={groups} pathname={pathname} />
+					) : (
+						<GroupAccordion
+							groups={groups}
+							pathname={pathname}
+							onChosen={close}
+						/>
+					)}
 				</nav>
 			</SidebarContent>
-			<SidebarFooter>
+			<SidebarFooter className="border-t">
 				<SidebarMenu>
 					<SidebarMenuItem>
 						<UserMenu user={user} onChosen={close} />

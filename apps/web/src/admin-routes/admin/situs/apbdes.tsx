@@ -135,7 +135,7 @@ function ApbdesPage() {
 			}
 		>
 			{year === null ? (
-				<p className="text-xs/relaxed text-muted-foreground">
+				<p className="text-sm/relaxed text-muted-foreground">
 					Belum ada APBDes. Mulai dengan "Tahun anggaran baru".
 				</p>
 			) : (
@@ -217,7 +217,7 @@ function NewYearDialog({
 						<p
 							id="tahun-baru-error"
 							role={error ? "alert" : undefined}
-							className="text-xs/relaxed text-destructive empty:hidden"
+							className="text-sm/relaxed text-destructive empty:hidden"
 						>
 							{error}
 						</p>

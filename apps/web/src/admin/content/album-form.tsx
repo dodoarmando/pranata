@@ -178,7 +178,7 @@ export function AlbumForm({ item }: Readonly<{ item: Album | null }>) {
 				) : (
 					<p
 						role="note"
-						className="rounded-lg border bg-muted/40 p-3 text-xs/relaxed"
+						className="rounded-lg border bg-muted/40 p-3 text-sm/relaxed"
 					>
 						Simpan album lebih dulu untuk menambahkan foto.
 					</p>

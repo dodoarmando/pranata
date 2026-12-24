@@ -331,7 +331,7 @@ export function RichTextEditor({
 							editor.chain().focus().toggleHeading({ level: 3 }).run()
 						}
 					>
-						<span className="text-xs font-semibold">H3</span>
+						<span className="text-sm font-semibold">H3</span>
 					</ToolButton>
 					<ToolButton
 						label="Judul kecil"
@@ -340,7 +340,7 @@ export function RichTextEditor({
 							editor.chain().focus().toggleHeading({ level: 4 }).run()
 						}
 					>
-						<span className="text-xs font-semibold">H4</span>
+						<span className="text-sm font-semibold">H4</span>
 					</ToolButton>
 					<Divider />
 					<ToolButton
@@ -550,7 +550,7 @@ function LinkDialog({
 							className="h-10 md:h-8"
 						/>
 						{error ? (
-							<p role="alert" className="text-xs/relaxed text-destructive">
+							<p role="alert" className="text-sm/relaxed text-destructive">
 								{error}
 							</p>
 						) : null}
@@ -611,7 +611,7 @@ function VideoDialog({
 							className="h-10 md:h-8"
 						/>
 						{error ? (
-							<p role="alert" className="text-xs/relaxed text-destructive">
+							<p role="alert" className="text-sm/relaxed text-destructive">
 								{error}
 							</p>
 						) : null}

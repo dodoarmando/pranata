@@ -32,7 +32,7 @@ export function Avatar({
 	) : (
 		<span
 			aria-hidden="true"
-			className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-xs font-medium"
+			className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-sm font-medium"
 		>
 			{initials(name)}
 		</span>
@@ -47,7 +47,7 @@ export function OfficialCell({
 			<Avatar name={official.name} photo={official.photo} />
 			<span className="grid leading-tight">
 				<span className="font-medium">{official.name}</span>
-				<span className="text-xs text-muted-foreground">
+				<span className="text-sm text-muted-foreground">
 					{official.nipd ? `NIPD ${official.nipd}` : "Tanpa NIPD"}
 				</span>
 			</span>
@@ -80,7 +80,7 @@ export function RowMenu({
 
 export function Empty({ children }: Readonly<{ children: React.ReactNode }>) {
 	return (
-		<p className="rounded-lg border border-dashed p-6 text-center text-xs/relaxed text-muted-foreground">
+		<p className="rounded-lg border border-dashed p-6 text-center text-sm/relaxed text-muted-foreground">
 			{children}
 		</p>
 	);
@@ -94,7 +94,7 @@ export function RefreshFailed({ onRetry }: Readonly<{ onRetry: () => void }>) {
 	return (
 		<div
 			role="alert"
-			className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/40 p-3 text-xs/relaxed"
+			className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/40 p-3 text-sm/relaxed"
 		>
 			<span className="text-destructive">Daftar gagal dimuat ulang.</span>
 			<Button type="button" variant="outline" size="sm" onClick={onRetry}>

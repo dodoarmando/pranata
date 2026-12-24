@@ -200,7 +200,7 @@ export function VersionEditor({
 					<p
 						id={`tanggal-${version?.id ?? NEW_VERSION}-error`}
 						role={dateError ? "alert" : undefined}
-						className="text-xs/relaxed text-destructive empty:hidden"
+						className="text-sm/relaxed text-destructive empty:hidden"
 					>
 						{dateError}
 					</p>

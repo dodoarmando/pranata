@@ -111,7 +111,7 @@ function FieldRow({
 			<FieldLabel htmlFor={id}>{label}</FieldLabel>
 			{children}
 			{hint ? (
-				<p id={`${id}-hint`} className="text-xs/relaxed text-muted-foreground">
+				<p id={`${id}-hint`} className="text-sm/relaxed text-muted-foreground">
 					{hint}
 				</p>
 			) : null}
@@ -119,7 +119,7 @@ function FieldRow({
 				<p
 					id={`${id}-error`}
 					role="alert"
-					className="text-xs/relaxed text-destructive"
+					className="text-sm/relaxed text-destructive"
 				>
 					{error}
 				</p>

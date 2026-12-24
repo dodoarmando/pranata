@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@rstest/core";
+import { FileTextIcon } from "lucide-react";
 import type { Permission } from "@/api/generated/model";
 import { NAV, type NavGroup, placeOf, visibleNav } from "./nav";
 
@@ -29,7 +30,12 @@ describe("NAV", () => {
 		]);
 	});
 
-	// Minimised, the menu shows nothing but the icons.
+	// Minimised, the menu shows nothing but the groups' icons.
+	it("gives every group an icon of its own", () => {
+		const icons = NAV.map((group) => group.icon);
+		expect(new Set(icons).size).toBe(icons.length);
+	});
+
 	it("gives every item an icon of its own", () => {
 		const items = visibleNav(ALL).flatMap((group) => group.items);
 		expect(new Set(items.map((item) => item.icon)).size).toBe(items.length);
@@ -81,7 +87,9 @@ describe("visibleNav", () => {
 		const news = NAV.flatMap((group) => group.items).find(
 			(item) => item.label === "Berita",
 		);
-		const anyOf = [{ label: "Konten situs", items: news ? [news] : [] }];
+		const anyOf = [
+			{ label: "Konten situs", icon: FileTextIcon, items: news ? [news] : [] },
+		];
 		for (const permission of ["content.write", "content.publish"] as const) {
 			expect(menuOf([permission], anyOf)).toEqual([
 				["Konten situs", ["Berita"]],
@@ -93,7 +101,13 @@ describe("visibleNav", () => {
 	it("shows an item without a permission to everyone", () => {
 		const [first] = NAV[0]?.items ?? [];
 		if (!first) throw new Error("the menu is empty");
-		const open = [{ label: "Umum", items: [{ ...first, permission: null }] }];
+		const open = [
+			{
+				label: "Umum",
+				icon: FileTextIcon,
+				items: [{ ...first, permission: null }],
+			},
+		];
 		expect(menuOf([], open)).toEqual([["Umum", [first.label]]]);
 	});
 });

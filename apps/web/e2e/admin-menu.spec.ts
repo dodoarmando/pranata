@@ -54,45 +54,81 @@ test("every menu item opens its screen without axe violations", async ({
 	expect(errors).toEqual([]);
 });
 
-test("minimised, the menu is a rail of icons that name themselves, and stays so", async ({
+test("the menu is an accordion: one group open at a time, the current one first", async ({
 	page,
 }) => {
+	const groups = visibleNav(ALL_PERMISSIONS);
+	await page.goto("/admin/desa/peta");
+	const menu = page.getByRole("navigation", { name: "Menu admin" });
+	const group = (name: string) => menu.getByRole("button", { name });
+	const link = (name: string) => menu.getByRole("link", { name, exact: true });
+
+	// Whoever arrives through a link finds the open screen's group unfolded.
+	await expect(group("Desa")).toHaveAttribute("aria-expanded", "true");
+	await expect(link("Peta")).toHaveAttribute("aria-current", "page");
+	await expect(link("Berita")).toHaveCount(0);
+
+	// Opening one folds the other, and every item is behind some group.
+	for (const { label, items } of groups) {
+		if ((await group(label).getAttribute("aria-expanded")) === "false") {
+			await group(label).click();
+		}
+		await expect(menu.locator('button[aria-expanded="true"]')).toHaveCount(1);
+		for (const item of items) await expect(link(item.label)).toBeVisible();
+	}
+	expect((await analyzeAxe(page)).violations).toEqual([]);
+
+	// The whole menu fits a laptop's screen, whichever group is open.
+	await group("Desa").click();
+	await expect(link("Pengaturan desa")).toBeInViewport({ ratio: 1 });
+	await expect(group("Sistem")).toBeInViewport({ ratio: 1 });
+
+	// The keyboard opens and folds a group too.
+	await group("Desa").press("Enter");
+	await expect(group("Desa")).toHaveAttribute("aria-expanded", "false");
+	await expect(link("Peta")).toHaveCount(0);
+	await group("Konten situs").press("Space");
+	await link("Agenda").press("Enter");
+	await expect(page).toHaveURL(/\/admin\/situs\/agenda$/);
+	await expect(group("Konten situs")).toHaveAttribute("aria-expanded", "true");
+});
+
+test("minimised, the menu is a rail of groups that open beside it, and stays so", async ({
+	page,
+}) => {
+	const groups = visibleNav(ALL_PERMISSIONS);
 	await page.goto("/admin");
 	const menu = page.getByRole("navigation", { name: "Menu admin" });
-	const news = menu.getByRole("link", { name: "Berita", exact: true });
-	await expect(news).toBeVisible();
+	const content = menu.getByRole("button", { name: "Konten situs" });
+	await expect(content).toBeVisible();
 	await page
 		.getByRole("banner")
 		.getByRole("button", { name: "Buka atau tutup menu" })
 		.click();
 
-	// As wide as an icon, yet every item is there with its name.
+	// As wide as an icon, yet every group is there with its name.
 	await expect
 		.poll(async () => (await menu.boundingBox())?.width)
 		.toBeLessThan(60);
-	const items = visibleNav(ALL_PERMISSIONS).flatMap((group) => group.items);
-	for (const item of items) {
-		await expect(
-			menu.getByRole("link", { name: item.label, exact: true }),
-		).toHaveCount(1);
+	for (const { label } of groups) {
+		await expect(menu.getByRole("button", { name: label })).toHaveCount(1);
 	}
-	// No two items look alike.
+	// No two of them look alike, the home screen's included.
 	const icons = await menu
-		.locator("a svg")
+		.locator("svg")
 		.evaluateAll((all) => all.map((icon) => icon.innerHTML));
-	expect(icons).toHaveLength(items.length + 1);
+	expect(icons).toHaveLength(groups.length + 1);
 	expect(new Set(icons).size).toBe(icons.length);
-
-	await news.hover();
-	await expect(page.locator('[data-slot="tooltip-content"]')).toHaveText(
-		"Berita",
-	);
 	expect((await analyzeAxe(page)).violations).toEqual([]);
 
 	await page.reload();
-	await expect(news).toBeVisible();
+	await expect(content).toBeVisible();
 	expect((await menu.boundingBox())?.width).toBeLessThan(60);
-	await news.click();
+	await content.press("Enter");
+	const flyout = page.getByRole("menu");
+	await expect(flyout.getByText("Konten situs")).toBeVisible();
+	expect((await analyzeAxe(page)).violations).toEqual([]);
+	await flyout.getByRole("menuitem", { name: "Berita" }).click();
 	await expect(page).toHaveURL(/\/admin\/situs\/berita$/);
 
 	// Ctrl+B is the other way to open it again, and that is remembered too.
@@ -101,7 +137,9 @@ test("minimised, the menu is a rail of icons that name themselves, and stays so"
 		.poll(async () => (await menu.boundingBox())?.width)
 		.toBeGreaterThan(200);
 	await page.reload();
-	await expect(news).toBeVisible();
+	await expect(
+		menu.getByRole("link", { name: "Berita", exact: true }),
+	).toBeVisible();
 	expect((await menu.boundingBox())?.width).toBeGreaterThan(200);
 });
 

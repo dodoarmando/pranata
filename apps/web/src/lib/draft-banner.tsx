@@ -22,7 +22,7 @@ export function DraftBanner({
 	return (
 		<div
 			role="status"
-			className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-3 text-xs/relaxed sm:flex-row sm:items-center sm:justify-between"
+			className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-3 text-sm/relaxed sm:flex-row sm:items-center sm:justify-between"
 		>
 			<p>
 				Ada perubahan yang belum tersimpan dari {formatSavedAt(pending.savedAt)}

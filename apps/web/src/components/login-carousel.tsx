@@ -137,7 +137,7 @@ export function LoginCarousel({
 							{slide.title}
 						</h2>
 						{slide.description ? (
-							<p className="text-sm/relaxed">{slide.description}</p>
+							<p className="text-base/relaxed">{slide.description}</p>
 						) : null}
 					</div>
 					<div className="mt-6 flex items-center justify-between">

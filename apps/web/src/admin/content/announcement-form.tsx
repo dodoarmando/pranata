@@ -205,7 +205,7 @@ export function AnnouncementForm({
 							</Field>
 						</div>
 						<div className="flex flex-col gap-2">
-							<span className="text-xs/relaxed font-medium">Isi</span>
+							<span className="text-sm/relaxed font-medium">Isi</span>
 							<RichTextEditor
 								key={editorKey}
 								value={body}
@@ -214,7 +214,7 @@ export function AnnouncementForm({
 								readOnly={readOnly}
 							/>
 							{editor.fieldErrors.body ? (
-								<p role="alert" className="text-xs/relaxed text-destructive">
+								<p role="alert" className="text-sm/relaxed text-destructive">
 									{editor.fieldErrors.body}
 								</p>
 							) : null}

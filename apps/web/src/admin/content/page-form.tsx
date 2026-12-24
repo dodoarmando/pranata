@@ -175,13 +175,13 @@ export function PageForm({ item }: Readonly<{ item: Page | null }>) {
 									{editor.fieldErrors.parent_menu}
 								</FieldError>
 							) : null}
-							<p className="text-xs text-muted-foreground">
+							<p className="text-sm text-muted-foreground">
 								Menu hanya menempatkan halaman di navigasi; alamatnya tidak
 								berubah.
 							</p>
 						</Field>
 						<div className="flex flex-col gap-2">
-							<span className="text-xs/relaxed font-medium">Isi</span>
+							<span className="text-sm/relaxed font-medium">Isi</span>
 							<RichTextEditor
 								key={editorKey}
 								value={body}
@@ -190,7 +190,7 @@ export function PageForm({ item }: Readonly<{ item: Page | null }>) {
 								readOnly={readOnly}
 							/>
 							{editor.fieldErrors.body ? (
-								<p role="alert" className="text-xs/relaxed text-destructive">
+								<p role="alert" className="text-sm/relaxed text-destructive">
 									{editor.fieldErrors.body}
 								</p>
 							) : null}

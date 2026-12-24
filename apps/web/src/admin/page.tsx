@@ -21,11 +21,11 @@ export function AdminPage({
 		<div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5">
 			<div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
 				<div className="grid min-w-0 gap-1">
-					<h1 className="text-xl font-medium tracking-tight wrap-anywhere">
+					<h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">
 						{title}
 					</h1>
 					{description ? (
-						<p className="max-w-prose text-xs/relaxed text-muted-foreground">
+						<p className="max-w-prose text-sm/relaxed text-muted-foreground">
 							{description}
 						</p>
 					) : null}
@@ -45,7 +45,7 @@ export function PageLoading() {
 // The body of a screen whose data did not come.
 export function PageError({ children }: Readonly<{ children: ReactNode }>) {
 	return (
-		<p role="alert" className="text-xs/relaxed text-destructive">
+		<p role="alert" className="text-sm/relaxed text-destructive">
 			{children}
 		</p>
 	);
@@ -71,11 +71,11 @@ export function FormSection({
 			className="grid gap-x-10 gap-y-4 border-t pt-5 lg:grid-cols-[17rem_minmax(0,1fr)]"
 		>
 			<div className="grid content-start gap-1">
-				<h2 id={id} className="text-sm font-medium">
+				<h2 id={id} className="text-base font-semibold">
 					{title}
 				</h2>
 				{description ? (
-					<p className="max-w-prose text-xs/relaxed text-muted-foreground">
+					<p className="max-w-prose text-sm/relaxed text-muted-foreground">
 						{description}
 					</p>
 				) : null}

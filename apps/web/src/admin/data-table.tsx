@@ -43,7 +43,7 @@ export function DataTable<Row>({
 		const facts = rest.filter((column) => !column.control);
 		const controls = rest.filter((column) => column.control);
 		return (
-			<ul className="divide-y border-y text-xs">
+			<ul className="divide-y border-y text-sm">
 				{rows.map((row, index) => (
 					<li key={rowKey(row)} className="flex items-start gap-2 py-3">
 						<div className="grid min-w-0 flex-1 gap-2">

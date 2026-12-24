@@ -104,12 +104,12 @@ export function BoundaryCard({
 					</Button>
 				) : null}
 			</div>
-			<p className="text-xs/relaxed text-muted-foreground">
+			<p className="text-sm/relaxed text-muted-foreground">
 				GeoJSON dengan koordinat bujur/lintang (WGS 84). Batas resmi biasanya
 				tersedia dari pemerintah kabupaten.
 			</p>
 			{error ? (
-				<p role="alert" className="text-xs/relaxed text-destructive">
+				<p role="alert" className="text-sm/relaxed text-destructive">
 					{error}
 				</p>
 			) : null}

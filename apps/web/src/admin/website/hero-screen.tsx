@@ -153,7 +153,7 @@ function HeroForm({ hero }: Readonly<{ hero: HomeHero }>) {
 							className="max-h-64 w-full rounded-lg object-cover"
 						/>
 					) : (
-						<p className="text-xs/relaxed text-muted-foreground">
+						<p className="text-sm/relaxed text-muted-foreground">
 							Belum ada foto hero.
 						</p>
 					)}
@@ -178,7 +178,7 @@ function HeroForm({ hero }: Readonly<{ hero: HomeHero }>) {
 						</div>
 					) : null}
 					{photoError ? (
-						<p role="alert" className="text-xs/relaxed text-destructive">
+						<p role="alert" className="text-sm/relaxed text-destructive">
 							{photoError}
 						</p>
 					) : null}

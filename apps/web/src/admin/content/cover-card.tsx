@@ -43,7 +43,7 @@ export function CoverCard({
 				) : null}
 				{readOnly ? (
 					variant ? null : (
-						<p className="text-xs/relaxed text-muted-foreground">
+						<p className="text-sm/relaxed text-muted-foreground">
 							Belum ada foto sampul.
 						</p>
 					)
@@ -72,7 +72,7 @@ export function CoverCard({
 					</>
 				)}
 				{error ? (
-					<p role="alert" className="text-xs/relaxed text-destructive">
+					<p role="alert" className="text-sm/relaxed text-destructive">
 						{error}
 					</p>
 				) : null}
