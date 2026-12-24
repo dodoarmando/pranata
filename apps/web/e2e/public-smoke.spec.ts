@@ -41,6 +41,10 @@ for (const route of publicRoutes()) {
 	const { path, heading, text } = route;
 
 	test(`smoke ${path}`, async ({ page }) => {
+		const errors: string[] = [];
+		page.on("console", (message) => {
+			if (message.type() === "error") errors.push(message.text());
+		});
 		const res = await page.goto(path, { waitUntil: "networkidle" });
 		expect(res?.status()).toBe(200);
 		await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
@@ -57,6 +61,8 @@ for (const route of publicRoutes()) {
 				document.documentElement.scrollWidth,
 		);
 		expect(spare).toBeGreaterThanOrEqual(0);
+		// Among them what the CSP refused, such as a font.
+		expect(errors).toEqual([]);
 	});
 
 	test(`${path} renders without javascript`, async ({ browser }) => {
