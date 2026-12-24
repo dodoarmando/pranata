@@ -42,6 +42,7 @@ const newestApbdes = Math.max(...apbdes(new Date()).map((year) => year.year));
 
 // D-58: the hero, then the eleven sections below it, in this order.
 const SECTION_HEADINGS = [
+	"Kantor desa",
 	"Pengumuman",
 	"Akses cepat",
 	"Berita terbaru",
