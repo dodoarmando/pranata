@@ -87,7 +87,7 @@ function Access() {
 			subtitle="Buat kata sandi untuk masuk ke admin desa."
 		>
 			{state.status === "missing" ? (
-				<p role="alert" className="text-center text-xs/relaxed">
+				<p role="alert" className="text-xs/relaxed">
 					{EXPIRED}
 				</p>
 			) : (

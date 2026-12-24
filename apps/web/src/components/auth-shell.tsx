@@ -1,5 +1,6 @@
 import { ArrowLeftIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { useVillage, VillageMark } from "@/admin/village-mark";
 import { LoginCarousel, type Slide } from "@/components/login-carousel";
 
 // Static scene for the sign-in side panel. Real village photos can replace it
@@ -30,6 +31,8 @@ function Scene() {
 	);
 }
 
+// The frame of the screens outside the admin itself: sign-in, an Access Link
+// and the Setup Wizard.
 export function AuthShell({
 	title,
 	subtitle,
@@ -43,45 +46,39 @@ export function AuthShell({
 	children: ReactNode;
 }>) {
 	return (
-		<div className="flex min-h-dvh">
-			<section aria-label="Galeri" className="hidden flex-1 p-4 lg:flex">
-				<div className="relative flex flex-1 flex-col overflow-hidden rounded-xl p-6 text-white">
-					<Scene />
-					<div className="pointer-events-none absolute inset-0 z-10 bg-linear-to-b from-[#06281d80] via-transparent to-[#06281db3]" />
-					<LoginCarousel slides={slides} />
-				</div>
+		<div className="flex min-h-dvh text-xs/relaxed">
+			<section
+				aria-label="Galeri"
+				className="relative hidden flex-1 flex-col overflow-hidden p-8 text-white lg:flex"
+			>
+				<Scene />
+				<div className="pointer-events-none absolute inset-0 z-10 bg-linear-to-b from-black/50 via-transparent to-black/70" />
+				<LoginCarousel slides={slides} />
 			</section>
 			<main
 				id="konten"
-				className="flex flex-1 flex-col items-center justify-between gap-10 px-5 py-6"
+				className="flex flex-1 flex-col gap-10 px-5 py-6 sm:px-8"
 			>
-				<div className="w-full max-w-sm flex-1 content-center">
-					<header className="mb-6 text-center">
-						<span
-							aria-hidden="true"
-							className="mx-auto mb-4 grid size-12 place-items-center rounded-xl bg-primary text-lg font-semibold text-primary-foreground"
-						>
-							P
-						</span>
-						<h1 className="text-2xl font-semibold">{title}</h1>
-						<p className="mt-1 text-xs/relaxed text-muted-foreground">
-							{subtitle}
-						</p>
+				<div className="flex items-center gap-2">
+					<VillageMark village={useVillage()} />
+				</div>
+				<div className="mx-auto w-full max-w-sm flex-1 content-center">
+					<header className="mb-6 grid gap-1">
+						<h1 className="text-xl font-medium tracking-tight">{title}</h1>
+						<p className="text-muted-foreground">{subtitle}</p>
 					</header>
 					{children}
 				</div>
-				<footer className="flex flex-col items-center gap-2 text-xs/relaxed">
+				<footer className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
 					{/* A document load: the public site is served whole by the server. */}
 					<a
 						href="/"
-						className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline"
+						className="inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:underline"
 					>
-						<ArrowLeftIcon className="size-4" />
+						<ArrowLeftIcon aria-hidden="true" className="size-4" />
 						Kembali ke situs desa
 					</a>
-					<small className="text-muted-foreground">
-						Dikelola dengan Pranata
-					</small>
+					<span className="text-muted-foreground">Dikelola dengan Pranata</span>
 				</footer>
 			</main>
 		</div>

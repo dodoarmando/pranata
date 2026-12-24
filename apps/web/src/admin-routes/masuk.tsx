@@ -90,7 +90,7 @@ function SignIn() {
 	return (
 		<AuthShell
 			title="Masuk Pengelola Situs"
-			subtitle="Pemerintah Desa"
+			subtitle="Kelola isi situs dan data desa."
 			slides={slides.length > 0 ? slides : undefined}
 		>
 			<form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
