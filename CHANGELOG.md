@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.9.0](https://github.com/dodoarmando/pranata/compare/v0.8.0...v0.9.0) (2026-12-24)
+
+
+### Features
+
+* **web:** fold the admin menu into an accordion ([39d4a73](https://github.com/dodoarmando/pranata/commit/39d4a7373e7054073d6f8b3a7c144a2c109ff7d3))
+* **web:** give photo captions room on a phone ([4da9bda](https://github.com/dodoarmando/pranata/commit/4da9bda73447633aa56b72c0b1f798e96fcdfdda))
+* **web:** lead visitors on from every inner page ([25ab7f1](https://github.com/dodoarmando/pranata/commit/25ab7f1cb7713a84f10750cbb6e274e213130d1a))
+* **web:** open the home page with a village plaque ([a787d77](https://github.com/dodoarmando/pranata/commit/a787d77c4603f4b5cdb1afd1b423b2b18a24919f))
+* **web:** put every admin screen in one frame ([9a0071e](https://github.com/dodoarmando/pranata/commit/9a0071ec4bcce20d186abbc35a12202d6626fd71))
+* **web:** put the public menu and settings in plain reach ([43864f4](https://github.com/dodoarmando/pranata/commit/43864f4f00496f4ddb38eb8bb2bb10e6ab09f5dc))
+* **web:** restyle the admin in shadcn's Lyra ([b1661a2](https://github.com/dodoarmando/pranata/commit/b1661a2b4ff52ea5cdb6146de2e353bd997f318e))
+* **web:** set the public site in stone, marble and brass ([9380735](https://github.com/dodoarmando/pranata/commit/938073596903989195f2ecc36c2b22ca2e1a73d9))
+* **web:** show admin tables as lists on phones ([59fbbc9](https://github.com/dodoarmando/pranata/commit/59fbbc9d89f8f4d86a45afc5d6d9a11920fa1765))
+* **web:** show the village's logo in the browser tab ([ba504f1](https://github.com/dodoarmando/pranata/commit/ba504f14044939fb4818b6935fbc466264cc678e))
+* **web:** show whose admin it is at sign-in ([9f91281](https://github.com/dodoarmando/pranata/commit/9f91281bd704bcfaaad47a21dd3fb0da9ea4adee))
+* **web:** shrink the admin menu to a rail of icons ([42dbb6b](https://github.com/dodoarmando/pranata/commit/42dbb6b782241273b84ca0e5f2ea18db7142bc87))
+* **web:** start the dashboard with what waits ([e8cd635](https://github.com/dodoarmando/pranata/commit/e8cd6350fd9d0aa8fe8248a4845d8033fcbb1b7c))
+* **web:** weave the public site from the village's colour ([5a2f56b](https://github.com/dodoarmando/pranata/commit/5a2f56b2190fb5b4617da3d86baf5f01c2d734a8))
+* **web:** word audit entries in Indonesian ([f2b8605](https://github.com/dodoarmando/pranata/commit/f2b86056f2200934188a20861cc321a0f415c2f3))
+
+
+### Bug Fixes
+
+* **api:** list events in the order they happen ([69ca7e5](https://github.com/dodoarmando/pranata/commit/69ca7e5dd5092f56d7fc0d2f794d2b086c03e0c2))
+* **web:** answer what residents look for on the public site ([d8a1504](https://github.com/dodoarmando/pranata/commit/d8a1504b12db48b249b0a5b2fe775e46b7d3cd93))
+* **web:** keep the page still when a button of the bar is tapped ([e62634a](https://github.com/dodoarmando/pranata/commit/e62634a5b3d4dc517110df50a37103deb073ab4f))
+* **web:** keep the tab's icon on the error page ([bc6b6a2](https://github.com/dodoarmando/pranata/commit/bc6b6a2f6122c1a3b30ccbebe5de450409e83ded))
+* **web:** keep what staff type, and say it in plain words ([54ee6fc](https://github.com/dodoarmando/pranata/commit/54ee6fcb7942ef4b554ec632bbe25190cf7296f5))
+* **web:** put refusals at their field and keep buttons in reach ([6c0d6cb](https://github.com/dodoarmando/pranata/commit/6c0d6cb4e91e63f7d8aad6478e763415e6571f9e))
+
 ## [0.8.0](https://github.com/dodoarmando/pranata/compare/v0.7.0...v0.8.0) (2026-12-23)
 
 
