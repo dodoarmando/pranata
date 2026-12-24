@@ -135,7 +135,7 @@ test("search tolerates odd input", async ({ request }) => {
 		expect(response.headers()["x-cache"], `q=${q}`).not.toBe("HIT");
 	}
 	const short = await request.get("/cari?q=a");
-	expect(await short.text()).toContain("Ketik minimal 2 huruf.");
+	expect(await short.text()).toContain("minimal 2 huruf");
 });
 
 test("search kind chip narrows to documents", async ({ page }) => {

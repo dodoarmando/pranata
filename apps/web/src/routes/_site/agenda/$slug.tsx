@@ -11,7 +11,7 @@ import { PageHero } from "@/components/site/page-hero";
 import { RichText } from "@/components/site/rich-text";
 import { ShareLinks } from "@/components/site/share-links";
 import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
-import { clock, longDate } from "@/lib/site/format";
+import { clock, longDate, weekday } from "@/lib/site/format";
 import { loadDetail } from "@/lib/site/load-detail";
 import { siteOrigin } from "@/lib/site/origin";
 import { seoHead } from "@/lib/site/route-options";
@@ -78,6 +78,7 @@ function EventPage() {
 						<span>
 							<IconCalendar />
 							<time dateTime={event.starts_at}>
+								{weekday(event.starts_at, zone)},{" "}
 								{longDate(event.starts_at, zone)}
 							</time>
 						</span>

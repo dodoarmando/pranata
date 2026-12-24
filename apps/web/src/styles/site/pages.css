@@ -66,6 +66,10 @@
 	content: "/";
 	margin-right: 0.5rem;
 }
+.site-crumbs a {
+	margin-block: -0.625rem;
+	padding-block: 0.625rem;
+}
 .site-crumbs a:hover {
 	color: #fff;
 	text-decoration: underline;
@@ -693,6 +697,28 @@
 	color: var(--muted-foreground);
 }
 
+/* Too narrow for a name and its amount, or the text enlarged (D-09): the
+   amount goes under the name instead of off the screen. */
+.site-budget {
+	container-type: inline-size;
+}
+@container (max-width: 17.5rem) {
+	.site-table :is(tr, th, td) {
+		display: block;
+	}
+	.site-table td {
+		padding-top: 0;
+		border-top: 0;
+		text-align: left;
+	}
+	.site-table tr:not(.site-sum) th {
+		padding-bottom: 0.125rem;
+	}
+	.site-sum th {
+		border-bottom: 0;
+	}
+}
+
 /* contacts */
 .site-groups {
 	display: grid;
@@ -730,6 +756,25 @@
 }
 
 /* search results */
+.site-directory {
+	margin-bottom: 2.5rem;
+	padding: 1.25rem;
+	border-radius: var(--radius-box);
+	background: var(--muted);
+}
+.site-directory h2 {
+	margin-bottom: 1rem;
+	font-size: 1.125rem;
+	font-weight: 600;
+}
+.site-directory .site-row:last-child {
+	padding-bottom: 0;
+}
+.site-next {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
 .site-hits > li {
 	padding-block: 1.25rem;
 	overflow-wrap: break-word;
@@ -824,6 +869,9 @@
 		grid-template-columns: minmax(0, 1fr) 24rem;
 		align-items: start;
 		gap: 5rem;
+	}
+	.site-contacts > aside {
+		grid-area: 1 / 2;
 	}
 }
 @media (max-width: 63.99rem) {

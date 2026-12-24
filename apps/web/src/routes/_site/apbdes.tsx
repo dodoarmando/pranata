@@ -101,11 +101,23 @@ function Rows({
 	);
 }
 
-function Sum({ label, value }: Readonly<{ label: string; value: number }>) {
+function Sum({
+	label,
+	value,
+	of,
+}: Readonly<{
+	label: string;
+	value: number;
+	// What the total is a part of, for its percentage.
+	of?: number;
+}>) {
 	return (
 		<tr className="site-sum">
 			<th scope="row">{label}</th>
-			<td>{formatRupiah(value)}</td>
+			<td>
+				{formatRupiah(value)}
+				{of ? <small>{decimal((value / of) * 100)}%</small> : null}
+			</td>
 		</tr>
 	);
 }
@@ -154,8 +166,10 @@ function Realisation({
 	amounts,
 	totals,
 	basisPoints,
+	budget,
 }: Readonly<{
 	semester: number;
+	budget: Totals;
 	amounts: Amounts;
 	totals: Totals;
 	basisPoints: LineRealisation[];
@@ -173,9 +187,19 @@ function Realisation({
 				<p className="site-version">Dibandingkan dengan anggaran setiap pos.</p>
 				<div className="site-budget">
 					{[
-						{ title: "Pendapatan", lines: INCOME, total: totals.income },
-						{ title: "Belanja", lines: SPENDING, total: totals.spending },
-					].map(({ title, lines, total }) => (
+						{
+							title: "Pendapatan",
+							lines: INCOME,
+							total: totals.income,
+							of: budget.income,
+						},
+						{
+							title: "Belanja",
+							lines: SPENDING,
+							total: totals.spending,
+							of: budget.spending,
+						},
+					].map(({ title, lines, total, of }) => (
 						<table className="site-table" key={title}>
 							<caption>{title}</caption>
 							<tbody>
@@ -188,7 +212,11 @@ function Realisation({
 										</td>
 									</tr>
 								))}
-								<Sum label={`Jumlah ${title.toLowerCase()}`} value={total} />
+								<Sum
+									label={`Jumlah ${title.toLowerCase()}`}
+									value={total}
+									of={of}
+								/>
 							</tbody>
 						</table>
 					))}
@@ -251,7 +279,12 @@ function Apbdes() {
 					) : null}
 					<p className="site-version">
 						Versi {version.number === 1 ? "awal" : "Perubahan"}, ditetapkan{" "}
-						{longDate(version.adopted_on, village.time_zone)}.
+						{longDate(version.adopted_on, village.time_zone)}.{" "}
+						{realisation ? (
+							<a href="#realisasi-judul" className="site-more">
+								Lihat realisasinya
+							</a>
+						) : null}
 					</p>
 					<Budget apbdes={apbdes} />
 				</div>
@@ -262,6 +295,7 @@ function Apbdes() {
 					amounts={realisation.amounts}
 					totals={realisation.totals}
 					basisPoints={realisation.basis_points}
+					budget={apbdes.totals}
 				/>
 			) : null}
 		</>

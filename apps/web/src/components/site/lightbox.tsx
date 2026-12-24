@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { type TouchEvent, useEffect, useRef, useState } from "react";
 import type { PublicPhoto } from "@/api/public/model";
 import { IconArrow } from "@/components/site/icons/arrow";
 import { IconClose } from "@/components/site/icons/close";
 import { IconLeft } from "@/components/site/icons/left";
 import { SiteButton, SiteDialog } from "@/components/ui/site";
 import { pickVariant } from "@/lib/media";
+
+// How far a finger travels before it is a swipe, in CSS pixels.
+const SWIPE = 40;
 
 type LightboxProps = {
 	photos: PublicPhoto[];
@@ -33,6 +36,27 @@ export function Lightbox({ photos, start, open, onClose }: LightboxProps) {
 		return () => document.removeEventListener("keydown", onKey);
 	}, [open, last]);
 
+	// A swipe to the side turns the page, as in a phone's own gallery. One that
+	// is mostly up or down stays a scroll.
+	const from = useRef<{ x: number; y: number } | null>(null);
+	const onTouchStart = ({ touches }: TouchEvent) => {
+		const touch = touches.item(0);
+		from.current =
+			touch && touches.length === 1
+				? { x: touch.clientX, y: touch.clientY }
+				: null;
+	};
+	const onTouchEnd = ({ changedTouches }: TouchEvent) => {
+		const touch = changedTouches.item(0);
+		if (!from.current || !touch) return;
+		const x = touch.clientX - from.current.x;
+		const y = touch.clientY - from.current.y;
+		from.current = null;
+		if (Math.abs(x) > SWIPE && Math.abs(x) > 2 * Math.abs(y)) {
+			go(x < 0 ? 1 : -1);
+		}
+	};
+
 	const photo = photos[index];
 	const image = photo
 		? pickVariant(photo.photo.variants, Number.POSITIVE_INFINITY)
@@ -45,7 +69,7 @@ export function Lightbox({ photos, start, open, onClose }: LightboxProps) {
 			className="site-lightbox"
 		>
 			{photo && image ? (
-				<figure>
+				<figure onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
 					{/* A new element per photo, so the previous one never shows while the
 					    next loads. */}
 					<img

@@ -8,6 +8,7 @@ import { IconMail } from "@/components/site/icons/mail";
 import { IconPhone } from "@/components/site/icons/phone";
 import { IconPin } from "@/components/site/icons/pin";
 import { IconWhatsapp } from "@/components/site/icons/whatsapp";
+import { OfficeStatusLine } from "@/components/site/office-status";
 import { PageHero } from "@/components/site/page-hero";
 import { groupOfficeHours } from "@/lib/office-hours";
 import { regencyLabel } from "@/lib/region-labels";
@@ -68,6 +69,7 @@ function OfficeCard({
 			<h2 id="kantor-judul" className="site-display">
 				Kantor Desa {village.name}
 			</h2>
+			{hours.length ? <OfficeStatusLine village={village} /> : null}
 			<ul className="site-contact">
 				<li>
 					<IconPin />
@@ -142,6 +144,10 @@ function Contacts() {
 			/>
 			<section className="site-sec" aria-label="Kontak">
 				<div className="site-wrap site-contacts">
+					{/* First: on a phone the office is what most visitors look for. */}
+					<aside aria-label="Kantor desa">
+						<OfficeCard village={village} directionsUrl={directionsUrl} />
+					</aside>
 					<div className="site-groups">
 						{groups.length ? (
 							groups.map(({ category, contacts }) => (
@@ -167,9 +173,6 @@ function Contacts() {
 							<p className="site-empty">Belum ada kontak penting.</p>
 						)}
 					</div>
-					<aside aria-label="Kantor desa">
-						<OfficeCard village={village} directionsUrl={directionsUrl} />
-					</aside>
 				</div>
 			</section>
 		</>

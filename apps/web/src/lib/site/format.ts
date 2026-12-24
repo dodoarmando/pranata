@@ -25,6 +25,14 @@ export function clock(value: string, zone: string): string {
 	return `${time} ${zoneAbbreviation(zone)}`;
 }
 
+// "Minggu": the weekday of an instant in the Village's zone.
+export function weekday(value: string, zone: string): string {
+	return new Intl.DateTimeFormat("id-ID", {
+		weekday: "long",
+		timeZone: zone,
+	}).format(new Date(value));
+}
+
 // "18,4": at most one decimal, Indonesian separators.
 export function decimal(n: number): string {
 	return new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 }).format(n);

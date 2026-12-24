@@ -92,7 +92,12 @@ function Region() {
 												Kepala {map.region.hamlet_term.toLowerCase()}:{" "}
 												{hamlet.head}
 											</p>
-										) : null}
+										) : (
+											<p>
+												Kepala {map.region.hamlet_term.toLowerCase()} belum
+												tercatat
+											</p>
+										)}
 									</li>
 								))}
 							</ul>

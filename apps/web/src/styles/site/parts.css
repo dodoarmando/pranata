@@ -42,6 +42,34 @@
 	font-weight: 500;
 }
 
+/* whether the office is open now; as tall before the script fills it */
+.site-status {
+	display: flex;
+	align-items: center;
+	gap: 0.625rem;
+	min-height: 1.75rem;
+	color: var(--muted-foreground);
+	font-size: 0.9375rem;
+}
+.site-status strong {
+	color: var(--foreground);
+	font-size: 1.1875rem;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+}
+.site-status i {
+	flex: none;
+	width: 0.75rem;
+	height: 0.75rem;
+	border: 2px solid var(--muted-foreground);
+	border-radius: 50%;
+}
+.site-status[data-open="true"] i {
+	border-color: var(--primary);
+	background: var(--primary);
+	box-shadow: 0 0 0 4px var(--primary-tint);
+}
+
 /* news */
 .site-news {
 	display: flex;
