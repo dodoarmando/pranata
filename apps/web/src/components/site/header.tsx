@@ -20,14 +20,14 @@ export function VillageMark({
 	name,
 	logo,
 }: Readonly<{ name: string; logo: MediaRef | null | undefined }>) {
-	const variant = logo ? pickVariant(logo.variants, 96) : undefined;
+	const variant = logo ? pickVariant(logo.variants, 104) : undefined;
 	if (variant) {
 		return (
 			<img
 				src={variant.url}
 				alt=""
-				width={44}
-				height={44}
+				width={52}
+				height={52}
 				className="site-mark"
 			/>
 		);
@@ -47,36 +47,28 @@ export function officeHoursLine(village: VillageProfile): string | null {
 
 type SiteHeaderProps = { village: VillageProfile; menu: MenuEntry[] };
 
+// The letterhead of every page: whose site this is, the menu, the search and
+// the accessibility settings.
 export function SiteHeader({ village, menu }: SiteHeaderProps) {
 	const { name, regency, province, settings } = village;
-	const hours = officeHoursLine(village);
-
 	return (
-		<>
-			<div className="site-topbar">
-				<div className="site-wrap">
-					<span>Situs Resmi Pemerintah Desa {name}</span>
-					{hours ? <span>Pelayanan: {hours}</span> : null}
-				</div>
+		<header className="site-header">
+			<div className="site-wrap site-bar">
+				<a href="/" className="site-brand">
+					<VillageMark name={name} logo={settings.logo} />
+					<span>
+						<strong>Desa {name}</strong>
+						<small>
+							{regencyLabel(regency)}, {province}
+						</small>
+					</span>
+				</a>
+				<SiteMenu
+					menu={menu}
+					hours={officeHoursLine(village)}
+					serviceUrl={settings.service_url ?? null}
+				/>
 			</div>
-			<header className="site-header">
-				<div className="site-wrap site-bar">
-					<a href="/" className="site-brand">
-						<VillageMark name={name} logo={settings.logo} />
-						<span>
-							<strong>Desa {name}</strong>
-							<small>
-								{regencyLabel(regency)}, {province}
-							</small>
-						</span>
-					</a>
-					<SiteMenu
-						menu={menu}
-						hours={hours}
-						serviceUrl={settings.service_url ?? null}
-					/>
-				</div>
-			</header>
-		</>
+		</header>
 	);
 }

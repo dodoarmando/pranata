@@ -7,6 +7,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { A11yLauncher } from "@/components/site/a11y-launcher";
 import { IconChevron } from "@/components/site/icons/chevron";
 import { IconClose } from "@/components/site/icons/close";
 import { IconExternal } from "@/components/site/icons/external";
@@ -18,7 +19,7 @@ import { keyed } from "@/lib/site/keys";
 import type { MenuEntry } from "@/lib/site/menu";
 
 // The width from which the menu is a bar instead of a drawer (styles/site/chrome.css).
-const DESKTOP = "(min-width: 64rem)";
+const DESKTOP = "(min-width: 72rem)";
 
 type SiteMenuProps = {
 	menu: MenuEntry[];
@@ -28,10 +29,11 @@ type SiteMenuProps = {
 	serviceUrl: string | null;
 };
 
-// The main menu: a drawer behind a button on small screens, a bar with
-// dropdowns from 64 rem. Groups are <details>, so they open without
-// JavaScript; the script keeps one open at a time and closes them on an
-// outside click, Escape, or when keyboard focus leaves them.
+// The main menu. From 72 rem it is a bar with dropdowns: groups are
+// <details>, so they open without JavaScript; the script keeps one open at a
+// time and closes them on an outside click, Escape, or when keyboard focus
+// leaves them. On small screens it is a drawer behind a button, which opens
+// with every group unfolded: the whole site at a glance.
 export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 	const pathname = useLocation({ select: (location) => location.pathname });
 	const [open, setOpen] = useState(false);
@@ -54,19 +56,23 @@ export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 	}, []);
 
 	// The page behind the open drawer neither scrolls nor takes focus (WCAG
-	// 2.4.3, 2.4.11): it is inert, the skip link to it too, and focus moves to
-	// the drawer's first item.
+	// 2.4.3, 2.4.11): it is inert, the skip link to it and the accessibility
+	// panel under the drawer too, and focus moves to the drawer's first item.
 	useEffect(() => {
 		if (!open) return;
 		const previous = document.body.style.overflow;
 		document.body.style.overflow = "hidden";
+		for (const group of nav.current?.querySelectorAll("details") ?? []) {
+			group.open = true;
+		}
+		// Only what is not inert already: a closed panel stays so afterwards.
 		const behind = [
 			...(nav.current
 				?.closest(".site")
 				?.querySelectorAll<HTMLElement>(
-					":scope > .site-skip, :scope > main, :scope > footer, :scope > .a11y",
+					":scope > :is(.site-skip, main, footer), .a11y-panel",
 				) ?? []),
-		];
+		].filter((element) => !element.inert);
 		for (const element of behind) element.inert = true;
 		nav.current?.querySelector<HTMLElement>("a, summary")?.focus();
 		return () => {
@@ -92,22 +98,31 @@ export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 		setGroupOpen(Boolean(nav.current?.querySelector("details[open]")));
 	}, []);
 
-	// Growing past the drawer's width leaves no drawer to close.
+	// Growing past the drawer's width leaves no drawer to close, and folds the
+	// groups it unfolded.
 	useEffect(() => {
 		const query = window.matchMedia(DESKTOP);
 		const onChange = () => {
 			setDesktop(query.matches);
-			if (query.matches) setOpen(false);
+			if (!query.matches) return;
+			setOpen(false);
+			for (const group of nav.current?.querySelectorAll("details") ?? []) {
+				group.open = false;
+			}
+			syncGroups();
 		};
-		onChange();
+		setDesktop(query.matches);
 		// A group may have been opened before the script ran.
 		syncGroups();
 		query.addEventListener("change", onChange);
 		return () => query.removeEventListener("change", onChange);
 	}, [syncGroups]);
 
-	// One Escape closes the drawer and its open groups together.
 	const closeOnEscape = useCallback(() => {
+		if (button.current?.getAttribute("aria-expanded") === "true") {
+			closeDrawer(true);
+			return;
+		}
 		for (const group of nav.current?.querySelectorAll("details") ?? []) {
 			if (!group.open) continue;
 			const hadFocus = group.contains(document.activeElement);
@@ -115,9 +130,6 @@ export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 			if (hadFocus) group.querySelector("summary")?.focus();
 		}
 		syncGroups();
-		if (button.current?.getAttribute("aria-expanded") === "true") {
-			closeDrawer(true);
-		}
 	}, [closeDrawer, syncGroups]);
 
 	// There is something for Escape to close while the drawer is open, or a
@@ -127,7 +139,9 @@ export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 		if (escapable) return pushEscape(closeOnEscape);
 	}, [escapable, closeOnEscape]);
 
+	// Dropdowns only: in the drawer a group covers nothing and stays unfolded.
 	useEffect(() => {
+		if (!desktop) return;
 		const groups = () => [...(nav.current?.querySelectorAll("details") ?? [])];
 		const onClick = (event: globalThis.MouseEvent) => {
 			const target = event.target as Node;
@@ -152,11 +166,11 @@ export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 			document.removeEventListener("click", onClick);
 			element?.removeEventListener("focusout", onFocusOut);
 		};
-	}, [syncGroups]);
+	}, [desktop, syncGroups]);
 
 	const onToggle = (event: SyntheticEvent<HTMLDetailsElement>) => {
 		const opened = event.currentTarget;
-		if (opened.open) {
+		if (desktop && opened.open) {
 			for (const group of nav.current?.querySelectorAll("details") ?? []) {
 				if (group !== opened) group.open = false;
 			}
@@ -253,13 +267,10 @@ export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 						Layanan Desa <IconExternal />
 					</a>
 				) : null}
-				<a
-					href="/cari"
-					aria-label="Cari"
-					className="site-btn site-btn-outline site-icon-link"
-				>
+				<a href="/cari" aria-label="Cari" className="site-icon-link">
 					<IconSearch />
 				</a>
+				<A11yLauncher covered={open} onUncover={() => closeDrawer(false)} />
 				<SiteButton
 					ref={button}
 					variant="icon"

@@ -21,8 +21,16 @@ const A11yPanel = lazy(() =>
 // The hash that opens the panel at once, for a link such as /#aksesibilitas.
 const PANEL_HASH = "#aksesibilitas";
 
-// The tab on the right edge that opens the accessibility panel (D-09).
-export function A11yLauncher() {
+type A11yLauncherProps = {
+	// Whether the menu's drawer lies over the panel.
+	covered: boolean;
+	// Puts the drawer away, so the panel can be seen.
+	onUncover: () => void;
+};
+
+// The header's button for the accessibility settings (D-09). It stays in the
+// header, so on a phone it never covers a part of the page.
+export function A11yLauncher({ covered, onUncover }: A11yLauncherProps) {
 	const [loaded, setLoaded] = useState(false);
 	const [open, setOpen] = useState(false);
 	const tab = useRef<HTMLButtonElement>(null);
@@ -55,7 +63,8 @@ export function A11yLauncher() {
 				aria-controls={loaded ? "a11y-panel" : undefined}
 				onClick={() => {
 					setLoaded(true);
-					setOpen(!open);
+					setOpen(covered || !open);
+					if (covered) onUncover();
 				}}
 			>
 				<IconAccess />

@@ -5,7 +5,6 @@ import { type CSSProperties, useEffect, useMemo } from "react";
 import { errorCode } from "@/api/fetcher";
 import { getPublicVillage, listPublicPages } from "@/api/public/client";
 import type { PublicPageLink, VillageProfile } from "@/api/public/model";
-import { A11yLauncher } from "@/components/site/a11y-launcher";
 import { BareSiteHeader, ErrorPage } from "@/components/site/error-page";
 import { SiteFooter } from "@/components/site/footer";
 import { SiteHeader } from "@/components/site/header";
@@ -39,7 +38,7 @@ const loadSite = createIsomorphicFn()
 
 // Every public page sits in this layout: it loads the Village and the menu's
 // Pages once (an unprepared site answers 503, so crawlers and the HTML cache
-// skip it), and renders the header, the footer and the accessibility panel.
+// skip it), and renders the header and the footer.
 // It has no notFoundComponent: the router modulepreloads a route's split
 // not-found chunk on every page it matches, and as the boundary it would
 // replace the whole layout anyway. Routes that throw notFound() set their own
@@ -77,7 +76,6 @@ function SiteLayout() {
 				<Outlet />
 			</main>
 			<SiteFooter village={village} />
-			<A11yLauncher />
 		</div>
 	);
 }
@@ -88,7 +86,7 @@ function Unprepared() {
 		<>
 			<BareSiteHeader />
 			<main id="konten" className="mx-auto w-[min(100%-2rem,40rem)] py-16">
-				<h1 className="text-2xl font-semibold">Situs desa belum disiapkan.</h1>
+				<h1 className="site-display text-3xl">Situs desa belum disiapkan.</h1>
 			</main>
 		</>
 	);

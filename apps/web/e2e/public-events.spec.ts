@@ -67,7 +67,9 @@ test("event json-ld says cancelled", async ({ page }) => {
 	const upcoming = await read(seed.eventSlug);
 	expect(upcoming.eventStatus).toBe("https://schema.org/EventScheduled");
 	expect(upcoming.location.name).toBe(events.upcoming.location);
-	await expect(page.getByRole("link", { name: "WhatsApp" })).toBeVisible();
+	await expect(
+		page.getByRole("link", { name: "WhatsApp", exact: true }),
+	).toBeVisible();
 });
 
 const PHOTOS = "main .site-photos a";
