@@ -208,7 +208,11 @@ export function SiteMenu({ menu, hours, serviceUrl }: SiteMenuProps) {
 								<details onToggle={onToggle}>
 									<summary
 										className={
-											entry.children.some((link) => current(link.to))
+											entry.children.some(
+												(link) =>
+													current(link.to) ||
+													pathname.startsWith(`${link.to}/`),
+											)
 												? "is-current"
 												: undefined
 										}

@@ -12,20 +12,20 @@ export function Partners({ items }: Readonly<{ items: PublicPartner[] }>) {
 				{keyed(items, (partner) => partner.name).map(
 					({ key, item: partner }) => {
 						const logo = (
-							<MediaImage
-								media={partner.logo}
-								sizes="10rem"
-								alt={partner.name}
-							/>
+							<MediaImage media={partner.logo} sizes="10rem" alt="" />
 						);
 						return (
 							<li key={key}>
 								{partner.url ? (
 									<a href={partner.url} target="_blank" rel="noopener">
 										{logo}
+										<span>{partner.name}</span>
 									</a>
 								) : (
-									logo
+									<div>
+										{logo}
+										<span>{partner.name}</span>
+									</div>
 								)}
 							</li>
 						);

@@ -21,12 +21,24 @@ describe("officeStatus", () => {
 
 	it("says when a closed office opens again", () => {
 		expect(at("2026-12-24T00:30:00Z")?.next).toBe("buka hari ini 08.00");
-		expect(at("2026-12-24T09:00:00Z")?.next).toBe("buka besok 08.00");
+		expect(at("2026-12-22T09:00:00Z")?.next).toBe("buka besok 08.00");
 		// Friday after closing: over the weekend to Monday.
-		expect(at("2026-12-25T05:00:00Z")).toEqual({
+		expect(at("2026-12-18T05:00:00Z")).toEqual({
 			open: false,
 			next: "buka Senin 08.00",
 		});
+	});
+
+	it("is closed on a national holiday, and does not promise one", () => {
+		// Thursday evening: tomorrow is Christmas, then the weekend.
+		expect(at("2026-12-24T09:00:00Z")?.next).toBe("buka Senin 08.00");
+		// Christmas and New Year's Day, both a Friday, at 09.00.
+		for (const day of ["2026-12-25", "2027-01-01"]) {
+			expect(at(`${day}T02:00:00Z`)).toEqual({
+				open: false,
+				next: "buka Senin 08.00",
+			});
+		}
 	});
 
 	it("reads the clock of the Village, not of the visitor", () => {
@@ -39,7 +51,7 @@ describe("officeStatus", () => {
 	it("names the day when the office opens once a week", () => {
 		const weekly = [{ day: 4, opens: "08:00", closes: "09:00" }];
 		expect(
-			officeStatus(weekly, ZONE, new Date("2026-12-24T05:00:00Z"))?.next,
+			officeStatus(weekly, ZONE, new Date("2026-12-17T05:00:00Z"))?.next,
 		).toBe("buka Kamis 08.00");
 	});
 

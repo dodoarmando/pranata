@@ -1,7 +1,7 @@
 import type { PublicEventSummary } from "@/api/public/model";
 import { IconClock } from "@/components/site/icons/clock";
 import { IconPin } from "@/components/site/icons/pin";
-import { clock, dayBlock } from "@/lib/site/format";
+import { clock, dayBlock, weekday } from "@/lib/site/format";
 
 type EventRowProps = {
 	event: PublicEventSummary;
@@ -30,7 +30,7 @@ export function EventRow({ event, zone, level }: EventRowProps) {
 				<p className="site-metas">
 					<span>
 						<IconClock />
-						{clock(event.starts_at, zone)}
+						{weekday(event.starts_at, zone)}, {clock(event.starts_at, zone)}
 					</span>
 					<span>
 						<IconPin />

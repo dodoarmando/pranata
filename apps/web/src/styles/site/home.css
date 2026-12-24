@@ -6,8 +6,9 @@
    where it meets the photo, which stays as it is beyond them. */
 .home-hero {
 	/* How far the solid ground reaches, and where the last strip ends. */
-	--solid: 42%;
-	--frayed: 72%;
+	--photo: clamp(9rem, min(46vw, 30vh), 22rem);
+	--solid: 45%;
+	--frayed: 74%;
 	position: relative;
 	isolation: isolate;
 	overflow: hidden;
@@ -17,7 +18,8 @@
 .home-photo {
 	display: block;
 	width: 100%;
-	height: clamp(13rem, 58vw, 22rem);
+	/* Short enough for the search to stand on a phone's first screen. */
+	height: var(--photo);
 	object-fit: cover;
 }
 .home-ground {
@@ -32,12 +34,12 @@
 .has-photo .home-ground {
 	/* The strips of one direction reach further over the photo than those of
 	   the other: past the plait only loose ends are left. */
-	--strip: 6rem;
-	--fade: linear-gradient(to top, #000 0 2rem, transparent 10rem);
-	--fade-b: linear-gradient(to top, #000 0 1rem, transparent 6rem);
+	--strip: 5rem;
+	--fade: linear-gradient(to top, #000 0 1.5rem, transparent 7.5rem);
+	--fade-b: linear-gradient(to top, #000 0 0.75rem, transparent 5rem);
 	inset: 0 0 auto;
 	z-index: 0;
-	height: clamp(13rem, 58vw, 22rem);
+	height: var(--photo);
 	background: none;
 	opacity: 1;
 	-webkit-mask: none;
@@ -214,31 +216,6 @@
 	color: var(--muted-foreground);
 	font-size: 0.9375rem;
 }
-/* Kept to its height before the script fills it, so nothing jumps. */
-.home-status {
-	display: flex;
-	align-items: center;
-	gap: 0.625rem;
-	min-height: 1.75rem;
-}
-.home-status strong {
-	color: var(--foreground);
-	font-size: 1.1875rem;
-	font-weight: 600;
-	letter-spacing: -0.01em;
-}
-.home-status i {
-	flex: none;
-	width: 0.75rem;
-	height: 0.75rem;
-	border: 2px solid var(--muted-foreground);
-	border-radius: 50%;
-}
-.home-status[data-open="true"] i {
-	border-color: var(--primary);
-	background: var(--primary);
-	box-shadow: 0 0 0 4px var(--primary-tint);
-}
 .home-office div {
 	display: flex;
 	flex-wrap: wrap;
@@ -305,6 +282,9 @@
 	background: var(--deep);
 	color: #fff;
 }
+.is-deep .home-body {
+	container-type: inline-size;
+}
 .is-deep .home-head p {
 	color: rgb(255 255 255 / 0.86);
 }
@@ -341,13 +321,13 @@
 	align-content: start;
 	gap: 0.5rem;
 	height: 100%;
-	padding: 0.875rem 0.25rem;
+	padding: 0.875rem 0;
 	border-radius: var(--radius-box);
 	text-align: center;
 }
 .home-tiles h3 {
-	font-size: 0.9375rem;
-	overflow-wrap: anywhere;
+	font-size: 0.8125rem;
+	overflow-wrap: break-word;
 }
 .home-tiles a:hover {
 	background: var(--muted);
@@ -485,15 +465,38 @@
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 1.5rem;
 }
-.home-partners li {
+.home-partners li > * {
 	display: grid;
 	justify-items: start;
-	align-items: center;
+	gap: 0.625rem;
+	font-size: 0.9375rem;
+	font-weight: 500;
+	line-height: 1.4;
+}
+.home-partners a:hover span {
+	color: var(--primary);
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
 }
 .home-partners img {
 	max-width: 100%;
 	max-height: 4rem;
 	object-fit: contain;
+}
+
+/* Room for the three totals side by side, at the size the text is set. */
+@container (min-width: 46rem) {
+	.home-ledger {
+		grid-template-columns: repeat(3, auto);
+		gap: 2rem;
+	}
+	.home-ledger div {
+		display: grid;
+		gap: 0.25rem;
+	}
+	.home-ledger dd {
+		margin-left: 0;
+	}
 }
 
 /* Too narrow for three, or the text enlarged (D-09): two, then one to a row. */
@@ -602,11 +605,12 @@
 		gap: 1.125rem;
 		padding-block: 3.5rem 7rem;
 	}
+	/* Never past the solid ground, however large the text is set (D-09). */
 	.home-words > * {
-		max-width: 33rem;
+		max-width: min(33rem, 40vw);
 	}
 	.home-words h1 {
-		max-width: 36rem;
+		max-width: min(36rem, 44vw);
 	}
 	.home-board {
 		grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
@@ -655,17 +659,6 @@
 	}
 	.home-news li:nth-child(2) .site-news {
 		padding-top: 0;
-	}
-	.home-ledger {
-		grid-template-columns: repeat(3, auto);
-		gap: 2rem;
-	}
-	.home-ledger div {
-		display: grid;
-		gap: 0.25rem;
-	}
-	.home-ledger dd {
-		margin-left: 0;
 	}
 }
 @media (min-width: 90rem) {

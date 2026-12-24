@@ -1,17 +1,29 @@
 import { createFileRoute, useLoaderData } from "@tanstack/react-router";
 import { createIsomorphicFn } from "@tanstack/react-start";
+import { useEffect, useRef } from "react";
 import { ApiError } from "@/api/fetcher";
-import { searchPublic } from "@/api/public/client";
+import {
+	getPublicContacts,
+	getPublicGovernment,
+	searchPublic,
+} from "@/api/public/client";
 import type { SearchHit } from "@/api/public/model";
 import { type Chip, Chips } from "@/components/site/chips";
+import { ContactRow } from "@/components/site/contact-row";
 import { IconSearch } from "@/components/site/icons/search";
 import { PageHero } from "@/components/site/page-hero";
 import { Pagination } from "@/components/site/pagination";
 import { SiteButton, SiteInput } from "@/components/ui/site";
 import { KIND_LABELS, SLUG_PREFIX } from "@/lib/content-labels";
+import {
+	type DirectoryHits,
+	searchDirectory,
+	withoutTitle,
+} from "@/lib/site/directory-search";
 import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { longDate } from "@/lib/site/format";
 import { keyed } from "@/lib/site/keys";
+import { optional } from "@/lib/site/optional";
 import { pageParam } from "@/lib/site/pagination";
 import {
 	type SearchPageSearch,
@@ -45,8 +57,17 @@ const loadSearch = createIsomorphicFn()
 				if (!(error instanceof ApiError && error.status === 422)) throw error;
 			}
 		}
+		// People and numbers stand above the first page of everything.
+		let directory: DirectoryHits = { contacts: [], people: [] };
+		if (!tooShort && !kind && page === 1) {
+			const [groups, government] = await Promise.all([
+				optional(getPublicContacts()),
+				optional(getPublicGovernment()),
+			]);
+			directory = searchDirectory(q, groups ?? [], government);
+		}
 		const seo: Seo = {
-			title: "Hasil pencarian",
+			title: q ? "Hasil pencarian" : "Pencarian",
 			description: null,
 			path: "/cari",
 			query: q ? { q } : {},
@@ -60,6 +81,7 @@ const loadSearch = createIsomorphicFn()
 			kind: kind ?? null,
 			items: hits.items,
 			total: hits.total,
+			directory,
 		};
 	})
 	.client(loadDocument);
@@ -79,14 +101,59 @@ function hitHref(hit: SearchHit): string | null {
 	return hit.slug && prefix ? `/${prefix}/${hit.slug}` : null;
 }
 
+// Where to go on from a search that found nothing.
+const NEXT = [
+	["/kontak", "Kontak penting"],
+	["/berita", "Berita"],
+	["/pengumuman", "Pengumuman"],
+	["/agenda", "Agenda"],
+	["/dokumen", "Dokumen"],
+] as const;
+
+// The numbers to call and the officials that answer the query.
+function Directory({ hits }: Readonly<{ hits: DirectoryHits }>) {
+	return (
+		<section className="site-directory" aria-labelledby="langsung-judul">
+			<h2 id="langsung-judul">Kontak dan perangkat desa</h2>
+			<ul className="site-list">
+				{keyed(hits.contacts, (contact) => contact.name + contact.tel).map(
+					({ key, item }) => (
+						<ContactRow key={key} contact={item} note={item.description} />
+					),
+				)}
+				{keyed(hits.people, (person) => person.name + person.title).map(
+					({ key, item }) => (
+						<li key={key} className="site-row">
+							<div>
+								<h3>{item.name}</h3>
+								<p>{item.title}</p>
+							</div>
+							<a href="/pemerintahan" className="site-more">
+								Pemerintahan desa
+							</a>
+						</li>
+					),
+				)}
+			</ul>
+		</section>
+	);
+}
+
 function SearchResults() {
 	const village = useLoaderData({
 		from: "/_site",
 		select: (data) => data.village,
 	});
-	const { q, tooShort, page, kind, items, total } = Route.useLoaderData();
+	const { q, tooShort, page, kind, items, total, directory } =
+		Route.useLoaderData();
+	const input = useRef<HTMLInputElement>(null);
+	// Whoever comes through the magnifying glass has nothing to read yet.
+	useEffect(() => {
+		if (!q) input.current?.focus();
+	}, [q]);
 	if (!village) return null;
 
+	const found = directory.contacts.length + directory.people.length > 0;
 	const kinds = Object.keys(
 		SEARCH_KIND_SLUGS,
 	) as (keyof typeof SEARCH_KIND_SLUGS)[];
@@ -107,7 +174,7 @@ function SearchResults() {
 	return (
 		<>
 			<PageHero
-				title="Hasil pencarian"
+				title={q ? "Hasil pencarian" : "Pencarian"}
 				crumbs={[{ label: "Beranda", to: "/" }, { label: "Pencarian" }]}
 			/>
 			<section className="site-sec" aria-label="Hasil pencarian">
@@ -126,6 +193,7 @@ function SearchResults() {
 									Kata yang dicari
 								</label>
 								<SiteInput
+									ref={input}
 									id="cari-q"
 									type="search"
 									name="q"
@@ -142,8 +210,12 @@ function SearchResults() {
 							<Chips label="Saring jenis" items={chips} current={kind ?? ""} />
 						)}
 					</div>
+					{found ? <Directory hits={directory} /> : null}
 					{tooShort ? (
-						<p className="site-empty">Ketik minimal 2 huruf.</p>
+						<p className="site-empty">
+							Tulis apa yang Anda cari, minimal 2 huruf: berita, agenda,
+							dokumen, nama perangkat desa, atau nomor penting.
+						</p>
 					) : items.length ? (
 						<ul className="site-hits">
 							{keyed(
@@ -155,7 +227,7 @@ function SearchResults() {
 								return (
 									<li key={key}>
 										<h2>{title}</h2>
-										<p>{hit.excerpt}</p>
+										<p>{withoutTitle(hit.excerpt, hit.title)}</p>
 										<p className="site-tag">
 											{KIND_LABELS[hit.kind]}
 											{hit.date
@@ -167,7 +239,27 @@ function SearchResults() {
 							})}
 						</ul>
 					) : (
-						<p className="site-empty">Tidak ada hasil untuk “{q}”.</p>
+						<div className="site-empty">
+							<p>
+								{found
+									? `Tidak ada berita, agenda, atau dokumen tentang “${q}”.`
+									: `Tidak ada hasil untuk “${q}”.`}
+							</p>
+							{found ? null : (
+								<>
+									<p>Coba kata yang lebih umum, atau lihat langsung:</p>
+									<ul className="site-next">
+										{NEXT.map(([to, label]) => (
+											<li key={to}>
+												<a href={to} className="site-btn site-btn-outline">
+													{label}
+												</a>
+											</li>
+										))}
+									</ul>
+								</>
+							)}
+						</div>
 					)}
 					<Pagination
 						current={page}

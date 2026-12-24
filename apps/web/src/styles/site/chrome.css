@@ -116,16 +116,13 @@ html {
 	z-index: 50;
 	border-bottom: 1px solid var(--border);
 }
-/* The glass sits on a layer behind the header: a backdrop-filter on the header
-   itself would make it the containing block of the fixed menu drawer. */
+/* On a layer of its own, so the fixed menu drawer can slide over it. */
 .site-header::before {
 	content: "";
 	position: absolute;
 	inset: 0;
 	z-index: -1;
-	background: rgb(255 255 255 / 0.94);
-	-webkit-backdrop-filter: var(--blur);
-	backdrop-filter: var(--blur);
+	background: #fff;
 }
 .site-bar {
 	display: flex;
@@ -152,7 +149,7 @@ html {
 .site-brand strong {
 	display: block;
 	font-family: var(--display);
-	font-size: min(1.125rem, 5.1vw);
+	font-size: min(1.125rem, 4.5vw);
 	font-weight: 600;
 	letter-spacing: -0.01em;
 }
@@ -504,6 +501,9 @@ span.site-mark {
 }
 /* An address breaks between its parts, and inside one only when it must. */
 .site-contact a {
+	/* A finger's height, without parting the lines of the list. */
+	margin-block: -0.5rem;
+	padding-block: 0.625rem;
 	min-width: 0;
 	overflow-wrap: anywhere;
 }
@@ -538,7 +538,7 @@ span.site-mark {
 .site-social a {
 	display: inline-flex;
 	align-items: center;
-	min-height: 2.25rem;
+	min-height: 2.75rem;
 }
 .site-footer p {
 	margin-bottom: 1rem;

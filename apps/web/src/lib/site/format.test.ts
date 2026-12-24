@@ -1,5 +1,13 @@
 import { describe, expect, it } from "@rstest/core";
-import { clock, dayBlock, decimal, fileSize, longDate, period } from "./format";
+import {
+	clock,
+	dayBlock,
+	decimal,
+	fileSize,
+	longDate,
+	period,
+	weekday,
+} from "./format";
 
 describe("longDate", () => {
 	it("an instant is dated in the Village's zone", () => {
@@ -21,6 +29,14 @@ describe("clock", () => {
 		expect(clock("2026-12-20T02:00:00Z", "Asia/Jakarta")).toBe("09.00 WIB");
 		expect(clock("2026-12-20T02:00:00Z", "Asia/Makassar")).toBe("10.00 WITA");
 		expect(clock("2026-12-20T15:05:00Z", "Asia/Jayapura")).toBe("00.05 WIT");
+	});
+});
+
+describe("weekday", () => {
+	it("names the day of the Village's zone", () => {
+		// 00.30 on Wednesday in WIB is still Tuesday in UTC.
+		expect(weekday("2026-12-08T17:30:00Z", "Asia/Jakarta")).toBe("Rabu");
+		expect(weekday("2026-12-08T17:30:00Z", "UTC")).toBe("Selasa");
 	});
 });
 

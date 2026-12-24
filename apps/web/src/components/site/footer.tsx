@@ -144,7 +144,8 @@ export function SiteFooter({ village }: Readonly<{ village: VillageProfile }>) {
 					) : null}
 				</div>
 				<div className="site-footer-bottom">
-					<span>
+					{/* The browser's year may differ from the cached page's. */}
+					<span suppressHydrationWarning>
 						© {new Date().getFullYear()} Pemerintah Desa {name}
 					</span>
 					<span>Dikelola dengan Pranata</span>
