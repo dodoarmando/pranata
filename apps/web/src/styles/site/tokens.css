@@ -1,7 +1,8 @@
 /*
- * Public surface tokens follow the village site prototype (green primary, 4px radius).
- * The site layout overrides `--primary` with the Village's colour; registering it
- * as a colour makes its computed value a colour the derived tokens can mix.
+ * The public site's tokens. The Village's own colour is the only hue: the
+ * site layout sets it as `--primary`, and the stone, the tint and the focus
+ * ring are mixed from it. Registering `--primary` as a colour makes its
+ * computed value one that those mixes can use.
  */
 @property --primary {
 	syntax: "<color>";
@@ -11,40 +12,35 @@
 
 :root {
 	--background: #ffffff;
-	--foreground: #0a0a0a;
-	--card: #ffffff;
-	--card-foreground: #0a0a0a;
-	--popover: #ffffff;
-	--popover-foreground: #0a0a0a;
+	--foreground: #1a1714;
 	--primary: #006d4b;
 	--primary-foreground: #ffffff;
-	--secondary: #e8f3ee;
-	--secondary-foreground: #00513a;
-	--muted: #f5f5f5;
-	--muted-foreground: #636363;
-	--accent: #e8f3ee;
-	--accent-foreground: #00513a;
+	/* Marble: page heads and every other section. */
+	--muted: #f4f4f2;
+	--muted-foreground: #5a5651;
 	--destructive: #b42318;
-	--border: #dedede;
-	--input: #dedede;
-	--radius: 4px;
-	--sidebar: #f5f5f5;
-	--sidebar-foreground: #0a0a0a;
-	--sidebar-primary: #006d4b;
-	--sidebar-primary-foreground: #ffffff;
-	--sidebar-accent: #e8f3ee;
-	--sidebar-accent-foreground: #00513a;
-	--sidebar-border: #dedede;
-	--sidebar-ring: #006d4b;
+	--border: #dddbd6;
+	/* The edge of a field: 3:1 on white (WCAG 1.4.11). */
+	--input: #8a8680;
+	--radius: 2px;
+	/* Brass is ornament, never text; the bright one may be, on stone only. */
+	--brass: #a67c37;
+	--brass-bright: #e3c58c;
+	/* One weight, and zeros as wide as an O: headings only, never amounts. */
+	--display: "Marcellus", "Times New Roman", serif;
 }
 
-/* Derived from --primary where it is set, so a Village colour carries over. */
+/* Mixed from --primary where it is set, so a Village colour carries over. */
 :root,
 .site {
 	--primary-dark: color-mix(in oklch, var(--primary), black 25%);
+	--primary-tint: color-mix(in oklch, var(--primary) 8%, white);
 	--ring: color-mix(in oklch, var(--primary) 90%, white);
+	/* The plaque, the budget and the footer. Half the Village's colour, so it
+	   stays that colour, and dark enough for white and bright brass. */
+	--stone: color-mix(in oklab, var(--primary), #14110f);
 }
 
 @theme inline {
-	--font-sans: "Geist Variable", system-ui, sans-serif;
+	--font-sans: "Plus Jakarta Sans Variable", system-ui, sans-serif;
 }

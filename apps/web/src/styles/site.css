@@ -3,7 +3,8 @@
  * site's own files, so visitors never download the admin's (D-08).
  */
 @import "tailwindcss" source(none);
-@import "@fontsource-variable/geist";
+@import "@fontsource/marcellus";
+@import "@fontsource-variable/plus-jakarta-sans";
 @import "./theme.css";
 @import "./site/tokens.css";
 @import "./site/chrome.css";
