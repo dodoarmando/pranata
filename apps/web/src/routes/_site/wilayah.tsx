@@ -79,7 +79,7 @@ function Region() {
 									? `${map.region.rws} RW dan ${map.region.rts} RT`
 									: `${map.region.rts} RT`
 							}
-							className="is-marble"
+							className="is-tint"
 						>
 							<ul className="site-hamlets">
 								{map.region.hamlet_list.map((hamlet) => (

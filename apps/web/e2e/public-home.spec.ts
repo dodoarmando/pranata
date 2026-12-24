@@ -40,6 +40,7 @@ test("renders content without javascript", async ({ browser }) => {
 
 // D-58: the sections in their fixed order; every one has seed content.
 const SECTION_HEADINGS = [
+	"Kantor desa",
 	"Pengumuman",
 	"Akses cepat",
 	"Berita terbaru",
@@ -66,6 +67,18 @@ test("sections appear in order", async ({ page }) => {
 	const box = await tiles.boundingBox();
 	expect(box?.width ?? 0).toBeLessThanOrEqual(1);
 	expect(box?.height ?? 0).toBeLessThanOrEqual(1);
+});
+
+test("the board says whether the office is open", async ({ page }) => {
+	const office = homeSection(page, "Kantor desa");
+	// Told by the visitor's clock: the HTML comes from the cache (D-12). A
+	// Tuesday, 09.00 and then 20.00 in the Village (WIB).
+	await page.clock.setFixedTime("2026-12-22T02:00:00Z");
+	await page.goto(ORIGIN);
+	await expect(office).toContainText(/Buka, sampai \d\d\.\d\d/);
+	await page.clock.setFixedTime("2026-12-22T13:00:00Z");
+	await page.reload();
+	await expect(office).toContainText(/Tutup, buka besok \d\d\.\d\d/);
 });
 
 function homeSection(page: Page, heading: string) {

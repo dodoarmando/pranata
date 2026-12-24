@@ -33,7 +33,9 @@ export function Tiles() {
 				{TILES.map(([to, Icon, title, text]) => (
 					<li key={to}>
 						<a href={to}>
-							<Icon />
+							<span className="home-icon">
+								<Icon />
+							</span>
 							<h3>{title}</h3>
 							<p>{text}</p>
 						</a>

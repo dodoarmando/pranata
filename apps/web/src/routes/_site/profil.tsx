@@ -62,7 +62,7 @@ function Profile() {
 					anchor="visi-misi"
 					title="Visi & Misi"
 					note={rpjmdes ? `RPJMDes ${rpjmdes.start}–${rpjmdes.end}` : null}
-					className="is-marble"
+					className="is-tint"
 				>
 					{vision ? <p className="site-vision">{vision}</p> : null}
 					{missions.length ? (

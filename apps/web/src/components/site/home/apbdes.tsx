@@ -26,7 +26,7 @@ export function ApbdesSummary({ apbdes, zone }: ApbdesSummaryProps) {
 			title={`APBDes ${apbdes.fiscal_year}`}
 			note={`Versi ${version.number === 1 ? "awal" : "Perubahan"}, ditetapkan ${longDate(version.adopted_on, zone)}.`}
 			more={["/apbdes", "Rincian APBDes"]}
-			className="is-stone"
+			className="is-deep"
 		>
 			<dl className="home-ledger">
 				<div>

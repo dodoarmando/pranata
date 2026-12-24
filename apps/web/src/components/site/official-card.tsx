@@ -18,7 +18,10 @@ export function OfficialCard({ holder }: Readonly<{ holder: PublicHolder }>) {
 	return (
 		<li>
 			{official?.photo ? (
-				<MediaImage media={official.photo} sizes="4rem" />
+				<MediaImage
+					media={official.photo}
+					sizes="(min-width: 40rem) 14rem, 45vw"
+				/>
 			) : (
 				<span aria-hidden="true" className="site-initials">
 					{official ? initials(official.name) : "—"}

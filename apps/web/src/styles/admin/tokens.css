@@ -1,56 +1,60 @@
 /*
- * shadcn's Lyra style in its neutral palette: square corners, thin rings and
- * a monospaced face. The whole admin app uses it, sign-in included.
+ * The admin app's tokens, sign-in included. Its text is Inter, as on the
+ * public site, and its one hue is the Village's colour: useVillageColour sets
+ * it as `--primary` once the Village is known, and the tints mix from it.
  */
+@property --primary {
+	syntax: "<color>";
+	inherits: true;
+	initial-value: #006d4b;
+}
+
 :root {
 	--background: #ffffff;
-	--foreground: #0a0a0a;
+	--foreground: #17201c;
 	--card: #ffffff;
-	--card-foreground: #0a0a0a;
+	--card-foreground: #17201c;
 	--popover: #ffffff;
-	--popover-foreground: #0a0a0a;
-	--primary: #171717;
-	--primary-foreground: #fafafa;
-	/* A visible step up from --primary: darkening #171717 by 15% is not. White
-	   on this is 10.4:1. */
-	--primary-hover: #404040;
-	--secondary: #f5f5f5;
-	--secondary-foreground: #171717;
-	--muted: #f5f5f5;
-	--muted-foreground: #666666;
-	--accent: #f0f0f0;
-	--accent-foreground: #171717;
+	--popover-foreground: #17201c;
+	--primary: #006d4b;
+	--primary-foreground: #ffffff;
+	--primary-hover: color-mix(in oklch, var(--primary), black 22%);
+	--primary-tint: color-mix(in oklab, var(--primary) 10%, white);
+	/* The ground of the panel beside the sign-in form. */
+	--deep: color-mix(in oklab, var(--primary) 66%, #06100c);
+	--secondary: color-mix(in oklab, var(--primary) 7%, #f4f4f4);
+	--secondary-foreground: #17201c;
+	--muted: color-mix(in oklab, var(--primary) 4%, #f7f7f7);
+	--muted-foreground: #56605b;
+	--accent: color-mix(in oklab, var(--primary) 8%, #f6f6f6);
+	--accent-foreground: #17201c;
 	/* Darker than shadcn's #dc2626, which is 4.13:1 on its own 10% tint; this
 	   keeps destructive text at AA (4.5:1) on the tint and its hover. */
 	--destructive: #b91c1c;
 	/* What waits for someone: a submitted item, data still missing. */
 	--warning: #8a4b00;
-	--border: #e0e0e0;
+	--warning-tint: #fdf0d9;
+	--border: color-mix(in oklab, var(--primary) 6%, #e2e2e2);
 	/* Darker than --border: the edge of a field is 3:1 on white (WCAG 1.4.11). */
-	--input: #8f8f8f;
-	/* Lyra's focus ring is one pixel, so it is dark enough to be found. */
-	--ring: #404040;
-	--radius: 0rem;
-	--sidebar: #fafafa;
-	--sidebar-foreground: #0a0a0a;
-	--sidebar-primary: #171717;
-	--sidebar-primary-foreground: #fafafa;
-	--sidebar-accent: #ebebeb;
-	--sidebar-accent-foreground: #171717;
-	--sidebar-border: #e0e0e0;
-	--sidebar-ring: #404040;
-}
-
-@theme {
-	/* Lyra sets its interface in 12px. Staff of all ages read it all day, so
-	   the same steps start at 13px here. */
-	--text-xs: 0.8125rem;
-	--text-xs--line-height: calc(1.125 / 0.8125);
+	--input: #86908b;
+	--ring: var(--primary);
+	--radius: 0.625rem;
+	--sidebar: color-mix(in oklab, var(--primary) 4%, #fafafa);
+	--sidebar-foreground: #17201c;
+	--sidebar-primary: var(--primary);
+	--sidebar-primary-foreground: #ffffff;
+	--sidebar-accent: color-mix(in oklab, var(--primary) 11%, white);
+	--sidebar-accent-foreground: color-mix(in oklab, var(--primary) 70%, black);
+	--sidebar-border: var(--border);
+	--sidebar-ring: var(--primary);
 }
 
 @theme inline {
-	--font-sans: "JetBrains Mono Variable", ui-monospace, monospace;
+	--font-sans: "Inter Variable", system-ui, sans-serif;
 	--color-warning: var(--warning);
+	--color-warning-tint: var(--warning-tint);
+	--color-primary-tint: var(--primary-tint);
+	--color-deep: var(--deep);
 	--color-sidebar: var(--sidebar);
 	--color-sidebar-foreground: var(--sidebar-foreground);
 	--color-sidebar-primary: var(--sidebar-primary);
@@ -68,7 +72,7 @@
 	}
 }
 
-/* A finger needs more room than a mouse: controls grow to 40px on touch. */
+/* A finger needs more room than a mouse: controls grow to 44px on touch. */
 @media (pointer: coarse) {
 	:is(
 		[data-slot="button"]:not([data-variant="link"]),
@@ -77,15 +81,15 @@
 		[data-slot="select-item"],
 		[data-slot="dropdown-menu-item"]
 	) {
-		min-height: 2.5rem;
+		min-height: 2.75rem;
 	}
 	[data-slot="button"][data-size^="icon"] {
-		min-width: 2.5rem;
+		min-width: 2.75rem;
 	}
 	[data-sidebar="menu-button"] {
 		min-height: 2.75rem;
 	}
 	[data-slot="tabs-list"][data-variant="default"] {
-		height: 2.75rem;
+		height: 3.25rem;
 	}
 }

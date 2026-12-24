@@ -20,7 +20,7 @@ export function Welcome({ welcome, officials, zone }: WelcomeProps) {
 			id="sambutan-judul"
 			title={welcome ? "Sambutan Kepala Desa" : "Perangkat desa"}
 			more={["/pemerintahan", "Struktur lengkap"]}
-			className="is-marble"
+			className="is-tint"
 		>
 			{welcome ? <HeadWelcome welcome={welcome} zone={zone} /> : null}
 			{officials.length ? (

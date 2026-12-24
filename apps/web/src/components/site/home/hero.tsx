@@ -6,9 +6,9 @@ import { keyed } from "@/lib/site/keys";
 
 type HomeHeroProps = { village: VillageProfile; links: PublicQuickLink[] };
 
-// The top of the home page: the Home Hero's photo, left as it is, and over
-// its lower edge a plaque like the one on a public building. The plaque holds
-// the Home Hero's text, the site search (a GET form, so it works without
+// The top of the home page: the Home Hero's photo, and beside it the Village's
+// colour, which frays into plaited strips where the two meet. On that ground
+// stand the Home Hero's text, the site search (a GET form, so it works without
 // JavaScript) and the Quick Links.
 export function HomeHero({ village, links }: HomeHeroProps) {
 	const { heading, lead, button, photo } = village.home_hero;
@@ -20,8 +20,9 @@ export function HomeHero({ village, links }: HomeHeroProps) {
 			{photo ? (
 				<MediaImage media={photo} sizes="100vw" eager className="home-photo" />
 			) : null}
+			<span className="home-ground" aria-hidden="true" />
 			<div className="site-wrap">
-				<div className="home-plaque">
+				<div className="home-words">
 					<p className="home-identity">
 						Pemerintah Desa {village.name}
 						<span>
