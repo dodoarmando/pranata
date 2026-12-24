@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useDocumentTitle } from "@/admin/document-title";
 import {
@@ -162,6 +162,18 @@ const SOCIAL: { kind: SocialKind; label: string }[] = [
 	{ kind: "x", label: "X" },
 ];
 
+// The API's field names and the inputs they stand for, from top to bottom.
+const FIELD_ORDER = [
+	["primary_colour", "warna"],
+	["hamlet_term", "sebutan"],
+	["office.address", "alamat"],
+	["office.postal_code", "kode-pos"],
+	["office.phone", "telepon"],
+	["office.whatsapp", "whatsapp"],
+	["office.email", "email"],
+	["service_url", "layanan"],
+] as const;
+
 const TILE_ITEMS: { value: TileSource; label: string }[] = [
 	{ value: "openstreetmap", label: "OpenStreetMap" },
 	{ value: "esri_world_imagery", label: "Citra satelit (Esri)" },
@@ -251,6 +263,12 @@ function SettingsForm({
 	// Opaque concurrency token: sent back exactly as received, never parsed.
 	const [updatedAt, setUpdatedAt] = useState(settings.updated_at);
 	const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+	// A refused field may be far above the button: go to the first one.
+	useEffect(() => {
+		const field = FIELD_ORDER.find(([name]) => fieldErrors[name]);
+		if (field) document.getElementById(field[1])?.focus();
+	}, [fieldErrors]);
 
 	const save = usePutVillageSettings({
 		mutation: {

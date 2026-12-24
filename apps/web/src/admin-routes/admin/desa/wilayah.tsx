@@ -654,21 +654,25 @@ function UnitForm({
 	const [value, setValue] = useState(initial);
 	const [pending, setPending] = useState(false);
 	const [invalid, setInvalid] = useState(false);
+	// Why the API refused the value, such as a number already in use.
+	const [refusal, setRefusal] = useState<string | null>(null);
 	const empty = value.trim() === "";
 
 	async function save() {
 		if (empty || pending) return;
 		if (numeric && !validNumber(value)) {
+			setRefusal(null);
 			setInvalid(true);
 			return;
 		}
 		setInvalid(false);
+		setRefusal(null);
 		setPending(true);
 		try {
 			await onSubmit(value);
 			onClose();
 		} catch (error) {
-			toast.error(errorMessage(error));
+			setRefusal(errorMessage(error));
 			setPending(false);
 		}
 	}
@@ -694,18 +698,20 @@ function UnitForm({
 					autoComplete="off"
 					inputMode={numeric ? "numeric" : undefined}
 					value={value}
-					aria-invalid={invalid ? true : undefined}
-					aria-describedby={invalid ? "region-value-error" : undefined}
+					aria-invalid={invalid || refusal ? true : undefined}
+					aria-describedby={
+						invalid || refusal ? "region-value-error" : undefined
+					}
 					onChange={(e) => setValue(e.target.value)}
 				/>
 				<FieldDescription>{hint}</FieldDescription>
-				{invalid ? (
+				{invalid || refusal ? (
 					<p
 						id="region-value-error"
 						role="alert"
 						className="text-sm/relaxed text-destructive"
 					>
-						{messageFor("number_invalid")}
+						{refusal ?? messageFor("number_invalid")}
 					</p>
 				) : null}
 			</Field>

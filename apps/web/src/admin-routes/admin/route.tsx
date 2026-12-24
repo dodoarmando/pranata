@@ -58,7 +58,7 @@ function AdminShell() {
 			<Toaster
 				position="bottom-right"
 				offset={{ bottom: "5rem", right: "1.5rem" }}
-				mobileOffset={{ bottom: "5.5rem" }}
+				mobileOffset={{ bottom: "7.5rem" }}
 			/>
 		</AppQueryProvider>
 	);
