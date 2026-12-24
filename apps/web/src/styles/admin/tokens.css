@@ -65,9 +65,16 @@
 	--color-sidebar-ring: var(--sidebar-ring);
 }
 
-/* A field the browser scrolls to stays clear of the bars above and below. */
-html {
-	scroll-padding-block: 4rem 6rem;
+/* A field the browser scrolls to stays clear of the bars above and below. On
+   the fields, not as the page's scroll-padding: that would count the bars' own
+   buttons as out of sight, and a tap on one would make the page jump. */
+main
+	:is(
+		[data-slot="input"],
+		[data-slot="textarea"],
+		[data-slot="select-trigger"]
+	) {
+	scroll-margin-block: 4rem 6rem;
 }
 
 @utility no-scrollbar {
