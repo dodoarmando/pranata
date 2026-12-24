@@ -5,6 +5,8 @@ import { describe, expect, it } from "@rstest/core";
 import {
 	ACTION_LABELS,
 	actionLabel,
+	auditSentence,
+	auditSubject,
 	OBJECT_LABELS,
 	objectLabel,
 } from "./audit-labels";
@@ -42,6 +44,346 @@ function objectTypes(): string[] {
 	return [...found];
 }
 
+// The summaries in the API source, with every value written as `{}`:
+// "Created quick link {}".
+function summaries(): string[] {
+	const worded =
+		/"((?:(?:[A-Z][a-z]+(?:ed|ew)|Set|Head's|Home|Village|Album|Event|Tenure) |\{(?:verb|list)?\} (?:signed|confirmed|reordered|[a-z{]))[^"\n]*)"/g;
+	const found = new Set<string>();
+	for (const text of productionSources()) {
+		if (!/AuditAction|sudo::reopen|record_reorder/.test(text)) continue;
+		const code = text
+			.replace(/^\s*(?:\/\/|#\[|\().*$/gm, "")
+			.replace(/concat!\("([^"]*)", \$noun, "([^"]*)"\)/g, '"$1{}$2"');
+		for (const [, summary = ""] of code.matchAll(worded)) {
+			// What utoipa says about an answer reads like a summary too.
+			if (/\(code |;/.test(summary)) continue;
+			found.add(summary.replace(/\{[a-z_]*\}/g, "{}"));
+		}
+	}
+	return [...found].sort();
+}
+
+// Every one of those summaries, with an entry it makes and how that reads.
+const EXAMPLES: Record<
+	string,
+	[object: string, summary: string, reads: string | null][]
+> = {
+	"Added {} photos to album {}": [
+		[
+			"album",
+			"Added 3 photos to album Gotong royong",
+			"Album Gotong royong, tambah 3 foto",
+		],
+	],
+	"Album photos reordered": [
+		["album", "Album photos reordered", "Urutan foto album"],
+	],
+	"Changed a photo caption in album {}": [
+		[
+			"album",
+			"Changed a photo caption in album Panen",
+			"Album Panen, keterangan foto",
+		],
+	],
+	"Changed the address of {} {}": [
+		[
+			"news_post",
+			"Changed the address of news post Jalan baru",
+			"Alamat berita Jalan baru",
+		],
+	],
+	"Created APBDes {} version {}": [
+		["apbdes_version", "Created APBDes 2026 version 1", "APBDes 2026"],
+		[
+			"apbdes_version",
+			"Created APBDes 2026 version 2",
+			"APBDes Perubahan 2026",
+		],
+	],
+	"Created album {}": [["album", "Created album Panen", "Album Panen"]],
+	"Created announcement {}": [
+		["announcement", "Created announcement Posyandu", "Pengumuman Posyandu"],
+	],
+	"Created event {}": [["event", "Created event Rapat RT", "Agenda Rapat RT"]],
+	"Created hamlet {}": [
+		["region_unit", "Created hamlet Makmur", "Wilayah Makmur"],
+	],
+	"Created important contact {}": [
+		[
+			"important_contact",
+			"Created important contact Puskesmas",
+			"Kontak penting Puskesmas",
+		],
+	],
+	"Created indeks desa edition {}": [
+		[
+			"indeks_desa_edition",
+			"Created indeks desa edition 2026",
+			"Indeks Desa 2026",
+		],
+	],
+	"Created institution {}": [
+		["institution", "Created institution PKK", "Lembaga PKK"],
+	],
+	"Created landmark {}": [
+		["landmark", "Created landmark Pasar", "Titik penting Pasar"],
+	],
+	"Created news post {}": [
+		["news_post", "Created news post Jalan baru", "Berita Jalan baru"],
+	],
+	"Created official {}": [
+		["official", "Created official Siti", "Perangkat desa Siti"],
+	],
+	"Created page {}": [["page", "Created page Sejarah", "Halaman Sejarah"]],
+	"Created partner {}": [["partner", "Created partner Bank", "Mitra Bank"]],
+	"Created position {}": [
+		["position", "Created position Kaur Umum", "Jabatan Kaur Umum"],
+	],
+	"Created quick link {}": [
+		["quick_link", "Created quick link Kontak", "Tautan cepat Kontak"],
+	],
+	"Created role {}": [["role", "Created role Penulis", "Peran Penulis"]],
+	"Created tenure of {}": [
+		["tenure", "Created tenure of Siti Aminah", "Masa jabatan Siti Aminah"],
+	],
+	"Created transparency document {}": [
+		[
+			"transparency_document",
+			"Created transparency document RKPDes 2026",
+			"Dokumen transparansi RKPDes 2026",
+		],
+	],
+	"Created user {}": [["user", "Created user budi", "Pengguna budi"]],
+	"Created {} {}": [
+		["region_unit", "Created RW 2", "Wilayah RW 2"],
+		["category", "Created category Umum", "Kategori Umum"],
+	],
+	"Deactivated user {}": [["user", "Deactivated user budi", "Pengguna budi"]],
+	"Deleted APBDes {} realisation of semester {}": [
+		[
+			"apbdes_realisation",
+			"Deleted APBDes 2026 realisation of semester 2",
+			"Realisasi APBDes 2026 Semester II",
+		],
+	],
+	"Deleted APBDes {} version {}": [
+		[
+			"apbdes_version",
+			"Deleted APBDes 2026 version 3",
+			"APBDes Perubahan ke-2 2026",
+		],
+	],
+	"Deleted indeks desa edition {}": [
+		[
+			"indeks_desa_edition",
+			"Deleted indeks desa edition 2022",
+			"Indeks Desa 2022",
+		],
+	],
+	"Deleted institution {}": [
+		["institution", "Deleted institution PKK", "Lembaga PKK"],
+	],
+	"Deleted partner {}": [["partner", "Deleted partner Bank", "Mitra Bank"]],
+	"Deleted passkey {}": [
+		["passkey", "Deleted passkey Laptop", "Passkey Laptop"],
+	],
+	"Deleted quick link {}": [
+		["quick_link", "Deleted quick link Kontak", "Tautan cepat Kontak"],
+	],
+	"Deleted role {}": [["role", "Deleted role Penulis", "Peran Penulis"]],
+	"Deleted {}": [["region_unit", "Deleted RT 4", "Wilayah RT 4"]],
+	"Deleted {} {}": [
+		["event", "Deleted event Rapat RT", "Agenda Rapat RT"],
+		[
+			"important_contact",
+			"Deleted important contact Puskesmas",
+			"Kontak penting Puskesmas",
+		],
+	],
+	"Edited role {}": [["role", "Edited role Penulis", "Peran Penulis"]],
+	"Edited user {}": [["user", "Edited user budi", "Pengguna budi"]],
+	"Event cancelled": [
+		["event", "Event cancelled", "Status agenda, dibatalkan"],
+	],
+	"Event reinstated": [
+		["event", "Event reinstated", "Status agenda, tidak jadi batal"],
+	],
+	"Head's welcome updated": [
+		["village", "Head's welcome updated", "Sambutan Kepala Desa"],
+	],
+	"Home hero updated": [["village", "Home hero updated", "Hero beranda"]],
+	"Issued an Access Link for {}": [
+		["user", "Issued an Access Link for budi", "Pengguna budi"],
+	],
+	"Reactivated user {}": [["user", "Reactivated user budi", "Pengguna budi"]],
+	"Registered passkey {}": [
+		["passkey", "Registered passkey HP kantor", "Passkey HP kantor"],
+	],
+	"Removed a photo from album {}": [
+		[
+			"album",
+			"Removed a photo from album Panen",
+			"Album Panen, hapus satu foto",
+		],
+	],
+	"Removed all passkeys of {}": [
+		["passkey", "Removed all passkeys of budi", "Semua passkey pengguna budi"],
+	],
+	"Retried processing of {}": [
+		[
+			"media_asset",
+			"Retried processing of sawah.jpg",
+			"Hasil olahan berkas sawah.jpg",
+		],
+	],
+	"Saved APBDes {} realisation of semester {}": [
+		[
+			"apbdes_realisation",
+			"Saved APBDes 2026 realisation of semester 1",
+			"Realisasi APBDes 2026 Semester I",
+		],
+	],
+	"Set a password with an Access Link": [
+		[
+			"user",
+			"Set a password with an Access Link",
+			"Kata sandi lewat tautan akses",
+		],
+	],
+	"Tenure ended": [["tenure", "Tenure ended", "Masa jabatan, diakhiri"]],
+	"Updated APBDes {} version {}": [
+		["apbdes_version", "Updated APBDes 2025 version 1", "APBDes 2025"],
+	],
+	"Updated album {}": [["album", "Updated album Panen", "Album Panen"]],
+	"Updated announcement {}": [
+		["announcement", "Updated announcement Posyandu", "Pengumuman Posyandu"],
+	],
+	"Updated event {}": [["event", "Updated event Rapat RT", "Agenda Rapat RT"]],
+	"Updated important contact {}": [
+		[
+			"important_contact",
+			"Updated important contact Puskesmas",
+			"Kontak penting Puskesmas",
+		],
+	],
+	"Updated indeks desa edition {}": [
+		[
+			"indeks_desa_edition",
+			"Updated indeks desa edition 2026",
+			"Indeks Desa 2026",
+		],
+	],
+	"Updated institution {}": [
+		["institution", "Updated institution PKK", "Lembaga PKK"],
+	],
+	"Updated landmark {}": [
+		["landmark", "Updated landmark Pasar", "Titik penting Pasar"],
+	],
+	"Updated news post {}": [
+		["news_post", "Updated news post Jalan baru", "Berita Jalan baru"],
+	],
+	"Updated official {}": [
+		["official", "Updated official Siti", "Perangkat desa Siti"],
+	],
+	"Updated page {}": [["page", "Updated page Sejarah", "Halaman Sejarah"]],
+	"Updated partner {}": [["partner", "Updated partner Bank", "Mitra Bank"]],
+	"Updated position {}": [
+		["position", "Updated position Kaur Umum", "Jabatan Kaur Umum"],
+	],
+	"Updated quick link {}": [
+		["quick_link", "Updated quick link Kontak", "Tautan cepat Kontak"],
+	],
+	"Updated tenure of {}": [
+		["tenure", "Updated tenure of Siti Aminah", "Masa jabatan Siti Aminah"],
+	],
+	"Updated transparency document {}": [
+		[
+			"transparency_document",
+			"Updated transparency document RKPDes 2026",
+			"Dokumen transparansi RKPDes 2026",
+		],
+	],
+	"Updated {} {}": [
+		[
+			"contact_category",
+			"Updated contact category Darurat",
+			"Kategori kontak Darurat",
+		],
+	],
+	"Updated {}": [
+		["region_unit", "Updated Makmur", "Wilayah Makmur"],
+		["region_unit", "Updated RW 2", "Wilayah RW 2"],
+	],
+	"Uploaded {} {}": [
+		["media_asset", "Uploaded image sawah.jpg", "Foto sawah.jpg"],
+		["media_asset", "Uploaded document rkp.pdf", "Berkas rkp.pdf"],
+	],
+	"Village boundary removed": [
+		["village", "Village boundary removed", "Batas wilayah desa, dihapus"],
+	],
+	"Village boundary replaced": [
+		["village", "Village boundary replaced", "Batas wilayah desa"],
+	],
+	"Village initialised from code {}": [
+		[
+			"village",
+			"Village initialised from code 14.05.03.2002",
+			"Desa dengan kode 14.05.03.2002",
+		],
+	],
+	"Village map updated": [["village", "Village map updated", "Peta desa"]],
+	"Village profile updated": [
+		["village", "Village profile updated", "Profil desa"],
+	],
+	"Village settings updated": [
+		["village", "Village settings updated", "Pengaturan desa"],
+	],
+	"{} landmark {}": [
+		["landmark", "Deactivated landmark Pasar", "Titik penting Pasar"],
+	],
+	"{} official {}": [
+		["official", "Reactivated official Siti", "Perangkat desa Siti"],
+	],
+	"{} position {}": [
+		["position", "Deactivated position Kaur Umum", "Jabatan Kaur Umum"],
+	],
+	"{} reordered": [
+		["quick_link", "Quick links reordered", "Urutan tautan cepat"],
+		["region_unit", "Hamlets reordered", "Urutan wilayah"],
+	],
+	"{} {}": [["region_unit", "Deactivated RT 4", "Wilayah RT 4"]],
+	"{} {} {}": [
+		["page", "Published page Sejarah", "Halaman Sejarah"],
+		["news_post", "Withdrew news post Jalan baru", "Berita Jalan baru"],
+		["album", "Submitted album Panen", "Album Panen"],
+	],
+	"{} confirmed their identity with a passkey": [
+		["user", "budi confirmed their identity with a passkey", "Dengan passkey"],
+	],
+	"{} confirmed their password": [
+		["user", "budi confirmed their password", "Dengan kata sandi"],
+	],
+	"{} signed in": [["user", "budi signed in", "Dengan kata sandi"]],
+	"{} signed in with a passkey": [
+		["user", "budi signed in with a passkey", "Dengan passkey"],
+	],
+	"{} signed out": [["user", "budi signed out", null]],
+};
+
+function reads(object_type: string, summary: string): string | null {
+	const subject = auditSubject({
+		object_type,
+		object_id:
+			summary.endsWith("s reordered") && object_type !== "album"
+				? "order"
+				: "1",
+		summary,
+	});
+	if (!subject) return null;
+	return [subject.kind, subject.name].filter(Boolean).join(" ");
+}
+
 describe("audit labels", () => {
 	it("labels every action the API can record", () => {
 		const found = actions();
@@ -65,5 +407,61 @@ describe("audit labels", () => {
 		expect(actionLabel("brand_new")).toBe("brand_new");
 		expect(objectLabel("media_asset")).toBe("Media");
 		expect(objectLabel("constructor")).toBe("constructor");
+	});
+
+	it("has an example of every summary the API records", () => {
+		const found = summaries();
+		// A sanity floor, as above.
+		for (const known of ["Created quick link {}", "Event cancelled"]) {
+			expect(found, `scan missed ${known}`).toContain(known);
+		}
+		expect(found.filter((s) => !Object.hasOwn(EXAMPLES, s))).toEqual([]);
+	});
+
+	it("tells in Indonesian what each summary is about", () => {
+		for (const [object, summary, expected] of Object.values(EXAMPLES).flat()) {
+			expect(reads(object, summary), summary).toBe(expected);
+		}
+	});
+
+	it("shows a summary it does not know as it is", () => {
+		expect(reads("quick_link", "Something else happened")).toBe(
+			"Tautan cepat Something else happened",
+		);
+	});
+
+	it("tells an entry as the rest of a sentence", () => {
+		const entry = { object_id: "1", object_type: "quick_link" };
+		expect(
+			auditSentence({
+				...entry,
+				action: "create",
+				summary: "Created quick link Kontak",
+			}),
+		).toBe("membuat tautan cepat Kontak");
+		expect(
+			auditSentence({
+				...entry,
+				object_id: "order",
+				action: "update",
+				summary: "Quick links reordered",
+			}),
+		).toBe("mengubah urutan tautan cepat");
+		expect(
+			auditSentence({
+				...entry,
+				object_type: "indeks_desa_edition",
+				action: "delete",
+				summary: "Deleted indeks desa edition 2022",
+			}),
+		).toBe("menghapus Indeks Desa 2022");
+		expect(
+			auditSentence({
+				...entry,
+				object_type: "user",
+				action: "sign_out",
+				summary: "budi signed out",
+			}),
+		).toBe("keluar");
 	});
 });

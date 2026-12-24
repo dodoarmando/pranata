@@ -274,14 +274,18 @@ test.describe("users and access links", () => {
 		await expect(
 			page.getByRole("heading", { name: "Log audit", level: 1 }),
 		).toBeVisible();
-		const deactivated = `Deactivated user ${user.username}`;
-		const entry = page.getByRole("listitem").filter({ hasText: deactivated });
-		await expect(entry).toContainText("Menonaktifkan");
-		await expect(entry).toContainText(`Pengguna · ${deactivated}`);
+		const deactivated = page
+			.getByRole("listitem")
+			.filter({ hasText: `Pengguna ${user.username}` })
+			.filter({ hasText: "Menonaktifkan" });
+		await expect(deactivated).toHaveCount(1);
+		// The API words its summaries in English; the screen does not show them.
+		await expect(page.locator("#konten")).not.toContainText("Deactivated");
 
 		const edit = page
 			.getByRole("listitem")
-			.filter({ hasText: `Edited role ${edited.name}` });
+			.filter({ hasText: `Peran ${edited.name}` })
+			.filter({ hasText: "Mengubah" });
 		await edit.locator("summary").click();
 		for (const name of ["Kolom", "Sebelum", "Sesudah"])
 			await expect(edit.getByRole("columnheader", { name })).toBeVisible();

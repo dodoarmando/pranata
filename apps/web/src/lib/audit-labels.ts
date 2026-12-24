@@ -1,3 +1,6 @@
+import type { AuditRow } from "@/api/generated/model";
+import { versionLabel } from "./apbdes";
+
 // Indonesian names for the `action` and `object_type` strings the API records
 // in the audit log. `audit-labels.test.ts` compares both tables with the API
 // source, so a new action or object type cannot ship without a label.
@@ -55,4 +58,151 @@ export function actionLabel(action: string): string {
 
 export function objectLabel(objectType: string): string {
 	return labelFrom(OBJECT_LABELS, objectType);
+}
+
+/** What an entry is about: a kind of thing, and which one. */
+export interface AuditSubject {
+	kind: string;
+	name: string | null;
+}
+
+const PROPER_NAMES = /^(APBDes|Indeks Desa)/;
+
+// A label as it reads inside a sentence: "tautan cepat", but "Indeks Desa".
+function inSentence(label: string): string {
+	return PROPER_NAMES.test(label)
+		? label
+		: label.charAt(0).toLowerCase() + label.slice(1);
+}
+
+const only = (kind: string): AuditSubject => ({ kind, name: null });
+
+const SEMESTERS: Record<string, string> = { "1": "I", "2": "II" };
+
+// The summaries that say more than "did this to that". The API words them in
+// English and the log can never be rewritten, so they are worded again here.
+// `audit-labels.test.ts` fails on a summary in the API source it does not know.
+const WORDINGS: [
+	RegExp,
+	(kind: string, ...found: string[]) => AuditSubject | null,
+][] = [
+	[/^.+ signed out$/, () => null],
+	[/^.+ signed in$/, () => only("Dengan kata sandi")],
+	[/^.+ confirmed their password$/, () => only("Dengan kata sandi")],
+	[/^.+ with a passkey$/, () => only("Dengan passkey")],
+	[
+		/^Set a password with an Access Link$/,
+		() => only("Kata sandi lewat tautan akses"),
+	],
+	[/^Issued an Access Link for (.+)$/, (kind, name = "") => ({ kind, name })],
+	[
+		/^Removed all passkeys of (.+)$/,
+		(_, name = "") => ({ kind: "Semua passkey pengguna", name }),
+	],
+	[
+		/^Retried processing of (.+)$/,
+		(_, name = "") => ({ kind: "Hasil olahan berkas", name }),
+	],
+	[/^Uploaded image (.+)$/, (_, name = "") => ({ kind: "Foto", name })],
+	[/^Uploaded document (.+)$/, (_, name = "") => ({ kind: "Berkas", name })],
+	[/^Home hero updated$/, () => only("Hero beranda")],
+	[/^Head's welcome updated$/, () => only("Sambutan Kepala Desa")],
+	[/^Village profile updated$/, () => only("Profil desa")],
+	[/^Village settings updated$/, () => only("Pengaturan desa")],
+	[/^Village map updated$/, () => only("Peta desa")],
+	[/^Village boundary replaced$/, () => only("Batas wilayah desa")],
+	[/^Village boundary removed$/, () => only("Batas wilayah desa, dihapus")],
+	[
+		/^Village initialised from code (.+)$/,
+		(kind, name = "") => ({ kind: `${kind} dengan kode`, name }),
+	],
+	[/^Event cancelled$/, () => only("Status agenda, dibatalkan")],
+	[/^Event reinstated$/, () => only("Status agenda, tidak jadi batal")],
+	[/^Album photos reordered$/, () => only("Urutan foto album")],
+	[
+		/^Added (\d+) photos to album (.+)$/,
+		(kind, count = "", name = "") => ({
+			kind,
+			name: `${name}, tambah ${count} foto`,
+		}),
+	],
+	[
+		/^Removed a photo from album (.+)$/,
+		(kind, name = "") => ({ kind, name: `${name}, hapus satu foto` }),
+	],
+	[
+		/^Changed a photo caption in album (.+)$/,
+		(kind, name = "") => ({ kind, name: `${name}, keterangan foto` }),
+	],
+	[/^Tenure ended$/, (kind) => only(`${kind}, diakhiri`)],
+	[/^\w+ tenure of (.+)$/, (kind, name = "") => ({ kind, name })],
+	[
+		/^\w+ APBDes (\d+) version (\d+)$/,
+		(_, year = "", version = "") => ({
+			kind: versionLabel(Number(version)),
+			name: year,
+		}),
+	],
+	[
+		/^\w+ APBDes (\d+) realisation of semester (\d)$/,
+		(_, year = "", semester = "") => ({
+			kind: "Realisasi APBDes",
+			name: `${year} Semester ${SEMESTERS[semester] ?? semester}`,
+		}),
+	],
+];
+
+// What the API calls an object type in a summary: "quick link".
+function nounOf(objectType: string): string {
+	return objectType === "region_unit"
+		? "hamlet"
+		: objectType.replaceAll("_", " ");
+}
+
+/**
+ * What an entry is about, in Indonesian. `null` when that is the actor, as in
+ * "signed out". A summary it does not know is shown as it is.
+ */
+export function auditSubject({
+	object_type,
+	object_id,
+	summary,
+}: Pick<
+	AuditRow,
+	"object_type" | "object_id" | "summary"
+>): AuditSubject | null {
+	const kind = objectLabel(object_type);
+	if (object_id === "order") return only(`Urutan ${inSentence(kind)}`);
+	for (const [pattern, word] of WORDINGS) {
+		const found = pattern.exec(summary);
+		if (found) return word(kind, ...found.slice(1));
+	}
+	const noun = nounOf(object_type);
+	const address = `Changed the address of ${noun} `;
+	if (summary.startsWith(address)) {
+		return {
+			kind: `Alamat ${inSentence(kind)}`,
+			name: summary.slice(address.length),
+		};
+	}
+	// "Created quick link Kontak": the action already says "Created".
+	const rest = summary.replace(/^[A-Z][a-z]+(ed|ew) /, "");
+	return {
+		kind,
+		name: rest.startsWith(`${noun} `) ? rest.slice(noun.length + 1) : rest,
+	};
+}
+
+/** An entry as the rest of a sentence about its actor: "membuat berita …". */
+export function auditSentence(
+	entry: Pick<AuditRow, "action" | "object_type" | "object_id" | "summary">,
+): string {
+	const subject = auditSubject(entry);
+	return [
+		inSentence(actionLabel(entry.action)),
+		subject && inSentence(subject.kind),
+		subject?.name,
+	]
+		.filter(Boolean)
+		.join(" ");
 }
