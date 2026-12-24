@@ -202,7 +202,7 @@ function SemesterForm({
 				form={form}
 				prefix={`r${semester}`}
 				aside={(line) => (
-					<div className="flex flex-wrap items-center gap-2 text-xs/relaxed text-muted-foreground">
+					<div className="flex flex-wrap items-center gap-2 text-sm/relaxed text-muted-foreground">
 						<span>
 							Anggaran {formatRupiah(budget[line])} ·{" "}
 							{formatPercent(basisPoints(form.values[line], budget[line]))}

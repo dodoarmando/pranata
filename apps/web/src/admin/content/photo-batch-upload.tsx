@@ -193,7 +193,7 @@ export function PhotoBatchUpload({
 					{items.map((item) => (
 						<li
 							key={item.key}
-							className="flex flex-col gap-1.5 text-xs/relaxed"
+							className="flex flex-col gap-1.5 text-sm/relaxed"
 						>
 							<div className="flex items-center justify-between gap-2">
 								<span className="min-w-0 truncate">{item.file.name}</span>

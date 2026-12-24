@@ -129,14 +129,14 @@ function OfficialForm({
 				/>
 			</Field>
 			<div className="grid gap-2">
-				<span className="text-xs/relaxed font-medium">Foto</span>
+				<span className="text-sm/relaxed font-medium">Foto</span>
 				{photoId && !official?.photo?.id ? (
-					<p className="text-xs/relaxed text-muted-foreground">
+					<p className="text-sm/relaxed text-muted-foreground">
 						Foto siap disimpan.
 					</p>
 				) : null}
 				{photoId && official?.photo?.id === photoId ? (
-					<div className="flex items-center gap-2 text-xs/relaxed">
+					<div className="flex items-center gap-2 text-sm/relaxed">
 						<span className="text-muted-foreground">
 							Foto saat ini dipakai.
 						</span>
@@ -157,7 +157,7 @@ function OfficialForm({
 				/>
 			</div>
 			{error ? (
-				<p role="alert" className="text-xs/relaxed text-destructive">
+				<p role="alert" className="text-sm/relaxed text-destructive">
 					{error}
 				</p>
 			) : null}

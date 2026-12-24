@@ -30,7 +30,7 @@ export function EditorPage({
 			}
 		>
 			{readOnly ? (
-				<p role="note" className="border bg-muted/40 p-3 text-xs/relaxed">
+				<p role="note" className="border bg-muted/40 p-3 text-sm/relaxed">
 					{messageFor("content_not_editable")}
 				</p>
 			) : null}

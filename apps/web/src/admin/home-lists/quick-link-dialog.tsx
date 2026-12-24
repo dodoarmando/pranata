@@ -143,7 +143,7 @@ function QuickLinkForm({
 				) : null}
 			</Field>
 			{failure ? (
-				<p role="alert" className="text-xs/relaxed text-destructive">
+				<p role="alert" className="text-sm/relaxed text-destructive">
 					{failure}
 				</p>
 			) : null}

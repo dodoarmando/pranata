@@ -164,7 +164,7 @@ function ContactCategories(props: BodyProps) {
 				</DialogHeader>
 				<p
 					role="note"
-					className="rounded-lg border bg-muted/40 p-3 text-xs/relaxed"
+					className="rounded-lg border bg-muted/40 p-3 text-sm/relaxed"
 				>
 					{canManage
 						? 'Belum ada kategori kontak. Tambahkan kategori lebih dulu lewat "Kelola kategori kontak" di daftar kontak.'
@@ -274,7 +274,7 @@ function ContactForm({
 			{readOnly ? (
 				<p
 					role="note"
-					className="rounded-lg border bg-muted/40 p-3 text-xs/relaxed"
+					className="rounded-lg border bg-muted/40 p-3 text-sm/relaxed"
 				>
 					{messageFor("content_not_editable")}
 				</p>

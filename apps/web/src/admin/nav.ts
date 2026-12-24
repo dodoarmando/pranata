@@ -3,14 +3,19 @@ import {
 	Building2Icon,
 	CalendarDaysIcon,
 	ChartColumnIncreasingIcon,
+	ContactIcon,
 	FilesIcon,
 	FileTextIcon,
+	FolderOpenIcon,
 	HandshakeIcon,
 	HistoryIcon,
 	IdCardLanyardIcon,
 	ImagesIcon,
+	LandmarkIcon,
+	LayoutTemplateIcon,
 	LinkIcon,
 	type LucideIcon,
+	MailIcon,
 	MapPinnedIcon,
 	MegaphoneIcon,
 	MessageSquareQuoteIcon,
@@ -18,7 +23,9 @@ import {
 	NewspaperIcon,
 	PanelTopIcon,
 	PhoneIcon,
+	SettingsIcon,
 	SlidersHorizontalIcon,
+	SquarePenIcon,
 	UserCogIcon,
 	UsersIcon,
 	WalletIcon,
@@ -76,6 +83,7 @@ interface PlannedItem {
 
 export interface NavGroup {
 	label: string;
+	icon: LucideIcon;
 	items: (NavItem | PlannedItem)[];
 }
 
@@ -85,11 +93,13 @@ const planned = (...labels: string[]): PlannedItem[] =>
 const CONTENT: Permission[] = ["content.write", "content.publish"];
 
 // What staff open most often comes first: writing for the site, then what the
-// village sets once. Kependudukan and Surat belong to R2/R3. Every item has
-// an icon of its own, since the minimised menu shows nothing else.
+// village sets once. Kependudukan and Surat belong to R2/R3. The groups fold,
+// one open at a time, and minimised the menu shows nothing but their icons, so
+// each has one of its own.
 export const NAV: NavGroup[] = [
 	{
 		label: "Konten situs",
+		icon: SquarePenIcon,
 		items: [
 			{
 				label: "Berita",
@@ -129,6 +139,7 @@ export const NAV: NavGroup[] = [
 	},
 	{
 		label: "Beranda situs",
+		icon: LayoutTemplateIcon,
 		items: [
 			{
 				label: "Hero beranda",
@@ -162,6 +173,7 @@ export const NAV: NavGroup[] = [
 	},
 	{
 		label: "Informasi publik",
+		icon: FolderOpenIcon,
 		items: [
 			{
 				label: "Dokumen transparansi",
@@ -188,6 +200,7 @@ export const NAV: NavGroup[] = [
 	},
 	{
 		label: "Desa",
+		icon: LandmarkIcon,
 		items: [
 			{
 				label: "Profil desa",
@@ -242,6 +255,7 @@ export const NAV: NavGroup[] = [
 	},
 	{
 		label: "Kependudukan",
+		icon: ContactIcon,
 		items: planned(
 			"Penduduk",
 			"Keluarga",
@@ -253,6 +267,7 @@ export const NAV: NavGroup[] = [
 	},
 	{
 		label: "Surat",
+		icon: MailIcon,
 		items: planned(
 			"Surat layanan",
 			"Surat tercatat",
@@ -263,6 +278,7 @@ export const NAV: NavGroup[] = [
 	},
 	{
 		label: "Sistem",
+		icon: SettingsIcon,
 		items: [
 			{
 				label: "Pengguna",
@@ -303,6 +319,7 @@ export interface VisibleItem extends Screen {
 
 export interface VisibleGroup {
 	label: string;
+	icon: LucideIcon;
 	items: VisibleItem[];
 }
 
@@ -326,7 +343,9 @@ export function visibleNav(
 			const { permission: _, ...visible } = item;
 			return [visible];
 		});
-		return items.length > 0 ? [{ label: group.label, items }] : [];
+		return items.length > 0
+			? [{ label: group.label, icon: group.icon, items }]
+			: [];
 	});
 }
 

@@ -6,6 +6,7 @@ import { AdminSidebar } from "@/admin/sidebar";
 import { menuStartsOpen } from "@/admin/sidebar-state";
 import { SudoProvider } from "@/admin/sudo";
 import { TopBar } from "@/admin/top-bar";
+import { useVillageColour } from "@/admin/village-mark";
 import type { CurrentUser } from "@/api/generated/model";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -23,7 +24,7 @@ function SkipLink() {
 		// biome-ignore lint/a11y/useValidAnchor: it does go to its address, only without a route load.
 		<a
 			href="#konten"
-			className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-primary focus:px-3 focus:py-2 focus:text-xs focus:text-primary-foreground"
+			className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:text-primary-foreground"
 			onClick={(event) => {
 				event.preventDefault();
 				document.getElementById("konten")?.focus();
@@ -38,6 +39,7 @@ export function AdminLayout({
 	user,
 	children,
 }: Readonly<{ user: CurrentUser; children: ReactNode }>) {
+	useVillageColour();
 	const pathname = useRouterState({
 		select: (s) => s.location.pathname.replace(/\/+$/, ""),
 	});

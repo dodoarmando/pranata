@@ -380,7 +380,7 @@ function Pager({
 }>) {
 	const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 	return (
-		<div className="flex items-center justify-between gap-3 text-xs/relaxed text-muted-foreground">
+		<div className="flex items-center justify-between gap-3 text-sm/relaxed text-muted-foreground">
 			<p>
 				{total} {noun}.
 			</p>

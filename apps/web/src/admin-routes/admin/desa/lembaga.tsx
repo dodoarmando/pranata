@@ -135,7 +135,7 @@ function InstitutionsPage() {
 										<span className="truncate font-medium">
 											{institution.name}
 										</span>
-										<span className="text-xs font-normal text-foreground/70">
+										<span className="text-sm font-normal text-foreground/70">
 											{institution.members.length} orang
 										</span>
 									</span>

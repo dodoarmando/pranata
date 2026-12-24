@@ -216,7 +216,7 @@ export function NewsPostForm({ post }: Readonly<{ post: NewsPost | null }>) {
 							) : null}
 						</Field>
 						<div className="flex flex-col gap-2">
-							<span className="text-xs/relaxed font-medium">Isi</span>
+							<span className="text-sm/relaxed font-medium">Isi</span>
 							<RichTextEditor
 								key={editorKey}
 								value={body}
@@ -225,7 +225,7 @@ export function NewsPostForm({ post }: Readonly<{ post: NewsPost | null }>) {
 								readOnly={readOnly}
 							/>
 							{editor.fieldErrors.body ? (
-								<p role="alert" className="text-xs/relaxed text-destructive">
+								<p role="alert" className="text-sm/relaxed text-destructive">
 									{editor.fieldErrors.body}
 								</p>
 							) : null}

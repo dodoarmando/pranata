@@ -259,7 +259,7 @@ function DimensionCard({ edition }: Readonly<{ edition: Edition }>) {
 				) : (
 					edition.dimensions.map((d) => (
 						<div key={d.dimension} className="grid gap-1">
-							<div className="flex items-baseline justify-between gap-3 text-xs/relaxed">
+							<div className="flex items-baseline justify-between gap-3 text-sm/relaxed">
 								<span>{DIMENSION_LABELS[d.dimension]}</span>
 								<span className="font-medium tabular-nums">
 									{formatScore(d.score_units, edition.scale)}
@@ -454,7 +454,7 @@ function EditionForm({
 				))}
 			</div>
 			{error ? (
-				<p role="alert" className="text-xs/relaxed text-destructive">
+				<p role="alert" className="text-sm/relaxed text-destructive">
 					{error}
 				</p>
 			) : null}

@@ -120,7 +120,7 @@ function AccountPage() {
 				) : !passkeys.data ? (
 					<Skeleton className="h-16 w-full" />
 				) : passkeys.data.length === 0 ? (
-					<p className="text-xs/relaxed text-muted-foreground">
+					<p className="text-sm/relaxed text-muted-foreground">
 						Belum ada passkey. Dengan passkey, Anda bisa masuk tanpa kata sandi,
 						dan tetap bisa masuk jika lupa kata sandi.
 					</p>
@@ -138,7 +138,7 @@ function AccountPage() {
 									/>
 									<div className="grid leading-tight">
 										<span className="font-medium">{passkey.name}</span>
-										<span className="text-xs text-muted-foreground">
+										<span className="text-sm text-muted-foreground">
 											Dibuat {formatDay(passkey.created_at, timeZone)}
 											{" · "}
 											{passkey.last_used_at

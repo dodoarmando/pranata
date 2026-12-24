@@ -174,7 +174,7 @@ function WelcomeForm({ welcome }: Readonly<{ welcome: HeadsWelcome }>) {
 							className="max-h-64 w-auto max-w-full self-start rounded-lg border bg-muted/40 object-contain"
 						/>
 					) : (
-						<p className="text-xs/relaxed text-muted-foreground">
+						<p className="text-sm/relaxed text-muted-foreground">
 							Belum ada foto.
 						</p>
 					)}
@@ -199,7 +199,7 @@ function WelcomeForm({ welcome }: Readonly<{ welcome: HeadsWelcome }>) {
 						</div>
 					) : null}
 					{errors.portrait_asset_id ? (
-						<p role="alert" className="text-xs/relaxed text-destructive">
+						<p role="alert" className="text-sm/relaxed text-destructive">
 							{errors.portrait_asset_id}
 						</p>
 					) : null}
@@ -207,11 +207,11 @@ function WelcomeForm({ welcome }: Readonly<{ welcome: HeadsWelcome }>) {
 
 				<FormSection title="Teks sambutan">
 					<div className="flex flex-col gap-1">
-						<p className="text-xs/relaxed font-medium">
+						<p className="text-sm/relaxed font-medium">
 							Penanda tangan:{" "}
 							{signer ? `${signer.name} · ${signer.title}` : "—"}
 						</p>
-						<p className="text-xs/relaxed text-muted-foreground">
+						<p className="text-sm/relaxed text-muted-foreground">
 							Diambil dari perangkat desa yang sedang menjabat.
 						</p>
 					</div>

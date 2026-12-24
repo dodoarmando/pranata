@@ -211,7 +211,7 @@ function PhotoCard({
 				<div
 					role="img"
 					aria-label={`Foto ${number}`}
-					className="grid aspect-4/3 w-full place-items-center bg-muted text-center text-xs text-muted-foreground"
+					className="grid aspect-4/3 w-full place-items-center bg-muted text-center text-sm text-muted-foreground"
 				>
 					{photo.asset.status === "failed" ? "Gagal diproses" : "Memproses…"}
 				</div>
@@ -229,7 +229,7 @@ function PhotoCard({
 					onBlur={() => void save()}
 				/>
 				{error ? (
-					<p role="alert" className="text-xs text-destructive">
+					<p role="alert" className="text-sm text-destructive">
 						{error}
 					</p>
 				) : null}

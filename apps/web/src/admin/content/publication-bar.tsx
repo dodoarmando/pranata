@@ -132,7 +132,7 @@ export function PublicationBar({
 	return (
 		<FormBar className="justify-between gap-y-3">
 			{/* One line, however long the address: the bar covers what is under it. */}
-			<div className="flex max-w-full min-w-0 items-center gap-3 text-xs/relaxed max-md:w-full md:order-last">
+			<div className="flex max-w-full min-w-0 items-center gap-3 text-sm/relaxed max-md:w-full md:order-last">
 				<StatusBadge status={summary.status} />
 				{summary.slug && prefix ? (
 					<>
@@ -421,7 +421,7 @@ function SlugDialog({
 						<div className="flex items-center gap-1">
 							<span
 								aria-hidden="true"
-								className="text-xs/relaxed text-muted-foreground"
+								className="text-sm/relaxed text-muted-foreground"
 							>
 								/{prefix}/
 							</span>
@@ -441,7 +441,7 @@ function SlugDialog({
 							Alamat lama tetap diarahkan ke alamat baru.
 						</FieldDescription>
 						{error ? (
-							<p role="alert" className="text-xs/relaxed text-destructive">
+							<p role="alert" className="text-sm/relaxed text-destructive">
 								{error}
 							</p>
 						) : null}

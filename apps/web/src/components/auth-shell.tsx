@@ -1,33 +1,20 @@
 import { ArrowLeftIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { useVillage, VillageMark } from "@/admin/village-mark";
+import {
+	useVillage,
+	useVillageColour,
+	VillageMark,
+} from "@/admin/village-mark";
 import { LoginCarousel, type Slide } from "@/components/login-carousel";
 
-// Static scene for the sign-in side panel. Real village photos can replace it
-// once the village has uploaded some.
-function Scene() {
+// The ground of the side panel until the village has uploaded photos: the
+// plaited strips of the public site, in the Village's colour.
+function Weave() {
 	return (
-		<svg
+		<span
 			aria-hidden="true"
-			viewBox="0 0 800 600"
-			preserveAspectRatio="xMidYMid slice"
-			className="absolute inset-0 size-full"
-		>
-			<defs>
-				<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-					<stop offset="0" stopColor="#bfdce4" />
-					<stop offset="1" stopColor="#e8e3c6" />
-				</linearGradient>
-			</defs>
-			<rect width="800" height="600" fill="url(#sky)" />
-			<circle cx="620" cy="150" r="52" fill="#fff3c4" opacity="0.9" />
-			<path
-				d="M0 360 Q160 280 320 340 T640 320 T800 350 V600 H0Z"
-				fill="#8fb996"
-			/>
-			<path d="M0 420 Q200 350 400 410 T800 400 V600 H0Z" fill="#5f9d7a" />
-			<path d="M0 490 Q220 440 420 480 T800 470 V600 H0Z" fill="#006d4b" />
-		</svg>
+			className="absolute inset-0 before:absolute before:inset-0 before:bg-white/12 before:mask-(--weave-a) after:absolute after:inset-0 after:bg-white/6 after:mask-(--weave-b)"
+		/>
 	);
 }
 
@@ -45,14 +32,15 @@ export function AuthShell({
 	slides?: readonly Slide[];
 	children: ReactNode;
 }>) {
+	useVillageColour();
 	return (
-		<div className="flex min-h-dvh text-xs/relaxed">
+		<div className="flex min-h-dvh text-sm/relaxed">
 			<section
 				aria-label="Galeri"
-				className="relative hidden flex-1 flex-col overflow-hidden p-8 text-white lg:flex"
+				className="relative hidden flex-1 flex-col overflow-hidden bg-deep p-8 text-white lg:flex"
 			>
-				<Scene />
-				<div className="pointer-events-none absolute inset-0 z-10 bg-linear-to-b from-black/50 via-transparent to-black/70" />
+				<Weave />
+				<div className="pointer-events-none absolute inset-0 z-10 bg-linear-to-b from-black/40 via-transparent to-black/50" />
 				<LoginCarousel slides={slides} />
 			</section>
 			<main
@@ -64,7 +52,7 @@ export function AuthShell({
 				</div>
 				<div className="mx-auto w-full max-w-sm flex-1 content-center">
 					<header className="mb-6 grid gap-1">
-						<h1 className="text-xl font-medium tracking-tight">{title}</h1>
+						<h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
 						<p className="text-muted-foreground">{subtitle}</p>
 					</header>
 					{children}

@@ -295,16 +295,16 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 						<p
 							id="visi-error"
 							role={fieldErrors.vision ? "alert" : undefined}
-							className="text-xs/relaxed text-destructive empty:hidden"
+							className="text-sm/relaxed text-destructive empty:hidden"
 						>
 							{fieldErrors.vision}
 						</p>
 					</div>
 
 					<fieldset className="flex flex-col gap-2">
-						<legend className="mb-2 text-xs/relaxed font-medium">Misi</legend>
+						<legend className="mb-2 text-sm/relaxed font-medium">Misi</legend>
 						{missions.length === 0 ? (
-							<p className="text-xs/relaxed text-muted-foreground">
+							<p className="text-sm/relaxed text-muted-foreground">
 								Belum ada misi.
 							</p>
 						) : (
@@ -313,7 +313,7 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 									<li key={mission.key} className="flex items-center gap-1">
 										<span
 											aria-hidden="true"
-											className="w-6 shrink-0 text-right text-xs/relaxed text-muted-foreground"
+											className="w-6 shrink-0 text-right text-sm/relaxed text-muted-foreground"
 										>
 											{index + 1}.
 										</span>
@@ -356,7 +356,7 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 							</ol>
 						)}
 						{fieldErrors.missions ? (
-							<p role="alert" className="text-xs/relaxed text-destructive">
+							<p role="alert" className="text-sm/relaxed text-destructive">
 								{fieldErrors.missions}
 							</p>
 						) : null}
@@ -378,7 +378,7 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 					</fieldset>
 
 					<fieldset className="flex flex-col gap-2">
-						<legend className="mb-2 text-xs/relaxed font-medium">
+						<legend className="mb-2 text-sm/relaxed font-medium">
 							Periode RPJMDes
 						</legend>
 						<div className="flex flex-wrap items-center gap-3">
@@ -412,7 +412,7 @@ function ProfileForm({ profile }: Readonly<{ profile: Profile }>) {
 						<p
 							id="rpjmdes-error"
 							role={periodError ? "alert" : undefined}
-							className="text-xs/relaxed text-destructive empty:hidden"
+							className="text-sm/relaxed text-destructive empty:hidden"
 						>
 							{periodError}
 						</p>

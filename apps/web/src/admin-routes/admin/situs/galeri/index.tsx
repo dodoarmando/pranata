@@ -51,7 +51,7 @@ function AlbumList() {
 								{item.title}
 							</Link>
 							<div className="flex items-center justify-between gap-2">
-								<div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+								<div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
 									<span>{item.photo_count ?? 0} foto</span>
 									<StatusBadge status={item.status} />
 								</div>

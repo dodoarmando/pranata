@@ -121,7 +121,7 @@ export function useEventCancel(onDone?: (event: Event) => void): ExtraActions {
 								onChange={(event) => setNote(event.target.value)}
 							/>
 							{error ? (
-								<p role="alert" className="text-xs/relaxed text-destructive">
+								<p role="alert" className="text-sm/relaxed text-destructive">
 									{error}
 								</p>
 							) : null}
