@@ -10,6 +10,7 @@ import {
 } from "@/admin/home-lists/partner-dialog";
 import { failureMessage } from "@/admin/home-lists/shared";
 import { OrderButtons } from "@/admin/order-buttons";
+import { AdminPage, PageError, PageLoading } from "@/admin/page";
 import type { Partner } from "@/api/generated/model";
 import {
 	getListPartnersQueryKey,
@@ -20,7 +21,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { Skeleton } from "@/components/ui/skeleton";
 import { pickVariant } from "@/lib/media";
 import { move } from "@/lib/reorder";
 
@@ -35,19 +35,23 @@ export function PartnersScreen() {
 	const refresh = () =>
 		queryClient.invalidateQueries({ queryKey: getListPartnersQueryKey() });
 
+	const head = {
+		title: "Mitra",
+		description:
+			"Logo di jalur mitra beranda, dalam urutan yang Anda tentukan.",
+	};
 	if (partners.isError && !partners.data) {
 		return (
-			<p role="alert" className="text-destructive">
-				{failureMessage(partners.error)}
-			</p>
+			<AdminPage {...head}>
+				<PageError>{failureMessage(partners.error)}</PageError>
+			</AdminPage>
 		);
 	}
 	if (!partners.data) {
 		return (
-			<div className="mx-auto flex max-w-5xl flex-col gap-4">
-				<Skeleton className="h-8 w-48" />
-				<Skeleton className="h-64 w-full" />
-			</div>
+			<AdminPage {...head}>
+				<PageLoading />
+			</AdminPage>
 		);
 	}
 	const list = partners.data;
@@ -78,20 +82,15 @@ export function PartnersScreen() {
 	}
 
 	return (
-		<div className="mx-auto flex max-w-5xl flex-col gap-4">
-			<div className="flex flex-wrap items-start justify-between gap-3">
-				<div className="grid gap-1">
-					<h2 className="text-2xl font-semibold">Mitra</h2>
-					<p className="text-xs/relaxed text-muted-foreground">
-						Logo di jalur mitra beranda, dalam urutan yang Anda tentukan.
-					</p>
-				</div>
+		<AdminPage
+			{...head}
+			actions={
 				<Button type="button" onClick={() => setTarget("new")}>
 					<PlusIcon data-icon="inline-start" />
 					Tambah mitra
 				</Button>
-			</div>
-
+			}
+		>
 			{partners.isRefetchError ? (
 				<RefreshFailed onRetry={() => void partners.refetch()} />
 			) : null}
@@ -152,6 +151,6 @@ export function PartnersScreen() {
 				onConfirm={() => doomed && void destroy(doomed)}
 				onClose={() => setDoomed(null)}
 			/>
-		</div>
+		</AdminPage>
 	);
 }

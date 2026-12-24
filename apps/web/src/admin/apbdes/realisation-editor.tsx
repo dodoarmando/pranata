@@ -9,6 +9,7 @@ import {
 	SaveBar,
 	useSudoDelete,
 } from "@/admin/apbdes/shared";
+import { FormSection } from "@/admin/page";
 import { useStaleWrite } from "@/admin/stale-write";
 import {
 	getApbdesYear,
@@ -26,13 +27,6 @@ import type {
 } from "@/api/generated/model";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
 import {
 	Select,
 	SelectContent,
@@ -67,34 +61,33 @@ export function RealisationEditor({
 }: Readonly<{ year: number; data: ApbdesYear; budget: ApbdesVersion }>) {
 	const [semester, setSemester] = useState("1");
 	return (
-		<div className="flex flex-col gap-4">
-			<Card>
-				<CardHeader>
-					<CardTitle>Realisasi</CardTitle>
-					<CardDescription>
+		<div className="flex flex-col gap-5">
+			<FormSection
+				title="Realisasi"
+				description={
+					<>
 						Jumlah kumulatif sejak awal tahun, dibandingkan dengan{" "}
 						{versionLabel(budget.number)}.
-					</CardDescription>
-				</CardHeader>
-				<CardContent>
-					<Select
-						items={SEMESTERS}
-						value={semester}
-						onValueChange={(value) => value && setSemester(value)}
-					>
-						<SelectTrigger aria-label="Semester" className="w-72">
-							<SelectValue />
-						</SelectTrigger>
-						<SelectContent>
-							{SEMESTERS.map((item) => (
-								<SelectItem key={item.value} value={item.value}>
-									{item.label}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-				</CardContent>
-			</Card>
+					</>
+				}
+			>
+				<Select
+					items={SEMESTERS}
+					value={semester}
+					onValueChange={(value) => value && setSemester(value)}
+				>
+					<SelectTrigger aria-label="Semester" className="w-72">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						{SEMESTERS.map((item) => (
+							<SelectItem key={item.value} value={item.value}>
+								{item.label}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+			</FormSection>
 			<SemesterForm
 				key={semester}
 				year={year}

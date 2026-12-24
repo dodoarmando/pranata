@@ -14,7 +14,7 @@ function EditNews() {
 	const post = useGetNewsPost(id, FRESH_DETAIL);
 	// Keyed by id so moving between posts never carries one's edits to another.
 	return (
-		<ContentDetail query={post}>
+		<ContentDetail title="Ubah berita" query={post}>
 			{(item) => <NewsPostForm key={item.id} post={item} />}
 		</ContentDetail>
 	);

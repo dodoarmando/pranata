@@ -14,7 +14,7 @@ function EditEvent() {
 	const event = useGetEvent(id, FRESH_DETAIL);
 	// Keyed by id so moving between items never carries one's edits to another.
 	return (
-		<ContentDetail query={event}>
+		<ContentDetail title="Ubah agenda" query={event}>
 			{(item) => <EventForm key={item.id} event={item} />}
 		</ContentDetail>
 	);

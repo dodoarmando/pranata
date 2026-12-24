@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import type { AmountsForm } from "@/admin/amounts-form";
+import { FormBar } from "@/admin/page";
 import { useSudo } from "@/admin/sudo";
 import { SudoCancelled } from "@/admin/sudo-retry";
 import { ApiError, errorCode } from "@/api/fetcher";
@@ -23,12 +24,12 @@ export function SaveBar({
 	children,
 }: Readonly<{ pending: boolean; onSave: () => void; children?: ReactNode }>) {
 	return (
-		<div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t bg-background/95 p-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
-			<Button type="button" size="lg" disabled={pending} onClick={onSave}>
+		<FormBar>
+			<Button type="button" disabled={pending} onClick={onSave}>
 				{pending ? "Menyimpan…" : "Simpan"}
 			</Button>
 			{children}
-		</div>
+		</FormBar>
 	);
 }
 

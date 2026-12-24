@@ -21,7 +21,7 @@ test("admin deep link reloads into the app", async ({ page }) => {
 	await signIn(page);
 	await expect(page).toHaveURL(/\/admin$/);
 	await page.goto("/admin/situs/berita");
-	const heading = page.getByRole("heading", { name: "Berita", level: 2 });
+	const heading = page.getByRole("heading", { name: "Berita", level: 1 });
 	await expect(heading).toBeVisible();
 	const res = await page.reload();
 	expect(res?.status()).toBe(200);

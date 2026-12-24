@@ -3,9 +3,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { DataTable } from "@/admin/data-table";
 import { useDocumentTitle } from "@/admin/document-title";
 import { errorMessage } from "@/admin/government/error-message";
 import { Empty, RowMenu } from "@/admin/government/shared";
+import { AdminPage, PageError, PageLoading } from "@/admin/page";
 import { RequirePermission } from "@/admin/require-permission";
 import {
 	getListIndeksDesaEditionsQueryKey,
@@ -48,15 +50,6 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-	Table,
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "@/components/ui/table";
 import { messageFor } from "@/lib/errors";
 import {
 	DIMENSION_LABELS,
@@ -94,6 +87,12 @@ function yearLabel(edition: Edition): string {
 
 type DialogTarget = { kind: "create" } | { kind: "edit"; edition: Edition };
 
+const HEAD = {
+	title: "Indeks Desa",
+	description:
+		"Skor dan status dari kementerian. Edisi dinamai menurut tahun pengumpulan data; tahun sebelum 2024 adalah Indeks Desa Membangun (IDM), disimpan sebagai riwayat.",
+};
+
 function IndeksDesaPage() {
 	const queryClient = useQueryClient();
 	const editions = useListIndeksDesaEditions();
@@ -104,17 +103,16 @@ function IndeksDesaPage() {
 
 	if (editions.isError) {
 		return (
-			<p role="alert" className="text-destructive">
-				{errorMessage(editions.error)}
-			</p>
+			<AdminPage {...HEAD}>
+				<PageError>{errorMessage(editions.error)}</PageError>
+			</AdminPage>
 		);
 	}
 	if (!editions.data) {
 		return (
-			<div className="mx-auto flex max-w-5xl flex-col gap-4">
-				<Skeleton className="h-8 w-48" />
-				<Skeleton className="h-64 w-full" />
-			</div>
+			<AdminPage {...HEAD}>
+				<PageLoading />
+			</AdminPage>
 		);
 	}
 	const list = editions.data;
@@ -136,86 +134,68 @@ function IndeksDesaPage() {
 	}
 
 	return (
-		<div className="mx-auto flex max-w-5xl flex-col gap-4">
-			<div className="flex flex-wrap items-start justify-between gap-3">
-				<div className="grid gap-1">
-					<h2 className="text-2xl font-semibold">Indeks Desa</h2>
-					<p className="text-xs/relaxed text-muted-foreground">
-						Skor dan status dari kementerian. Edisi dinamai menurut tahun
-						pengumpulan data.
-					</p>
-				</div>
+		<AdminPage
+			{...HEAD}
+			actions={
 				<Button type="button" onClick={() => setTarget({ kind: "create" })}>
 					<PlusIcon data-icon="inline-start" />
 					Tambah edisi
 				</Button>
-			</div>
-
-			<p className="text-xs/relaxed text-muted-foreground">
-				Tahun sebelum 2024 adalah Indeks Desa Membangun (IDM), disimpan sebagai
-				riwayat.
-			</p>
-
+			}
+		>
 			{list.length === 0 ? (
 				<Empty>Belum ada edisi.</Empty>
 			) : (
-				<Card size="sm">
-					<CardContent>
-						<Table>
-							<TableHeader>
-								<TableRow>
-									<TableHead>Tahun</TableHead>
-									<TableHead>Skor</TableHead>
-									<TableHead>Status</TableHead>
-									<TableHead>
-										<span className="sr-only">Aksi</span>
-									</TableHead>
-								</TableRow>
-							</TableHeader>
-							<TableBody>
-								{list.map((edition) => (
-									<TableRow key={edition.id}>
-										<TableCell>
-											<Button
-												type="button"
-												variant="ghost"
-												size="sm"
-												aria-current={edition.id === current?.id}
-												className="font-medium aria-[current=true]:ring-1 aria-[current=true]:ring-foreground/30"
-												onClick={() => setSelected(edition.id)}
-											>
-												{yearLabel(edition)}
-											</Button>
-										</TableCell>
-										<TableCell>
-											{formatScore(edition.score_units, edition.scale)}
-										</TableCell>
-										<TableCell>
-											<Badge variant="secondary">
-												{STATUS_LABELS[edition.status]}
-											</Badge>
-										</TableCell>
-										<TableCell className="text-right">
-											<RowMenu label={`Menu edisi ${yearLabel(edition)}`}>
-												<DropdownMenuItem
-													onClick={() => setTarget({ kind: "edit", edition })}
-												>
-													Ubah
-												</DropdownMenuItem>
-												<DropdownMenuItem onClick={() => setRemoving(edition)}>
-													Hapus
-												</DropdownMenuItem>
-											</RowMenu>
-										</TableCell>
-									</TableRow>
-								))}
-							</TableBody>
-						</Table>
-					</CardContent>
-				</Card>
+				<div className="grid items-start gap-6 lg:grid-cols-2">
+					<DataTable
+						rows={list}
+						rowKey={(edition) => edition.id}
+						columns={[
+							{
+								header: "Tahun",
+								cell: (edition) => (
+									<Button
+										type="button"
+										variant={edition.id === current?.id ? "secondary" : "ghost"}
+										size="sm"
+										aria-current={edition.id === current?.id}
+										onClick={() => setSelected(edition.id)}
+									>
+										{yearLabel(edition)}
+									</Button>
+								),
+							},
+							{
+								header: "Skor",
+								labelled: true,
+								cell: (edition) =>
+									formatScore(edition.score_units, edition.scale),
+							},
+							{
+								header: "Status",
+								cell: (edition) => (
+									<Badge variant="secondary">
+										{STATUS_LABELS[edition.status]}
+									</Badge>
+								),
+							},
+						]}
+						menu={(edition) => (
+							<RowMenu label={`Menu edisi ${yearLabel(edition)}`}>
+								<DropdownMenuItem
+									onClick={() => setTarget({ kind: "edit", edition })}
+								>
+									Ubah
+								</DropdownMenuItem>
+								<DropdownMenuItem onClick={() => setRemoving(edition)}>
+									Hapus
+								</DropdownMenuItem>
+							</RowMenu>
+						)}
+					/>
+					{current ? <DimensionCard edition={current} /> : null}
+				</div>
 			)}
-
-			{current ? <DimensionCard edition={current} /> : null}
 
 			<EditionDialog
 				target={target}
@@ -259,7 +239,7 @@ function IndeksDesaPage() {
 					</DialogFooter>
 				</DialogContent>
 			</Dialog>
-		</div>
+		</AdminPage>
 	);
 }
 

@@ -1,13 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ImageIcon } from "lucide-react";
-import {
-	ContentListScreen,
-	type ContentTab,
-} from "@/admin/content/content-list";
+import { ContentListScreen } from "@/admin/content/content-list";
 import { StatusBadge } from "@/admin/content/status-badge";
 import { useDocumentTitle } from "@/admin/document-title";
 import { Card } from "@/components/ui/card";
-import { STATUS_LABELS } from "@/lib/content-labels";
 import { pickVariant } from "@/lib/media";
 import { tabSearch } from "@/lib/tab-search";
 
@@ -15,33 +11,6 @@ export const Route = createFileRoute("/admin/situs/galeri/")({
 	validateSearch: tabSearch,
 	component: AlbumList,
 });
-
-const TABS: ContentTab[] = [
-	{
-		value: "all",
-		label: "Semua",
-		params: {},
-		count: (c) => c.draft + c.submitted + c.published,
-	},
-	{
-		value: "published",
-		label: STATUS_LABELS.published,
-		params: { status: "published" },
-		count: (c) => c.published,
-	},
-	{
-		value: "draft",
-		label: STATUS_LABELS.draft,
-		params: { status: "draft" },
-		count: (c) => c.draft,
-	},
-	{
-		value: "submitted",
-		label: "Diajukan",
-		params: { status: "submitted" },
-		count: (c) => c.submitted,
-	},
-];
 
 const COVER_WIDTH = 480;
 
@@ -54,7 +23,6 @@ function AlbumList() {
 			description="Album foto. Galeri di situs menampilkan semua album yang terbit."
 			newLabel="Buat album"
 			newTo="/admin/situs/galeri/baru"
-			tabs={TABS}
 			columns={[]}
 			rowTo={(id) => `/admin/situs/galeri/${id}`}
 			card={(item, { to, menu }) => {

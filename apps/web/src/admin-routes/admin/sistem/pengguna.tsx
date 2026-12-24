@@ -3,7 +3,9 @@ import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { MoreHorizontalIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { DataTable } from "@/admin/data-table";
 import { useDocumentTitle } from "@/admin/document-title";
+import { AdminPage, PageError, PageLoading } from "@/admin/page";
 import { RequirePermission } from "@/admin/require-permission";
 import { initials } from "@/admin/session";
 import { useSudo } from "@/admin/sudo";
@@ -49,15 +51,6 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-	Table,
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "@/components/ui/table";
 import { messageFor } from "@/lib/errors";
 
 export const Route = createFileRoute("/admin/sistem/pengguna")({
@@ -89,6 +82,12 @@ function canManage(
 	return role?.permissions.every((p) => me.permissions.includes(p)) ?? false;
 }
 
+const HEAD = {
+	title: "Pengguna",
+	description:
+		"Pengguna yang berhenti dinonaktifkan; nama penggunanya tidak dipakai lagi.",
+};
+
 function UsersPage() {
 	const { session } = useRouteContext({ from: "/admin" });
 	const me = session.user;
@@ -102,64 +101,70 @@ function UsersPage() {
 	const error = users.error ?? roles.error;
 	if (error) {
 		return (
-			<p role="alert" className="text-destructive">
-				{errorMessage(error)}
-			</p>
+			<AdminPage {...HEAD}>
+				<PageError>{errorMessage(error)}</PageError>
+			</AdminPage>
 		);
 	}
 	if (!users.data || !roles.data) {
 		return (
-			<div className="mx-auto flex max-w-4xl flex-col gap-4">
-				<Skeleton className="h-8 w-48" />
-				<Skeleton className="h-64 w-full" />
-			</div>
+			<AdminPage {...HEAD}>
+				<PageLoading />
+			</AdminPage>
 		);
 	}
 	const roleList = roles.data;
 
 	return (
-		<div className="mx-auto flex max-w-4xl flex-col gap-4">
-			<div className="flex flex-wrap items-start justify-between gap-3">
-				<div className="grid gap-1">
-					<h2 className="text-2xl font-semibold">Pengguna</h2>
-					<p className="text-xs/relaxed text-muted-foreground">
-						Pengguna yang berhenti dinonaktifkan; nama penggunanya tidak dipakai
-						lagi.
-					</p>
-				</div>
+		<AdminPage
+			{...HEAD}
+			actions={
 				<Button type="button" onClick={() => setForm({ kind: "create" })}>
 					<PlusIcon data-icon="inline-start" />
 					Tambah pengguna
 				</Button>
-			</div>
-
-			<Table>
-				<TableHeader>
-					<TableRow>
-						<TableHead>Pengguna</TableHead>
-						<TableHead>Peran</TableHead>
-						<TableHead>Perangkat desa</TableHead>
-						<TableHead>Status</TableHead>
-						<TableHead>
-							<span className="sr-only">Aksi</span>
-						</TableHead>
-					</TableRow>
-				</TableHeader>
-				<TableBody>
-					{users.data.map((user) => (
-						<UserRow
-							key={user.id}
+			}
+		>
+			<DataTable
+				rows={users.data}
+				rowKey={(user) => user.id}
+				columns={[
+					{ header: "Pengguna", cell: (user) => <UserCell user={user} /> },
+					{
+						header: "Peran",
+						cell: (user) => <Badge variant="secondary">{user.role.name}</Badge>,
+					},
+					{
+						header: "Perangkat desa",
+						cell: (user) =>
+							user.official ? (
+								officialLabel(user.official)
+							) : (
+								<span className="text-muted-foreground">Tidak terhubung</span>
+							),
+					},
+					{
+						header: "Status",
+						cell: (user) => (
+							<Badge variant={user.is_active ? "outline" : "destructive"}>
+								{user.is_active ? "Aktif" : "Nonaktif"}
+							</Badge>
+						),
+					},
+				]}
+				menu={(user) =>
+					canManage(me, user, roleList) ? (
+						<UserMenu
 							user={user}
 							isSelf={user.id === me.id}
-							manageable={canManage(me, user, roleList)}
 							onEdit={() => setForm({ kind: "edit", user })}
 							onLink={setLink}
 							onDeactivate={() => setDeactivating(user)}
 							onClearPasskeys={() => setClearing(user)}
 						/>
-					))}
-				</TableBody>
-			</Table>
+					) : null
+				}
+			/>
 
 			<UserFormDialog
 				target={form}
@@ -179,7 +184,7 @@ function UsersPage() {
 				onClose={() => setDeactivating(null)}
 			/>
 			<RemovePasskeysDialog user={clearing} onClose={() => setClearing(null)} />
-		</div>
+		</AdminPage>
 	);
 }
 
@@ -190,10 +195,26 @@ function officialLabel(official: OfficialLink): string {
 		: official.name;
 }
 
-function UserRow({
+function UserCell({ user }: Readonly<{ user: UserSummary }>) {
+	return (
+		<div className="flex items-center gap-3">
+			<span
+				aria-hidden="true"
+				className="grid size-8 shrink-0 place-items-center bg-muted font-medium"
+			>
+				{initials(user.display_name)}
+			</span>
+			<span className="grid min-w-0 leading-tight">
+				<span className="font-medium wrap-anywhere">{user.display_name}</span>
+				<span className="text-muted-foreground">@{user.username}</span>
+			</span>
+		</div>
+	);
+}
+
+function UserMenu({
 	user,
 	isSelf,
-	manageable,
 	onEdit,
 	onLink,
 	onDeactivate,
@@ -201,7 +222,6 @@ function UserRow({
 }: Readonly<{
 	user: UserSummary;
 	isSelf: boolean;
-	manageable: boolean;
 	onEdit: () => void;
 	onLink: (link: IssuedLink) => void;
 	onDeactivate: () => void;
@@ -236,89 +256,44 @@ function UserRow({
 	}
 
 	return (
-		<TableRow>
-			<TableCell>
-				<div className="flex items-center gap-3">
-					<span
-						aria-hidden="true"
-						className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-xs font-medium"
-					>
-						{initials(user.display_name)}
-					</span>
-					<span className="grid leading-tight">
-						<span className="font-medium">{user.display_name}</span>
-						<span className="text-xs text-muted-foreground">
-							@{user.username}
-						</span>
-					</span>
-				</div>
-			</TableCell>
-			<TableCell>
-				<Badge variant={user.role.is_administrator ? "default" : "secondary"}>
-					{user.role.name}
-				</Badge>
-			</TableCell>
-			<TableCell>
-				{user.official ? (
-					officialLabel(user.official)
-				) : (
-					<span className="text-muted-foreground">Tidak terhubung</span>
-				)}
-			</TableCell>
-			<TableCell>
-				<Badge variant={user.is_active ? "outline" : "destructive"}>
-					{user.is_active ? "Aktif" : "Nonaktif"}
-				</Badge>
-			</TableCell>
-			<TableCell className="text-right">
-				{manageable ? (
-					<DropdownMenu>
-						<DropdownMenuTrigger
-							render={
-								<Button
-									type="button"
-									variant="ghost"
-									size="icon"
-									aria-label={`Menu untuk ${user.display_name}`}
-								/>
-							}
-						>
-							<MoreHorizontalIcon />
-						</DropdownMenuTrigger>
-						<DropdownMenuContent align="end">
-							<DropdownMenuItem onClick={onEdit}>Ubah</DropdownMenuItem>
-							{user.is_active ? (
-								<DropdownMenuItem onClick={() => void issueLink()}>
-									Buat tautan akses
-								</DropdownMenuItem>
-							) : null}
-							{user.passkey_count > 0 && !isSelf ? (
-								<DropdownMenuItem
-									variant="destructive"
-									onClick={onClearPasskeys}
-								>
-									Hapus semua passkey
-								</DropdownMenuItem>
-							) : null}
-							{user.is_active ? (
-								isSelf ? null : (
-									<DropdownMenuItem
-										variant="destructive"
-										onClick={onDeactivate}
-									>
-										Nonaktifkan
-									</DropdownMenuItem>
-								)
-							) : (
-								<DropdownMenuItem onClick={() => void activate()}>
-									Aktifkan kembali
-								</DropdownMenuItem>
-							)}
-						</DropdownMenuContent>
-					</DropdownMenu>
+		<DropdownMenu>
+			<DropdownMenuTrigger
+				render={
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon"
+						aria-label={`Menu untuk ${user.display_name}`}
+					/>
+				}
+			>
+				<MoreHorizontalIcon />
+			</DropdownMenuTrigger>
+			<DropdownMenuContent align="end">
+				<DropdownMenuItem onClick={onEdit}>Ubah</DropdownMenuItem>
+				{user.is_active ? (
+					<DropdownMenuItem onClick={() => void issueLink()}>
+						Buat tautan akses
+					</DropdownMenuItem>
 				) : null}
-			</TableCell>
-		</TableRow>
+				{user.passkey_count > 0 && !isSelf ? (
+					<DropdownMenuItem variant="destructive" onClick={onClearPasskeys}>
+						Hapus semua passkey
+					</DropdownMenuItem>
+				) : null}
+				{user.is_active ? (
+					isSelf ? null : (
+						<DropdownMenuItem variant="destructive" onClick={onDeactivate}>
+							Nonaktifkan
+						</DropdownMenuItem>
+					)
+				) : (
+					<DropdownMenuItem onClick={() => void activate()}>
+						Aktifkan kembali
+					</DropdownMenuItem>
+				)}
+			</DropdownMenuContent>
+		</DropdownMenu>
 	);
 }
 

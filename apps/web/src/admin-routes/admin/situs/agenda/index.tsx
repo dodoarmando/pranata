@@ -54,7 +54,7 @@ function EventList() {
 					cell: (item, { timeZone }) =>
 						item.starts_at && item.ends_at
 							? formatEventTime(item.starts_at, item.ends_at, timeZone)
-							: "—",
+							: null,
 				},
 				{
 					header: "Status",

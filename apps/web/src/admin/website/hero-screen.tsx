@@ -2,6 +2,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { fieldMessages } from "@/admin/home-lists/shared";
+import {
+	AdminPage,
+	FormBar,
+	FormSection,
+	PageError,
+	PageLoading,
+} from "@/admin/page";
 import { useStaleWrite } from "@/admin/stale-write";
 import type { HomeHero } from "@/api/generated/model";
 import {
@@ -13,20 +20,12 @@ import {
 import { ImageUpload } from "@/components/image-upload";
 import { Button } from "@/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
-import {
 	Field,
 	FieldDescription,
 	FieldError,
 	FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { messageFor } from "@/lib/errors";
 import { pickVariant } from "@/lib/media";
 
@@ -35,22 +34,26 @@ const LEAD_MAX = 300;
 const LABEL_MAX = 30;
 const TARGET_MAX = 500;
 
+const HEAD = {
+	title: "Hero beranda",
+	description: "Foto dan teks pembuka di bagian atas beranda situs.",
+};
+
 /** "Hero beranda": the photo and the opening text at the top of the home page. */
 export function HeroScreen() {
 	const hero = useGetHomeHero();
 	if (hero.isError) {
 		return (
-			<p role="alert" className="text-destructive">
-				{messageFor(hero.error.messageCode)}
-			</p>
+			<AdminPage {...HEAD}>
+				<PageError>{messageFor(hero.error.messageCode)}</PageError>
+			</AdminPage>
 		);
 	}
 	if (!hero.data) {
 		return (
-			<div className="mx-auto flex max-w-3xl flex-col gap-4">
-				<Skeleton className="h-8 w-48" />
-				<Skeleton className="h-80 w-full" />
-			</div>
+			<AdminPage {...HEAD}>
+				<PageLoading />
+			</AdminPage>
 		);
 	}
 	return <HeroForm hero={hero.data} />;
@@ -131,42 +134,18 @@ function HeroForm({ hero }: Readonly<{ hero: HomeHero }>) {
 	const preview = photo ? pickVariant(photo.variants) : undefined;
 
 	return (
-		<form
-			className="mx-auto flex max-w-3xl flex-col gap-4"
-			onSubmit={(event) => {
-				event.preventDefault();
-				void submit();
-			}}
-		>
-			<div className="flex flex-wrap items-start justify-between gap-3">
-				<div>
-					<h2 className="text-xl font-semibold">Hero beranda</h2>
-					<p className="text-xs/relaxed text-muted-foreground">
-						Foto dan teks pembuka di bagian atas beranda situs.
-					</p>
-				</div>
-				<div className="flex items-center gap-2">
-					<Button
-						variant="outline"
-						nativeButton={false}
-						render={<a href="/" target="_blank" rel="noreferrer" />}
-					>
-						Lihat situs
-					</Button>
-					<Button type="submit" disabled={save.isPending}>
-						{save.isPending ? "Menyimpan…" : "Simpan"}
-					</Button>
-				</div>
-			</div>
-
-			<Card>
-				<CardHeader>
-					<CardTitle>Foto hero</CardTitle>
-					<CardDescription>
-						Minimal 1920 × 1080 px. Sisi gelap untuk teks.
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="flex flex-col gap-4">
+		<AdminPage {...HEAD}>
+			<form
+				className="flex flex-1 flex-col gap-5"
+				onSubmit={(event) => {
+					event.preventDefault();
+					void submit();
+				}}
+			>
+				<FormSection
+					title="Foto hero"
+					description="Minimal 1920 × 1080 px. Sisi gelap untuk teks."
+				>
 					{preview ? (
 						<img
 							src={preview.url}
@@ -191,6 +170,7 @@ function HeroForm({ hero }: Readonly<{ hero: HomeHero }>) {
 								type="button"
 								variant="ghost"
 								size="sm"
+								className="-ml-2.5"
 								onClick={() => setPhoto(null)}
 							>
 								Hapus foto hero
@@ -202,17 +182,12 @@ function HeroForm({ hero }: Readonly<{ hero: HomeHero }>) {
 							{photoError}
 						</p>
 					) : null}
-				</CardContent>
-			</Card>
+				</FormSection>
 
-			<Card>
-				<CardHeader>
-					<CardTitle>Teks hero</CardTitle>
-					<CardDescription>
-						Tombol tampil bila teks dan tujuannya sama-sama diisi.
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="flex flex-col gap-4">
+				<FormSection
+					title="Teks hero"
+					description="Tombol tampil bila teks dan tujuannya sama-sama diisi."
+				>
 					<Field data-invalid={errors.heading ? true : undefined}>
 						<FieldLabel htmlFor="hero-judul">Judul</FieldLabel>
 						<Input
@@ -278,10 +253,16 @@ function HeroForm({ hero }: Readonly<{ hero: HomeHero }>) {
 					<FieldDescription>
 						Tujuan berupa alamat di situs ini (diawali /) atau alamat https://.
 					</FieldDescription>
-				</CardContent>
-			</Card>
+				</FormSection>
 
-			{stale.dialog}
-		</form>
+				{stale.dialog}
+
+				<FormBar>
+					<Button type="submit" disabled={save.isPending}>
+						{save.isPending ? "Menyimpan…" : "Simpan"}
+					</Button>
+				</FormBar>
+			</form>
+		</AdminPage>
 	);
 }

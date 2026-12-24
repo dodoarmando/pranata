@@ -1,7 +1,8 @@
 import { useRouteContext } from "@tanstack/react-router";
+import { LockIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Permission } from "@/api/generated/model";
-import { Card, CardContent } from "@/components/ui/card";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { can } from "@/lib/permissions";
 
 // Wraps an admin screen. Without the Permission the screen is never mounted,
@@ -13,11 +14,15 @@ export function RequirePermission({
 	const { session } = useRouteContext({ from: "/admin" });
 	if (!can(session, permission)) {
 		return (
-			<Card className="mx-auto max-w-xl">
-				<CardContent role="alert">
+			<Alert className="mx-auto max-w-6xl">
+				<LockIcon aria-hidden="true" />
+				<AlertTitle>
 					Anda tidak memiliki hak akses untuk halaman ini.
-				</CardContent>
-			</Card>
+				</AlertTitle>
+				<AlertDescription>
+					Minta administrator menambahkannya ke peran Anda.
+				</AlertDescription>
+			</Alert>
 		);
 	}
 	return children;

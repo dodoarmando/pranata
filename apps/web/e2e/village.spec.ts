@@ -175,7 +175,7 @@ test.describe("village", () => {
 		await setVillageSettings(await arrange(page.request));
 		await page.goto(SETTINGS);
 		await expect(
-			page.getByRole("heading", { name: "Pengaturan desa", level: 2 }),
+			page.getByRole("heading", { name: "Pengaturan desa", level: 1 }),
 		).toBeVisible();
 
 		await page.getByRole("button", { name: "Banjar", exact: true }).click();
@@ -233,7 +233,7 @@ test.describe("village", () => {
 		await setVillageSettings(await arrange(page.request));
 		await page.goto(SETTINGS);
 		await expect(
-			page.getByRole("heading", { name: "Pengaturan desa", level: 2 }),
+			page.getByRole("heading", { name: "Pengaturan desa", level: 1 }),
 		).toBeVisible();
 		const result = await analyzeAxe(page);
 		expect(result.violations).toEqual([]);
@@ -293,7 +293,7 @@ test.describe("village", () => {
 		const name = `I Cikadu ${tag()}`;
 		await page.goto(REGION);
 		await expect(
-			page.getByRole("heading", { name: "Wilayah", level: 2 }),
+			page.getByRole("heading", { name: "Wilayah", level: 1 }),
 		).toBeVisible();
 		const term = "Dusun";
 		const addHamlet = page.getByRole("button", { name: `Tambah ${term}` });
@@ -383,7 +383,7 @@ test.describe("village", () => {
 		const { card } = await aRegionBranch(page, api);
 		await page.goto(REGION);
 		await expect(
-			page.getByRole("heading", { name: "Wilayah", level: 2 }),
+			page.getByRole("heading", { name: "Wilayah", level: 1 }),
 		).toBeVisible();
 		await expect(card).toBeVisible();
 		await page.getByRole("button", { name: "Tambah Dusun" }).click();
@@ -398,7 +398,7 @@ test.describe("village", () => {
 		const holder = `Budi Santoso ${suffix}`;
 		await page.goto(GOVERNMENT);
 		await expect(
-			page.getByRole("heading", { name: "Perangkat desa", level: 2 }),
+			page.getByRole("heading", { name: "Perangkat desa", level: 1 }),
 		).toBeVisible();
 
 		await page.getByRole("button", { name: "Tambah jabatan" }).click();
@@ -604,7 +604,7 @@ test.describe("village", () => {
 		});
 		await page.goto(GOVERNMENT);
 		await expect(
-			page.getByRole("heading", { name: "Perangkat desa", level: 2 }),
+			page.getByRole("heading", { name: "Perangkat desa", level: 1 }),
 		).toBeVisible();
 		for (const tab of [
 			/^Menjabat/,
@@ -742,7 +742,7 @@ test.describe("village", () => {
 		const name = `Karang Taruna ${tag()}`;
 		await page.goto(INSTITUTIONS);
 		await expect(
-			page.getByRole("heading", { name: "Lembaga desa", level: 2 }),
+			page.getByRole("heading", { name: "Lembaga desa", level: 1 }),
 		).toBeVisible();
 
 		await page.getByRole("button", { name: "Tambah lembaga" }).click();
@@ -805,7 +805,7 @@ test.describe("village", () => {
 		});
 		await page.goto(INSTITUTIONS);
 		await expect(
-			page.getByRole("heading", { name: "Lembaga desa", level: 2 }),
+			page.getByRole("heading", { name: "Lembaga desa", level: 1 }),
 		).toBeVisible();
 		await listed.click();
 		await expect(page.getByLabel("Nama pengurus 3")).toHaveValue("Citra");
@@ -937,7 +937,7 @@ test.describe("village", () => {
 			await removeEditions(await arrange(page.request), EDITION_YEARS);
 			await page.goto(INDEKS_DESA);
 			await expect(
-				page.getByRole("heading", { name: "Indeks Desa", level: 2 }),
+				page.getByRole("heading", { name: "Indeks Desa", level: 1 }),
 			).toBeVisible();
 
 			await page.getByRole("button", { name: "Tambah edisi" }).click();
@@ -992,7 +992,7 @@ test.describe("village", () => {
 	test("the indeks desa screen has no axe violations", async ({ page }) => {
 		await page.goto(INDEKS_DESA);
 		await expect(
-			page.getByRole("heading", { name: "Indeks Desa", level: 2 }),
+			page.getByRole("heading", { name: "Indeks Desa", level: 1 }),
 		).toBeVisible();
 		await expect(page.getByText("2023 · IDM")).toBeVisible();
 		const result = await analyzeAxe(page);
@@ -1006,7 +1006,7 @@ test.describe("village", () => {
 		await setVillageMap(api, { office: null });
 		await page.goto(MAP);
 		await expect(
-			page.getByRole("heading", { name: "Peta desa", level: 2 }),
+			page.getByRole("heading", { name: "Peta", level: 1 }),
 		).toBeVisible();
 		const map = page.getByRole("region", { name: "Peta desa" });
 		await expect(map.locator(".leaflet-tile-pane")).toBeAttached();
@@ -1200,7 +1200,7 @@ test.describe("village", () => {
 		await aLandmark(api, name);
 		await page.goto(MAP);
 		await expect(
-			page.getByRole("heading", { name: "Peta desa", level: 2 }),
+			page.getByRole("heading", { name: "Peta", level: 1 }),
 		).toBeVisible();
 		await expect(
 			page.getByRole("row", { name: new RegExp(name) }),

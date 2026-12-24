@@ -62,10 +62,11 @@ function AnnouncementList() {
 				titleColumn(),
 				{
 					header: "Berlaku",
+					labelled: true,
 					cell: (item) =>
 						item.starts_on && item.ends_on
 							? formatPeriod(item.starts_on, item.ends_on)
-							: "—",
+							: null,
 				},
 				{
 					...statusColumn,
@@ -76,7 +77,7 @@ function AnnouncementList() {
 								? periodEffect(item.starts_on, item.ends_on, helpers.timeZone)
 								: null;
 						return effect ? (
-							<Badge variant={effect === "current" ? "default" : "outline"}>
+							<Badge variant={effect === "current" ? "secondary" : "outline"}>
 								{EFFECT_LABELS[effect]}
 							</Badge>
 						) : (

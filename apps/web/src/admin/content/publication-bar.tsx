@@ -11,6 +11,7 @@ import {
 	useContentActions,
 } from "@/admin/content/content-actions";
 import { StatusBadge } from "@/admin/content/status-badge";
+import { FormBar } from "@/admin/page";
 import { errorCode } from "@/api/fetcher";
 import {
 	getListContentQueryKey,
@@ -44,10 +45,6 @@ import {
 } from "@/lib/content-labels";
 import { messageFor } from "@/lib/errors";
 
-// Sticky at the bottom on a phone (D-06), in the page flow from md up.
-const BAR_CLASS =
-	"sticky bottom-0 z-10 -mx-4 flex flex-col gap-2 border-t bg-background/95 p-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none";
-
 // What the primary button does, first match wins.
 const PRIMARY: Action[] = [
 	"publish",
@@ -61,7 +58,7 @@ const PRIMARY: Action[] = [
 // the public address. Ajukan and Terbitkan save first when the form is dirty.
 // `onSave` saves the form and resolves to the item's new `updated_at`; it
 // rejects when the save was refused, which stops the move.
-// On a phone it is a sticky bar with the primary action and a menu (D-06).
+// On a phone it keeps the primary action and a menu (D-06).
 export function PublicationBar({
 	summary,
 	dirty,
@@ -133,20 +130,33 @@ export function PublicationBar({
 	const canDelete = available.includes("delete");
 
 	return (
-		<div className={BAR_CLASS}>
-			<div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs/relaxed">
+		<FormBar className="justify-between gap-y-3">
+			{/* One line, however long the address: the bar covers what is under it. */}
+			<div className="flex max-w-full min-w-0 items-center gap-3 text-xs/relaxed max-md:w-full md:order-last">
 				<StatusBadge status={summary.status} />
 				{summary.slug && prefix ? (
 					<>
-						<span className="break-all text-muted-foreground">
-							Alamat: /{prefix}/{summary.slug}
+						<span className="min-w-0 truncate text-muted-foreground max-md:flex-1">
+							Alamat:{" "}
+							{summary.status === "published" ? (
+								<a
+									href={`/${prefix}/${summary.slug}`}
+									target="_blank"
+									rel="noopener"
+									className="text-foreground underline underline-offset-4"
+								>
+									/{prefix}/{summary.slug}
+								</a>
+							) : (
+								`/${prefix}/${summary.slug}`
+							)}
 						</span>
 						{canPublish ? (
 							<Button
 								type="button"
 								variant="link"
 								size="sm"
-								className="h-auto p-0"
+								className="h-auto shrink-0 p-0"
 								onClick={() => setSlugOpen(true)}
 							>
 								Ubah alamat
@@ -177,7 +187,7 @@ export function PublicationBar({
 					onChanged={onChanged}
 				/>
 			) : null}
-		</div>
+		</FormBar>
 	);
 }
 
@@ -204,7 +214,7 @@ function ActionRow({
 	const menuItems = mobile ? rest : [];
 	if (!primary && !canDelete && extras.length === 0) return null;
 	return (
-		<div className="flex flex-wrap items-center gap-2">
+		<div className="flex flex-wrap items-center gap-2 max-md:w-full">
 			{primary ? (
 				<Button
 					type="button"
@@ -291,7 +301,7 @@ export function NewContentBar({
 		? ["publish", "submit", "save"]
 		: ["submit", "save"];
 	return (
-		<div className={BAR_CLASS}>
+		<FormBar>
 			<ActionRow
 				primary={all[0]}
 				rest={all.slice(1)}
@@ -302,7 +312,7 @@ export function NewContentBar({
 				}
 				onRun={(action) => void run(action)}
 			/>
-		</div>
+		</FormBar>
 	);
 }
 

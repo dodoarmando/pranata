@@ -474,9 +474,8 @@ test.describe("admin profile", () => {
 		await setHero(api, { photo_asset_id: photo.id });
 		for (const path of ["/admin", PROFILE, "/admin/situs/hero"]) {
 			await page.goto(path);
-			await expect(
-				page.getByRole("heading", { level: 2 }).first(),
-			).toBeVisible();
+			await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+			await expect(page.locator('[data-slot="skeleton"]'), path).toHaveCount(0);
 			const result = await analyzeAxe(page);
 			expect(result.violations, path).toEqual([]);
 		}

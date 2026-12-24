@@ -4,6 +4,7 @@ import { RealisationEditor } from "@/admin/apbdes/realisation-editor";
 import { NEW_VERSION } from "@/admin/apbdes/shared";
 import { VersionEditor } from "@/admin/apbdes/version-editor";
 import { useDocumentTitle } from "@/admin/document-title";
+import { AdminPage, PageError, PageLoading } from "@/admin/page";
 import { RequirePermission } from "@/admin/require-permission";
 import {
 	useGetApbdesYear,
@@ -56,6 +57,11 @@ const REALISATION = "realisasi";
 // ---------------------------------------------------------------------------
 // The page: the year, then what is known about it.
 
+const HEAD = {
+	title: "Ringkasan APBDes",
+	description: "Per tahun anggaran, dalam rupiah penuh.",
+};
+
 function ApbdesPage() {
 	const years = useListApbdesYears();
 	const [picked, setPicked] = useState<number | null>(null);
@@ -71,17 +77,16 @@ function ApbdesPage() {
 
 	if (years.isError) {
 		return (
-			<p role="alert" className="text-destructive">
-				{messageFor(years.error.messageCode)}
-			</p>
+			<AdminPage {...HEAD}>
+				<PageError>{messageFor(years.error.messageCode)}</PageError>
+			</AdminPage>
 		);
 	}
 	if (!years.data) {
 		return (
-			<div className="mx-auto flex max-w-3xl flex-col gap-4">
-				<Skeleton className="h-8 w-48" />
-				<Skeleton className="h-80 w-full" />
-			</div>
+			<AdminPage {...HEAD}>
+				<PageLoading />
+			</AdminPage>
 		);
 	}
 
@@ -94,45 +99,41 @@ function ApbdesPage() {
 	}
 
 	return (
-		<div className="mx-auto flex max-w-3xl flex-col gap-4">
-			<div>
-				<h2 className="text-xl font-semibold">Ringkasan APBDes</h2>
-				<p className="text-xs/relaxed text-muted-foreground">
-					Ringkasan APBDes per tahun anggaran, dalam rupiah penuh.
-				</p>
-			</div>
-
-			<div className="flex flex-wrap items-center gap-3">
-				{options.length > 0 && year !== null ? (
-					<Select
-						items={options.map((value) => ({
-							value: String(value),
-							label: String(value),
-						}))}
-						value={String(year)}
-						onValueChange={(value) => value && setPicked(Number(value))}
+		<AdminPage
+			{...HEAD}
+			actions={
+				<>
+					{options.length > 0 && year !== null ? (
+						<Select
+							items={options.map((value) => ({
+								value: String(value),
+								label: String(value),
+							}))}
+							value={String(year)}
+							onValueChange={(value) => value && setPicked(Number(value))}
+						>
+							<SelectTrigger aria-label="Tahun anggaran" className="w-40">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								{options.map((value) => (
+									<SelectItem key={value} value={String(value)}>
+										{value}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					) : null}
+					<Button
+						type="button"
+						variant="outline"
+						onClick={() => setAskYear(true)}
 					>
-						<SelectTrigger aria-label="Tahun anggaran" className="w-40">
-							<SelectValue />
-						</SelectTrigger>
-						<SelectContent>
-							{options.map((value) => (
-								<SelectItem key={value} value={String(value)}>
-									{value}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-				) : null}
-				<Button
-					type="button"
-					variant="outline"
-					onClick={() => setAskYear(true)}
-				>
-					Tahun anggaran baru
-				</Button>
-			</div>
-
+						Tahun anggaran baru
+					</Button>
+				</>
+			}
+		>
 			{year === null ? (
 				<p className="text-xs/relaxed text-muted-foreground">
 					Belum ada APBDes. Mulai dengan "Tahun anggaran baru".
@@ -146,7 +147,7 @@ function ApbdesPage() {
 				onClose={() => setAskYear(false)}
 				onAdd={addYear}
 			/>
-		</div>
+		</AdminPage>
 	);
 }
 
@@ -296,8 +297,12 @@ function YearView({ year }: Readonly<{ year: number }>) {
 	}
 
 	return (
-		<div className="flex flex-col gap-4">
-			<Tabs value={current} onValueChange={(value) => setTab(String(value))}>
+		<div className="flex flex-1 flex-col gap-4">
+			<Tabs
+				className="flex-1"
+				value={current}
+				onValueChange={(value) => setTab(String(value))}
+			>
 				<div className="flex flex-wrap items-center justify-between gap-3">
 					<TabsList className="h-auto flex-wrap">
 						{versions.map((version) => (

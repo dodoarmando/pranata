@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { AmountsForm } from "@/admin/amounts-form";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FormSection } from "@/admin/page";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
@@ -82,48 +82,26 @@ export function AmountsCards({
 		));
 	return (
 		<>
-			<Card>
-				<CardHeader>
-					<CardTitle>Pendapatan</CardTitle>
-				</CardHeader>
-				<CardContent className="grid gap-4 sm:grid-cols-2">
-					{group(INCOME_KEYS)}
-				</CardContent>
-			</Card>
-			<Card>
-				<CardHeader>
-					<CardTitle>Belanja per bidang</CardTitle>
-				</CardHeader>
-				<CardContent className="grid gap-4 sm:grid-cols-2">
-					{group(SPENDING_KEYS)}
-				</CardContent>
-			</Card>
-			<Card>
-				<CardHeader>
-					<CardTitle>Pembiayaan</CardTitle>
-				</CardHeader>
-				<CardContent className="flex flex-col gap-4">
-					<div className="grid gap-4 sm:grid-cols-2">
-						{group(FINANCING_KEYS)}
-					</div>
-					<dl>
-						<Figure label="Pembiayaan netto" value={sums.net_financing} />
-					</dl>
-				</CardContent>
-			</Card>
-			<Card>
-				<CardHeader>
-					<CardTitle>Ringkasan</CardTitle>
-				</CardHeader>
-				<CardContent>
-					<dl className="grid gap-3 sm:grid-cols-2">
-						<Figure label="Jumlah pendapatan" value={sums.income} />
-						<Figure label="Jumlah belanja" value={sums.spending} />
-						<Figure label="Surplus/defisit" value={sums.surplus} />
-						<Figure label="Sisa lebih (SiLPA)" value={sums.remaining} />
-					</dl>
-				</CardContent>
-			</Card>
+			<FormSection title="Pendapatan">
+				<div className="grid gap-4 sm:grid-cols-2">{group(INCOME_KEYS)}</div>
+			</FormSection>
+			<FormSection title="Belanja per bidang">
+				<div className="grid gap-4 sm:grid-cols-2">{group(SPENDING_KEYS)}</div>
+			</FormSection>
+			<FormSection title="Pembiayaan">
+				<div className="grid gap-4 sm:grid-cols-2">{group(FINANCING_KEYS)}</div>
+				<dl>
+					<Figure label="Pembiayaan netto" value={sums.net_financing} />
+				</dl>
+			</FormSection>
+			<FormSection title="Ringkasan">
+				<dl className="grid gap-3 sm:grid-cols-2">
+					<Figure label="Jumlah pendapatan" value={sums.income} />
+					<Figure label="Jumlah belanja" value={sums.spending} />
+					<Figure label="Surplus/defisit" value={sums.surplus} />
+					<Figure label="Sisa lebih (SiLPA)" value={sums.remaining} />
+				</dl>
+			</FormSection>
 		</>
 	);
 }

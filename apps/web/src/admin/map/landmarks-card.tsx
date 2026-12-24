@@ -1,4 +1,5 @@
 import { PlusIcon } from "lucide-react";
+import { DataTable } from "@/admin/data-table";
 import {
 	ActiveToggleItem,
 	Empty,
@@ -6,6 +7,7 @@ import {
 	useRunAction,
 } from "@/admin/government/shared";
 import { OrderButtons } from "@/admin/order-buttons";
+import { FormSection } from "@/admin/page";
 import type { Landmark } from "@/api/generated/model";
 import {
 	useDeactivateLandmark,
@@ -13,23 +15,7 @@ import {
 } from "@/api/generated/village-map/village-map";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardAction,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import {
-	Table,
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "@/components/ui/table";
 import { CATEGORY_LABELS } from "@/lib/landmark-labels";
 
 export function LandmarksCard({
@@ -50,81 +36,78 @@ export function LandmarksCard({
 	const run = useRunAction(onChanged);
 
 	return (
-		<Card>
-			<CardHeader>
-				<CardTitle>Titik penting</CardTitle>
-				<CardDescription>
-					Sekolah, puskesmas, tempat ibadah, dan tempat lain yang tampil di
-					peta. Titik yang sudah dibuat tidak dihapus, hanya dinonaktifkan.
-				</CardDescription>
-				<CardAction>
-					<Button type="button" onClick={onAdd}>
-						<PlusIcon data-icon="inline-start" />
-						Tambah titik penting
-					</Button>
-				</CardAction>
-			</CardHeader>
-			<CardContent>
-				{landmarks.length === 0 ? (
-					<Empty>Belum ada titik penting.</Empty>
-				) : (
-					<Table>
-						<TableHeader>
-							<TableRow>
-								<TableHead>Nama</TableHead>
-								<TableHead>Kategori</TableHead>
-								<TableHead>Status</TableHead>
-								<TableHead>
-									<span className="sr-only">Aksi</span>
-								</TableHead>
-							</TableRow>
-						</TableHeader>
-						<TableBody>
-							{landmarks.map((landmark, index) => (
-								<TableRow key={landmark.id}>
-									<TableCell className="font-medium">{landmark.name}</TableCell>
-									<TableCell>{CATEGORY_LABELS[landmark.category]}</TableCell>
-									<TableCell>
-										<Badge
-											variant={landmark.is_active ? "default" : "secondary"}
-										>
-											{landmark.is_active ? "Aktif" : "Nonaktif"}
-										</Badge>
-									</TableCell>
-									<TableCell className="text-right whitespace-nowrap">
-										<OrderButtons
-											index={index}
-											count={landmarks.length}
-											label={landmark.name}
-											onMove={(to) => onMove(index, to)}
-										/>
-										<RowMenu label={`Menu ${landmark.name}`}>
-											<DropdownMenuItem onClick={() => onEdit(landmark)}>
-												Ubah
-											</DropdownMenuItem>
-											<ActiveToggleItem
-												isActive={landmark.is_active}
-												onDeactivate={() =>
-													void run(
-														() => deactivate.mutateAsync({ id: landmark.id }),
-														`${landmark.name} dinonaktifkan.`,
-													)
-												}
-												onReactivate={() =>
-													void run(
-														() => reactivate.mutateAsync({ id: landmark.id }),
-														`${landmark.name} diaktifkan kembali.`,
-													)
-												}
-											/>
-										</RowMenu>
-									</TableCell>
-								</TableRow>
-							))}
-						</TableBody>
-					</Table>
-				)}
-			</CardContent>
-		</Card>
+		<FormSection
+			title="Titik penting"
+			description="Sekolah, puskesmas, tempat ibadah, dan tempat lain yang tampil di peta. Titik yang sudah dibuat tidak dihapus, hanya dinonaktifkan."
+			actions={
+				<Button type="button" variant="outline" onClick={onAdd}>
+					<PlusIcon data-icon="inline-start" />
+					Tambah titik penting
+				</Button>
+			}
+		>
+			{landmarks.length === 0 ? (
+				<Empty>Belum ada titik penting.</Empty>
+			) : (
+				<DataTable
+					rows={landmarks}
+					rowKey={(landmark) => landmark.id}
+					columns={[
+						{
+							header: "Nama",
+							cell: (landmark) => (
+								<span className="font-medium">{landmark.name}</span>
+							),
+						},
+						{
+							header: "Kategori",
+							cell: (landmark) => CATEGORY_LABELS[landmark.category],
+						},
+						{
+							header: "Status",
+							cell: (landmark) => (
+								<Badge variant={landmark.is_active ? "outline" : "secondary"}>
+									{landmark.is_active ? "Aktif" : "Nonaktif"}
+								</Badge>
+							),
+						},
+						{
+							header: "Urutan",
+							control: true,
+							cell: (landmark, index) => (
+								<OrderButtons
+									index={index}
+									count={landmarks.length}
+									label={landmark.name}
+									onMove={(to) => onMove(index, to)}
+								/>
+							),
+						},
+					]}
+					menu={(landmark) => (
+						<RowMenu label={`Menu ${landmark.name}`}>
+							<DropdownMenuItem onClick={() => onEdit(landmark)}>
+								Ubah
+							</DropdownMenuItem>
+							<ActiveToggleItem
+								isActive={landmark.is_active}
+								onDeactivate={() =>
+									void run(
+										() => deactivate.mutateAsync({ id: landmark.id }),
+										`${landmark.name} dinonaktifkan.`,
+									)
+								}
+								onReactivate={() =>
+									void run(
+										() => reactivate.mutateAsync({ id: landmark.id }),
+										`${landmark.name} diaktifkan kembali.`,
+									)
+								}
+							/>
+						</RowMenu>
+					)}
+				/>
+			)}
+		</FormSection>
 	);
 }

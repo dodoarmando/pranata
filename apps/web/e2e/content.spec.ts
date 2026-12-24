@@ -273,10 +273,11 @@ test.describe("news posts", () => {
 			await page.setViewportSize(size);
 			await page.goto(LIST);
 			await expect(
-				page.getByRole("heading", { name: "Berita", level: 2 }),
+				page.getByRole("heading", { name: "Berita", level: 1 }),
 			).toBeVisible();
+			// A table on a desktop, a list on a phone.
 			await expect(
-				page.getByRole("row", { name: new RegExp(title) }),
+				page.locator("#konten :is(tr, li)").filter({ hasText: title }),
 			).toContainText(SEED.category);
 			expect((await analyzeAxe(page)).violations).toEqual([]);
 

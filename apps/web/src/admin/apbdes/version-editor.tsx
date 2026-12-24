@@ -10,6 +10,7 @@ import {
 	SaveBar,
 	useSudoDelete,
 } from "@/admin/apbdes/shared";
+import { FormSection } from "@/admin/page";
 import { useStaleWrite } from "@/admin/stale-write";
 import {
 	getApbdesYear,
@@ -21,13 +22,6 @@ import {
 } from "@/api/generated/apbdes/apbdes";
 import type { ApbdesVersion, ApbdesYear } from "@/api/generated/model";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -178,43 +172,40 @@ export function VersionEditor({
 	}
 
 	return (
-		<div className="flex flex-col gap-4">
-			<Card>
-				<CardHeader>
-					<CardTitle>{label}</CardTitle>
-					<CardDescription>
-						{version
-							? `Ditetapkan ${formatDate(version.adopted_on)}`
-							: "Belum disimpan."}
-					</CardDescription>
-				</CardHeader>
-				<CardContent>
-					<div className="flex max-w-xs flex-col gap-2">
-						<Label htmlFor={`tanggal-${version?.id ?? NEW_VERSION}`}>
-							Tanggal penetapan
-						</Label>
-						<Input
-							id={`tanggal-${version?.id ?? NEW_VERSION}`}
-							name="adopted_on"
-							type="date"
-							aria-invalid={dateError ? true : undefined}
-							aria-describedby={`tanggal-${version?.id ?? NEW_VERSION}-error`}
-							value={adoptedOn}
-							onChange={(event) => {
-								setAdoptedOn(event.target.value);
-								setDateError(null);
-							}}
-						/>
-						<p
-							id={`tanggal-${version?.id ?? NEW_VERSION}-error`}
-							role={dateError ? "alert" : undefined}
-							className="text-xs/relaxed text-destructive empty:hidden"
-						>
-							{dateError}
-						</p>
-					</div>
-				</CardContent>
-			</Card>
+		<div className="flex flex-col gap-5">
+			<FormSection
+				title={label}
+				description={
+					version
+						? `Ditetapkan ${formatDate(version.adopted_on)}`
+						: "Belum disimpan."
+				}
+			>
+				<div className="flex max-w-xs flex-col gap-2">
+					<Label htmlFor={`tanggal-${version?.id ?? NEW_VERSION}`}>
+						Tanggal penetapan
+					</Label>
+					<Input
+						id={`tanggal-${version?.id ?? NEW_VERSION}`}
+						name="adopted_on"
+						type="date"
+						aria-invalid={dateError ? true : undefined}
+						aria-describedby={`tanggal-${version?.id ?? NEW_VERSION}-error`}
+						value={adoptedOn}
+						onChange={(event) => {
+							setAdoptedOn(event.target.value);
+							setDateError(null);
+						}}
+					/>
+					<p
+						id={`tanggal-${version?.id ?? NEW_VERSION}-error`}
+						role={dateError ? "alert" : undefined}
+						className="text-xs/relaxed text-destructive empty:hidden"
+					>
+						{dateError}
+					</p>
+				</div>
+			</FormSection>
 
 			<AmountsCards
 				form={form}

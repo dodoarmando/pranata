@@ -85,6 +85,15 @@ async function aMember(
 	return { role, user };
 }
 
+// A User on the users screen. These tests run on a phone, where the table is a
+// list.
+function userRow(page: Page, name: string) {
+	return page
+		.locator("#konten")
+		.getByRole("listitem")
+		.filter({ hasText: name });
+}
+
 async function readLinkDialog(page: Page): Promise<string> {
 	const dialog = page.getByRole("dialog");
 	await expect(
@@ -106,7 +115,7 @@ test.describe("users and access links", () => {
 
 		await page.goto("/admin/sistem/peran");
 		await expect(
-			page.getByRole("heading", { name: "Peran", level: 2 }),
+			page.getByRole("heading", { name: "Peran", level: 1 }),
 		).toBeVisible();
 		await page.getByRole("button", { name: "Tambah peran" }).click();
 		await page.getByLabel("Nama peran").fill(roleName);
@@ -114,11 +123,11 @@ test.describe("users and access links", () => {
 		await page.getByRole("button", { name: "Simpan", exact: true }).click();
 		await expect(
 			page.getByRole("button", { name: new RegExp(roleName) }),
-		).toContainText("0 pengguna · 1 hak akses");
+		).toContainText("0 pengguna, 1 hak akses");
 
 		await page.goto("/admin/sistem/pengguna");
 		await expect(
-			page.getByRole("heading", { name: "Pengguna", level: 2 }),
+			page.getByRole("heading", { name: "Pengguna", level: 1 }),
 		).toBeVisible();
 		await page.getByRole("button", { name: "Tambah pengguna" }).click();
 		await page.getByLabel("Nama lengkap").fill(name);
@@ -131,9 +140,7 @@ test.describe("users and access links", () => {
 		const link = await readLinkDialog(page);
 		expect(link).toContain("/akses#");
 		await page.getByRole("button", { name: "Selesai" }).click();
-		await expect(
-			page.getByRole("row", { name: new RegExp(name) }),
-		).toContainText(roleName);
+		await expect(userRow(page, name)).toContainText(roleName);
 
 		const context = await newContext(browser);
 		const member = await context.newPage();
@@ -151,7 +158,7 @@ test.describe("users and access links", () => {
 		const official = await anOfficial(api, `Siti Akses ${tag()}`);
 
 		await page.goto("/admin/sistem/pengguna");
-		const row = page.getByRole("row", { name: new RegExp(user.displayName) });
+		const row = userRow(page, user.displayName);
 		await expect(row).toContainText("Tidak terhubung");
 		await page
 			.getByRole("button", { name: `Menu untuk ${user.displayName}` })
@@ -194,9 +201,7 @@ test.describe("users and access links", () => {
 			.getByRole("dialog")
 			.getByRole("button", { name: "Nonaktifkan" })
 			.click();
-		await expect(
-			page.getByRole("row", { name: new RegExp(user.displayName) }),
-		).toContainText("Nonaktif");
+		await expect(userRow(page, user.displayName)).toContainText("Nonaktif");
 
 		await member.goto("/admin");
 		await expect(member).toHaveURL(/\/masuk/);
@@ -209,7 +214,7 @@ test.describe("users and access links", () => {
 
 		await page.goto("/admin/sistem/peran");
 		await page.getByRole("button", { name: new RegExp(role.name) }).click();
-		await page.getByRole("button", { name: "Hapus", exact: true }).click();
+		await page.getByRole("button", { name: "Hapus peran" }).click();
 		await page
 			.getByRole("dialog")
 			.getByRole("button", { name: "Hapus", exact: true })
@@ -237,9 +242,7 @@ test.describe("users and access links", () => {
 		const { user } = await aMember(api);
 
 		await page.goto("/admin/sistem/pengguna");
-		await expect(
-			page.getByRole("row", { name: new RegExp(user.displayName) }),
-		).toBeVisible();
+		await expect(userRow(page, user.displayName)).toBeVisible();
 		const screen = await analyzeAxe(page);
 		expect(screen.violations, "/admin/sistem/pengguna").toEqual([]);
 
@@ -269,7 +272,7 @@ test.describe("users and access links", () => {
 
 		await page.goto("/admin/sistem/log-audit");
 		await expect(
-			page.getByRole("heading", { name: "Log audit", level: 2 }),
+			page.getByRole("heading", { name: "Log audit", level: 1 }),
 		).toBeVisible();
 		const deactivated = `Deactivated user ${user.username}`;
 		const entry = page.getByRole("listitem").filter({ hasText: deactivated });
@@ -452,9 +455,7 @@ test.describe("a user who is not an administrator", () => {
 
 	test("users screen follows canManage", async ({ page }) => {
 		await page.goto("/admin/sistem/pengguna");
-		await expect(
-			page.getByRole("row", { name: new RegExp(ADMIN_NAME) }),
-		).toBeVisible();
+		await expect(userRow(page, ADMIN_NAME)).toBeVisible();
 		// An Administrator's row offers no menu at all.
 		await expect(
 			page.getByRole("button", { name: `Menu untuk ${ADMIN_NAME}` }),
@@ -475,7 +476,7 @@ test.describe("a user who is not an administrator", () => {
 
 		await page.goto("/admin/sistem/peran");
 		await expect(
-			page.getByRole("heading", { name: "Peran", level: 2 }),
+			page.getByRole("heading", { name: "Peran", level: 1 }),
 		).toBeVisible();
 		await page.getByRole("button", { name: new RegExp(role.name) }).click();
 		await expect(page.getByLabel("Nama peran")).toHaveValue(role.name);
@@ -507,7 +508,7 @@ test.describe("a user who is not an administrator", () => {
 		});
 		await page.goto("/admin/sistem/log-audit");
 		await expect(
-			page.getByRole("heading", { name: "Log audit", level: 2 }),
+			page.getByRole("heading", { name: "Log audit", level: 1 }),
 		).toBeVisible();
 		await page.getByLabel("Sampai").fill("2026-01-01");
 		await page.getByLabel("Dari").fill("2026-02-01");
