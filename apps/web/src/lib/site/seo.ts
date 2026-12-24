@@ -15,7 +15,11 @@ export type Seo = {
 	noindex?: boolean;
 };
 
-export type SeoVillage = { name: string; overview_html?: string | null };
+export type SeoVillage = {
+	name: string;
+	overview_html?: string | null;
+	settings?: { logo?: MediaRef | null };
+};
 
 type Meta =
 	| { title: string }
@@ -28,6 +32,7 @@ export type Head = { meta: Meta[]; links: Link[]; scripts: Script[] };
 const DEFAULT_TITLE = "Pranata";
 const DESCRIPTION_MAX = 160;
 const OG_IMAGE_WIDTH = 1200;
+const ICON_WIDTH = 64;
 
 const ENTITIES: Record<string, string> = {
 	"&amp;": "&",
@@ -83,6 +88,12 @@ function jsonLdScript(entry: object): Script {
 	};
 }
 
+// The browser tab's icon: the Village's logo, or the product's without one.
+function icon(village: SeoVillage | null): Link {
+	const logo = pickVariant(village?.settings?.logo?.variants ?? [], ICON_WIDTH);
+	return { rel: "icon", href: logo?.url ?? "/assets/icon.svg" };
+}
+
 export function buildHead(
 	seo: Seo | undefined,
 	village: SeoVillage | null,
@@ -96,7 +107,7 @@ export function buildHead(
 	if (!village) {
 		const meta: Meta[] = [{ title: seo.title }];
 		if (seo.noindex) meta.push({ name: "robots", content: "noindex" });
-		return { meta, links: [], scripts: [] };
+		return { meta, links: [icon(null)], scripts: [] };
 	}
 	const siteName = `Desa ${village.name}`;
 	const title =
@@ -140,6 +151,7 @@ export function buildHead(
 		meta,
 		links: [
 			{ rel: "canonical", href: url },
+			icon(village),
 			{
 				rel: "alternate",
 				type: "application/rss+xml",
@@ -158,7 +170,7 @@ export function notFoundHead(village: SeoVillage | null): Head {
 		: "Halaman tidak ditemukan";
 	return {
 		meta: [{ title }, { name: "robots", content: "noindex" }],
-		links: [],
+		links: [icon(village)],
 		scripts: [],
 	};
 }
@@ -171,7 +183,7 @@ export function unpreparedHead(): Head {
 			{ title: "Situs desa belum disiapkan" },
 			{ name: "robots", content: "noindex" },
 		],
-		links: [],
+		links: [icon(null)],
 		scripts: [],
 	};
 }
