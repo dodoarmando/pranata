@@ -82,6 +82,9 @@
 	[data-slot="button"][data-size^="icon"] {
 		min-width: 2.5rem;
 	}
+	[data-sidebar="menu-button"] {
+		min-height: 2.75rem;
+	}
 	[data-slot="tabs-list"][data-variant="default"] {
 		height: 2.75rem;
 	}

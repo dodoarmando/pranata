@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@rstest/core";
 import type { Permission } from "@/api/generated/model";
-import { NAV, type NavGroup, visibleNav } from "./nav";
+import { NAV, type NavGroup, placeOf, visibleNav } from "./nav";
 
 const ALL: Permission[] = [
 	"village.manage",
@@ -12,108 +12,113 @@ const ALL: Permission[] = [
 	"role.manage",
 ];
 
+const menuOf = (permissions: Permission[], groups?: NavGroup[]) =>
+	visibleNav(permissions, groups).map((group) => [
+		group.label,
+		group.items.map((item) => item.label),
+	]);
+
 describe("NAV", () => {
-	it("leaves no Situs web item without a route", () => {
-		const site = NAV.find((group) => group.label === "Situs web");
-		expect(site?.items.length).toBeGreaterThan(0);
-		expect(site?.items.filter((item) => item.to === null)).toEqual([]);
+	it("plans only the groups of later releases", () => {
+		const planned = NAV.filter((group) =>
+			group.items.some((item) => item.to === null),
+		);
+		expect(planned.map((group) => group.label)).toEqual([
+			"Kependudukan",
+			"Surat",
+		]);
+	});
+
+	// Minimised, the menu shows nothing but the icons.
+	it("gives every item an icon of its own", () => {
+		const items = visibleNav(ALL).flatMap((group) => group.items);
+		expect(new Set(items.map((item) => item.icon)).size).toBe(items.length);
+	});
+
+	it("keeps every group short enough to scan", () => {
+		for (const group of visibleNav(ALL)) {
+			expect(group.items.length, group.label).toBeLessThanOrEqual(7);
+		}
 	});
 });
 
 describe("visibleNav", () => {
 	it("shows only the groups that have an enabled item", () => {
-		const groups = visibleNav(ALL);
-		expect(groups.map((g) => g.label)).toEqual(["Desa", "Situs web", "Sistem"]);
-		expect(groups[0]?.items).toEqual([
-			{ label: "Profil desa", to: "/admin/desa/profil" },
-			{ label: "Wilayah", to: "/admin/desa/wilayah" },
-			{ label: "Peta", to: "/admin/desa/peta" },
-			{ label: "Perangkat desa", to: "/admin/desa/perangkat" },
-			{ label: "Lembaga desa", to: "/admin/desa/lembaga" },
-			{ label: "Indeks Desa", to: "/admin/desa/indeks-desa" },
-			{ label: "Pengaturan desa", to: "/admin/desa/pengaturan" },
-		]);
-		expect(groups[1]?.items).toEqual([
-			{ label: "Hero beranda", to: "/admin/situs/hero" },
-			{ label: "Sambutan Kepala Desa", to: "/admin/situs/sambutan" },
-			{ label: "Berita", to: "/admin/situs/berita" },
-			{ label: "Pengumuman", to: "/admin/situs/pengumuman" },
-			{ label: "Agenda", to: "/admin/situs/agenda" },
-			{ label: "Halaman", to: "/admin/situs/halaman" },
-			{ label: "Galeri", to: "/admin/situs/galeri" },
-			{ label: "Kontak penting", to: "/admin/situs/kontak" },
-			{ label: "Mitra", to: "/admin/situs/mitra" },
-			{ label: "Tautan cepat", to: "/admin/situs/tautan-cepat" },
-			{ label: "Dokumen transparansi", to: "/admin/situs/dokumen" },
-			{ label: "Ringkasan APBDes", to: "/admin/situs/apbdes" },
-		]);
-		expect(groups[2]?.items).toEqual([
-			{ label: "Pengguna", to: "/admin/sistem/pengguna" },
-			{ label: "Peran", to: "/admin/sistem/peran" },
-			{ label: "Log audit", to: "/admin/sistem/log-audit" },
+		expect(menuOf(ALL)).toEqual([
+			["Konten situs", ["Berita", "Pengumuman", "Agenda", "Galeri", "Halaman"]],
+			[
+				"Beranda situs",
+				["Hero beranda", "Sambutan Kepala Desa", "Tautan cepat", "Mitra"],
+			],
+			[
+				"Informasi publik",
+				["Dokumen transparansi", "Ringkasan APBDes", "Kontak penting"],
+			],
+			[
+				"Desa",
+				[
+					"Profil desa",
+					"Wilayah",
+					"Peta",
+					"Perangkat desa",
+					"Lembaga desa",
+					"Indeks Desa",
+					"Pengaturan desa",
+				],
+			],
+			["Sistem", ["Pengguna", "Peran", "Log audit"]],
 		]);
 	});
 
 	it("hides items whose permission the user lacks", () => {
-		expect(visibleNav(["audit.read"]).map((g) => g.label)).toEqual(["Sistem"]);
-		expect(visibleNav(["budget.manage"])).toEqual([
-			{
-				label: "Situs web",
-				icon: visibleNav(ALL)[1]?.icon,
-				items: [{ label: "Ringkasan APBDes", to: "/admin/situs/apbdes" }],
-			},
+		expect(menuOf(["audit.read"])).toEqual([["Sistem", ["Log audit"]]]);
+		expect(menuOf(["budget.manage"])).toEqual([
+			["Informasi publik", ["Ringkasan APBDes"]],
 		]);
 	});
 
 	it("shows an any-of item for either of its permissions", () => {
-		const anyOf: NavGroup[] = [
-			{
-				label: "Situs web",
-				icon: visibleNav(ALL)[0]?.icon as NavGroup["icon"],
-				items: [
-					{
-						label: "Berita",
-						to: "/admin/desa/profil",
-						permission: ["content.write", "content.publish"],
-					},
-				],
-			},
-		];
+		const news = NAV.flatMap((group) => group.items).find(
+			(item) => item.label === "Berita",
+		);
+		const anyOf = [{ label: "Konten situs", items: news ? [news] : [] }];
 		for (const permission of ["content.write", "content.publish"] as const) {
-			expect(visibleNav([permission], anyOf)[0]?.items).toEqual([
-				{ label: "Berita", to: "/admin/desa/profil" },
+			expect(menuOf([permission], anyOf)).toEqual([
+				["Konten situs", ["Berita"]],
 			]);
 		}
-		expect(visibleNav(["village.manage"], anyOf)).toEqual([]);
+		expect(menuOf(["village.manage"], anyOf)).toEqual([]);
 	});
 
-	it("shows every enabled item, including the Sistem group, with all permissions", () => {
-		const enabled: NavGroup[] = [
-			{
-				label: "Sistem",
-				icon: visibleNav(ALL)[0]?.icon as NavGroup["icon"],
-				items: [
-					{
-						label: "Pengguna",
-						to: "/admin/desa/profil",
-						permission: "user.manage",
-					},
-					{
-						label: "Peran",
-						to: "/admin/desa/profil",
-						permission: "role.manage",
-					},
-					{ label: "Umum", to: "/admin/desa/profil", permission: null },
-				],
-			},
-		];
-		expect(visibleNav(ALL, enabled)[0]?.items.map((i) => i.label)).toEqual([
-			"Pengguna",
-			"Peran",
-			"Umum",
-		]);
-		expect(visibleNav([], enabled)[0]?.items.map((i) => i.label)).toEqual([
-			"Umum",
-		]);
+	it("shows an item without a permission to everyone", () => {
+		const [first] = NAV[0]?.items ?? [];
+		if (!first) throw new Error("the menu is empty");
+		const open = [{ label: "Umum", items: [{ ...first, permission: null }] }];
+		expect(menuOf([], open)).toEqual([["Umum", [first.label]]]);
+	});
+});
+
+describe("placeOf", () => {
+	const groups = visibleNav(ALL);
+
+	it("names the group and the item of a screen", () => {
+		const place = placeOf(groups, "/admin/situs/berita");
+		expect(place?.group).toBe("Konten situs");
+		expect(place?.item.label).toBe("Berita");
+		expect(place?.item.site).toBe("/berita");
+		expect(place?.inside).toBe(false);
+	});
+
+	it("knows a screen inside an item", () => {
+		for (const path of ["/admin/situs/berita/baru", "/admin/situs/berita/1"]) {
+			const place = placeOf(groups, path);
+			expect(place?.item.label).toBe("Berita");
+			expect(place?.inside).toBe(true);
+		}
+	});
+
+	it("has no place for the home screen or an unknown address", () => {
+		expect(placeOf(groups, "/admin")).toBeNull();
+		expect(placeOf(groups, "/admin/situs/beritas")).toBeNull();
 	});
 });

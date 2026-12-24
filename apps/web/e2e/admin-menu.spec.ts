@@ -43,3 +43,72 @@ test("every menu item opens its screen without axe violations", async ({
 		expect((await analyzeAxe(page)).violations, item.to).toEqual([]);
 	}
 });
+
+test("minimised, the menu is a rail of icons that name themselves, and stays so", async ({
+	page,
+}) => {
+	await page.goto("/admin");
+	const menu = page.getByRole("navigation", { name: "Menu admin" });
+	const news = menu.getByRole("link", { name: "Berita", exact: true });
+	await expect(news).toBeVisible();
+	await page
+		.getByRole("banner")
+		.getByRole("button", { name: "Buka atau tutup menu" })
+		.click();
+
+	// As wide as an icon, yet every item is there with its name.
+	await expect
+		.poll(async () => (await menu.boundingBox())?.width)
+		.toBeLessThan(60);
+	const items = visibleNav(ALL_PERMISSIONS).flatMap((group) => group.items);
+	for (const item of items) {
+		await expect(
+			menu.getByRole("link", { name: item.label, exact: true }),
+		).toHaveCount(1);
+	}
+	// No two items look alike.
+	const icons = await menu
+		.locator("a svg")
+		.evaluateAll((all) => all.map((icon) => icon.innerHTML));
+	expect(icons).toHaveLength(items.length + 1);
+	expect(new Set(icons).size).toBe(icons.length);
+
+	await news.hover();
+	await expect(page.locator('[data-slot="tooltip-content"]')).toHaveText(
+		"Berita",
+	);
+	expect((await analyzeAxe(page)).violations).toEqual([]);
+
+	await page.reload();
+	await expect(news).toBeVisible();
+	expect((await menu.boundingBox())?.width).toBeLessThan(60);
+	await news.click();
+	await expect(page).toHaveURL(/\/admin\/situs\/berita$/);
+
+	// Ctrl+B is the other way to open it again, and that is remembered too.
+	await page.keyboard.press("Control+b");
+	await expect
+		.poll(async () => (await menu.boundingBox())?.width)
+		.toBeGreaterThan(200);
+	await page.reload();
+	await expect(news).toBeVisible();
+	expect((await menu.boundingBox())?.width).toBeGreaterThan(200);
+});
+
+test.describe("on a phone", () => {
+	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+	test("the menu closes once an item is chosen", async ({ page }) => {
+		await page.goto("/admin");
+		await page.getByRole("button", { name: "Buka atau tutup menu" }).click();
+		const sheet = page.getByRole("dialog");
+		await expect(sheet).toBeVisible();
+		expect((await analyzeAxe(page)).violations).toEqual([]);
+		await sheet.getByRole("link", { name: "Pengumuman" }).click();
+		await expect(page).toHaveURL(/\/admin\/situs\/pengumuman$/);
+		await expect(sheet).toHaveCount(0);
+		await expect(
+			page.getByRole("heading", { level: 1, name: "Pengumuman" }),
+		).toBeVisible();
+	});
+});
