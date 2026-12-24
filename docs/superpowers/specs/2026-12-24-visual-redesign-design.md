@@ -2,6 +2,7 @@
 
 - Date: 2026-12-24
 - Status: Accepted on 2026-12-24 as a base, not as the final look: the maintainer plans another design pass. Release 0.8.0 is the last with the previous look.
+- Its look (colour, type, plaque, Lyra, the admin menu) is replaced by `2026-12-24-anyaman-redesign-design.md`; its audit and structure stay.
 - Scope: how the public site and the admin look and how people move through them. No domain rule changes.
 - Amends in `2026-11-24-pranata-r1-cms-design.md`: D-09, D-20, D-38.
 
