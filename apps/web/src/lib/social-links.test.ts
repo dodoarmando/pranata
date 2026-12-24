@@ -19,7 +19,7 @@ describe("withHttps", () => {
 		]) {
 			expect(withHttps(typed)).toBe(typed);
 		}
-		expect(withHttps("Desa Sidomukti")).toBe("Desa Sidomukti");
+		expect(withHttps("Desa Contoh")).toBe("Desa Contoh");
 	});
 });
 
