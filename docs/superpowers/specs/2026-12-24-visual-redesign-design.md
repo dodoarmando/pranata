@@ -34,6 +34,7 @@ Every public page and admin screen was opened with the demo seed at 1440×900 an
 | P10 | The WhatsApp number from Pengaturan desa is shown nowhere on the site. | 4.5 |
 | P11 | On the contact page the email address breaks in the middle of a word. | 4.5 |
 | P12 | Visitors download the admin's styles: the public stylesheet and the admin's are the same 21 KB (gzip). | 4.6 |
+| P13 | The browser tab has no icon, and every first visit asks for a `/favicon.ico` that is not there. | 4.4 |
 
 ### Admin
 
@@ -100,6 +101,7 @@ The order of sections (D-58) is unchanged.
 - Each page in a menu group shows its siblings as tabs under the title. This replaces the side box on Profil and Pages.
 - Accessibility settings open from the header beside search, not from a tab that floats over the page (D-09).
 - "Semua berita" and its like are plain links, without arrows.
+- The browser tab carries the village's logo, so the site is easy to find among other tabs.
 
 ### 4.5 Inner pages
 
@@ -146,4 +148,4 @@ One moment: the plaque's frame opens from its centre when the home page loads. E
 
 ## 6. Checks
 
-The existing gates stay: Biome, types, unit tests, end-to-end tests with axe, JavaScript budgets, Lighthouse. Tests that name something the redesign moves on purpose (a side box, a floating tab, an arrow, the level of a heading) change with it. New behaviour gets its own test: the icon rail, its memory, the closing sheet, unfolded groups, tabs, and that nothing covers a control on a phone.
+The existing gates stay: Biome, types, unit tests, end-to-end tests with axe, JavaScript budgets, Lighthouse. Tests that name something the redesign moves on purpose (a side box, a floating tab, an arrow, the level of a heading) change with it. New behaviour gets its own test: the icon rail, its memory, the closing sheet, unfolded groups, tabs, and that nothing covers a control on a phone. Every page and screen must also load without an error in the browser's console.
