@@ -60,13 +60,10 @@ function Government() {
 				title="Pemerintahan desa"
 				crumbs={[{ label: "Beranda", to: "/" }, { label: "Pemerintahan" }]}
 				lead={LEAD}
+				tab="/pemerintahan"
 			/>
 			{welcome ? (
-				<HomeSection
-					id="sambutan-judul"
-					title="Sambutan Kepala Desa"
-					hiddenTitle
-				>
+				<HomeSection id="sambutan-judul" title="Sambutan Kepala Desa">
 					<HeadWelcome welcome={welcome} zone={zone} />
 				</HomeSection>
 			) : null}
@@ -75,6 +72,7 @@ function Government() {
 					id="perangkat-judul"
 					anchor="perangkat"
 					title="Perangkat desa yang menjabat"
+					className="is-marble"
 				>
 					<ul className="site-people">
 						{keyed(holders, (holder) => holder.title).map(({ key, item }) => (
@@ -92,7 +90,7 @@ function Government() {
 					<ul className="site-heads">
 						{keyed(past, (head) => head.starts_on).map(
 							({ key, item: head }) => (
-								<li key={key} className="home-card">
+								<li key={key}>
 									<strong>
 										{KIND_MARKS[head.kind] ? `${KIND_MARKS[head.kind]} ` : null}
 										{head.name}
@@ -105,10 +103,15 @@ function Government() {
 				</HomeSection>
 			) : null}
 			{bodies.length ? (
-				<HomeSection id="lembaga-judul" anchor="lembaga" title="Lembaga desa">
+				<HomeSection
+					id="lembaga-judul"
+					anchor="lembaga"
+					title="Lembaga desa"
+					className={past.length ? "is-ruled" : undefined}
+				>
 					<ul className="site-bodies">
 						{keyed(bodies, (body) => body.name).map(({ key, item: body }) => (
-							<li key={key} className="home-card">
+							<li key={key}>
 								<h3>
 									{body.name}
 									{body.abbreviation ? ` (${body.abbreviation})` : null}
@@ -133,9 +136,9 @@ function Government() {
 				</HomeSection>
 			) : null}
 			{!welcome && !holders.length && !bodies.length ? (
-				<p className="site-wrap site-empty">
-					Data pemerintahan belum tersedia.
-				</p>
+				<div className="site-wrap site-sec">
+					<p className="site-empty">Data pemerintahan belum tersedia.</p>
+				</div>
 			) : null}
 		</>
 	);

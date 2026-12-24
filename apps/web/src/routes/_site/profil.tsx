@@ -1,15 +1,12 @@
 import { createFileRoute, useLoaderData } from "@tanstack/react-router";
 import { createIsomorphicFn } from "@tanstack/react-start";
-import { useMemo } from "react";
 import { getPublicIndeksDesa } from "@/api/public/client";
 import { EditionCard } from "@/components/site/edition";
 import { HomeSection } from "@/components/site/home/section";
 import { PageHero } from "@/components/site/page-hero";
 import { RichText } from "@/components/site/rich-text";
-import { SideNav } from "@/components/site/side-nav";
 import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { keyed } from "@/lib/site/keys";
-import { buildMenu } from "@/lib/site/menu";
 import { optional } from "@/lib/site/optional";
 import { seoHead } from "@/lib/site/route-options";
 import type { Seo } from "@/lib/site/seo";
@@ -36,12 +33,11 @@ export const Route = createFileRoute("/_site/profil")({
 });
 
 function Profile() {
-	const { village, menuPages } = useLoaderData({ from: "/_site" });
+	const village = useLoaderData({
+		from: "/_site",
+		select: (data) => data.village,
+	});
 	const { edition } = Route.useLoaderData();
-	const group = useMemo(
-		() => buildMenu(menuPages).find((entry) => entry.menu === "profile"),
-		[menuPages],
-	);
 	if (!village) return null;
 	const { vision, missions, rpjmdes, overview_html: overview } = village;
 	const hasPlan = Boolean(vision) || missions.length > 0;
@@ -51,50 +47,31 @@ function Profile() {
 			<PageHero
 				title="Profil Desa"
 				crumbs={[{ label: "Beranda", to: "/" }, { label: "Profil Desa" }]}
+				tab="/profil"
 			/>
-			<div className="site-wrap site-side-layout">
-				<div className="site-sec">
-					{overview ? (
-						<RichText html={overview} />
-					) : (
-						<p className="site-empty">Gambaran umum desa belum tersedia.</p>
-					)}
-				</div>
-				{group ? <SideNav group={group} current="/profil" /> : null}
+			<div className="site-wrap site-sec">
+				{overview ? (
+					<RichText html={overview} />
+				) : (
+					<p className="site-empty">Gambaran umum desa belum tersedia.</p>
+				)}
 			</div>
 			{hasPlan ? (
 				<HomeSection
 					id="visi-misi-judul"
 					anchor="visi-misi"
 					title="Visi & Misi"
+					note={rpjmdes ? `RPJMDes ${rpjmdes.start}–${rpjmdes.end}` : null}
+					className="is-marble"
 				>
-					{rpjmdes ? (
-						<p className="site-sub">
-							RPJMDes {rpjmdes.start}–{rpjmdes.end}
-						</p>
+					{vision ? <p className="site-vision">{vision}</p> : null}
+					{missions.length ? (
+						<ol className="site-missions">
+							{keyed(missions, (text) => text).map(({ key, item: text }) => (
+								<li key={key}>{text}</li>
+							))}
+						</ol>
 					) : null}
-					<div className="site-vision">
-						{vision ? (
-							<blockquote className="home-card">
-								<h3>Visi</h3>
-								<p>{vision}</p>
-							</blockquote>
-						) : null}
-						{missions.length ? (
-							<div>
-								<h3>Misi</h3>
-								<ol className="site-missions">
-									{keyed(missions, (text) => text).map(
-										({ key, item: text }) => (
-											<li key={key} className="home-card">
-												{text}
-											</li>
-										),
-									)}
-								</ol>
-							</div>
-						) : null}
-					</div>
 				</HomeSection>
 			) : null}
 			{edition ? (

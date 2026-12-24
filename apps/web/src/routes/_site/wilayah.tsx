@@ -48,6 +48,7 @@ function Region() {
 				title="Wilayah & Peta"
 				crumbs={[{ label: "Beranda", to: "/" }, { label: "Wilayah & Peta" }]}
 				lead={LEAD}
+				tab="/wilayah"
 			/>
 			{map ? (
 				<>
@@ -73,34 +74,35 @@ function Region() {
 							id="dusun-judul"
 							anchor="dusun"
 							title={`Daftar ${map.region.hamlet_term}`}
+							note={
+								hasRw
+									? `${map.region.rws} RW dan ${map.region.rts} RT`
+									: `${map.region.rts} RT`
+							}
+							className="is-marble"
 						>
 							<ul className="site-hamlets">
 								{map.region.hamlet_list.map((hamlet) => (
-									<li key={hamlet.name} className="home-card">
-										<div>
-											<h3>
-												{map.region.hamlet_term} {hamlet.name}
-											</h3>
-											{hamlet.head ? (
-												<p>
-													Kepala {map.region.hamlet_term.toLowerCase()}:{" "}
-													{hamlet.head}
-												</p>
-											) : null}
-										</div>
+									<li key={hamlet.name}>
+										<h3>
+											{map.region.hamlet_term} {hamlet.name}
+										</h3>
+										{hamlet.head ? (
+											<p>
+												Kepala {map.region.hamlet_term.toLowerCase()}:{" "}
+												{hamlet.head}
+											</p>
+										) : null}
 									</li>
 								))}
 							</ul>
-							<p className="site-sub">
-								{hasRw
-									? `${map.region.rws} RW dan ${map.region.rts} RT`
-									: `${map.region.rts} RT`}
-							</p>
 						</HomeSection>
 					) : null}
 				</>
 			) : (
-				<p className="site-wrap site-empty">Data wilayah belum tersedia.</p>
+				<div className="site-wrap site-sec">
+					<p className="site-empty">Data wilayah belum tersedia.</p>
+				</div>
 			)}
 		</>
 	);

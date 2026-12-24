@@ -81,10 +81,11 @@ function NewsList() {
 				title="Berita desa"
 				crumbs={[{ label: "Beranda", to: "/" }, { label: "Berita" }]}
 				lead="Kabar kegiatan, pembangunan, dan keputusan pemerintah desa."
+				tab="/berita"
 			/>
 			<section className="site-sec" aria-label="Daftar berita">
 				<div className="site-wrap">
-					<div className="site-bar-tools">
+					<div className="site-tools">
 						<search>
 							<form action="/cari" method="get" className="site-search">
 								<SiteInput type="hidden" name="jenis" value="berita" />
@@ -108,13 +109,13 @@ function NewsList() {
 						) : null}
 					</div>
 					{items.length ? (
-						<ul className="site-news-list">
+						<ul className="site-list site-news-list">
 							{items.map((post) => (
 								<li key={post.slug}>
 									<NewsCard
 										post={post}
 										zone={village.time_zone}
-										sizes="(min-width: 48rem) 20rem, 100vw"
+										sizes="(min-width: 48rem) 15rem, 7rem"
 										level={2}
 										excerpt
 									/>

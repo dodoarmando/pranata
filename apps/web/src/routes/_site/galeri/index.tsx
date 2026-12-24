@@ -1,12 +1,10 @@
 import { createFileRoute, useLoaderData } from "@tanstack/react-router";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { listPublicAlbums } from "@/api/public/client";
-import { IconImage } from "@/components/site/icons/image";
-import { MediaImage } from "@/components/site/media-image";
+import { AlbumCard } from "@/components/site/album-card";
 import { PageHero } from "@/components/site/page-hero";
 import { Pagination } from "@/components/site/pagination";
 import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
-import { longDate } from "@/lib/site/format";
 import { optional } from "@/lib/site/optional";
 import { pageParam } from "@/lib/site/pagination";
 import {
@@ -63,6 +61,7 @@ function Gallery() {
 				title="Galeri"
 				crumbs={[{ label: "Beranda", to: "/" }, { label: "Galeri" }]}
 				lead={LEAD}
+				tab="/galeri"
 			/>
 			<section className="site-sec" aria-label="Daftar album">
 				<div className="site-wrap">
@@ -70,25 +69,12 @@ function Gallery() {
 						<ul className="site-albums">
 							{items.map((album) => (
 								<li key={album.slug}>
-									<a href={`/galeri/${album.slug}`} className="site-album">
-										{album.cover ? (
-											<MediaImage
-												media={album.cover}
-												sizes="(min-width: 64rem) 18rem, (min-width: 40rem) 33vw, 100vw"
-											/>
-										) : (
-											<span className="site-album-empty" aria-hidden="true">
-												<IconImage />
-											</span>
-										)}
-										<h2>{album.title}</h2>
-										<p>
-											{album.photo_count} foto
-											{album.held_on
-												? ` · ${longDate(album.held_on, village.time_zone)}`
-												: null}
-										</p>
-									</a>
+									<AlbumCard
+										album={album}
+										zone={village.time_zone}
+										sizes="(min-width: 64rem) 24rem, (min-width: 40rem) 50vw, 100vw"
+										level={2}
+									/>
 								</li>
 							))}
 						</ul>

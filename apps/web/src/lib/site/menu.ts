@@ -89,15 +89,11 @@ export function buildMenu(pages: PublicPageLink[]): MenuEntry[] {
 	];
 }
 
-// The menu group that lists a Page, for its breadcrumb and side navigation.
-export function pageGroup(
-	menu: MenuEntry[],
-	slug: string,
-): (MenuEntry & { children: MenuLink[] }) | undefined {
-	const to = `/halaman/${slug}`;
-	for (const entry of menu) {
-		if (entry.children?.some((link) => link.to === to))
-			return entry as MenuEntry & { children: MenuLink[] };
-	}
-	return undefined;
+export type MenuGroup = MenuEntry & { children: MenuLink[] };
+
+// The menu group that lists an address, for a page's breadcrumb and its tabs.
+export function groupOf(menu: MenuEntry[], to: string): MenuGroup | undefined {
+	return menu.find((entry): entry is MenuGroup =>
+		Boolean(entry.children?.some((link) => link.to === to)),
+	);
 }

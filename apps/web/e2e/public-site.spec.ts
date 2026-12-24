@@ -212,6 +212,34 @@ test("nothing floats over a control on a phone", async ({ page }) => {
 	}
 });
 
+test("pages of one menu group lead to each other", async ({ page }) => {
+	await page.goto("/berita", { waitUntil: "networkidle" });
+	const tabs = page.getByRole("navigation", { name: "Halaman informasi" });
+	await expect(tabs.locator('[aria-current="page"]')).toHaveText("Berita");
+	await tabs.getByRole("link", { name: "Galeri" }).click();
+	await expect(page).toHaveURL(/\/galeri$/);
+	const current = tabs.locator('[aria-current="page"]');
+	await expect(current).toHaveText("Galeri");
+	// The row scrolls sideways on a phone and starts at the current page.
+	await expect(current).toBeInViewport({ ratio: 1 });
+
+	// A page on its own has no neighbours to show.
+	await page.goto("/kontak");
+	await expect(page.getByRole("navigation", { name: /^Halaman / })).toHaveCount(
+		0,
+	);
+});
+
+test("filters take one row on a phone", async ({ page }) => {
+	await page.goto("/dokumen", { waitUntil: "networkidle" });
+	const filters = page.getByRole("navigation", {
+		name: "Saring jenis dokumen",
+	});
+	expect(await filters.getByRole("link").count()).toBeGreaterThan(5);
+	expect((await filters.boundingBox())?.height).toBeLessThan(60);
+	expect(await fitsViewport(page)).toBe(true);
+});
+
 test("an open drawer follows the header when the screen turns", async ({
 	page,
 }) => {

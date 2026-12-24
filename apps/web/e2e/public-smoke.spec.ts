@@ -50,6 +50,13 @@ for (const route of publicRoutes()) {
 		);
 		const result = await analyzeAxe(page);
 		expect(result.violations).toEqual([]);
+		// Nothing makes the page scroll sideways on a phone.
+		const spare = await page.evaluate(
+			() =>
+				document.documentElement.clientWidth -
+				document.documentElement.scrollWidth,
+		);
+		expect(spare).toBeGreaterThanOrEqual(0);
 	});
 
 	test(`${path} renders without javascript`, async ({ browser }) => {

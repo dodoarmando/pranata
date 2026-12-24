@@ -101,7 +101,7 @@ function AlbumPage() {
 			/>
 			<section className="site-sec" aria-label="Foto album">
 				<div className="site-wrap">
-					<p className="site-metas site-album-meta">
+					<p className="site-meta">
 						{album.held_on ? (
 							<span>
 								<IconCalendar />

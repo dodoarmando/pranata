@@ -3,7 +3,7 @@ import { useLocation } from "@tanstack/react-router";
 const SKIP_LINK =
 	"sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-4 focus:z-50 focus:rounded-sm focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground";
 const LINK =
-	"inline-flex min-h-11 items-center rounded-lg border border-border bg-background px-4 font-medium text-foreground hover:bg-muted";
+	"inline-flex min-h-11 items-center rounded-lg border border-primary bg-background px-4 font-semibold text-primary hover:bg-muted";
 
 // A skip link and the brand line, shared by the error page and the "village
 // not prepared" page: neither has a village to name.
@@ -15,7 +15,7 @@ export function BareSiteHeader() {
 			</a>
 			<header className="border-b bg-background">
 				<div className="mx-auto flex min-h-16 w-[min(100%-2rem,75rem)] items-center py-2">
-					<p className="text-lg font-semibold">Situs desa</p>
+					<p className="site-display text-xl">Situs desa</p>
 				</div>
 			</header>
 		</>
@@ -51,7 +51,7 @@ export function ErrorPage() {
 		<>
 			<BareSiteHeader />
 			<main id="konten" className="mx-auto w-[min(100%-2rem,40rem)] py-16">
-				<Sorry link={LINK} title="text-2xl font-semibold" />
+				<Sorry link={LINK} title="site-display text-3xl" />
 			</main>
 		</>
 	);
@@ -63,7 +63,7 @@ export function ErrorPage() {
 export function ErrorBlock() {
 	return (
 		<div className="site-wrap py-16">
-			<Sorry link="site-btn site-btn-outline" title="text-2xl font-semibold" />
+			<Sorry link="site-btn site-btn-outline" title="site-display text-3xl" />
 		</div>
 	);
 }

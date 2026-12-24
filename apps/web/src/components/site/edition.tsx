@@ -36,22 +36,18 @@ type EditionCardProps = {
 // a bar for each dimension.
 export function EditionCard({ edition, level }: Readonly<EditionCardProps>) {
 	const Heading = level === 2 ? "h2" : "h3";
-	const whole = edition.scale === "idm" ? 1 : 100;
 	const moved = change(edition);
 	return (
-		<article className="home-card site-edition">
+		<article className="site-edition">
 			<header>
-				<Heading>Edisi {edition.year}</Heading>
-				<span className="site-tag">{SCALE_LABELS[edition.scale]}</span>
+				<Heading className="site-display">Edisi {edition.year}</Heading>
+				<p>{SCALE_LABELS[edition.scale]}</p>
+				<p className="site-score">
+					<strong>{formatScore(edition.score_units, edition.scale)}</strong>
+					<span>{STATUS_LABELS[edition.status]}</span>
+				</p>
+				{moved ? <p>{moved}</p> : null}
 			</header>
-			<p className="site-edition-score">
-				<strong>{formatScore(edition.score_units, edition.scale)}</strong>
-				<small>dari {whole}</small>
-				<span className="site-edition-status">
-					{STATUS_LABELS[edition.status]}
-				</span>
-			</p>
-			{moved ? <p>{moved}</p> : null}
 			<ul className="site-bars">
 				{edition.dimensions.map(({ dimension, score_units }) => {
 					const label = DIMENSION_LABELS[dimension];

@@ -3,8 +3,7 @@ import { createIsomorphicFn } from "@tanstack/react-start";
 import { listPublicDocuments } from "@/api/public/client";
 import type { DocumentType } from "@/api/public/model";
 import { type Chip, Chips } from "@/components/site/chips";
-import { IconDownload } from "@/components/site/icons/download";
-import { IconFile } from "@/components/site/icons/file";
+import { DocumentRow } from "@/components/site/document-row";
 import { IconSearch } from "@/components/site/icons/search";
 import { PageHero } from "@/components/site/page-hero";
 import { Pagination } from "@/components/site/pagination";
@@ -12,7 +11,6 @@ import { SiteButton, SiteInput } from "@/components/ui/site";
 import { DOCUMENT_TYPE_LABELS } from "@/lib/document-types";
 import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { yearParam } from "@/lib/site/filters";
-import { fileSize } from "@/lib/site/format";
 import { keyed } from "@/lib/site/keys";
 import { optional } from "@/lib/site/optional";
 import { pageParam } from "@/lib/site/pagination";
@@ -119,7 +117,7 @@ function Documents() {
 			/>
 			<section className="site-sec" aria-label="Daftar dokumen">
 				<div className="site-wrap">
-					<div className="site-bar-tools">
+					<div className="site-tools">
 						<search>
 							<form action="/cari" method="get" className="site-search">
 								<SiteInput type="hidden" name="jenis" value="dokumen" />
@@ -149,29 +147,9 @@ function Documents() {
 						) : null}
 					</div>
 					{items.length ? (
-						<ul className="home-rows site-rows">
-							{keyed(items, (doc) => doc.file.url).map(({ key, item: doc }) => (
-								<li key={key} className="home-card">
-									<span className="home-icon">
-										<IconFile />
-									</span>
-									<div>
-										<h2>{doc.title}</h2>
-										<p>
-											{DOCUMENT_TYPE_LABELS[doc.document_type]} · Tahun{" "}
-											{doc.fiscal_year} · {fileSize(doc.file.bytes)}
-										</p>
-									</div>
-									<a
-										href={doc.file.url}
-										download={doc.file.name}
-										aria-label={`Unduh ${doc.title}`}
-										className="site-btn site-btn-outline"
-									>
-										<IconDownload />
-										Unduh
-									</a>
-								</li>
+						<ul className="site-list">
+							{keyed(items, (doc) => doc.file.url).map(({ key, item }) => (
+								<DocumentRow key={key} doc={item} level={2} />
 							))}
 						</ul>
 					) : (

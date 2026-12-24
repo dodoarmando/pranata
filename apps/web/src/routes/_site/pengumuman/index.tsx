@@ -37,20 +37,21 @@ function Announcements() {
 				title="Pengumuman"
 				crumbs={[{ label: "Beranda", to: "/" }, { label: "Pengumuman" }]}
 				lead="Informasi penting dari pemerintah desa. Pengumuman tampil hanya selama masa berlakunya."
+				tab="/pengumuman"
 			/>
 			<section className="site-sec" aria-label="Daftar pengumuman">
 				<div className="site-wrap">
 					{items.length ? (
-						<ul className="site-notices">
+						<ul className="site-list">
 							{items.map((item) => (
 								<li key={item.slug}>
 									<a href={`/pengumuman/${item.slug}`} className="site-notice">
-										<span className="site-notice-period">
+										<h2 className="site-display">{item.title}</h2>
+										<p>{item.excerpt}</p>
+										<p className="site-period">
 											<IconCalendar />
 											Berlaku {period(item.starts_on, item.ends_on)}
-										</span>
-										<h2>{item.title}</h2>
-										<p>{item.excerpt}</p>
+										</p>
 									</a>
 								</li>
 							))}

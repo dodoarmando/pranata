@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { IconLink } from "@/components/site/icons/link";
 import { IconShare } from "@/components/site/icons/share";
+import { IconWhatsapp } from "@/components/site/icons/whatsapp";
 import { SiteButton } from "@/components/ui/site";
 
 type ShareLinksProps = { title: string; url: string };
@@ -22,33 +23,41 @@ export function ShareLinks({ title, url }: ShareLinksProps) {
 	};
 
 	return (
-		<div className="site-share">
-			<span>Bagikan</span>
-			<a
-				href={whatsapp}
-				target="_blank"
-				rel="noopener noreferrer"
-				className="site-btn site-btn-outline"
-			>
-				<IconShare />
-				WhatsApp
-			</a>
-			<a
-				href={facebook}
-				target="_blank"
-				rel="noopener noreferrer"
-				className="site-btn site-btn-outline"
-			>
-				<IconShare />
-				Facebook
-			</a>
-			<SiteButton variant="outline" onClick={copy}>
-				<IconLink />
-				Salin tautan
-			</SiteButton>
-			<span role="status" aria-live="polite" className="sr-only">
+		<section className="site-share" aria-labelledby="bagikan">
+			<h2 id="bagikan" className="site-display">
+				Bagikan
+			</h2>
+			<div>
+				<a
+					href={whatsapp}
+					target="_blank"
+					rel="noopener noreferrer"
+					className="site-btn site-btn-outline"
+				>
+					<IconWhatsapp />
+					WhatsApp
+				</a>
+				<a
+					href={facebook}
+					target="_blank"
+					rel="noopener noreferrer"
+					className="site-btn site-btn-outline"
+				>
+					<IconShare />
+					Facebook
+				</a>
+				<SiteButton
+					variant="outline"
+					className="site-btn site-btn-outline"
+					onClick={copy}
+				>
+					<IconLink />
+					Salin tautan
+				</SiteButton>
+			</div>
+			<p role="status" aria-live="polite">
 				{message}
-			</span>
-		</div>
+			</p>
+		</section>
 	);
 }
