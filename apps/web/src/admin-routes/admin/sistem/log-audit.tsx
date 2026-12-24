@@ -40,7 +40,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import { ACTION_LABELS, actionLabel, objectLabel } from "@/lib/audit-labels";
+import { ACTION_LABELS, actionLabel, auditSubject } from "@/lib/audit-labels";
 import { formatAuditTime } from "@/lib/audit-time";
 import { messageFor } from "@/lib/errors";
 import { can } from "@/lib/permissions";
@@ -119,46 +119,57 @@ function EntryRow({
 	timeZone,
 }: Readonly<{ row: AuditRow; timeZone: string }>) {
 	const destructive = row.action === "deactivate" || row.action === "delete";
+	const subject = auditSubject(row);
+	// A phone gives the entry two lines: who and when, then what.
 	const summary: ReactNode = (
-		<>
-			<span className="w-36 text-muted-foreground">
+		<span className="grid min-w-0 flex-1 grid-cols-[1fr_auto] items-baseline gap-x-4 gap-y-1.5 md:grid-cols-[9.5rem_11rem_minmax(0,1fr)]">
+			<time
+				dateTime={row.at}
+				className="order-2 text-muted-foreground md:order-1"
+			>
 				{formatAuditTime(row.at, timeZone)}
-			</span>
-			<span className="w-36 font-medium">
+			</time>
+			<span className="order-1 min-w-0 font-medium wrap-anywhere md:order-2">
 				{row.actor?.display_name ?? "Sistem"}
 			</span>
-			<span className="w-44">
+			<span className="order-3 col-span-2 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 md:col-span-1">
 				<Badge variant={destructive ? "destructive" : "outline"}>
 					{actionLabel(row.action)}
 				</Badge>
+				{subject ? (
+					<span className="min-w-0 wrap-anywhere">
+						<span className="text-muted-foreground">{subject.kind}</span>{" "}
+						{subject.name}
+					</span>
+				) : null}
 			</span>
-			<span className="min-w-48 flex-1 break-words">
-				{objectLabel(row.object_type)} · {row.summary}
-			</span>
-		</>
+		</span>
 	);
-	const layout = "flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5";
+	const layout = "flex items-center gap-4 px-4 py-3";
 	if (row.changes.length === 0) {
 		return (
-			<li className="border-b last:border-b-0">
-				<div className={layout}>{summary}</div>
+			<li>
+				<div className={layout}>
+					{summary}
+					<span className="size-4 shrink-0" />
+				</div>
 			</li>
 		);
 	}
 	return (
-		<li className="border-b last:border-b-0">
+		<li>
 			<details className="group">
 				<summary
-					className={`${layout} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
+					className={`${layout} cursor-pointer list-none outline-none hover:bg-muted/60 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset [&::-webkit-details-marker]:hidden`}
 				>
 					{summary}
 					<ChevronDownIcon
 						aria-hidden="true"
-						className="size-4 text-muted-foreground transition-transform group-open:rotate-180"
+						className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
 					/>
 					<span className="sr-only">Lihat perubahan</span>
 				</summary>
-				<div className="px-4 pb-3.5">
+				<div className="px-4 pb-3">
 					<ChangesTable row={row} />
 				</div>
 			</details>
@@ -230,7 +241,7 @@ function EntryList({
 	const [cursors, setCursors] = useState<string[]>([]);
 	const befores = [undefined, ...cursors];
 	return (
-		<ul className="rounded-lg border">
+		<ul className="divide-y border text-xs/relaxed">
 			{befores.map((before, index) => (
 				<EntryPage
 					key={before ?? "first"}
