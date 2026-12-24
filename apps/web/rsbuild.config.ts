@@ -33,6 +33,9 @@ export default defineConfig({
 		},
 	},
 	resolve: { alias: { "@": "./src" } },
+	// A small font would go into the stylesheet as a data: address, which the
+	// CSP refuses: every font is a file of its own (D-36).
+	output: { dataUriLimit: { font: 0 } },
 	splitChunks: {
 		cacheGroups: {
 			// Leaflet and its stylesheet under one name, so the e2e sees, and can
