@@ -99,8 +99,13 @@ export function buildHead(
 	village: SeoVillage | null,
 	origin: string,
 ): Head {
+	// The loader failed: the error page.
 	if (!seo) {
-		return { meta: [{ title: DEFAULT_TITLE }], links: [], scripts: [] };
+		return {
+			meta: [{ title: DEFAULT_TITLE }],
+			links: [icon(village)],
+			scripts: [],
+		};
 	}
 	// No Village yet (the unprepared site): the page's own title, nothing
 	// that names or links a site that does not exist.

@@ -239,10 +239,10 @@ describe("buildHead", () => {
 		expect(meta(indexed, "robots")).toBeUndefined();
 	});
 
-	it("missing seo gives only the default title", () => {
+	it("missing seo gives only the default title and the icon", () => {
 		expect(buildHead(undefined, null, ORIGIN)).toEqual({
 			meta: [{ title: "Pranata" }],
-			links: [],
+			links: [{ rel: "icon", href: "/assets/icon.svg" }],
 			scripts: [],
 		});
 	});

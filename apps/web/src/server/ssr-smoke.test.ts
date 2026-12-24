@@ -177,6 +177,7 @@ describe("start ssr smoke", () => {
 		expect(count(/<main\b/g)).toBe(1);
 		expect(count(/id="konten"/g)).toBe(1);
 		expect(count(/<header\b/g)).toBe(1);
+		expect(count(/<link rel="icon"/g)).toBe(1);
 		expect(out.html).toContain("Maaf, halaman ini sedang tidak dapat dimuat.");
 		expect(out.html).toContain("Langsung ke konten");
 		expect(out.html).toMatch(/<nav\b[^>]*aria-label="Menu utama"/);
