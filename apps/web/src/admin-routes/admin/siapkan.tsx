@@ -22,6 +22,7 @@ import { setCsrfToken } from "@/lib/csrf";
 import { messageFor } from "@/lib/errors";
 import { clearUserDrafts } from "@/lib/local-draft";
 import { can } from "@/lib/permissions";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/siapkan")({
 	component: SetupPage,
@@ -57,7 +58,7 @@ function SetupPage() {
 
 function NotAllowed() {
 	return (
-		<p role="alert" className="text-center text-xs/relaxed">
+		<p role="alert" className="text-xs/relaxed">
 			Desa belum disiapkan. Minta Administrator menyelesaikan penyiapan.
 		</p>
 	);
@@ -120,9 +121,17 @@ function Wizard() {
 
 	return (
 		<div className="flex flex-col gap-4">
-			<p className="text-center text-xs text-muted-foreground">
-				Langkah {step} dari 3
-			</p>
+			<div className="grid gap-2">
+				<p className="text-xs text-muted-foreground">Langkah {step} dari 3</p>
+				<div aria-hidden="true" className="grid grid-cols-3 gap-1">
+					{([1, 2, 3] as const).map((n) => (
+						<span
+							key={n}
+							className={cn("h-1", n <= step ? "bg-primary" : "bg-border")}
+						/>
+					))}
+				</div>
+			</div>
 			{step === 1 ? (
 				<CodeStep
 					code={code}
@@ -185,7 +194,7 @@ function Wizard() {
 				type="button"
 				variant="ghost"
 				size="sm"
-				className="self-center"
+				className="-ml-2.5 self-start"
 				disabled={logout.isPending}
 				onClick={() => logout.mutate()}
 			>
@@ -225,12 +234,12 @@ function CodeStep({
 				<h2
 					id="langkah-kode"
 					tabIndex={-1}
-					className="text-lg font-semibold outline-none"
+					className="text-sm font-medium outline-none"
 				>
 					Kode desa
 				</h2>
-				<div className="flex flex-col gap-1 rounded-lg border p-4">
-					<p className="font-semibold">Desa {village.village}</p>
+				<div className="flex flex-col gap-1 border p-4">
+					<p className="font-medium">Desa {village.village}</p>
 					<p className="text-xs/relaxed">
 						Kec. {village.district}, {village.regency}, {village.province}
 					</p>
@@ -258,7 +267,7 @@ function CodeStep({
 			<h2
 				id="langkah-kode"
 				tabIndex={-1}
-				className="text-lg font-semibold outline-none"
+				className="text-sm font-medium outline-none"
 			>
 				Kode desa
 			</h2>
@@ -314,7 +323,7 @@ function AreaStep({
 			<h2
 				id="langkah-wilayah"
 				tabIndex={-1}
-				className="text-lg font-semibold outline-none"
+				className="text-sm font-medium outline-none"
 			>
 				Wilayah
 			</h2>
@@ -394,11 +403,11 @@ function SummaryStep({
 			<h2
 				id="langkah-selesai"
 				tabIndex={-1}
-				className="text-lg font-semibold outline-none"
+				className="text-sm font-medium outline-none"
 			>
 				Selesai
 			</h2>
-			<dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-lg border p-4 text-xs/relaxed">
+			<dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border p-4 text-xs/relaxed">
 				<dt className="text-muted-foreground">Desa</dt>
 				<dd>
 					{village.village}, Kec. {village.district}, {village.regency},{" "}

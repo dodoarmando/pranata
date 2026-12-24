@@ -74,7 +74,10 @@ export function keyDelta(key: string): number {
 }
 
 const onDark =
-	"text-white/70 hover:text-white data-active:text-white group-data-[variant=line]/tabs-list:data-active:after:bg-white";
+	"text-white/80 hover:text-white data-active:text-white group-data-[variant=line]/tabs-list:data-active:after:bg-white";
+
+const ARROW =
+	"border-white/50 bg-black/40 text-white hover:bg-black/70 hover:text-white";
 
 // Slides change only on user action: nothing moves on its own (WCAG 2.2.2).
 export function LoginCarousel({
@@ -130,9 +133,11 @@ export function LoginCarousel({
 				</Tabs>
 				<div>
 					<div aria-live="polite" className="max-w-lg">
-						<h2 className="mb-3 text-3xl font-medium">{slide.title}</h2>
+						<h2 className="mb-2 text-2xl font-medium tracking-tight">
+							{slide.title}
+						</h2>
 						{slide.description ? (
-							<p className="text-lg text-white/90">{slide.description}</p>
+							<p className="text-sm/relaxed">{slide.description}</p>
 						) : null}
 					</div>
 					<div className="mt-6 flex items-center justify-between">
@@ -141,8 +146,8 @@ export function LoginCarousel({
 								<span
 									key={s.id ?? s.tab}
 									className={cn(
-										"h-1 rounded-full bg-white transition-[width,opacity] motion-reduce:transition-none",
-										i === current ? "w-24 opacity-100" : "w-1 opacity-30",
+										"h-1 bg-white transition-[width,opacity] motion-reduce:transition-none",
+										i === current ? "w-16 opacity-100" : "w-4 opacity-40",
 									)}
 								/>
 							))}
@@ -153,7 +158,7 @@ export function LoginCarousel({
 								variant="ghost"
 								size="icon-lg"
 								aria-label="Foto sebelumnya"
-								className="rounded-full border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+								className={ARROW}
 								onClick={() => go(-1)}
 							>
 								<ChevronLeftIcon />
@@ -163,7 +168,7 @@ export function LoginCarousel({
 								variant="ghost"
 								size="icon-lg"
 								aria-label="Foto berikutnya"
-								className="rounded-full border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+								className={ARROW}
 								onClick={() => go(1)}
 							>
 								<ChevronRightIcon />
