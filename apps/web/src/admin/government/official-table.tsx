@@ -1,3 +1,4 @@
+import { DataTable } from "@/admin/data-table";
 import {
 	useDeactivateOfficial,
 	useReactivateOfficial,
@@ -5,14 +6,6 @@ import {
 import type { OfficialSummary } from "@/api/generated/model";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import {
-	Table,
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "@/components/ui/table";
 import {
 	ActiveToggleItem,
 	Empty,
@@ -37,60 +30,48 @@ export function OfficialTable({
 
 	if (rows.length === 0) return <Empty>Belum ada perangkat desa.</Empty>;
 	return (
-		<Table>
-			<TableHeader>
-				<TableRow>
-					<TableHead>Perangkat desa</TableHead>
-					<TableHead>Menjabat sebagai</TableHead>
-					<TableHead>Status</TableHead>
-					<TableHead>
-						<span className="sr-only">Aksi</span>
-					</TableHead>
-				</TableRow>
-			</TableHeader>
-			<TableBody>
-				{rows.map((row) => (
-					<TableRow key={row.id}>
-						<TableCell>
-							<OfficialCell official={row} />
-						</TableCell>
-						<TableCell>
-							{row.positions.length > 0 ? (
-								row.positions.join(", ")
-							) : (
-								<span className="text-muted-foreground">—</span>
-							)}
-						</TableCell>
-						<TableCell>
-							<Badge variant={row.is_active ? "outline" : "secondary"}>
-								{row.is_active ? "Aktif" : "Nonaktif"}
-							</Badge>
-						</TableCell>
-						<TableCell className="text-right">
-							<RowMenu label={`Menu ${row.name}`}>
-								<DropdownMenuItem onClick={() => onEdit(row)}>
-									Ubah
-								</DropdownMenuItem>
-								<ActiveToggleItem
-									isActive={row.is_active}
-									onDeactivate={() =>
-										void run(
-											() => deactivate.mutateAsync({ id: row.id }),
-											`${row.name} dinonaktifkan.`,
-										)
-									}
-									onReactivate={() =>
-										void run(
-											() => reactivate.mutateAsync({ id: row.id }),
-											`${row.name} diaktifkan kembali.`,
-										)
-									}
-								/>
-							</RowMenu>
-						</TableCell>
-					</TableRow>
-				))}
-			</TableBody>
-		</Table>
+		<DataTable
+			rows={rows}
+			rowKey={(row) => row.id}
+			columns={[
+				{
+					header: "Perangkat desa",
+					cell: (row) => <OfficialCell official={row} />,
+				},
+				{
+					header: "Menjabat sebagai",
+					cell: (row) =>
+						row.positions.length > 0 ? row.positions.join(", ") : null,
+				},
+				{
+					header: "Status",
+					cell: (row) => (
+						<Badge variant={row.is_active ? "outline" : "secondary"}>
+							{row.is_active ? "Aktif" : "Nonaktif"}
+						</Badge>
+					),
+				},
+			]}
+			menu={(row) => (
+				<RowMenu label={`Menu ${row.name}`}>
+					<DropdownMenuItem onClick={() => onEdit(row)}>Ubah</DropdownMenuItem>
+					<ActiveToggleItem
+						isActive={row.is_active}
+						onDeactivate={() =>
+							void run(
+								() => deactivate.mutateAsync({ id: row.id }),
+								`${row.name} dinonaktifkan.`,
+							)
+						}
+						onReactivate={() =>
+							void run(
+								() => reactivate.mutateAsync({ id: row.id }),
+								`${row.name} diaktifkan kembali.`,
+							)
+						}
+					/>
+				</RowMenu>
+			)}
+		/>
 	);
 }
