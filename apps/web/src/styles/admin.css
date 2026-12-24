@@ -1,0 +1,18 @@
+/*
+ * The admin app's stylesheet (ADR 0010): the admin, /masuk and /akses. Its
+ * utilities come from everything but the public site's own files.
+ */
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+@import "@fontsource-variable/geist";
+@import "./theme.css";
+@import "./admin/tokens.css";
+@import "./admin/rich-text-editor.css";
+
+@source "../admin";
+@source "../admin-app";
+@source "../admin-routes";
+@source "../components";
+@source "../lib";
+@source not "../components/site";
+@source not "../components/ui/site.tsx";

@@ -1,0 +1,46 @@
+/*
+ * Public surface tokens follow the village site prototype (green primary, 4px radius).
+ * The site layout overrides `--primary` with the Village's colour; registering it
+ * as a colour makes its computed value a colour the derived tokens can mix.
+ */
+@property --primary {
+	syntax: "<color>";
+	inherits: true;
+	initial-value: #006d4b;
+}
+
+:root {
+	--background: #ffffff;
+	--foreground: #0a0a0a;
+	--card: #ffffff;
+	--card-foreground: #0a0a0a;
+	--popover: #ffffff;
+	--popover-foreground: #0a0a0a;
+	--primary: #006d4b;
+	--primary-foreground: #ffffff;
+	--secondary: #e8f3ee;
+	--secondary-foreground: #00513a;
+	--muted: #f5f5f5;
+	--muted-foreground: #636363;
+	--accent: #e8f3ee;
+	--accent-foreground: #00513a;
+	--destructive: #b42318;
+	--border: #dedede;
+	--input: #dedede;
+	--radius: 4px;
+	--sidebar: #f5f5f5;
+	--sidebar-foreground: #0a0a0a;
+	--sidebar-primary: #006d4b;
+	--sidebar-primary-foreground: #ffffff;
+	--sidebar-accent: #e8f3ee;
+	--sidebar-accent-foreground: #00513a;
+	--sidebar-border: #dedede;
+	--sidebar-ring: #006d4b;
+}
+
+/* Derived from --primary where it is set, so a Village colour carries over. */
+:root,
+.site {
+	--primary-dark: color-mix(in oklch, var(--primary), black 25%);
+	--ring: color-mix(in oklch, var(--primary) 90%, white);
+}
