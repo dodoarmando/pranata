@@ -58,7 +58,7 @@ export type AdminPath =
 interface Screen {
 	label: string;
 	icon: LucideIcon;
-	// The page of the public site this screen feeds, for "Lihat di situs".
+	// The page of the public site this screen feeds, for "Lihat situs".
 	site?: string;
 }
 
