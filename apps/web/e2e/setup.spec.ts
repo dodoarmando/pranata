@@ -32,7 +32,7 @@ async function checkCode(page: Page, code: string) {
 	await page.getByRole("button", { name: "Periksa" }).click();
 }
 
-// Walks a fresh wizard to step 3 ("Selesai").
+// Walks a fresh wizard to step 3 ("Periksa kembali").
 async function reachSummary(page: Page, term: string, hasRw: boolean) {
 	await page.goto("/admin/siapkan");
 	await checkCode(page, FIXTURE_CODE);
@@ -45,7 +45,9 @@ async function reachSummary(page: Page, term: string, hasRw: boolean) {
 		await page.getByRole("checkbox", { name: "Desa memakai RW" }).click();
 	}
 	await page.getByRole("button", { name: "Lanjut" }).click();
-	await expect(page.getByRole("heading", { name: "Selesai" })).toBeVisible();
+	await expect(
+		page.getByRole("heading", { name: "Periksa kembali" }),
+	).toBeVisible();
 }
 
 test.describe("setup wizard", () => {
@@ -167,7 +169,9 @@ test.describe("setup wizard", () => {
 		await page.getByRole("button", { name: "Lanjut" }).click();
 		await expect(page.getByRole("heading", { name: "Wilayah" })).toBeFocused();
 		await page.getByRole("button", { name: "Lanjut" }).click();
-		await expect(page.getByRole("heading", { name: "Selesai" })).toBeFocused();
+		await expect(
+			page.getByRole("heading", { name: "Periksa kembali" }),
+		).toBeFocused();
 		await page.getByRole("button", { name: "Kembali" }).click();
 		await expect(page.getByRole("heading", { name: "Wilayah" })).toBeFocused();
 		await page.getByRole("button", { name: "Kembali" }).click();
@@ -185,7 +189,9 @@ test.describe("setup wizard", () => {
 		await page.getByRole("button", { name: "Lanjut" }).click();
 		await expect(signOut).toBeVisible();
 		await page.getByRole("button", { name: "Lanjut" }).click();
-		await expect(page.getByRole("heading", { name: "Selesai" })).toBeVisible();
+		await expect(
+			page.getByRole("heading", { name: "Periksa kembali" }),
+		).toBeVisible();
 		await signOut.click();
 		await expect(page).toHaveURL(/\/masuk$/);
 
@@ -211,7 +217,9 @@ test.describe("setup wizard", () => {
 		);
 		expect((await analyzeAxe(page)).violations, "step 2").toEqual([]);
 		await page.getByRole("button", { name: "Lanjut" }).click();
-		await expect(page.getByRole("heading", { name: "Selesai" })).toBeVisible();
+		await expect(
+			page.getByRole("heading", { name: "Periksa kembali" }),
+		).toBeVisible();
 		expect((await analyzeAxe(page)).violations, "step 3").toEqual([]);
 	});
 
