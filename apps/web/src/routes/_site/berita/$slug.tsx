@@ -77,50 +77,54 @@ function NewsPost() {
 					{ label: post.title },
 				]}
 			/>
-			<article className="site-article">
-				<p className="site-article-meta">
-					<a href={`/berita?kategori=${post.category.id}`}>
-						{post.category.name}
-					</a>
-					<time dateTime={post.published_at}>
-						{longDate(post.published_at, village.time_zone)}
-					</time>
-				</p>
-				{post.cover ? (
-					<figure className="site-cover">
-						<MediaImage
-							media={post.cover}
-							sizes="(min-width: 50rem) 48rem, 100vw"
-							alt={post.cover.alt ?? ""}
-							eager
-						/>
-						{post.cover_caption ? (
-							<figcaption>{post.cover_caption}</figcaption>
-						) : null}
-					</figure>
-				) : null}
-				<RichText html={post.html} />
-				<ShareLinks title={post.title} url={url} />
-			</article>
-			{more.length ? (
-				<section className="site-sec site-more" aria-labelledby="lainnya">
-					<div className="site-wrap">
-						<h2 id="lainnya">Berita lainnya</h2>
-						<ul className="site-news-list">
-							{more.map((item) => (
-								<li key={item.slug}>
-									<NewsCard
-										post={item}
-										zone={village.time_zone}
-										sizes="(min-width: 48rem) 20rem, 100vw"
-										level={3}
-									/>
-								</li>
-							))}
-						</ul>
-					</div>
-				</section>
-			) : null}
+			<div className="site-wrap site-article">
+				<article>
+					<p className="site-meta">
+						<time dateTime={post.published_at}>
+							{longDate(post.published_at, village.time_zone)}
+						</time>
+						<a href={`/berita?kategori=${post.category.id}`}>
+							{post.category.name}
+						</a>
+					</p>
+					{post.cover ? (
+						<figure className="site-cover">
+							<MediaImage
+								media={post.cover}
+								sizes="(min-width: 50rem) 46rem, 100vw"
+								alt={post.cover.alt ?? ""}
+								eager
+							/>
+							{post.cover_caption ? (
+								<figcaption>{post.cover_caption}</figcaption>
+							) : null}
+						</figure>
+					) : null}
+					<RichText html={post.html} />
+				</article>
+				<div className="site-aside is-wide">
+					<ShareLinks title={post.title} url={url} />
+					{more.length ? (
+						<section aria-labelledby="lainnya">
+							<h2 id="lainnya" className="site-display">
+								Berita lainnya
+							</h2>
+							<ul className="site-list">
+								{more.map((item) => (
+									<li key={item.slug}>
+										<NewsCard
+											post={item}
+											zone={village.time_zone}
+											sizes="8rem"
+											level={3}
+										/>
+									</li>
+								))}
+							</ul>
+						</section>
+					) : null}
+				</div>
+			</div>
 		</>
 	);
 }

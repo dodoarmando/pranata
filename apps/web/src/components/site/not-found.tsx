@@ -8,9 +8,6 @@ const LINKS = [
 	{ label: "Kontak", to: "/kontak" },
 ];
 
-const LINK =
-	"site-btn inline-flex min-h-11 items-center rounded-lg border border-border bg-background px-4 font-medium text-foreground hover:bg-muted";
-
 // The 404 page. The site layout shows it for an unknown address, and the
 // router for a route outside the layout. It needs no loader data.
 export function NotFound() {
@@ -24,7 +21,7 @@ export function NotFound() {
 				]}
 				lead="Alamat yang Anda buka tidak ada atau sudah dipindahkan."
 			/>
-			<div className="mx-auto grid w-[min(100%-2rem,75rem)] gap-8 pb-16 md:w-[min(100%-4rem,75rem)]">
+			<div className="mx-auto grid w-[min(100%-2rem,75rem)] gap-8 py-10 md:w-[min(100%-4rem,75rem)] md:py-14">
 				<search className="max-w-xl">
 					<form action="/cari" method="get" className="grid gap-2">
 						<label htmlFor="cari-404" className="font-medium">
@@ -48,7 +45,7 @@ export function NotFound() {
 					<ul className="flex flex-wrap gap-3">
 						{LINKS.map((link) => (
 							<li key={link.to}>
-								<a href={link.to} className={LINK}>
+								<a href={link.to} className="site-btn site-btn-outline">
 									{link.label}
 								</a>
 							</li>

@@ -167,10 +167,10 @@ function Realisation({
 	return (
 		<section className="site-sec" aria-labelledby="realisasi-judul">
 			<div className="site-wrap">
-				<h2 id="realisasi-judul" className="site-h2">
+				<h2 id="realisasi-judul" className="site-display site-h2">
 					Realisasi Semester {semester === 1 ? "I" : "II"}
 				</h2>
-				<p className="site-sub">Dibandingkan dengan anggaran setiap pos.</p>
+				<p className="site-version">Dibandingkan dengan anggaran setiap pos.</p>
 				<div className="site-budget">
 					{[
 						{ title: "Pendapatan", lines: INCOME, total: totals.income },
@@ -214,7 +214,7 @@ function Apbdes() {
 	if (!apbdes) {
 		return (
 			<>
-				<PageHero title="APBDes" crumbs={crumbs} lead={LEAD} />
+				<PageHero title="APBDes" crumbs={crumbs} lead={LEAD} tab="/apbdes" />
 				<section className="site-sec" aria-label="APBDes">
 					<div className="site-wrap">
 						<p className="site-empty">APBDes belum diterbitkan.</p>
@@ -236,15 +236,12 @@ function Apbdes() {
 				title={`APBDes Tahun ${apbdes.fiscal_year}`}
 				crumbs={crumbs}
 				lead={LEAD}
+				tab="/apbdes"
 			/>
 			<section className="site-sec" aria-label="Anggaran">
 				<div className="site-wrap">
-					<p className="site-sub">
-						Versi {version.number === 1 ? "awal" : "Perubahan"}, ditetapkan{" "}
-						{longDate(version.adopted_on, village.time_zone)}.
-					</p>
 					{apbdes.years.length > 1 ? (
-						<div className="site-bar-tools">
+						<div className="site-tools">
 							<Chips
 								label="Pilih tahun"
 								items={chips}
@@ -252,6 +249,10 @@ function Apbdes() {
 							/>
 						</div>
 					) : null}
+					<p className="site-version">
+						Versi {version.number === 1 ? "awal" : "Perubahan"}, ditetapkan{" "}
+						{longDate(version.adopted_on, village.time_zone)}.
+					</p>
 					<Budget apbdes={apbdes} />
 				</div>
 			</section>

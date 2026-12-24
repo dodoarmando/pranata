@@ -112,7 +112,7 @@ function SearchResults() {
 			/>
 			<section className="site-sec" aria-label="Hasil pencarian">
 				<div className="site-wrap">
-					<div className="site-bar-tools">
+					<div className="site-tools">
 						<search>
 							<form action="/cari" method="get" className="site-search">
 								{kind ? (
@@ -153,15 +153,15 @@ function SearchResults() {
 								const to = hitHref(hit);
 								const title = to ? <a href={to}>{hit.title}</a> : hit.title;
 								return (
-									<li key={key} className="home-card">
-										<div>
-											<p className="site-hit-kind">{KIND_LABELS[hit.kind]}</p>
-											<h2>{title}</h2>
-											<p>{hit.excerpt}</p>
-											{hit.date ? (
-												<small>{longDate(hit.date, village.time_zone)}</small>
-											) : null}
-										</div>
+									<li key={key}>
+										<h2>{title}</h2>
+										<p>{hit.excerpt}</p>
+										<p className="site-tag">
+											{KIND_LABELS[hit.kind]}
+											{hit.date
+												? `, ${longDate(hit.date, village.time_zone)}`
+												: null}
+										</p>
 									</li>
 								);
 							})}

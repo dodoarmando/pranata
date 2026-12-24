@@ -48,6 +48,7 @@ function IndeksDesa() {
 					{ label: "Indeks Desa" },
 				]}
 				lead={LEAD}
+				tab="/indeks-desa"
 			/>
 			<section className="site-sec" aria-label="Riwayat Indeks Desa">
 				<div className="site-wrap">

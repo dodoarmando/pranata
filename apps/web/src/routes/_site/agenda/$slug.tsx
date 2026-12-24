@@ -63,50 +63,54 @@ function EventPage() {
 					{ label: event.title },
 				]}
 			/>
-			<article className="site-article">
-				{event.cancelled ? (
-					<p className="site-alert">
-						<IconAlert />
+			<div className="site-wrap site-article">
+				<article>
+					{event.cancelled ? (
+						<p className="site-alert">
+							<IconAlert />
+							<span>
+								<strong>Dibatalkan.</strong>
+								{event.cancellation_note ? ` ${event.cancellation_note}` : null}
+							</span>
+						</p>
+					) : null}
+					<p className="site-meta">
 						<span>
-							<strong>Dibatalkan.</strong>
-							{event.cancellation_note ? ` ${event.cancellation_note}` : null}
+							<IconCalendar />
+							<time dateTime={event.starts_at}>
+								{longDate(event.starts_at, zone)}
+							</time>
 						</span>
+						<span>
+							<IconClock />
+							{clock(event.starts_at, zone)}
+							{" – "}
+							{clock(event.ends_at, zone)}
+						</span>
+						<span>
+							<IconPin />
+							{event.location}
+						</span>
+						<a href={`/agenda?kategori=${event.category.id}`}>
+							{event.category.name}
+						</a>
 					</p>
-				) : null}
-				<p className="site-metas site-article-meta">
-					<span>
-						<IconCalendar />
-						<time dateTime={event.starts_at}>
-							{longDate(event.starts_at, zone)}
-						</time>
-					</span>
-					<span>
-						<IconClock />
-						{clock(event.starts_at, zone)}
-						{" – "}
-						{clock(event.ends_at, zone)}
-					</span>
-					<span>
-						<IconPin />
-						{event.location}
-					</span>
-					<a href={`/agenda?kategori=${event.category.id}`}>
-						{event.category.name}
-					</a>
-				</p>
-				{event.cover ? (
-					<figure className="site-cover">
-						<MediaImage
-							media={event.cover}
-							sizes="(min-width: 50rem) 48rem, 100vw"
-							alt={event.cover.alt ?? ""}
-							eager
-						/>
-					</figure>
-				) : null}
-				<RichText html={event.html} />
-				<ShareLinks title={event.title} url={url} />
-			</article>
+					{event.cover ? (
+						<figure className="site-cover">
+							<MediaImage
+								media={event.cover}
+								sizes="(min-width: 50rem) 46rem, 100vw"
+								alt={event.cover.alt ?? ""}
+								eager
+							/>
+						</figure>
+					) : null}
+					<RichText html={event.html} />
+				</article>
+				<div className="site-aside">
+					<ShareLinks title={event.title} url={url} />
+				</div>
+			</div>
 		</>
 	);
 }

@@ -49,13 +49,17 @@ function Announcement() {
 					{ label: item.title },
 				]}
 			/>
-			<article className="site-article">
-				<p className="site-notice-period site-article-meta">
-					<IconCalendar />
-					Berlaku {period(item.starts_on, item.ends_on)}
-				</p>
-				<RichText html={item.html} />
-			</article>
+			<div className="site-wrap site-article">
+				<article>
+					<p className="site-meta">
+						<span>
+							<IconCalendar />
+							Berlaku {period(item.starts_on, item.ends_on)}
+						</span>
+					</p>
+					<RichText html={item.html} />
+				</article>
+			</div>
 		</>
 	);
 }

@@ -5,11 +5,10 @@ import { getPublicPage } from "@/api/public/client";
 import { NotFound } from "@/components/site/not-found";
 import { PageHero } from "@/components/site/page-hero";
 import { RichText } from "@/components/site/rich-text";
-import { SideNav } from "@/components/site/side-nav";
 import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { longDate } from "@/lib/site/format";
 import { loadDetail } from "@/lib/site/load-detail";
-import { buildMenu, pageGroup } from "@/lib/site/menu";
+import { buildMenu, groupOf } from "@/lib/site/menu";
 import { seoHead } from "@/lib/site/route-options";
 import { type Seo, textFromHtml } from "@/lib/site/seo";
 
@@ -38,9 +37,10 @@ export const Route = createFileRoute("/_site/halaman/$slug")({
 function PagePage() {
 	const { village, menuPages } = useLoaderData({ from: "/_site" });
 	const { page } = Route.useLoaderData();
+	const address = `/halaman/${page.slug}`;
 	const group = useMemo(
-		() => pageGroup(buildMenu(menuPages), page.slug),
-		[menuPages, page.slug],
+		() => groupOf(buildMenu(menuPages), address),
+		[menuPages, address],
 	);
 	if (!village) return null;
 
@@ -53,18 +53,14 @@ function PagePage() {
 					...(group ? [{ label: group.label }] : []),
 					{ label: page.title },
 				]}
+				tab={address}
 			/>
-			<div className="site-wrap site-side-layout">
-				<article className="site-sec">
-					<RichText html={page.html} />
-					<p className="site-sub">
-						Terakhir diperbarui {longDate(page.updated_at, village.time_zone)}.
-					</p>
-				</article>
-				{group ? (
-					<SideNav group={group} current={`/halaman/${page.slug}`} />
-				) : null}
-			</div>
+			<article className="site-wrap site-sec">
+				<RichText html={page.html} />
+				<p className="site-updated">
+					Terakhir diperbarui {longDate(page.updated_at, village.time_zone)}.
+				</p>
+			</article>
 		</>
 	);
 }

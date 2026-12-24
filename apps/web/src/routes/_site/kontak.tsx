@@ -2,13 +2,16 @@ import { createFileRoute, useLoaderData } from "@tanstack/react-router";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { getPublicContacts, getPublicVillageMap } from "@/api/public/client";
 import type { VillageProfile } from "@/api/public/model";
+import { ContactRow } from "@/components/site/contact-row";
 import { IconExternal } from "@/components/site/icons/external";
 import { IconMail } from "@/components/site/icons/mail";
 import { IconPhone } from "@/components/site/icons/phone";
 import { IconPin } from "@/components/site/icons/pin";
+import { IconWhatsapp } from "@/components/site/icons/whatsapp";
 import { PageHero } from "@/components/site/page-hero";
 import { groupOfficeHours } from "@/lib/office-hours";
 import { regencyLabel } from "@/lib/region-labels";
+import { telHref, whatsappHref } from "@/lib/site/contact";
 import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { keyed } from "@/lib/site/keys";
 import { optional } from "@/lib/site/optional";
@@ -61,9 +64,11 @@ function OfficeCard({
 		.join(", ");
 	const hours = office_hours.length ? groupOfficeHours(office_hours) : [];
 	return (
-		<section className="home-card site-office" aria-labelledby="kantor-judul">
-			<h2 id="kantor-judul">Kantor Desa {village.name}</h2>
-			<ul className="site-info">
+		<section className="site-office" aria-labelledby="kantor-judul">
+			<h2 id="kantor-judul" className="site-display">
+				Kantor Desa {village.name}
+			</h2>
+			<ul className="site-contact">
 				<li>
 					<IconPin />
 					<address>{place}</address>
@@ -71,8 +76,18 @@ function OfficeCard({
 				{office.phone ? (
 					<li>
 						<IconPhone />
-						<a href={`tel:${office.phone.replace(/[^\d+]/g, "")}`}>
-							{office.phone}
+						<a href={telHref(office.phone)}>{office.phone}</a>
+					</li>
+				) : null}
+				{office.whatsapp ? (
+					<li>
+						<IconWhatsapp />
+						<a
+							href={whatsappHref(office.whatsapp)}
+							target="_blank"
+							rel="noopener"
+						>
+							{office.whatsapp} (WhatsApp)
 						</a>
 					</li>
 				) : null}
@@ -84,7 +99,7 @@ function OfficeCard({
 				) : null}
 			</ul>
 			{hours.length ? (
-				<dl className="site-facts">
+				<dl className="site-hours">
 					{hours.map((run) => (
 						<div key={run.days}>
 							<dt>{run.days}</dt>
@@ -102,7 +117,6 @@ function OfficeCard({
 					rel="noopener"
 					className="site-btn site-btn-outline"
 				>
-					<IconPin />
 					Buka di peta
 					<IconExternal />
 				</a>
@@ -127,35 +141,24 @@ function Contacts() {
 				lead={LEAD}
 			/>
 			<section className="site-sec" aria-label="Kontak">
-				<div className="site-wrap site-side-layout">
+				<div className="site-wrap site-contacts">
 					<div className="site-groups">
 						{groups.length ? (
 							groups.map(({ category, contacts }) => (
 								<section key={category.id} aria-labelledby={`g-${category.id}`}>
-									<h2 id={`g-${category.id}`} className="site-h2">
+									<h2 id={`g-${category.id}`} className="site-display site-h2">
 										{category.name}
 									</h2>
-									<ul className="home-rows site-rows">
+									<ul className="site-list">
 										{keyed(
 											contacts,
 											(contact) => `${contact.name}${contact.tel}`,
-										).map(({ key, item: contact }) => (
-											<li key={key} className="home-card">
-												<div>
-													<h3>{contact.name}</h3>
-													{contact.description ? (
-														<p>{contact.description}</p>
-													) : null}
-												</div>
-												<a
-													href={contact.tel}
-													aria-label={`Telepon ${contact.name}, ${contact.phone}`}
-													className="site-btn site-btn-outline"
-												>
-													<IconPhone />
-													{contact.phone}
-												</a>
-											</li>
+										).map(({ key, item }) => (
+											<ContactRow
+												key={key}
+												contact={item}
+												note={item.description}
+											/>
 										))}
 									</ul>
 								</section>

@@ -2,13 +2,11 @@ import { createFileRoute, useLoaderData } from "@tanstack/react-router";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { getPublicCategories, listPublicEvents } from "@/api/public/client";
 import { type Chip, Chips } from "@/components/site/chips";
-import { IconClock } from "@/components/site/icons/clock";
-import { IconPin } from "@/components/site/icons/pin";
+import { EventRow } from "@/components/site/event-row";
 import { PageHero } from "@/components/site/page-hero";
 import { Pagination } from "@/components/site/pagination";
 import { type DocumentTarget, loadDocument } from "@/lib/site/document-load";
 import { categoryChips, knownCategory } from "@/lib/site/filters";
-import { clock, dayBlock } from "@/lib/site/format";
 import { optional } from "@/lib/site/optional";
 import { pageParam } from "@/lib/site/pagination";
 import {
@@ -99,10 +97,11 @@ function Agenda() {
 				title="Agenda kegiatan"
 				crumbs={[{ label: "Beranda", to: "/" }, { label: "Agenda" }]}
 				lead={LEAD}
+				tab="/agenda"
 			/>
 			<section className="site-sec" aria-label="Daftar agenda">
 				<div className="site-wrap">
-					<div className="site-bar-tools">
+					<div className="site-tools">
 						<Chips
 							label="Saring waktu"
 							items={tabs}
@@ -113,44 +112,12 @@ function Agenda() {
 						) : null}
 					</div>
 					{items.length ? (
-						<ul className="site-agenda">
-							{items.map((event) => {
-								const date = dayBlock(event.starts_at, village.time_zone);
-								return (
-									<li key={event.slug}>
-										<a
-											href={`/agenda/${event.slug}`}
-											className={`site-agenda-row${event.cancelled ? " is-cancelled" : ""}`}
-										>
-											<time className="site-cal" dateTime={event.starts_at}>
-												<b>{date.day}</b>
-												<span>{date.month}</span>
-											</time>
-											<div>
-												<p className="site-agenda-tags">
-													<span className="site-tag">
-														{event.category.name}
-													</span>
-													{event.cancelled ? (
-														<span className="home-badge">Dibatalkan</span>
-													) : null}
-												</p>
-												<h2>{event.title}</h2>
-												<p className="site-metas">
-													<span>
-														<IconClock />
-														{clock(event.starts_at, village.time_zone)}
-													</span>
-													<span>
-														<IconPin />
-														{event.location}
-													</span>
-												</p>
-											</div>
-										</a>
-									</li>
-								);
-							})}
+						<ul className="site-list site-agenda">
+							{items.map((event) => (
+								<li key={event.slug}>
+									<EventRow event={event} zone={village.time_zone} level={2} />
+								</li>
+							))}
 						</ul>
 					) : pastEnd ? (
 						<div className="site-empty">
