@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 
 export interface IssuedLink {
 	displayName: string;
+	username: string;
 	url: string;
 }
 
@@ -60,6 +61,10 @@ export function AccessLinkDialog({
 								ditampilkan lagi.
 							</DialogDescription>
 						</DialogHeader>
+						<p>
+							Beri tahu juga nama penggunanya untuk masuk:{" "}
+							<strong className="font-semibold">{link.username}</strong>
+						</p>
 						<div className="grid gap-2">
 							<Label htmlFor="access-link-url" className="sr-only">
 								Tautan akses

@@ -365,6 +365,9 @@ test.describe("news posts", () => {
 		await page
 			.getByRole("textbox", { name: "Isi" })
 			.fill("Warga membersihkan parit.");
+		// From the top: axe counts a button half scrolled under the top bar as
+		// too small a target.
+		await page.evaluate(() => window.scrollTo(0, 0));
 
 		const more = page.getByRole("button", { name: "Tindakan lain" });
 		const menu = page.getByRole("menu");

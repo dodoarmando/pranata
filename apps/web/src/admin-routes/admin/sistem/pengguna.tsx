@@ -174,6 +174,7 @@ function UsersPage() {
 				onCreated={(created) =>
 					setLink({
 						displayName: created.user.display_name,
+						username: created.user.username,
 						url: created.access_link.url,
 					})
 				}
@@ -235,7 +236,11 @@ function UserMenu({
 	async function issueLink() {
 		try {
 			const issued = await sudo(() => issue.mutateAsync({ id: user.id }));
-			onLink({ displayName: user.display_name, url: issued.url });
+			onLink({
+				displayName: user.display_name,
+				username: user.username,
+				url: issued.url,
+			});
 			// The dialog now holds the URL; do not keep it in the cache.
 			issue.reset();
 		} catch (error) {

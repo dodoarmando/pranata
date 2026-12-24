@@ -406,7 +406,7 @@ function TenureForm({
 					{error}
 				</p>
 			) : null}
-			<DialogFooter>
+			<DialogFooter className="sticky -bottom-4 -mx-4 -mb-4 border-t bg-popover px-4 py-3">
 				<Button type="button" variant="outline" onClick={onClose}>
 					Batal
 				</Button>

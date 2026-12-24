@@ -65,6 +65,11 @@
 	--color-sidebar-ring: var(--sidebar-ring);
 }
 
+/* A field the browser scrolls to stays clear of the bars above and below. */
+html {
+	scroll-padding-block: 4rem 6rem;
+}
+
 @utility no-scrollbar {
 	scrollbar-width: none;
 	&::-webkit-scrollbar {

@@ -202,8 +202,7 @@ function GroupRail({
 				<SidebarMenuItem key={group.label}>
 					<DropdownMenu>
 						<DropdownMenuTrigger
-							openOnHover
-							delay={120}
+							title={group.label}
 							render={
 								<SidebarMenuButton
 									isActive={group.label === current}

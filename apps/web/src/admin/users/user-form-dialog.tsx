@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { useSudo } from "@/admin/sudo";
 import { SudoCancelled } from "@/admin/sudo-retry";
 import { SECRET_RESULT } from "@/admin/users/secret-result";
-import { errorCode } from "@/api/fetcher";
+import { ApiError, errorCode } from "@/api/fetcher";
 import {
 	getListOfficialsQueryKey,
 	useListOfficials,
@@ -31,7 +31,12 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import {
+	Field,
+	FieldDescription,
+	FieldError,
+	FieldLabel,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
 	Select,
@@ -158,6 +163,7 @@ function UserForm({
 	const isSelf = editing?.id === me.id;
 	const [displayName, setDisplayName] = useState(editing?.display_name ?? "");
 	const [username, setUsername] = useState("");
+	const [usernameError, setUsernameError] = useState<string | null>(null);
 	const [roleId, setRoleId] = useState<string | null>(editing?.role.id ?? null);
 	const [officialId, setOfficialId] = useState<string | null>(
 		editing?.official?.id ?? null,
@@ -184,6 +190,7 @@ function UserForm({
 	async function submit(event: FormEvent) {
 		event.preventDefault();
 		if (!roleId) return;
+		setUsernameError(null);
 		try {
 			if (editing) {
 				await sudo(() =>
@@ -223,6 +230,15 @@ function UserForm({
 			]);
 		} catch (error) {
 			if (error instanceof SudoCancelled) return;
+			const taken = errorCode(error) === "username_taken";
+			const refused =
+				error instanceof ApiError
+					? error.problem?.errors?.find((one) => one.field === "username")
+					: undefined;
+			if (taken || refused) {
+				setUsernameError(messageFor(refused?.code ?? "username_taken"));
+				return;
+			}
 			toast.error(messageFor(errorCode(error) ?? "internal_error"));
 		}
 	}
@@ -250,7 +266,7 @@ function UserForm({
 				/>
 			</Field>
 			{editing ? null : (
-				<Field>
+				<Field data-invalid={usernameError ? true : undefined}>
 					<FieldLabel htmlFor="user-username">Nama pengguna</FieldLabel>
 					<Input
 						id="user-username"
@@ -259,9 +275,14 @@ function UserForm({
 						autoCapitalize="none"
 						spellCheck={false}
 						value={username}
+						aria-invalid={usernameError ? true : undefined}
+						aria-describedby="user-username-hint"
 						onChange={(e) => setUsername(e.target.value)}
 					/>
-					<FieldDescription>
+					{usernameError ? (
+						<FieldError role="alert">{usernameError}</FieldError>
+					) : null}
+					<FieldDescription id="user-username-hint">
 						Huruf kecil dan angka tanpa spasi, mis. sri.wahyuni. Tidak dapat
 						diubah setelah dibuat.
 					</FieldDescription>
