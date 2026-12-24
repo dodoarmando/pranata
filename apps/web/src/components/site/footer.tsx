@@ -4,8 +4,10 @@ import { IconExternal } from "@/components/site/icons/external";
 import { IconMail } from "@/components/site/icons/mail";
 import { IconPhone } from "@/components/site/icons/phone";
 import { IconPin } from "@/components/site/icons/pin";
+import { IconWhatsapp } from "@/components/site/icons/whatsapp";
 import { groupOfficeHours } from "@/lib/office-hours";
 import { regencyLabel } from "@/lib/region-labels";
+import { telHref, whatsappHref } from "@/lib/site/contact";
 import { zoneAbbreviation } from "@/lib/zone";
 
 const SOCIAL_LABELS: Record<SocialKind, string> = {
@@ -62,8 +64,18 @@ export function SiteFooter({ village }: Readonly<{ village: VillageProfile }>) {
 							{office.phone ? (
 								<li>
 									<IconPhone />
-									<a href={`tel:${office.phone.replace(/[^\d+]/g, "")}`}>
-										{office.phone}
+									<a href={telHref(office.phone)}>{office.phone}</a>
+								</li>
+							) : null}
+							{office.whatsapp ? (
+								<li>
+									<IconWhatsapp />
+									<a
+										href={whatsappHref(office.whatsapp)}
+										target="_blank"
+										rel="noopener"
+									>
+										{office.whatsapp} (WhatsApp)
 									</a>
 								</li>
 							) : null}
@@ -88,7 +100,7 @@ export function SiteFooter({ village }: Readonly<{ village: VillageProfile }>) {
 					</div>
 					{hours.length > 0 ? (
 						<div>
-							<h2>Jam pelayanan</h2>
+							<h2 className="site-display">Jam pelayanan</h2>
 							<dl className="site-hours">
 								{hours.map((run) => (
 									<div key={run.days}>
@@ -104,7 +116,7 @@ export function SiteFooter({ village }: Readonly<{ village: VillageProfile }>) {
 						</div>
 					) : null}
 					<nav aria-label="Tautan situs">
-						<h2>Jelajahi</h2>
+						<h2 className="site-display">Jelajahi</h2>
 						<ul className="site-footer-links">
 							{EXPLORE.map((link) => (
 								<li key={link.to}>
@@ -115,7 +127,7 @@ export function SiteFooter({ village }: Readonly<{ village: VillageProfile }>) {
 					</nav>
 					{settings.service_url ? (
 						<div>
-							<h2>Layanan desa</h2>
+							<h2 className="site-display">Layanan desa</h2>
 							<p>
 								Pengajuan surat dan layanan administrasi kini bisa dilakukan
 								secara daring.
@@ -124,7 +136,7 @@ export function SiteFooter({ village }: Readonly<{ village: VillageProfile }>) {
 								href={settings.service_url}
 								target="_blank"
 								rel="noopener"
-								className="site-btn site-btn-light"
+								className="site-btn site-btn-brass"
 							>
 								Buka Layanan Desa <IconExternal />
 							</a>

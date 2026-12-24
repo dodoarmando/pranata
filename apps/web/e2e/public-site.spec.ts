@@ -65,8 +65,9 @@ test("mobile menu opens, closes on escape and returns focus to its button", asyn
 		await page.keyboard.press("Tab");
 		const covered = await page.evaluate(
 			() =>
-				document.activeElement?.closest("main, footer, .a11y, .site-skip") !==
-				null,
+				document.activeElement?.closest(
+					"main, footer, .a11y-panel, .site-skip",
+				) !== null,
 		);
 		expect(covered, `Tab ${i + 1} reached covered content`).toBe(false);
 	}
@@ -111,20 +112,104 @@ test("nothing closed stays in the way of escape", async ({ page }) => {
 	const panel = page.getByRole("region", { name: "Aksesibilitas" });
 	await expect(panel).toBeVisible();
 
-	// A link to the same page closes the drawer and leaves its group open (the
-	// menu button would close the group too): the group is out of sight, so the
-	// next Escape is the panel's.
+	// The drawer opens with its groups unfolded, and a link to the same page
+	// closes it with them still open: they are out of sight, so the next Escape
+	// is the panel's.
 	const menu = page.getByRole("navigation", { name: "Menu utama" });
 	await page.getByRole("button", { name: "Buka menu" }).click();
 	// Not through `menu`: a closed drawer is out of the accessibility tree.
 	const profil = page.locator("#menu details", { hasText: "Profil Desa" });
-	await profil.locator("summary").click();
 	await profil.getByRole("link", { name: "Visi & Misi" }).click();
 	await expect(menu).toBeHidden();
 	await expect(profil).toHaveJSProperty("open", true);
 
 	await page.keyboard.press("Escape");
 	await expect(panel).toBeHidden();
+});
+
+test("the phone menu shows the whole site at once", async ({ page }) => {
+	await page.goto("/berita", { waitUntil: "networkidle" });
+	await page.getByRole("button", { name: "Buka menu" }).click();
+	const menu = page.getByRole("navigation", { name: "Menu utama" });
+	const groups = menu.locator("details");
+	expect(await groups.count()).toBeGreaterThan(2);
+	for (const group of await groups.all()) {
+		await expect(group).toHaveJSProperty("open", true);
+	}
+	// By role only what can be seen counts: no link is one more tap away.
+	const all = await menu.locator("a").count();
+	expect(all).toBeGreaterThan(12);
+	await expect(menu.getByRole("link")).toHaveCount(all);
+	await expect(menu.locator('[aria-current="page"]')).toHaveText(/^Berita/);
+
+	// As a bar the groups are dropdowns, and those start closed.
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await expect(menu.locator("details[open]")).toHaveCount(0);
+	await expect(menu).toBeVisible();
+	expect(await page.evaluate(() => document.body.style.overflow)).toBe("");
+});
+
+test("the accessibility settings open from the open menu", async ({ page }) => {
+	await page.goto("/", { waitUntil: "networkidle" });
+	const menu = page.getByRole("navigation", { name: "Menu utama" });
+	const panel = page.getByRole("region", { name: "Aksesibilitas" });
+	const launcher = page.getByRole("button", {
+		name: "Buka pengaturan aksesibilitas",
+	});
+	const openMenu = page.getByRole("button", { name: "Buka menu" });
+	// The first time it opens, and the second time it is open already, under
+	// the menu: either way it ends up in sight and in use.
+	for (const _ of [1, 2]) {
+		await openMenu.click();
+		await expect(menu).toBeVisible();
+		await launcher.click();
+		await expect(menu).toBeHidden();
+		await expect(panel).toBeVisible();
+		await panel.getByRole("button", { name: "Teks besar" }).click();
+		await expect(
+			panel.getByRole("button", { name: "Teks besar" }),
+		).toHaveAttribute("aria-pressed", "true");
+	}
+});
+
+test("nothing floats over a control on a phone", async ({ page }) => {
+	for (const path of ["/", "/kontak", "/dokumen"]) {
+		await page.goto(path, { waitUntil: "networkidle" });
+		const covered = await page.evaluate(async () => {
+			const found = new Set<string>();
+			const header = document.querySelector(".site-header");
+			const controls = document.querySelectorAll<HTMLElement>(
+				"main :is(a, button, input:not([type=hidden])), footer a",
+			);
+			const step = window.innerHeight / 2;
+			for (let y = 0; y < document.documentElement.scrollHeight; y += step) {
+				window.scrollTo(0, y);
+				await new Promise((next) => requestAnimationFrame(next));
+				const top = header?.getBoundingClientRect().bottom ?? 0;
+				for (const control of controls) {
+					const box = control.getClientRects()[0];
+					// Only what is whole on the screen, below the header.
+					if (
+						!box?.width ||
+						box.top < top ||
+						box.bottom > window.innerHeight ||
+						box.left < 0 ||
+						box.right > window.innerWidth
+					) {
+						continue;
+					}
+					for (const x of [box.left + 4, box.right - 4]) {
+						const hit = document.elementFromPoint(x, box.top + box.height / 2);
+						if (hit && !control.contains(hit) && !hit.contains(control)) {
+							found.add(control.outerHTML.slice(0, 120));
+						}
+					}
+				}
+			}
+			return [...found];
+		});
+		expect(covered, path).toEqual([]);
+	}
 });
 
 test("an open drawer follows the header when the screen turns", async ({
@@ -305,6 +390,12 @@ test("largest text keeps pages within the viewport", async ({ page }) => {
 		await page.evaluate(() => document.documentElement.style.fontSize),
 	).toBe("125%");
 	expect(await fitsViewport(page)).toBe(true);
+	// The narrowest phone still sold, and a desktop where the menu is a bar.
+	for (const width of [320, 1280]) {
+		await page.setViewportSize({ width, height: 800 });
+		expect(await fitsViewport(page), `${width}px`).toBe(true);
+	}
+	await page.setViewportSize(PHONE);
 
 	await page.getByRole("button", { name: "Buka menu" }).click();
 	const menu = page.getByRole("navigation", { name: "Menu utama" });

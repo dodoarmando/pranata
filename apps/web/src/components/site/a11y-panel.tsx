@@ -75,11 +75,12 @@ export function A11yPanel({ open, onClose }: A11yPanelProps) {
 			inert={!open}
 		>
 			<div className="a11y-head">
-				<h2 id="a11y-title">Aksesibilitas</h2>
+				<h2 id="a11y-title" className="site-display">
+					Aksesibilitas
+				</h2>
 				<SiteButton
 					ref={closeButton}
 					variant="icon"
-					className="a11y-close"
 					aria-label="Tutup pengaturan aksesibilitas"
 					onClick={onClose}
 				>

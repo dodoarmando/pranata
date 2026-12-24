@@ -119,7 +119,9 @@ test("title with ampersand is escaped", async ({ page, request }) => {
 	await page.goto(`/berita/${siteSeed().newsSlug}`);
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
 	expect(await page.title()).toContain(title);
-	await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveAttribute(
+	await expect(
+		page.getByRole("link", { name: "WhatsApp", exact: true }),
+	).toHaveAttribute(
 		"href",
 		new RegExp(encodeURIComponent(title).replace(/%20/g, "(%20|\\+)")),
 	);
