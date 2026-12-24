@@ -20,7 +20,7 @@ R2 has worked when staff finish that first entry, record a birth, death, arrival
 ### Goals
 
 1. Office staff enter the whole village family by family, have each RT checked on paper, and lock the result as the Baseline.
-2. After that, the Monthly Recap of any month (Permendagri 47/2016, book B.3) comes from dated events, always balances, and never changes once it is Sent.
+2. After that, the Monthly Recap of any month (Permendagri 47/2016, book B.3) comes from dated events, always balances, matches the paper that was signed, and never changes once it is Sent.
 3. Books B.1, B.2 and B.4, a check list per RT and filtered resident lists print from the same records.
 4. The public site shows true population figures from which nobody can be picked out.
 5. Resident data is encrypted at rest, stays in Indonesia, is shown in full only to those who need it, and leaves a trace when it is.
@@ -72,7 +72,7 @@ ADR 0005 made this a blocking decision for R2.
 
 ### 4.2 Where the recap's numbers come from
 
-- **Dated events and frozen months** (chosen; the archive's ADR 0003). An open month is the sum of what was recorded. A Sent month is stored and never computed again.
+- **Dated events and frozen months** (chosen; the archive's ADR 0003). An open month is computed from what was recorded. Once it is closed it is stored and never computed again.
 - **Recount from the resident list whenever asked.** Simplest, but correcting one person changes months that were already reported.
 - **Type the monthly totals.** Rejected: D-04 allows no manually typed population numbers.
 
@@ -94,10 +94,11 @@ ADR 0005 made this a blocking decision for R2.
 family cards ─► family screen ─► check list per RT ─► lock = Baseline
                 (Data awal)       (on paper)             │
                                                          ▼
-births, deaths, arrivals, departures, moves ─► Monthly Recap ─► Sent (frozen)
-                                                         │          │
-                                                         ▼          ▼
-                                     books and lists (PDF)    public figures
+births, deaths, arrivals, departures, moves ─► Monthly Recap ─► Closed ─► Sent
+                                                (open)          (signed)  (final)
+                                                    │                       │
+                                                    ▼                       ▼
+                                          books and lists (PDF)      public figures
 ```
 
 The admin menu "Kependudukan":
@@ -109,7 +110,7 @@ The admin menu "Kependudukan":
 | Keluarga | Find Families; one Family's page, where changes start |
 | Peristiwa | Record and look back at births, deaths, arrivals and departures |
 | Penduduk sementara | Temporary Stays |
-| Rekap bulanan | One line per month: open, waiting to be sent, or Sent |
+| Rekap bulanan | One line per month: open, closed for signing, or Sent |
 | Cetak buku dan daftar | B.1, B.2, B.4 and lists |
 
 The family screen while typing a village in:
@@ -173,9 +174,17 @@ Not collected: blood type, disability, health, phone number, insurance, income, 
 
 *Check:* infra test: provision, reboot, site down and SSH up, unlock, site back with its data; an ADR that supersedes ADR 0005.
 
-**D-65 A switch that only a protected server can turn on.** The inventory gets `pranata_resident_data`, off by default. When it is on, provisioning stops unless the home is on the encrypted volume, swap is as D-64 asks, and the inventory declares that the VPS and the backup bucket are in Indonesia. Only then does the API get `PRANATA_RESIDENT_DATA=true`. Without it, every population endpoint answers 403 `resident_data_disabled`, and the menu group, the public page and the home page section do not exist. *Check:* infra test of each refusal; API test; e2e on an Installation without it.
+**D-65 A switch that only a protected server can turn on.** The inventory gets `pranata_resident_data`:
 
-**D-66 In Indonesia, with a checklist.** For an Installation with resident data, the install guide requires what it now only prefers: the VPS, the backup bucket and any scratch server that receives a restore are in Indonesia. It also gains a list to complete before the first real resident is typed: location, encryption, the passphrase kept in two places, a restore rehearsed, and who in the village answers for personal data. *Check:* D-65; guide review.
+| Value | Meaning | Provisioning stops unless |
+|---|---|---|
+| `off` (default) | Website only. Every population endpoint answers 403 `resident_data_disabled`; the menu group, the public page and the home page section do not exist | — |
+| `demo` | Staging and demos, with invented residents only. The population screens are labelled "Data contoh" | the home is on the encrypted volume and swap is as D-64 asks |
+| `real` | A village's own residents | the same, and the inventory declares that the VPS and the backup bucket are in Indonesia |
+
+The role hands the value to the API as `PRANATA_RESIDENT_DATA`. A database that held residents under `demo` is refused under `real`, so the two never mix. *Check:* infra test of each refusal; API tests; e2e on an Installation with `off`.
+
+**D-66 In Indonesia, with a checklist.** For an Installation with real residents, the install guide requires what it now only prefers: the VPS, the backup bucket and any scratch server that receives a restore are in Indonesia. It also gains a list to complete before the first real resident is typed: location, encryption, the passphrase kept in two places, a restore rehearsed, and who in the village answers for personal data. *Check:* D-65; guide review.
 
 **D-67 Three new Permissions.** Each includes the ones above it.
 
@@ -228,7 +237,7 @@ Not collected: blood type, disability, health, phone number, insurance, income, 
 - **Split or join:** members of one or more Families form a new one (a marriage, a new family card) or join an existing one, each with their new relationship.
 - **Choose a head:** whenever the head dies, leaves or joins another Family and others stay, the same form asks who the head is now.
 
-None of them changes how many people the Village has. D-81 says how they show in the recap. *Check:* tests per change.
+None of them changes how many people the Village has; D-81 says how they show in the recap. Moves, splits and joins carry a date and are voided with a reason like events, the newest first. A correction counts on the day it is made. *Check:* tests per change and of the voids.
 
 **D-74 The family card's own lists.** Religion, education, occupation, marital status and relationship are chosen from the lists on the family card (Dukcapil's), shipped with Pranata and not editable. They are stored as codes and printed in words, or in a book's own codes where the form has them (Appendix A). *Check:* test of the mapping; a source note like `apps/api/data/SOURCE.md`.
 
@@ -281,24 +290,32 @@ Planned last, because Sidomukti has no file. If section 10's look at Prodeskel f
 
 *Check:* tests per event, of the void order and of a return.
 
-**D-81 The recap adds up.** For every Hamlet and column, opening plus what was recorded equals closing, and each month opens with the closing of the one before. The figures are the sum of recorded changes, never a recount.
+**D-81 The recap adds up.** For every Hamlet and column, opening plus what was recorded equals closing, and each month opens with the closing of the one before.
 
 | What was recorded | Column of B.3 |
 |---|---|
 | Birth, Death, Arrival, Departure | *lahir*, *meninggal*, *datang*, *pindah* |
 | Internal Move, split or join between two Hamlets | *pindah* in the old Hamlet's row, *datang* in the new one's |
-| Correction of sex or citizenship | *pindah* under the old value, *datang* under the new one |
-| Void of an event that a Sent month counted | the opposite: *datang* after a Death or Departure, *pindah* after a Birth or Arrival |
+| Corrected sex or citizenship of someone an earlier month counted | *pindah* under the old value, *datang* under the new one |
+| Void of anything an earlier month counted | the opposite movement: *datang* after a Death or Departure, *pindah* after a Birth or Arrival, both rows back after a move |
 
-- A change counts in the month of its date. When that month is Sent, or lies before the first recap month, it counts in the first month not yet Sent. An event voided while its month is still open simply leaves that month.
-- The Mutation Register of a month lists the events that month counts, births included, so that both books agree.
+"Earlier" means the Baseline, or a month that is closed or Sent (D-82).
+
+- A change counts in the month of its date. When that month is closed or Sent, or lies before the first recap month, it counts in the first open month.
+- An open month is computed from the facts as they stand. A mistake that is voided or corrected before the month is closed leaves no trace in it: a girl typed as a boy and corrected two days later is one girl born. What an earlier month counted is never touched; it is put right by the opposite movement in the first open month.
 - The number of Families has only an opening and a closing column. It follows Families that come into being, end, or move between Hamlets.
+- The Mutation Register of a month lists the events that month counts, births included, so that both books agree.
 - The notes column explains in words everything beyond an ordinary event of that month: the real date of a late one, moves between Hamlets, corrections and voids. It names no person.
 - The screen compares the newest open month's closing with a count of active Residents. A difference is a defect: it is shown and logged as an error.
 
 *Check:* property test (D-91).
 
-**D-82 Sent is final.** A month can be marked Sent once it has ended and every earlier month is Sent. It needs Sudo Mode and records the date it was sent and an optional note. The recap, that month's Mutation Register and the figures of D-89 are then stored together with both PDFs. Nothing reopens the month, and printing it again gives the stored PDF. *Check:* tests; a changed layout leaves a stored print as it was.
+**D-82 Closed for signing, final once sent.** The paper the village head signs must be what Pranata keeps, so a month passes through three states:
+- **Open.** Its figures follow the facts. A print of it says "KONSEP" on every page.
+- **Closed.** Possible once the month has ended and every earlier one is Sent. The recap, that month's Mutation Register and the figures of D-89 are stored together with both PDFs, and those PDFs are what is signed. If a mistake turns up at signing, the month can be reopened; it is then as if it had never been closed.
+- **Sent.** Recorded with the date the report went to the district and an optional note. It needs Sudo Mode, and nothing reopens the month.
+
+Printing a closed or Sent month always gives the stored PDF. *Check:* tests of each step and refusal; a changed layout leaves a stored print as it was.
 
 **D-83 Temporary Stays.** Recorded apart from Residents, with the fields of B.4 and their host. The departure date is added later. A wrong one is voided with a reason. The identity number is treated like a NIK (D-68). They never count in a recap or a public figure. *Check:* test that the counts do not move.
 
@@ -318,13 +335,13 @@ Planned last, because Sidomukti has no file. If section 10's look at Prodeskel f
 
 **D-87 Printing fits the small server.** One print is rendered at a time; others wait their turn. A Hamlet of 2,000 Residents prints as B.1 within 20 seconds and adds at most 300 MB to the API's memory. R2-B starts by measuring this on the R1 server size, before any layout is written. If Typst cannot meet it, a large book is rendered RT by RT and joined. *Check:* a timed test in CI job `perf`.
 
-**D-88 Prints leave a trace.** Each print about people writes an Audit Entry: which one, its filter, how many people, and whether it held full numbers. B.1, B.4 and lists printed with "Sertakan NIK" hold them; they need `resident.sensitive` and Sudo Mode. *Check:* tests.
+**D-88 Prints leave a trace.** Each print about people writes an Audit Entry: which one, its filter, whether it held full numbers, and which Residents were in it. The last part is there from the first print on, because the Audit Log cannot be completed afterwards. B.1, B.4 and lists printed with "Sertakan NIK" hold them; they need `resident.sensitive` and Sudo Mode. *Check:* tests.
 
 ### 6.7 Public figures
 
 **D-89 Figures without faces.** The home page section, placed after Region, and `/penduduk` show, with the date they hold for: people, Families, men and women, people and Families per Hamlet, age bands (0–4, 5–14, 15–24, 25–59, 60 and over), education and occupation.
-- They are taken and stored at the lock and again each time a month is Sent. They do not follow daily edits. R2-C stores them from the first lock on; R2-D shows them.
-- After a month is Sent they describe the people in its closing figures, so the public total equals the reported one. Age is taken on the last day of the month, education and occupation as recorded on the day of sending.
+- They are taken and stored at the lock and again when a month is closed, and shown once it is Sent. They do not follow daily edits. R2-C stores them from the first lock on; R2-D shows them.
+- A month's figures describe the people in its closing column, so the public total equals the reported one. Age is taken on the last day of the month, education and occupation as recorded on the day of closing.
 - No figure crosses two properties. An education or occupation with fewer than 5 people is folded into "Lainnya", and so is the next smallest while "Lainnya" stays under 5. Any other figure from 1 to 4 reads "kurang dari 5".
 - Religion, marital status and citizenship are not published.
 - Before the lock the section and the page do not exist.
@@ -333,9 +350,9 @@ Planned last, because Sidomukti has no file. If section 10's look at Prodeskel f
 
 ### 6.8 Quality and records
 
-**D-90 Demo residents.** `just seed demo` and the e2e seed add synthetic residents: invented names, numbers that start with 99, which no province has, a locked Baseline, two Sent months and an open one. Like real data they need the switch of D-65. *Check:* seed test.
+**D-90 Demo residents.** `just seed demo` and the e2e seed add synthetic residents: invented names, numbers that start with 99, which no province has, a locked Baseline, and an open month with every kind of event and move. A Sent month cannot be seeded, because a month has to end first; tests with a fixed clock cover it. Both seeds need `demo` (D-65). *Check:* seed test.
 
-**D-91 Proven sums.** The rules of D-72, D-73, D-78, D-80 to D-83 and D-89 are written test-first (D-39). A property test plays random sequences of events, moves, splits, corrections, voids and sendings, and checks that every row balances, that every month opens where the last one closed, that a Sent month never changes, and that the newest closing equals a count of active Residents. *Check:* CI job `test`.
+**D-91 Proven sums.** The rules of D-72, D-73, D-78, D-80 to D-83 and D-89 are written test-first (D-39). A property test plays random sequences of events, moves, splits, corrections, voids, closings, reopenings and sendings under a fixed clock, and checks that every row balances, that every month opens where the last one closed, that a closed or Sent month never changes, that reopening leaves no trace, and that the newest closing equals a count of active Residents. *Check:* CI job `test`.
 
 **D-92 Kept for good.** After the lock the database lets the application delete no Resident, Family, event, stay or recap. A resident's request to delete is answered by correcting the record. The Retention Schedule and Destruction, listed under R2 in the R1 spec, move to R3: letters are the first records that may ever be destroyed. *Check:* test that a delete fails for the app role after the lock.
 
@@ -349,7 +366,7 @@ Each plan ends in a release that can be deployed on its own.
 |---|---|---|
 | **R2-A Protected server** | Encrypted volume, `just unlock`, the switch, the guide, readers first, strict trace per release | Staging has been rebuilt on an encrypted volume and restored; a reboot and an unlock are rehearsed |
 | **R2-B Residents and Families** | Permissions, entry, search, Check List, filtered lists, the PDF engine | Staff can start typing the village in |
-| **R2-C Events and books** | The lock, events, moves, the recap, B.1 to B.4, Temporary Stays | The demo village has two Sent months that add up |
+| **R2-C Events and books** | The lock, events, moves, the recap, B.1 to B.4, Temporary Stays | The demo village's open month adds up, and tests with a fixed clock close and send two months in a row |
 | **R2-D Public figures and import** | `/penduduk`, the home page section, spreadsheet import | A village with an OpenSID or SIAK file is filled without typing |
 
 - **R2-A comes before Sidomukti's production server** (item 9 of the R1 checklist), so that it is encrypted from its first day. A server that exists by then is rebuilt and restored.
@@ -381,7 +398,7 @@ Each plan ends in a release that can be deployed on its own.
 ## 10. Facts still to come from the maintainer
 
 1. **Prodeskel's export.** Its manual, seen only in search excerpts, names an XLS button on the list of Families. Does it work, does a list of family members have one too, and what are the column titles? Titles only, no data. The answer decides whether D-79 moves forward.
-2. **Where the servers are.** The country of Sidomukti's VPS and of its backup bucket. If either is outside Indonesia, it changes provider before R2-B holds real data.
+2. **Where the server will be.** The provider and country of Sidomukti's production VPS and of its backup bucket. Both must be in Indonesia before the first real resident is typed. Staging may stay where it is: it runs with `demo`.
 
 ## 11. Calls made during writing
 
@@ -392,7 +409,9 @@ The maintainer chose the order (population before letters), approach A of 4.1, a
 - **The first six digits** as the only visible part of a number, and an Audit Entry for every reveal (D-68).
 - **No 30-day sign-in** for Users with a population Permission (D-70).
 - **The lock can be undone** until something is recorded after it (D-78). The archive never allowed it.
-- **Moves between Hamlets, corrections and voids** go into the *datang* and *pindah* columns with a note, so that every row balances (D-81). The form has no column of its own for them.
+- **Moves between Hamlets, and corrections and voids of what an earlier month counted,** go into the *datang* and *pindah* columns with a note, so that every row balances (D-81). The form has no column of its own for them.
+- **A closed state before Sent** (D-82), so that the signed paper and the stored month are the same, and a mistake found at signing can still be put right. The archive had only Sent.
+- **A `demo` value of the switch** (D-65), so that staging can be anywhere and never holds real residents.
 - **Births in B.2.** The form has no column for them. They are listed among the additions with "Lahir" in the column for where someone came from, so that the register agrees with the recap.
 - **F4 paper and the two signatures** as defaults (D-86), and the numbers of D-75 and D-87.
 - **What is public** (D-89): no religion or marital status, figures that follow the last Sent month, and 5 as the smallest number shown.
