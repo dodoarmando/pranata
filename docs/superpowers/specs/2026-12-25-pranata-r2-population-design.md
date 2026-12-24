@@ -23,7 +23,7 @@ R2 has worked when staff finish that first entry, record a birth, death, arrival
 2. After that, the Monthly Recap of any month (Permendagri 47/2016, book B.3) comes from dated events, always balances, matches the paper that was signed, and never changes once it is Sent.
 3. Books B.1, B.2 and B.4, a check list per RT and filtered resident lists print from the same records.
 4. The public site shows true population figures from which nobody can be picked out.
-5. Resident data is encrypted at rest, stays in Indonesia, is shown in full only to those who need it, and leaves a trace when it is.
+5. Resident data is encrypted at rest, stays in Indonesia, is shown in full only to those who need it, and leaves a trace when it is. A resident who asks gets their own data with that trace.
 6. An Installation that only wants the website keeps running as today, without encryption and without the population menu.
 
 ### Non-goals
@@ -106,7 +106,7 @@ The admin menu "Kependudukan":
 | Item | What it is for |
 |---|---|
 | Data awal | Progress per RT, typing, the check list, the lock. Gone once the data is locked |
-| Penduduk | Find people; one person's page with their history |
+| Penduduk | Find people; one person's page with their history, and the print for someone who asks for their own data |
 | Keluarga | Find Families; one Family's page, where changes start |
 | Peristiwa | Record and look back at births, deaths, arrivals and departures |
 | Penduduk sementara | Temporary Stays |
@@ -136,13 +136,14 @@ IDs continue from R1. As in R1, "Check" says how each is verified.
 
 **D-61 What R2 adds.** The admin group "Kependudukan" (section 5), the public page `/penduduk` ("Data Penduduk", in the menu group Data Desa) and a section on the home page. Screens that only make sense after the lock (Peristiwa, Rekap bulanan) appear with it. *Check:* plan coverage; the e2e smoke test opens every new menu item and the public page.
 
-**D-62 What is printed.** Six kinds of print, all PDF:
+**D-62 What is printed.** Seven kinds of print, all PDF:
 - the Monthly Recap (B.3) of one month;
 - the Resident Register (B.1) of a Hamlet, an RT or the Village, as it stands on the day of printing;
 - the Mutation Register (B.2) of one month;
 - the Temporary Stay Register (B.4) of one year;
 - the Check List of one RT (D-77);
-- a resident list from any filter of D-75, with a title the User can change (for example children under five in one Hamlet).
+- a resident list from any filter of D-75, with a title the User can change (for example children under five in one Hamlet);
+- one Resident's data and history, for a resident who asks (D-94).
 
 *Check:* one golden test per kind (D-85).
 
@@ -192,14 +193,14 @@ The role hands the value to the API as `PRANATA_RESIDENT_DATA`. A database that 
 |---|---|---|
 | `resident.read` | See people, Families, events and recaps with numbers masked; print what holds no NIK or family card number | Melihat data penduduk |
 | `resident.sensitive` | Also see full numbers and print what holds them | Melihat NIK dan nomor KK |
-| `resident.write` | Also change everything: entry, events, moves, the lock, Sent | Mengelola data penduduk |
+| `resident.write` | Also change everything: entry, events, moves, the lock, closing and sending a month | Mengelola data penduduk |
 
 `village.manage` gives none of them. *Check:* a test per endpoint and Permission.
 
 **D-68 Full numbers only on request, and logged.** Lists, pages and search results show the first six digits of a NIK or family card number, which name a region, and hide the rest. The last four are hidden too: with the birth date and the region they would give the whole NIK away. "Tampilkan" on a person or Family reveals the numbers and writes an Audit Entry; so does opening a form that holds them. *Check:* a test that calls every population endpoint and finds the fixture's full number only in a reveal and in the prints of D-88.
 
 **D-69 Personal data in the Audit Log.** The Audit Log can never be cleaned, so it holds as little as possible.
-- A summary names the kind of record, never the person.
+- A summary names the kind of record, never the person. An entry that concerns people carries their Resident IDs, also when it is about a Family or a print, so that D-94 can find it.
 - A changed NIK or family card number is recorded as changed, without either value.
 - Other changed fields of a person keep their before and after, marked as sensitive. The Audit Log screen, its export and the dashboard show those values only to Users with `resident.read`.
 
@@ -335,12 +336,19 @@ Printing a closed or Sent month always gives the stored PDF. *Check:* tests of e
 
 **D-87 Printing fits the small server.** One print is rendered at a time; others wait their turn. A Hamlet of 2,000 Residents prints as B.1 within 20 seconds and adds at most 300 MB to the API's memory. R2-B starts by measuring this on the R1 server size, before any layout is written. If Typst cannot meet it, a large book is rendered RT by RT and joined. *Check:* a timed test in CI job `perf`.
 
-**D-88 Prints leave a trace.** Each print about people writes an Audit Entry: which one, its filter, whether it held full numbers, and which Residents were in it. The last part is there from the first print on, because the Audit Log cannot be completed afterwards. B.1, B.4 and lists printed with "Sertakan NIK" hold them; they need `resident.sensitive` and Sudo Mode. *Check:* tests.
+**D-88 Prints leave a trace.** Each print about people writes an Audit Entry: which one, its filter, whether it held full numbers, and which Residents were in it. The last part is there from the first print on, because the Audit Log cannot be completed afterwards. B.1, B.4, the print of D-94 and lists printed with "Sertakan NIK" hold them; they need `resident.sensitive` and Sudo Mode. *Check:* tests.
+
+**D-94 One resident's data, when they ask.** "Data dan riwayat warga" prints every field of D-63 for one Resident with full numbers, their address and relationship, their events and moves, and what was done with their data: recorded, changed, revealed or printed, each with its date and time. It answers a request under UU 27/2022 art. 32, which is due within 3×24 hours.
+- It shows the Role of the User who acted, not their name; the Audit Log has the name.
+- It leaves out the other members of the Family, whose data is their own.
+- Checking who asks, and for whom a parent may ask, is the office's work. The checklist of D-66 says so.
+
+*Check:* a golden test; a test that a print, a reveal and a change made by three Users all appear.
 
 ### 6.7 Public figures
 
 **D-89 Figures without faces.** The home page section, placed after Region, and `/penduduk` show, with the date they hold for: people, Families, men and women, people and Families per Hamlet, age bands (0–4, 5–14, 15–24, 25–59, 60 and over), education and occupation.
-- They are taken and stored at the lock and again when a month is closed, and shown once it is Sent. They do not follow daily edits. R2-C stores them from the first lock on; R2-D shows them.
+- They are taken and stored at the lock, and again when a month is closed. Those of the lock are shown at once, those of a month once it is Sent. They do not follow daily edits. R2-C stores them from the first lock on; R2-D shows them.
 - A month's figures describe the people in its closing column, so the public total equals the reported one. Age is taken on the last day of the month, education and occupation as recorded on the day of closing.
 - No figure crosses two properties. An education or occupation with fewer than 5 people is folded into "Lainnya", and so is the next smallest while "Lainnya" stays under 5. Any other figure from 1 to 4 reads "kurang dari 5".
 - Religion, marital status and citizenship are not published.
@@ -365,7 +373,7 @@ Each plan ends in a release that can be deployed on its own.
 | Plan | Content | Done when |
 |---|---|---|
 | **R2-A Protected server** | Encrypted volume, `just unlock`, the switch, the guide, readers first, strict trace per release | Staging has been rebuilt on an encrypted volume and restored; a reboot and an unlock are rehearsed |
-| **R2-B Residents and Families** | Permissions, entry, search, Check List, filtered lists, the PDF engine | Staff can start typing the village in |
+| **R2-B Residents and Families** | Permissions, entry, search, Check List, filtered lists, one resident's data, the PDF engine | Staff can start typing the village in |
 | **R2-C Events and books** | The lock, events, moves, the recap, B.1 to B.4, Temporary Stays | The demo village's open month adds up, and tests with a fixed clock close and send two months in a row |
 | **R2-D Public figures and import** | `/penduduk`, the home page section, spreadsheet import | A village with an OpenSID or SIAK file is filled without typing |
 
@@ -402,7 +410,7 @@ Each plan ends in a release that can be deployed on its own.
 
 ## 11. Calls made during writing
 
-The maintainer chose the order (population before letters), approach A of 4.1, and the list of prints, and confirmed that Sidomukti has no file. The rules of D-72, D-78 and D-80 to D-82 restate the archive's glossary and ADR 0003, which the maintainer was shown and did not change. The rest are the author's proposals and can be corrected:
+The maintainer chose the order (population before letters), approach A of 4.1, the list of prints and the print of D-94, and confirmed that Sidomukti has no file. The rules of D-72, D-78 and D-80 to D-82 restate the archive's glossary and ADR 0003, which the maintainer was shown and did not change. The rest are the author's proposals and can be corrected:
 
 - **What is not collected** (D-63) and that residents cannot be downloaded as a spreadsheet (D-62).
 - **Three Permissions** (D-67), with the lock and Sent under `resident.write` and protected by Sudo Mode instead of a fourth one.
@@ -414,6 +422,7 @@ The maintainer chose the order (population before letters), approach A of 4.1, a
 - **A `demo` value of the switch** (D-65), so that staging can be anywhere and never holds real residents.
 - **Births in B.2.** The form has no column for them. They are listed among the additions with "Lahir" in the column for where someone came from, so that the register agrees with the recap.
 - **F4 paper and the two signatures** as defaults (D-86), and the numbers of D-75 and D-87.
+- **A Role instead of a name** in the history a resident receives (D-94).
 - **What is public** (D-89): no religion or marital status, figures that follow the last Sent month, and 5 as the smallest number shown.
 - **Destruction moves to R3** (D-92).
 
