@@ -136,7 +136,12 @@ export function LazyVillageMap({ map, label, tapOnly }: LazyVillageMapProps) {
 			{/* One button through every state, so a retry keeps the focus. */}
 			{/* Busy sits here, never around the live region, which a screen reader
 			may hold back while an ancestor is busy. */}
-			<SiteButton variant="outline" aria-busy={busy || undefined} onClick={ask}>
+			<SiteButton
+				variant="outline"
+				className="site-btn-outline"
+				aria-busy={busy || undefined}
+				onClick={ask}
+			>
 				{failed || attempt > 1 ? "Coba lagi" : "Tampilkan peta interaktif"}
 			</SiteButton>
 			<small>{textFromHtml(tile.attribution)}</small>

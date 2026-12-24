@@ -1,29 +1,28 @@
 import type { PublicAlbumSummary } from "@/api/public/model";
-import { MediaImage } from "@/components/site/media-image";
+import { AlbumCard } from "@/components/site/album-card";
 import { HomeSection } from "./section";
 
+type GalleryProps = { items: PublicAlbumSummary[]; zone: string };
+
 // The newest Albums.
-export function Gallery({ items }: Readonly<{ items: PublicAlbumSummary[] }>) {
+export function Gallery({ items, zone }: GalleryProps) {
 	if (!items.length) return null;
 	return (
 		<HomeSection
 			id="galeri-judul"
 			title="Galeri"
 			more={["/galeri", "Semua album"]}
+			wide
 		>
 			<ul className="home-albums">
 				{items.map((album) => (
 					<li key={album.slug}>
-						<a href={`/galeri/${album.slug}`} className="home-card">
-							{album.cover ? (
-								<MediaImage
-									media={album.cover}
-									sizes="(min-width: 64rem) 18rem, 50vw"
-								/>
-							) : null}
-							<h3>{album.title}</h3>
-							<small>{album.photo_count} foto</small>
-						</a>
+						<AlbumCard
+							album={album}
+							zone={zone}
+							sizes={`(min-width: 64rem) ${Math.round(75 / items.length)}rem, 50vw`}
+							level={3}
+						/>
 					</li>
 				))}
 			</ul>

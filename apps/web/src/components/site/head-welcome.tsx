@@ -19,31 +19,32 @@ export function HeadWelcome({
 	welcome,
 	zone,
 }: Readonly<{ welcome: PublicWelcome; zone: string }>) {
-	const signer = welcome.signer;
+	const { portrait, signer } = welcome;
 	return (
-		<div className="home-welcome">
-			{welcome.portrait ? (
+		<figure className={portrait ? "site-welcome has-portrait" : "site-welcome"}>
+			{portrait ? (
 				<MediaImage
-					media={welcome.portrait}
-					sizes="10rem"
+					media={portrait}
+					sizes="(min-width: 48rem) 13rem, 7rem"
 					alt={signer ? `Foto ${signer.name}` : ""}
 				/>
 			) : null}
-			<figure>
-				<blockquote>
-					{keyed(welcome.paragraphs, (text) => text).map(({ key, item }) => (
-						<p key={key}>{item}</p>
-					))}
-				</blockquote>
-				{signer ? (
-					<figcaption>
-						{signer.name} · {signer.title}
+			<blockquote>
+				{keyed(welcome.paragraphs, (text) => text).map(({ key, item }) => (
+					<p key={key}>{item}</p>
+				))}
+			</blockquote>
+			{signer ? (
+				<figcaption>
+					<strong>{signer.name}</strong>
+					<span>
+						{signer.title}
 						{signer.ends_on
 							? ` (${longDate(signer.starts_on, zone)}–${longDate(signer.ends_on, zone)})`
 							: null}
-					</figcaption>
-				) : null}
-			</figure>
-		</div>
+					</span>
+				</figcaption>
+			) : null}
+		</figure>
 	);
 }

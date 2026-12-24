@@ -12,7 +12,7 @@ export function LatestNews({ items, zone }: LatestNewsProps) {
 			id="berita-judul"
 			title="Berita terbaru"
 			more={["/berita", "Semua berita"]}
-			className="home-muted"
+			wide
 		>
 			<ul className="home-news">
 				{items.map((post, index) => (
@@ -20,7 +20,8 @@ export function LatestNews({ items, zone }: LatestNewsProps) {
 						<NewsCard
 							post={post}
 							zone={zone}
-							sizes={index ? "8rem" : "(min-width: 75rem) 42rem, 100vw"}
+							sizes={index ? "8rem" : "(min-width: 64rem) 42rem, 100vw"}
+							level={3}
 							excerpt={!index}
 						/>
 					</li>

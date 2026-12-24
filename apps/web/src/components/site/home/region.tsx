@@ -1,6 +1,10 @@
 import type { PublicVillageMap } from "@/api/public/model";
 import { LazyVillageMap } from "@/components/site/lazy-village-map";
-import { hasRegionFacts, RegionFacts } from "@/components/site/region-facts";
+import {
+	hasRegionFacts,
+	MapWithBorders,
+	RegionFacts,
+} from "@/components/site/region-facts";
 import { HomeSection } from "./section";
 
 type RegionProps = {
@@ -17,10 +21,13 @@ export function Region({ map, name, hasRw }: RegionProps) {
 		<HomeSection
 			id="wilayah-judul"
 			title="Wilayah desa"
-			more={["/wilayah", "Selengkapnya"]}
+			more={["/wilayah", "Peta dan daftar wilayah"]}
+			wide
 		>
-			<div className="home-region">
-				<LazyVillageMap map={map} label={`Peta wilayah Desa ${name}`} />
+			<div className="site-region">
+				<MapWithBorders map={map}>
+					<LazyVillageMap map={map} label={`Peta wilayah Desa ${name}`} />
+				</MapWithBorders>
 				<RegionFacts map={map} hasRw={hasRw} />
 			</div>
 		</HomeSection>

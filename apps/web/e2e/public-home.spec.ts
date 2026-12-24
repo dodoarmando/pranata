@@ -202,11 +202,41 @@ test("welcome keeps a single line break", async ({ page }) => {
 test("welcome is signed by the seeded village head", async ({ page }) => {
 	// D-24: the active Tenure of the village head signs the welcome.
 	await page.goto(ORIGIN);
+	const signature = homeSection(page, "Sambutan Kepala Desa").locator(
+		"figcaption",
+	);
+	await expect(signature).toContainText(SEED.government.head.name);
+	await expect(signature).toContainText("Kepala Desa");
+});
+
+test("the office is one tap away on the first screen", async ({ page }) => {
+	await page.goto(ORIGIN);
+	const office = page.getByRole("region", { name: "Kantor desa" });
+	await expect(office).toContainText("Senin–Kamis");
+	await expect(office.getByRole("link", { name: "WhatsApp" })).toHaveAttribute(
+		"href",
+		"https://wa.me/6281200000012",
+	);
 	await expect(
-		homeSection(page, "Sambutan Kepala Desa").getByText(
-			`${SEED.government.head.name} · Kepala Desa`,
-		),
-	).toBeVisible();
+		office.getByRole("link", { name: SEED.settings.office.phone }),
+	).toHaveAttribute("href", /^tel:\d+$/);
+});
+
+test("the map names its neighbours", async ({ page }) => {
+	await page.goto(ORIGIN);
+	const region = homeSection(page, "Wilayah desa");
+	const box = await region.locator(".home-map").boundingBox();
+	const { north, east, south, west } = SEED.map.facts.borders;
+	const place = async (name: string) => {
+		const at = await region.getByText(name, { exact: true }).boundingBox();
+		if (!at || !box) throw new Error(`${name} is not on the page`);
+		return at;
+	};
+	// Each on the side where it lies.
+	expect((await place(north)).y).toBeLessThan(box?.y ?? 0);
+	expect((await place(south)).y).toBeGreaterThan((box?.y ?? 0) + 100);
+	expect((await place(west)).x).toBeLessThan(box?.x ?? 0);
+	expect((await place(east)).x).toBeGreaterThan((box?.x ?? 0) + 100);
 });
 
 test("contacts call their numbers", async ({ page }) => {

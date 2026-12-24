@@ -113,6 +113,7 @@ function NewsPost() {
 										post={item}
 										zone={village.time_zone}
 										sizes="(min-width: 48rem) 20rem, 100vw"
+										level={3}
 									/>
 								</li>
 							))}
