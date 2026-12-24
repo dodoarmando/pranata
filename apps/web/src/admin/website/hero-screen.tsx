@@ -141,7 +141,7 @@ function HeroForm({ hero }: Readonly<{ hero: HomeHero }>) {
 			<div className="flex flex-wrap items-start justify-between gap-3">
 				<div>
 					<h2 className="text-xl font-semibold">Hero beranda</h2>
-					<p className="text-sm text-muted-foreground">
+					<p className="text-xs/relaxed text-muted-foreground">
 						Foto dan teks pembuka di bagian atas beranda situs.
 					</p>
 				</div>
@@ -174,7 +174,7 @@ function HeroForm({ hero }: Readonly<{ hero: HomeHero }>) {
 							className="max-h-64 w-full rounded-lg object-cover"
 						/>
 					) : (
-						<p className="text-sm text-muted-foreground">
+						<p className="text-xs/relaxed text-muted-foreground">
 							Belum ada foto hero.
 						</p>
 					)}
@@ -198,7 +198,7 @@ function HeroForm({ hero }: Readonly<{ hero: HomeHero }>) {
 						</div>
 					) : null}
 					{photoError ? (
-						<p role="alert" className="text-sm text-destructive">
+						<p role="alert" className="text-xs/relaxed text-destructive">
 							{photoError}
 						</p>
 					) : null}

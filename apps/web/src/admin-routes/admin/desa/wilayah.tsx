@@ -158,7 +158,7 @@ function RegionPage() {
 			<div className="flex flex-wrap items-start justify-between gap-3">
 				<div>
 					<h2 className="text-xl font-semibold">Wilayah</h2>
-					<p className="text-sm text-muted-foreground">
+					<p className="text-xs/relaxed text-muted-foreground">
 						{term} → {hasRw ? "RW → " : ""}RT. Wilayah yang sudah dipakai tidak
 						dihapus, hanya dinonaktifkan.
 					</p>
@@ -177,7 +177,7 @@ function RegionPage() {
 			) : null}
 
 			{hamlets.length === 0 ? (
-				<p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+				<p className="rounded-lg border border-dashed p-6 text-center text-xs/relaxed text-muted-foreground">
 					Belum ada {term}. Mulai dengan menambah {term} pertama.
 				</p>
 			) : null}
@@ -239,7 +239,7 @@ function HamletCard({
 								<Badge variant="secondary">nonaktif</Badge>
 							)}
 						</CardTitle>
-						<div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+						<div className="flex flex-wrap items-center gap-2 text-xs/relaxed text-muted-foreground">
 							{hamlet.head ? (
 								<span>
 									{title}: {hamlet.head.name}
@@ -696,7 +696,7 @@ function UnitForm({
 					<p
 						id="region-value-error"
 						role="alert"
-						className="text-sm text-destructive"
+						className="text-xs/relaxed text-destructive"
 					>
 						{messageFor("number_invalid")}
 					</p>

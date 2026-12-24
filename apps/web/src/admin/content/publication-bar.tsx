@@ -134,7 +134,7 @@ export function PublicationBar({
 
 	return (
 		<div className={BAR_CLASS}>
-			<div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+			<div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs/relaxed">
 				<StatusBadge status={summary.status} />
 				{summary.slug && prefix ? (
 					<>
@@ -411,7 +411,7 @@ function SlugDialog({
 						<div className="flex items-center gap-1">
 							<span
 								aria-hidden="true"
-								className="text-sm text-muted-foreground"
+								className="text-xs/relaxed text-muted-foreground"
 							>
 								/{prefix}/
 							</span>
@@ -431,7 +431,7 @@ function SlugDialog({
 							Alamat lama tetap diarahkan ke alamat baru.
 						</FieldDescription>
 						{error ? (
-							<p role="alert" className="text-sm text-destructive">
+							<p role="alert" className="text-xs/relaxed text-destructive">
 								{error}
 							</p>
 						) : null}

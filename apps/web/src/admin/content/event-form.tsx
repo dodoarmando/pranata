@@ -249,7 +249,7 @@ function EventEditor({
 				timeZone={zone}
 			/>
 			{event?.cancelled ? (
-				<div className="flex flex-wrap items-center gap-2 text-sm">
+				<div className="flex flex-wrap items-center gap-2 text-xs/relaxed">
 					<Badge variant="destructive">Dibatalkan</Badge>
 					{event.cancellation_note ? (
 						<span className="text-muted-foreground">
@@ -318,7 +318,7 @@ function EventEditor({
 							error={errors.ends_at}
 						/>
 						<div className="flex flex-col gap-2">
-							<span className="text-sm font-medium">Isi</span>
+							<span className="text-xs/relaxed font-medium">Isi</span>
 							<RichTextEditor
 								key={editorKey}
 								value={body}
@@ -327,7 +327,7 @@ function EventEditor({
 								readOnly={readOnly}
 							/>
 							{errors.body ? (
-								<p role="alert" className="text-sm text-destructive">
+								<p role="alert" className="text-xs/relaxed text-destructive">
 									{errors.body}
 								</p>
 							) : null}
@@ -422,7 +422,9 @@ function ClockFields({
 					aria-invalid={error ? true : undefined}
 					onChange={(e) => onTime(e.target.value)}
 				/>
-				<span className="text-sm text-muted-foreground">{abbreviation}</span>
+				<span className="text-xs/relaxed text-muted-foreground">
+					{abbreviation}
+				</span>
 			</div>
 			{error ? <FieldError role="alert">{error}</FieldError> : null}
 		</Field>

@@ -285,7 +285,7 @@ function SettingsForm({
 		<div className="mx-auto flex max-w-3xl flex-col gap-4">
 			<div>
 				<h2 className="text-xl font-semibold">Pengaturan desa</h2>
-				<p className="text-sm text-muted-foreground">
+				<p className="text-xs/relaxed text-muted-foreground">
 					Pilihan desa yang tidak ditentukan oleh kode desa.
 				</p>
 			</div>
@@ -307,7 +307,9 @@ function SettingsForm({
 								className="max-h-24 w-fit rounded-lg border object-contain p-2"
 							/>
 						) : (
-							<p className="text-sm text-muted-foreground">Belum ada logo.</p>
+							<p className="text-xs/relaxed text-muted-foreground">
+								Belum ada logo.
+							</p>
 						)}
 						<ImageUpload
 							multiple={false}
@@ -316,7 +318,7 @@ function SettingsForm({
 								setLogo({ id: asset.id, variants: asset.variants })
 							}
 						/>
-						<p className="text-sm text-muted-foreground">
+						<p className="text-xs/relaxed text-muted-foreground">
 							PNG atau WebP, sebaiknya berlatar transparan.
 						</p>
 						{logo ? (
@@ -358,7 +360,7 @@ function SettingsForm({
 							/>
 							<span
 								aria-hidden="true"
-								className="rounded-lg px-3 py-1.5 text-sm font-medium text-white"
+								className="rounded-lg px-3 py-1.5 text-xs/relaxed font-medium text-white"
 								style={{ backgroundColor: shown }}
 							>
 								Layanan Desa
@@ -413,7 +415,7 @@ function SettingsForm({
 							/>
 							Desa memakai RW
 						</Label>
-						<p id="rw-hint" className="text-sm text-muted-foreground">
+						<p id="rw-hint" className="text-xs/relaxed text-muted-foreground">
 							Bila tidak, RT langsung berada di bawah {term.trim() || "wilayah"}
 							.
 						</p>
@@ -521,7 +523,7 @@ function SettingsForm({
 						const name = DAY_LABELS[day];
 						return (
 							<div key={day} className="flex flex-wrap items-center gap-3">
-								<span className="w-20 text-sm font-medium">{name}</span>
+								<span className="w-20 text-xs/relaxed font-medium">{name}</span>
 								<Label className="gap-2 font-normal">
 									<Checkbox
 										checked={state.open}
@@ -557,13 +559,13 @@ function SettingsForm({
 						);
 					})}
 					{fieldErrors.office_hours ? (
-						<p role="alert" className="text-sm text-destructive">
+						<p role="alert" className="text-xs/relaxed text-destructive">
 							{fieldErrors.office_hours}
 						</p>
 					) : null}
 					<div className="rounded-lg border p-3">
-						<p className="mb-1 text-sm font-medium">Tampil di situs</p>
-						<ul data-testid="hours-preview" className="text-sm">
+						<p className="mb-1 text-xs/relaxed font-medium">Tampil di situs</p>
+						<ul data-testid="hours-preview" className="text-xs/relaxed">
 							{groupOfficeHours(openHours).map((line) => (
 								<li key={line.days}>
 									{line.days}: {line.hours}
@@ -602,7 +604,7 @@ function SettingsForm({
 						</Row>
 					))}
 					{fieldErrors.social_links ? (
-						<p role="alert" className="text-sm text-destructive">
+						<p role="alert" className="text-xs/relaxed text-destructive">
 							{fieldErrors.social_links}
 						</p>
 					) : null}
@@ -696,14 +698,14 @@ function Row({
 			<Label htmlFor={id}>{label}</Label>
 			{children}
 			{hint ? (
-				<p id={`${id}-hint`} className="text-sm text-muted-foreground">
+				<p id={`${id}-hint`} className="text-xs/relaxed text-muted-foreground">
 					{hint}
 				</p>
 			) : null}
 			<p
 				id={`${id}-error`}
 				role={error ? "alert" : undefined}
-				className="text-sm text-destructive empty:hidden"
+				className="text-xs/relaxed text-destructive empty:hidden"
 			>
 				{error}
 			</p>

@@ -57,7 +57,7 @@ function SetupPage() {
 
 function NotAllowed() {
 	return (
-		<p role="alert" className="text-center text-sm">
+		<p role="alert" className="text-center text-xs/relaxed">
 			Desa belum disiapkan. Minta Administrator menyelesaikan penyiapan.
 		</p>
 	);
@@ -231,14 +231,14 @@ function CodeStep({
 				</h2>
 				<div className="flex flex-col gap-1 rounded-lg border p-4">
 					<p className="font-semibold">Desa {village.village}</p>
-					<p className="text-sm">
+					<p className="text-xs/relaxed">
 						Kec. {village.district}, {village.regency}, {village.province}
 					</p>
-					<p className="text-sm text-muted-foreground">
+					<p className="text-xs/relaxed text-muted-foreground">
 						{zoneLabel(village.time_zone)}
 					</p>
 				</div>
-				<p className="text-sm text-muted-foreground">
+				<p className="text-xs/relaxed text-muted-foreground">
 					Bukan desa Anda? Periksa kembali kodenya.
 				</p>
 				<div className="flex gap-2">
@@ -273,12 +273,15 @@ function CodeStep({
 					value={code}
 					onChange={(event) => onCode(event.target.value)}
 				/>
-				<p id="kode-desa-hint" className="text-sm text-muted-foreground">
+				<p
+					id="kode-desa-hint"
+					className="text-xs/relaxed text-muted-foreground"
+				>
 					10 angka dari Kemendagri, dengan atau tanpa titik.
 				</p>
 			</div>
 			{error ? (
-				<p role="alert" className="text-sm text-destructive">
+				<p role="alert" className="text-xs/relaxed text-destructive">
 					{error}
 				</p>
 			) : null}
@@ -348,7 +351,7 @@ function AreaStep({
 					/>
 					Desa memakai RW
 				</Label>
-				<p id="rw-hint" className="text-sm text-muted-foreground">
+				<p id="rw-hint" className="text-xs/relaxed text-muted-foreground">
 					Bila tidak, RT langsung berada di bawah {term.trim() || "wilayah"}.
 				</p>
 			</div>
@@ -395,7 +398,7 @@ function SummaryStep({
 			>
 				Selesai
 			</h2>
-			<dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-lg border p-4 text-sm">
+			<dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-lg border p-4 text-xs/relaxed">
 				<dt className="text-muted-foreground">Desa</dt>
 				<dd>
 					{village.village}, Kec. {village.district}, {village.regency},{" "}
@@ -411,7 +414,7 @@ function SummaryStep({
 				<dd>{hasRw ? "RW dan RT" : "RT saja"}</dd>
 			</dl>
 			{error ? (
-				<p role="alert" className="text-sm text-destructive">
+				<p role="alert" className="text-xs/relaxed text-destructive">
 					{error}
 				</p>
 			) : null}

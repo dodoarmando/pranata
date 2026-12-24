@@ -170,7 +170,7 @@ export function CategoryListDialog({
 				</DialogHeader>
 
 				{list.isError && !list.data ? (
-					<p role="alert" className="text-sm text-destructive">
+					<p role="alert" className="text-xs/relaxed text-destructive">
 						{messageFor(list.error.messageCode)}
 					</p>
 				) : null}
@@ -213,7 +213,7 @@ export function CategoryListDialog({
 								</form>
 							) : (
 								<>
-									<span className="min-w-0 flex-1 truncate px-2 text-sm">
+									<span className="min-w-0 flex-1 truncate px-2 text-xs/relaxed">
 										{item.name}
 									</span>
 									<OrderButtons

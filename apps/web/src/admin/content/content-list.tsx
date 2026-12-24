@@ -224,7 +224,7 @@ export function ContentListScreen({
 			<div className="flex flex-wrap items-start justify-between gap-3">
 				<div className="grid gap-1">
 					<h2 className="text-2xl font-semibold">{title}</h2>
-					<p className="text-sm text-muted-foreground">{description}</p>
+					<p className="text-xs/relaxed text-muted-foreground">{description}</p>
 				</div>
 				{newTo ? (
 					<Button render={<Link to={newTo} />}>
@@ -277,7 +277,7 @@ export function ContentListScreen({
 					) : !list.data ? (
 						<Skeleton className="h-64 w-full" />
 					) : list.data.items.length === 0 ? (
-						<p className="py-8 text-center text-sm text-muted-foreground">
+						<p className="py-8 text-center text-xs/relaxed text-muted-foreground">
 							{q ? `Tidak ada ${noun} dengan judul itu.` : `Belum ada ${noun}.`}
 						</p>
 					) : card ? (
@@ -401,7 +401,7 @@ function Pager({
 }>) {
 	const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 	return (
-		<div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+		<div className="flex items-center justify-between gap-3 text-xs/relaxed text-muted-foreground">
 			<p>
 				{total} {noun}.
 			</p>

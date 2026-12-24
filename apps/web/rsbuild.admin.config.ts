@@ -34,6 +34,9 @@ export default defineConfig({
 		lazyCompilation: false,
 	},
 	output: {
+		// A small font would go into the stylesheet as a data: address, which
+		// the CSP refuses: every font is a file of its own (D-36).
+		dataUriLimit: { font: 0 },
 		// Every file sits under admin-app/, so one directory holds the whole app
 		// next to the public site's assets/ and the URLs carry the same prefix.
 		assetPrefix: "/",

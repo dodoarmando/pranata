@@ -191,7 +191,10 @@ export function PhotoBatchUpload({
 			{items.length > 0 ? (
 				<ul className="flex flex-col gap-3" aria-live="polite">
 					{items.map((item) => (
-						<li key={item.key} className="flex flex-col gap-1.5 text-sm">
+						<li
+							key={item.key}
+							className="flex flex-col gap-1.5 text-xs/relaxed"
+						>
 							<div className="flex items-center justify-between gap-2">
 								<span className="min-w-0 truncate">{item.file.name}</span>
 								<span className="flex shrink-0 items-center gap-1 text-muted-foreground">

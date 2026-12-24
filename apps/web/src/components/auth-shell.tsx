@@ -64,11 +64,13 @@ export function AuthShell({
 							P
 						</span>
 						<h1 className="text-2xl font-semibold">{title}</h1>
-						<p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
+						<p className="mt-1 text-xs/relaxed text-muted-foreground">
+							{subtitle}
+						</p>
 					</header>
 					{children}
 				</div>
-				<footer className="flex flex-col items-center gap-2 text-sm">
+				<footer className="flex flex-col items-center gap-2 text-xs/relaxed">
 					{/* A document load: the public site is served whole by the server. */}
 					<a
 						href="/"

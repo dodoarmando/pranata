@@ -550,7 +550,7 @@ function LinkDialog({
 							className="h-10 md:h-8"
 						/>
 						{error ? (
-							<p role="alert" className="text-sm text-destructive">
+							<p role="alert" className="text-xs/relaxed text-destructive">
 								{error}
 							</p>
 						) : null}
@@ -611,7 +611,7 @@ function VideoDialog({
 							className="h-10 md:h-8"
 						/>
 						{error ? (
-							<p role="alert" className="text-sm text-destructive">
+							<p role="alert" className="text-xs/relaxed text-destructive">
 								{error}
 							</p>
 						) : null}

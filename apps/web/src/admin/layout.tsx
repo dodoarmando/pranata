@@ -6,7 +6,7 @@ import {
 	LogOutIcon,
 	ShieldCheckIcon,
 } from "lucide-react";
-import { type ReactNode, useEffect, useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import { toast } from "sonner";
 import { DashboardScreen } from "@/admin/dashboard";
 import { type VisibleGroup, visibleNav } from "@/admin/nav";
@@ -83,7 +83,7 @@ function UserMenu({ user }: Readonly<{ user: CurrentUser }>) {
 					{initials(user.display_name)}
 				</span>
 				<span className="grid flex-1 text-left leading-tight">
-					<span className="truncate text-sm font-medium">
+					<span className="truncate text-xs/relaxed font-medium">
 						{user.display_name}
 					</span>
 					<span className="truncate text-xs text-muted-foreground">
@@ -120,13 +120,6 @@ export function AdminLayout({
 		select: (s) => s.matches.at(-1)?.routeId === "/admin",
 	});
 
-	// Dialogs, sheets and menus portal to <body>, so the neutral admin tokens
-	// have to live there rather than on a wrapper.
-	useEffect(() => {
-		document.body.classList.add("admin");
-		return () => document.body.classList.remove("admin");
-	}, []);
-
 	const groups = useMemo(
 		() => visibleNav(user.permissions),
 		[user.permissions],
@@ -144,12 +137,12 @@ export function AdminLayout({
 						>
 							<span
 								aria-hidden="true"
-								className="grid size-8 place-items-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground"
+								className="grid size-8 place-items-center rounded-lg bg-primary text-xs/relaxed font-semibold text-primary-foreground"
 							>
 								P
 							</span>
 							<span className="grid leading-tight">
-								<span className="text-sm font-semibold">Pranata</span>
+								<span className="text-xs/relaxed font-semibold">Pranata</span>
 								<span className="text-xs text-muted-foreground">
 									Admin desa
 								</span>
@@ -210,7 +203,7 @@ export function AdminLayout({
 							orientation="vertical"
 							className="h-5 data-[orientation=vertical]:self-center"
 						/>
-						<h1 className="text-sm font-medium">{title}</h1>
+						<h1 className="text-xs/relaxed font-medium">{title}</h1>
 					</header>
 					<div id="konten" className="flex-1 p-4 md:p-6">
 						{children}

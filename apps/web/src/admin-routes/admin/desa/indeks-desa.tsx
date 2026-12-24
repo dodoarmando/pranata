@@ -140,7 +140,7 @@ function IndeksDesaPage() {
 			<div className="flex flex-wrap items-start justify-between gap-3">
 				<div className="grid gap-1">
 					<h2 className="text-2xl font-semibold">Indeks Desa</h2>
-					<p className="text-sm text-muted-foreground">
+					<p className="text-xs/relaxed text-muted-foreground">
 						Skor dan status dari kementerian. Edisi dinamai menurut tahun
 						pengumpulan data.
 					</p>
@@ -151,7 +151,7 @@ function IndeksDesaPage() {
 				</Button>
 			</div>
 
-			<p className="text-sm text-muted-foreground">
+			<p className="text-xs/relaxed text-muted-foreground">
 				Tahun sebelum 2024 adalah Indeks Desa Membangun (IDM), disimpan sebagai
 				riwayat.
 			</p>
@@ -279,7 +279,7 @@ function DimensionCard({ edition }: Readonly<{ edition: Edition }>) {
 				) : (
 					edition.dimensions.map((d) => (
 						<div key={d.dimension} className="grid gap-1">
-							<div className="flex items-baseline justify-between gap-3 text-sm">
+							<div className="flex items-baseline justify-between gap-3 text-xs/relaxed">
 								<span>{DIMENSION_LABELS[d.dimension]}</span>
 								<span className="font-medium tabular-nums">
 									{formatScore(d.score_units, edition.scale)}
@@ -474,7 +474,7 @@ function EditionForm({
 				))}
 			</div>
 			{error ? (
-				<p role="alert" className="text-sm text-destructive">
+				<p role="alert" className="text-xs/relaxed text-destructive">
 					{error}
 				</p>
 			) : null}

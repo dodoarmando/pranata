@@ -142,7 +142,7 @@ function SignIn() {
 					Ingat saya di perangkat ini
 				</Label>
 				{login.error ? (
-					<p role="alert" className="text-sm text-destructive">
+					<p role="alert" className="text-xs/relaxed text-destructive">
 						{messageFor(login.error.messageCode)}
 					</p>
 				) : null}
@@ -158,7 +158,7 @@ function SignIn() {
 						<Separator className="flex-1" />
 					</div>
 					{passkeyError ? (
-						<p role="alert" className="text-sm text-destructive">
+						<p role="alert" className="text-xs/relaxed text-destructive">
 							{passkeyError}
 						</p>
 					) : null}

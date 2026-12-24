@@ -313,7 +313,7 @@ function TenureForm({
 					<FieldDescription>Boleh dikosongkan.</FieldDescription>
 				</Field>
 				{error ? (
-					<p role="alert" className="text-sm text-destructive">
+					<p role="alert" className="text-xs/relaxed text-destructive">
 						{error}
 					</p>
 				) : null}
@@ -392,7 +392,7 @@ function EndForm({
 				/>
 			</Field>
 			{error ? (
-				<p role="alert" className="text-sm text-destructive">
+				<p role="alert" className="text-xs/relaxed text-destructive">
 					{error}
 				</p>
 			) : null}

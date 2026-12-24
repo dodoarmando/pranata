@@ -127,7 +127,7 @@ function PartnerForm({
 				) : null}
 			</Field>
 			<div className="grid gap-2">
-				<span className="text-sm font-medium">Logo</span>
+				<span className="text-xs/relaxed font-medium">Logo</span>
 				{preview ? (
 					<img
 						src={preview.url}
@@ -159,7 +159,7 @@ function PartnerForm({
 				{errors.url ? <FieldError role="alert">{errors.url}</FieldError> : null}
 			</Field>
 			{failure ? (
-				<p role="alert" className="text-sm text-destructive">
+				<p role="alert" className="text-xs/relaxed text-destructive">
 					{failure}
 				</p>
 			) : null}
