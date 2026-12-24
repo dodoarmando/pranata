@@ -1,15 +1,31 @@
 import {
+	BookOpenTextIcon,
+	Building2Icon,
+	CalendarDaysIcon,
+	ChartColumnIncreasingIcon,
+	FilesIcon,
 	FileTextIcon,
-	GlobeIcon,
-	LandmarkIcon,
+	HandshakeIcon,
+	HistoryIcon,
+	IdCardLanyardIcon,
+	ImagesIcon,
+	LinkIcon,
 	type LucideIcon,
-	ShieldIcon,
+	MapPinnedIcon,
+	MegaphoneIcon,
+	MessageSquareQuoteIcon,
+	NetworkIcon,
+	NewspaperIcon,
+	PanelTopIcon,
+	PhoneIcon,
+	SlidersHorizontalIcon,
+	UserCogIcon,
 	UsersIcon,
+	WalletIcon,
 } from "lucide-react";
 import type { Permission } from "@/api/generated/model";
 
-// Routes that exist today. An item with `to: null` is planned (R1+) and is not
-// rendered, so the menu never links to a dead page.
+// The routes the menu and the "new" buttons lead to.
 export type AdminPath =
 	| "/admin/desa/profil"
 	| "/admin/desa/wilayah"
@@ -39,167 +55,230 @@ export type AdminPath =
 	| "/admin/sistem/peran"
 	| "/admin/sistem/log-audit";
 
-export interface NavItem {
+interface Screen {
 	label: string;
-	to: AdminPath | null;
+	icon: LucideIcon;
+	// The page of the public site this screen feeds, for "Lihat di situs".
+	site?: string;
+}
+
+export interface NavItem extends Screen {
+	to: AdminPath;
 	// An array means any of them.
 	permission: Permission | Permission[] | null;
 }
 
-export interface NavGroup {
+// Planned (R2+) and not rendered, so the menu never links to a dead page.
+interface PlannedItem {
 	label: string;
-	icon: LucideIcon;
-	items: NavItem[];
+	to: null;
 }
 
-// Structure follows the admin prototype. Kependudukan and Surat belong to R2/R3.
+export interface NavGroup {
+	label: string;
+	items: (NavItem | PlannedItem)[];
+}
+
+const planned = (...labels: string[]): PlannedItem[] =>
+	labels.map((label) => ({ label, to: null }));
+
+const CONTENT: Permission[] = ["content.write", "content.publish"];
+
+// What staff open most often comes first: writing for the site, then what the
+// village sets once. Kependudukan and Surat belong to R2/R3. Every item has
+// an icon of its own, since the minimised menu shows nothing else.
 export const NAV: NavGroup[] = [
 	{
+		label: "Konten situs",
+		items: [
+			{
+				label: "Berita",
+				icon: NewspaperIcon,
+				to: "/admin/situs/berita",
+				site: "/berita",
+				permission: CONTENT,
+			},
+			{
+				label: "Pengumuman",
+				icon: MegaphoneIcon,
+				to: "/admin/situs/pengumuman",
+				site: "/pengumuman",
+				permission: CONTENT,
+			},
+			{
+				label: "Agenda",
+				icon: CalendarDaysIcon,
+				to: "/admin/situs/agenda",
+				site: "/agenda",
+				permission: CONTENT,
+			},
+			{
+				label: "Galeri",
+				icon: ImagesIcon,
+				to: "/admin/situs/galeri",
+				site: "/galeri",
+				permission: CONTENT,
+			},
+			{
+				label: "Halaman",
+				icon: FileTextIcon,
+				to: "/admin/situs/halaman",
+				permission: CONTENT,
+			},
+		],
+	},
+	{
+		label: "Beranda situs",
+		items: [
+			{
+				label: "Hero beranda",
+				icon: PanelTopIcon,
+				to: "/admin/situs/hero",
+				site: "/",
+				permission: "content.publish",
+			},
+			{
+				label: "Sambutan Kepala Desa",
+				icon: MessageSquareQuoteIcon,
+				to: "/admin/situs/sambutan",
+				site: "/pemerintahan",
+				permission: "content.publish",
+			},
+			{
+				label: "Tautan cepat",
+				icon: LinkIcon,
+				to: "/admin/situs/tautan-cepat",
+				site: "/",
+				permission: "content.publish",
+			},
+			{
+				label: "Mitra",
+				icon: HandshakeIcon,
+				to: "/admin/situs/mitra",
+				site: "/",
+				permission: "content.publish",
+			},
+		],
+	},
+	{
+		label: "Informasi publik",
+		items: [
+			{
+				label: "Dokumen transparansi",
+				icon: FilesIcon,
+				to: "/admin/situs/dokumen",
+				site: "/dokumen",
+				permission: CONTENT,
+			},
+			{
+				label: "Ringkasan APBDes",
+				icon: WalletIcon,
+				to: "/admin/situs/apbdes",
+				site: "/apbdes",
+				permission: "budget.manage",
+			},
+			{
+				label: "Kontak penting",
+				icon: PhoneIcon,
+				to: "/admin/situs/kontak",
+				site: "/kontak",
+				permission: CONTENT,
+			},
+		],
+	},
+	{
 		label: "Desa",
-		icon: LandmarkIcon,
 		items: [
 			{
 				label: "Profil desa",
+				icon: BookOpenTextIcon,
 				to: "/admin/desa/profil",
+				site: "/profil",
 				permission: "village.manage",
 			},
 			{
 				label: "Wilayah",
+				icon: NetworkIcon,
 				to: "/admin/desa/wilayah",
+				site: "/wilayah",
 				permission: "village.manage",
 			},
 			{
 				label: "Peta",
+				icon: MapPinnedIcon,
 				to: "/admin/desa/peta",
+				site: "/wilayah",
 				permission: "village.manage",
 			},
 			{
 				label: "Perangkat desa",
+				icon: IdCardLanyardIcon,
 				to: "/admin/desa/perangkat",
+				site: "/pemerintahan",
 				permission: "village.manage",
 			},
 			{
 				label: "Lembaga desa",
+				icon: Building2Icon,
 				to: "/admin/desa/lembaga",
+				site: "/pemerintahan",
 				permission: "village.manage",
 			},
 			{
 				label: "Indeks Desa",
+				icon: ChartColumnIncreasingIcon,
 				to: "/admin/desa/indeks-desa",
+				site: "/indeks-desa",
 				permission: "village.manage",
 			},
 			{
 				label: "Pengaturan desa",
+				icon: SlidersHorizontalIcon,
 				to: "/admin/desa/pengaturan",
+				site: "/",
 				permission: "village.manage",
 			},
 		],
 	},
 	{
 		label: "Kependudukan",
-		icon: UsersIcon,
-		items: [
-			{ label: "Penduduk", to: null, permission: null },
-			{ label: "Keluarga", to: null, permission: null },
-			{ label: "Peristiwa", to: null, permission: null },
-			{ label: "Rekap bulanan", to: null, permission: null },
-			{ label: "Buku induk", to: null, permission: null },
-			{ label: "Buku mutasi", to: null, permission: null },
-		],
+		items: planned(
+			"Penduduk",
+			"Keluarga",
+			"Peristiwa",
+			"Rekap bulanan",
+			"Buku induk",
+			"Buku mutasi",
+		),
 	},
 	{
 		label: "Surat",
-		icon: FileTextIcon,
-		items: [
-			{ label: "Surat layanan", to: null, permission: null },
-			{ label: "Surat tercatat", to: null, permission: null },
-			{ label: "Buku agenda surat keluar", to: null, permission: null },
-			{ label: "Jenis surat", to: null, permission: null },
-			{ label: "Penomoran", to: null, permission: null },
-		],
-	},
-	{
-		label: "Situs web",
-		icon: GlobeIcon,
-		items: [
-			{
-				label: "Hero beranda",
-				to: "/admin/situs/hero",
-				permission: "content.publish",
-			},
-			{
-				label: "Sambutan Kepala Desa",
-				to: "/admin/situs/sambutan",
-				permission: "content.publish",
-			},
-			{
-				label: "Berita",
-				to: "/admin/situs/berita",
-				permission: ["content.write", "content.publish"],
-			},
-			{
-				label: "Pengumuman",
-				to: "/admin/situs/pengumuman",
-				permission: ["content.write", "content.publish"],
-			},
-			{
-				label: "Agenda",
-				to: "/admin/situs/agenda",
-				permission: ["content.write", "content.publish"],
-			},
-			{
-				label: "Halaman",
-				to: "/admin/situs/halaman",
-				permission: ["content.write", "content.publish"],
-			},
-			{
-				label: "Galeri",
-				to: "/admin/situs/galeri",
-				permission: ["content.write", "content.publish"],
-			},
-			{
-				label: "Kontak penting",
-				to: "/admin/situs/kontak",
-				permission: ["content.write", "content.publish"],
-			},
-			{
-				label: "Mitra",
-				to: "/admin/situs/mitra",
-				permission: "content.publish",
-			},
-			{
-				label: "Tautan cepat",
-				to: "/admin/situs/tautan-cepat",
-				permission: "content.publish",
-			},
-			{
-				label: "Dokumen transparansi",
-				to: "/admin/situs/dokumen",
-				permission: ["content.write", "content.publish"],
-			},
-			{
-				label: "Ringkasan APBDes",
-				to: "/admin/situs/apbdes",
-				permission: "budget.manage",
-			},
-		],
+		items: planned(
+			"Surat layanan",
+			"Surat tercatat",
+			"Buku agenda surat keluar",
+			"Jenis surat",
+			"Penomoran",
+		),
 	},
 	{
 		label: "Sistem",
-		icon: ShieldIcon,
 		items: [
 			{
 				label: "Pengguna",
+				icon: UsersIcon,
 				to: "/admin/sistem/pengguna",
 				permission: "user.manage",
 			},
 			{
 				label: "Peran",
+				icon: UserCogIcon,
 				to: "/admin/sistem/peran",
 				permission: "role.manage",
 			},
 			{
 				label: "Log audit",
+				icon: HistoryIcon,
 				to: "/admin/sistem/log-audit",
 				permission: "audit.read",
 			},
@@ -207,10 +286,13 @@ export const NAV: NavGroup[] = [
 	},
 ];
 
+export interface VisibleItem extends Screen {
+	to: AdminPath;
+}
+
 export interface VisibleGroup {
 	label: string;
-	icon: LucideIcon;
-	items: { label: string; to: AdminPath }[];
+	items: VisibleItem[];
 }
 
 function allowed(
@@ -228,13 +310,34 @@ export function visibleNav(
 	groups: NavGroup[] = NAV,
 ): VisibleGroup[] {
 	return groups.flatMap((group) => {
-		const items = group.items.flatMap((item) =>
-			item.to && allowed(item.permission, permissions)
-				? [{ label: item.label, to: item.to }]
-				: [],
-		);
-		return items.length > 0
-			? [{ label: group.label, icon: group.icon, items }]
-			: [];
+		const items = group.items.flatMap((item) => {
+			if (item.to === null || !allowed(item.permission, permissions)) return [];
+			const { permission: _, ...visible } = item;
+			return [visible];
+		});
+		return items.length > 0 ? [{ label: group.label, items }] : [];
 	});
+}
+
+export interface Place {
+	group: string;
+	item: VisibleItem;
+	// A screen under the item's own, such as the editor of one News Post.
+	inside: boolean;
+}
+
+// Where an address sits in the menu, or null for the home screen and for one
+// the menu does not lead to.
+export function placeOf(
+	groups: VisibleGroup[],
+	pathname: string,
+): Place | null {
+	for (const group of groups) {
+		for (const item of group.items) {
+			if (pathname === item.to || pathname.startsWith(`${item.to}/`)) {
+				return { group: group.label, item, inside: pathname !== item.to };
+			}
+		}
+	}
+	return null;
 }
