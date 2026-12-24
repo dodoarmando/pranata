@@ -160,7 +160,7 @@ Every decision has an ID. The implementation plan must reference each ID from at
 
 **D-19 SEO.** `sitemap.xml`, RSS for News Posts, canonical URLs, Open Graph and Twitter cards with the cover image, structured data for articles and events, and a real 404. *Check:* e2e and unit tests.
 
-**D-20 Self-hosted fonts.** Fonts are bundled via Fontsource: Marcellus and Plus Jakarta Sans on the public site, JetBrains Mono in the admin (amended 2026-12-24 in the visual redesign; Geist before); no requests to Google Fonts or other third parties from public pages. *Check:* e2e asserts no third-party requests on public pages, except YouTube after a click.
+**D-20 Self-hosted fonts.** Fonts are bundled via Fontsource: Inter on the public site and in the admin, and Besley for the public site's headings (amended 2026-12-24 in the anyaman redesign; Geist at first); no requests to Google Fonts or other third parties from public pages. *Check:* e2e asserts no third-party requests on public pages, except YouTube after a click.
 
 ### 6.3 Domain rules
 
@@ -223,7 +223,7 @@ Every decision has an ID. The implementation plan must reference each ID from at
 
 ### 6.5 Quality
 
-**D-38 UI components only through `components/ui`.** shadcn components (Base UI variant) are installed in `apps/web/src/components/ui`. Feature code may not use raw `<button>`, `<input>`, `<select>`, `<textarea>` or `<dialog>`; a Biome GritQL rule enforces this. The visual language follows the visual redesign (`2026-12-24-visual-redesign-design.md`, amended 2026-12-24; the prototype before): shadcn's Lyra style in neutral for the admin, and a public site whose palette derives from the village's primary colour. *Check:* CI lint; ADR 0008. This is the direct answer to archive issue #77.
+**D-38 UI components only through `components/ui`.** shadcn components (Base UI variant) are installed in `apps/web/src/components/ui`. Feature code may not use raw `<button>`, `<input>`, `<select>`, `<textarea>` or `<dialog>`; a Biome GritQL rule enforces this. The visual language follows the anyaman redesign (`2026-12-24-anyaman-redesign-design.md`, amended 2026-12-24; the prototype at first): the palette of the public site and of the admin derives from the village's primary colour. *Check:* CI lint; ADR 0008. This is the direct answer to archive issue #77.
 
 **D-39 TDD for domain rules.** D-21 to D-29, D-31 and D-33 are written test-first. Rust integration tests run against a real PostgreSQL (`sqlx::test`). SQL is written with SQLx's compile-time checked macros (`query!`, `query_as!`, `query_scalar!`), with the offline data in `.sqlx/` committed and verified by `cargo sqlx prepare --check`; runtime-built queries are allowed only where SQL must be assembled dynamically, with a comment saying why. *Check:* CI `test` job; review.
 
@@ -308,7 +308,7 @@ Every decision has an ID. The implementation plan must reference each ID from at
 
 **D-58 Home page sections.** In order:
 1. Hero with search and Quick Links.
-2. Current Announcement bar.
+2. Board: whether the office is open, how to reach it, and the current Announcement (amended 2026-12-24; the Announcement alone before).
 3. Quick-access tiles.
 4. Latest news.
 5. Upcoming events.
