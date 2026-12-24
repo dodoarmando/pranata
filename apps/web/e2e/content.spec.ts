@@ -368,8 +368,13 @@ test.describe("news posts", () => {
 
 		const more = page.getByRole("button", { name: "Tindakan lain" });
 		const menu = page.getByRole("menu");
+		// Playwright may scroll while the editor still lays itself out, and axe
+		// counts a toolbar button half under the top bar as too small a target.
+		// Both checks therefore look at the page from its top.
+		const toTop = () => page.evaluate(() => window.scrollTo(0, 0));
 		await more.click();
 		await expect(menu.getByRole("menuitem", { name: "Ajukan" })).toBeVisible();
+		await toTop();
 		expect((await analyzeAxe(page)).violations).toEqual([]);
 		await menu.getByRole("menuitem", { name: "Simpan draf" }).click();
 		await expect(page).toHaveURL(EDITOR);
@@ -378,6 +383,7 @@ test.describe("news posts", () => {
 		// The saved post's menu, with Hapus.
 		await more.click();
 		await expect(menu.getByRole("menuitem", { name: "Hapus" })).toBeVisible();
+		await toTop();
 		expect((await analyzeAxe(page)).violations).toEqual([]);
 		await page.keyboard.press("Escape");
 		await expect(menu).toHaveCount(0);
