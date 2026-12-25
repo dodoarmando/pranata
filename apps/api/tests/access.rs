@@ -132,7 +132,7 @@ async fn catalogue_matches_the_database_check(pool: PgPool) {
 
     let role = h.role("Lain", &[]).await;
     let rejected = sqlx::query!(
-        "INSERT INTO role_permissions (role_id, permission) VALUES ($1, 'resident.read')",
+        "INSERT INTO role_permissions (role_id, permission) VALUES ($1, 'letter.write')",
         role.0
     )
     .execute(&h.pool)
@@ -146,7 +146,7 @@ async fn catalogue_matches_the_database_check(pool: PgPool) {
             json!(permission.as_str())
         );
     }
-    assert!("resident.read".parse::<Permission>().is_err());
+    assert!("letter.write".parse::<Permission>().is_err());
 }
 
 #[sqlx::test]

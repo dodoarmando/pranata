@@ -19,7 +19,7 @@ use sqlx::{PgConnection, PgPool};
 use utoipa::ToSchema;
 
 use super::{
-    Permission, can_change_role, can_grant,
+    Permission, can_change_role, can_grant, closed,
     grants::{self, Grants},
 };
 use crate::{
@@ -52,13 +52,13 @@ pub struct RoleDetail {
 pub struct RoleRequest {
     /// Trimmed; 1 to 50 characters, unique ignoring case.
     pub name: String,
-    /// A set: duplicates collapse.
+    /// A set: duplicates collapse, and what a Permission includes is added.
     pub permissions: Vec<Permission>,
 }
 
 impl RoleRequest {
-    /// The trimmed name and the Permissions in catalogue order, or the field
-    /// errors.
+    /// The trimmed name and the Permissions, with those they include, in
+    /// catalogue order, or the field errors.
     fn validate(&self) -> Result<(&str, Vec<Permission>), ApiError> {
         let name = self.name.trim();
         if !(1..=NAME_MAX).contains(&name.chars().count()) {
@@ -67,16 +67,8 @@ impl RoleRequest {
                 code: "name_length".to_owned(),
             }]));
         }
-        Ok((name, catalogue_order(&self.permissions)))
+        Ok((name, closed(&self.permissions)))
     }
-}
-
-/// `permissions` without duplicates, in catalogue order.
-fn catalogue_order(permissions: &[Permission]) -> Vec<Permission> {
-    Permission::ALL
-        .into_iter()
-        .filter(|permission| permissions.contains(permission))
-        .collect()
 }
 
 /// Every Role, or only `only`: the Administrator Role first, then by name.

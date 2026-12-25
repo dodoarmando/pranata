@@ -32,6 +32,12 @@ pub enum Permission {
     ContentPublish,
     #[serde(rename = "budget.manage")]
     BudgetManage,
+    #[serde(rename = "resident.read")]
+    ResidentRead,
+    #[serde(rename = "resident.sensitive")]
+    ResidentSensitive,
+    #[serde(rename = "resident.write")]
+    ResidentWrite,
     #[serde(rename = "audit.read")]
     AuditRead,
     #[serde(rename = "user.manage")]
@@ -54,11 +60,14 @@ impl std::error::Error for UnknownPermission {}
 
 impl Permission {
     /// Every Permission, in the order the interface lists them.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 10] = [
         Self::VillageManage,
         Self::ContentWrite,
         Self::ContentPublish,
         Self::BudgetManage,
+        Self::ResidentRead,
+        Self::ResidentSensitive,
+        Self::ResidentWrite,
         Self::AuditRead,
         Self::UserManage,
         Self::RoleManage,
@@ -72,11 +81,46 @@ impl Permission {
             Self::ContentWrite => "content.write",
             Self::ContentPublish => "content.publish",
             Self::BudgetManage => "budget.manage",
+            Self::ResidentRead => "resident.read",
+            Self::ResidentSensitive => "resident.sensitive",
+            Self::ResidentWrite => "resident.write",
             Self::AuditRead => "audit.read",
             Self::UserManage => "user.manage",
             Self::RoleManage => "role.manage",
         }
     }
+
+    /// Every Permission this one includes (D-67), all the way down.
+    #[must_use]
+    pub const fn implied(self) -> &'static [Self] {
+        match self {
+            Self::ResidentSensitive => &[Self::ResidentRead],
+            Self::ResidentWrite => &[Self::ResidentRead, Self::ResidentSensitive],
+            _ => &[],
+        }
+    }
+
+    /// Whether it reaches residents' data.
+    #[must_use]
+    pub const fn is_population(self) -> bool {
+        matches!(
+            self,
+            Self::ResidentRead | Self::ResidentSensitive | Self::ResidentWrite
+        )
+    }
+}
+
+/// `permissions` with everything they include, without duplicates, in
+/// catalogue order.
+pub(crate) fn closed(permissions: &[Permission]) -> Vec<Permission> {
+    Permission::ALL
+        .into_iter()
+        .filter(|wanted| {
+            permissions
+                .iter()
+                .any(|held| held == wanted || held.implied().contains(wanted))
+        })
+        .collect()
 }
 
 impl FromStr for Permission {

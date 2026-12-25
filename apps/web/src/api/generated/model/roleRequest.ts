@@ -13,6 +13,6 @@ import type { Permission } from './permission';
 export interface RoleRequest {
   /** Trimmed; 1 to 50 characters, unique ignoring case. */
   name: string;
-  /** A set: duplicates collapse. */
+  /** A set: duplicates collapse, and what a Permission includes is added. */
   permissions: Permission[];
 }
