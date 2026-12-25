@@ -1,7 +1,7 @@
 //! How a Family, its members and their Audit Entries are stored.
 
 use anyhow::Context;
-use sqlx::PgConnection;
+use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
 use super::{
@@ -19,6 +19,14 @@ use crate::{
         numbers::Number16,
     },
 };
+
+/// A transaction that reads everything as it stood at one moment.
+pub(super) async fn snapshot(db: &PgPool) -> Result<Transaction<'static, Postgres>, ApiError> {
+    Ok(db
+        .begin_with("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        .await
+        .context("starting a snapshot")?)
+}
 
 /// A Family and everyone recorded in it. The Family is read first, so a
 /// change in between shows as an older `updated_at`, which no save accepts.

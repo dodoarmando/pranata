@@ -844,6 +844,55 @@ async fn a_transfer_needs_a_head_and_room(pool: PgPool) {
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
 }
 
+/// A reader that has begun shows the Family as it stood then, not half of a
+/// change saved meanwhile.
+#[sqlx::test]
+async fn a_family_is_read_at_one_moment(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let saved = h.save(&admin, &family(&h).await).await;
+    let wagiyem = &saved["members"][1];
+
+    // Stops the reader between the Family and its members.
+    let mut writer = h.pool.begin().await.unwrap();
+    for statement in [
+        "LOCK TABLE residents IN ACCESS EXCLUSIVE MODE",
+        "UPDATE residents SET birth_place = 'Pekanbaru'",
+        "UPDATE families SET updated_at = clock_timestamp()",
+    ] {
+        sqlx::query(statement).execute(&mut *writer).await.unwrap();
+    }
+    let family_path = path(&saved);
+    let (reply, ()) = tokio::join!(h.get(&family_path, &admin), async {
+        common::wait_for_a_lock_wait(&h.pool).await;
+        writer.commit().await.unwrap();
+    });
+    assert_eq!(reply.body, saved);
+
+    // Stops the reader between finding the Resident's Family and reading it,
+    // while the Resident goes to another.
+    let saved = h.get(&family_path, &admin).await.body;
+    let to = h.save(&admin, &neighbours(&h).await).await;
+    let mut writer = h.pool.begin().await.unwrap();
+    sqlx::query("LOCK TABLE families IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *writer)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE residents SET family_id = $1, position = 2 WHERE id = $2")
+        .bind(uuid(&to))
+        .bind(uuid(wagiyem))
+        .execute(&mut *writer)
+        .await
+        .unwrap();
+    let resident_path = resident_path(wagiyem);
+    let (reply, ()) = tokio::join!(h.get(&resident_path, &admin), async {
+        common::wait_for_a_lock_wait(&h.pool).await;
+        writer.commit().await.unwrap();
+    });
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.body["family"], saved);
+}
+
 #[sqlx::test]
 async fn a_family_is_deleted_with_its_members(pool: PgPool) {
     let h = Harness::new(pool).await;
