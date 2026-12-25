@@ -41,6 +41,7 @@ const MESSAGES: Record<string, string> = {
 	invalid: "Isian tidak valid. Periksa kembali.",
 	range_invalid: "Tanggal selesai harus sesudah tanggal mulai.",
 	database_unavailable: "Layanan sedang terganggu. Coba lagi sebentar lagi.",
+	print_busy: "Cetakan lain sedang disiapkan. Coba lagi sebentar lagi.",
 	invalid_multipart: "Unggahan tidak dapat dibaca. Coba lagi.",
 	media_not_found: "Foto tidak ditemukan.",
 	stale_write: "Data sudah diubah orang lain. Muat ulang halaman.",
