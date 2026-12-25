@@ -237,6 +237,39 @@ pub(in crate::population) async fn check_rt(
     Ok(())
 }
 
+/// Key of the advisory lock that serialises the saves that hold a number:
+/// "NIKS" in the high half, as the other keys are told apart.
+const NUMBERS_LOCK_KEY: i64 = 0x4e49_4b53_0000_0000;
+
+/// Let one save at a time write numbers, when this one holds any. Two that
+/// insert the same new NIKs in opposite order would otherwise each wait for
+/// the other's row. Take it before [`check_numbers`].
+///
+/// It cannot close a circle with the row locks. Whoever waits here holds only
+/// rows it has locked but not yet written: the Baseline's and an RT's, shared,
+/// and its own Family's. Whoever got it takes no lock on another Family's row
+/// after it, and waits at a unique index only for a write that needs no more
+/// of anyone: every number another save has written is committed by then, so
+/// `check_numbers` sees it, and one that is being given up still counts as
+/// taken.
+pub(in crate::population) async fn lock_numbers(
+    conn: &mut PgConnection,
+    card: &FamilyFields,
+    members: &[Member],
+) -> Result<(), ApiError> {
+    if card.card_number.is_none() && members.iter().all(|member| member.person.nik.is_none()) {
+        return Ok(());
+    }
+    sqlx::query_scalar!(
+        r#"SELECT pg_advisory_xact_lock($1) IS NOT NULL AS "locked!""#,
+        NUMBERS_LOCK_KEY
+    )
+    .fetch_one(conn)
+    .await
+    .context("locking the numbers")?;
+    Ok(())
+}
+
 /// No other Family has one of these numbers, whether its people still live
 /// here or not (D-72).
 pub(in crate::population) async fn check_numbers(
