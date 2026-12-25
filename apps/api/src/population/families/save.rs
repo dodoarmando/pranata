@@ -1,8 +1,8 @@
 //! Every change of a Family and its members (D-72, D-73).
 //!
 //! Writers lock in this order: the row of [`state::begin_write`], the RT, the
-//! Families (by id), then their Residents. Whoever changes a member holds the
-//! member's Family.
+//! Families (by id), the numbers ([`lock_numbers`]), then what they write.
+//! Whoever changes a member holds the member's Family.
 
 use std::collections::HashMap;
 
@@ -16,7 +16,10 @@ use uuid::Uuid;
 use super::{
     FamilyDetail, FamilyFields, FamilyInput, Member, Person, ResidentDetail, ResidentState,
     StoredFamily, StoredMember,
-    check::{MEMBERS_MAX, check_head, check_ids, check_numbers, check_rt, checked, taken, valid},
+    check::{
+        MEMBERS_MAX, check_head, check_ids, check_numbers, check_rt, checked, lock_numbers, taken,
+        valid,
+    },
     family_of, resident_in,
     store::{
         lock, move_member, numbered, read, record_family, record_resident, save_member, touch,
@@ -96,6 +99,7 @@ pub async fn create(
     }
     check_ids(&members, &[], &mut errors);
     check_head(&members, &[], &mut errors);
+    lock_numbers(&mut tx, &card, &members).await?;
     check_numbers(&mut tx, id, &card, &members, &mut errors).await?;
     valid(errors)?;
 
@@ -174,6 +178,7 @@ pub async fn update(
     }
     check_ids(&members, &before.members, &mut errors);
     check_head(&members, &before.members, &mut errors);
+    lock_numbers(&mut tx, &card, &members).await?;
     check_numbers(&mut tx, id, &card, &members, &mut errors).await?;
     valid(errors)?;
 
