@@ -185,20 +185,7 @@
 # volume's header is damaged, or the inventory names another place than it did.
 # A new volume would hide the village's data, or write over what is left of it.
 - name: Look for the home in fstab
-  ansible.builtin.command:
-    argv:
-      [
-        findmnt,
-        --fstab,
-        --noheadings,
-        --output,
-        SOURCE,
-        --mountpoint,
-        "{{ pranata_home }}",
-      ]
-  register: pranata_home_fstab
-  changed_when: false
-  failed_when: pranata_home_fstab.rc not in [0, 1]
+  ansible.builtin.import_tasks: has_encrypted_home.yml
 
 - name: Refuse to make a second volume for a home that has one
   ansible.builtin.assert:
