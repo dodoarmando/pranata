@@ -107,9 +107,21 @@ reboot_vm() {
     wait_for_boot "$before"
 }
 
+# from_site <path> [curl options...]: a request through the forwarded port.
+from_site() {
+    curl -sk --max-time 10 --connect-to "localhost:443:127.0.0.1:$https_port" "${@:2}" "https://localhost$1"
+}
+# The api answers, and so does the home page, which Caddy gets from the web
+# server. Before there is a Village, that page is a 503 with the text below. Any
+# other 5xx is an error, or Caddy's own answer for a web server that is away.
 site_answers() {
-    curl -fsk --max-time 10 -o /dev/null --connect-to "localhost:443:127.0.0.1:$https_port" \
-        https://localhost/api/healthz
+    local home
+    from_site /api/healthz --fail -o /dev/null || return 1
+    home="$(from_site / -w '%{http_code}')" || return 1
+    case "$home" in
+        *200 | *"Situs desa belum disiapkan"*503) return 0 ;;
+        *) return 1 ;;
+    esac
 }
 # wait_for_site <seconds>
 wait_for_site() { poll "$1" site_answers || fail "the site did not answer within $1 s"; }
@@ -288,6 +300,9 @@ reboot_vm
 wait_for_site 180
 failed="$(on_vm systemctl --failed --no-legend)"
 [ -z "$failed" ] || fail "units failed after the reboot: $failed"
+# The containers and timers are units of the pranata user.
+failed="$(as_pranata "systemctl --user --failed --no-legend")"
+[ -z "$failed" ] || fail "units of the pranata user failed after the reboot: $failed"
 ruleset="$(on_vm sudo nft list ruleset)"
 grep -q 'policy drop' <<<"$ruleset" || fail "the firewall is off after the reboot"
 
