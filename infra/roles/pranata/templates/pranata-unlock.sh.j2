@@ -5,7 +5,7 @@
 # there was none; 1: anything else.
 set -euo pipefail
 
-place="{{ pranata_encrypted_home_place }}"
+place="{{ pranata_unlock_place }}"
 mapper="{{ pranata_encrypted_home_mapper }}"
 home="{{ pranata_home }}"
 user="{{ pranata_user }}"
@@ -16,20 +16,17 @@ fail() {
     exit "${2:-1}"
 }
 
-# For a volume that is not on that disk: it can have another name now, and
-# another disk its old one.
-other_name=""
-case "$place" in
-    /dev/*) other_name="A disk can get another name with a reboot: lsblk --fs lists them, and the encrypted home is the one labelled pranata-home. Set pranata_encrypted_home_device to it, best to its name in /dev/disk/by-id, and run just provision, which opens the home too. If it is not listed, attach it again at the VPS provider." ;;
-esac
-
 [ "$(id -u)" = 0 ] || fail "run it with sudo"
 
 was_open=yes
 if ! cryptsetup status "$mapper" >/dev/null 2>&1; then
     was_open=""
-    [ -e "$place" ] ||
-        fail "$place, which holds the encrypted home, is not there. ${other_name:-Look for it with: sudo ls -l $(dirname "$place")}"
+    if [ ! -e "$place" ]; then
+        case "$place" in
+            /dev/*) fail "the disk with the encrypted home, $place, is not attached. lsblk --fs lists the disks that are. Attach it at the VPS provider, then run pranata-unlock again" ;;
+            *) fail "$place, which holds the encrypted home, is not there. Look for it with: sudo ls -l $(dirname "$place")" ;;
+        esac
+    fi
     if [ -t 0 ]; then
         IFS= read -r -s -p "Passphrase of the encrypted home: " passphrase || true
         echo
@@ -44,7 +41,7 @@ if ! cryptsetup status "$mapper" >/dev/null 2>&1; then
     printf %s "$passphrase" | cryptsetup open --type luks2 --key-file - "$place" "$mapper" || status=$?
     unset passphrase
     [ "$status" -ne 2 ] || fail "that passphrase does not open the encrypted home" 2
-    [ "$status" -eq 0 ] || fail "could not open $place${other_name:+. $other_name}"
+    [ "$status" -eq 0 ] || fail "could not open $place"
 fi
 
 if ! mountpoint --quiet "$home"; then
