@@ -133,8 +133,9 @@ domain and an S3-compatible bucket exist. Work through the items in order and
 record each result in the R1 release pull request. An item is done when its
 evidence is pasted or linked there.
 
-1. **Decision traceability is strict.** `just check-trace-strict` prints
-   `trace (strict): ok`.
+1. **Decision traceability is strict.** `just check-trace-strict R1` prints
+   `trace (strict, R1): ok`. The argument keeps later releases' open plans out
+   of R1's gate.
 2. **`compat` is a required check on `main`.** GitHub offers `compat` as a
    required check only after the job has reported once on `main`. So merge the
    branch that adds it first, and wait for one run on `main`. Then add the CI

@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 const ID = /\bD-\d+\b/g;
 const DEFINITION = /^\*\*(D-\d+) /;
@@ -143,10 +143,23 @@ function cite(plans: string[]): Citations {
 	return result;
 }
 
+// A release's specs carry its name in their file name: `…-r1-…-design.md`.
+export function specsOf(
+	release: string,
+	names: string[],
+	texts: string[],
+): string[] {
+	const tag = `-${release.toLowerCase()}-`;
+	return texts.filter((_, index) => basename(names[index] ?? "").includes(tag));
+}
+
+// `judged` are the specs whose decisions must be cited; citations of any
+// decision in `specs` are known.
 export function check(
 	specs: string[],
 	plans: string[],
 	strict: boolean,
+	judged: string[] = specs,
 ): TraceResult {
 	const known = defined(specs);
 	const cited = cite(plans);
@@ -154,7 +167,7 @@ export function check(
 	if (!strict) for (const id of cited.roadmap) accepted.add(id);
 
 	const all = new Set([...cited.task, ...cited.notBuilt, ...cited.roadmap]);
-	const missing = [...known].filter((id) => !accepted.has(id)).sort();
+	const missing = [...defined(judged)].filter((id) => !accepted.has(id)).sort();
 	const unknown = [...all].filter((id) => !known.has(id)).sort();
 	const tasksWithoutDecisions = cited.tasksWithoutDecisions;
 	const errors: string[] = [];
@@ -195,8 +208,13 @@ export function warnings(
 	});
 }
 
-export function report(result: TraceResult, strict: boolean): string {
-	const mode = strict ? "strict" : "default";
+export function report(
+	result: TraceResult,
+	strict: boolean,
+	release?: string,
+): string {
+	const base = strict ? "strict" : "default";
+	const mode = release === undefined ? base : `${base}, ${release}`;
 	if (result.ok) return `trace (${mode}): ok`;
 	const lines = [`trace (${mode}): FAILED`];
 	for (const error of result.errors) lines.push(`Error: ${error}`);
@@ -222,7 +240,9 @@ export function report(result: TraceResult, strict: boolean): string {
 }
 
 if (import.meta.main) {
-	const strict = process.argv.includes("--strict");
+	const flag = process.argv.indexOf("--strict");
+	const strict = flag !== -1;
+	const release = strict ? process.argv[flag + 1] : undefined;
 	const root = resolve(import.meta.dir, "../..");
 	let specs: ReturnType<typeof readMarkdown>;
 	let plans: ReturnType<typeof readMarkdown>;
@@ -234,10 +254,18 @@ if (import.meta.main) {
 		console.error(`trace: cannot read docs directories: ${reason}`);
 		process.exit(1);
 	}
-	const result = check(specs.texts, plans.texts, strict);
+	let judged = specs.texts;
+	if (release !== undefined) {
+		judged = specsOf(release, specs.names, specs.texts);
+		if (judged.length === 0) {
+			console.error(`trace: no spec for release ${release}`);
+			process.exit(1);
+		}
+	}
+	const result = check(specs.texts, plans.texts, strict, judged);
 	for (const warning of warnings(result, specs.names, plans.names)) {
 		console.error(warning);
 	}
-	console.log(report(result, strict));
+	console.log(report(result, strict, release));
 	process.exit(result.ok ? 0 : 1);
 }
