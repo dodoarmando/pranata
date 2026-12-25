@@ -7518,6 +7518,466 @@
 				]
 			}
 		},
+		"/api/admin/population/families": {
+			"post": {
+				"tags": ["population"],
+				"summary": "Record a Family with its members. The client chooses the id, so sending\nthe same save again answers with the Family instead of making a second.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 409 `population_locked` or `stale_write`; 422\n`validation_failed`.",
+				"operationId": "createFamily",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/FamilyInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The same save arrived before; the Family as it was saved",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/FamilyDetail"
+								}
+							}
+						}
+					},
+					"201": {
+						"description": "The new Family",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/FamilyDetail"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Baseline is locked (code population_locked), or the id was saved with other content (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes required, invalid, text_too_long, too_many_items, card_number_format, card_number_taken, nik_format, nik_twice, nik_is_card_number, nik_taken, birth_date_future, head_missing, head_twice, rt_unknown, rt_inactive)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/families/{id}": {
+			"get": {
+				"tags": ["population"],
+				"summary": "A Family with its members, numbers masked.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `family_not_found`.",
+				"operationId": "getFamily",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Family id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The Family",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/FamilyDetail"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Family (code family_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"put": {
+				"tags": ["population"],
+				"summary": "Replace a Family with what the form holds; a member left out is deleted.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `family_not_found`; 409 `population_locked` or\n`stale_write`; 422 `validation_failed`.",
+				"operationId": "updateFamily",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Family id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/FamilyInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The Family as saved",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/FamilyDetail"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Family (code family_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Baseline is locked (code population_locked), or the Family changed since it was read (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes as for createFamily)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"delete": {
+				"tags": ["population"],
+				"summary": "Delete a Family with its members, which only works before the Baseline is\nlocked.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `family_not_found`; 409 `population_locked`.",
+				"operationId": "deleteFamily",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Family id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "The Family and its members are deleted"
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Family (code family_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Baseline is locked (code population_locked)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/families/{id}/reveal": {
+			"post": {
+				"tags": ["population"],
+				"summary": "A Family with its full numbers, as its form needs it. It leaves an Audit\nEntry.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `family_not_found`.",
+				"operationId": "revealFamily",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Family id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The Family with full numbers",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/FamilyInput"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.sensitive (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Family (code family_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/population/lists": {
 			"get": {
 				"tags": ["population"],
@@ -7547,6 +8007,371 @@
 					},
 					"403": {
 						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/residents/lookup": {
+			"post": {
+				"tags": ["population"],
+				"summary": "The Families that already have a number, or someone with the same name and\nbirth date. The answer names the Family, never a number.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 422 `validation_failed`.",
+				"operationId": "lookupResidents",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/LookupInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The Families found, by what",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/LookupResult"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The birth date is not a date (code validation_failed; field code invalid)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/residents/{id}": {
+			"get": {
+				"tags": ["population"],
+				"summary": "A Resident with their Family, numbers masked.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `resident_not_found`.",
+				"operationId": "getResident",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Resident id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The Resident and their Family",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ResidentDetail"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Resident (code resident_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/residents/{id}/reveal": {
+			"post": {
+				"tags": ["population"],
+				"summary": "The full NIK and family card number of a Resident. It leaves an Audit\nEntry.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `resident_not_found`.",
+				"operationId": "revealResident",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Resident id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The full numbers",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ResidentNumbers"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.sensitive (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Resident (code resident_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/residents/{id}/transfer": {
+			"post": {
+				"tags": ["population"],
+				"summary": "Move a Resident to another Family, as its last member. A Family left\nempty is deleted.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `resident_not_found`; 409 `population_locked`,\n`stale_write` or `head_must_stay`; 422 `validation_failed`.",
+				"operationId": "transferResident",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Resident id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/TransferInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The Resident in the Family they joined",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ResidentDetail"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Resident (code resident_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Baseline is locked (code population_locked), the Family they leave changed since it was read (code stale_write), or they are the head of others who stay (code head_must_stay)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field family_id, codes family_not_found, invalid, too_many_items; field relationship, codes head_twice, head_missing)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -14533,6 +15358,10 @@
 					}
 				}
 			},
+			"Citizenship": {
+				"type": "string",
+				"enum": ["Wni", "Wna"]
+			},
 			"ContactCategory": {
 				"type": "object",
 				"description": "A Contact Category as the admin screen shows it.",
@@ -15134,6 +15963,22 @@
 				},
 				"additionalProperties": false
 			},
+			"Education": {
+				"type": "string",
+				"description": "The last level finished.",
+				"enum": [
+					"None",
+					"PrimaryUnfinished",
+					"Primary",
+					"Junior",
+					"Senior",
+					"Diploma2",
+					"Diploma3",
+					"Bachelor",
+					"Master",
+					"Doctor"
+				]
+			},
 			"Effect": {
 				"type": "string",
 				"description": "Where an Announcement's period lies relative to today.",
@@ -15316,6 +16161,95 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"FamilyDetail": {
+				"type": "object",
+				"description": "A Family with its numbers masked (D-68).",
+				"required": ["id", "updated_at", "place", "members"],
+				"properties": {
+					"address": {
+						"type": ["string", "null"]
+					},
+					"card_number_masked": {
+						"type": ["string", "null"]
+					},
+					"id": {
+						"$ref": "#/components/schemas/FamilyId"
+					},
+					"members": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/MemberDetail"
+						},
+						"description": "In the order of the family card."
+					},
+					"place": {
+						"$ref": "#/components/schemas/Place"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
+					}
+				}
+			},
+			"FamilyId": {
+				"type": "string",
+				"format": "uuid",
+				"description": "Identifier of a Family."
+			},
+			"FamilyInput": {
+				"type": "object",
+				"description": "A Family as the form sends it, and as a reveal answers it.",
+				"required": ["id", "rt_id", "members"],
+				"properties": {
+					"address": {
+						"type": ["string", "null"],
+						"description": "Street or house, at most 200 characters."
+					},
+					"card_number": {
+						"type": ["string", "null"],
+						"description": "16 digits, or `null` while it is not known."
+					},
+					"id": {
+						"$ref": "#/components/schemas/FamilyId",
+						"description": "The client makes it up once per form, so that a repeated save makes one\nFamily: the same id with the same content answers with what is there,\nwith other content 409 `stale_write`."
+					},
+					"members": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/MemberInput"
+						},
+						"description": "1 to 40, in the order of the family card."
+					},
+					"rt_id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"updated_at": {
+						"type": ["string", "null"],
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received. `null` for a new Family."
+					}
+				},
+				"additionalProperties": false
+			},
+			"FamilyRef": {
+				"type": "object",
+				"description": "A Family as other records name it: by its head and its place, never by a\nnumber.",
+				"required": ["id", "place"],
+				"properties": {
+					"head_name": {
+						"type": ["string", "null"],
+						"description": "`null` when nobody active is recorded as its head."
+					},
+					"id": {
+						"$ref": "#/components/schemas/FamilyId"
+					},
+					"place": {
+						"$ref": "#/components/schemas/Place"
+					}
+				}
 			},
 			"FieldError": {
 				"type": "object",
@@ -16137,6 +17071,68 @@
 					}
 				}
 			},
+			"LookupInput": {
+				"type": "object",
+				"description": "What a form wants to know about before it is saved. A number is looked up\nonly when it is complete, a name only together with a birth date.",
+				"properties": {
+					"birth_date": {
+						"type": ["string", "null"],
+						"format": "date",
+						"description": "`YYYY-MM-DD`.",
+						"default": null
+					},
+					"card_number": {
+						"type": ["string", "null"],
+						"default": null
+					},
+					"except_family": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/FamilyId",
+								"description": "The Family being edited, which is not a match of itself."
+							},
+							{
+								"type": "null"
+							}
+						],
+						"default": null
+					},
+					"name": {
+						"type": ["string", "null"],
+						"default": null
+					},
+					"nik": {
+						"type": ["string", "null"],
+						"default": null
+					}
+				},
+				"additionalProperties": false
+			},
+			"LookupMatch": {
+				"type": "object",
+				"description": "A Family that already has what was looked up. It names the Family, never a\nnumber.",
+				"required": ["kind", "family"],
+				"properties": {
+					"family": {
+						"$ref": "#/components/schemas/FamilyRef"
+					},
+					"kind": {
+						"$ref": "#/components/schemas/MatchKind"
+					}
+				}
+			},
+			"LookupResult": {
+				"type": "object",
+				"required": ["matches"],
+				"properties": {
+					"matches": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/LookupMatch"
+						}
+					}
+				}
+			},
 			"MapUpdate": {
 				"type": "object",
 				"description": "The edit an Administrator submits for the office and the facts.",
@@ -16163,6 +17159,16 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"MaritalStatus": {
+				"type": "string",
+				"description": "`Ended` is Pranata's own (D-74): Prodeskel does not say whether a\nmarriage ended by divorce or by death, so it has no number.",
+				"enum": ["Single", "Married", "Divorced", "Widowed", "Ended"]
+			},
+			"MatchKind": {
+				"type": "string",
+				"description": "By what a Family was found.",
+				"enum": ["card_number", "nik", "name_and_birth_date"]
 			},
 			"MediaAsset": {
 				"type": "object",
@@ -16246,6 +17252,221 @@
 					"role": {
 						"type": "string",
 						"description": "The post held in the Institution, trimmed, 1 to 100 characters."
+					}
+				},
+				"additionalProperties": false
+			},
+			"MemberDetail": {
+				"type": "object",
+				"description": "A Resident with the NIK masked (D-68).",
+				"required": [
+					"id",
+					"nik_mismatch",
+					"state",
+					"name",
+					"sex",
+					"relationship"
+				],
+				"properties": {
+					"birth_date": {
+						"type": ["string", "null"],
+						"format": "date"
+					},
+					"birth_place": {
+						"type": ["string", "null"]
+					},
+					"citizenship": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/Citizenship"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"education": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/Education"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"father_name": {
+						"type": ["string", "null"]
+					},
+					"id": {
+						"$ref": "#/components/schemas/ResidentId"
+					},
+					"marital_status": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/MaritalStatus"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"mother_name": {
+						"type": ["string", "null"]
+					},
+					"name": {
+						"type": "string"
+					},
+					"nik_masked": {
+						"type": ["string", "null"]
+					},
+					"nik_mismatch": {
+						"type": "boolean",
+						"description": "The NIK says another birth date or sex."
+					},
+					"notes": {
+						"type": ["string", "null"]
+					},
+					"occupation": {
+						"type": ["integer", "null"],
+						"format": "int32"
+					},
+					"reads": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/Reads"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"relationship": {
+						"$ref": "#/components/schemas/Relationship"
+					},
+					"religion": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/Religion"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"sex": {
+						"$ref": "#/components/schemas/Sex"
+					},
+					"state": {
+						"$ref": "#/components/schemas/ResidentState"
+					}
+				}
+			},
+			"MemberInput": {
+				"type": "object",
+				"description": "One member of a [`FamilyInput`]. Text is trimmed and an empty one is\n`null`.",
+				"required": ["name", "sex", "relationship"],
+				"properties": {
+					"birth_date": {
+						"type": ["string", "null"],
+						"format": "date",
+						"description": "`YYYY-MM-DD`, not after today in the Village's time zone."
+					},
+					"birth_place": {
+						"type": ["string", "null"],
+						"description": "At most 100 characters."
+					},
+					"citizenship": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/Citizenship"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"education": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/Education"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"father_name": {
+						"type": ["string", "null"],
+						"description": "At most 100 characters."
+					},
+					"id": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/ResidentId",
+								"description": "`null` for a member who is not recorded yet."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"marital_status": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/MaritalStatus"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"mother_name": {
+						"type": ["string", "null"],
+						"description": "At most 100 characters."
+					},
+					"name": {
+						"type": "string",
+						"description": "1 to 100 characters."
+					},
+					"nik": {
+						"type": ["string", "null"],
+						"description": "16 digits, or `null` while it is not known."
+					},
+					"notes": {
+						"type": ["string", "null"],
+						"description": "At most 500 characters."
+					},
+					"occupation": {
+						"type": ["integer", "null"],
+						"format": "int32",
+						"description": "The number of an occupation in the list."
+					},
+					"reads": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/Reads"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"relationship": {
+						"$ref": "#/components/schemas/Relationship"
+					},
+					"religion": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/Religion"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"sex": {
+						"$ref": "#/components/schemas/Sex"
 					}
 				},
 				"additionalProperties": false
@@ -17290,6 +18511,33 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"Place": {
+				"type": "object",
+				"description": "An RT and what it lies in.",
+				"required": ["rt_id", "rt", "hamlet_id", "hamlet"],
+				"properties": {
+					"hamlet": {
+						"type": "string"
+					},
+					"hamlet_id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"rt": {
+						"type": "integer",
+						"format": "int32"
+					},
+					"rt_id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"rw": {
+						"type": ["integer", "null"],
+						"format": "int32",
+						"description": "`null` when the Village has no RW level."
+					}
+				}
 			},
 			"PopulationLists": {
 				"type": "object",
@@ -18812,6 +20060,11 @@
 				},
 				"additionalProperties": false
 			},
+			"Reads": {
+				"type": "string",
+				"description": "Scripts a person can read, for column 10 of B.1.",
+				"enum": ["L", "D", "A", "Al", "Ad", "Ald"]
+			},
 			"Ready": {
 				"type": "object",
 				"required": ["status"],
@@ -18948,10 +20201,75 @@
 				},
 				"additionalProperties": false
 			},
+			"Relationship": {
+				"type": "string",
+				"description": "Relationship to the head of the Family.",
+				"enum": [
+					"Head",
+					"Husband",
+					"Wife",
+					"Child",
+					"ChildInLaw",
+					"Grandchild",
+					"Parent",
+					"ParentInLaw",
+					"Relative",
+					"Helper",
+					"Other"
+				]
+			},
+			"Religion": {
+				"type": "string",
+				"enum": [
+					"Islam",
+					"Protestant",
+					"Catholic",
+					"Hindu",
+					"Buddhist",
+					"Confucian",
+					"Belief"
+				]
+			},
 			"ResidentData": {
 				"type": "string",
 				"description": "Whose residents this Installation may hold (D-65). The inventory sets it,\nand provisioning refuses `demo` and `real` on a server that does not\nprotect them.",
 				"enum": ["off", "demo", "real"]
+			},
+			"ResidentDetail": {
+				"type": "object",
+				"description": "One Resident and the Family they belong to.",
+				"required": ["resident", "family"],
+				"properties": {
+					"family": {
+						"$ref": "#/components/schemas/FamilyDetail"
+					},
+					"resident": {
+						"$ref": "#/components/schemas/MemberDetail"
+					}
+				}
+			},
+			"ResidentId": {
+				"type": "string",
+				"format": "uuid",
+				"description": "Identifier of a Resident."
+			},
+			"ResidentNumbers": {
+				"type": "object",
+				"description": "The full numbers of one Resident.",
+				"properties": {
+					"card_number": {
+						"type": ["string", "null"],
+						"description": "Of the Family they belong to."
+					},
+					"nik": {
+						"type": ["string", "null"]
+					}
+				}
+			},
+			"ResidentState": {
+				"type": "string",
+				"description": "Whether a Resident counts as living in the Village.",
+				"enum": ["active", "died", "left"]
 			},
 			"RoleDetail": {
 				"type": "object",
@@ -19182,6 +20500,10 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"Sex": {
+				"type": "string",
+				"enum": ["Male", "Female"]
 			},
 			"ShownChange": {
 				"type": "object",
@@ -19525,6 +20847,27 @@
 						"description": "Income minus spending; negative for a deficit."
 					}
 				}
+			},
+			"TransferInput": {
+				"type": "object",
+				"description": "Where a Resident goes.",
+				"required": ["family_id", "relationship", "updated_at"],
+				"properties": {
+					"family_id": {
+						"$ref": "#/components/schemas/FamilyId",
+						"description": "The Family they join."
+					},
+					"relationship": {
+						"$ref": "#/components/schemas/Relationship",
+						"description": "To the head of that Family."
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "`updated_at` of the Family they leave, exactly as received."
+					}
+				},
+				"additionalProperties": false
 			},
 			"TransparencyDocument": {
 				"type": "object",

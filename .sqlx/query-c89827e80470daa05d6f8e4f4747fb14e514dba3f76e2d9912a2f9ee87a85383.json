@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT 1 AS \"kind!\", id AS \"family_id!\" FROM families WHERE card_number = $1\n           UNION\n           SELECT 2, family_id FROM residents WHERE nik = $2\n           UNION\n           SELECT 3, family_id FROM residents\n           WHERE pranata_unaccent(lower(name)) = pranata_unaccent(lower($3)) AND birth_date = $4\n           ORDER BY 1, 2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "family_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Date"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "c89827e80470daa05d6f8e4f4747fb14e514dba3f76e2d9912a2f9ee87a85383"
+}

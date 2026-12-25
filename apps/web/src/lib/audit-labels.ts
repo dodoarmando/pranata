@@ -153,6 +153,16 @@ const WORDINGS: [
 		/^Changed a photo caption in album (.+)$/,
 		(kind, name = "") => ({ kind, name: `${name}, keterangan foto` }),
 	],
+	// The log never says whose data it was, so these name only the kind.
+	[/^Revealed the numbers of a (?:family|resident)$/, (kind) => only(kind)],
+	[
+		/^Moved a resident to another family$/,
+		(kind) => only(`${kind}, pindah keluarga`),
+	],
+	[
+		/^Reordered the members of a family$/,
+		() => only("Urutan anggota keluarga"),
+	],
 	[/^Tenure ended$/, (kind) => only(`${kind}, diakhiri`)],
 	[/^\w+ tenure of (.+)$/, (kind, name = "") => ({ kind, name })],
 	[
@@ -206,6 +216,7 @@ export function auditSubject({
 	}
 	// "Created quick link Kontak": the action already says "Created".
 	const rest = summary.replace(/^[A-Z][a-z]+(ed|ew) /, "");
+	if (rest === noun) return only(kind);
 	return {
 		kind,
 		name: rest.startsWith(`${noun} `) ? rest.slice(noun.length + 1) : rest,

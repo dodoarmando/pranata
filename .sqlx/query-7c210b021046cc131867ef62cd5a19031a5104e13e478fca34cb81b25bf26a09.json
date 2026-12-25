@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE residents\n         SET family_id = $2, relationship = $3,\n             position = (SELECT COALESCE(MAX(position), 0) + 1\n                         FROM residents WHERE family_id = $2)\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7c210b021046cc131867ef62cd5a19031a5104e13e478fca34cb81b25bf26a09"
+}
