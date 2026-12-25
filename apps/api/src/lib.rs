@@ -22,6 +22,7 @@ pub mod media;
 pub mod openapi;
 pub mod ordering;
 pub mod partners;
+pub mod population;
 pub mod print;
 pub mod quick_links;
 pub mod region_codes;

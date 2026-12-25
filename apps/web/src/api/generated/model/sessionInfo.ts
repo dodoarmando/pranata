@@ -6,12 +6,18 @@
  * OpenAPI spec version: 1
  */
 import type { CurrentUser } from './currentUser';
+import type { ResidentData } from './residentData';
 
 /**
  * The signed-in User and the CSRF token to send as `x-csrf-token`.
  */
 export interface SessionInfo {
   csrf_token: string;
+  /**
+     * Whose residents this Installation holds; "off" hides everything about
+     * population data.
+     */
+  resident_data: ResidentData;
   /**
      * True while no Village exists yet, so the web app sends the first
      * Administrator to the Setup Wizard.

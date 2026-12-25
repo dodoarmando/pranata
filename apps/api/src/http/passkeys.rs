@@ -255,7 +255,16 @@ pub async fn finish_passkey_sign_in(
     )
     .await?;
     let summary = format!("{} signed in with a passkey", user.username);
-    let signed_in = begin_session(&mut tx, &headers, user, request.remember, now, summary).await?;
+    let signed_in = begin_session(
+        &mut tx,
+        &headers,
+        user,
+        request.remember,
+        now,
+        state.config.resident_data,
+        summary,
+    )
+    .await?;
     tx.commit().await?;
     Ok(signed_in)
 }

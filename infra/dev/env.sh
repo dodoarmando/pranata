@@ -10,4 +10,5 @@ export PRANATA_WEB_INTERNAL_URL="${PRANATA_WEB_INTERNAL_URL:-http://localhost:30
 export PRANATA_PURGE_TOKEN="${PRANATA_PURGE_TOKEN:-dev-purge-token}"
 export PRANATA_MEDIA_DIR="${PRANATA_MEDIA_DIR:-$root/target/dev-media}"
 export PRANATA_LISTEN="${PRANATA_LISTEN:-127.0.0.1:8080}"
+export PRANATA_RESIDENT_DATA="${PRANATA_RESIDENT_DATA:-demo}"
 unset root

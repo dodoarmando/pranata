@@ -7518,6 +7518,51 @@
 				]
 			}
 		},
+		"/api/admin/population/status": {
+			"get": {
+				"tags": ["population"],
+				"summary": "Whose residents this Installation holds and whether the Baseline is locked.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`.",
+				"operationId": "getPopulationStatus",
+				"responses": {
+					"200": {
+						"description": "The mode and the lock",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PopulationStatus"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/positions": {
 			"get": {
 				"tags": ["government"],
@@ -16147,6 +16192,11 @@
 				},
 				"additionalProperties": false
 			},
+			"Mode": {
+				"type": "string",
+				"description": "Whose residents a database holds. The two never mix.",
+				"enum": ["demo", "real"]
+			},
 			"MyContent": {
 				"type": "object",
 				"description": "The signed-in User's own items.",
@@ -17162,6 +17212,20 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"PopulationStatus": {
+				"type": "object",
+				"description": "What the population screens need to know before they show anything.",
+				"required": ["mode", "locked"],
+				"properties": {
+					"locked": {
+						"type": "boolean",
+						"description": "Whether the Baseline is locked."
+					},
+					"mode": {
+						"$ref": "#/components/schemas/Mode"
+					}
+				}
 			},
 			"PositionDetail": {
 				"type": "object",
@@ -18742,6 +18806,11 @@
 				},
 				"additionalProperties": false
 			},
+			"ResidentData": {
+				"type": "string",
+				"description": "Whose residents this Installation may hold (D-65). The inventory sets it,\nand provisioning refuses `demo` and `real` on a server that does not\nprotect them.",
+				"enum": ["off", "demo", "real"]
+			},
 			"RoleDetail": {
 				"type": "object",
 				"description": "A Role as the Roles screen lists it.",
@@ -18929,10 +18998,14 @@
 			"SessionInfo": {
 				"type": "object",
 				"description": "The signed-in User and the CSRF token to send as `x-csrf-token`.",
-				"required": ["user", "csrf_token", "setup_required"],
+				"required": ["user", "csrf_token", "setup_required", "resident_data"],
 				"properties": {
 					"csrf_token": {
 						"type": "string"
+					},
+					"resident_data": {
+						"$ref": "#/components/schemas/ResidentData",
+						"description": "Whose residents this Installation holds; \"off\" hides everything about\npopulation data."
 					},
 					"setup_required": {
 						"type": "boolean",

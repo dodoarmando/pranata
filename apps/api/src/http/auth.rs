@@ -157,7 +157,16 @@ pub async fn login(
         username: account.username,
         display_name: account.display_name,
     };
-    let signed_in = begin_session(&mut tx, &headers, user, request.remember, now, summary).await?;
+    let signed_in = begin_session(
+        &mut tx,
+        &headers,
+        user,
+        request.remember,
+        now,
+        state.config.resident_data,
+        summary,
+    )
+    .await?;
     tx.commit().await?;
     Ok(signed_in)
 }
@@ -232,6 +241,7 @@ pub async fn get_me(
             csrf_token: session.csrf_token,
             sudo_until,
             setup_required,
+            resident_data: state.config.resident_data,
         }),
     ))
 }
