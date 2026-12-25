@@ -692,3 +692,30 @@ async fn deleting_a_stronger_role_is_403_stronger_role(pool: PgPool) {
     let deleted = h.delete(&manager, writers).await;
     assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.body);
 }
+
+#[sqlx::test]
+async fn an_edit_keeps_permissions_this_release_does_not_know(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.signed_in("admin", h.admin_role).await;
+    let managers = h.role("Pengelola", &["role.manage", "content.write"]).await;
+    let manager = h.signed_in("manajer", managers).await;
+    let clerks = h.role("Petugas", &["content.write"]).await;
+    common::grant_unknown(&h.pool, clerks).await;
+
+    let refused = h.update(&manager, clerks, "Petugas", &[]).await;
+    assert_problem(&refused, StatusCode::FORBIDDEN, "stronger_role");
+
+    let renamed = h
+        .update(&admin, clerks, "Petugas Desa", &["content.publish"])
+        .await;
+    assert_eq!(renamed.status, StatusCode::OK, "{}", renamed.body);
+    assert_eq!(renamed.body["permissions"], json!(["content.publish"]));
+    let stored: Vec<String> = sqlx::query_scalar(
+        "SELECT permission FROM role_permissions WHERE role_id = $1 ORDER BY permission",
+    )
+    .bind(clerks.0)
+    .fetch_all(&h.pool)
+    .await
+    .unwrap();
+    assert_eq!(stored, ["content.publish", "resident.write"]);
+}

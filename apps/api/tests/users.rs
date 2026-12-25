@@ -1260,3 +1260,19 @@ async fn a_non_administrator_cannot_change_an_administrators_link(pool: PgPool) 
     let reply = h.patch(&session, admin, json!({"official_id": siti})).await;
     assert_eq!(reply.status, StatusCode::FORBIDDEN, "{}", reply.body);
 }
+
+#[sqlx::test]
+async fn non_admin_cannot_take_over_a_user_with_an_unknown_permission(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let managers = h.role("Pengelola", &["user.manage", "content.write"]).await;
+    h.user("manajer", managers).await;
+    let clerks = h.role("Petugas", &["content.write"]).await;
+    let budi = h.user("budi", clerks).await;
+    common::grant_unknown(&h.pool, clerks).await;
+    let session = h.login("manajer").await;
+
+    let link = h.post(&session, budi, "access-links").await;
+    assert_problem(&link, StatusCode::FORBIDDEN, "stronger_user");
+    let created = h.create_user(&session, "siti", clerks).await;
+    assert_problem(&created, StatusCode::FORBIDDEN, "permission_not_held");
+}

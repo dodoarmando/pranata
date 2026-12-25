@@ -138,6 +138,23 @@ pub async fn administrator_role(pool: &PgPool) -> pranata::ids::RoleId {
         .expect("the Administrator Role exists")
 }
 
+/// Give a Role a Permission this release does not know, as a rollback from a
+/// newer release leaves it (D-71).
+#[allow(dead_code)]
+pub async fn grant_unknown(pool: &PgPool, role: pranata::ids::RoleId) {
+    sqlx::query(
+        "ALTER TABLE role_permissions DROP CONSTRAINT IF EXISTS role_permissions_permission_check",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO role_permissions (role_id, permission) VALUES ($1, 'resident.write')")
+        .bind(role.0)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
 /// Assert that every route answers an empty JSON body with 403
 /// `sudo_required`. The session behind `cookie` must hold every Permission
 /// the routes check and must not be in Sudo Mode.

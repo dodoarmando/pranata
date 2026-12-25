@@ -30,7 +30,8 @@ use std::collections::HashMap;
 use uuid::Uuid;
 
 use super::{
-    Permission, RoleRef, can_manage, can_manage_user, grants,
+    RoleRef, can_manage, can_manage_user,
+    grants::{self, Grants},
     user_officials::{ensure_unlinked, find_official, read_link_request, set_link},
 };
 use crate::{
@@ -247,13 +248,12 @@ struct Target {
     username: String,
     display_name: String,
     is_active: bool,
-    role: RoleRef,
-    permissions: Vec<Permission>,
+    grants: Grants,
 }
 
 impl Target {
     fn check_actor(&self, actor: &CurrentUser) -> Result<(), ApiError> {
-        can_manage_user(actor, &self.role, &self.permissions)
+        can_manage_user(actor, &self.grants)
     }
 }
 
@@ -287,14 +287,13 @@ async fn lock_target(conn: &mut PgConnection, id: UserId) -> Result<Option<Targe
     let Some(row) = lock_user_row(conn, id).await? else {
         return Ok(None);
     };
-    let (role, permissions) = super::load_for_user(conn, id).await?;
+    let grants = super::load_for_user(conn, id).await?;
     Ok(Some(Target {
         id,
         username: row.username,
         display_name: row.display_name,
         is_active: row.is_active,
-        role,
-        permissions,
+        grants,
     }))
 }
 
@@ -374,7 +373,7 @@ async fn keep_a_credential(
     target: &Target,
     deleting: Option<PasskeyId>,
 ) -> Result<(), ApiError> {
-    if !(target.is_active && target.role.is_administrator) {
+    if !(target.is_active && target.grants.role.is_administrator) {
         return Ok(());
     }
     let row = sqlx::query!(
@@ -455,7 +454,7 @@ pub async fn create(
 ) -> Result<(UserSummary, IssuedLink), ApiError> {
     let role = grants::for_role(&mut *db.acquire().await?, request.role_id).await?;
     if let Some(grants) = &role {
-        can_manage(actor, &grants.role, &grants.permissions)?;
+        can_manage(actor, grants)?;
     }
 
     let mut tx = db.begin().await?;
@@ -539,7 +538,7 @@ pub async fn update(
     // The Role being handed out first: assigning the Administrator Role says
     // `administrator_only` whoever the target is.
     if let Some(Some(grants)) = &new_role {
-        can_manage(actor, &grants.role, &grants.permissions)?;
+        can_manage(actor, grants)?;
     }
     if let Some(target) = &target {
         target.check_actor(actor)?;
@@ -568,9 +567,9 @@ pub async fn update(
     ensure_unlinked(link.requested(), Some(id))?;
     let role = match new_role {
         Some(Some(grants)) => grants.role,
-        _ => target.role.clone(),
+        _ => target.grants.role.clone(),
     };
-    if target.is_active && target.role.is_administrator && !role.is_administrator {
+    if target.is_active && target.grants.role.is_administrator && !role.is_administrator {
         keep_an_administrator(&administrators, id)?;
     }
 
@@ -580,11 +579,11 @@ pub async fn update(
     // look like none. The names only describe the change in the Audit Entry.
     let (before_official, after_official) = (link.before(), link.after());
     let official_changed = link.changed();
-    if display_name != target.display_name || role.id != target.role.id || official_changed {
+    if display_name != target.display_name || role.id != target.grants.role.id || official_changed {
         let changes = audit::diff(
             &Audited {
                 display_name: &target.display_name,
-                role: &target.role.name,
+                role: &target.grants.role.name,
                 official: before_official,
             },
             &Audited {
@@ -642,7 +641,7 @@ pub async fn deactivate(
         return Err(ApiError::Conflict("cannot_deactivate_self"));
     }
     if target.is_active {
-        if target.role.is_administrator {
+        if target.grants.role.is_administrator {
             keep_an_administrator(&administrators, id)?;
         }
         sqlx::query!("UPDATE users SET is_active = false WHERE id = $1", id.0)
