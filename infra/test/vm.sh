@@ -388,6 +388,12 @@ if [ "$kind" = encrypted ]; then
     printf '%s\n' "$marker" | on_vm sudo grep -rqF -f - "$database" ||
         fail "the marker is not in the database's files, so the next check proves nothing"
 
+    section "provisioning again leaves an open volume as it is"
+    play infra/provision.yml --tags encrypted_home >"$work/provision-again.log" 2>&1 ||
+        { tail -n 40 "$work/provision-again.log" >&2; fail "provisioning an open server failed"; }
+    grep -Eq '^pranata-vm +: ok=[1-9][0-9]* +changed=0 ' "$work/provision-again.log" ||
+        { grep -B 1 '^changed:' "$work/provision-again.log" >&2; fail "provisioning again changed the volume or its mount"; }
+
     section "nothing that opens the data can be read on the disk outside the volume"
     # The first Administrator's, which is as good as a password until it is used.
     access_link="$(sed -n 's/.*\/akses#\([A-Za-z0-9_-]*\).*/\1/p' "$work/provision.log" | head -n 1)"
@@ -401,11 +407,19 @@ if [ "$kind" = encrypted ]; then
     # misses it. But sudo logs the path of every module Ansible copies to the
     # server, and what Ansible installs lies next to it: all in RAM, except for
     # the image archive, which is large and holds no secret.
-    on_disk="$(on_vm sudo journalctl --no-pager --output=cat --identifier=sudo |
-        grep -oE '/[^ ]+/AnsiballZ_[a-z_]+\.py' |
-        grep -vE '^/dev/shm/|^/var/tmp/[^/]+/AnsiballZ_(stat|copy)\.py$' |
-        sed -E 's|/[^/]+/[^/]+$||' | sort -u || true)"
-    [ -z "$on_disk" ] || fail "Ansible put temporary files on the disk, in $on_disk"
+    sudo_log="$(on_vm sudo journalctl --no-pager --output=cat --identifier=sudo)" ||
+        fail "could not read what sudo logged"
+    modules="$(grep -oE '/[^ ]+/AnsiballZ_[a-z_]+\.py' <<<"$sudo_log" || true)"
+    if [ "$(ansible-config dump | sed -n 's/^ANSIBLE_PIPELINING(.*) = //p')" = True ]; then
+        echo "  not checked: where Ansible's temporary files were, since with pipelining sudo logs no paths"
+    else
+        grep -q '^/dev/shm/' <<<"$modules" ||
+            fail "sudo logged no module in /dev/shm, so the next check proves nothing"
+        on_disk="$({ grep -vE '^/dev/shm/|^/var/tmp/[^/]+/AnsiballZ_(stat|copy)\.py$' <<<"$modules" || true; } |
+            sed -E 's|/[^/]+/[^/]+$||' | sort -u)"
+        [ -z "$on_disk" ] || fail "Ansible put temporary files on the disk, in $on_disk"
+        echo "  $(wc -l <<<"$modules") modules ran from files, all in RAM but the image archive's"
+    fi
 
     section "after a reboot ssh answers and nothing of Pranata runs"
     reboot_vm
