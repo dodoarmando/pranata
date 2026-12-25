@@ -232,11 +232,13 @@
           ]
       changed_when: true
 
-# noauto: a boot must neither ask for a passphrase nor wait for one.
+# boot: false puts noauto into fstab: a boot must neither ask for a passphrase
+# nor wait for one.
 - name: Mount the home
   ansible.posix.mount:
     path: "{{ pranata_home }}"
     src: "/dev/mapper/{{ pranata_encrypted_home_mapper }}"
     fstype: ext4
-    opts: noauto,nofail
+    opts: nofail
+    boot: false
     state: mounted
