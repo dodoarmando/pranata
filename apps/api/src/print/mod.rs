@@ -13,7 +13,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use bytes::Bytes;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use time::Date;
@@ -31,16 +31,32 @@ pub const PART_ROWS: usize = 250;
 /// How long a print waits for the one before it.
 const TURN_WAIT: Duration = Duration::from_secs(60);
 
+/// The data of a print of table rows, as `{"rows": [...]}` in parts of at most
+/// [`PART_ROWS`]. An empty list is one part without rows, so that its print
+/// still has a head.
+pub fn parts_of<T: Serialize>(rows: &[T]) -> Vec<Value> {
+    let part = |rows: &[T]| json!({ "rows": rows });
+    if rows.is_empty() {
+        return vec![part(rows)];
+    }
+    rows.chunks(PART_ROWS).map(part).collect()
+}
+
 /// Which file under `layouts/` draws the print.
 #[derive(Debug, Clone, Copy)]
 pub enum Layout {
     Sample,
+    /// Has one page more once the total is known.
+    #[cfg(test)]
+    Uneven,
 }
 
 impl Layout {
     fn source(self) -> &'static str {
         match self {
             Self::Sample => include_str!("layouts/sample.typ"),
+            #[cfg(test)]
+            Self::Uneven => r#"#if json("/head.json").total_pages > 0 [a #pagebreak() b] else [a]"#,
         }
     }
 }
@@ -70,7 +86,8 @@ pub struct Print {
     pub paper: Paper,
     /// Title, Village, district, regency, print date: the same on every page.
     pub head: PrintHead,
-    /// The data of each part, at most [`PART_ROWS`] table rows in one.
+    /// The data of each part, at most [`PART_ROWS`] table rows in one; see
+    /// [`parts_of`].
     pub parts: Vec<serde_json::Value>,
 }
 
@@ -142,18 +159,25 @@ impl Printer {
 /// then with the numbers on them, and join the parts.
 fn typeset(shelf: &Shelf, print: &Print) -> anyhow::Result<Vec<u8>> {
     anyhow::ensure!(!print.parts.is_empty(), "a print without a part");
-    let mut total_pages = 0;
+    let mut counted = Vec::with_capacity(print.parts.len());
     for (index, part) in print.parts.iter().enumerate() {
         let head = head_data(print, index, 1, 0);
-        total_pages += compile(shelf, print.layout, &head, part)?.pages().len();
+        counted.push(compile(shelf, print.layout, &head, part)?.pages().len());
         comemo::evict(0);
     }
+    let total_pages = counted.iter().sum();
     let mut first_page = 1;
     let mut pdfs = Vec::with_capacity(print.parts.len());
-    for (index, part) in print.parts.iter().enumerate() {
+    for ((index, part), counted) in print.parts.iter().enumerate().zip(counted) {
         let head = head_data(print, index, first_page, total_pages);
         let document = compile(shelf, print.layout, &head, part)?;
-        first_page += document.pages().len();
+        // Otherwise the numbers printed on the pages would be wrong.
+        let pages = document.pages().len();
+        anyhow::ensure!(
+            pages == counted,
+            "a part has {pages} pages where {counted} were counted"
+        );
+        first_page += pages;
         // Tags are the largest part of a long table's memory, and a print is
         // read on paper.
         let options = PdfOptions {
@@ -316,6 +340,16 @@ mod tests {
         assert!(printer.render(one_row()).await.is_ok());
     }
 
+    #[tokio::test]
+    async fn a_print_whose_pages_were_miscounted_is_refused() {
+        let print = Print {
+            layout: Layout::Uneven,
+            ..one_row()
+        };
+        let refused = Printer::new().unwrap().render(print).await;
+        assert!(matches!(refused, Err(ApiError::Internal(_))), "{refused:?}");
+    }
+
     #[test]
     fn a_pdf_is_shown_under_its_name_and_never_cached() {
         let response = pdf_response(Bytes::from_static(b"%PDF"), "buku-induk.pdf");
@@ -340,7 +374,7 @@ mod tests {
                 printed_on: Date::MIN,
                 demo: false,
             },
-            parts: vec![json!({ "rows": [["1"]] })],
+            parts: parts_of(&[["1"]]),
         }
     }
 }
