@@ -49,9 +49,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { messageFor } from "@/lib/errors";
 import {
+	isIncluded,
 	PERMISSION_GROUPS,
 	PERMISSION_HINTS,
 	PERMISSION_LABELS,
+	withImplied,
 } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
@@ -161,6 +163,7 @@ function RolesPage() {
 				<RoleEditor
 					key={currentKey}
 					me={me}
+					holdsResidents={session.resident_data !== "off"}
 					role={current}
 					onSaved={(role) => setSelected(role.id)}
 					onDeleted={() => setSelected(null)}
@@ -172,11 +175,13 @@ function RolesPage() {
 
 function RoleEditor({
 	me,
+	holdsResidents,
 	role,
 	onSaved,
 	onDeleted,
 }: Readonly<{
 	me: CurrentUser;
+	holdsResidents: boolean;
 	role: RoleDetail | null;
 	onSaved: (role: RoleDetail) => void;
 	onDeleted: () => void;
@@ -189,6 +194,11 @@ function RoleEditor({
 	const [name, setName] = useState(role?.name ?? "");
 	const [granted, setGranted] = useState<ReadonlySet<Permission>>(
 		new Set(role?.permissions ?? []),
+	);
+	const effective = withImplied(granted);
+	// Hidden, not dropped: what the Role already grants is saved as it was.
+	const groups = PERMISSION_GROUPS.filter(
+		(group) => holdsResidents || group.label !== "Kependudukan",
 	);
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const readOnly = role ? isReadOnly(me, role) : false;
@@ -206,7 +216,7 @@ function RoleEditor({
 		const data = {
 			name: name.trim(),
 			permissions: PERMISSION_GROUPS.flatMap((g) => g.permissions).filter((p) =>
-				granted.has(p),
+				effective.has(p),
 			),
 		};
 		try {
@@ -267,7 +277,7 @@ function RoleEditor({
 						) : null}
 					</Field>
 					<div className="grid gap-6 [grid-template-columns:repeat(auto-fit,minmax(240px,1fr))]">
-						{PERMISSION_GROUPS.map((group) => (
+						{groups.map((group) => (
 							<FieldSet key={group.label}>
 								<FieldLegend variant="label">{group.label}</FieldLegend>
 								{group.permissions.map((permission) => {
@@ -281,9 +291,11 @@ function RoleEditor({
 										>
 											<Checkbox
 												checked={
-													role?.is_administrator || granted.has(permission)
+													role?.is_administrator || effective.has(permission)
 												}
-												disabled={readOnly || lacking}
+												disabled={
+													readOnly || lacking || isIncluded(permission, granted)
+												}
 												onCheckedChange={(on) => toggle(permission, on)}
 											/>
 											<span className="grid gap-0.5 leading-tight">
