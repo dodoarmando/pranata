@@ -1,8 +1,8 @@
 # shellcheck shell=bash
 # default_of <key>[.<subkey>]: a value of the role's defaults, as YAML reads it.
-# A missing or empty value is an error. Sourced by check.sh and test/run.sh,
-# which set $root and put the Ansible venv's python3, which has PyYAML, first
-# on PATH.
+# A missing or empty value is an error. Sourced by check.sh, test/run.sh and
+# test/vm.sh, which set $root and put the Ansible venv's python3, which has
+# PyYAML, first on PATH.
 default_of() {
     python3 -I -c '
 import sys

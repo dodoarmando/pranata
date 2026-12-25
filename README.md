@@ -92,7 +92,7 @@ podman rm -fv pranata-db
 rm -rf target/dev-media
 ```
 
-`just` lists the other recipes. `just test` runs the tests and needs the database from step 1. `just e2e` runs the end-to-end tests against the production images behind Caddy. It fills the site with synthetic content through the API first (`load/seed.sh`), and `just perf` and `just load` use the same content. `just compat` checks that the previous release still runs on the new database schema, which is what makes a rollback safe (see [docs/release.md](docs/release.md)), and `just seed-check` runs the demo seed on a fresh installation. These recipes build container images; afterwards, `podman image prune -f` removes the untagged layers they leave behind.
+`just` lists the other recipes. `just test` runs the tests and needs the database from step 1. `just e2e` runs the end-to-end tests against the production images behind Caddy. It fills the site with synthetic content through the API first (`load/seed.sh`), and `just perf` and `just load` use the same content. `just compat` checks that the previous release still runs on the new database schema, which is what makes a rollback safe (see [docs/release.md](docs/release.md)), and `just seed-check` runs the demo seed on a fresh installation. `just infra-vm-test plain` and `just infra-vm-test encrypted` install Pranata on a Debian 13 virtual machine and reboot it; they need Linux with KVM and QEMU. These recipes build container images; afterwards, `podman image prune -f` removes the untagged layers they leave behind.
 
 ## Installing for a village
 
