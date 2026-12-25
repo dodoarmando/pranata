@@ -924,8 +924,8 @@ for typed in "" $'\n' $' \r\n'; do
     expect_unlock 2 "" "no passphrase was given" "" "$typed"
 done
 # Nobody has to give a passphrase for an open volume.
-expect_unlock 0 "" "the encrypted home was open already" "open e2fsck mounted started" ""
-expect_unlock 0 "systemctl start" "$opened" "open e2fsck mounted" ""
+expect_unlock 0 "" "the encrypted home was open already" "open mounted started" ""
+expect_unlock 0 "systemctl start" "$opened" "open mounted" ""
 expect_unlock 0 "e2fsck mount systemctl start" "$opened" "open" ""
 expect_unlock 1 "open" "could not open $unlocking/home.luks" "no-volume" "$passphrase"
 grep -qF "Device is not a valid LUKS device." "$unlocking/log" ||
