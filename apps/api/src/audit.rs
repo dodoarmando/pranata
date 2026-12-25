@@ -68,6 +68,42 @@ pub struct FieldChange {
     pub after: Value,
 }
 
+/// One changed field as the `changes` column holds it.
+#[derive(Deserialize)]
+struct StoredChange {
+    field: String,
+    before: Value,
+    after: Value,
+    /// Marks the values as personal data. Nothing in this release writes it; a
+    /// newer one does, and its entries stay after a rollback (D-69, D-71).
+    #[serde(default)]
+    sensitive: bool,
+}
+
+/// One changed field as a reader of the log sees it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct ShownChange {
+    pub field: String,
+    pub before: Value,
+    pub after: Value,
+    /// Personal data this reader may not see; `before` and `after` are then `null`.
+    pub hidden: bool,
+}
+
+impl From<StoredChange> for ShownChange {
+    fn from(change: StoredChange) -> Self {
+        // No reader may see personal data yet, the Administrator included.
+        let hidden = change.sensitive;
+        let shown = |value| if hidden { Value::Null } else { value };
+        Self {
+            field: change.field,
+            before: shown(change.before),
+            after: shown(change.after),
+            hidden,
+        }
+    }
+}
+
 /// An entry to append to the audit log.
 #[derive(Debug, Clone)]
 pub struct NewAuditEntry<'a> {
@@ -201,7 +237,7 @@ pub struct AuditRow {
     pub object_type: String,
     pub object_id: String,
     pub summary: String,
-    pub changes: Vec<FieldChange>,
+    pub changes: Vec<ShownChange>,
 }
 
 struct RawRow {
@@ -227,6 +263,8 @@ impl RawRow {
             }),
             _ => None,
         };
+        let changes: Vec<StoredChange> =
+            serde_json::from_value(self.changes).context("reading audit changes")?;
         Ok(AuditRow {
             id: self.id,
             at: self.at,
@@ -235,7 +273,7 @@ impl RawRow {
             object_type: self.object_type,
             object_id: self.object_id,
             summary: self.summary,
-            changes: serde_json::from_value(self.changes).context("reading audit changes")?,
+            changes: changes.into_iter().map(ShownChange::from).collect(),
         })
     }
 }

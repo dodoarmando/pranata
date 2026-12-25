@@ -7,10 +7,12 @@
  */
 
 /**
- * One changed top-level field.
+ * One changed field as a reader of the log sees it.
  */
-export interface FieldChange {
+export interface ShownChange {
   after: unknown;
   before: unknown;
   field: string;
+  /** Personal data this reader may not see; `before` and `after` are then `null`. */
+  hidden: boolean;
 }
