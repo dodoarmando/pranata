@@ -199,6 +199,38 @@ evidence is pasted or linked there.
    content is entered (no demo seed), and the WordPress site points to it.
    This is the R1 exit in section 7 of the R1 spec.
 
+## R2-A checklist
+
+R2-A is the release with encrypted servers ([ADR 0011](adr/0011-encrypted-home-unlocked-by-hand.md)).
+Work through the items in order and record each result in its release pull
+request.
+
+1. **The virtual machine tests pass.** Both `infra-vm` jobs, `plain` and
+   `encrypted`, are green on the pull request, and so is `just infra-test` (CI
+   job `infra-test`).
+2. **Both `infra-vm` jobs are required checks on `main`.** As for `compat`
+   (item 2 above), a job can be made required only after it has reported there
+   once. Then add `infra-vm (plain)` and `infra-vm (encrypted)` to the required
+   status checks. Evidence: `gh api
+   repos/{owner}/{repo}/branches/main/protection` lists both.
+3. **Staging was rebuilt on an encrypted home** with
+   `pranata_resident_data: demo` and restored from its backup, following
+   [Encrypt an Installation that already
+   runs](../infra/README.md#encrypt-an-installation-that-already-runs).
+4. **Staging has new backup credentials**: a new restic password and a new
+   bucket key, with the old key revoked ([Change the backup's
+   credentials](../infra/README.md#change-the-backups-credentials)).
+5. **A reboot is timed.** `sudo reboot` on staging, then `just unlock staging`:
+   record how long the site was down.
+6. **Staging was also unlocked once from a phone**, with `sudo pranata-unlock`
+   in an SSH app.
+7. **Every Installation that stays unencrypted was provisioned once** with this
+   release (`just provision <host>`, at a quiet hour). A deploy changes the
+   application only: this run brings PostgreSQL's shorter log lines and the new
+   disk check, and restarts PostgreSQL and the API.
+8. **Sidomukti's production server is provisioned with an encrypted home from
+   the start.**
+
 ## The first release was pinned to 0.1.0
 
 The first release used `"release-as": "0.1.0"` on the package entry, because the
