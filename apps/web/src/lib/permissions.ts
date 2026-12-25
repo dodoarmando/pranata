@@ -30,6 +30,32 @@ export const PERMISSION_HINTS: Record<Permission, string> = {
 	"role.manage": "Membuat peran dan memilih hak aksesnya.",
 };
 
+// What each includes, as the API closes a Role's set when it saves it (D-67).
+const IMPLIED: Partial<Record<Permission, Permission[]>> = {
+	"resident.sensitive": ["resident.read"],
+	"resident.write": ["resident.read", "resident.sensitive"],
+};
+
+/** `permissions` and everything they include. */
+export function withImplied(
+	permissions: Iterable<Permission>,
+): Set<Permission> {
+	const all = new Set<Permission>();
+	for (const permission of permissions) {
+		all.add(permission);
+		for (const included of IMPLIED[permission] ?? []) all.add(included);
+	}
+	return all;
+}
+
+/** Whether ticking `permission` is settled by another one in `permissions`. */
+export function isIncluded(
+	permission: Permission,
+	permissions: Iterable<Permission>,
+): boolean {
+	return [...permissions].some((p) => IMPLIED[p]?.includes(permission));
+}
+
 export const PERMISSION_GROUPS: { label: string; permissions: Permission[] }[] =
 	[
 		{ label: "Desa", permissions: ["village.manage"] },
