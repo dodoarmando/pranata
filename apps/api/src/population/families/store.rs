@@ -1,0 +1,230 @@
+//! How a Family, its members and their Audit Entries are stored.
+
+use anyhow::Context;
+use sqlx::PgConnection;
+use uuid::Uuid;
+
+use super::{
+    FamilyFields, Member, Person, ResidentState, StoredFamily, StoredMember, check::taken,
+    family_not_found,
+};
+use crate::{
+    ApiError,
+    audit::{self, AuditAction, FieldChange, NewAuditEntry},
+    ids::{FamilyId, RegionUnitId, ResidentId, UserId},
+    population::{
+        lists::{
+            Citizenship, Education, MaritalStatus, Occupation, Reads, Relationship, Religion, Sex,
+        },
+        numbers::Number16,
+    },
+};
+
+/// A Family and everyone recorded in it. The Family is read first, so a
+/// change in between shows as an older `updated_at`, which no save accepts.
+pub(super) async fn read(
+    conn: &mut PgConnection,
+    id: FamilyId,
+) -> Result<Option<StoredFamily>, ApiError> {
+    let Some(family) = sqlx::query!(
+        "SELECT card_number, rt_id, address, updated_at FROM families WHERE id = $1",
+        id.0
+    )
+    .fetch_optional(&mut *conn)
+    .await
+    .context("reading the family")?
+    else {
+        return Ok(None);
+    };
+    let members = sqlx::query!(
+        "SELECT id, position, state, nik, nik_mismatch, name, sex, relationship, birth_date,
+                birth_place, citizenship, religion, education, occupation, marital_status, reads,
+                father_name, mother_name, notes
+         FROM residents WHERE family_id = $1 ORDER BY position, id",
+        id.0
+    )
+    .fetch_all(conn)
+    .await
+    .context("reading the members")?
+    .into_iter()
+    .map(|row| -> anyhow::Result<StoredMember> {
+        // A word of a newer release reads as not known, or as the list's own
+        // "other": this release must still run after a rollback (D-50).
+        Ok(StoredMember {
+            id: ResidentId(row.id),
+            position: row.position,
+            state: ResidentState::from_db(&row.state)?,
+            nik_mismatch: row.nik_mismatch,
+            person: Person {
+                nik: row.nik.as_deref().and_then(Number16::parse),
+                name: row.name,
+                sex: Sex::from_word(&row.sex).context("unknown stored sex")?,
+                relationship: Relationship::from_word(&row.relationship)
+                    .unwrap_or(Relationship::Other),
+                birth_date: row.birth_date,
+                birth_place: row.birth_place,
+                citizenship: row.citizenship.as_deref().and_then(Citizenship::from_word),
+                religion: row.religion.as_deref().and_then(Religion::from_word),
+                education: row.education.as_deref().and_then(Education::from_word),
+                occupation: row
+                    .occupation
+                    .filter(|code| Occupation::new(*code).is_some()),
+                marital_status: row
+                    .marital_status
+                    .as_deref()
+                    .and_then(MaritalStatus::from_word),
+                reads: row.reads.as_deref().and_then(Reads::from_word),
+                father_name: row.father_name,
+                mother_name: row.mother_name,
+                notes: row.notes,
+            },
+        })
+    })
+    .collect::<anyhow::Result<_>>()?;
+    Ok(Some(StoredFamily {
+        id,
+        updated_at: family.updated_at,
+        card: FamilyFields {
+            rt_id: RegionUnitId(family.rt_id),
+            card_number: family.card_number.as_deref().and_then(Number16::parse),
+            address: family.address,
+        },
+        members,
+    }))
+}
+
+/// A Family, locked with its members until the transaction ends.
+pub(super) async fn lock(conn: &mut PgConnection, id: FamilyId) -> Result<StoredFamily, ApiError> {
+    sqlx::query_scalar!("SELECT id FROM families WHERE id = $1 FOR UPDATE", id.0)
+        .fetch_optional(&mut *conn)
+        .await
+        .context("locking the family")?
+        .ok_or_else(family_not_found)?;
+    read(conn, id).await?.ok_or_else(family_not_found)
+}
+
+/// Write one member at their place on the card, new or not.
+pub(super) async fn save_member(
+    conn: &mut PgConnection,
+    family: FamilyId,
+    index: usize,
+    position: i16,
+    member: &Member,
+) -> Result<ResidentId, ApiError> {
+    let person = &member.person;
+    let id = sqlx::query_scalar!(
+        "INSERT INTO residents
+             (id, family_id, position, nik, nik_mismatch, name, sex, relationship, birth_date,
+              birth_place, citizenship, religion, education, occupation, marital_status, reads,
+              father_name, mother_name, notes)
+         VALUES (COALESCE($1, uuidv7()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
+                 $15, $16, $17, $18, $19)
+         ON CONFLICT (id) DO UPDATE SET
+             position = excluded.position, nik = excluded.nik,
+             nik_mismatch = excluded.nik_mismatch, name = excluded.name, sex = excluded.sex,
+             relationship = excluded.relationship, birth_date = excluded.birth_date,
+             birth_place = excluded.birth_place, citizenship = excluded.citizenship,
+             religion = excluded.religion, education = excluded.education,
+             occupation = excluded.occupation, marital_status = excluded.marital_status,
+             reads = excluded.reads, father_name = excluded.father_name,
+             mother_name = excluded.mother_name, notes = excluded.notes
+         RETURNING id",
+        member.id.map(|id| id.0),
+        family.0,
+        position,
+        person.nik.as_ref().map(Number16::as_str),
+        person.nik_mismatch(),
+        person.name,
+        person.sex.as_str(),
+        person.relationship.as_str(),
+        person.birth_date,
+        person.birth_place,
+        person.citizenship.map(Citizenship::as_str),
+        person.religion.map(Religion::as_str),
+        person.education.map(Education::as_str),
+        person.occupation,
+        person.marital_status.map(MaritalStatus::as_str),
+        person.reads.map(Reads::as_str),
+        person.father_name,
+        person.mother_name,
+        person.notes,
+    )
+    .fetch_one(conn)
+    .await
+    .map_err(|error| taken(error, index))?;
+    Ok(ResidentId(id))
+}
+
+/// The place of each member on the card, from 1.
+pub(super) fn numbered<T>(members: &[T]) -> impl Iterator<Item = (usize, i16, &T)> {
+    members
+        .iter()
+        .enumerate()
+        .zip(1_i16..)
+        .map(|((index, member), position)| (index, position, member))
+}
+
+/// Append an entry about a Family. The summary never says whose (D-69).
+pub(super) async fn record_family(
+    conn: &mut PgConnection,
+    actor: UserId,
+    action: AuditAction,
+    id: FamilyId,
+    summary: &str,
+    changes: Vec<FieldChange>,
+    residents: &[ResidentId],
+) -> Result<(), ApiError> {
+    audit::record(
+        conn,
+        NewAuditEntry {
+            actor: Some(actor),
+            action,
+            object_type: "family",
+            object_id: id.0.to_string(),
+            summary: summary.to_owned(),
+            changes,
+            residents,
+        },
+    )
+    .await?;
+    Ok(())
+}
+
+/// Append an entry about one Resident, which carries no other's id, so that
+/// nobody's history shows another member (D-94).
+pub(super) async fn record_resident(
+    conn: &mut PgConnection,
+    actor: UserId,
+    action: AuditAction,
+    id: ResidentId,
+    summary: &str,
+    changes: Vec<FieldChange>,
+) -> Result<(), ApiError> {
+    audit::record(
+        conn,
+        NewAuditEntry {
+            actor: Some(actor),
+            action,
+            object_type: "resident",
+            object_id: id.0.to_string(),
+            summary: summary.to_owned(),
+            changes,
+            residents: &[id],
+        },
+    )
+    .await?;
+    Ok(())
+}
+
+/// Move the token of every form that shows one of these Families.
+pub(super) async fn touch(conn: &mut PgConnection, families: &[FamilyId]) -> Result<(), ApiError> {
+    let ids: Vec<Uuid> = families.iter().map(|family| family.0).collect();
+    sqlx::query!(
+        "UPDATE families SET updated_at = clock_timestamp() WHERE id = ANY($1)",
+        &ids
+    )
+    .execute(conn)
+    .await
+    .context("touching the families")?;
+    Ok(())
+}

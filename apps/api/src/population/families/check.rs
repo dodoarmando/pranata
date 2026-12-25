@@ -1,0 +1,310 @@
+//! What a form must fulfil before its Family is saved (D-72). The checks add
+//! what is wrong to a list, so that the form can show every mistake at once.
+
+use std::collections::HashSet;
+
+use anyhow::Context;
+use sqlx::PgConnection;
+use time::{Date, format_description::well_known::Iso8601};
+use uuid::Uuid;
+
+use super::{
+    FamilyFields, FamilyInput, Member, MemberInput, Person, ResidentState, StoredMember, full,
+};
+use crate::{
+    ApiError, FieldError,
+    content::optional_text,
+    ids::{FamilyId, RegionUnitId},
+    population::{
+        lists::{Occupation, Relationship},
+        numbers::Number16,
+    },
+    writes::invalid,
+};
+
+pub(in crate::population) const MEMBERS_MAX: usize = 40;
+const ADDRESS_MAX: usize = 200;
+/// Names of people and places.
+const NAME_MAX: usize = 100;
+const NOTES_MAX: usize = 500;
+/// Nobody a Village can record was born earlier; a typing mistake was.
+const FIRST_BIRTH_YEAR: i32 = 1900;
+
+/// How a field error names a field of one member.
+fn at(index: usize, field: &str) -> String {
+    format!("members.{index}.{field}")
+}
+
+/// A number as typed; a blank one is not known yet, and `wrong` is the error
+/// of one that is not 16 digits.
+pub(in crate::population) fn typed_number(
+    text: Option<&str>,
+    wrong: FieldError,
+    errors: &mut Vec<FieldError>,
+) -> Option<Number16> {
+    let number = Number16::parse(present(text)?);
+    if number.is_none() {
+        errors.push(wrong);
+    }
+    number
+}
+
+/// What is left of a text once trimmed, if anything.
+pub(in crate::population) fn present(text: Option<&str>) -> Option<&str> {
+    text.map(str::trim).filter(|text| !text.is_empty())
+}
+
+/// A birth date as typed. An impossible one, such as 31 February, is refused.
+pub(in crate::population) fn typed_birth_date(
+    field: &str,
+    text: Option<&str>,
+    today: Date,
+    errors: &mut Vec<FieldError>,
+) -> Option<Date> {
+    match Date::parse(present(text)?, &Iso8601::DATE) {
+        Ok(date) if date > today => {
+            errors.push(invalid(field, "birth_date_future"));
+            None
+        }
+        Ok(date) if date.year() >= FIRST_BIRTH_YEAR => Some(date),
+        _ => {
+            errors.push(invalid(field, "invalid"));
+            None
+        }
+    }
+}
+
+/// Check one member; what is wrong goes to `errors`.
+pub(in crate::population) fn checked_member(
+    index: usize,
+    input: MemberInput,
+    today: Date,
+    errors: &mut Vec<FieldError>,
+) -> Member {
+    let name = optional_text(&at(index, "name"), Some(input.name), NAME_MAX, errors);
+    if name.is_none() {
+        errors.push(invalid(&at(index, "name"), "required"));
+    }
+    if input
+        .occupation
+        .is_some_and(|code| Occupation::new(code).is_none())
+    {
+        errors.push(invalid(&at(index, "occupation"), "invalid"));
+    }
+    let person = Person {
+        nik: typed_number(
+            input.nik.as_deref(),
+            invalid(&at(index, "nik"), "nik_format"),
+            errors,
+        ),
+        name: name.unwrap_or_default(),
+        sex: input.sex,
+        relationship: input.relationship,
+        birth_date: typed_birth_date(
+            &at(index, "birth_date"),
+            input.birth_date.as_deref(),
+            today,
+            errors,
+        ),
+        birth_place: optional_text(
+            &at(index, "birth_place"),
+            input.birth_place,
+            NAME_MAX,
+            errors,
+        ),
+        citizenship: input.citizenship,
+        religion: input.religion,
+        education: input.education,
+        occupation: input.occupation,
+        marital_status: input.marital_status,
+        reads: input.reads,
+        father_name: optional_text(
+            &at(index, "father_name"),
+            input.father_name,
+            NAME_MAX,
+            errors,
+        ),
+        mother_name: optional_text(
+            &at(index, "mother_name"),
+            input.mother_name,
+            NAME_MAX,
+            errors,
+        ),
+        notes: optional_text(&at(index, "notes"), input.notes, NOTES_MAX, errors),
+    };
+    Member {
+        id: input.id,
+        person,
+    }
+}
+
+/// Check what needs no other row. What is wrong goes to `errors`, so that the
+/// form can show every mistake at once.
+pub(in crate::population) fn checked(
+    input: FamilyInput,
+    today: Date,
+    errors: &mut Vec<FieldError>,
+) -> (FamilyFields, Vec<Member>) {
+    let card = FamilyFields {
+        rt_id: input.rt_id,
+        card_number: typed_number(
+            input.card_number.as_deref(),
+            invalid("card_number", "card_number_format"),
+            errors,
+        ),
+        address: optional_text("address", input.address, ADDRESS_MAX, errors),
+    };
+    if input.members.len() > MEMBERS_MAX {
+        errors.push(invalid("members", "too_many_items"));
+    }
+    let members: Vec<Member> = input
+        .members
+        .into_iter()
+        .enumerate()
+        .map(|(index, member)| checked_member(index, member, today, errors))
+        .collect();
+
+    let mut seen = HashSet::new();
+    for (index, member) in members.iter().enumerate() {
+        let Some(nik) = &member.person.nik else {
+            continue;
+        };
+        if card.card_number.as_ref() == Some(nik) {
+            errors.push(invalid(&at(index, "nik"), "nik_is_card_number"));
+        } else if !seen.insert(nik.as_str()) {
+            errors.push(invalid(&at(index, "nik"), "nik_twice"));
+        }
+    }
+    (card, members)
+}
+
+/// Exactly one of the active members is the head (D-72). `stored` tells who
+/// is no longer active; a new member is.
+pub(in crate::population) fn check_head(
+    members: &[Member],
+    stored: &[StoredMember],
+    errors: &mut Vec<FieldError>,
+) {
+    let inactive: HashSet<Uuid> = stored
+        .iter()
+        .filter(|member| member.state != ResidentState::Active)
+        .map(|member| member.id.0)
+        .collect();
+    let active: Vec<&Member> = members
+        .iter()
+        .filter(|member| member.id.is_none_or(|id| !inactive.contains(&id.0)))
+        .collect();
+    let heads = active
+        .iter()
+        .filter(|member| member.person.relationship == Relationship::Head)
+        .count();
+    if heads > 1 {
+        errors.push(invalid("members", "head_twice"));
+    } else if heads == 0 && (members.is_empty() || !active.is_empty()) {
+        errors.push(invalid("members", "head_missing"));
+    }
+}
+
+/// Each id names a member of the Family, once.
+pub(super) fn check_ids(members: &[Member], stored: &[StoredMember], errors: &mut Vec<FieldError>) {
+    let mut free: HashSet<Uuid> = stored.iter().map(|member| member.id.0).collect();
+    for (index, member) in members.iter().enumerate() {
+        if member.id.is_some_and(|id| !free.remove(&id.0)) {
+            errors.push(invalid(&at(index, "id"), "invalid"));
+        }
+    }
+}
+
+/// The RT must exist and be active. Held `FOR SHARE`, which holds off its
+/// deactivation until this Family is there to be seen.
+pub(in crate::population) async fn check_rt(
+    conn: &mut PgConnection,
+    rt: RegionUnitId,
+    errors: &mut Vec<FieldError>,
+) -> Result<(), ApiError> {
+    let active = sqlx::query_scalar!(
+        "SELECT is_active FROM region_units WHERE id = $1 AND level = 'rt' FOR SHARE",
+        rt.0
+    )
+    .fetch_optional(conn)
+    .await
+    .context("locking the RT")?;
+    match active {
+        Some(true) => {}
+        Some(false) => errors.push(invalid("rt_id", "rt_inactive")),
+        None => errors.push(invalid("rt_id", "rt_unknown")),
+    }
+    Ok(())
+}
+
+/// No other Family has one of these numbers, whether its people still live
+/// here or not (D-72).
+pub(in crate::population) async fn check_numbers(
+    conn: &mut PgConnection,
+    family: FamilyId,
+    card: &FamilyFields,
+    members: &[Member],
+    errors: &mut Vec<FieldError>,
+) -> Result<(), ApiError> {
+    if let Some(number) = &card.card_number {
+        let taken = sqlx::query_scalar!(
+            r#"SELECT EXISTS (
+                   SELECT 1 FROM families WHERE card_number = $1 AND id <> $2
+               ) AS "taken!""#,
+            number.as_str(),
+            family.0,
+        )
+        .fetch_one(&mut *conn)
+        .await
+        .context("looking for the card number")?;
+        if taken {
+            errors.push(invalid("card_number", "card_number_taken"));
+        }
+    }
+    let niks: Vec<String> = members
+        .iter()
+        .filter_map(|member| member.person.nik.as_ref().map(full))
+        .collect();
+    let taken: HashSet<String> = sqlx::query_scalar!(
+        r#"SELECT nik AS "nik!" FROM residents WHERE nik = ANY($1) AND family_id <> $2"#,
+        &niks,
+        family.0,
+    )
+    .fetch_all(conn)
+    .await
+    .context("looking for the NIKs")?
+    .into_iter()
+    .collect();
+    for (index, member) in members.iter().enumerate() {
+        if let Some(nik) = &member.person.nik
+            && taken.contains(nik.as_str())
+        {
+            errors.push(invalid(&at(index, "nik"), "nik_taken"));
+        }
+    }
+    Ok(())
+}
+
+/// Map a unique violation to the field error the checks would have given: a
+/// save that ran at the same time got there first. `position` is the place in
+/// the form of the member being written.
+pub(in crate::population) fn taken(error: sqlx::Error, position: usize) -> ApiError {
+    let found = match error
+        .as_database_error()
+        .and_then(sqlx::error::DatabaseError::constraint)
+    {
+        Some("families_card_number_key") => invalid("card_number", "card_number_taken"),
+        Some("residents_nik_key") => invalid(&at(position, "nik"), "nik_taken"),
+        Some("residents_one_head_idx") => invalid("members", "head_twice"),
+        _ => return error.into(),
+    };
+    ApiError::Validation(vec![found])
+}
+
+pub(in crate::population) fn valid(errors: Vec<FieldError>) -> Result<(), ApiError> {
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(ApiError::Validation(errors))
+    }
+}

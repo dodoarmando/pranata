@@ -22,9 +22,9 @@ function apiCodes(): Set<string> {
 	const variant =
 		/\b(?:NotFound|Unauthorized|Forbidden|Conflict|Gone|Unsupported|TooLarge|Unprocessable|Unavailable)\("([a-z_]+)"\)/g;
 	const field = /\bcode: "([a-z_]+)"/g;
-	// The field is a text, a variable, or one of a list: `&at("nik")`.
+	// The field is a text, a variable, or one of a list: `&at(index, "nik")`.
 	const helper =
-		/\b(?:invalid|one)\(\s*(?:"[a-z_]+"|[a-z_]+|&at\("[a-z_]+"\)),\s*"([a-z_]+)",?\s*\)/g;
+		/\b(?:invalid|one)\(\s*(?:"[a-z_]+"|[a-z_]+|&at\([a-z]+, "[a-z_]+"\)),\s*"([a-z_]+)",?\s*\)/g;
 	const parts = /StatusCode::[A-Z_]+,\s*"[^"]+",\s*"([a-z_]+)",?\s*\)/g;
 	const matchBlock = /let code = match[\s\S]*?\n\s*\};/g;
 	for (const file of sources(API_SRC)) {
