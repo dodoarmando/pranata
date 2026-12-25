@@ -458,6 +458,9 @@ async fn sensitive_values_are_hidden_in_the_list_and_the_export(pool: PgPool) {
     .bind(json!([
         {"field": "name", "before": "Sutrisno", "after": "Sutrisna", "sensitive": true},
         {"field": "note", "before": null, "after": "baru"},
+        // A newer release may record that personal data changed, without either
+        // value (D-69).
+        {"field": "nik", "sensitive": true},
     ]))
     .execute(&h.pool)
     .await
@@ -469,6 +472,7 @@ async fn sensitive_values_are_hidden_in_the_list_and_the_export(pool: PgPool) {
         json!([
             {"field": "name", "before": null, "after": null, "hidden": true},
             {"field": "note", "before": null, "after": "baru", "hidden": false},
+            {"field": "nik", "before": null, "after": null, "hidden": true},
         ])
     );
     let export = h.get("/api/admin/audit.csv", &session).await;
