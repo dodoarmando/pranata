@@ -1045,6 +1045,46 @@ async fn a_word_of_a_newer_release_is_read(pool: PgPool) {
     assert_eq!(reply.body["members"][1]["relationship"], "other");
 }
 
+/// Whoever only changes place keeps such a word: this release read it as
+/// something else and must not write that back.
+#[sqlx::test]
+async fn a_word_of_a_newer_release_survives_a_new_place(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let mut input = family(&h).await;
+    add(&mut input, child("Budi"));
+    add(&mut input, child("Joko"));
+    let saved = h.save(&admin, &input).await;
+    let joko = uuid(&saved["members"][3]);
+    sqlx::query("UPDATE residents SET religion = 'new', relationship = 'new' WHERE id = $1")
+        .bind(joko)
+        .execute(&h.pool)
+        .await
+        .unwrap();
+    let kept = async || -> (i16, String, String) {
+        sqlx::query_as("SELECT position, religion, relationship FROM residents WHERE id = $1")
+            .bind(joko)
+            .fetch_one(&h.pool)
+            .await
+            .unwrap()
+    };
+    let new = || "new".to_owned();
+
+    // An earlier member goes.
+    let mut form = h.form(&admin, &input["id"]).await;
+    form["members"].as_array_mut().unwrap().remove(2);
+    let reply = h.put(&path(&input), &admin, form).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(kept().await, (3, new(), new()));
+
+    // Another order.
+    let mut form = h.form(&admin, &input["id"]).await;
+    form["members"].as_array_mut().unwrap().swap(1, 2);
+    let reply = h.put(&path(&input), &admin, form).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(kept().await, (2, new(), new()));
+}
+
 /// Demo data never reaches a server set to `real`, nor the other way.
 #[sqlx::test]
 async fn a_save_marks_what_the_database_holds(pool: PgPool) {
