@@ -14,7 +14,8 @@ use time::{Duration, OffsetDateTime};
 use super::{CurrentUser, hash_token, random_token};
 use crate::{
     ApiError, AppState,
-    access::grants::Grants,
+    access::{Permission, grants::Grants},
+    config::ResidentData,
     ids::{RoleId, UserId},
 };
 
@@ -141,14 +142,21 @@ pub async fn delete(conn: &mut PgConnection, token_hash: &[u8]) -> anyhow::Resul
 /// Look a session up. Returns `None` for unknown or expired tokens and for
 /// deactivated Users. The flag says that a "remember me" session was renewed,
 /// so the cookie should be re-issued.
+///
+/// While population data is on, a User with a population Permission is signed
+/// out [`SHORT_LIFETIME`] after signing in, "remember me" or not (D-70). It is
+/// judged here and not at sign-in, so it also holds for a Permission given to
+/// a session that is already open.
 async fn find(
     db: &PgPool,
     token: &str,
     now: OffsetDateTime,
+    resident_data: ResidentData,
 ) -> anyhow::Result<Option<(AuthSession, bool)>> {
     let token_hash = hash_token(token);
     let Some(row) = sqlx::query!(
-        r#"SELECT s.csrf_token, s.remember, s.reauthenticated_at, s.last_seen_at, s.expires_at,
+        r#"SELECT s.csrf_token, s.remember, s.reauthenticated_at, s.created_at, s.last_seen_at,
+                  s.expires_at,
                   u.id AS "user_id: UserId", u.username, u.display_name,
                   r.id AS "role_id: RoleId", r.name AS role_name, r.is_administrator,
                   COALESCE(array_agg(rp.permission) FILTER (WHERE rp.permission IS NOT NULL), '{}')
@@ -168,11 +176,23 @@ async fn find(
         return Ok(None);
     };
 
-    if row.expires_at <= now {
+    let grants = Grants::from_row(
+        row.role_id,
+        row.role_name,
+        row.is_administrator,
+        &row.permissions,
+    );
+    let short = resident_data != ResidentData::Off
+        && grants
+            .permissions
+            .iter()
+            .copied()
+            .any(Permission::is_population);
+    if row.expires_at <= now || (short && row.created_at + SHORT_LIFETIME <= now) {
         delete(&mut *db.acquire().await?, &token_hash).await?;
         return Ok(None);
     }
-    let renewed = row.remember && now - row.last_seen_at >= RENEW_INTERVAL;
+    let renewed = !short && row.remember && now - row.last_seen_at >= RENEW_INTERVAL;
     if renewed {
         sqlx::query!(
             "UPDATE sessions SET last_seen_at = $2, expires_at = $3 WHERE token_hash = $1",
@@ -184,12 +204,6 @@ async fn find(
         .await
         .context("renewing session")?;
     }
-    let grants = Grants::from_row(
-        row.role_id,
-        row.role_name,
-        row.is_administrator,
-        &row.permissions,
-    );
     let session = AuthSession {
         user: CurrentUser {
             id: row.user_id,
@@ -253,7 +267,8 @@ pub async fn resolve(State(state): State<AppState>, mut request: Request, next: 
     request.extensions_mut().insert(Resolved);
     let mut reissue = None;
     if let Some(token) = token_from_headers(request.headers()) {
-        match find(&state.db, &token, state.clock.now()).await {
+        let now = state.clock.now();
+        match find(&state.db, &token, now, state.config.resident_data).await {
             Ok(Some((session, renewed))) => {
                 request.extensions_mut().insert(session);
                 if renewed {

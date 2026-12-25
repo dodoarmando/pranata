@@ -9,7 +9,7 @@ use axum::{
 };
 use common::{FixedClock, capture_logs, test_state_with_clock};
 use http_body_util::BodyExt;
-use pranata::{auth, config::ResidentData, ids::UserId};
+use pranata::{Config, auth, config::ResidentData, ids::UserId};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
@@ -32,10 +32,57 @@ struct Reply {
 
 impl Harness {
     fn new(pool: PgPool) -> Self {
+        Self::with_resident_data(pool, ResidentData::Off)
+    }
+
+    fn with_resident_data(pool: PgPool, resident_data: ResidentData) -> Self {
         capture_logs();
         let clock = FixedClock::new();
-        let app = pranata::app(test_state_with_clock(pool.clone(), clock.clone()));
+        let mut state = test_state_with_clock(pool.clone(), clock.clone());
+        state.config = Arc::new(Config {
+            resident_data,
+            ..(*state.config).clone()
+        });
+        let app = pranata::app(state);
         Self { pool, clock, app }
+    }
+
+    /// A User with the password, whose own Role grants `permissions`.
+    async fn seed_user_with(&self, username: &str, permissions: &[&str]) {
+        let id = self.seed_user(username).await;
+        let role: uuid::Uuid =
+            sqlx::query_scalar("INSERT INTO roles (name) VALUES ($1) RETURNING id")
+                .bind(username)
+                .fetch_one(&self.pool)
+                .await
+                .unwrap();
+        for permission in permissions {
+            sqlx::query("INSERT INTO role_permissions (role_id, permission) VALUES ($1, $2)")
+                .bind(role)
+                .bind(permission)
+                .execute(&self.pool)
+                .await
+                .unwrap();
+        }
+        sqlx::query("UPDATE users SET role_id = $2 WHERE id = $1")
+            .bind(id.0)
+            .bind(role)
+            .execute(&self.pool)
+            .await
+            .unwrap();
+    }
+
+    /// Sign in with "remember me", then use the session every hour until
+    /// 11:59 after sign-in.
+    async fn remembered_after_11_59(&self, username: &str) -> String {
+        let token = token_of(&self.login(username, PASSWORD, true).await);
+        for _ in 0..11 {
+            self.clock.advance(Duration::hours(1));
+            assert_eq!(self.me(&token).await.status, StatusCode::OK);
+        }
+        self.clock.advance(Duration::minutes(59));
+        assert_eq!(self.me(&token).await.status, StatusCode::OK);
+        token
     }
 
     async fn seed_user(&self, username: &str) -> UserId {
@@ -332,6 +379,49 @@ async fn remember_extends_to_30_days(pool: PgPool) {
     // Idle for more than 30 days: gone.
     h.clock.advance(Duration::days(31));
     assert_eq!(h.me(&token).await.status, StatusCode::UNAUTHORIZED);
+}
+
+/// D-70: "remember me" does not apply to whoever may see residents.
+#[sqlx::test]
+async fn a_session_with_population_data_ends_12h_after_sign_in(pool: PgPool) {
+    let h = Harness::with_resident_data(pool, ResidentData::Demo);
+    h.seed_user_with("budi", &["resident.read"]).await;
+    let token = h.remembered_after_11_59("budi").await;
+
+    h.clock.advance(Duration::minutes(1));
+    let reply = h.me(&token).await;
+    assert_eq!(reply.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(reply.body["code"], "unauthenticated");
+}
+
+#[sqlx::test]
+async fn remember_still_applies_while_the_switch_is_off(pool: PgPool) {
+    let h = Harness::new(pool);
+    h.seed_user_with("budi", &["resident.read"]).await;
+    let token = h.remembered_after_11_59("budi").await;
+
+    h.clock.advance(Duration::hours(2));
+    assert_eq!(h.me(&token).await.status, StatusCode::OK);
+}
+
+#[sqlx::test]
+async fn remember_still_applies_without_a_population_permission(pool: PgPool) {
+    let h = Harness::with_resident_data(pool, ResidentData::Demo);
+    h.seed_user_with("budi", &["content.write"]).await;
+    let token = h.remembered_after_11_59("budi").await;
+
+    h.clock.advance(Duration::hours(2));
+    assert_eq!(h.me(&token).await.status, StatusCode::OK);
+}
+
+#[sqlx::test]
+async fn sign_in_says_what_the_switch_says(pool: PgPool) {
+    let h = Harness::with_resident_data(pool, ResidentData::Demo);
+    h.seed_user("budi").await;
+    let login = h.login("budi", PASSWORD, false).await;
+    assert_eq!(login.body["resident_data"], "demo");
+    let me = h.me(&token_of(&login)).await;
+    assert_eq!(me.body["resident_data"], "demo");
 }
 
 #[sqlx::test]
