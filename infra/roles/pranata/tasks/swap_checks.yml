@@ -7,15 +7,30 @@
   register: pranata_swap
   changed_when: false
 
+# A line in fstab brings swap back at the next reboot, after swapoff too. A
+# swap line needs no mount point, so findmnt is asked by type.
+- name: Read the swap that fstab turns on
+  ansible.builtin.command:
+    argv: [findmnt, --fstab, --types, swap, --noheadings, --output, SOURCE]
+  register: pranata_fstab_swap
+  changed_when: false
+  # 1 says that fstab has none.
+  failed_when: pranata_fstab_swap.rc not in [0, 1]
+
 # The kernel can write any part of the memory to swap. zram stays in memory.
 - name: Refuse swap on a disk
   ansible.builtin.assert:
     that: pranata_disk_swap | length == 0
     fail_msg: >-
-      {{ inventory_hostname }} swaps to {{ pranata_disk_swap | join(', ') }},
+      {{ inventory_hostname }} swaps to a disk ({{ pranata_disk_swap | join('; ') }}),
       where parts of the memory can be read by whoever gets the disk. Turn it
-      off with swapoff, remove it from /etc/fstab, and run again. Swap on zram
+      off with swapoff and remove its line from /etc/fstab, then run again: swap
+      that is only switched off comes back at the next reboot. Swap on zram
       stays in memory and is fine.
     quiet: true
   vars:
-    pranata_disk_swap: "{{ pranata_swap.stdout_lines | reject('match', '/dev/zram') | list }}"
+    pranata_swap_in_use: "{{ pranata_swap.stdout_lines | reject('match', '/dev/zram') | list }}"
+    pranata_swap_in_fstab: "{{ pranata_fstab_swap.stdout_lines | reject('match', '/dev/zram') | list }}"
+    pranata_disk_swap: >-
+      {{ (['in use now: ' ~ pranata_swap_in_use | join(', ')] if pranata_swap_in_use else [])
+         + (['in /etc/fstab: ' ~ pranata_swap_in_fstab | join(', ')] if pranata_swap_in_fstab else []) }}

@@ -22,13 +22,23 @@
         tasks_from: home_open.yml
       when: not pranata_has_encrypted_home | bool
 
-    - name: Refuse a server without an encrypted home
+    - name: Refuse a server whose encrypted home is not made yet
       ansible.builtin.fail:
+        msg: "{{ inventory_hostname }} has no encrypted home yet: run just provision {{ inventory_hostname }}."
+      when:
+        - pranata_encrypted_home | bool
+        - not pranata_has_encrypted_home | bool
+
+    # `just unlock all` meets ordinary Installations too.
+    - name: Say that a server without an encrypted home needs no unlocking
+      ansible.builtin.debug:
         msg: >-
-          {{ inventory_hostname }} has no encrypted home
-          {{- ' yet: run just provision ' ~ inventory_hostname ~ '.'
-              if pranata_encrypted_home | bool else
-              ', so nothing is locked: after a reboot its site comes back by itself.' }}
+          {{ inventory_hostname }} has no encrypted home, so nothing is locked:
+          after a reboot its site comes back by itself.
+      when: not pranata_has_encrypted_home | bool
+
+    - name: Stop here for a server without an encrypted home
+      ansible.builtin.meta: end_host
       when: not pranata_has_encrypted_home | bool
 
     - name: Refuse an inventory that does not know the encrypted home
@@ -86,6 +96,13 @@
              if pranata_unlock.rc == 2 else
              'Could not unlock ' ~ inventory_hostname ~ ': ' ~ pranata_unlock.stderr | default(pranata_unlock.msg, true) }}
       when: pranata_unlock.rc != 0
+
+    - name: Show what pranata-unlock warns about
+      ansible.builtin.debug:
+        msg: "{{ pranata_warnings }}"
+      when: pranata_warnings | length > 0
+      vars:
+        pranata_warnings: "{{ pranata_unlock.stderr_lines | default([]) | select('match', 'pranata-unlock: warning') | list }}"
 
     - name: Look up the release that runs now
       ansible.builtin.import_role:

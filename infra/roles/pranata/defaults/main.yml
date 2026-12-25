@@ -76,7 +76,8 @@ pranata_encrypted_home: false
 # Opens the volume; at least 20 characters. You may have to type it on a phone
 # after a reboot, so prefer a few random words. Secret.
 pranata_encrypted_home_passphrase: ""
-# An empty second disk for the volume, such as /dev/vdb. Empty: a file on /.
+# An empty second disk for the volume, by a name that a reboot keeps, such as
+# /dev/disk/by-id/virtio-1a2b3c4d. Empty: a file on /.
 pranata_encrypted_home_device: ""
 # Size of that file in GiB. Empty: three quarters of the disk.
 pranata_encrypted_home_size: ""

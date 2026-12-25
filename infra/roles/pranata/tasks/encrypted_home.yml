@@ -10,9 +10,11 @@
 - name: Check that this server can have an encrypted home
   ansible.builtin.import_tasks: encrypted_home_checks.yml
 
+# With dmsetup, which tells which volume is open: missing, it would count as
+# "nothing is".
 - name: Install cryptsetup
   ansible.builtin.apt:
-    name: cryptsetup-bin
+    name: [cryptsetup-bin, dmsetup]
     state: present
 
 # Others may not list it, but the disk check, which runs as the Pranata user,
@@ -278,13 +280,36 @@
     attributes: +i
   when: pranata_home_source.stdout | length == 0
 
+# As pranata-unlock does before it mounts. -p repairs only what needs no
+# decision (exit status 1 or 2), and must never run on a mounted file system.
+- name: Check the volume's file system
+  ansible.builtin.command:
+    argv: [e2fsck, -p, "/dev/mapper/{{ pranata_encrypted_home_mapper }}"]
+  register: pranata_fsck
+  changed_when: pranata_fsck.rc != 0
+  failed_when: false
+  when: pranata_home_source.stdout | length == 0
+
+- name: Refuse a damaged file system
+  ansible.builtin.assert:
+    that: pranata_fsck.rc < 4
+    fail_msg: >-
+      The volume of the encrypted home on {{ inventory_hostname }} is open, but
+      its file system could not be mounted: e2fsck ended with
+      {{ pranata_fsck.rc }}. Check it with: sudo e2fsck -f
+      /dev/mapper/{{ pranata_encrypted_home_mapper }}; then run just provision
+      {{ inventory_hostname }} again.
+    quiet: true
+  when: pranata_fsck is not skipped
+
 # boot: false puts noauto into fstab: a boot must neither ask for a passphrase
-# nor wait for one.
+# nor wait for one. errors=remount-ro, as Debian mounts /: a damaged file system
+# gets no more writes.
 - name: Mount the home
   ansible.posix.mount:
     path: "{{ pranata_home }}"
     src: "/dev/mapper/{{ pranata_encrypted_home_mapper }}"
     fstype: ext4
-    opts: nofail
+    opts: nofail,errors=remount-ro
     boot: false
     state: mounted

@@ -26,32 +26,9 @@
       Choose a passphrase of your own and encrypt it with ansible-vault.
     quiet: true
 
+# Also reads where fstab has the home, for the refusal of a second volume below.
 - name: Read what is mounted on the home
-  ansible.builtin.command:
-    argv:
-      [
-        findmnt,
-        --noheadings,
-        --output,
-        SOURCE,
-        --mountpoint,
-        "{{ pranata_home }}",
-      ]
-  register: pranata_home_source
-  changed_when: false
-  # 1 says that nothing is.
-  failed_when: pranata_home_source.rc not in [0, 1]
-
-# Files would go to that disk, which is not encrypted, or be hidden with it.
-- name: Refuse a home that is on another disk
-  ansible.builtin.assert:
-    that: pranata_home_source.stdout in ['', '/dev/mapper/' ~ pranata_encrypted_home_mapper]
-    fail_msg: >-
-      {{ pranata_home }} on {{ inventory_hostname }} is mounted from
-      {{ pranata_home_source.stdout }}, not from the encrypted volume. If that
-      disk is the one for the volume, unmount it, remove it from /etc/fstab
-      and name it in pranata_encrypted_home_device.
-    quiet: true
+  ansible.builtin.import_tasks: has_encrypted_home.yml
 
 - name: Look for the home
   ansible.builtin.stat:
@@ -59,7 +36,7 @@
   register: pranata_home_directory
 
 # With the slash, find also looks behind a symbolic link.
-- name: Look for anything in a home that is not mounted
+- name: Look for anything in a home that is not the encrypted volume
   ansible.builtin.command:
     argv:
       [
@@ -75,9 +52,10 @@
   register: pranata_home_entry
   changed_when: false
   when:
-    - pranata_home_source.stdout | length == 0
+    - pranata_home_source.stdout != '/dev/mapper/' ~ pranata_encrypted_home_mapper
     - pranata_home_directory.stat.exists
 
+# Also when the home is another disk: the advice below would lose its data.
 - name: Refuse to hide a home that holds data
   ansible.builtin.assert:
     that: pranata_home_entry.stdout | length == 0
@@ -88,6 +66,17 @@
       infra/README.md; otherwise set pranata_encrypted_home to false.
     quiet: true
   when: pranata_home_entry is not skipped
+
+# Files would go to that disk, which is not encrypted, or be hidden with it.
+- name: Refuse a home that is on another disk
+  ansible.builtin.assert:
+    that: pranata_home_source.stdout in ['', '/dev/mapper/' ~ pranata_encrypted_home_mapper]
+    fail_msg: >-
+      {{ pranata_home }} on {{ inventory_hostname }} is mounted from
+      {{ pranata_home_source.stdout }}, not from the encrypted volume. If that
+      disk is the one for the volume, unmount it, remove it from /etc/fstab
+      and name it in pranata_encrypted_home_device.
+    quiet: true
 
 - name: Check the swap
   ansible.builtin.import_tasks: swap_checks.yml
@@ -168,9 +157,6 @@
 # it, an empty place is not that of a new server: the disk was replaced, the
 # volume's header is damaged, or the inventory names another place than it did.
 # A new volume would hide the village's data, or write over what is left of it.
-- name: Look for the home in fstab
-  ansible.builtin.import_tasks: has_encrypted_home.yml
-
 - name: Refuse to make a second volume for a home that has one
   ansible.builtin.assert:
     that:
