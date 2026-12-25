@@ -14,6 +14,8 @@
       - podman
       - run
       - --rm
+      # Podman would log the link to the journal, a file on the server.
+      - --log-driver=none
       - --network
       - pranata-db
       # A release before the split reads the whole server configuration.

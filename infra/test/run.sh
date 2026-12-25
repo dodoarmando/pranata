@@ -165,6 +165,9 @@ all:
   hosts:
     $name:
       ansible_connection: containers.podman.podman
+      # As root, podman could mount the container's files and Ansible would copy
+      # its own there, but /dev/shm (infra/ansible.cfg) is not among them.
+      ansible_podman_mount_detection: false
       ansible_python_interpreter: /usr/bin/python3
       pranata_domain: localhost
       pranata_version: "$version"
@@ -941,6 +944,7 @@ all:
   hosts:
     $name:
       ansible_connection: containers.podman.podman
+      ansible_podman_mount_detection: false
       ansible_python_interpreter: /usr/bin/python3
       pranata_domain: localhost
       pranata_version: "$presplit"
