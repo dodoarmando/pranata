@@ -162,6 +162,9 @@ cleanup() {
     set +e
     # A Ctrl-C from here on would leave the machine running.
     trap '' INT TERM
+    # A signal can come while QEMU starts, before `machine` is set. The file is
+    # this run's own: the lock was free, and the directory was emptied.
+    [ -n "$machine" ] || machine="$(cat "$work/qemu.pid" 2>/dev/null)"
     if [ "$status" -ne 0 ] && [ -f "$work/console.log" ]; then
         diagnose >&2
     fi
