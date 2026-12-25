@@ -215,7 +215,7 @@ Every decision has an ID. The implementation plan must reference each ID from at
 
 **D-34 Login throttling.** Failed logins are rate-limited per account and per IP. *Check:* test.
 
-**D-35 Audit Log.** Every change writes an Audit Entry (who, what, which object, when, before/after of changed fields). The application's database role has only `INSERT`/`SELECT` on the audit table. *Check:* test that `UPDATE`/`DELETE` on it fails for the app role.
+**D-35 Audit Log.** Every change writes an Audit Entry (who, what, which object, when, before/after of changed fields). The application's database role has only `INSERT`/`SELECT` on the audit table. A value marked sensitive is hidden from readers of the log (amended 2026-12-25 in plan R2-A: D-71 of the R2 spec; its D-69 says who may see such values once something writes them). *Check:* test that `UPDATE`/`DELETE` on it fails for the app role; test that a sensitive value is hidden.
 
 **D-36 Security headers.** A Content-Security-Policy with a per-response nonce, HSTS, `X-Content-Type-Options` and a strict `Referrer-Policy`. *Check:* e2e header assertions.
 
@@ -280,7 +280,7 @@ Every decision has an ID. The implementation plan must reference each ID from at
 
 **D-52 Monitoring.** Each Installation reports: site up, last backup succeeded, disk below 80 %. The tool is the builder's call (section 9). *Check:* install guide; e2e of the health endpoint.
 
-**D-53 Encryption at rest deferred to R2.** No LUKS/Clevis/Tang in R1. Backups are encrypted from R1. R2 decides between disk encryption and column-level encryption of sensitive fields before population data arrives. *Check:* ADR 0005.
+**D-53 Encryption at rest.** Backups are encrypted from R1. R1 itself encrypts no disk; R2 chose the encrypted home, a LUKS2 volume opened by hand after a boot and required for resident data (amended 2026-12-25 in plan R2-A: D-64 and D-65 of the R2 spec, ADR 0011). *Check:* ADR 0011.
 
 **D-54 Installable by a stranger.** `infra/README.md` takes someone from a fresh VPS and a domain to a running Installation with its first Administrator, without help. *Check:* before R1 is released, someone other than the author follows the guide on a fresh VPS, and the result is recorded in the release PR.
 
