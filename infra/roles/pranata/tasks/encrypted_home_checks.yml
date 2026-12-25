@@ -128,32 +128,30 @@
   when: pranata_encrypted_home_device | length > 0
 
 # wipefs below says nothing and succeeds when it cannot read, which looks like
-# an empty place. This reads as far as a LUKS2 header goes.
-- name: Read the start of the volume's place
+# an empty place. It looks at the start, where a LUKS2 header takes 16 MiB, and
+# for RAID at the end, so both have to be readable.
+- name: Read both ends of the volume's place
   ansible.builtin.command:
     argv:
-      [
-        dd,
-        "if={{ pranata_encrypted_home_place }}",
-        of=/dev/null,
-        bs=1M,
-        count=16,
-        status=none,
-      ]
-  register: pranata_volume_start
+      - sh
+      - -c
+      - head --bytes=16M "$1" >/dev/null && tail --bytes=2M "$1" >/dev/null
+      - sh
+      - "{{ pranata_encrypted_home_place }}"
+  register: pranata_volume_ends
   changed_when: false
   failed_when: false
   when: pranata_volume_place.stat.exists
 
 - name: Refuse a place that cannot be read
   ansible.builtin.assert:
-    that: pranata_volume_start.rc == 0
+    that: pranata_volume_ends.rc == 0
     fail_msg: >-
       {{ pranata_encrypted_home_place }} on {{ inventory_hostname }} cannot be
-      read, so nobody can tell what is on it ({{ pranata_volume_start.stderr }}).
+      read, so nobody can tell what is on it ({{ pranata_volume_ends.stderr }}).
       Do not go on with this disk before you know why.
     quiet: true
-  when: pranata_volume_start is not skipped
+  when: pranata_volume_ends is not skipped
 
 - name: Read what is on the volume's place
   ansible.builtin.command:

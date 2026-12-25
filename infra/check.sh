@@ -129,7 +129,8 @@ case "$call" in
     "findmnt --fstab "*) say 1 $STAND_IN_FSTAB ;;
     "findmnt "*) say 1 $STAND_IN_MOUNTED ;;
     "swapon "*) say 0 $STAND_IN_SWAP ;;
-    "dd "*) [ -z "$STAND_IN_UNREADABLE" ] || { echo "dd: error reading: Input/output error" >&2; false; } ;;
+    # A disk can fail at either end.
+    "$STAND_IN_UNREADABLE "*) echo "$call: Input/output error" >&2; false ;;
     # The role asks twice, and the second answer can differ.
     "wipefs "*) if called "^wipefs "; then say 0 $STAND_IN_SIGNATURES_LATER; else say 0 $STAND_IN_SIGNATURES; fi ;;
     "dmsetup "*) say 1 $STAND_IN_OPEN ;;
@@ -144,7 +145,7 @@ echo "$call" >>"$STAND_IN_CALLS"
 exit "$status"
 SH
 chmod +x "$servers/bin/stand-in"
-for program in findmnt swapon dd wipefs dmsetup blkid fallocate cryptsetup mkfs.ext4; do
+for program in findmnt swapon head tail wipefs dmsetup blkid fallocate cryptsetup mkfs.ext4; do
     ln -s stand-in "$servers/bin/$program"
 done
 cat >"$servers/inventory.yml" <<YAML
@@ -191,7 +192,8 @@ all:
       signatures: "{{ luks }}"
       signatures_later: ""
       label: pranata-home
-    unreadable-disk: { pranata_encrypted_home_device: $servers/place, unreadable: true }
+    unreadable-start: { pranata_encrypted_home_device: $servers/place, unreadable: head }
+    unreadable-end: { pranata_encrypted_home_device: $servers/place, unreadable: tail }
     home-with-data: { pranata_home: $servers/full }
     home-behind-a-link: { pranata_home: $servers/link }
     home-on-another-disk: { mounted: /dev/vdb1 }
@@ -244,7 +246,7 @@ cat >"$servers/play.yml" <<YAML
     STAND_IN_MOUNTED: "{{ mounted | default('') }}"
     STAND_IN_FSTAB: "{{ fstab | default('') }}"
     STAND_IN_SWAP: "{{ swap | default('') }}"
-    STAND_IN_UNREADABLE: "{{ unreadable | default('') }}"
+    STAND_IN_UNREADABLE: "{{ unreadable | default('nothing') }}"
     STAND_IN_SIGNATURES: "{{ signatures | default('') }}"
     STAND_IN_SIGNATURES_LATER: "{{ signatures_later | default(signatures | default('')) }}"
     STAND_IN_LABEL: "{{ label | default('') }}"
@@ -297,7 +299,8 @@ expect_home_refusal() {
     grep -qF "$2" <<<"$refusal" || encrypted_home_failed "the refusal of $1 does not say: $2"
     [ -z "$(steps "$1")" ] || encrypted_home_failed "the role did '$(steps "$1")' to $1 before it refused it"
 }
-expect_home_refusal unreadable-disk "Input/output error"
+expect_home_refusal unreadable-start "cannot be read"
+expect_home_refusal unreadable-end "cannot be read"
 expect_home_refusal home-with-data "already holds data"
 expect_home_refusal home-behind-a-link "already holds data"
 expect_home_refusal home-on-another-disk "is mounted from /dev/vdb1"
