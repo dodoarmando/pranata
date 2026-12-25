@@ -89,24 +89,8 @@
     quiet: true
   when: pranata_home_entry is not skipped
 
-- name: Read the swap in use
-  ansible.builtin.command:
-    argv: [swapon, --show=NAME, --noheadings, --raw]
-  register: pranata_swap
-  changed_when: false
-
-# The kernel can write any part of the memory to swap. zram stays in memory.
-- name: Refuse swap on a disk
-  ansible.builtin.assert:
-    that: pranata_disk_swap | length == 0
-    fail_msg: >-
-      {{ inventory_hostname }} swaps to {{ pranata_disk_swap | join(', ') }},
-      where parts of the memory can be read by whoever gets the disk. Turn it
-      off with swapoff, remove it from /etc/fstab, and run again. Swap on zram
-      stays in memory and is fine.
-    quiet: true
-  vars:
-    pranata_disk_swap: "{{ pranata_swap.stdout_lines | reject('match', '/dev/zram') | list }}"
+- name: Check the swap
+  ansible.builtin.import_tasks: swap_checks.yml
 
 # Without the hash that stat adds unasked: it would read the whole volume, on a
 # server that runs.

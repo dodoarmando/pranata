@@ -1,0 +1,21 @@
+---
+# Whether the memory of this server can end up on a disk, where the encrypted
+# home would not protect it (D-64). These tasks only read.
+- name: Read the swap in use
+  ansible.builtin.command:
+    argv: [swapon, --show=NAME, --noheadings, --raw]
+  register: pranata_swap
+  changed_when: false
+
+# The kernel can write any part of the memory to swap. zram stays in memory.
+- name: Refuse swap on a disk
+  ansible.builtin.assert:
+    that: pranata_disk_swap | length == 0
+    fail_msg: >-
+      {{ inventory_hostname }} swaps to {{ pranata_disk_swap | join(', ') }},
+      where parts of the memory can be read by whoever gets the disk. Turn it
+      off with swapoff, remove it from /etc/fstab, and run again. Swap on zram
+      stays in memory and is fine.
+    quiet: true
+  vars:
+    pranata_disk_swap: "{{ pranata_swap.stdout_lines | reject('match', '/dev/zram') | list }}"
