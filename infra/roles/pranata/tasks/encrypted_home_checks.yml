@@ -99,9 +99,14 @@
   vars:
     pranata_disk_swap: "{{ pranata_swap.stdout_lines | reject('match', '/dev/zram') | list }}"
 
+# Without the hash that stat adds unasked: it would read the whole volume, on a
+# server that runs.
 - name: Look for the volume
   ansible.builtin.stat:
     path: "{{ pranata_encrypted_home_place }}"
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
   register: pranata_volume_place
 
 - name: Refuse a disk that is not there

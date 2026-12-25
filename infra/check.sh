@@ -255,6 +255,11 @@ cat >"$servers/play.yml" <<YAML
         name: pranata
         tasks_from: encrypted_home_checks
         public: true
+    # It would read the whole volume, on a server that runs.
+    - name: Check that the volume was not hashed
+      ansible.builtin.assert:
+        that: pranata_volume_place.stat.checksum is not defined
+        quiet: true
     - name: Format and open the volume
       ansible.builtin.include_tasks: tasks.yml
 YAML
