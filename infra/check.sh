@@ -957,13 +957,20 @@ expect_failed unlock broken-file-system "$broken"
 expect_failed unlock empty-volume "run just provision empty-volume"
 expect_failed unlock slow "The encrypted home of slow is open, but Pranata does not answer yet"
 # Like this Ansible shows all that it gives a module, and the file on the server
-# that it puts that into. The step with the passphrase must do neither.
-ANSIBLE_INJECT_INVOCATION=True ansible-playbook -vvv -i "$unlocking/inventory.yml" --limit open "$unlocking/unlock.yml" \
-    >"$unlocking/unlock-verbose.log" 2>&1 || playbook_failed unlock-verbose "fails when it has to show more"
-for shown in '"module_args"' ' PUT .*AnsiballZ_stat'; do
-    grep -q "$shown" "$unlocking/unlock-verbose.log" || playbook_failed unlock-verbose "shows no $shown, so the next check proves nothing"
+# that it puts that into. The step with the passphrase must do neither, also when
+# it fails.
+ANSIBLE_INJECT_INVOCATION=True ansible-playbook -vvv -i "$unlocking/inventory.yml" --limit open,wrong-passphrase \
+    "$unlocking/unlock.yml" >"$unlocking/unlock-verbose.log" 2>&1 || true
+opening="$(sed -n '/^TASK \[Open the encrypted home/,/^TASK \[Report why/p' "$unlocking/unlock-verbose.log")"
+for server in open wrong-passphrase; do
+    grep -q "^<$server> EXEC .*python" <<<"$opening" ||
+        playbook_failed unlock-verbose "does not show how it opens $server, so the next checks prove nothing"
 done
-if sed -n '/^TASK \[Open the encrypted home/,/^TASK \[Report why/p' "$unlocking/unlock-verbose.log" | grep ' PUT ' >&2; then
+for shown in '"module_args"' ' PUT .*AnsiballZ_stat'; do
+    grep -q "$shown" "$unlocking/unlock-verbose.log" ||
+        playbook_failed unlock-verbose "shows no $shown, so the next checks prove nothing"
+done
+if grep ' PUT ' <<<"$opening" >&2; then
     playbook_failed unlock-verbose "puts the passphrase into a file on the server"
 fi
 expect_no_passphrase "$unlocking/"*.log "$unlocking/"*/calls
