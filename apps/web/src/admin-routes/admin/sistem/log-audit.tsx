@@ -40,10 +40,16 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import { ACTION_LABELS, actionLabel, auditSubject } from "@/lib/audit-labels";
+import {
+	ACTION_LABELS,
+	actionLabel,
+	auditSubject,
+	changeValue,
+} from "@/lib/audit-labels";
 import { formatAuditTime } from "@/lib/audit-time";
 import { messageFor } from "@/lib/errors";
 import { can } from "@/lib/permissions";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/sistem/log-audit")({
 	component: () => {
@@ -96,22 +102,22 @@ function ChangesTable({ row }: Readonly<{ row: AuditRow }>) {
 						<TableCell className="whitespace-normal break-words">
 							{change.field}
 						</TableCell>
-						<TableCell className="whitespace-normal break-all text-muted-foreground line-through">
-							{show(change.before)}
+						<TableCell
+							className={cn(
+								"whitespace-normal break-all text-muted-foreground",
+								!change.hidden && "line-through",
+							)}
+						>
+							{changeValue(change, "before")}
 						</TableCell>
 						<TableCell className="whitespace-normal break-all">
-							{show(change.after)}
+							{changeValue(change, "after")}
 						</TableCell>
 					</TableRow>
 				))}
 			</TableBody>
 		</Table>
 	);
-}
-
-function show(value: unknown): string {
-	if (value === null || value === undefined) return "—";
-	return typeof value === "string" ? value : JSON.stringify(value);
 }
 
 function EntryRow({
