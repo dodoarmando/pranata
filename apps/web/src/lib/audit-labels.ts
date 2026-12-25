@@ -18,6 +18,9 @@ export const ACTION_LABELS: Record<string, string> = {
 	sign_out: "Keluar",
 	reauthenticate: "Konfirmasi ulang",
 	issue_access_link: "Membuat tautan akses",
+	reveal: "Melihat nomor",
+	print: "Mencetak",
+	import: "Mengimpor",
 };
 
 export const OBJECT_LABELS: Record<string, string> = {
@@ -46,6 +49,11 @@ export const OBJECT_LABELS: Record<string, string> = {
 	apbdes_realisation: "Realisasi APBDes",
 	partner: "Mitra",
 	quick_link: "Tautan cepat",
+	resident: "Penduduk",
+	family: "Keluarga",
+	rt_check: "Pemeriksaan RT",
+	resident_import: "Impor penduduk",
+	population_print: "Cetakan kependudukan",
 };
 
 function labelFrom(table: Record<string, string>, key: string): string {
