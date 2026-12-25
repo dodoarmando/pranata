@@ -232,6 +232,19 @@
           ]
       changed_when: true
 
+# While the home is locked, whatever is written to its path would lie on the
+# unencrypted disk. In an immutable directory not even root can make a file, and
+# what is mounted on it is not affected.
+- name: Make the mount point immutable
+  ansible.builtin.file:
+    path: "{{ pranata_home }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+    attributes: +i
+  when: pranata_home_source.stdout | length == 0
+
 # boot: false puts noauto into fstab: a boot must neither ask for a passphrase
 # nor wait for one.
 - name: Mount the home

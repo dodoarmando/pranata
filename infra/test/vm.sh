@@ -429,6 +429,10 @@ if [ "$kind" = encrypted ]; then
     [ -z "$listeners" ] || fail "the site answers on a locked server: $listeners"
     state="$(on_vm systemctl is-active "user@$(on_vm id -u pranata).service" || true)"
     [ "$state" = inactive ] || fail "the pranata user's services started"
+    # What is written there now would lie on the unencrypted disk.
+    written=0
+    on_vm sudo touch /home/pranata/written-while-locked || written=$?
+    [ "$written" = 1 ] || fail "root can write below the locked home (touch ended with $written)"
     failed="$(on_vm systemctl --failed --no-legend)"
     [ -z "$failed" ] || fail "units failed on a locked server: $failed"
 
