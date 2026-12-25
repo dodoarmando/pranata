@@ -17128,6 +17128,9 @@
 					"content.write",
 					"content.publish",
 					"budget.manage",
+					"resident.read",
+					"resident.sensitive",
+					"resident.write",
 					"audit.read",
 					"user.manage",
 					"role.manage"
@@ -18805,7 +18808,7 @@
 						"items": {
 							"$ref": "#/components/schemas/Permission"
 						},
-						"description": "A set: duplicates collapse."
+						"description": "A set: duplicates collapse, and what a Permission includes is added."
 					}
 				},
 				"additionalProperties": false

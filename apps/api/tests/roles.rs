@@ -23,11 +23,14 @@ use tower::ServiceExt;
 
 const PASSWORD: &str = "correct horse battery";
 
-const ALL_PERMISSIONS: [&str; 7] = [
+const ALL_PERMISSIONS: [&str; 10] = [
     "village.manage",
     "content.write",
     "content.publish",
     "budget.manage",
+    "resident.read",
+    "resident.sensitive",
+    "resident.write",
     "audit.read",
     "user.manage",
     "role.manage",
@@ -717,5 +720,51 @@ async fn an_edit_keeps_permissions_this_release_does_not_know(pool: PgPool) {
     .fetch_all(&h.pool)
     .await
     .unwrap();
-    assert_eq!(stored, ["content.publish", "resident.write"]);
+    assert_eq!(stored, ["content.publish", "letter.write"]);
+}
+
+#[sqlx::test]
+async fn a_permission_brings_those_it_includes(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.signed_in("admin", h.admin_role).await;
+
+    let created = h.create(&admin, "Petugas data", &["resident.write"]).await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    let all = ["resident.read", "resident.sensitive", "resident.write"];
+    assert_eq!(created.body["permissions"], json!(all));
+    let stored: Vec<String> = sqlx::query_scalar(
+        "SELECT permission FROM role_permissions WHERE role_id = $1 ORDER BY permission",
+    )
+    .bind(role_id(&created).0)
+    .fetch_all(&h.pool)
+    .await
+    .unwrap();
+    assert_eq!(stored, all);
+
+    // A Role stored without what it includes grants them all the same.
+    h.role("Lama", &["resident.sensitive"]).await;
+    let listed = h.list(&admin).await;
+    let old = listed
+        .body
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|role| role["name"] == "Lama")
+        .unwrap();
+    assert_eq!(
+        old["permissions"],
+        json!(["resident.read", "resident.sensitive"])
+    );
+}
+
+#[sqlx::test]
+async fn a_reader_cannot_grant_full_numbers(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let managers = h.role("Pengelola", &["role.manage", "resident.read"]).await;
+    let manager = h.signed_in("manajer", managers).await;
+
+    let refused = h.create(&manager, "Petugas", &["resident.sensitive"]).await;
+    assert_problem(&refused, StatusCode::FORBIDDEN, "permission_not_held");
+    let created = h.create(&manager, "Pembaca", &["resident.read"]).await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
 }

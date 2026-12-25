@@ -5,7 +5,7 @@
 use anyhow::Context;
 use sqlx::PgConnection;
 
-use super::{Permission, RoleRef};
+use super::{Permission, RoleRef, closed};
 use crate::ids::RoleId;
 
 /// A Role and the Permissions it grants.
@@ -35,11 +35,7 @@ impl Grants {
             let held: Vec<Permission> =
                 stored.iter().filter_map(|name| name.parse().ok()).collect();
             let has_unknown = held.len() < stored.len();
-            let permissions = Permission::ALL
-                .into_iter()
-                .filter(|permission| held.contains(permission))
-                .collect();
-            (permissions, has_unknown)
+            (closed(&held), has_unknown)
         };
         Self {
             role: RoleRef {

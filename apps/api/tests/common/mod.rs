@@ -149,7 +149,7 @@ pub async fn grant_unknown(pool: &PgPool, role: pranata::ids::RoleId) {
     .execute(pool)
     .await
     .unwrap();
-    sqlx::query("INSERT INTO role_permissions (role_id, permission) VALUES ($1, 'resident.write')")
+    sqlx::query("INSERT INTO role_permissions (role_id, permission) VALUES ($1, 'letter.write')")
         .bind(role.0)
         .execute(pool)
         .await

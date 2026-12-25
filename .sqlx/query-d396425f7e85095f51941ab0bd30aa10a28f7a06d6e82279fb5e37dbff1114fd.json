@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO role_permissions (role_id, permission) VALUES ($1, 'letter.write')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d396425f7e85095f51941ab0bd30aa10a28f7a06d6e82279fb5e37dbff1114fd"
+}
