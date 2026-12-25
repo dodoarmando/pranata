@@ -317,19 +317,21 @@ if grep -n 'enam kata acak\|kata sandi terlalu' "$work/encrypted-home.log" "$ser
     encrypted_home_failed "the lines above show a passphrase"
 fi
 echo "  sets up a new server, finishes an interrupted run, opens a volume without formatting it; says what stands in the way"
-# The parts after it write to the home, so a run with only one of their tags has
-# to open it first. A run that only opens it must not go on with them.
-ansible-playbook -i localhost, --list-tasks infra/provision.yml 2>"$work/list-tasks.log" | python3 -I -c '
-import re
-import sys
-
-tasks = re.findall(r"^ +pranata : (.+?)\tTAGS: \[(.*)\]$", sys.stdin.read(), re.M)
-tags = [set(found.split(", ")) for _, found in tasks]
-opens = [name for name, _ in tasks].index("Mount the home")
-later = set().union(*tags[opens + 1 :])
-assert later <= tags[opens], f"with only {later - tags[opens]} a run writes below the home of a locked server"
-assert "encrypted_home" not in later, "a run with only encrypted_home goes on with the next part"
-' || { cat "$work/list-tasks.log" >&2; echo "check-infra: the encrypted home has the wrong tags in tasks/main.yml" >&2; exit 1; }
+# The parts after it write to the home, so no choice of tags may leave it out:
+# neither --tags of one of them, nor --skip-tags, which leaves out a task as soon
+# as one of its tags is named. With --tags encrypted_home nothing else runs.
+# tasks_with <option> <tags>: what a run would do.
+tasks_with() { ansible-playbook -i localhost, --list-tasks "$1" "$2" infra/provision.yml 2>"$work/list-tasks.log"; }
+for chosen in "--tags monitoring" "--skip-tags backup,monitoring,podman,app"; do
+    listing="$(tasks_with "${chosen% *}" "${chosen#* }")" || { cat "$work/list-tasks.log" >&2; exit 1; }
+    grep -q '^ *pranata : Mount the home	' <<<"$listing" ||
+        { echo "check-infra: with $chosen a run does not open the encrypted home" >&2; exit 1; }
+done
+listing="$(tasks_with --tags encrypted_home)" || { cat "$work/list-tasks.log" >&2; exit 1; }
+if ! grep -q '^ *pranata : Mount the home	' <<<"$listing" || grep -q '^ *pranata : Create the Pranata user	' <<<"$listing"; then
+    echo "check-infra: with --tags encrypted_home a run has to open the home and stop there" >&2
+    exit 1
+fi
 echo "  is open before any part that writes to the home, whatever the tags"
 
 # A deploy renders the env files from these, so it must stop at its first task
