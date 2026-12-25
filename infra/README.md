@@ -586,7 +586,7 @@ The role never converts a server that already holds data; for that, see
    VPS, this prints nothing when there is none:
 
    ```sh
-   swapon --show
+   sudo swapon --show
    ```
 
    Otherwise turn it off with `sudo swapoff -a`, and delete the swap line from
@@ -652,24 +652,45 @@ village trusts with everything on it.
 ### Change the passphrase
 
 Do this when someone who knows it leaves the village office, and also remove
-their line from `~/.ssh/authorized_keys` on the VPS.
+their line from `~/.ssh/authorized_keys` on the VPS. The new passphrase is added
+before the old one is removed, so that one you know always opens the server.
 
-1. Make the new passphrase and write it on a **new** paper. Keep the old paper
-   until step 4 has passed.
-2. On the unlocked VPS, run the command below. `<place>` is
-   `/var/lib/pranata/home.luks`, or with a second disk its
-   `/dev/disk/by-id/<name>`. It asks `Enter passphrase to be changed:`,
-   `Enter new passphrase:` and `Verify passphrase:`.
+Below, `<place>` is `/var/lib/pranata/home.luks`, or with a second disk its
+`/dev/disk/by-id/<name>`. Run the `cryptsetup` commands on the unlocked VPS.
+
+1. Make the new passphrase by the same rules as
+   [the first one](#before-the-first-provision) and write it on a **new** paper.
+   Keep the old paper.
+2. Add it next to the old one. It asks `Enter any existing passphrase:` (the old
+   one), `Enter new passphrase for key slot:` and `Verify passphrase:`.
 
    ```sh
-   sudo cryptsetup luksChangeKey --pbkdf argon2id --pbkdf-memory 262144 <place>
+   sudo cryptsetup luksAddKey --pbkdf argon2id --pbkdf-memory 262144 <place>
    ```
 
-3. Encrypt the new passphrase into the inventory
-   ([step 3 above](#before-the-first-provision)).
-4. Run `just provision <host>`. It tries the passphrase of the inventory and
-   stops if it is wrong. Then destroy the old paper. (`just unlock` proves
-   nothing here: the server is open.)
+3. Check that the new one opens the volume, typed from the new paper. It prints
+   nothing when it does; otherwise repeat step 2.
+
+   ```sh
+   sudo cryptsetup open --test-passphrase <place>
+   ```
+
+4. Encrypt the new passphrase into the inventory
+   ([step 3 there](#before-the-first-provision)) and run
+   `just provision <host>`, which tries it. If it says that the passphrase does
+   not open the encrypted home, nothing is lost: the old one still does. Correct
+   the inventory, or repeat from step 2.
+5. Only after that run has passed, remove the old one. At
+   `Enter passphrase to be deleted:` type the **old** passphrase. If it warns
+   `This is the last keyslot`, answer `no`: the new one was never added.
+
+   ```sh
+   sudo cryptsetup luksRemoveKey <place>
+   ```
+
+6. Run `just provision <host>` once more. When it passes, destroy the old paper.
+   If it says that the passphrase does not open, you removed the new one: repeat
+   from step 2 with the old one.
 
 ### When unlocking says something else
 
@@ -1268,7 +1289,7 @@ serves the site, then delete it.
 ### What runs
 
 Three systemd timers run as the `pranata` user (all persistent, so a VPS that
-was off catches up):
+was off catches up; an encrypted one runs none until it is unlocked):
 
 | Timer                          | When                                    | What                                                                     |
 | ------------------------------ | --------------------------------------- | ------------------------------------------------------------------------ |
@@ -1370,7 +1391,9 @@ village.** Step 5 deletes the database it finds there.
    the release the backup was taken with, or a newer one (see the end of this
    section). For an encrypted server, first turn off swap there
    ([step 5](#before-the-first-provision)); add the phones' keys again
-   [afterwards](#let-a-phone-or-a-second-person-unlock).
+   [afterwards](#let-a-phone-or-a-second-person-unlock). A second disk has
+   another name on the new VPS: put it in `pranata_encrypted_home_device`
+   ([step 6](#before-the-first-provision)).
 2. Run `just provision <host>`. It installs everything and starts an empty
    Installation. Because there is no User yet, it also creates a new
    Administrator and prints an Access Link. Ignore that link: the restore
@@ -1410,17 +1433,23 @@ village.** Step 5 deletes the database it finds there.
        restic dump --tag pranata latest \
          /home/pranata/.local/state/pranata/backup/pranata.dump |
        podman exec --interactive pranata-postgres pg_restore --username postgres \
-         --dbname pranata --no-owner --role pranata_owner --exit-on-error
+         --dbname pranata --no-owner --role pranata_owner --single-transaction
    else
      echo 'STOP: this database holds a Village, or could not be read. Nothing was changed.'
    fi
    ```
 
-   If it prints `STOP`, you are on a VPS that holds a village's data: do not go
-   on. Otherwise run `echo $?` right after the block. It must print `0`: with
+   If it prints `STOP`, nothing was changed. Make sure that you are on the new
+   VPS; on any other, leave at once. On the new one, an earlier try that stopped
+   half-way leaves a database that cannot be read: start the API as below and
+   begin again at step 4. If you had already seen `0` here, the data is in: go
+   on with step 6. In any other case, do not go on.
+
+   Otherwise run `echo $?` right after the block. It must print `0`: with
    `set -o pipefail`, the pipe fails when `restic dump` fails, not only when
-   `pg_restore` does. Any other number means the restore did not complete; do
-   not go on.
+   `pg_restore` does. Any other number means the restore did not complete, and
+   left the database empty. Run `systemctl --user start pranata-api.service`,
+   which sets it up again, then begin again at step 4.
 6. Restore the media directory (`originals/` and `public/`). They belong to a
    subordinate user id, so restore them from inside the user namespace, as the
    backup reads them:
@@ -1492,7 +1521,11 @@ from there.
   - `pranata_restic_env` to the rehearsal key (encrypted as before);
   - set `pranata_monitor_ping_urls: {}` in the rehearsal entry, so the
     scratch never reports for the village. An empty value in the host entry
-    also overrides URLs set under the group's `vars:`.
+    also overrides URLs set under the group's `vars:`;
+  - on an encrypted server, `pranata_encrypted_home_device` to the scratch
+    VPS's disk (or remove it if there is none), and a smaller
+    `pranata_encrypted_home_size` if the scratch disk is smaller. Turn off
+    [swap](#before-the-first-provision) on the scratch VPS.
 
   Keep `pranata_restic_password` and the database passwords. While this entry
   exists, do not run `just deploy all` or `just provision all`.
@@ -1575,7 +1608,8 @@ make sure that the restic password is saved outside the VPS.
 5. On a **new** VPS, follow [Disaster restore onto a fresh
    VPS](#disaster-restore-onto-a-fresh-vps) from its step 1, with the ID you
    wrote down in place of `latest` in its steps 5 and 6.
-6. Sign in, and open a news photo and a document.
+6. Sign in, and open a news photo and a document. Then tell the staff that
+   they can go on; from now on, do not give up as step 3 describes.
 7. [Change the backup's credentials](#change-the-backups-credentials).
 8. A few days later, delete the old VPS with its disks and snapshots.
 
@@ -1609,14 +1643,17 @@ ones too, until both are changed. Do all of this in one sitting.
    the inventory is wrong.
 6. [Run a backup and list the snapshots](#run-a-backup-now-and-list-snapshots):
    there is a new one, and the older ones are still there.
-7. Only now, revoke the old access key at the provider.
+7. Only now, revoke the old access key at the provider, and replace every
+   other copy of the old restic password, the paper included.
 
 ## Enlarge the encrypted home
 
 This is only for an encrypted server, when the disk check says that
 `/home/pranata` is full. The site is down from step 3 to step 6.
 
-1. [Back up](#run-a-backup-now-and-list-snapshots).
+1. [Back up](#run-a-backup-now-and-list-snapshots). If that fails because the
+   home is full, run `podman image prune -f` in the `pranata` shell to free some
+   space, and try again.
 2. Enlarge the disk at the VPS provider: the VPS's disk, or the second disk that
    holds the volume.
 3. Run `sudo reboot`, and **leave the server locked**.
@@ -1632,6 +1669,11 @@ This is only for an encrypted server, when the disk check says that
    ```sh
    sudo fallocate --length <size>GiB /var/lib/pranata/home.luks
    ```
+
+   If it answers `fallocate: fallocate failed: No space left on device`, the
+   data is untouched, but the file has grown until `/` is full, and a smaller
+   size does not shrink it. Enlarge the VPS's disk at the provider by at least
+   10 GB more, `sudo reboot`, and go on with step 6.
 
 6. Unlock it, then grow the file system:
 
@@ -1652,7 +1694,11 @@ this release stores residents yet; this prepares the server. Complete all of it
 before anyone types the first one:
 
 - [ ] The VPS and the backup bucket are in Indonesia (PP 71/2019 art. 20), and
-  so is any scratch server that receives a restore, with its bucket.
+  so is any scratch server that receives a restore, with its bucket. To move a
+  bucket, put a new, empty one in Indonesia and its key in the inventory, run
+  `just provision <host>`, which creates the repository there, and
+  [run a backup](#run-a-backup-now-and-list-snapshots). Delete the old bucket
+  when you no longer need its older snapshots.
 - [ ] The home is encrypted ([An encrypted server](#an-encrypted-server)).
 - [ ] The passphrase and the restic password are each kept in two places, not
   only on the server or on one computer.
@@ -1714,7 +1760,8 @@ means success, a GET on `<url>/fail` means failure.
 | `disk`    | `pranata-disk-check.service`    | hourly                            | `/` or the encrypted home is more than 80 % full      |
 
 The units are systemd user units of the `pranata` user and their timers are
-persistent, so a VPS that was off at 02:00 catches up when it starts. A failed
+persistent, so a VPS that was off at 02:00 catches up when it starts (an
+encrypted one when it is unlocked). A failed
 ping never fails the backup. A key without a URL is skipped.
 
 The backup needs `pranata_restic_password` and `pranata_restic_repository` in
@@ -1768,7 +1815,7 @@ site is down and every ping is late: [unlock it](#the-site-is-down-after-a-reboo
 | Site down (`/api/healthz` fails) | Visitors may not reach the site: the VPS, the domain, the certificate, Caddy or the API is down. | First: did an encrypted server reboot? Then it is [locked](#the-site-is-down-after-a-reboot). Otherwise open `https://<your-domain>` yourself. If the VPS does not answer SSH either, look at it in the provider's console (stopped, suspended, network). Otherwise run `systemctl --user status pranata-api pranata-web pranata-caddy pranata-postgres` and read [the logs](#where-the-logs-are). Right after a deploy, see [When the health check fails](#when-the-health-check-fails-automatic-rollback); for a certificate error, [The certificate is not issued](#the-certificate-is-not-issued). |
 | `backup` failed or late | Last night's backup did not happen: the dump, the upload or the retention failed, or the VPS was off. | `journalctl --user -u pranata-backup.service -n 50`. Typical causes are a changed or revoked bucket key, a full or unreachable bucket, and a full disk. Fix it, then [run a backup now](#run-a-backup-now-and-list-snapshots). |
 | `restore` failed or late | The latest backup did not restore into a scratch database, or holds no Village. The backups may be unusable: treat it as urgent. | `journalctl --user -u pranata-restore-check.service -n 50`. [Run a backup now](#run-a-backup-now-and-list-snapshots), then the check again (`systemctl --user start pranata-restore-check.service`). If it fails again, [inspect a backup](#inspect-a-backup-in-a-scratch-database) by hand. |
-| `disk` failed or late | `/` or the encrypted home is more than 80 % full; `journalctl --user -u pranata-disk-check.service` says which. A full disk stops the database, the backups and deploys. | For the encrypted home, [enlarge it](#enlarge-the-encrypted-home) (`sudo du -xh --max-depth=2 /home/pranata \| sort -h \| tail -20` shows what grew). For `/`, where the volume's file is large on purpose: as your sudo user, `df -h /`, then find what grew with `sudo du -xh --max-depth=2 / \| sort -h \| tail -20`. The safe fix is to enlarge the VPS's disk with your provider. In the `pranata` shell, `podman system df` shows how much the images take, and `podman image prune -f` removes only dangling images, the unnamed leftover layers. Never add `--all`: it deletes every image that no container uses, the previous release's among them (the release named in `~/.pranata-version`), and `just rollback` then has to download that release again, just when you need it fast. |
+| `disk` failed or late | `/` or the encrypted home is more than 80 % full; `journalctl --user -u pranata-disk-check.service` says which. A full disk stops the database, the backups and deploys. | For the encrypted home, [enlarge it](#enlarge-the-encrypted-home) (as your sudo user, `sudo du -xh --max-depth=2 /home/pranata \| sort -h \| tail -20` shows what grew). For `/`, where the volume's file is large on purpose: as your sudo user, `df -h /`, then find what grew with `sudo du -xh --max-depth=2 / \| sort -h \| tail -20`. The safe fix is to enlarge the VPS's disk with your provider. In the `pranata` shell, `podman system df` shows how much the images take, and `podman image prune -f` removes only dangling images, the unnamed leftover layers. Never add `--all`: it deletes every image that no container uses, the previous release's among them (the release named in `~/.pranata-version`), and `just rollback` then has to download that release again, just when you need it fast. |
 
 ## Troubleshooting
 
@@ -1947,7 +1994,8 @@ running version.
   passphrase is never stored on the VPS.
 - **The logs are not on the encrypted volume.** Do not type SQL with a
   resident's data in it by hand on the server: PostgreSQL logs the text of a
-  statement that fails.
+  statement that fails. `sudo` logs every command line, so put no resident's
+  name or number in a command typed after it.
 - **CI never holds SSH keys.** CI builds and publishes images only. Every deploy
   runs from an operator's computer with their own SSH key (D-60), so a
   compromised repository cannot reach a village's server.
