@@ -37,12 +37,14 @@
   ansible.builtin.import_tasks: firewall.yml
   tags: [firewall]
 
-# Before anything is written to the home, so also when only a later part is
-# asked for: on a locked server that would write to the disk below the home.
+# Before anything is written to the home, whatever part a run is for: on a
+# locked server the rest would write to the disk below it. So this has no tag of
+# its own, which --skip-tags could name, and even `--tags ssh` opens the home.
+# `--tags encrypted_home`, which nothing else has, does this part alone.
 - name: Keep the home on an encrypted volume
   ansible.builtin.import_tasks: encrypted_home.yml
   when: pranata_encrypted_home | bool
-  tags: [encrypted_home, podman, app, monitoring, backup]
+  tags: [always]
 
 - name: Set up Podman and the Quadlet units
   ansible.builtin.import_tasks: podman.yml
