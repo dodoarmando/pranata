@@ -15,6 +15,7 @@ use crate::{
     error::Problem,
     population::{
         access::Population,
+        lists::PopulationLists,
         state::{self, PopulationStatus},
     },
 };
@@ -44,6 +45,30 @@ pub async fn get_population_status(
     Ok(Json(state::status(&state.db, population.mode).await?))
 }
 
+/// The lists of the family card, in Dukcapil's order.
+///
+/// # Errors
+/// 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+/// `permission_denied`.
+#[utoipa::path(
+    get,
+    path = "/admin/population/lists",
+    operation_id = "getPopulationLists",
+    tag = "population",
+    security(("session" = [])),
+    responses(
+        (status = 200, description = "Every list", body = PopulationLists),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn get_population_lists(
+    population: Population,
+) -> Result<Json<PopulationLists>, ApiError> {
+    population.require(Permission::ResidentRead)?;
+    Ok(Json(PopulationLists::all()))
+}
+
 /// Nothing about residents is kept by a browser or a proxy, refusals
 /// included.
 async fn no_store(mut response: Response) -> Response {
@@ -56,6 +81,7 @@ async fn no_store(mut response: Response) -> Response {
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(get_population_status))
+        .routes(routes!(get_population_lists))
         // Stays last, so it covers every route above.
         .route_layer(axum::middleware::map_response(no_store))
 }
