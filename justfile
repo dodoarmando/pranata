@@ -278,6 +278,10 @@ images-load:
 podman-rootless:
     tools/ci/setup-rootless-podman.sh
 
+# CI: install QEMU and make /dev/kvm writable, for infra-vm-test.
+kvm:
+    tools/ci/setup-kvm.sh
+
 # CI: install the toolchain pinned by rust-toolchain.toml.
 setup-rust:
     rustup toolchain install
