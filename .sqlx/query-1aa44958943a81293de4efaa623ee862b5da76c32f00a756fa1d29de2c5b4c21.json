@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n               SELECT 1 FROM region_units WHERE parent_id = $1\n           ) OR EXISTS (\n               SELECT 1 FROM positions WHERE hamlet_id = $1\n           ) OR EXISTS (\n               SELECT 1 FROM families WHERE rt_id = $1\n           ) AS \"used!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "used!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "1aa44958943a81293de4efaa623ee862b5da76c32f00a756fa1d29de2c5b4c21"
+}

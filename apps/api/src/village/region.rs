@@ -507,12 +507,13 @@ pub async fn update(
     })
 }
 
-/// Deactivate a unit whose children are all inactive and whose head Position,
-/// for a Hamlet, nobody holds.
+/// Deactivate a unit whose children are all inactive, whose head Position,
+/// for a Hamlet, nobody holds, and where, for an RT, no Family lives (D-72).
 ///
 /// # Errors
-/// 404 `region_unit_not_found`; 409 `region_unit_has_active_children`, or
-/// `position_has_active_tenure` while a Hamlet's head Position is held.
+/// 404 `region_unit_not_found`; 409 `region_unit_has_active_children`,
+/// `position_has_active_tenure` while a Hamlet's head Position is held, or
+/// `region_unit_has_families`.
 pub async fn deactivate(
     db: &PgPool,
     actor: UserId,
@@ -548,6 +549,21 @@ pub async fn deactivate(
     .context("checking the head Position")?;
     if held {
         return Err(ApiError::Conflict("position_has_active_tenure"));
+    }
+    // A save holds its RT `FOR SHARE`, so under this lock none is unseen.
+    let lived_in = sqlx::query_scalar!(
+        r#"SELECT EXISTS (
+               SELECT 1 FROM families f
+               JOIN residents r ON r.family_id = f.id AND r.state = 'active'
+               WHERE f.rt_id = $1
+           ) AS "lived_in!""#,
+        id.0
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .context("checking the Families")?;
+    if lived_in {
+        return Err(ApiError::Conflict("region_unit_has_families"));
     }
     set_active(tx, actor, unit, false).await
 }
@@ -646,6 +662,8 @@ pub async fn delete(db: &PgPool, actor: UserId, id: RegionUnitId) -> Result<i64,
                SELECT 1 FROM region_units WHERE parent_id = $1
            ) OR EXISTS (
                SELECT 1 FROM positions WHERE hamlet_id = $1
+           ) OR EXISTS (
+               SELECT 1 FROM families WHERE rt_id = $1
            ) AS "used!""#,
         id.0
     )
