@@ -7,7 +7,7 @@ use axum::{
     body::Body,
     http::{HeaderMap, Method, Request, StatusCode, header},
 };
-use common::{FixedClock, test_state_with_clock};
+use common::{FixedClock, capture_logs, test_state_with_clock};
 use http_body_util::BodyExt;
 use pranata::{auth, ids::UserId};
 use serde_json::{Value, json};
@@ -660,40 +660,6 @@ async fn audit_entries_survive_user_deactivation(pool: PgPool) {
     assert!(ghost.is_err());
 }
 
-/// Collects tracing output so a test can search it.
-#[derive(Clone, Default)]
-struct LogBuffer(Arc<std::sync::Mutex<Vec<u8>>>);
-
-impl std::io::Write for LogBuffer {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-/// Install (once per test binary) a process-wide subscriber that writes into a
-/// buffer. A per-thread subscriber is unreliable here: tracing caches callsite
-/// interest globally, so parallel tests without one can switch spans off.
-fn capture_logs() -> LogBuffer {
-    static LOGS: std::sync::OnceLock<LogBuffer> = std::sync::OnceLock::new();
-    LOGS.get_or_init(|| {
-        let logs = LogBuffer::default();
-        let writer = logs.clone();
-        let subscriber = tracing_subscriber::fmt()
-            .with_max_level(tracing::Level::TRACE)
-            .with_ansi(false)
-            .with_writer(move || writer.clone())
-            .finish();
-        tracing::subscriber::set_global_default(subscriber).expect("one global subscriber");
-        logs
-    })
-    .clone()
-}
-
 #[sqlx::test]
 async fn redeeming_an_access_link_logs_no_token_or_password(pool: PgPool) {
     let h = Harness::new(pool);
@@ -722,7 +688,7 @@ async fn redeeming_an_access_link_logs_no_token_or_password(pool: PgPool) {
     );
     assert_eq!(h.redeem(&token, secret).await.status, StatusCode::GONE);
 
-    let output = String::from_utf8(logs.0.lock().unwrap().clone()).unwrap();
+    let output = logs.text();
     assert!(
         output.contains("/api/auth/access-links/redeem"),
         "the request was not captured: {output}"

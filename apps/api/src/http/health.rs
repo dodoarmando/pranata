@@ -60,7 +60,7 @@ pub async fn readyz(State(state): State<AppState>) -> Result<Json<Ready>, ApiErr
     match tokio::time::timeout(READY_TIMEOUT, probe).await {
         Ok(Ok(_)) => Ok(Json(Ready { status: "ok" })),
         Ok(Err(error)) => {
-            tracing::warn!(error = ?error, "readiness probe: the database query failed");
+            tracing::warn!(error = %error, "readiness probe: the database query failed");
             Err(ApiError::Unavailable("database_unavailable"))
         }
         Err(_) => {
