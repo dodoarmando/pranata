@@ -75,6 +75,8 @@ const MESSAGES: Record<string, string> = {
 	region_parent_invalid: "Wilayah ini tidak dapat memiliki bagian di bawahnya.",
 	region_parent_inactive: "Wilayah induknya nonaktif. Aktifkan dulu.",
 	region_unit_has_active_children: "Nonaktifkan dulu RW atau RT di bawahnya.",
+	region_unit_has_families:
+		"Masih ada keluarga yang tinggal di RT ini. Pindahkan dulu ke RT lain.",
 	region_unit_in_use:
 		"Wilayah ini sudah dipakai, jadi hanya dapat dinonaktifkan.",
 	region_unit_not_found: "Wilayah tidak ditemukan.",

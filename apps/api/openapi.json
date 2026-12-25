@@ -9979,7 +9979,7 @@
 			"post": {
 				"tags": ["region"],
 				"summary": "Deactivate a unit whose RWs and RTs are all inactive, then purge the public\ncache.",
-				"description": "# Errors\n403 `permission_denied`; 404 `region_unit_not_found`; 409\n`region_unit_has_active_children` or `position_has_active_tenure`.",
+				"description": "# Errors\n403 `permission_denied`; 404 `region_unit_not_found`; 409\n`region_unit_has_active_children`, `position_has_active_tenure` or\n`region_unit_has_families`.",
 				"operationId": "deactivateRegionUnit",
 				"parameters": [
 					{
@@ -10044,7 +10044,7 @@
 						}
 					},
 					"409": {
-						"description": "An RW or RT under it is still active (code region_unit_has_active_children), or a Hamlet's head Position is held (code position_has_active_tenure)",
+						"description": "An RW or RT under it is still active (code region_unit_has_active_children), a Hamlet's head Position is held (code position_has_active_tenure), or Families live in the RT (code region_unit_has_families)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
