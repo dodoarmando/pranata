@@ -692,18 +692,42 @@ async fn an_unchanged_form_after_a_transfer_leaves_no_trace(pool: PgPool) {
     assert_eq!(entries(&h.pool).await.len(), seen);
 }
 
-/// Each asks for the Family the other holds.
+/// Two transfers that cross, beside a writer that locks by id like them: it
+/// holds the first Family and takes the second while both transfers wait. One
+/// that locked in another order would hold the second already.
 #[sqlx::test]
 async fn two_transfers_that_cross_do_not_deadlock(pool: PgPool) {
     let h = Harness::new(pool).await;
     let admin = h.admin().await;
-    let a = h.save(&admin, &family(&h).await).await;
+    let (low, high) = (Uuid::from_u128(1), Uuid::from_u128(2));
+    // The higher id is stored first, so the order of the table is not that of
+    // the ids.
+    let mut input = family(&h).await;
+    input["id"] = json!(high);
+    let a = h.save(&admin, &input).await;
     let mut input = neighbours(&h).await;
+    input["id"] = json!(low);
     add(&mut input, child("Budi"));
     let b = h.save(&admin, &input).await;
-    let (one, two) = tokio::join!(
+
+    let mut writer = h.pool.begin().await.unwrap();
+    sqlx::query("SELECT id FROM families WHERE id = $1 FOR UPDATE")
+        .bind(low)
+        .execute(&mut *writer)
+        .await
+        .unwrap();
+    let (one, two, ()) = tokio::join!(
         transfer(&h, &admin, &a["members"][1], &a, &b, "relative"),
         transfer(&h, &admin, &b["members"][1], &b, &a, "relative"),
+        async {
+            common::wait_for_lock_waits(&h.pool, 2).await;
+            sqlx::query("SELECT id FROM families WHERE id = $1 FOR UPDATE NOWAIT")
+                .bind(high)
+                .execute(&mut *writer)
+                .await
+                .expect("a transfer holds the second Family while it waits for the first");
+            writer.commit().await.unwrap();
+        },
     );
     // The second sees that its Family changed.
     let mut statuses = [one.status, two.status];
@@ -715,6 +739,59 @@ async fn two_transfers_that_cross_do_not_deadlock(pool: PgPool) {
         one.body,
         two.body
     );
+}
+
+/// D-69: what changed about a person is kept, for those who may see it.
+#[sqlx::test]
+async fn a_transfer_is_recorded_as_personal(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let from = h.save(&admin, &family(&h).await).await;
+    let to = h.save(&admin, &neighbours(&h).await).await;
+    let reply = transfer(&h, &admin, &from["members"][1], &from, &to, "relative").await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let entry = entries(&h.pool).await.pop().unwrap();
+    assert_eq!(
+        entry.changes,
+        json!([
+            {
+                "field": "family_id", "before": from["id"], "after": to["id"],
+                "sensitive": true,
+            },
+            {
+                "field": "relationship", "before": "wife", "after": "relative",
+                "sensitive": true,
+            },
+        ])
+    );
+}
+
+#[sqlx::test]
+async fn a_transfer_needs_a_head_and_room(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let from = h.save(&admin, &family(&h).await).await;
+    let wagiyem = &from["members"][1];
+
+    let mut full = neighbours(&h).await;
+    for _ in 0..39 {
+        add(&mut full, child("Budi"));
+    }
+    let full = h.save(&admin, &full).await;
+    let reply = transfer(&h, &admin, wagiyem, &from, &full, "relative").await;
+    assert_error(&reply, "family_id", "too_many_items");
+
+    // Its only member died, so whoever joins is the head.
+    let empty = h.save(&admin, &neighbours(&h).await).await;
+    sqlx::query("UPDATE residents SET state = 'died' WHERE id = $1")
+        .bind(uuid(&empty["members"][0]))
+        .execute(&h.pool)
+        .await
+        .unwrap();
+    let reply = transfer(&h, &admin, wagiyem, &from, &empty, "relative").await;
+    assert_error(&reply, "relationship", "head_missing");
+    let reply = transfer(&h, &admin, wagiyem, &from, &empty, "head").await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
 }
 
 #[sqlx::test]
