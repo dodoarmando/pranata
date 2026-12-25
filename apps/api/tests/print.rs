@@ -3,10 +3,9 @@
 mod common;
 
 use common::{assert_golden, pdf_text};
-use pranata::print::{Layout, PART_ROWS, Paper, Print, PrintHead, Printer, head};
+use pranata::print::{Layout, PART_ROWS, Paper, Print, PrintHead, Printer, head, parts_of};
 use pranata::region_codes::VillageCode;
 use pranata::village::{self, SetupChoices};
-use serde_json::json;
 use sqlx::PgPool;
 use time::{Date, Month};
 
@@ -31,16 +30,13 @@ fn print_of(names: &[String]) -> Print {
         head: PrintHead {
             title: "Contoh Daftar Warga".to_owned(),
             subtitle: Some("Dusun Contoh".to_owned()),
-            village: "Sukamaju Contoh".to_owned(),
+            village: "Contoh".to_owned(),
             district: "Contoh Hilir".to_owned(),
             regency: "Kabupaten Contoh".to_owned(),
             printed_on: printed_on(),
             demo: false,
         },
-        parts: rows
-            .chunks(PART_ROWS)
-            .map(|rows| json!({ "rows": rows }))
-            .collect(),
+        parts: parts_of(&rows),
     }
 }
 
@@ -111,6 +107,27 @@ async fn a_demo_print_says_so_on_every_page() {
     for page in pages {
         assert!(page.contains("DATA CONTOH"), "{page}");
     }
+}
+
+#[test]
+fn rows_are_cut_into_parts_a_print_can_afford() {
+    let rows: Vec<usize> = (0..=2 * PART_ROWS).collect();
+    let parts = parts_of(&rows);
+    let sizes: Vec<usize> = parts
+        .iter()
+        .map(|part| part["rows"].as_array().unwrap().len())
+        .collect();
+    assert_eq!(sizes, [PART_ROWS, PART_ROWS, 1]);
+    assert_eq!(parts[1]["rows"][0], PART_ROWS);
+}
+
+#[tokio::test]
+async fn an_empty_list_prints_its_head_and_no_row() {
+    let pages = pdf_text(&render(sample(0)).await);
+    assert_eq!(pages.len(), 1);
+    assert!(pages[0].contains("Contoh Daftar Warga"), "{}", pages[0]);
+    assert!(pages[0].contains("Nama lengkap"), "{}", pages[0]);
+    assert!(pages[0].contains("Halaman 1 dari 1"), "{}", pages[0]);
 }
 
 /// Width and height of the first page, in whole millimetres.
