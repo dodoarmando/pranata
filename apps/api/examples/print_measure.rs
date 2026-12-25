@@ -10,8 +10,7 @@
 use std::time::Instant;
 
 use anyhow::Context;
-use pranata::print::{Layout, PART_ROWS, Paper, Print, PrintHead, Printer};
-use serde_json::json;
+use pranata::print::{Layout, Paper, Print, PrintHead, Printer, parts_of};
 use time::{Date, Month};
 
 /// A row as long as a real one of book B.1.
@@ -22,7 +21,7 @@ fn row(number: usize) -> [String; 16] {
         format!("WARGA CONTOH NOMOR {number}"),
         "L".to_owned(),
         "BK".to_owned(),
-        "Sukamaju Contoh".to_owned(),
+        "Desa Contoh".to_owned(),
         "12-03-1980".to_owned(),
         "Islam".to_owned(),
         "SLTA/Sederajat".to_owned(),
@@ -61,16 +60,13 @@ async fn main() -> anyhow::Result<()> {
         head: PrintHead {
             title: "Contoh Buku Induk Penduduk".to_owned(),
             subtitle: None,
-            village: "Sukamaju Contoh".to_owned(),
+            village: "Contoh".to_owned(),
             district: "Contoh Hilir".to_owned(),
             regency: "Kabupaten Contoh".to_owned(),
             printed_on: Date::from_calendar_date(2026, Month::December, 1)?,
             demo: true,
         },
-        parts: rows
-            .chunks(PART_ROWS)
-            .map(|rows| json!({ "rows": rows }))
-            .collect(),
+        parts: parts_of(&rows),
     };
     let printer = Printer::new()?;
     let before = memory("VmRSS:")?;
