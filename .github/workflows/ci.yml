@@ -305,3 +305,36 @@ jobs:
       - run: just infra-test
         env:
           PRANATA_SKIP_IMAGES: "1"
+
+  # The same role on a real Debian 13 machine, provisioned over ssh and rebooted:
+  # the container of infra-test never really boots (D-64).
+  infra-vm:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      matrix:
+        server: [plain]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          js: "false"
+      - run: just podman-rootless
+      - run: just kvm
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: images
+      - run: just images-load
+      - run: just infra-vm-test ${{ matrix.server }}
+        env:
+          PRANATA_SKIP_IMAGES: "1"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: infra-vm-${{ matrix.server }}
+          path: target/infra-vm/*/*.log
+          if-no-files-found: ignore
+          retention-days: 7
