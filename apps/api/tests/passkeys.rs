@@ -16,7 +16,8 @@ use axum::{
 use common::{FixedClock, test_state_with_clock};
 use http_body_util::BodyExt;
 use pranata::{
-    auth,
+    Config, auth,
+    config::ResidentData,
     ids::{RoleId, UserId},
 };
 use serde_json::{Value, json};
@@ -154,8 +155,17 @@ struct Session {
 
 impl Harness {
     async fn new(pool: PgPool) -> Self {
+        Self::with_resident_data(pool, ResidentData::Off).await
+    }
+
+    async fn with_resident_data(pool: PgPool, resident_data: ResidentData) -> Self {
         let clock = FixedClock::new();
-        let app = pranata::app(test_state_with_clock(pool.clone(), clock.clone()));
+        let mut state = test_state_with_clock(pool.clone(), clock.clone());
+        state.config = Arc::new(Config {
+            resident_data,
+            ..(*state.config).clone()
+        });
+        let app = pranata::app(state);
         let admin_role = common::administrator_role(&pool).await;
         Self {
             pool,
@@ -423,13 +433,23 @@ impl Harness {
         challenge_id: &Value,
         credential: &PublicKeyCredential,
     ) -> Reply {
+        self.finish_sign_in_with(challenge_id, credential, false)
+            .await
+    }
+
+    async fn finish_sign_in_with(
+        &self,
+        challenge_id: &Value,
+        credential: &PublicKeyCredential,
+        remember: bool,
+    ) -> Reply {
         self.request(
             Method::POST,
             "/api/auth/passkey-login/finish",
             None,
             false,
             Some(
-                json!({"challenge_id": challenge_id, "credential": credential, "remember": false}),
+                json!({"challenge_id": challenge_id, "credential": credential, "remember": remember}),
             ),
         )
         .await
@@ -1402,4 +1422,24 @@ async fn sudo_finish_after_its_passkey_was_deleted_is_refused(pool: PgPool) {
     assert_problem(&reply, StatusCode::UNAUTHORIZED, "passkey_failed");
     assert_eq!(h.me(&session.cookie).await.body["sudo_until"], Value::Null);
     assert_eq!(h.audit_count("reauthenticate", "user").await, 0);
+}
+
+/// D-70 holds for a Passkey as for a password.
+#[sqlx::test]
+async fn passkey_sign_in_does_not_remember_whoever_may_see_residents(pool: PgPool) {
+    let h = Harness::with_resident_data(pool, ResidentData::Demo).await;
+    let role = h.role("Petugas data", &["resident.read"]).await;
+    h.user("budi", role).await;
+    let session = h.login("budi").await;
+    let mut key = Authenticator::new();
+    h.add_passkey(&session, &mut key).await;
+
+    let start = h.start_sign_in().await;
+    let credential = key.get(&start.body["options"]);
+    let reply = h
+        .finish_sign_in_with(&start.body["challenge_id"], &credential, true)
+        .await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let cookie = reply.headers[header::SET_COOKIE].to_str().unwrap();
+    assert!(!cookie.contains("Max-Age"), "{cookie}");
 }
