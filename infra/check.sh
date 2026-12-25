@@ -315,6 +315,20 @@ if grep -n 'enam kata acak\|kata sandi terlalu' "$work/encrypted-home.log" "$ser
     encrypted_home_failed "the lines above show a passphrase"
 fi
 echo "  sets up a new server, finishes an interrupted run, opens a volume without formatting it; says what stands in the way"
+# The parts after it write to the home, so a run with only one of their tags has
+# to open it first. A run that only opens it must not go on with them.
+ansible-playbook -i localhost, --list-tasks infra/provision.yml 2>"$work/list-tasks.log" | python3 -I -c '
+import re
+import sys
+
+tasks = re.findall(r"^ +pranata : (.+?)\tTAGS: \[(.*)\]$", sys.stdin.read(), re.M)
+tags = [set(found.split(", ")) for _, found in tasks]
+opens = [name for name, _ in tasks].index("Mount the home")
+later = set().union(*tags[opens + 1 :])
+assert later <= tags[opens], f"with only {later - tags[opens]} a run writes below the home of a locked server"
+assert "encrypted_home" not in later, "a run with only encrypted_home goes on with the next part"
+' || { cat "$work/list-tasks.log" >&2; echo "check-infra: the encrypted home has the wrong tags in tasks/main.yml" >&2; exit 1; }
+echo "  is open before any part that writes to the home, whatever the tags"
 
 # A deploy renders the env files from these, so it must stop at its first task
 # with the role's own message, not render an empty value or a traceback (D-50).

@@ -37,11 +37,12 @@
   ansible.builtin.import_tasks: firewall.yml
   tags: [firewall]
 
-# Before anything is written to the home.
+# Before anything is written to the home, so also when only a later part is
+# asked for: on a locked server that would write to the disk below the home.
 - name: Keep the home on an encrypted volume
   ansible.builtin.import_tasks: encrypted_home.yml
   when: pranata_encrypted_home | bool
-  tags: [encrypted_home]
+  tags: [encrypted_home, podman, app, monitoring, backup]
 
 - name: Set up Podman and the Quadlet units
   ansible.builtin.import_tasks: podman.yml
