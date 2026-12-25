@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT nik AS \"nik!\" FROM residents WHERE nik = ANY($1) AND family_id <> $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "nik!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "nik"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "3e22c7625c411e25c7feb9a54994aea503f324867e0c1045769ceb39d5a80453"
+}

@@ -7,6 +7,7 @@ use axum::{
     http::{HeaderValue, header},
     response::Response,
 };
+use time::Date;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
@@ -18,7 +19,17 @@ use crate::{
         lists::PopulationLists,
         state::{self, PopulationStatus},
     },
+    village,
 };
+
+mod families;
+mod residents;
+
+/// Today's date in the Village's time zone.
+async fn today(state: &AppState) -> Result<Date, ApiError> {
+    let offset = village::time_zone(&state.db).await?.utc_offset();
+    Ok(state.clock.now().to_offset(offset).date())
+}
 
 /// Whose residents this Installation holds and whether the Baseline is locked.
 ///
@@ -82,6 +93,8 @@ pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(get_population_status))
         .routes(routes!(get_population_lists))
+        .merge(families::router())
+        .merge(residents::router())
         // Stays last, so it covers every route above.
         .route_layer(axum::middleware::map_response(no_store))
 }

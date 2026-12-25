@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT f.id, f.rt_id, h.name AS \"head_name?\"\n           FROM families f\n           LEFT JOIN residents h\n               ON h.family_id = f.id AND h.relationship = 'head' AND h.state = 'active'\n           WHERE f.id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "families",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "rt_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "families",
+            "name": "rt_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "head_name?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "68fb0a02a4cec1d6051431003a9f7cacb47292bde385f8fd172c250c2db5fd0b"
+}

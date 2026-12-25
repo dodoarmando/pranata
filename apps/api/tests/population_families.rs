@@ -1,0 +1,979 @@
+mod common;
+mod population_harness;
+
+use std::collections::BTreeSet;
+
+use axum::http::{Method, StatusCode};
+use population_harness::{
+    CARD, FAMILIES, Harness, Reply, SUTRISNO, Session, WAGIYEM, add, assert_problem, child, family,
+};
+use pranata::config::ResidentData;
+use serde_json::{Value, json};
+use sqlx::PgPool;
+use uuid::Uuid;
+
+const RESIDENTS: &str = "/api/admin/population/residents";
+
+/// Every field error as `(field, code)`, in the order of the answer.
+fn errors(reply: &Reply) -> Vec<(String, String)> {
+    assert_problem(reply, StatusCode::UNPROCESSABLE_ENTITY, "validation_failed");
+    let text = |value: &Value| value.as_str().unwrap().to_owned();
+    reply.body["errors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|error| (text(&error["field"]), text(&error["code"])))
+        .collect()
+}
+
+#[track_caller]
+fn assert_error(reply: &Reply, field: &str, code: &str) {
+    assert_eq!(errors(reply), [(field.to_owned(), code.to_owned())]);
+    let answer = reply.body.to_string();
+    for number in [CARD, SUTRISNO, WAGIYEM] {
+        assert!(!answer.contains(number), "{answer}");
+    }
+}
+
+fn path(family: &Value) -> String {
+    format!("{FAMILIES}/{}", family["id"].as_str().unwrap())
+}
+
+fn resident_path(member: &Value) -> String {
+    format!("{RESIDENTS}/{}", member["id"].as_str().unwrap())
+}
+
+fn uuid(value: &Value) -> Uuid {
+    value["id"].as_str().unwrap().parse().unwrap()
+}
+
+/// A second Family without any number, at RT 1 of RW 2.
+async fn neighbours(h: &Harness) -> Value {
+    json!({
+        "id": Uuid::new_v4(),
+        "rt_id": h.rt(2, 1).await,
+        "members": [{"name": "Kartini", "sex": "female", "relationship": "head"}],
+    })
+}
+
+/// How many rows a query finds.
+async fn count(pool: &PgPool, query: &'static str) -> i64 {
+    sqlx::query_scalar(query).fetch_one(pool).await.unwrap()
+}
+
+/// An Audit Entry about population data, with the ids it carries.
+#[derive(Debug)]
+struct Entry {
+    action: String,
+    object: String,
+    object_id: String,
+    summary: String,
+    changes: Value,
+    residents: Vec<Uuid>,
+}
+
+async fn entries(pool: &PgPool) -> Vec<Entry> {
+    let rows: Vec<(String, String, String, String, Value, Vec<Uuid>)> = sqlx::query_as(
+        "SELECT action, object_type, object_id, summary, changes, resident_ids
+         FROM audit_entries WHERE object_type IN ('family', 'resident') ORDER BY id",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    rows.into_iter()
+        .map(
+            |(action, object, object_id, summary, changes, residents)| Entry {
+                action,
+                object,
+                object_id,
+                summary,
+                changes,
+                residents,
+            },
+        )
+        .collect()
+}
+
+/// The entries after the first `skip`, as `(action, object, changed fields,
+/// residents)`.
+async fn trail(pool: &PgPool, skip: usize) -> Vec<(String, String, Vec<String>, BTreeSet<Uuid>)> {
+    entries(pool)
+        .await
+        .into_iter()
+        .skip(skip)
+        .map(|entry| {
+            let fields = entry.changes.as_array().unwrap().iter();
+            (
+                entry.action,
+                entry.object,
+                fields
+                    .map(|change| change["field"].as_str().unwrap().to_owned())
+                    .collect(),
+                entry.residents.into_iter().collect(),
+            )
+        })
+        .collect()
+}
+
+fn line(
+    action: &str,
+    object: &str,
+    fields: &[&str],
+    residents: &[Uuid],
+) -> (String, String, Vec<String>, BTreeSet<Uuid>) {
+    (
+        action.to_owned(),
+        object.to_owned(),
+        fields.iter().map(|&field| field.to_owned()).collect(),
+        residents.iter().copied().collect(),
+    )
+}
+
+#[sqlx::test]
+async fn a_family_is_saved_with_only_what_must_be_known(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let input = neighbours(&h).await;
+    let saved = h.save(&admin, &input).await;
+
+    let reply = h.get(&path(&input), &admin).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.body, saved);
+    let hamlet: Uuid = sqlx::query_scalar("SELECT id FROM region_units WHERE name = 'Melati'")
+        .fetch_one(&h.pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        reply.body,
+        json!({
+            "id": input["id"],
+            "updated_at": saved["updated_at"],
+            "place": {
+                "rt_id": input["rt_id"], "rt": 1, "rw": 2,
+                "hamlet_id": hamlet, "hamlet": "Melati",
+            },
+            "address": null,
+            "card_number_masked": null,
+            "members": [{
+                "id": saved["members"][0]["id"],
+                "name": "Kartini", "sex": "female", "relationship": "head", "state": "active",
+                "nik_masked": null, "nik_mismatch": false, "birth_date": null,
+                "birth_place": null, "citizenship": null, "religion": null, "education": null,
+                "occupation": null, "marital_status": null, "reads": null, "father_name": null,
+                "mother_name": null, "notes": null,
+            }],
+        })
+    );
+}
+
+/// D-63 names every field Pranata keeps about people. A new one needs a new
+/// decision, not only a new line here.
+#[test]
+fn the_fields_are_pinned() {
+    let document = serde_json::to_value(pranata::openapi::document()).unwrap();
+    let keys = |schema: &str| -> BTreeSet<String> {
+        document["components"]["schemas"][schema]["properties"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect()
+    };
+    let expected = |fields: &[&str]| -> BTreeSet<String> {
+        fields.iter().map(|&field| field.to_owned()).collect()
+    };
+    assert_eq!(
+        keys("FamilyInput"),
+        expected(&[
+            "id",
+            "updated_at",
+            "rt_id",
+            "card_number",
+            "address",
+            "members"
+        ])
+    );
+    let person = [
+        "name",
+        "sex",
+        "relationship",
+        "birth_date",
+        "citizenship",
+        "birth_place",
+        "religion",
+        "education",
+        "occupation",
+        "marital_status",
+        "reads",
+        "father_name",
+        "mother_name",
+        "notes",
+    ];
+    assert_eq!(
+        keys("MemberInput"),
+        expected(&[&person[..], &["id", "nik"]].concat())
+    );
+    assert_eq!(
+        keys("MemberDetail"),
+        expected(&[&person[..], &["id", "nik_masked", "nik_mismatch", "state"]].concat())
+    );
+}
+
+/// Every field goes in and comes out, trimmed.
+#[sqlx::test]
+async fn a_family_is_kept_as_typed(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let mut input = family(&h).await;
+    input["address"] = "  Jl. Melati 7 ".into();
+    let head = json!({
+        "id": null, "nik": SUTRISNO, "name": "  Sutrisno ", "sex": "male",
+        "relationship": "head", "birth_date": "1980-03-12", "birth_place": "Pekanbaru",
+        "citizenship": "wni", "religion": "islam", "education": "senior", "occupation": 9,
+        "marital_status": "married", "reads": "al", "father_name": "Paijo",
+        "mother_name": "Tukinem", "notes": "   ",
+    });
+    input["members"][0] = head.clone();
+    let saved = h.save(&admin, &input).await;
+    assert_eq!(saved["card_number_masked"], "999999••••••••••");
+    assert_eq!(saved["members"][0]["nik_masked"], "999999••••••••••");
+
+    let form = h.form(&admin, &input["id"]).await;
+    let mut expected = head;
+    expected["id"] = saved["members"][0]["id"].clone();
+    expected["name"] = "Sutrisno".into();
+    expected["notes"] = Value::Null;
+    assert_eq!(form["members"][0], expected);
+    assert_eq!(form["address"], "Jl. Melati 7");
+    assert_eq!(form["card_number"], CARD);
+    assert_eq!(form["updated_at"], saved["updated_at"]);
+
+    // The form sent back unchanged changes nothing and leaves no trace.
+    let before = entries(&h.pool).await.len();
+    let reply = h.put(&path(&input), &admin, form).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.body, saved);
+    assert_eq!(entries(&h.pool).await.len(), before);
+}
+
+#[sqlx::test]
+async fn a_repeated_save_makes_one_family(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let mut input = family(&h).await;
+    let saved = h.save(&admin, &input).await;
+
+    let again = h.post(FAMILIES, &admin, input.clone()).await;
+    assert_eq!(again.status, StatusCode::OK, "{}", again.body);
+    assert_eq!(again.body, saved);
+
+    input["members"][1]["name"] = "Wagiyah".into();
+    let other = h.post(FAMILIES, &admin, input).await;
+    assert_problem(&other, StatusCode::CONFLICT, "stale_write");
+
+    assert_eq!(count(&h.pool, "SELECT count(*) FROM families").await, 1);
+    assert_eq!(count(&h.pool, "SELECT count(*) FROM residents").await, 2);
+    assert_eq!(entries(&h.pool).await.len(), 1);
+    let now = h.get(&path(&saved), &admin).await;
+    assert_eq!(now.body, saved);
+}
+
+/// The second press of "Simpan" may arrive while the first is still running.
+#[sqlx::test]
+async fn the_same_save_twice_at_once_makes_one_family(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let input = family(&h).await;
+    let (a, b, c) = tokio::join!(
+        h.post(FAMILIES, &admin, input.clone()),
+        h.post(FAMILIES, &admin, input.clone()),
+        h.post(FAMILIES, &admin, input.clone()),
+    );
+    let mut statuses = [a.status, b.status, c.status];
+    statuses.sort();
+    assert_eq!(
+        statuses,
+        [StatusCode::OK, StatusCode::OK, StatusCode::CREATED],
+        "{} {} {}",
+        a.body,
+        b.body,
+        c.body
+    );
+    assert_eq!(a.body, b.body);
+    assert_eq!(entries(&h.pool).await.len(), 1);
+}
+
+#[sqlx::test]
+async fn numbers_are_unique_over_everyone(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let first = h.save(&admin, &family(&h).await).await;
+
+    let mut other = neighbours(&h).await;
+    other["card_number"] = CARD.into();
+    let reply = h.post(FAMILIES, &admin, other.clone()).await;
+    assert_error(&reply, "card_number", "card_number_taken");
+
+    other["card_number"] = Value::Null;
+    other["members"][0]["nik"] = SUTRISNO.into();
+    let reply = h.post(FAMILIES, &admin, other.clone()).await;
+    assert_error(&reply, "members.0.nik", "nik_taken");
+
+    sqlx::query("UPDATE residents SET state = 'died' WHERE id = $1")
+        .bind(uuid(&first["members"][0]))
+        .execute(&h.pool)
+        .await
+        .unwrap();
+    let reply = h.post(FAMILIES, &admin, other.clone()).await;
+    assert_error(&reply, "members.0.nik", "nik_taken");
+
+    // The same holds when a Family is changed.
+    other["members"][0]["nik"] = Value::Null;
+    let saved = h.save(&admin, &other).await;
+    let mut form = h.form(&admin, &saved["id"]).await;
+    form["card_number"] = CARD.into();
+    form["members"][0]["nik"] = WAGIYEM.into();
+    let reply = h.put(&path(&saved), &admin, form).await;
+    assert_eq!(
+        errors(&reply),
+        [
+            ("card_number".to_owned(), "card_number_taken".to_owned()),
+            ("members.0.nik".to_owned(), "nik_taken".to_owned()),
+        ]
+    );
+}
+
+#[sqlx::test]
+async fn a_family_has_one_head(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let mut input = family(&h).await;
+
+    input["members"][0]["relationship"] = "husband".into();
+    let reply = h.post(FAMILIES, &admin, input.clone()).await;
+    assert_error(&reply, "members", "head_missing");
+
+    input["members"][0]["relationship"] = "head".into();
+    input["members"][1]["relationship"] = "head".into();
+    let reply = h.post(FAMILIES, &admin, input.clone()).await;
+    assert_error(&reply, "members", "head_twice");
+
+    let mut nobody = input.clone();
+    nobody["members"] = json!([]);
+    let reply = h.post(FAMILIES, &admin, nobody).await;
+    assert_error(&reply, "members", "head_missing");
+
+    input["members"][1]["relationship"] = "wife".into();
+    h.save(&admin, &input).await;
+    // Both ways round, because the index on the head is checked row by row.
+    for (first, second) in [("husband", "head"), ("head", "wife")] {
+        let mut form = h.form(&admin, &input["id"]).await;
+        form["members"][0]["relationship"] = first.into();
+        form["members"][1]["relationship"] = second.into();
+        let reply = h.put(&path(&input), &admin, form).await;
+        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        assert_eq!(reply.body["members"][0]["relationship"], first);
+        assert_eq!(reply.body["members"][1]["relationship"], second);
+    }
+}
+
+/// Someone who died or left keeps their record and their old place; the head
+/// is chosen among the others.
+#[sqlx::test]
+async fn only_active_members_count_for_the_head(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let saved = h.save(&admin, &family(&h).await).await;
+    sqlx::query("UPDATE residents SET state = 'died' WHERE id = $1")
+        .bind(uuid(&saved["members"][0]))
+        .execute(&h.pool)
+        .await
+        .unwrap();
+    let mut form = h.form(&admin, &saved["id"]).await;
+    form["address"] = "Jl. Melati 9".into();
+    let reply = h.put(&path(&saved), &admin, form.clone()).await;
+    assert_error(&reply, "members", "head_missing");
+
+    form["members"][1]["relationship"] = "head".into();
+    let reply = h.put(&path(&saved), &admin, form).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.body["members"][0]["state"], "died");
+    assert_eq!(reply.body["members"][0]["relationship"], "head");
+}
+
+/// Two NIKs typed in each other's row are put right in one save.
+#[sqlx::test]
+async fn two_members_trade_their_niks(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let mut input = family(&h).await;
+    input["members"][0]["nik"] = WAGIYEM.into();
+    input["members"][1]["nik"] = SUTRISNO.into();
+    h.save(&admin, &input).await;
+    let mut form = h.form(&admin, &input["id"]).await;
+    form["members"][0]["nik"] = SUTRISNO.into();
+    form["members"][1]["nik"] = WAGIYEM.into();
+    let reply = h.put(&path(&input), &admin, form).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.body["members"][0]["nik_mismatch"], false);
+    let form = h.form(&admin, &input["id"]).await;
+    assert_eq!(form["members"][0]["nik"], SUTRISNO);
+    assert_eq!(form["members"][1]["nik"], WAGIYEM);
+}
+
+#[sqlx::test]
+async fn each_wrong_field_is_named(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let base = family(&h).await;
+    let hamlet: Uuid = sqlx::query_scalar("SELECT id FROM region_units WHERE name = 'Mawar'")
+        .fetch_one(&h.pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE region_units SET is_active = false WHERE id = $1")
+        .bind(h.rt(1, 1).await)
+        .execute(&h.pool)
+        .await
+        .unwrap();
+    let cases = [
+        ("/members/1/nik", json!("999999550783000"), "nik_format"),
+        ("/members/1/nik", json!(SUTRISNO), "nik_twice"),
+        ("/members/1/nik", json!(CARD), "nik_is_card_number"),
+        (
+            "/card_number",
+            json!("99999901012000011"),
+            "card_number_format",
+        ),
+        ("/members/0/name", json!("  "), "required"),
+        ("/members/0/name", json!("a".repeat(101)), "text_too_long"),
+        // The day after the harness's today.
+        (
+            "/members/0/birth_date",
+            json!("2026-11-26"),
+            "birth_date_future",
+        ),
+        // Impossible days, and a year with a digit missing.
+        ("/members/0/birth_date", json!("1980-02-31"), "invalid"),
+        ("/members/0/birth_date", json!("1981-02-29"), "invalid"),
+        ("/members/0/birth_date", json!("0198-03-12"), "invalid"),
+        ("/members/0/occupation", json!(100), "invalid"),
+        ("/members/0/id", json!(Uuid::new_v4()), "invalid"),
+        ("/rt_id", json!(Uuid::new_v4()), "rt_unknown"),
+        ("/rt_id", json!(hamlet), "rt_unknown"),
+        ("/rt_id", json!(h.rt(1, 1).await), "rt_inactive"),
+        ("/address", json!("a".repeat(201)), "text_too_long"),
+    ];
+    for (pointer, value, code) in cases {
+        let mut input = base.clone();
+        // A key the example leaves out is added.
+        let (parent, key) = pointer.rsplit_once('/').unwrap();
+        input
+            .pointer_mut(parent)
+            .unwrap()
+            .as_object_mut()
+            .unwrap()
+            .insert(key.to_owned(), value);
+        let reply = h.post(FAMILIES, &admin, input).await;
+        let field = pointer[1..].replace('/', ".");
+        assert_error(&reply, &field, code);
+    }
+
+    let mut many = base.clone();
+    for _ in 0..39 {
+        add(&mut many, child("Budi"));
+    }
+    let reply = h.post(FAMILIES, &admin, many.clone()).await;
+    assert_error(&reply, "members", "too_many_items");
+
+    // Every mistake is named at once.
+    let mut wrong = base.clone();
+    wrong["rt_id"] = json!(Uuid::new_v4());
+    wrong["members"][0]["name"] = "".into();
+    wrong["members"][0]["relationship"] = "husband".into();
+    let reply = h.post(FAMILIES, &admin, wrong).await;
+    let named: BTreeSet<String> = errors(&reply).into_iter().map(|(_, code)| code).collect();
+    assert_eq!(
+        named,
+        ["head_missing", "required", "rt_unknown"]
+            .map(str::to_owned)
+            .into()
+    );
+    assert_eq!(count(&h.pool, "SELECT count(*) FROM families").await, 0);
+
+    // Today is a birth date, and 40 members fit.
+    many["members"].as_array_mut().unwrap().pop();
+    many["members"][39]["birth_date"] = "2026-11-25".into();
+    h.save(&admin, &many).await;
+}
+
+#[sqlx::test]
+async fn a_nik_that_differs_is_saved_and_marked(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let mut input = family(&h).await;
+    input["members"][0]["sex"] = "female".into();
+    let saved = h.save(&admin, &input).await;
+    assert_eq!(saved["members"][0]["nik_mismatch"], true);
+    assert_eq!(saved["members"][1]["nik_mismatch"], false);
+    // Put right, the mark goes.
+    let mut form = h.form(&admin, &input["id"]).await;
+    form["members"][0]["sex"] = "male".into();
+    let reply = h.put(&path(&input), &admin, form).await;
+    assert_eq!(reply.body["members"][0]["nik_mismatch"], false);
+}
+
+#[sqlx::test]
+async fn an_older_copy_is_refused(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let input = family(&h).await;
+    h.save(&admin, &input).await;
+    let old = h.form(&admin, &input["id"]).await;
+    let mut form = old.clone();
+    // A change of a member alone moves the Family's token.
+    form["members"][1]["name"] = "Wagiyah".into();
+    let reply = h.put(&path(&input), &admin, form).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_ne!(reply.body["updated_at"], old["updated_at"]);
+
+    let reply = h.put(&path(&input), &admin, old.clone()).await;
+    assert_problem(&reply, StatusCode::CONFLICT, "stale_write");
+
+    let mut without = old.clone();
+    without["updated_at"] = Value::Null;
+    let reply = h.put(&path(&input), &admin, without).await;
+    assert_error(&reply, "updated_at", "required");
+    let mut elsewhere = h.form(&admin, &input["id"]).await;
+    elsewhere["id"] = json!(Uuid::new_v4());
+    let reply = h.put(&path(&input), &admin, elsewhere).await;
+    assert_error(&reply, "id", "invalid");
+}
+
+/// A member left out is deleted, a new one is added, and the order of the
+/// form is the order of the card.
+#[sqlx::test]
+async fn a_save_replaces_the_members(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let mut input = family(&h).await;
+    add(&mut input, child("Budi"));
+    let saved = h.save(&admin, &input).await;
+    let ids: Vec<Uuid> = (0..3).map(|n| uuid(&saved["members"][n])).collect();
+    let mut form = h.form(&admin, &input["id"]).await;
+    let members = form["members"].as_array_mut().unwrap();
+    // Wagiyem goes, and her NIK passes to someone new.
+    members.remove(1);
+    members.insert(
+        1,
+        json!({
+            "nik": WAGIYEM, "name": "Sulastri", "sex": "female", "relationship": "wife",
+        }),
+    );
+    let seen = entries(&h.pool).await.len();
+    let reply = h.put(&path(&input), &admin, form).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let names: Vec<&str> = (0..3)
+        .map(|n| reply.body["members"][n]["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["Sutrisno", "Sulastri", "Budi"]);
+    let new = uuid(&reply.body["members"][1]);
+    assert_eq!(uuid(&reply.body["members"][2]), ids[2]);
+    assert_eq!(
+        trail(&h.pool, seen).await,
+        [
+            line("delete", "resident", &[], &[ids[1]]),
+            line("create", "resident", &[], &[new]),
+        ]
+    );
+
+    // Another order alone is a change of the Family, not of a person.
+    let mut form = h.form(&admin, &input["id"]).await;
+    form["members"].as_array_mut().unwrap().swap(1, 2);
+    let seen = entries(&h.pool).await.len();
+    let reply = h.put(&path(&input), &admin, form).await;
+    assert_eq!(reply.body["members"][1]["name"], "Budi");
+    assert_eq!(
+        trail(&h.pool, seen).await,
+        [line("update", "family", &[], &[ids[0], ids[2], new])]
+    );
+}
+
+async fn transfer(
+    h: &Harness,
+    session: &Session,
+    member: &Value,
+    from: &Value,
+    to: &Value,
+    relationship: &str,
+) -> Reply {
+    h.post(
+        &format!("{}/transfer", resident_path(member)),
+        session,
+        json!({
+            "family_id": to["id"], "relationship": relationship,
+            "updated_at": from["updated_at"],
+        }),
+    )
+    .await
+}
+
+#[sqlx::test]
+async fn a_member_moves_to_another_family(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let from = h.save(&admin, &family(&h).await).await;
+    let to = h.save(&admin, &neighbours(&h).await).await;
+    let (sutrisno, wagiyem) = (&from["members"][0], &from["members"][1]);
+    let seen = entries(&h.pool).await.len();
+
+    let reply = transfer(&h, &admin, sutrisno, &from, &to, "relative").await;
+    assert_problem(&reply, StatusCode::CONFLICT, "head_must_stay");
+    let reply = transfer(&h, &admin, wagiyem, &from, &to, "head").await;
+    assert_error(&reply, "relationship", "head_twice");
+    let nowhere = json!({"id": Uuid::new_v4()});
+    let reply = transfer(&h, &admin, wagiyem, &from, &nowhere, "relative").await;
+    assert_error(&reply, "family_id", "family_not_found");
+    let reply = transfer(&h, &admin, wagiyem, &from, &from, "relative").await;
+    assert_error(&reply, "family_id", "invalid");
+    let stale = json!({"updated_at": to["updated_at"]});
+    let reply = transfer(&h, &admin, wagiyem, &stale, &to, "relative").await;
+    assert_problem(&reply, StatusCode::CONFLICT, "stale_write");
+    assert_eq!(entries(&h.pool).await.len(), seen);
+
+    let reply = transfer(&h, &admin, wagiyem, &from, &to, "relative").await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.body["resident"]["id"], wagiyem["id"]);
+    assert_eq!(reply.body["resident"]["relationship"], "relative");
+    let left = h.get(&path(&from), &admin).await.body;
+    let joined = h.get(&path(&to), &admin).await.body;
+    assert_eq!(reply.body["family"], joined);
+    assert_eq!(left["members"].as_array().unwrap().len(), 1);
+    assert_eq!(joined["members"][1]["name"], "Wagiyem");
+    assert_ne!(left["updated_at"], from["updated_at"]);
+    assert_ne!(joined["updated_at"], to["updated_at"]);
+    assert_eq!(
+        trail(&h.pool, seen).await,
+        [line(
+            "update",
+            "resident",
+            &["family_id", "relationship"],
+            &[uuid(wagiyem)]
+        )]
+    );
+
+    // The last one takes the Family along.
+    let reply = transfer(&h, &admin, sutrisno, &left, &joined, "relative").await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let gone = h.get(&path(&from), &admin).await;
+    assert_problem(&gone, StatusCode::NOT_FOUND, "family_not_found");
+    let names: Vec<&str> = (0..3)
+        .map(|n| reply.body["family"]["members"][n]["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["Kartini", "Wagiyem", "Sutrisno"]);
+}
+
+/// A transfer leaves a gap in the order, which is no change of its own.
+#[sqlx::test]
+async fn an_unchanged_form_after_a_transfer_leaves_no_trace(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let mut input = family(&h).await;
+    add(&mut input, child("Budi"));
+    let from = h.save(&admin, &input).await;
+    let to = h.save(&admin, &neighbours(&h).await).await;
+    let reply = transfer(&h, &admin, &from["members"][1], &from, &to, "relative").await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+
+    let form = h.form(&admin, &from["id"]).await;
+    let seen = entries(&h.pool).await.len();
+    let reply = h.put(&path(&from), &admin, form.clone()).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.body["updated_at"], form["updated_at"]);
+    assert_eq!(entries(&h.pool).await.len(), seen);
+}
+
+/// Each asks for the Family the other holds.
+#[sqlx::test]
+async fn two_transfers_that_cross_do_not_deadlock(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let a = h.save(&admin, &family(&h).await).await;
+    let mut input = neighbours(&h).await;
+    add(&mut input, child("Budi"));
+    let b = h.save(&admin, &input).await;
+    let (one, two) = tokio::join!(
+        transfer(&h, &admin, &a["members"][1], &a, &b, "relative"),
+        transfer(&h, &admin, &b["members"][1], &b, &a, "relative"),
+    );
+    // The second sees that its Family changed.
+    let mut statuses = [one.status, two.status];
+    statuses.sort();
+    assert_eq!(
+        statuses,
+        [StatusCode::OK, StatusCode::CONFLICT],
+        "{} {}",
+        one.body,
+        two.body
+    );
+}
+
+#[sqlx::test]
+async fn a_family_is_deleted_with_its_members(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let saved = h.save(&admin, &family(&h).await).await;
+    let reply = h.delete(&path(&saved), &admin, json!({})).await;
+    assert_eq!(reply.status, StatusCode::NO_CONTENT, "{}", reply.body);
+    assert_eq!(count(&h.pool, "SELECT count(*) FROM residents").await, 0);
+    let ids: Vec<Uuid> = (0..2).map(|n| uuid(&saved["members"][n])).collect();
+    assert_eq!(
+        trail(&h.pool, 1).await,
+        [line("delete", "family", &[], &ids)]
+    );
+    let again = h.delete(&path(&saved), &admin, json!({})).await;
+    assert_problem(&again, StatusCode::NOT_FOUND, "family_not_found");
+    let resident = h.get(&resident_path(&saved["members"][0]), &admin).await;
+    assert_problem(&resident, StatusCode::NOT_FOUND, "resident_not_found");
+    // Its numbers are free again.
+    h.save(&admin, &family(&h).await).await;
+}
+
+#[sqlx::test]
+async fn a_locked_baseline_refuses_every_change(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let saved = h.save(&admin, &family(&h).await).await;
+    let mut other = neighbours(&h).await;
+    let to = h.save(&admin, &other).await;
+    let mut form = h.form(&admin, &saved["id"]).await;
+    form["address"] = "Jl. Melati 9".into();
+    h.lock_baseline().await;
+
+    other["id"] = json!(Uuid::new_v4());
+    let wagiyem = &saved["members"][1];
+    for reply in [
+        h.post(FAMILIES, &admin, other).await,
+        h.put(&path(&saved), &admin, form).await,
+        h.delete(&path(&saved), &admin, json!({})).await,
+        transfer(&h, &admin, wagiyem, &saved, &to, "relative").await,
+    ] {
+        assert_problem(&reply, StatusCode::CONFLICT, "population_locked");
+    }
+
+    let reply = h.get(&path(&saved), &admin).await;
+    assert_eq!(reply.body, saved);
+    for (method, path) in [
+        (Method::GET, resident_path(wagiyem)),
+        (Method::POST, format!("{}/reveal", resident_path(wagiyem))),
+        (Method::POST, format!("{}/reveal", path(&saved))),
+        (Method::POST, format!("{RESIDENTS}/lookup")),
+    ] {
+        let reply = h.send(method, &path, &admin).await;
+        assert_eq!(reply.status, StatusCode::OK, "{path}: {}", reply.body);
+    }
+}
+
+#[sqlx::test]
+async fn the_audit_log_names_nobody(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let input = family(&h).await;
+    let saved = h.save(&admin, &input).await;
+    let (sutrisno, wagiyem) = (uuid(&saved["members"][0]), uuid(&saved["members"][1]));
+    let both = [sutrisno, wagiyem];
+
+    let mut form = h.form(&admin, &input["id"]).await;
+    form["members"][1]["name"] = "Wagiyah".into();
+    let reply = h.put(&path(&input), &admin, form).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+
+    let mut form = h.form(&admin, &input["id"]).await;
+    form["members"][0]["nik"] = "9999991203800009".into();
+    form["card_number"] = "9999990101200009".into();
+    form["address"] = "Jl. Melati 9".into();
+    let reply = h.put(&path(&input), &admin, form).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+
+    let reveal = format!("{}/reveal", resident_path(&saved["members"][0]));
+    let reply = h.post(&reveal, &admin, json!({})).await;
+    assert_eq!(
+        reply.body,
+        json!({"nik": "9999991203800009", "card_number": "9999990101200009"})
+    );
+    h.delete(&path(&input), &admin, json!({})).await;
+
+    assert_eq!(
+        trail(&h.pool, 0).await,
+        [
+            line("create", "family", &[], &both),
+            line("reveal", "family", &[], &both),
+            line("update", "resident", &["name"], &[wagiyem]),
+            line("reveal", "family", &[], &both),
+            line("update", "resident", &["nik"], &[sutrisno]),
+            line("update", "family", &["card_number", "address"], &both),
+            line("reveal", "resident", &[], &[sutrisno]),
+            line("delete", "family", &[], &both),
+        ]
+    );
+    let names = ["Sutrisno", "Wagiye", "Wagiya", "Melati"];
+    for entry in entries(&h.pool).await {
+        for text in [&entry.summary, &entry.object_id] {
+            assert!(!names.iter().any(|name| text.contains(name)), "{entry:?}");
+            assert!(!text.contains("999999"), "{entry:?}");
+        }
+        // No number at all, and names only where a reader without
+        // `resident.read` does not see them.
+        assert!(!entry.changes.to_string().contains("999999"), "{entry:?}");
+        for change in entry.changes.as_array().unwrap() {
+            assert_eq!(change["sensitive"], true, "{entry:?}");
+        }
+    }
+}
+
+#[sqlx::test]
+async fn two_people_type_the_same_card_at_once(pool: PgPool) {
+    let logs = common::capture_logs();
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let one = family(&h).await;
+    // The same card, typed without the NIKs.
+    let mut two = neighbours(&h).await;
+    two["card_number"] = CARD.into();
+    let (a, b) = tokio::join!(h.post(FAMILIES, &admin, one), h.post(FAMILIES, &admin, two),);
+    let (saved, refused) = if a.status == StatusCode::CREATED {
+        (a, b)
+    } else {
+        (b, a)
+    };
+    assert_eq!(saved.status, StatusCode::CREATED, "{}", saved.body);
+    assert_error(&refused, "card_number", "card_number_taken");
+    assert_eq!(count(&h.pool, "SELECT count(*) FROM families").await, 1);
+
+    let output = logs.text();
+    for secret in [CARD, SUTRISNO, WAGIYEM, "Sutrisno", "Wagiyem", "Kartini"] {
+        assert!(!output.contains(secret), "{secret} is in the log");
+    }
+}
+
+/// The checks of a save cannot see one that has not ended yet; the database's
+/// own refusal then names the same field.
+#[sqlx::test]
+async fn a_number_saved_meanwhile_is_named_at_its_field(pool: PgPool) {
+    let logs = common::capture_logs();
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    for (card, nik, field, code) in [
+        (Some(CARD), None, "card_number", "card_number_taken"),
+        (None, Some(WAGIYEM), "members.1.nik", "nik_taken"),
+    ] {
+        sqlx::query("DELETE FROM residents")
+            .execute(&h.pool)
+            .await
+            .unwrap();
+        sqlx::query("DELETE FROM families")
+            .execute(&h.pool)
+            .await
+            .unwrap();
+        let mut running = h.pool.begin().await.unwrap();
+        let id = Uuid::new_v4();
+        sqlx::query("INSERT INTO families (id, rt_id, card_number) VALUES ($1, $2, $3)")
+            .bind(id)
+            .bind(h.rt(1, 1).await)
+            .bind(card)
+            .execute(&mut *running)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO residents (family_id, position, nik, name, sex, relationship)
+             VALUES ($1, 1, $2, $3, 'female', 'head')",
+        )
+        .bind(id)
+        .bind(nik)
+        .bind("Kartini")
+        .execute(&mut *running)
+        .await
+        .unwrap();
+        let input = family(&h).await;
+        let (reply, ()) = tokio::join!(h.post(FAMILIES, &admin, input), async {
+            common::wait_for_a_lock_wait(&h.pool).await;
+            running.commit().await.unwrap();
+        });
+        assert_error(&reply, field, code);
+        assert_eq!(count(&h.pool, "SELECT count(*) FROM families").await, 1);
+    }
+    let output = logs.text();
+    assert!(!output.contains(WAGIYEM) && !output.contains(CARD));
+}
+
+#[sqlx::test]
+async fn a_lookup_names_the_family_that_has_it(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let saved = h.save(&admin, &family(&h).await).await;
+    let lookup = format!("{RESIDENTS}/lookup");
+    let found = json!({"id": saved["id"], "head_name": "Sutrisno", "place": saved["place"]});
+    let ask = async |body: Value| {
+        let reply = h.post(&lookup, &admin, body).await;
+        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        reply.body["matches"].clone()
+    };
+    let by = |kind: &str| json!([{"kind": kind, "family": found}]);
+
+    assert_eq!(ask(json!({"card_number": CARD})).await, by("card_number"));
+    assert_eq!(ask(json!({"nik": WAGIYEM})).await, by("nik"));
+    let name = json!({"name": " wagiyem ", "birth_date": "1983-07-15"});
+    assert_eq!(ask(name).await, by("name_and_birth_date"));
+    let all = json!({
+        "card_number": CARD, "nik": WAGIYEM, "name": "Wagiyem", "birth_date": "1983-07-15",
+    });
+    assert_eq!(ask(all.clone()).await.as_array().unwrap().len(), 3);
+
+    let mut own = all;
+    own["except_family"] = saved["id"].clone();
+    for nothing in [
+        own,
+        json!({}),
+        json!({"nik": &WAGIYEM[..15], "card_number": &CARD[..6]}),
+        // A NIK is not a card number.
+        json!({"card_number": WAGIYEM}),
+        json!({"name": "Wagiyem"}),
+        json!({"birth_date": "1983-07-15"}),
+        json!({"name": "Wagiyem", "birth_date": "1983-07-16"}),
+    ] {
+        assert_eq!(ask(nothing.clone()).await, json!([]), "{nothing}");
+    }
+    let reply = h
+        .post(&lookup, &admin, json!({"birth_date": "1983-02-31"}))
+        .await;
+    assert_error(&reply, "birth_date", "invalid");
+}
+
+/// After a rollback this release reads what a newer one wrote (D-50).
+#[sqlx::test]
+async fn a_word_of_a_newer_release_is_read(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let saved = h.save(&admin, &family(&h).await).await;
+    sqlx::query(
+        "UPDATE residents SET religion = 'new', occupation = 120,
+                relationship = CASE relationship WHEN 'wife' THEN 'new' ELSE relationship END",
+    )
+    .execute(&h.pool)
+    .await
+    .unwrap();
+    let reply = h.get(&path(&saved), &admin).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.body["members"][1]["religion"], Value::Null);
+    assert_eq!(reply.body["members"][1]["occupation"], Value::Null);
+    assert_eq!(reply.body["members"][1]["relationship"], "other");
+}
+
+/// Demo data never reaches a server set to `real`, nor the other way.
+#[sqlx::test]
+async fn a_save_marks_what_the_database_holds(pool: PgPool) {
+    let h = Harness::new(pool.clone()).await;
+    let saved = h.save(&h.admin().await, &family(&h).await).await;
+    let real = Harness::with_mode(pool, ResidentData::Real).await;
+    let reply = real.get(&path(&saved), &real.admin().await).await;
+    assert_problem(&reply, StatusCode::FORBIDDEN, "resident_data_mode_mismatch");
+}

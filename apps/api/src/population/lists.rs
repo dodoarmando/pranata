@@ -49,6 +49,13 @@ macro_rules! card_list {
                 }
             }
 
+            /// Read a stored word. `None` for one this release does not know,
+            /// which a newer release may have written (D-50).
+            #[must_use]
+            pub fn from_word(word: &str) -> Option<Self> {
+                Self::ALL.into_iter().find(|value| value.as_str() == word)
+            }
+
             fn choices() -> Vec<Choice> {
                 Self::ALL
                     .into_iter()

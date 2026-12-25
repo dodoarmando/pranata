@@ -15,14 +15,16 @@ function sources(dir: string): string[] {
 }
 
 // Every problem code and field error code the API source can emit. The
-// patterns are the four ways apps/api/src spells one; a new way means this
-// test must learn it, so it fails loudly when it finds fewer than expected.
+// patterns are the ways apps/api/src spells one; a new way means this test must
+// learn it, so it fails loudly when it finds fewer than expected.
 function apiCodes(): Set<string> {
 	const codes = new Set<string>();
 	const variant =
 		/\b(?:NotFound|Unauthorized|Forbidden|Conflict|Gone|Unsupported|TooLarge|Unprocessable|Unavailable)\("([a-z_]+)"\)/g;
 	const field = /\bcode: "([a-z_]+)"/g;
-	const helper = /\binvalid\("[a-z_]+", "([a-z_]+)"\)/g;
+	// The field is a text, a variable, or one of a list: `&at("nik")`.
+	const helper =
+		/\b(?:invalid|one)\(\s*(?:"[a-z_]+"|[a-z_]+|&at\("[a-z_]+"\)),\s*"([a-z_]+)",?\s*\)/g;
 	const parts = /StatusCode::[A-Z_]+,\s*"[^"]+",\s*"([a-z_]+)",?\s*\)/g;
 	const matchBlock = /let code = match[\s\S]*?\n\s*\};/g;
 	for (const file of sources(API_SRC)) {
@@ -101,6 +103,8 @@ describe("messageFor", () => {
 			"internal_error",
 			"password_length",
 			"required",
+			"nik_format",
+			"birth_date_future",
 		]) {
 			expect(codes.has(known), `scan missed ${known}`).toBe(true);
 		}

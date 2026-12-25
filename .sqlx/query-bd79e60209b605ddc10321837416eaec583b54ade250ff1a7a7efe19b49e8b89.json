@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE families SET updated_at = clock_timestamp() WHERE id = ANY($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bd79e60209b605ddc10321837416eaec583b54ade250ff1a7a7efe19b49e8b89"
+}

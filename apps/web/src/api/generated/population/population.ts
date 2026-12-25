@@ -6,32 +6,63 @@
  * OpenAPI spec version: 1
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
+  FamilyDetail,
+  FamilyInput,
+  LookupInput,
+  LookupResult,
   PopulationLists,
   PopulationStatus,
-  Problem
+  Problem,
+  ResidentDetail,
+  ResidentNumbers,
+  TransferInput
 } from '../model';
 
 import { apiFetch } from '../../fetcher';
-import type { ErrorType } from '../../fetcher';
+import type { ErrorType , BodyType } from '../../fetcher';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -49,7 +80,457 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getGetPopulationListsUrl = () => {
+export const getCreateFamilyUrl = () => {
+
+
+
+
+  return `/api/admin/population/families`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 409 `population_locked` or `stale_write`; 422
+ * `validation_failed`.
+ * @summary Record a Family with its members. The client chooses the id, so sending
+the same save again answers with the Family instead of making a second.
+ */
+export const createFamily = async (familyInput: FamilyInput, options?: Parameters<typeof apiFetch>[1]): Promise<FamilyDetail> => {
+
+  return apiFetch<FamilyDetail>(getCreateFamilyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(familyInput)
+  }
+);}
+
+
+
+
+
+export const getCreateFamilyMutationKey = () => ['createFamily'] as const;
+
+export const getCreateFamilyMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFamily>>, TError,CreateFamilyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createFamily>>, TError,CreateFamilyMutationVariables, TContext> => {
+
+const mutationKey = getCreateFamilyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createFamily>>, CreateFamilyMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createFamily(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateFamilyMutationResult = NonNullable<Awaited<ReturnType<typeof createFamily>>>
+    export type CreateFamilyMutationBody = BodyType<FamilyInput>
+    export type CreateFamilyMutationError = ErrorType<Problem>
+    export type CreateFamilyMutationVariables = {data: BodyType<FamilyInput>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 409 `population_locked` or `stale_write`; 422
+ * `validation_failed`.
+ * @summary Record a Family with its members. The client chooses the id, so sending
+the same save again answers with the Family instead of making a second.
+ */
+export const useCreateFamily = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFamily>>, TError,CreateFamilyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createFamily>>,
+        TError,
+        CreateFamilyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateFamilyMutationOptions(options), queryClient);
+    }
+    export const getGetFamilyUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/population/families/${id}`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `family_not_found`.
+ * @summary A Family with its members, numbers masked.
+ */
+export const getFamily = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<FamilyDetail> => {
+
+  return apiFetch<FamilyDetail>(getGetFamilyUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFamilyQueryKey = (id: string,) => {
+    return [
+    `/api/admin/population/families/${id}`
+    ] as const;
+    }
+
+
+export const getGetFamilyQueryOptions = <TData = Awaited<ReturnType<typeof getFamily>>, TError = ErrorType<Problem>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFamily>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFamilyQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFamily>>> = ({ signal }) => getFamily(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFamily>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFamilyQueryResult = NonNullable<Awaited<ReturnType<typeof getFamily>>>
+export type GetFamilyQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `family_not_found`.
+ * @summary A Family with its members, numbers masked.
+ */
+export function useGetFamily<TData = Awaited<ReturnType<typeof getFamily>>, TError = ErrorType<Problem>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFamily>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFamily>>,
+          TError,
+          Awaited<ReturnType<typeof getFamily>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `family_not_found`.
+ * @summary A Family with its members, numbers masked.
+ */
+export function useGetFamily<TData = Awaited<ReturnType<typeof getFamily>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFamily>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFamily>>,
+          TError,
+          Awaited<ReturnType<typeof getFamily>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `family_not_found`.
+ * @summary A Family with its members, numbers masked.
+ */
+export function useGetFamily<TData = Awaited<ReturnType<typeof getFamily>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFamily>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `family_not_found`.
+ * @summary A Family with its members, numbers masked.
+ */
+export function useGetFamily<TData = Awaited<ReturnType<typeof getFamily>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFamily>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFamilyQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUpdateFamilyUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/population/families/${id}`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `family_not_found`; 409 `population_locked` or
+ * `stale_write`; 422 `validation_failed`.
+ * @summary Replace a Family with what the form holds; a member left out is deleted.
+ */
+export const updateFamily = async (id: string,
+    familyInput: FamilyInput, options?: Parameters<typeof apiFetch>[1]): Promise<FamilyDetail> => {
+
+  return apiFetch<FamilyDetail>(getUpdateFamilyUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(familyInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateFamilyMutationKey = () => ['updateFamily'] as const;
+
+export const getUpdateFamilyMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFamily>>, TError,UpdateFamilyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateFamily>>, TError,UpdateFamilyMutationVariables, TContext> => {
+
+const mutationKey = getUpdateFamilyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateFamily>>, UpdateFamilyMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateFamily(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateFamilyMutationResult = NonNullable<Awaited<ReturnType<typeof updateFamily>>>
+    export type UpdateFamilyMutationBody = BodyType<FamilyInput>
+    export type UpdateFamilyMutationError = ErrorType<Problem>
+    export type UpdateFamilyMutationVariables = {id: string;data: BodyType<FamilyInput>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `family_not_found`; 409 `population_locked` or
+ * `stale_write`; 422 `validation_failed`.
+ * @summary Replace a Family with what the form holds; a member left out is deleted.
+ */
+export const useUpdateFamily = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFamily>>, TError,UpdateFamilyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateFamily>>,
+        TError,
+        UpdateFamilyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateFamilyMutationOptions(options), queryClient);
+    }
+    export const getDeleteFamilyUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/population/families/${id}`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `family_not_found`; 409 `population_locked`.
+ * @summary Delete a Family with its members, which only works before the Baseline is
+locked.
+ */
+export const deleteFamily = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteFamilyUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteFamilyMutationKey = () => ['deleteFamily'] as const;
+
+export const getDeleteFamilyMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFamily>>, TError,DeleteFamilyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteFamily>>, TError,DeleteFamilyMutationVariables, TContext> => {
+
+const mutationKey = getDeleteFamilyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteFamily>>, DeleteFamilyMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteFamily(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteFamilyMutationResult = NonNullable<Awaited<ReturnType<typeof deleteFamily>>>
+
+    export type DeleteFamilyMutationError = ErrorType<Problem>
+    export type DeleteFamilyMutationVariables = {id: string}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `family_not_found`; 409 `population_locked`.
+ * @summary Delete a Family with its members, which only works before the Baseline is
+locked.
+ */
+export const useDeleteFamily = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFamily>>, TError,DeleteFamilyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteFamily>>,
+        TError,
+        DeleteFamilyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteFamilyMutationOptions(options), queryClient);
+    }
+    export const getRevealFamilyUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/population/families/${id}/reveal`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `family_not_found`.
+ * @summary A Family with its full numbers, as its form needs it. It leaves an Audit
+Entry.
+ */
+export const revealFamily = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<FamilyInput> => {
+
+  return apiFetch<FamilyInput>(getRevealFamilyUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRevealFamilyMutationKey = () => ['revealFamily'] as const;
+
+export const getRevealFamilyMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revealFamily>>, TError,RevealFamilyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revealFamily>>, TError,RevealFamilyMutationVariables, TContext> => {
+
+const mutationKey = getRevealFamilyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revealFamily>>, RevealFamilyMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  revealFamily(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevealFamilyMutationResult = NonNullable<Awaited<ReturnType<typeof revealFamily>>>
+
+    export type RevealFamilyMutationError = ErrorType<Problem>
+    export type RevealFamilyMutationVariables = {id: string}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `family_not_found`.
+ * @summary A Family with its full numbers, as its form needs it. It leaves an Audit
+Entry.
+ */
+export const useRevealFamily = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revealFamily>>, TError,RevealFamilyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof revealFamily>>,
+        TError,
+        RevealFamilyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRevealFamilyMutationOptions(options), queryClient);
+    }
+    export const getGetPopulationListsUrl = () => {
 
 
 
@@ -172,7 +653,376 @@ export function useGetPopulationLists<TData = Awaited<ReturnType<typeof getPopul
 
 
 
-export const getGetPopulationStatusUrl = () => {
+export const getLookupResidentsUrl = () => {
+
+
+
+
+  return `/api/admin/population/residents/lookup`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 422 `validation_failed`.
+ * @summary The Families that already have a number, or someone with the same name and
+birth date. The answer names the Family, never a number.
+ */
+export const lookupResidents = async (lookupInput: LookupInput, options?: Parameters<typeof apiFetch>[1]): Promise<LookupResult> => {
+
+  return apiFetch<LookupResult>(getLookupResidentsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(lookupInput)
+  }
+);}
+
+
+
+
+
+export const getLookupResidentsMutationKey = () => ['lookupResidents'] as const;
+
+export const getLookupResidentsMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof lookupResidents>>, TError,LookupResidentsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof lookupResidents>>, TError,LookupResidentsMutationVariables, TContext> => {
+
+const mutationKey = getLookupResidentsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof lookupResidents>>, LookupResidentsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  lookupResidents(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LookupResidentsMutationResult = NonNullable<Awaited<ReturnType<typeof lookupResidents>>>
+    export type LookupResidentsMutationBody = BodyType<LookupInput>
+    export type LookupResidentsMutationError = ErrorType<Problem>
+    export type LookupResidentsMutationVariables = {data: BodyType<LookupInput>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 422 `validation_failed`.
+ * @summary The Families that already have a number, or someone with the same name and
+birth date. The answer names the Family, never a number.
+ */
+export const useLookupResidents = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof lookupResidents>>, TError,LookupResidentsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof lookupResidents>>,
+        TError,
+        LookupResidentsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getLookupResidentsMutationOptions(options), queryClient);
+    }
+    export const getGetResidentUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/population/residents/${id}`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `resident_not_found`.
+ * @summary A Resident with their Family, numbers masked.
+ */
+export const getResident = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<ResidentDetail> => {
+
+  return apiFetch<ResidentDetail>(getGetResidentUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetResidentQueryKey = (id: string,) => {
+    return [
+    `/api/admin/population/residents/${id}`
+    ] as const;
+    }
+
+
+export const getGetResidentQueryOptions = <TData = Awaited<ReturnType<typeof getResident>>, TError = ErrorType<Problem>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResident>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetResidentQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getResident>>> = ({ signal }) => getResident(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getResident>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetResidentQueryResult = NonNullable<Awaited<ReturnType<typeof getResident>>>
+export type GetResidentQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `resident_not_found`.
+ * @summary A Resident with their Family, numbers masked.
+ */
+export function useGetResident<TData = Awaited<ReturnType<typeof getResident>>, TError = ErrorType<Problem>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResident>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getResident>>,
+          TError,
+          Awaited<ReturnType<typeof getResident>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `resident_not_found`.
+ * @summary A Resident with their Family, numbers masked.
+ */
+export function useGetResident<TData = Awaited<ReturnType<typeof getResident>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResident>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getResident>>,
+          TError,
+          Awaited<ReturnType<typeof getResident>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `resident_not_found`.
+ * @summary A Resident with their Family, numbers masked.
+ */
+export function useGetResident<TData = Awaited<ReturnType<typeof getResident>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResident>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `resident_not_found`.
+ * @summary A Resident with their Family, numbers masked.
+ */
+export function useGetResident<TData = Awaited<ReturnType<typeof getResident>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResident>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetResidentQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getRevealResidentUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/population/residents/${id}/reveal`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `resident_not_found`.
+ * @summary The full NIK and family card number of a Resident. It leaves an Audit
+Entry.
+ */
+export const revealResident = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<ResidentNumbers> => {
+
+  return apiFetch<ResidentNumbers>(getRevealResidentUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRevealResidentMutationKey = () => ['revealResident'] as const;
+
+export const getRevealResidentMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revealResident>>, TError,RevealResidentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revealResident>>, TError,RevealResidentMutationVariables, TContext> => {
+
+const mutationKey = getRevealResidentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revealResident>>, RevealResidentMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  revealResident(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevealResidentMutationResult = NonNullable<Awaited<ReturnType<typeof revealResident>>>
+
+    export type RevealResidentMutationError = ErrorType<Problem>
+    export type RevealResidentMutationVariables = {id: string}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `resident_not_found`.
+ * @summary The full NIK and family card number of a Resident. It leaves an Audit
+Entry.
+ */
+export const useRevealResident = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revealResident>>, TError,RevealResidentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof revealResident>>,
+        TError,
+        RevealResidentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRevealResidentMutationOptions(options), queryClient);
+    }
+    export const getTransferResidentUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/population/residents/${id}/transfer`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `resident_not_found`; 409 `population_locked`,
+ * `stale_write` or `head_must_stay`; 422 `validation_failed`.
+ * @summary Move a Resident to another Family, as its last member. A Family left
+empty is deleted.
+ */
+export const transferResident = async (id: string,
+    transferInput: TransferInput, options?: Parameters<typeof apiFetch>[1]): Promise<ResidentDetail> => {
+
+  return apiFetch<ResidentDetail>(getTransferResidentUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(transferInput)
+  }
+);}
+
+
+
+
+
+export const getTransferResidentMutationKey = () => ['transferResident'] as const;
+
+export const getTransferResidentMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transferResident>>, TError,TransferResidentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof transferResident>>, TError,TransferResidentMutationVariables, TContext> => {
+
+const mutationKey = getTransferResidentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof transferResident>>, TransferResidentMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  transferResident(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TransferResidentMutationResult = NonNullable<Awaited<ReturnType<typeof transferResident>>>
+    export type TransferResidentMutationBody = BodyType<TransferInput>
+    export type TransferResidentMutationError = ErrorType<Problem>
+    export type TransferResidentMutationVariables = {id: string;data: BodyType<TransferInput>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `resident_not_found`; 409 `population_locked`,
+ * `stale_write` or `head_must_stay`; 422 `validation_failed`.
+ * @summary Move a Resident to another Family, as its last member. A Family left
+empty is deleted.
+ */
+export const useTransferResident = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transferResident>>, TError,TransferResidentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof transferResident>>,
+        TError,
+        TransferResidentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTransferResidentMutationOptions(options), queryClient);
+    }
+    export const getGetPopulationStatusUrl = () => {
 
 
 

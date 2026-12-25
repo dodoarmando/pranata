@@ -1,0 +1,178 @@
+//! Resident routes. The rules live in [`crate::population::families`]: a
+//! Resident is always read and written with their Family.
+
+use axum::{
+    Json,
+    extract::{Path, State, rejection::PathRejection},
+};
+use utoipa_axum::{router::OpenApiRouter, routes};
+use uuid::Uuid;
+
+use crate::{
+    ApiError, AppState,
+    access::Permission,
+    error::Problem,
+    http::json::ApiJson,
+    ids::ResidentId,
+    population::{
+        access::Population,
+        families::{
+            self, LookupInput, LookupResult, ResidentDetail, ResidentNumbers, TransferInput,
+        },
+    },
+};
+
+/// A malformed id names no Resident.
+fn resident_id(path: Result<Path<Uuid>, PathRejection>) -> Result<ResidentId, ApiError> {
+    path.map(|Path(id)| ResidentId(id))
+        .map_err(|_| ApiError::NotFound("resident_not_found"))
+}
+
+/// A Resident with their Family, numbers masked.
+///
+/// # Errors
+/// 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+/// `permission_denied`; 404 `resident_not_found`.
+#[utoipa::path(
+    get,
+    path = "/admin/population/residents/{id}",
+    operation_id = "getResident",
+    tag = "population",
+    params(("id" = Uuid, Path, description = "Resident id")),
+    security(("session" = [])),
+    responses(
+        (status = 200, description = "The Resident and their Family", body = ResidentDetail),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Resident (code resident_not_found)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn get_resident(
+    State(state): State<AppState>,
+    population: Population,
+    id: Result<Path<Uuid>, PathRejection>,
+) -> Result<Json<ResidentDetail>, ApiError> {
+    population.require(Permission::ResidentRead)?;
+    let id = resident_id(id)?;
+    families::resident(&state.db, id).await.map(Json)
+}
+
+/// The full NIK and family card number of a Resident. It leaves an Audit
+/// Entry.
+///
+/// # Errors
+/// 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+/// `permission_denied`; 404 `resident_not_found`.
+#[utoipa::path(
+    post,
+    path = "/admin/population/residents/{id}/reveal",
+    operation_id = "revealResident",
+    tag = "population",
+    params(
+        ("id" = Uuid, Path, description = "Resident id"),
+        ("x-csrf-token" = String, Header, description = "The CSRF token from sign-in"),
+    ),
+    security(("session" = [])),
+    responses(
+        (status = 200, description = "The full numbers", body = ResidentNumbers),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.sensitive (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Resident (code resident_not_found)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn reveal_resident(
+    State(state): State<AppState>,
+    population: Population,
+    id: Result<Path<Uuid>, PathRejection>,
+) -> Result<Json<ResidentNumbers>, ApiError> {
+    population.require(Permission::ResidentSensitive)?;
+    let id = resident_id(id)?;
+    families::reveal_resident(&state.db, population.user().id, id)
+        .await
+        .map(Json)
+}
+
+/// Move a Resident to another Family, as its last member. A Family left
+/// empty is deleted.
+///
+/// # Errors
+/// 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+/// `permission_denied`; 404 `resident_not_found`; 409 `population_locked`,
+/// `stale_write` or `head_must_stay`; 422 `validation_failed`.
+#[utoipa::path(
+    post,
+    path = "/admin/population/residents/{id}/transfer",
+    operation_id = "transferResident",
+    tag = "population",
+    params(
+        ("id" = Uuid, Path, description = "Resident id"),
+        ("x-csrf-token" = String, Header, description = "The CSRF token from sign-in"),
+    ),
+    security(("session" = [])),
+    request_body = TransferInput,
+    responses(
+        (status = 200, description = "The Resident in the Family they joined", body = ResidentDetail),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Resident (code resident_not_found)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The Baseline is locked (code population_locked), the Family they leave changed since it was read (code stale_write), or they are the head of others who stay (code head_must_stay)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid fields (code validation_failed; field family_id, codes family_not_found, invalid, too_many_items; field relationship, codes head_twice, head_missing)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn transfer_resident(
+    State(state): State<AppState>,
+    population: Population,
+    id: Result<Path<Uuid>, PathRejection>,
+    body: Result<ApiJson<TransferInput>, ApiError>,
+) -> Result<Json<ResidentDetail>, ApiError> {
+    population.require(Permission::ResidentWrite)?;
+    let ApiJson(input) = body?;
+    let id = resident_id(id)?;
+    let (mode, actor) = (population.mode, population.user().id);
+    families::transfer(&state.db, mode, actor, id, input)
+        .await
+        .map(Json)
+}
+
+/// The Families that already have a number, or someone with the same name and
+/// birth date. The answer names the Family, never a number.
+///
+/// # Errors
+/// 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+/// `permission_denied`; 422 `validation_failed`.
+#[utoipa::path(
+    post,
+    path = "/admin/population/residents/lookup",
+    operation_id = "lookupResidents",
+    tag = "population",
+    params(("x-csrf-token" = String, Header, description = "The CSRF token from sign-in")),
+    security(("session" = [])),
+    request_body = LookupInput,
+    responses(
+        (status = 200, description = "The Families found, by what", body = LookupResult),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The birth date is not a date (code validation_failed; field code invalid)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn lookup_residents(
+    State(state): State<AppState>,
+    population: Population,
+    body: Result<ApiJson<LookupInput>, ApiError>,
+) -> Result<Json<LookupResult>, ApiError> {
+    population.require(Permission::ResidentWrite)?;
+    let ApiJson(input) = body?;
+    families::lookup(&state.db, input).await.map(Json)
+}
+
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(get_resident))
+        .routes(routes!(reveal_resident))
+        .routes(routes!(transfer_resident))
+        .routes(routes!(lookup_residents))
+}

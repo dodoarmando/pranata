@@ -54,6 +54,21 @@ const MESSAGES: Record<string, string> = {
 	resident_data_mode_mismatch:
 		"Jenis data penduduk di basis data tidak sama dengan pengaturan server. Hubungi pengelola server.",
 	population_locked: "Data awal sudah dikunci dan belum dapat diubah.",
+	family_not_found: "Keluarga tidak ditemukan.",
+	resident_not_found: "Penduduk tidak ditemukan.",
+	card_number_format: "Nomor KK terdiri dari 16 angka.",
+	card_number_taken: "Nomor KK ini sudah tercatat di keluarga lain.",
+	nik_format: "NIK terdiri dari 16 angka.",
+	nik_taken: "NIK ini sudah tercatat di keluarga lain.",
+	nik_twice: "NIK ini sudah dipakai anggota lain di keluarga ini.",
+	nik_is_card_number: "Ini nomor KK, bukan NIK.",
+	birth_date_future: "Tanggal lahir tidak boleh melewati hari ini.",
+	head_missing: "Keluarga harus punya satu Kepala Keluarga.",
+	head_twice: "Keluarga hanya boleh punya satu Kepala Keluarga.",
+	head_must_stay:
+		"Kepala Keluarga tidak dapat dipindahkan selama masih ada anggota lain. Pilih dulu kepala yang baru.",
+	rt_unknown: "RT tidak ditemukan.",
+	rt_inactive: "RT ini nonaktif.",
 	village_code_format: "Kode desa terdiri dari 10 angka, mis. 14.05.03.2002.",
 	village_code_unknown:
 		"Kode desa tidak ditemukan dalam data wilayah Kemendagri.",

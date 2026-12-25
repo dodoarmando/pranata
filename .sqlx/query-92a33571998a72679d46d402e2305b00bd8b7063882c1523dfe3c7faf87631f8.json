@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT rt.id AS rt_id, rt.number AS \"rt!\", rw.number AS \"rw?\", h.id AS hamlet_id,\n                  h.name AS \"hamlet!\"\n           FROM region_units rt\n           LEFT JOIN region_units rw ON rw.id = rt.parent_id AND rw.level = 'rw'\n           JOIN region_units h ON h.id = COALESCE(rw.parent_id, rt.parent_id)\n           WHERE rt.level = 'rt' AND rt.id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rt_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "region_units",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "rt!",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "region_units",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "rw?",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "region_units",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "hamlet_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "region_units",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "hamlet!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "region_units",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "92a33571998a72679d46d402e2305b00bd8b7063882c1523dfe3c7faf87631f8"
+}

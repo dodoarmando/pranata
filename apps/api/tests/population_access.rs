@@ -2,14 +2,17 @@ mod common;
 mod population_harness;
 
 use axum::http::{Method, StatusCode, header};
-use population_harness::{Harness, assert_problem, population_operations};
+use population_harness::{
+    CARD, Harness, SUTRISNO, WAGIYEM, add, assert_problem, child, family, population_operations,
+};
 use pranata::{
     access::Permission,
     config::ResidentData,
     population::{access::Mode, state::begin_write},
 };
-use serde_json::json;
+use serde_json::{Value, json};
 use sqlx::PgPool;
+use uuid::Uuid;
 
 const STATUS: &str = "/api/admin/population/status";
 
@@ -18,7 +21,68 @@ const STATUS: &str = "/api/admin/population/status";
 const REQUIRED: &[(&str, Permission)] = &[
     ("getPopulationStatus", Permission::ResidentRead),
     ("getPopulationLists", Permission::ResidentRead),
+    ("createFamily", Permission::ResidentWrite),
+    ("getFamily", Permission::ResidentRead),
+    ("revealFamily", Permission::ResidentSensitive),
+    ("updateFamily", Permission::ResidentWrite),
+    ("deleteFamily", Permission::ResidentWrite),
+    ("getResident", Permission::ResidentRead),
+    ("revealResident", Permission::ResidentSensitive),
+    ("transferResident", Permission::ResidentWrite),
+    ("lookupResidents", Permission::ResidentWrite),
 ];
+
+/// The only operations that may answer with a full NIK or family card number
+/// (D-68).
+const SHOWS_NUMBERS: &[&str] = &["revealFamily", "revealResident"];
+
+/// The example Family as stored, and another one.
+struct Stored {
+    /// Its form, full numbers included.
+    form: Value,
+    other: Value,
+}
+
+/// The id in the path and the body with which `operation` finds the example
+/// Family. An operation without a line fails
+/// `full_numbers_come_only_from_a_reveal`.
+fn request(operation: &str, stored: &Stored) -> (Value, Value) {
+    let family = stored.form["id"].clone();
+    let sutrisno = stored.form["members"][0]["id"].clone();
+    match operation {
+        "getPopulationStatus" | "getPopulationLists" => (Value::Null, json!({})),
+        // The same save again, which answers with the Family.
+        "createFamily" => {
+            let mut form = stored.form.clone();
+            for member in form["members"].as_array_mut().unwrap() {
+                member["id"] = Value::Null;
+            }
+            (Value::Null, form)
+        }
+        "getFamily" | "revealFamily" | "deleteFamily" => (family, json!({})),
+        "updateFamily" => {
+            let mut form = stored.form.clone();
+            form["address"] = "Jl. Melati 9".into();
+            (family, form)
+        }
+        "getResident" | "revealResident" => (sutrisno, json!({})),
+        "transferResident" => (
+            stored.other["members"][1]["id"].clone(),
+            json!({
+                "family_id": family, "relationship": "relative",
+                "updated_at": stored.other["updated_at"],
+            }),
+        ),
+        "lookupResidents" => (
+            Value::Null,
+            json!({
+                "card_number": CARD, "nik": SUTRISNO, "name": "Sutrisno",
+                "birth_date": "1980-03-12",
+            }),
+        ),
+        _ => panic!("{operation} has no request here"),
+    }
+}
 
 #[sqlx::test]
 async fn the_switch_answers_for_every_population_endpoint(pool: PgPool) {
@@ -211,5 +275,48 @@ async fn every_operation_asks_for_its_permission(pool: PgPool) {
             operations.iter().any(|(_, _, operation)| operation == id),
             "REQUIRED names {id}, which is no operation"
         );
+    }
+}
+
+#[sqlx::test]
+async fn full_numbers_come_only_from_a_reveal(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let operations = population_operations();
+    for (method, path, id) in &operations {
+        // Fresh for each, since some of them change it.
+        for table in ["DELETE FROM residents", "DELETE FROM families"] {
+            sqlx::query(table).execute(&h.pool).await.unwrap();
+        }
+        let input = family(&h).await;
+        h.save(&admin, &input).await;
+        let mut other = family(&h).await;
+        other["card_number"] = Value::Null;
+        other["members"] = json!([{"name": "Kartini", "sex": "female", "relationship": "head"}]);
+        add(&mut other, child("Budi"));
+        let stored = Stored {
+            form: h.form(&admin, &input["id"]).await,
+            other: h.save(&admin, &other).await,
+        };
+
+        let (target, body) = request(id, &stored);
+        let path = match target.as_str() {
+            Some(target) => path.replace(&Uuid::nil().to_string(), target),
+            None => path.clone(),
+        };
+        let body = (*method != Method::GET).then_some(body);
+        let reply = h.call(method.clone(), &path, Some(&admin), body).await;
+        // A refusal would prove nothing.
+        assert!(reply.status.is_success(), "{id}: {}", reply.body);
+        let answer = reply.body.to_string();
+        let shown = [CARD, SUTRISNO, WAGIYEM]
+            .iter()
+            .any(|number| answer.contains(number));
+        assert_eq!(
+            shown,
+            SHOWS_NUMBERS.contains(&id.as_str()),
+            "{id}: {answer}"
+        );
+        assert_eq!(reply.headers[header::CACHE_CONTROL], "no-store", "{id}");
     }
 }
