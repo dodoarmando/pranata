@@ -1268,6 +1268,8 @@ async fn non_admin_cannot_take_over_a_user_with_an_unknown_permission(pool: PgPo
     h.user("manajer", managers).await;
     let clerks = h.role("Petugas", &["content.write"]).await;
     let budi = h.user("budi", clerks).await;
+    let writer = h.role("Penulis", &["content.write"]).await;
+    let wati = h.user("wati", writer).await;
     common::grant_unknown(&h.pool, clerks).await;
     let session = h.login("manajer").await;
 
@@ -1275,4 +1277,10 @@ async fn non_admin_cannot_take_over_a_user_with_an_unknown_permission(pool: PgPo
     assert_problem(&link, StatusCode::FORBIDDEN, "stronger_user");
     let created = h.create_user(&session, "siti", clerks).await;
     assert_problem(&created, StatusCode::FORBIDDEN, "permission_not_held");
+    let moved = h.patch(&session, wati, json!({"role_id": clerks.0})).await;
+    assert_problem(&moved, StatusCode::FORBIDDEN, "permission_not_held");
+
+    let (_, admin) = h.admin("admin").await;
+    let moved = h.patch(&admin, wati, json!({"role_id": clerks.0})).await;
+    assert_eq!(moved.status, StatusCode::OK, "{}", moved.body);
 }
