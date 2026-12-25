@@ -8,6 +8,16 @@ unsafe_code = "forbid"
 [workspace.lints.clippy]
 pedantic = { level = "deny", priority = -1 }
 
+# With Typst linked in, full debug information makes every test binary about
+# 900 MB, and together they fill the disk of a CI runner. Dependencies get none,
+# and Pranata's own code keeps the lines, for backtraces. The package tables
+# below set opt-level only.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 # Argon2 is deliberately expensive; unoptimised it makes the sign-in tests slow.
 [profile.dev.package.argon2]
 opt-level = 3
