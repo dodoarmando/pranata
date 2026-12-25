@@ -12,6 +12,7 @@ import { errorCode } from "@/api/fetcher";
 import type {
 	CurrentUser,
 	Permission,
+	ResidentData,
 	RoleDetail,
 } from "@/api/generated/model";
 import {
@@ -53,6 +54,7 @@ import {
 	PERMISSION_GROUPS,
 	PERMISSION_HINTS,
 	PERMISSION_LABELS,
+	permissionGroups,
 	withImplied,
 } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
@@ -163,7 +165,7 @@ function RolesPage() {
 				<RoleEditor
 					key={currentKey}
 					me={me}
-					holdsResidents={session.resident_data !== "off"}
+					residentData={session.resident_data}
 					role={current}
 					onSaved={(role) => setSelected(role.id)}
 					onDeleted={() => setSelected(null)}
@@ -175,13 +177,13 @@ function RolesPage() {
 
 function RoleEditor({
 	me,
-	holdsResidents,
+	residentData,
 	role,
 	onSaved,
 	onDeleted,
 }: Readonly<{
 	me: CurrentUser;
-	holdsResidents: boolean;
+	residentData: ResidentData;
 	role: RoleDetail | null;
 	onSaved: (role: RoleDetail) => void;
 	onDeleted: () => void;
@@ -197,9 +199,7 @@ function RoleEditor({
 	);
 	const effective = withImplied(granted);
 	// Hidden, not dropped: what the Role already grants is saved as it was.
-	const groups = PERMISSION_GROUPS.filter(
-		(group) => holdsResidents || group.label !== "Kependudukan",
-	);
+	const groups = permissionGroups(residentData);
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const readOnly = role ? isReadOnly(me, role) : false;
 	const pending = createRole.isPending || updateRole.isPending;
