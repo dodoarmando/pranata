@@ -393,6 +393,10 @@ fi
 if [ "$kind" = encrypted ]; then
     section "the home is on the encrypted volume (D-64)"
     [ "$(home_source)" = /dev/mapper/pranata-home ] || fail "the home is not on the encrypted volume"
+    # As Debian mounts /: a damaged file system gets no more writes.
+    options="$(on_vm findmnt --fstab --noheadings --output OPTIONS --mountpoint /home/pranata)"
+    [[ ",$options," == *,errors=remount-ro,* && ",$options," == *,noauto,* ]] ||
+        fail "fstab mounts the home with $options"
     mode="$(as_pranata "grep '^PRANATA_RESIDENT_DATA=' .config/pranata/api.env" || true)"
     [ "$mode" = PRANATA_RESIDENT_DATA=demo ] || fail "api.env says '$mode' about resident data, want demo"
     # The CLI makes the Village, as in run.sh; the marker needs its row.

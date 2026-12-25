@@ -5,23 +5,6 @@
 - name: Learn whether this server has an encrypted home
   ansible.builtin.import_tasks: has_encrypted_home.yml
 
-- name: Read where the home is mounted from
-  ansible.builtin.command:
-    argv:
-      [
-        findmnt,
-        --noheadings,
-        --output,
-        SOURCE,
-        --mountpoint,
-        "{{ pranata_home }}",
-      ]
-  register: pranata_home_source
-  changed_when: false
-  # 1 says that nothing is mounted there.
-  failed_when: pranata_home_source.rc not in [0, 1]
-  when: pranata_has_encrypted_home | bool
-
 - name: Refuse a locked server
   ansible.builtin.assert:
     that: "'/dev/mapper/' ~ pranata_encrypted_home_mapper in pranata_home_source.stdout_lines"

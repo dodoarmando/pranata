@@ -53,9 +53,18 @@ fi
 
 if ! mountpoint --quiet "$home"; then
     was_open=""
-    mount "$home" ||
-        fail "the volume is open, but its file system could not be mounted. Check it with: sudo e2fsck -f /dev/mapper/$mapper; then run pranata-unlock again"
+    unusable="the volume is open, but its file system could not be mounted. Check it with: sudo e2fsck -f /dev/mapper/$mapper; then run pranata-unlock again"
+    # -p repairs what needs no decision, and ends with 1 or 2 when it did.
+    status=0
+    e2fsck -p "/dev/mapper/$mapper" || status=$?
+    [ "$status" -lt 4 ] || fail "$unusable"
+    mount "$home" || fail "$unusable"
 fi
+
+# A warning only: the village has its site back first. In memory, zram is fine.
+swap="$(swapon --show=NAME --noheadings --raw | grep -v '^/dev/zram' | paste -sd ' ')" || true
+[ -z "$swap" ] ||
+    echo "pranata-unlock: warning: swap on a disk is in use ($swap), where parts of the memory can be read by whoever gets the disk. Turn it off with: sudo swapoff $swap; then remove its line from /etc/fstab, or it comes back at the next reboot" >&2
 
 # The user's manager starts the containers and the timers, which live in the home.
 if ! systemctl is-active --quiet "$unit"; then

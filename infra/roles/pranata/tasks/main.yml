@@ -38,6 +38,23 @@
   when: not pranata_encrypted_home | bool
   tags: [always]
 
+# Only provisioning refuses this: a deploy, a rollback and create-admin change
+# nothing about the home, so an old copy of the inventory will do for them. A
+# green provisioning run would let the operator throw the passphrase away.
+- name: Refuse an encrypted home that the inventory does not know
+  ansible.builtin.assert:
+    that: not pranata_has_encrypted_home | bool
+    fail_msg: >-
+      {{ inventory_hostname }} has an encrypted home, but pranata_encrypted_home
+      is not true for it in your inventory. Set there pranata_encrypted_home to
+      true, pranata_encrypted_home_passphrase to its passphrase and, when it is
+      on a second disk, pranata_encrypted_home_device to that disk. Keep the
+      passphrase: the role does not take encryption away, and after the next
+      reboot nobody can open this server without it.
+    quiet: true
+  when: not pranata_encrypted_home | bool
+  tags: [always]
+
 - name: Prepare the base system
   ansible.builtin.import_tasks: base.yml
   tags: [base]

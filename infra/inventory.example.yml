@@ -59,7 +59,7 @@ all:
           # pranata_encrypted_home_passphrase: CHANGE-ME-with-ansible-vault
           # The volume is a file that takes three quarters of the disk. Name an
           # empty second disk to use that instead, or a size in GiB for the file.
-          # pranata_encrypted_home_device: /dev/vdb
+          # pranata_encrypted_home_device: /dev/disk/by-id/virtio-1a2b3c4d
           # pranata_encrypted_home_size: 40
           # Whose residents this Installation may hold: "off" none (the default),
           # "demo" invented ones on staging, "real" the village's own. "demo" and
