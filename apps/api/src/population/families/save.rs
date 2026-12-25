@@ -18,7 +18,9 @@ use super::{
     StoredFamily, StoredMember,
     check::{MEMBERS_MAX, check_head, check_ids, check_numbers, check_rt, checked, taken, valid},
     family_of, resident_in,
-    store::{lock, numbered, read, record_family, record_resident, save_member, touch},
+    store::{
+        lock, move_member, numbered, read, record_family, record_resident, save_member, touch,
+    },
 };
 use crate::{
     ApiError,
@@ -292,43 +294,27 @@ async fn save_members(
     for (index, position, member) in numbered(members) {
         let stored = stored_of(member);
         if let Some(stored) = stored
-            && stored.position == position
             && stored.person == member.person
         {
+            // To close a gap, or because of a new order, which is told below.
+            if stored.position != position {
+                move_member(conn, stored.id, position).await?;
+            }
             residents.push(stored.id);
             continue;
         }
+        any = true;
         let id = save_member(conn, before.id, index, position, member).await?;
         residents.push(id);
-        match stored.map(|stored| stored.person.changes(&member.person)) {
-            None => {
-                any = true;
-                record_resident(
-                    conn,
-                    actor,
-                    AuditAction::Create,
-                    id,
-                    "Created resident",
-                    Vec::new(),
-                )
-                .await?;
-            }
-            Some(changes) if !changes.is_empty() => {
-                any = true;
-                record_resident(
-                    conn,
-                    actor,
-                    AuditAction::Update,
-                    id,
-                    "Updated resident",
-                    changes,
-                )
-                .await?;
-            }
-            // Only the place on the card moved: to close a gap, or because
-            // of a new order, which is told below.
-            Some(_) => {}
-        }
+        let (action, summary, changes) = match stored {
+            None => (AuditAction::Create, "Created resident", Vec::new()),
+            Some(stored) => (
+                AuditAction::Update,
+                "Updated resident",
+                stored.person.changes(&member.person),
+            ),
+        };
+        record_resident(conn, actor, action, id, summary, changes).await?;
     }
     let order = |ids: Vec<ResidentId>| -> Vec<ResidentId> {
         ids.into_iter()

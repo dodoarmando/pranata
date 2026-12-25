@@ -155,6 +155,25 @@ pub(super) async fn save_member(
     Ok(ResidentId(id))
 }
 
+/// Move a member who did not change to another place on the card. Nothing else
+/// of the row is written: this release may have read a word of a newer one as
+/// not known.
+pub(super) async fn move_member(
+    conn: &mut PgConnection,
+    id: ResidentId,
+    position: i16,
+) -> Result<(), ApiError> {
+    sqlx::query!(
+        "UPDATE residents SET position = $2 WHERE id = $1",
+        id.0,
+        position
+    )
+    .execute(conn)
+    .await
+    .context("moving the member on the card")?;
+    Ok(())
+}
+
 /// The place of each member on the card, from 1.
 pub(super) fn numbered<T>(members: &[T]) -> impl Iterator<Item = (usize, i16, &T)> {
     members
