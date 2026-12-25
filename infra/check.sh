@@ -531,6 +531,36 @@ render migrate.env.j2 "$work/migrate.env"
     { echo "check-infra: migrate.env must hold PRANATA_MIGRATION_DATABASE_URL and nothing else" >&2; exit 1; }
 echo "  0.5.0 keeps the owner URL in api.env; $split has it only in migrate.env"
 
+# The file of an encrypted home takes most of / from the first day on. The
+# alarm must not ring for it, and must ring when the home inside fills up (D-64).
+echo "check-infra: the disk check"
+disks="$work/disks"
+mkdir -p "$disks/bin"
+render disk-check.sh.j2 "$disks/disk-check.sh" "{\"pranata_encrypted_home_file\":\"$disks/home.luks\"}"
+cat >"$disks/bin/df" <<'SH'
+#!/bin/sh
+# df --output=target,used,avail <path>, in GiB: 34 used and 6 free on /. The
+# home is a mount of its own when HOME_DISK says "<used> <available>".
+for path; do :; done
+set -- / 34 6
+[ "$path" = / ] || [ -z "$HOME_DISK" ] || set -- "$path" $HOME_DISK
+echo "Mounted on Used Avail"
+echo "$1 $(($2 << 30)) $(($3 << 30))"
+SH
+chmod +x "$disks/bin/df"
+# expect_disk_check <exit status> <home disk, empty for none> <output line>...
+expect_disk_check() {
+    local status=0
+    HOME_DISK="$2" PATH="$disks/bin:$PATH" bash "$disks/disk-check.sh" >"$disks/log" 2>&1 || status=$?
+    [ "$status $(cat "$disks/log")" = "$1 $(printf 'pranata-disk-check: %s\n' "${@:3}")" ] ||
+        { cat "$disks/log" >&2; echo "check-infra: the disk check ended with $status; want $1 and: ${*:3}" >&2; exit 1; }
+}
+expect_disk_check 1 "" "/ is 85 % full (limit 80 %)"
+truncate -s 30G "$disks/home.luks"
+expect_disk_check 0 "3 27" "/ is 40 % full" "/home/pranata is 10 % full"
+expect_disk_check 1 "17 3" "/ is 40 % full" "/home/pranata is 85 % full (limit 80 %)"
+echo "  leaves the volume's file out, and names the home when that is full"
+
 echo "check-infra: Caddyfile routes match infra/dev/Caddyfile"
 render Caddyfile.j2 "$work/Caddyfile"
 # Compare from the `encode` line: the global options and site address differ on purpose.

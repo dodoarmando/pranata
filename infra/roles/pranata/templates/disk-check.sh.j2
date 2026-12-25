@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# Managed by Ansible. Pings `disk`, with /fail when / is more than 80 % full (D-52); PRANATA_DISK_LIMIT overrides the limit for tests.
+# Managed by Ansible. Pings `disk`, with /fail when / is more than 80 % full, or
+# the home when that is a mount of its own, as an encrypted one is (D-52, D-64);
+# PRANATA_DISK_LIMIT overrides the limit for tests.
 set -euo pipefail
 
 limit="${PRANATA_DISK_LIMIT:-80}"
-usage="$(df --output=pcent / | tail -n 1 | tr -dc '0-9')"
+home="{{ pranata_home }}"
+volume="{{ pranata_encrypted_home_file }}"
 
 # Healthchecks.io-compatible: GET <url> on success, <url>/fail on failure.
 ping() {
@@ -13,10 +16,38 @@ ping() {
     return 0
 }
 
-if [ "$usage" -gt "$limit" ]; then
-    echo "pranata-disk-check: / is $usage % full (limit $limit %)" >&2
+# measure <path> [bytes]: sets `mounted` to where the file system that holds
+# <path> is mounted, and `usage` to how full it is in percent, rounded up as df
+# does it, without counting that many bytes.
+measure() {
+    local used available
+    read -r mounted used available < <(df --block-size=1 --output=target,used,avail "$1" | tail -n 1)
+    used=$((used - ${2:-0}))
+    usage=$(((used * 100 + used + available - 1) / (used + available)))
+}
+
+full=""
+# judge <name>: what the last `measure` found.
+judge() {
+    if [ "$usage" -gt "$limit" ]; then
+        echo "pranata-disk-check: $1 is $usage % full (limit $limit %)" >&2
+        full=1
+    else
+        echo "pranata-disk-check: $1 is $usage % full"
+    fi
+}
+
+# The file of an encrypted home is as large on the first day as when the home
+# is full, so it says nothing about /. How full the home is, is judged below.
+volume_size=0
+[ ! -e "$volume" ] || volume_size="$(stat --format=%s "$volume")"
+measure / "$volume_size"
+judge /
+measure "$home"
+[ "$mounted" != "$home" ] || judge "$home"
+
+if [ -n "$full" ]; then
     ping "${PRANATA_PING_DISK_URL:-}" /fail
     exit 1
 fi
-echo "pranata-disk-check: / is $usage % full"
 ping "${PRANATA_PING_DISK_URL:-}"
