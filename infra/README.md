@@ -628,11 +628,16 @@ At the prompt, type the words from the paper. It must print
 `pranata-unlock: the encrypted home is open and Pranata is starting`.
 
 If it says `that passphrase does not open the encrypted home`, run it again and
-type slowly. If it still does, the paper and the server differ. Start again while
-that is cheap: reinstall the VPS (with a second disk, also delete that disk at
-the provider and create a new one), run `ssh-keygen -R <vps-ip>` on your
-computer, create the [sudo user](#a-non-root-sudo-user-on-the-vps) again, redo
-[the steps above](#before-the-first-provision) and [provision](#provision).
+type slowly. If it still does, the paper and the server differ. On a server
+that holds data, never reinstall: `just unlock <host>` still opens it, and you
+replace the paper by [changing the passphrase](#change-the-passphrase) (the
+command of [Check the inventory](#check-the-inventory) without `| length` shows
+the present one). Only on a server on which nothing has been entered (a
+restored backup does not count), start again while that is cheap: reinstall the
+VPS (with a second disk, also delete that disk at the provider and create a new
+one), run `ssh-keygen -R <vps-ip>` on your computer, create the [sudo
+user](#a-non-root-sudo-user-on-the-vps) again, redo [the steps
+above](#before-the-first-provision) and [provision](#provision).
 
 ### After a reboot: unlock it
 
@@ -1525,7 +1530,11 @@ village.** Step 5 deletes the database it finds there.
 
    Then open `https://<your-domain>` and sign in with an account from the
    backup. The Administrator that provisioning created is gone, and so are its
-   sessions and Access Link.
+   sessions and Access Link. Open a news photo and a document too, and go on
+   with step 8 only when they are there, because its backup can replace the old
+   server's snapshot of the same day. If they are not, do not back up: repeat
+   from step 6 if only the files are missing, else from step 4 with the right ID
+   (if step 5 then says `STOP`, reinstall the new VPS and start at step 1).
 8. Open the `pranata` shell again (step 3), start a backup
    (`systemctl --user start pranata-backup.service`) and confirm with
    `restic snapshots --tag pranata` that a new snapshot appears. On an encrypted
@@ -1685,9 +1694,9 @@ make sure that the restic password is saved outside the VPS.
 5. On a **new** VPS, follow [Disaster restore onto a fresh
    VPS](#disaster-restore-onto-a-fresh-vps) from its step 1, with the ID you
    wrote down in place of `latest` in its steps 5 and 6.
-6. Sign in, and open a news photo and a document. [Try the passphrase from the
-   paper](#after-the-first-provision-try-the-paper), if you have not. Then tell
-   the staff that they can go on; from now on, do not give up as step 3
+6. After the check at the end of that runbook's step 7, [try the passphrase
+   from the paper](#after-the-first-provision-try-the-paper), if you have not.
+   Then tell the staff that they can go on; from now on, do not give up as step 3
    describes.
 7. [Change the backup's credentials](#change-the-backups-credentials).
 8. A few days later, delete the old VPS with its disks and snapshots.
@@ -1957,7 +1966,9 @@ that already runs](#encrypt-an-installation-that-already-runs), remove
 which needs encryption), then [restore onto the new
 VPS](#disaster-restore-onto-a-fresh-vps), with the snapshot ID you noted in
 place of `latest`. Keep the passphrase until the old VPS
-is deleted.
+is deleted. Steps 6 and 8 of that move apply here too, and to give up as its
+step 3 describes, put the removed lines back and run `just unlock <host>` after
+switching the old VPS on: it comes back locked.
 
 ### The boot loader names the wrong disk
 
