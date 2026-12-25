@@ -1,7 +1,7 @@
 # Pranata R2 (Population) — Design
 
 - Date: 2026-12-25
-- Status: Approved on 2026-12-25
+- Status: Approved on 2026-12-25. Amended the same day in plan R2-B, once Prodeskel's export had been looked at: import moves forward (sections 1, 2, 4.4 and 5, D-74, D-75, D-79, sections 7, 8, 10 and 11, Appendix B).
 - Scope: R2: residents and families, population events, the monthly recap, printed books and lists, public figures, and what protects all of it. Letters (R3) come after and read from these records.
 - Inputs: section 7 of `2026-11-24-pranata-r1-cms-design.md`, ADR 0005, the archived attempt (`pranata-archive`: `CONTEXT.md`, ADRs 0003 and 0004, `docs/research/`), and the brainstorming conversation of 2026-12-25.
 - Amends in `2026-11-24-pranata-r1-cms-design.md`: D-04, D-21, D-33, D-35, D-53, D-56, D-58 and the R2 row of section 7. Each is edited there by the PR that makes the change. Every other R1 decision (UI components, audit, tests, CI, budgets) applies to R2 as it stands.
@@ -11,7 +11,7 @@
 
 Village staff write each resident down once. The monthly report, the registers and every list are then printed from that record, and service letters (R3) will read from it.
 
-The first village, Sidomukti, keeps its population data in Prodeskel, the ministry's web application, and nowhere else. Nobody there holds a file with one row per person. So the first job of R2 is to make typing in a whole village bearable: every family, copied from family cards (*kartu keluarga*, KK) by office staff.
+The first village, Sidomukti, keeps its population data in Prodeskel, the ministry's web application, and nowhere else. Prodeskel lets staff download it as a spreadsheet with one row per person (section 10). So the first job of R2 is to take that file over, say plainly what in it cannot be right, and make the rest bearable to type: the Families the file gets wrong, those it does not have, and the fields it lacks, copied from family cards (*kartu keluarga*, KK) by office staff.
 
 R2 has worked when staff finish that first entry, record a birth, death, arrival or departure as it reaches them, and send the monthly recap without counting anything by hand.
 
@@ -19,7 +19,7 @@ R2 has worked when staff finish that first entry, record a birth, death, arrival
 
 ### Goals
 
-1. Office staff enter the whole village family by family, have each RT checked on paper, and lock the result as the Baseline.
+1. Office staff fill in the whole village, from a file where there is one and family by family where there is not, have each RT checked on paper, and lock the result as the Baseline.
 2. After that, the Monthly Recap of any month (Permendagri 47/2016, book B.3) comes from dated events, always balances, matches the paper that was signed, and never changes once it is Sent.
 3. Books B.1, B.2 and B.4, a check list per RT and filtered resident lists print from the same records.
 4. The public site shows true population figures from which nobody can be picked out.
@@ -84,15 +84,17 @@ ADR 0005 made this a blocking decision for R2.
 
 ### 4.4 How the first data gets in
 
-- **A family screen, typed from family cards** (chosen). Sidomukti has no file, and the same screen is needed afterwards for every new family.
-- **A spreadsheet per RT, imported.** More hands, but it spreads family card data over private phones and computers, and Excel rounds the last digit of a 16-digit number. Import stays available for villages that do hold a file (D-79).
+- **The file the village already has, then a family screen** (chosen; amended 2026-12-25). Prodeskel's export fills most of the village at once (D-79). Its data is old and partly wrong, so every RT is still checked on paper, and the family screen, typed from family cards, is needed for the Families the file cannot give and afterwards for every new one.
+- **A spreadsheet per RT, filled in by hand and imported.** More hands, but it spreads family card data over private phones and computers, and Excel rounds the last digit of a 16-digit number.
 - **Wait for a list from the regency's civil registry.** Outside the village's control. If it comes, D-79 reads it.
 
 ## 5. How it works
 
 ```
-family cards ─► family screen ─► check list per RT ─► lock = Baseline
-                (Data awal)       (on paper)             │
+a file ───────► import ──┐
+                         ├─► check list per RT ─► lock = Baseline
+family cards ─► family ──┘      (on paper)               │
+                screen                                   │
                                                          ▼
 births, deaths, arrivals, departures, moves ─► Monthly Recap ─► Closed ─► Sent
                                                 (open)          (signed)  (final)
@@ -105,7 +107,7 @@ The admin menu "Kependudukan":
 
 | Item | What it is for |
 |---|---|
-| Data awal | Progress per RT, typing, the check list, the lock. Gone once the data is locked |
+| Data awal | Progress per RT, import, typing, the check list, the lock. Gone once the data is locked |
 | Penduduk | Find people; one person's page with their history, and the print for someone who asks for their own data |
 | Keluarga | Find Families; one Family's page, where changes start |
 | Peristiwa | Record and look back at births, deaths, arrivals and departures |
@@ -240,9 +242,9 @@ The role hands the value to the API as `PRANATA_RESIDENT_DATA`. A database that 
 
 None of them changes how many people the Village has; D-81 says how they show in the recap. Moves, splits and joins carry a date and are voided with a reason like events, the newest first. A correction counts on the day it is made. *Check:* tests per change and of the voids.
 
-**D-74 The family card's own lists.** Religion, education, occupation, marital status and relationship are chosen from the lists on the family card (Dukcapil's), shipped with Pranata and not editable. They are stored as codes and printed in words, or in a book's own codes where the form has them (Appendix A). *Check:* test of the mapping; a source note like `apps/api/data/SOURCE.md`.
+**D-74 The family card's own lists.** Religion, education, occupation, marital status and relationship are chosen from the lists on the family card (Dukcapil's), shipped with Pranata and not editable. They are stored as codes and printed in words, or in a book's own codes where the form has them (Appendix A). One value is Pranata's own, because Prodeskel does not tell the two apart: *Janda/Duda*, a marriage that ended by divorce or by death. Only an import sets it. It prints as JD or DD in B.1 and counts as incomplete until staff choose *Cerai Hidup* or *Cerai Mati*. *Check:* test of the mapping; a source note like `apps/api/data/SOURCE.md`.
 
-**D-75 Finding people.** One search box takes part of a name, with small typos, or a full 16-digit NIK or family card number. A number matches only when complete, so a masked one cannot be guessed digit by digit. Filters: Hamlet, RW, RT, sex, age range, religion, education, occupation, marital status, citizenship, relationship, state (active, died, left) and NIK missing. With 6,000 Residents, p95 is under 300 ms on the R1 server size. *Check:* integration tests; a timed test with 6,000 synthetic Residents.
+**D-75 Finding people.** One search box takes part of a name, with small typos, or a full 16-digit NIK or family card number. A number matches only when complete, so a masked one cannot be guessed digit by digit. Filters: Hamlet, RW, RT, sex, age range, religion, education, occupation, marital status, citizenship, relationship, state (active, died, left), and NIK missing or not matching the birth date or sex. With 6,000 Residents, p95 is under 300 ms on the R1 server size. *Check:* integration tests; a timed test with 6,000 synthetic Residents.
 
 ### 6.4 Initial data
 
@@ -265,13 +267,29 @@ None of them changes how many people the Village has; D-81 says how they show in
 
 *Check:* a test per refusal, and of the undo.
 
-**D-79 Import before the lock.** Spreadsheet files fill Data awal: OpenSID's resident sheet, the list the regency's civil registry exports from SIAK, and Prodeskel's own export once its columns are known (Appendix B).
-- A file is checked first and answers with a line per problem. Families without a problem are then taken over; the others are listed for typing.
-- A NIK or family card number stored as a number is refused with the reason: Excel keeps 15 digits, so its last digit is already lost.
-- Imported Families still go through D-77.
-- The file is read and discarded. After the lock there is no import.
+**D-79 Import before the lock.** Spreadsheet files fill Data awal: Prodeskel's list of family members, OpenSID's resident sheet, and the list the regency's civil registry exports from SIAK (Appendix B). Amended on 2026-12-25: Prodeskel's export turned out to be usable, so import moves from R2-D to R2-B and Prodeskel comes first.
 
-Planned last, because Sidomukti has no file. If section 10's look at Prodeskel finds a usable export, it moves to R2-B. *Check:* tests with synthetic files of each layout.
+- A file is checked first, which writes nothing, and answers with a line per problem. Families without a problem that stops them are then taken over in one step; the others are listed for typing, and open in the family screen filled with what the file holds.
+- The file is read and discarded, at the check and again at the take-over. Checking the same file later is safe: Families that are already recorded are recognised and left alone.
+- Imported Families still go through D-77. After the lock there is no import.
+
+What a problem does:
+
+| In the file | What happens |
+|---|---|
+| A NIK or family card number stored as a number | The whole file is refused with the reason: Excel keeps 15 digits, so the last one is already lost |
+| Family without a head, or with two; one family card number at two RTs; an RT that Wilayah does not have; a person without a name, sex or relationship; a NIK that is already recorded in another Family | The Family is not taken over and is listed for typing |
+| A Family that is already recorded, typed or taken over earlier | It is counted and left alone |
+| A NIK that does not have 16 digits, stands twice in the file, or equals a family card number; a family card number that does not have 16 digits | The Family is taken over and that number stays empty, because "not known yet" is allowed and a wrong number is not. Where a NIK stands twice, both stay empty: the file does not say whose it is |
+| A birth date that cannot be read, lies in the future, or is missing; a word in a list that nobody matched | The Family is taken over and that field stays empty |
+| A birth date or sex that differs from the NIK | Both are taken over as they stand, and the person can be found by it (D-72 warns and does not block) |
+| Age | Never read. Prodeskel computes it once and lets it go stale; Pranata computes it from the birth date |
+
+- **Words the file spells its own way.** Hamlets come in several spellings, and Prodeskel's lists are longer than the family card's. Pranata matches what it knows, without regard to capitals, spaces and punctuation, and shows every other word once, with the number of people it concerns and a list to choose from. In a Village with RWs the RW and RT lead to the place; the Hamlet's name is then only compared, and a difference is reported.
+- **What the file does not have** (father's and mother's name, scripts the person can read) stays empty and stops nothing.
+- **Not read:** blood type and ethnicity (D-63), and everything else that D-63 does not name.
+
+*Check:* tests with synthetic files of each layout, in the format the application really exports, with every line of the table above. A real export is never asked for, stored or committed.
 
 ### 6.5 Events and the monthly recap
 
@@ -373,12 +391,12 @@ Each plan ends in a release that can be deployed on its own.
 | Plan | Content | Done when |
 |---|---|---|
 | **R2-A Protected server** | Encrypted volume, `just unlock`, the switch, the guide, readers first, strict trace per release | Staging has been rebuilt on an encrypted volume and restored; a reboot and an unlock are rehearsed |
-| **R2-B Residents and Families** | Permissions, entry, search, Check List, filtered lists, one resident's data, the PDF engine | Staff can start typing the village in |
+| **R2-B Residents and Families** | Permissions, entry, import, search, Check List, filtered lists, one resident's data, the PDF engine | Staff can fill the village from Prodeskel's file and type in the rest; a village with an OpenSID or SIAK file can do the same |
 | **R2-C Events and books** | The lock, events, moves, the recap, B.1 to B.4, Temporary Stays | The demo village's open month adds up, and tests with a fixed clock close and send two months in a row |
-| **R2-D Public figures and import** | `/penduduk`, the home page section, spreadsheet import | A village with an OpenSID or SIAK file is filled without typing |
+| **R2-D Public figures** | `/penduduk`, the home page section | The public site shows the figures of the last Sent month |
 
 - **R2-A comes before Sidomukti's production server** (item 9 of the R1 checklist), so that it is encrypted from its first day. A server that exists by then is rebuilt and restored.
-- **Typing overlaps building.** Entry takes a village weeks; it starts on R2-B while R2-C is built.
+- **Entry overlaps building.** Even with an import, correcting and checking a village takes weeks; it starts on R2-B while R2-C is built.
 - **R2 is finished** when Sidomukti has locked its Baseline, has sent one Monthly Recap printed from Pranata, and shows its figures on the public site.
 
 ## 8. Stack additions (versions checked on crates.io, 2026-12-25)
@@ -388,7 +406,7 @@ Each plan ends in a release that can be deployed on its own.
 | PDF | typst, typst-pdf (Apache-2.0) | 0.15.1 |
 | Typst host | typst-as-lib (MIT), or our own `World` | 0.18.1 |
 | PDF fonts | Liberation Serif and Sans (OFL), bundled | — |
-| Spreadsheet import (R2-D) | calamine (MIT) | 0.41.0 |
+| Spreadsheet import (R2-B) | calamine (MIT) | 0.41.0 |
 | Property tests | proptest, as a dev-dependency | checked when added |
 
 `rust_xlsxwriter`, which the R1 spec kept in reserve, is not needed.
@@ -403,14 +421,14 @@ Each plan ends in a release that can be deployed on its own.
 - The layout of screens within the admin's frame, and how `/penduduk` draws its figures without a chart library.
 - What a void asks when it meets a later change, for example a head who returns to a Family that has a new one.
 
-## 10. Facts still to come from the maintainer
+## 10. Facts from the maintainer
 
-1. **Prodeskel's export.** Its manual, seen only in search excerpts, names an XLS button on the list of Families. Does it work, does a list of family members have one too, and what are the column titles? Titles only, no data. The answer decides whether D-79 moves forward.
-2. **Where the server will be.** The provider and country of Sidomukti's production VPS and of its backup bucket. Both must be in Indonesia before the first real resident is typed. Staging may stay where it is: it runs with `demo`.
+1. **Prodeskel's export.** Answered on 2026-12-25: the list of family members can be downloaded as XLS, with one row per person. Appendix B has its columns. So D-79 moves to R2-B. The maintainer looked at the real file; it holds residents' data, so nothing of it, not even a count, enters this repository.
+2. **Where the server will be.** Still to come: the provider and country of Sidomukti's production VPS and of its backup bucket. Both must be in Indonesia before the first real resident is typed. Staging may stay where it is: it runs with `demo`.
 
 ## 11. Calls made during writing
 
-The maintainer chose the order (population before letters), approach A of 4.1, the list of prints and the print of D-94, and confirmed that Sidomukti has no file. The rules of D-72, D-78 and D-80 to D-82 restate the archive's glossary and ADR 0003, which the maintainer was shown and did not change. The rest are the author's proposals and can be corrected:
+The maintainer chose the order (population before letters), approach A of 4.1, the list of prints and the print of D-94, and first said that Sidomukti has no file; section 10 corrects that. The rules of D-72, D-78 and D-80 to D-82 restate the archive's glossary and ADR 0003, which the maintainer was shown and did not change. The rest are the author's proposals and can be corrected:
 
 - **What is not collected** (D-63) and that residents cannot be downloaded as a spreadsheet (D-62).
 - **Three Permissions** (D-67), with the lock and Sent under `resident.write` and protected by Sudo Mode instead of a fourth one.
@@ -423,6 +441,7 @@ The maintainer chose the order (population before letters), approach A of 4.1, t
 - **Births in B.2.** The form has no column for them. They are listed among the additions with "Lahir" in the column for where someone came from, so that the register agrees with the recap.
 - **F4 paper and the two signatures** as defaults (D-86), and the numbers of D-75 and D-87.
 - **A Role instead of a name** in the history a resident receives (D-94).
+- **What an import does with a wrong number** (D-79): it leaves the number empty and takes the Family over, instead of leaving the whole Family to be typed.
 - **What is public** (D-89): no religion or marital status, figures that follow the last Sent month, and 5 as the smallest number shown.
 - **Destruction moves to R3** (D-92).
 
@@ -459,4 +478,11 @@ From the archive's `docs/research/import-formats.md`, which also lists the quirk
 
 **SIAK** (`.xls`, one header row, one row per person, labels instead of codes). Used columns: `Nomor KK, NIK, Nama Penduduk, Status, Tempat Lahir, Tanggal Lahir, Kelamin, Ayah, Ibu, Status Kawin, SHDK, Agama, Alamat, RW, RT, Pendidikan, Pekerjaan`. RW and RT are numbers without leading zeros. It names no Hamlet: the RW, numbered across the Village, leads to it, and in a Village without RWs the User names the Hamlet of each file. It has no citizenship either: everyone is taken as WNI, and the report says so. The columns about officers and change dates are personal data of civil servants and are not read.
 
-**Prodeskel** (XLS): columns not known yet (section 10).
+**Prodeskel** (`.xls`, the old binary format BIFF; sheet `Worksheet`; titles in row 1; one row per person). Columns: `RW, RT, Dusun, Alamat, Kode Keluarga, Nama Kepala Keluarga, No., NIK, Nama Anggota Keluarga, Jenis Kelamin, Hubungan, Tempat Lahir, Tanggal Lahir, Usia, Status, Agama, GDarah, Kewarganegaraan, Etnis / Suku, Pendidikan, Pekerjaan`.
+
+- `Kode Keluarga` is the family card number. It and `NIK` are text that starts with `_`. `Tanggal Lahir` is text, `dd/mm/yyyy`. `RW` and `RT` are numbers.
+- `Status` is *Belum Kawin*, *Kawin* or *Janda/Duda*. `Hubungan` is *Kepala Keluarga, Istri, Suami, Anak Kandung, Anak Tiri, Ibu, Mertua, Famili lain* and others. `Pendidikan` follows the pattern *Sedang* or *Tamat* X*/sederajat*: *Tamat* X is X itself, and *Sedang* X is the level finished before X, since the family card asks for the last one finished.
+- The same Hamlet is spelled in several ways.
+- Seen in real files, and the reason for D-79's table: a NIK of 12 to 18 digits, a NIK that stands twice or equals the family card number, a family card number of 15 digits, a Family without a head, a birth date or sex that differs from the NIK, a stale age.
+- Not in the file: father's and mother's name, and scripts the person can read.
+- Not read: `Usia`, `GDarah`, `Etnis / Suku`. `Nama Kepala Keluarga` only helps to group rows without a family card number.
