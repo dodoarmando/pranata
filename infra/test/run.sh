@@ -28,6 +28,8 @@ export ANSIBLE_INJECT_FACT_VARS=False
 cd "$root"
 # shellcheck source=infra/default-of.sh
 . infra/default-of.sh
+# shellcheck source=infra/test/images.sh
+. infra/test/images.sh
 
 name="pranata-infra-test"
 s3_name="$name-s3"
@@ -82,18 +84,9 @@ done
 mkdir -p "$work"
 podman build --quiet -f infra/test/Containerfile -t "$image" infra/test >/dev/null
 
-# The units pull pranata-{api,web}:<version>; give the local builds that tag
-# for the duration of the test and ship them to the container as an archive.
-for app in api web; do
-    ref="localhost/pranata-$app:$version"
-    if ! podman image exists "$ref"; then
-        podman tag "localhost/pranata-$app:$tag" "$ref"
-        tagged+=("$ref")
-    fi
-done
-rm -f "$work/images.tar"
-podman save --multi-image-archive -o "$work/images.tar" \
-    "localhost/pranata-api:$version" "localhost/pranata-web:$version"
+# The local builds, shipped to the container as an archive.
+tag_local_images "$tag"
+save_images "$work/images.tar" "$version"
 
 # The release before the split, fetched now so a missing one stops the run early.
 for app in api web; do
@@ -108,10 +101,7 @@ for app in api web; do
         tagged+=("$ref")
     fi
 done
-rm -f "$work/presplit-images.tar"
-podman save --multi-image-archive -o "$work/presplit-images.tar" \
-    "localhost/pranata-api:$presplit" "localhost/pranata-web:$presplit" \
-    "localhost/pranata-api:$version" "localhost/pranata-web:$version"
+save_images "$work/presplit-images.tar" "$presplit" "$version"
 
 # start_container <name> [podman run options...]: a Debian 13 host, booted.
 # NET_ADMIN lets the role load its nftables rules into the container's own
