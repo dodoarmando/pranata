@@ -757,6 +757,31 @@ expect_disk_check 1 "17 3" "/ is 40 % full" "/home/pranata is 85 % full (limit 8
 VOLUME_DEVICE=2 expect_disk_check 1 "3 27" "/ is 85 % full (limit 80 %)" "/home/pranata is 10 % full"
 echo "  leaves the volume's file out where it lies on /, and names the home when that is full"
 
+# A restic that was interrupted, by a power cut or a restore that was cut off,
+# leaves its lock in the repository, and every later forget would fail on it.
+echo "check-infra: the backup"
+backing="$work/backing"
+mkdir -p "$backing/bin" "$backing/home"
+render backup.sh.j2 "$backing/backup.sh"
+cat >"$backing/bin/stand-in" <<'SH'
+#!/bin/sh
+echo "${0##*/} $*" >>"$CALLS"
+case "${0##*/} $*" in
+    "podman exec "*) echo dump ;;
+esac
+SH
+chmod +x "$backing/bin/stand-in"
+for program in podman restic curl; do
+    ln -s stand-in "$backing/bin/$program"
+done
+CALLS="$backing/calls" HOME="$backing/home" PATH="$backing/bin:$PATH" bash "$backing/backup.sh" >"$backing/log" 2>&1 ||
+    { cat "$backing/log" >&2; echo "check-infra: backup.sh failed" >&2; exit 1; }
+# Without --remove-all: a lock of a restic that still runs stays.
+restic_calls="$(sed -nE 's/^(podman unshare )?restic (unlock$|unlock .*|backup|forget) ?.*/\2/p' "$backing/calls" | paste -sd ' ')"
+[ "$restic_calls" = "unlock backup forget" ] ||
+    { cat "$backing/calls" >&2; echo "check-infra: backup.sh ran restic '$restic_calls', want 'unlock backup forget'" >&2; exit 1; }
+echo "  removes a stale lock before it backs up"
+
 # After a reboot this script is what stands between a village and its data, and
 # whoever runs it may have only a phone, so it must say what is wrong (D-64). The
 # stand-ins keep a server as files: `open` is there while the volume is, and

@@ -57,6 +57,12 @@ trap 'exit 143' INT TERM
 umask 077
 mkdir -p "$dump_dir"
 
+# A restic that was cut off, by a power cut or a lost connection, leaves its
+# lock in the repository, and every later forget fails on it. Without
+# --remove-all this removes only locks whose process is gone or that are older
+# than 30 minutes, which no restic that still runs has.
+restic unlock
+
 podman exec "$container" pg_dump --username postgres --dbname pranata --format=custom >"$dump"
 [ -s "$dump" ] || { echo "pranata-backup: the dump is empty" >&2; exit 1; }
 
