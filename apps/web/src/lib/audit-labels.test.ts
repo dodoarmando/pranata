@@ -7,6 +7,7 @@ import {
 	actionLabel,
 	auditSentence,
 	auditSubject,
+	changeValue,
 	OBJECT_LABELS,
 	objectLabel,
 } from "./audit-labels";
@@ -463,5 +464,20 @@ describe("audit labels", () => {
 				summary: "budi signed out",
 			}),
 		).toBe("keluar");
+	});
+});
+
+describe("changeValue", () => {
+	it("says that a value is hidden", () => {
+		const change = { field: "name", before: null, after: null, hidden: true };
+		expect(changeValue(change, "before")).toBe("disembunyikan");
+		expect(changeValue(change, "after")).toBe("disembunyikan");
+	});
+
+	it("shows text as it is, a dash for nothing and the rest as JSON", () => {
+		const change = { field: "x", before: null, after: ["a"], hidden: false };
+		expect(changeValue(change, "before")).toBe("—");
+		expect(changeValue(change, "after")).toBe('["a"]');
+		expect(changeValue({ ...change, after: "teks" }, "after")).toBe("teks");
 	});
 });

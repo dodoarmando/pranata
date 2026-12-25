@@ -1,4 +1,4 @@
-import type { AuditRow } from "@/api/generated/model";
+import type { AuditRow, ShownChange } from "@/api/generated/model";
 import { versionLabel } from "./apbdes";
 
 // Indonesian names for the `action` and `object_type` strings the API records
@@ -58,6 +58,17 @@ export function actionLabel(action: string): string {
 
 export function objectLabel(objectType: string): string {
 	return labelFrom(OBJECT_LABELS, objectType);
+}
+
+/** One side of a change as the table of changes shows it. */
+export function changeValue(
+	change: ShownChange,
+	side: "before" | "after",
+): string {
+	if (change.hidden) return "disembunyikan";
+	const value = change[side];
+	if (value === null || value === undefined) return "—";
+	return typeof value === "string" ? value : JSON.stringify(value);
 }
 
 /** What an entry is about: a kind of thing, and which one. */
