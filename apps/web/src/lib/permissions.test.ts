@@ -4,6 +4,7 @@ import {
 	isIncluded,
 	PERMISSION_GROUPS,
 	PERMISSION_LABELS,
+	permissionGroups,
 	withImplied,
 } from "./permissions";
 
@@ -11,6 +12,22 @@ describe("PERMISSION_GROUPS", () => {
 	it("covers every labelled permission exactly once", () => {
 		const grouped = PERMISSION_GROUPS.flatMap((g) => g.permissions).sort();
 		expect(grouped).toEqual(Object.keys(PERMISSION_LABELS).sort());
+	});
+});
+
+describe("permissionGroups", () => {
+	const offered = (residentData: "off" | "demo") =>
+		permissionGroups(residentData).flatMap((g) => g.permissions);
+
+	it("offers no population permission while the switch is off", () => {
+		expect(offered("off").filter((p) => p.startsWith("resident."))).toEqual([]);
+		expect(offered("off")).toContain("village.manage");
+	});
+
+	it("offers all of them otherwise", () => {
+		expect(offered("demo").sort()).toEqual(
+			Object.keys(PERMISSION_LABELS).sort(),
+		);
 	});
 });
 
