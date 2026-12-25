@@ -781,13 +781,14 @@ case "$call" in
     "systemctl start user@1001.service") lacks manager 1 "Job for user@1001.service failed."; touch "$SERVER/started" ;;
     "findmnt --fstab "*) cat "$SERVER/fstab" 2>/dev/null ;;
     "findmnt "*) cat "$SERVER/mounted" 2>/dev/null ;;
+    "swapon "*) ! has swap || cat "$SERVER/swap" ;;
     "curl "*/api/healthz) lacks answer 7 "curl: (7) Failed to connect"; echo '{"status":"ok","version":"1.0.0"}' ;;
     "curl "*) echo 200 ;;
     *) echo "stand-in: nothing for $call" >&2; exit 99 ;;
 esac
 SH
 chmod +x "$unlocking/bin/stand-in"
-for program in id cryptsetup mountpoint mount systemctl findmnt curl; do
+for program in id cryptsetup mountpoint mount systemctl findmnt swapon curl; do
     ln -s stand-in "$unlocking/bin/$program"
 done
 # Spaces side by side, a backslash and signs that a shell would expand.
@@ -1022,6 +1023,30 @@ expect_refused deploy ordinary "needs pranata_encrypted_home: true"
 ANSIBLE_GATHERING=explicit run_playbook deploy --limit locked-old-inventory -e pranata_resident_data=demo
 expect_refused deploy locked-old-inventory "locked-old-inventory is locked: run just unlock locked-old-inventory first"
 echo "  and a deploy refuses resident data where provisioning would"
+
+# A server can get swap after it was provisioned. Without a domain, a deploy
+# that gets past the swap stops there, before it changes anything.
+# deploy_with_swap <mode> <what the server swaps to>
+deploy_with_swap() {
+    echo "$2" >"$unlocking/open/swap"
+    : >"$unlocking/open/calls"
+    ANSIBLE_GATHERING=explicit run_playbook deploy --limit open -e "pranata_resident_data=$1" -e pranata_domain=
+    rm "$unlocking/open/swap"
+}
+# The domain is asked for in a loop, whose failures Ansible words differently.
+expect_past_swap() {
+    grep -qF "Set pranata_domain in your inventory" "$unlocking/deploy.log" ||
+        playbook_failed deploy "does not get past the swap"
+}
+deploy_with_swap demo /swapfile
+expect_refused deploy open "open swaps to /swapfile"
+deploy_with_swap demo /dev/zram0
+expect_past_swap
+grep -q '^swapon ' "$unlocking/open/calls" || playbook_failed deploy "does not ask for swap before it writes demo"
+deploy_with_swap off /swapfile
+expect_past_swap
+if grep -q '^swapon ' "$unlocking/open/calls"; then playbook_failed deploy "asks for swap although no residents are stored"; fi
+echo "  and swap on a disk where it would let residents in"
 
 run_playbook unlock
 # expect_unlocked <server> <report> <steps> <changed>

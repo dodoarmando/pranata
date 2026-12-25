@@ -9,6 +9,12 @@
 - name: Check the resident data switch
   ansible.builtin.import_tasks: resident_data.yml
 
+# A server can get swap after it was provisioned, and api.env is about to say
+# that it may hold residents.
+- name: Check the swap of a server with residents
+  ansible.builtin.import_tasks: swap_checks.yml
+  when: pranata_resident_mode != 'off'
+
 # release.yml renders api.env and migrate.env from these; an empty one would
 # write a broken env file and take the api down.
 - name: Check the variables a release renders
