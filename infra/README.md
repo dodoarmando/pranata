@@ -689,8 +689,10 @@ Below, `<place>` is `/var/lib/pranata/home.luks`, or with a second disk its
    ```
 
 6. Run `just provision <host>` once more. When it passes, destroy the old paper.
-   If it says that the passphrase does not open, you removed the new one: repeat
-   from step 2 with the old one.
+   If it says that the passphrase does not open, repeat the test of step 3 with
+   the new paper. If it opens, only the inventory is wrong: correct it and run
+   again. If not, you removed the new one, and the old one still opens the
+   server: repeat from step 2.
 
 ### When unlocking says something else
 
@@ -1439,17 +1441,19 @@ village.** Step 5 deletes the database it finds there.
    fi
    ```
 
-   If it prints `STOP`, nothing was changed. Make sure that you are on the new
-   VPS; on any other, leave at once. On the new one, an earlier try that stopped
-   half-way leaves a database that cannot be read: start the API as below and
-   begin again at step 4. If you had already seen `0` here, the data is in: go
-   on with step 6. In any other case, do not go on.
-
-   Otherwise run `echo $?` right after the block. It must print `0`: with
-   `set -o pipefail`, the pipe fails when `restic dump` fails, not only when
-   `pg_restore` does. Any other number means the restore did not complete, and
-   left the database empty. Run `systemctl --user start pranata-api.service`,
+   Unless it prints `STOP`, run `echo $?` right after the block. It must print
+   `0`: with `set -o pipefail`, the pipe fails when `restic dump` fails, not only
+   when `pg_restore` does. Any other number means the restore did not complete,
+   and left the database empty. Run `systemctl --user start pranata-api.service`,
    which sets it up again, then begin again at step 4.
+
+   If it prints `STOP`, nothing was changed in the database. Make sure that you
+   are on the new VPS. On any other, step 4 has stopped a village's site: start
+   it again with the `systemctl --user start` command of step 7, then leave. On
+   the new one, an earlier try that stopped half-way leaves a database that
+   cannot be read: start the API as above and begin again at step 4. If `echo $?`
+   had already printed `0`, the data is in: go on with step 6. In any other case,
+   do not go on.
 6. Restore the media directory (`originals/` and `public/`). They belong to a
    subordinate user id, so restore them from inside the user namespace, as the
    backup reads them:
@@ -1570,6 +1574,26 @@ from there.
 - [ ] Delete the scratch VPS, its DNS record, the rehearsal bucket and the
   rehearsal key, and remove the `<host>-rehearsal` entry from the inventory.
 
+### Move the backups to another bucket
+
+For example to a bucket in Indonesia, before the first real resident.
+
+1. Create a new, empty bucket as described under [What to buy or
+   prepare](#what-to-buy-or-prepare), with a key for that bucket only.
+2. In the inventory, put its address in `pranata_restic_repository`, and its key
+   and region in `pranata_restic_env`
+   ([how](#generate-and-encrypt-the-secrets)). Keep `pranata_restic_password`.
+3. Run `just provision <host>`, which creates the repository there. If it stops
+   at `Initialise the restic repository`, the address, key or region is wrong,
+   and backups fail until it passes.
+4. [Run a backup and list the
+   snapshots](#run-a-backup-now-and-list-snapshots), in a new `pranata` shell.
+   The list must hold **only snapshots made since step 3**. If older ones are in
+   it, the server still uses the old bucket: delete nothing, and correct
+   `pranata_restic_repository`.
+5. Only then, and when you no longer need the older snapshots, delete the old
+   bucket and its key.
+
 ## Encrypt an Installation that already runs
 
 This is only for an Installation whose home is not encrypted yet. The role never
@@ -1673,7 +1697,7 @@ This is only for an encrypted server, when the disk check says that
    If it answers `fallocate: fallocate failed: No space left on device`, the
    data is untouched, but the file has grown until `/` is full, and a smaller
    size does not shrink it. Enlarge the VPS's disk at the provider by at least
-   10 GB more, `sudo reboot`, and go on with step 6.
+   10 GB more, `sudo reboot`, check `/` as in step 4, and go on with step 6.
 
 6. Unlock it, then grow the file system:
 
@@ -1684,8 +1708,9 @@ This is only for an encrypted server, when the disk check says that
    ```
 
    The last command shows the new size.
-7. If the inventory sets `pranata_encrypted_home_size`, put the new size there
-   too: a rebuilt server uses it.
+7. If the inventory sets `pranata_encrypted_home_size`, put the file's size
+   there, in whole GiB, as `sudo ls -lh /var/lib/pranata/home.luks` shows it: a
+   rebuilt server uses it.
 
 ## Before the first real resident
 
@@ -1694,11 +1719,8 @@ this release stores residents yet; this prepares the server. Complete all of it
 before anyone types the first one:
 
 - [ ] The VPS and the backup bucket are in Indonesia (PP 71/2019 art. 20), and
-  so is any scratch server that receives a restore, with its bucket. To move a
-  bucket, put a new, empty one in Indonesia and its key in the inventory, run
-  `just provision <host>`, which creates the repository there, and
-  [run a backup](#run-a-backup-now-and-list-snapshots). Delete the old bucket
-  when you no longer need its older snapshots.
+  so is any scratch server that receives a restore, with its bucket. A bucket
+  elsewhere: [move the backups](#move-the-backups-to-another-bucket).
 - [ ] The home is encrypted ([An encrypted server](#an-encrypted-server)).
 - [ ] The passphrase and the restic password are each kept in two places, not
   only on the server or on one computer.
