@@ -324,7 +324,7 @@ all:
           # pranata_encrypted_home_passphrase: CHANGE-ME-with-ansible-vault
           # The volume is a file that takes three quarters of the disk. Name an
           # empty second disk to use that instead, or a size in GiB for the file.
-          # pranata_encrypted_home_device: /dev/vdb
+          # pranata_encrypted_home_device: /dev/disk/by-id/virtio-1a2b3c4d
           # pranata_encrypted_home_size: 40
           # Whose residents this Installation may hold: "off" none (the default),
           # "demo" invented ones on staging, "real" the village's own. "demo" and
@@ -583,24 +583,56 @@ The role never converts a server that already holds data; for that, see
    ```
 
 5. The VPS must have no swap on a disk, and many images come with some. On the
-   VPS, this prints nothing when there is none:
+   VPS, both commands print nothing when there is none. The first shows the swap
+   in use, the second what `/etc/fstab` turns on again at the next boot:
 
    ```sh
    sudo swapon --show
+   findmnt --fstab --types swap
    ```
 
-   Otherwise turn it off with `sudo swapoff -a`, and delete the swap line from
-   `/etc/fstab` so that it stays off. Swap on `zram` is fine.
+   Otherwise turn it off with `sudo swapoff -a`, **and** delete the swap line
+   from `/etc/fstab`. Provisioning refuses either one. Swap on `zram` is fine.
 
 6. Only for a **second disk**: name it by its stable path, so that a reboot that
    renames the disks changes nothing. On the VPS, `ls -l /dev/disk/by-id/`
    shows which path points to the empty disk (`lsblk` shows its size). Set
    `pranata_encrypted_home_device: /dev/disk/by-id/<name>`. The disk must be
-   empty; provisioning refuses one that holds anything. Never attach a
-   provider's snapshot of this disk next to the original: both carry the same
-   identity.
+   empty. Provisioning refuses one on which it recognises something, such as a
+   file system or a partition table. A disk encrypted by another program looks
+   empty to it: **make sure yourself that nothing on the disk is needed.** Never
+   attach a provider's snapshot of this disk next to the original: both carry
+   the same identity.
 
-Then [provision](#provision) as usual.
+Then [provision](#provision) as usual, and
+[try the paper](#after-the-first-provision-try-the-paper).
+
+### After the first provision: try the paper
+
+You typed the passphrase into `read` without seeing it, and nobody has yet typed
+it from the paper. Do that now, **before anything is entered**, while a mistake
+costs nothing. Reboot the server and unlock it by hand, not with `just unlock`,
+which takes the passphrase from the inventory:
+
+```sh
+ssh -t <ansible_user>@<vps-ip> sudo reboot
+```
+
+Wait a minute or two until SSH answers again, then:
+
+```sh
+ssh -t <ansible_user>@<vps-ip> sudo pranata-unlock
+```
+
+At the prompt, type the words from the paper. It must print
+`pranata-unlock: the encrypted home is open and Pranata is starting`.
+
+If it says `that passphrase does not open the encrypted home`, run it again and
+type slowly. If it still does, the paper and the server differ. Start again while
+that is cheap: reinstall the VPS (with a second disk, also delete that disk at
+the provider and create a new one), run `ssh-keygen -R <vps-ip>` on your
+computer, create the [sudo user](#a-non-root-sudo-user-on-the-vps) again, redo
+[the steps above](#before-the-first-provision) and [provision](#provision).
 
 ### After a reboot: unlock it
 
@@ -692,9 +724,12 @@ Below, `<place>` is `/var/lib/pranata/home.luks`, or with a second disk its
    is not on the volume: the old one still opens the server, so keep both papers
    and repeat from step 2. If it passes, run `just provision <host>`; should that
    say that the passphrase does not open, only the inventory is wrong: correct it
-   and run again. Last, run the test with the old passphrase, which must now
-   answer `No key available with this passphrase.` (otherwise repeat step 5).
-   Only then destroy the old paper.
+   and run again. Last, run the test with the old passphrase, typed from the old
+   paper, which must now answer `No key available with this passphrase.`
+   (otherwise repeat step 5).
+7. At the VPS provider, delete the snapshots and images of the VPS, and of a
+   second disk, that were made before this change: they still open with the old
+   passphrase. Only then destroy the old paper.
 
 ### When unlocking says something else
 
@@ -705,13 +740,14 @@ Below, `<place>` is `/var/lib/pranata/home.luks`, or with a second disk its
 | `no passphrase was given` | Run it again and type the words. |
 | `run it with sudo` | `sudo pranata-unlock`. |
 | `provisioning never finished on this server` | Run `just provision <host>`. |
+| `warning: swap on a disk is in use` | The server is open. Run the `sudo swapoff` command the message gives, and delete the swap line from `/etc/fstab`, or the swap comes back at the next reboot. |
 | `has an encrypted home, but pranata_encrypted_home` or `Set pranata_encrypted_home_passphrase in your inventory` | Your copy of the inventory is old. Add the variables the message names. |
 | `has no encrypted home, so nothing is locked` | Nothing to do: this server's site comes back by itself. |
 | `has no encrypted home yet` | Run `just provision <host>`. |
 | `has no /usr/local/sbin/pranata-unlock` | Run `just provision <host>`, which opens the home and installs it. |
 | `is not attached` | The second disk is missing. Attach it at the VPS provider, then unlock again. |
 | `which holds the encrypted home, is not there` | The volume's file is missing. Look with the command the message gives. Change nothing else; [restore from the backup](#disaster-restore-onto-a-fresh-vps) if it is gone. |
-| `its file system could not be mounted` | Run `sudo e2fsck -f /dev/mapper/pranata-home`, then `sudo pranata-unlock`. |
+| `its file system could not be mounted` | Only while the home is not mounted (`findmnt /home/pranata` prints nothing): run `sudo e2fsck -f /dev/mapper/pranata-home`, then `sudo pranata-unlock`, or `just provision <host>` if provisioning said this. |
 | `could not open`, or `Could not unlock` | Read the words after it and above it. |
 | `but Pranata did not start` | Run the `sudo systemctl status` command the message gives. |
 | `has no pranata-api unit` | The home is open, but no provisioning ever finished: run `just provision <host>`. |
@@ -825,6 +861,9 @@ The project's own release checks (`tools/ci/previous-release.sh`) look the
 images up without logging in, so they work only while the packages are public.
 
 ### Check that the site answers
+
+On an encrypted server, first [try the passphrase from the
+paper](#after-the-first-provision-try-the-paper).
 
 Before you use the Access Link, open `https://<your-domain>/api/healthz` in a
 browser. It must show `{"status":"ok","version":"<version>"}`, with the version
@@ -1307,7 +1346,9 @@ snapshots (`pranata_backup_keep`): the newest snapshot of each of the newest 7
 days, 4 ISO weeks and 12 months, plus the oldest snapshot while the repository
 spans fewer than 12 months. The rest are pruned after each backup.
 `backup.sh --forget-only` applies the policy without taking a backup, and
-`just infra-test` checks it against 130 snapshots over 15 months.
+`just infra-test` checks it against 130 snapshots over 15 months. Before each
+backup the script runs `restic unlock`, which removes the lock that an
+interrupted restic left in the repository.
 
 The whole media directory is backed up, the private originals and the public
 image variants, together with the database.
@@ -1465,10 +1506,13 @@ village.** Step 5 deletes the database it finds there.
    podman unshare restic restore --tag pranata latest \
      --include /home/pranata/media --target /home/pranata/restore-tmp
    podman unshare mkdir -p /home/pranata/media
-   podman unshare cp -a /home/pranata/restore-tmp/home/pranata/media/. \
+   podman unshare cp -alf /home/pranata/restore-tmp/home/pranata/media/. \
      /home/pranata/media/
    podman unshare rm -rf /home/pranata/restore-tmp
    ```
+
+   `cp -al` makes links, not a second copy, so the files do not need their space
+   twice. If this step stops half-way, run it again from the first command.
 
    If the snapshot has no media directory (nothing had been uploaded yet), the
    restore finds nothing to include; skip this whole step.
@@ -1484,7 +1528,10 @@ village.** Step 5 deletes the database it finds there.
    sessions and Access Link.
 8. Open the `pranata` shell again (step 3), start a backup
    (`systemctl --user start pranata-backup.service`) and confirm with
-   `restic snapshots --tag pranata` that a new snapshot appears.
+   `restic snapshots --tag pranata` that a new snapshot appears. On an encrypted
+   server, then [try the passphrase from the
+   paper](#after-the-first-provision-try-the-paper), and restore again if it
+   made you reinstall the VPS.
 
 What is not automated, and what to expect:
 
@@ -1638,8 +1685,10 @@ make sure that the restic password is saved outside the VPS.
 5. On a **new** VPS, follow [Disaster restore onto a fresh
    VPS](#disaster-restore-onto-a-fresh-vps) from its step 1, with the ID you
    wrote down in place of `latest` in its steps 5 and 6.
-6. Sign in, and open a news photo and a document. Then tell the staff that
-   they can go on; from now on, do not give up as step 3 describes.
+6. Sign in, and open a news photo and a document. [Try the passphrase from the
+   paper](#after-the-first-provision-try-the-paper), if you have not. Then tell
+   the staff that they can go on; from now on, do not give up as step 3
+   describes.
 7. [Change the backup's credentials](#change-the-backups-credentials).
 8. A few days later, delete the old VPS with its disks and snapshots.
 
@@ -1660,7 +1709,9 @@ ones too, until both are changed. Do all of this in one sitting.
 3. On the new VPS, in a new [`pranata` shell](#what-runs), run the command
    below. At `enter new password:` and `enter password again:`, paste the new
    password. Then `exit`: this shell still holds the old one. (If it says
-   `wrong password or no key found` instead, it was changed already: go on.)
+   `wrong password or no key found` instead, it was changed already: go on. If
+   it says that the repository is already locked, run `restic unlock` and try
+   again.)
 
    ```sh
    restic key passwd
@@ -1713,7 +1764,8 @@ This is only for an encrypted server, when the disk check says that
    df -h /home/pranata
    ```
 
-   The last command shows the new size.
+   The last command shows the new size. Do not run `sudo e2fsck -f` here: it is
+   only for a home that is not mounted, and this one is.
 7. If the inventory sets `pranata_encrypted_home_size`, put the file's size
    there, in whole GiB, as `sudo ls -lh /var/lib/pranata/home.luks` shows it: a
    rebuilt server uses it.
@@ -1881,9 +1933,10 @@ into the VPS.
 | ---------------- | ------------- |
 | `is locked: run just unlock` | [Unlock it](#after-a-reboot-unlock-it), then run the command again. |
 | `to at least 20 characters` or `is still the placeholder` | Set a passphrase of your own ([Before the first provision](#before-the-first-provision)). |
-| `swaps to` | Turn the swap off ([step 5](#before-the-first-provision)). |
+| `swaps to a disk` | The message names the swap in use and what `/etc/fstab` turns on at boot. Turn it off and delete its line ([step 5](#before-the-first-provision)). |
+| `the role does not take encryption away` | The server is encrypted and the inventory no longer says so. Set `pranata_encrypted_home: true` again, with the passphrase and, for a second disk, `pranata_encrypted_home_device`. **Keep the passphrase.** To give up encryption, see below this table. |
 | `is mounted from` | The home is on a disk that is not encrypted. Do what the message says, only after you know what is on that disk. |
-| `already holds data` or `was provisioned without an encrypted home` | [Encrypt an Installation that already runs](#encrypt-an-installation-that-already-runs). A new server with no village data yet: reinstall the VPS. |
+| `already holds data` or `was provisioned without an encrypted home` | [Encrypt an Installation that already runs](#encrypt-an-installation-that-already-runs). A new server with no village data yet: reinstall the VPS. A disk mounted there counts too, even one with only an empty `lost+found`: if nothing on it is needed, unmount it, remove its line from `/etc/fstab` and run again. |
 | `does not have; lsblk there lists its disks` | `pranata_encrypted_home_device` names no disk of this VPS. |
 | `cannot be read, so nobody can tell` | The disk has a fault. Ask the provider before you go on. |
 | `and the role formats only` | That disk or file is not empty. Name an empty disk. |
@@ -1894,7 +1947,17 @@ into the VPS.
 | `use off, demo or real` | Correct `pranata_resident_data`. |
 | `needs pranata_encrypted_home: true` | `demo` and `real` need an encrypted home. |
 | `must be in Indonesia` | `real` needs both country variables to be `ID`, truthfully. |
-| `Operation not permitted` below `/home/pranata` | The server is locked: the empty mount point is protected, so that nothing lands on the unencrypted disk. [Unlock it](#after-a-reboot-unlock-it). Only if you are giving up encryption on this server, run `sudo chattr -i /home/pranata` first. |
+| `its file system could not be mounted` | See [When unlocking says something else](#when-unlocking-says-something-else). |
+| `Operation not permitted` below `/home/pranata` | The server is locked: the empty mount point is protected, so that nothing lands on the unencrypted disk. [Unlock it](#after-a-reboot-unlock-it). |
+
+To give up encryption, which only a website-only Installation can, do not change
+the server: move to a new VPS. Follow steps 1 to 3 of [Encrypt an Installation
+that already runs](#encrypt-an-installation-that-already-runs), remove
+`pranata_encrypted_home` from the inventory entry (and `pranata_resident_data`,
+which needs encryption), then [restore onto the new
+VPS](#disaster-restore-onto-a-fresh-vps), with the snapshot ID you noted in
+place of `latest`. Keep the passphrase until the old VPS
+is deleted.
 
 ### The boot loader names the wrong disk
 
