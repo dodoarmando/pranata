@@ -179,7 +179,11 @@ all:
       pranata_encrypted_home_file: $servers/place
       signatures: "{{ luks }}"
       label: pranata-home
-    luks-disk: { pranata_encrypted_home_device: $servers/place, signatures: "{{ luks }}", label: pranata-home }
+    luks-disk:
+      pranata_encrypted_home_device: $servers/place
+      signatures: "{{ luks }}"
+      label: pranata-home
+      uuid: 11111111-2222-3333-4444-555555555555
     # wipefs finds nothing when it cannot read. The volume of a village is on both.
     locked-volume-found-once:
       fstab: /dev/mapper/pranata-home
@@ -192,6 +196,7 @@ all:
       signatures: "{{ luks }}"
       signatures_later: ""
       label: pranata-home
+      uuid: 11111111-2222-3333-4444-555555555555
     unreadable-start: { pranata_encrypted_home_device: $servers/place, unreadable: head }
     unreadable-end: { pranata_encrypted_home_device: $servers/place, unreadable: tail }
     home-with-data: { pranata_home: $servers/full }
@@ -239,13 +244,13 @@ import json
 import yaml
 
 # The checks run on their own below; the others need root. When pranata-unlock is
-# installed matters, so a stand-in writes that down.
+# installed, and for which place, matters, so a stand-in writes that down.
 skipped = {"ansible.builtin.import_tasks", "ansible.builtin.apt", "ansible.builtin.file", "ansible.posix.mount"}
 with open("infra/roles/pranata/tasks/encrypted_home.yml", encoding="utf-8") as file:
     tasks = [task for task in yaml.safe_load(file) if not skipped & task.keys()]
 for task in tasks:
     if task.pop("ansible.builtin.template", None):
-        task["ansible.builtin.command"] = {"argv": ["install-pranata-unlock"]}
+        task["ansible.builtin.command"] = {"argv": ["install-pranata-unlock", "{{ pranata_unlock_place }}"]}
 print(json.dumps(tasks))
 PY
 cat >"$servers/play.yml" <<YAML
@@ -306,6 +311,11 @@ expect_steps "luksFormat open open install mkfs.ext4 config" blank-file
 expect_steps "open open install mkfs.ext4 config" unfinished-volume
 expect_steps "open open install" locked-volume locked-volume-found-once luks-disk luks-disk-found-once
 expect_steps "open install" open-volume
+# A disk can have another name after a reboot, and another disk its old one.
+for installed in "luks-disk /dev/disk/by-uuid/11111111-2222-3333-4444-555555555555" "locked-volume $servers/place"; do
+    grep -qxF "install-pranata-unlock ${installed#* }" "$servers/calls/${installed%% *}" ||
+        encrypted_home_failed "pranata-unlock on ${installed%% *} does not look for the volume at ${installed#* }"
+done
 # pranata-unlock would look for the home on that disk after the next reboot.
 if ! grep -F "fatal: [another-luks-disk]: FAILED!" "$work/encrypted-home.log" | grep -qF "does not open the encrypted home on another-luks-disk" ||
     [ "$(steps another-luks-disk)" != open ]; then
@@ -715,11 +725,9 @@ done
 # shellcheck disable=SC2016
 passphrase='kuda  hujan\pasar * $HOME'
 printf %s "$passphrase" >"$unlocking/passphrase"
-render pranata-unlock.sh.j2 "$unlocking/pranata-unlock" "{\"pranata_encrypted_home_file\":\"$unlocking/home.luks\"}"
-render pranata-unlock.sh.j2 "$unlocking/pranata-unlock-gone" "{\"pranata_encrypted_home_file\":\"$unlocking/gone.luks\"}"
-# No machine has the first; every machine has the second, which is another disk.
-render pranata-unlock.sh.j2 "$unlocking/pranata-unlock-no-disk" '{"pranata_encrypted_home_device":"/dev/no-such-disk"}'
-render pranata-unlock.sh.j2 "$unlocking/pranata-unlock-other-disk" '{"pranata_encrypted_home_device":"/dev/null"}'
+render pranata-unlock.sh.j2 "$unlocking/pranata-unlock" "{\"pranata_unlock_place\":\"$unlocking/home.luks\"}"
+render pranata-unlock.sh.j2 "$unlocking/pranata-unlock-no-file" "{\"pranata_unlock_place\":\"$unlocking/gone.luks\"}"
+render pranata-unlock.sh.j2 "$unlocking/pranata-unlock-no-disk" '{"pranata_unlock_place":"/dev/disk/by-uuid/no-such-volume"}'
 chmod +x "$unlocking/pranata-unlock"*
 # steps <server>: what was done to it, without the calls that only read.
 unlock_steps() {
@@ -758,11 +766,9 @@ expect_unlock 1 "open" "could not open $unlocking/home.luks" "no-volume" "$passp
 grep -qF "Device is not a valid LUKS device." "$unlocking/log" ||
     { echo "check-infra: pranata-unlock hides why cryptsetup failed" >&2; exit 1; }
 expect_unlock 1 "" "$unlocking/gone.luks, which holds the encrypted home, is not there. Look for it with: sudo ls -l $unlocking" \
-    "" "$passphrase" pranata-unlock-gone
-# After a reboot a disk can have another name, and another disk its old one.
-other_name="A disk can get another name with a reboot: lsblk --fs lists them, and the encrypted home is the one labelled pranata-home"
-expect_unlock 1 "" "/dev/no-such-disk, which holds the encrypted home, is not there. $other_name" "" "$passphrase" pranata-unlock-no-disk
-expect_unlock 1 "open" "could not open /dev/null. $other_name" "no-volume" "$passphrase" pranata-unlock-other-disk
+    "" "$passphrase" pranata-unlock-no-file
+no_disk="the disk with the encrypted home, /dev/disk/by-uuid/no-such-volume, is not attached"
+expect_unlock 1 "" "$no_disk" "" "$passphrase" pranata-unlock-no-disk
 # mount ends with 32, which must not pass for one of the script's own.
 broken="the volume is open, but its file system could not be mounted. Check it with: sudo e2fsck -f /dev/mapper/pranata-home"
 expect_unlock 1 "open mount" "$broken" "no-file-system" "$passphrase"
@@ -838,7 +844,7 @@ server open-old-inventory "in-home fstab open mounted"
 server locked "on-volume fstab" "$encrypted"
 server locked-old-inventory "on-volume fstab"
 server locked-and-incomplete "on-volume fstab" "$encrypted, pranata_domain: ''"
-server locked-disk-gone "on-volume fstab" "$encrypted, pranata_encrypted_home_device: /dev/no-such-disk, script: $unlocking/pranata-unlock-no-disk"
+server locked-disk-gone "on-volume fstab" "$encrypted, script: $unlocking/pranata-unlock-no-disk"
 server not-encrypted "in-home" "$encrypted, pranata_encrypted_home_file: $unlocking/gone.luks"
 server not-encrypted-second-disk "in-home" "$encrypted, pranata_encrypted_home_device: $unlocking/home.luks"
 server not-encrypted-own-disk "in-home own-disk" "$encrypted"
@@ -922,7 +928,7 @@ expect_unlocked locked "Unlocked locked; Pranata 1.0.0 answers." "open mount sys
 expect_unlocked open "open was open already; Pranata 1.0.0 answers." "systemctl start" 0
 expect_refused unlock ordinary "ordinary has no encrypted home"
 expect_refused unlock locked-old-inventory "locked-old-inventory has an encrypted home, but pranata_encrypted_home is not true for it in your inventory"
-expect_refused unlock locked-disk-gone "/dev/no-such-disk, which holds the encrypted home, is not there. $other_name"
+expect_refused unlock locked-disk-gone "$no_disk"
 for server in not-encrypted not-encrypted-second-disk not-encrypted-own-disk never-provisioned provision-stopped; do
     expect_refused unlock "$server" "$server has no encrypted home yet: just provision $server makes one, or says why it cannot"
 done
