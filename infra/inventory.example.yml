@@ -49,6 +49,18 @@ all:
             # The bucket's region, if the provider names one (restic assumes
             # us-east-1 otherwise).
             # AWS_DEFAULT_REGION: <bucket-region>
+          # Keeps everything Pranata stores on an encrypted volume. After every
+          # reboot someone has to open it with the passphrase before the site
+          # answers again. Decide before the first provision: the role never
+          # hides or converts a home that holds data.
+          # pranata_encrypted_home: true
+          # At least 20 characters. You may have to type it on a phone, so prefer
+          # a few random words.
+          # pranata_encrypted_home_passphrase: CHANGE-ME-with-ansible-vault
+          # The volume is a file that takes three quarters of the disk. Name an
+          # empty second disk to use that instead, or a size in GiB for the file.
+          # pranata_encrypted_home_device: /dev/vdb
+          # pranata_encrypted_home_size: 40
           # Optional monitoring pings.
           pranata_monitor_ping_urls:
             backup: https://monitor.example/ping/village-a-backup

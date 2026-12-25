@@ -1,0 +1,51 @@
+---
+# What the Pranata user needs when its home is an encrypted volume (D-64). Runs
+# after the user exists and before lingering starts its systemd manager.
+- name: Learn the user's runtime directory
+  ansible.builtin.import_tasks: user_env.yml
+
+# The file system of a new volume belongs to root, and useradd leaves a home
+# that is there already as it is.
+- name: Give the home to the Pranata user
+  ansible.builtin.file:
+    path: "{{ pranata_home }}"
+    state: directory
+    owner: "{{ pranata_user }}"
+    group: "{{ pranata_user }}"
+    mode: "0700"
+
+- name: Learn the name of the home's mount unit
+  ansible.builtin.command:
+    argv: [systemd-escape, --path, --suffix=mount, "{{ pranata_home }}"]
+  register: pranata_home_mount_name
+  changed_when: false
+
+- name: Create the directory for the drop-in of the user's manager
+  ansible.builtin.file:
+    path: "/etc/systemd/system/user@{{ pranata_uid }}.service.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# RequiresMountsFor= would pull the mount in at boot and wait 90 s for a volume
+# that nobody has opened.
+- name: Keep the user's services from starting without the home
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/user@{{ pranata_uid }}.service.d/pranata-home.conf"
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # Managed by Ansible. The user's services live in the encrypted home, so they
+      # wait until it is mounted; pranata-unlock starts them (D-64).
+      [Unit]
+      ConditionPathIsMountPoint={{ pranata_home }}
+      After={{ pranata_home_mount_unit }}
+  vars:
+    pranata_home_mount_unit: "{{ pranata_home_mount_name.stdout }}"
+
+# On every run: one that stopped after writing the file never loaded it.
+- name: Load the drop-in
+  ansible.builtin.systemd:
+    daemon_reload: true

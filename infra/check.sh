@@ -103,6 +103,155 @@ fi
 grep -qF "pranata_public_ip is 2001:db8::zz, which is not an IP address" "$work/dns-check.log" ||
     { cat "$work/dns-check.log" >&2; echo "check-infra: the DNS check did not say that the public address is not one" >&2; exit 1; }
 echo "  compares IPv6 addresses however they are written, and names a public address that is none"
+
+# A home with data must not be hidden or written over, a disk in use not be
+# formatted, and memory not be written to an unencrypted disk (D-64). Every host
+# below is one case; stand-ins answer for what its server mounts, swaps to, keeps
+# on the volume's place and has open, so none of this needs root or a disk.
+echo "check-infra: the checks of the encrypted home"
+servers="$work/servers"
+mkdir -p "$servers/bin" "$servers/empty" "$servers/full"
+touch "$servers/full/.profile" "$servers/place"
+ln -s full "$servers/link"
+cat >"$servers/bin/findmnt" <<'SH'
+#!/bin/sh
+# What is mounted on the home, or what fstab has for it; exits 1 for nothing.
+case " $* " in *" --fstab "*) answer="$STAND_IN_FSTAB" ;; *) answer="$STAND_IN_MOUNTED" ;; esac
+[ -n "$answer" ] && echo "$answer"
+SH
+cat >"$servers/bin/swapon" <<'SH'
+#!/bin/sh
+[ -z "$STAND_IN_SWAP" ] || printf '%s\n' $STAND_IN_SWAP
+SH
+cat >"$servers/bin/wipefs" <<'SH'
+#!/bin/sh
+[ -z "$STAND_IN_SIGNATURES" ] || printf '%s\n' $STAND_IN_SIGNATURES
+SH
+cat >"$servers/bin/dmsetup" <<'SH'
+#!/bin/sh
+[ -n "$STAND_IN_OPEN" ] || { echo "Device does not exist." >&2; exit 1; }
+echo "$STAND_IN_OPEN"
+SH
+cat >"$servers/bin/blkid" <<'SH'
+#!/bin/sh
+# The UUID of the volume on its place; exits 2 for none.
+[ -n "$STAND_IN_UUID" ] || exit 2
+echo "$STAND_IN_UUID"
+SH
+chmod +x "$servers/bin/"*
+cat >"$servers/inventory.yml" <<YAML
+all:
+  vars:
+    ansible_connection: local
+    pranata_home: $servers/empty
+    pranata_encrypted_home_file: $servers/absent
+    # 20 characters, the fewest it may have.
+    pranata_encrypted_home_passphrase: enam kata acak desa.
+  hosts:
+    no-home-yet: { pranata_home: $servers/absent }
+    empty-home: {}
+    # As a run leaves it that stops before it formats the volume.
+    blank-file: { pranata_encrypted_home_file: $servers/place }
+    open-volume:
+      pranata_home: $servers/full
+      mounted: /dev/mapper/pranata-home
+      fstab: /dev/mapper/pranata-home
+      pranata_encrypted_home_file: $servers/place
+      signatures: crypto_LUKS crypto_LUKS
+      uuid: 11111111-2222-3333-4444-555555555555
+      open: CRYPT-LUKS2-11111111222233334444555555555555-pranata-home
+    locked-volume:
+      fstab: /dev/mapper/pranata-home
+      pranata_encrypted_home_file: $servers/place
+      signatures: crypto_LUKS crypto_LUKS
+    swap-in-memory: { swap: /dev/zram0 }
+    luks-disk: { pranata_encrypted_home_device: $servers/place, signatures: crypto_LUKS crypto_LUKS }
+    home-with-data: { pranata_home: $servers/full }
+    home-behind-a-link: { pranata_home: $servers/link }
+    home-on-another-disk: { mounted: /dev/vdb1 }
+    # A new disk was added to the inventory of a server that runs.
+    another-volume-is-open:
+      pranata_home: $servers/full
+      mounted: /dev/mapper/pranata-home
+      pranata_encrypted_home_device: $servers/place
+      signatures: crypto_LUKS crypto_LUKS
+      uuid: 99999999-2222-3333-4444-555555555555
+      open: CRYPT-LUKS2-11111111222233334444555555555555-pranata-home
+    blank-disk-while-open:
+      pranata_encrypted_home_device: $servers/place
+      open: CRYPT-LUKS2-11111111222233334444555555555555-pranata-home
+    # LVM names the volume "home" of a group "pranata" as cryptsetup would.
+    home-on-lvm:
+      pranata_home: $servers/full
+      mounted: /dev/mapper/pranata-home
+      open: LVM-kGmTZcRjyBzN4H1vWq8sXoUe2LdPfA7i
+    volume-gone: { fstab: /dev/mapper/pranata-home }
+    volume-blank: { fstab: /dev/mapper/pranata-home, pranata_encrypted_home_file: $servers/place }
+    swap-file: { swap: /dev/zram0 /swapfile }
+    ext4-disk: { pranata_encrypted_home_device: $servers/place, signatures: ext4 }
+    no-such-disk: { pranata_encrypted_home_device: $servers/absent }
+    passphrase-of-19: { pranata_encrypted_home_passphrase: kata sandi terlalu. }
+    # Without quotes YAML reads this as an octal number and gives the role
+    # 96374504495306324343, which nobody has on paper.
+    passphrase-of-digits: { pranata_encrypted_home_passphrase: 012345670123456701234567 }
+    passphrase-of-two-lines: { pranata_encrypted_home_passphrase: "enam kata acak\nmilik satu desa" }
+    passphrase-with-a-last-space: { pranata_encrypted_home_passphrase: "enam kata acak milik satu desa " }
+YAML
+cat >"$servers/checks.yml" <<'YAML'
+- name: Run the checks of the encrypted home
+  hosts: all
+  gather_facts: false
+  environment:
+    STAND_IN_MOUNTED: "{{ mounted | default('') }}"
+    STAND_IN_FSTAB: "{{ fstab | default('') }}"
+    STAND_IN_SWAP: "{{ swap | default('') }}"
+    STAND_IN_SIGNATURES: "{{ signatures | default('') }}"
+    STAND_IN_OPEN: "{{ open | default('') }}"
+    STAND_IN_UUID: "{{ uuid | default('') }}"
+  tasks:
+    - name: Check the encrypted home can be set up
+      ansible.builtin.include_role:
+        name: pranata
+        tasks_from: encrypted_home_checks
+YAML
+PATH="$servers/bin:$PATH" ansible-playbook -i "$servers/inventory.yml" "$servers/checks.yml" >"$work/home-checks.log" 2>&1 || true
+# home_check_failed <what is wrong>
+home_check_failed() {
+    cat "$work/home-checks.log" >&2
+    echo "check-infra: $1" >&2
+    exit 1
+}
+# Accepted means every check ran, and none changed anything.
+for server in no-home-yet empty-home blank-file open-volume locked-volume swap-in-memory luks-disk; do
+    grep -Eq "^$server +: ok=[1-9][0-9]* +changed=0 +unreachable=0 +failed=0 " "$work/home-checks.log" ||
+        home_check_failed "the checks of the encrypted home refuse $server"
+done
+# expect_home_refusal <server> <message>
+expect_home_refusal() {
+    local refusal
+    refusal="$(grep -F "fatal: [$1]: FAILED!" "$work/home-checks.log")" ||
+        home_check_failed "the checks of the encrypted home accept $1"
+    grep -qF "$2" <<<"$refusal" || home_check_failed "the refusal of $1 does not say: $2"
+}
+expect_home_refusal home-with-data "already holds data"
+expect_home_refusal home-behind-a-link "already holds data"
+expect_home_refusal home-on-another-disk "is mounted from /dev/vdb1"
+expect_home_refusal another-volume-is-open "is not the volume on $servers/place"
+expect_home_refusal blank-disk-while-open "is not the volume on $servers/place"
+expect_home_refusal home-on-lvm "is not the volume on $servers/absent"
+expect_home_refusal volume-gone "$servers/absent does not exist"
+expect_home_refusal volume-blank "$servers/place holds no volume"
+expect_home_refusal swap-file "swaps to /swapfile"
+expect_home_refusal ext4-disk "holds ext4"
+expect_home_refusal no-such-disk "pranata_encrypted_home_device"
+for server in passphrase-of-19 passphrase-of-digits passphrase-of-two-lines passphrase-with-a-last-space; do
+    expect_home_refusal "$server" pranata_encrypted_home_passphrase
+done
+if grep -n 'enam kata acak\|kata sandi terlalu' "$work/home-checks.log" >&2; then
+    home_check_failed "the checks of the encrypted home print a passphrase"
+fi
+echo "  accept a new, an open and a locked server; name what stands in the way on others"
+
 # A deploy renders the env files from these, so it must stop at its first task
 # with the role's own message, not render an empty value or a traceback (D-50).
 # Explicit gathering: the check needs no facts, and gathering would need sudo.
