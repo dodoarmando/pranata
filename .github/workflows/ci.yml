@@ -313,8 +313,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
+      # A server that fails must not cancel the other one, whose logs would be lost.
+      fail-fast: false
       matrix:
-        server: [plain]
+        server: [plain, encrypted]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -328,7 +330,10 @@ jobs:
         with:
           name: images
       - run: just images-load
+      # Below the job's limit: a machine that hangs then fails this step, and the
+      # logs are still uploaded.
       - run: just infra-vm-test ${{ matrix.server }}
+        timeout-minutes: 30
         env:
           PRANATA_SKIP_IMAGES: "1"
       - if: failure()
