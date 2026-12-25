@@ -7518,6 +7518,51 @@
 				]
 			}
 		},
+		"/api/admin/population/lists": {
+			"get": {
+				"tags": ["population"],
+				"summary": "The lists of the family card, in Dukcapil's order.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`.",
+				"operationId": "getPopulationLists",
+				"responses": {
+					"200": {
+						"description": "Every list",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PopulationLists"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/population/status": {
 			"get": {
 				"tags": ["population"],
@@ -14475,6 +14520,19 @@
 				},
 				"additionalProperties": false
 			},
+			"Choice": {
+				"type": "object",
+				"description": "A value of a list and the words to show for it.",
+				"required": ["value", "label"],
+				"properties": {
+					"label": {
+						"type": "string"
+					},
+					"value": {
+						"type": "string"
+					}
+				}
+			},
 			"ContactCategory": {
 				"type": "object",
 				"description": "A Contact Category as the admin screen shows it.",
@@ -16776,6 +16834,26 @@
 				},
 				"additionalProperties": false
 			},
+			"Occupation": {
+				"type": "integer",
+				"format": "int32",
+				"description": "An occupation of form F-1.01, by its number (see `data/SOURCE.md`).",
+				"maximum": 99,
+				"minimum": 1
+			},
+			"OccupationChoice": {
+				"type": "object",
+				"description": "An occupation, whose value is its number.",
+				"required": ["value", "label"],
+				"properties": {
+					"label": {
+						"type": "string"
+					},
+					"value": {
+						"$ref": "#/components/schemas/Occupation"
+					}
+				}
+			},
 			"OfficeContact": {
 				"type": "object",
 				"description": "Where the office can be reached. Every part is optional.",
@@ -17212,6 +17290,70 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"PopulationLists": {
+				"type": "object",
+				"description": "Every list of the family card. The web keeps no words of its own, so the\nscreen and the print say the same.",
+				"required": [
+					"sex",
+					"relationship",
+					"marital_status",
+					"religion",
+					"education",
+					"occupation",
+					"citizenship",
+					"reads"
+				],
+				"properties": {
+					"citizenship": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/Choice"
+						}
+					},
+					"education": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/Choice"
+						}
+					},
+					"marital_status": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/Choice"
+						}
+					},
+					"occupation": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/OccupationChoice"
+						}
+					},
+					"reads": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/Choice"
+						}
+					},
+					"relationship": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/Choice"
+						}
+					},
+					"religion": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/Choice"
+						}
+					},
+					"sex": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/Choice"
+						}
+					}
+				}
 			},
 			"PopulationStatus": {
 				"type": "object",

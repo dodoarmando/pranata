@@ -89,3 +89,26 @@ python3 -I tools/region-codes/build.py /tmp/wilayah.sql apps/api/data/region-cod
 
 `tools/region-codes/build.py` keeps only 4-segment village codes, joins the
 parent names, sorts by code and writes a deterministic gzip (mtime 0).
+
+# Occupation list
+
+`occupations.csv` holds the occupations of the family card with Dukcapil's
+numbers, 1 to 99. Columns: `code,label`. The labels are spelled as printed,
+including *Pertenakan*, *Penterjemah* and *Atlit*; a line break inside a label
+and the blank after `Lainnya,` are dropped.
+
+## Source
+
+- Form F-1.01 of Permendagri 109/2019, page 2 of the file, number 31
+  *Jenis Pekerjaan*.
+- Copy of the Dinas Kependudukan dan Pencatatan Sipil of Kota Bandar Lampung:
+  <https://disdukcapil.bandarlampungkota.go.id/uploads/media/52eb5db89d9fd4eeae8de9c835e2b286.pdf>
+- SHA-256 of that file:
+  `e47dce3e411a6ebcee40dd4aa9e5daa2e56f7a75b7e1a7c2c591ce7e20e926b5`
+- Retrieved: 2026-12-25, through a scraping service that returned the file.
+
+## Verification
+
+Compared on 2026-12-25 with the page. Every number stands once. The text layer
+of the PDF (`pdftotext -layout`) holds each number beside its label, except 6,
+53, 54 and 55, which wrap onto a second line and were read on the page.
