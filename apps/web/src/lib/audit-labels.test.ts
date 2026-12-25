@@ -107,6 +107,7 @@ const EXAMPLES: Record<
 		["announcement", "Created announcement Posyandu", "Pengumuman Posyandu"],
 	],
 	"Created event {}": [["event", "Created event Rapat RT", "Agenda Rapat RT"]],
+	"Created family": [["family", "Created family", "Keluarga"]],
 	"Created hamlet {}": [
 		["region_unit", "Created hamlet Makmur", "Wilayah Makmur"],
 	],
@@ -144,6 +145,7 @@ const EXAMPLES: Record<
 	"Created quick link {}": [
 		["quick_link", "Created quick link Kontak", "Tautan cepat Kontak"],
 	],
+	"Created resident": [["resident", "Created resident", "Penduduk"]],
 	"Created role {}": [["role", "Created role Penulis", "Peran Penulis"]],
 	"Created tenure of {}": [
 		["tenure", "Created tenure of Siti Aminah", "Masa jabatan Siti Aminah"],
@@ -175,6 +177,7 @@ const EXAMPLES: Record<
 			"APBDes Perubahan ke-2 2026",
 		],
 	],
+	"Deleted family": [["family", "Deleted family", "Keluarga"]],
 	"Deleted indeks desa edition {}": [
 		[
 			"indeks_desa_edition",
@@ -192,6 +195,7 @@ const EXAMPLES: Record<
 	"Deleted quick link {}": [
 		["quick_link", "Deleted quick link Kontak", "Tautan cepat Kontak"],
 	],
+	"Deleted resident": [["resident", "Deleted resident", "Penduduk"]],
 	"Deleted role {}": [["role", "Deleted role Penulis", "Peran Penulis"]],
 	"Deleted {}": [["region_unit", "Deleted RT 4", "Wilayah RT 4"]],
 	"Deleted {} {}": [
@@ -217,6 +221,13 @@ const EXAMPLES: Record<
 	"Issued an Access Link for {}": [
 		["user", "Issued an Access Link for budi", "Pengguna budi"],
 	],
+	"Moved a resident to another family": [
+		[
+			"resident",
+			"Moved a resident to another family",
+			"Penduduk, pindah keluarga",
+		],
+	],
 	"Reactivated user {}": [["user", "Reactivated user budi", "Pengguna budi"]],
 	"Registered passkey {}": [
 		["passkey", "Registered passkey HP kantor", "Passkey HP kantor"],
@@ -231,12 +242,21 @@ const EXAMPLES: Record<
 	"Removed all passkeys of {}": [
 		["passkey", "Removed all passkeys of budi", "Semua passkey pengguna budi"],
 	],
+	"Reordered the members of a family": [
+		["family", "Reordered the members of a family", "Urutan anggota keluarga"],
+	],
 	"Retried processing of {}": [
 		[
 			"media_asset",
 			"Retried processing of sawah.jpg",
 			"Hasil olahan berkas sawah.jpg",
 		],
+	],
+	"Revealed the numbers of a family": [
+		["family", "Revealed the numbers of a family", "Keluarga"],
+	],
+	"Revealed the numbers of a resident": [
+		["resident", "Revealed the numbers of a resident", "Penduduk"],
 	],
 	"Saved APBDes {} realisation of semester {}": [
 		[
@@ -261,6 +281,7 @@ const EXAMPLES: Record<
 		["announcement", "Updated announcement Posyandu", "Pengumuman Posyandu"],
 	],
 	"Updated event {}": [["event", "Updated event Rapat RT", "Agenda Rapat RT"]],
+	"Updated family": [["family", "Updated family", "Keluarga"]],
 	"Updated important contact {}": [
 		[
 			"important_contact",
@@ -295,6 +316,7 @@ const EXAMPLES: Record<
 	"Updated quick link {}": [
 		["quick_link", "Updated quick link Kontak", "Tautan cepat Kontak"],
 	],
+	"Updated resident": [["resident", "Updated resident", "Penduduk"]],
 	"Updated tenure of {}": [
 		["tenure", "Updated tenure of Siti Aminah", "Masa jabatan Siti Aminah"],
 	],

@@ -2,7 +2,63 @@
 //! on per Installation (D-65); every endpoint stands behind
 //! [`access::Population`], and every write starts with [`state::begin_write`].
 
+use std::collections::HashMap;
+
+use anyhow::Context;
+use serde::Serialize;
+use sqlx::PgConnection;
+use utoipa::ToSchema;
+use uuid::Uuid;
+
+use crate::ids::FamilyId;
+
 pub mod access;
+pub mod families;
 pub mod lists;
 pub mod numbers;
 pub mod state;
+
+/// An RT and what it lies in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct Place {
+    pub rt_id: Uuid,
+    pub rt: i16,
+    /// `null` when the Village has no RW level.
+    pub rw: Option<i16>,
+    pub hamlet_id: Uuid,
+    pub hamlet: String,
+}
+
+/// A Family as other records name it: by its head and its place, never by a
+/// number.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct FamilyRef {
+    pub id: FamilyId,
+    /// `null` when nobody active is recorded as its head.
+    pub head_name: Option<String>,
+    pub place: Place,
+}
+
+/// The places of `rts`, by RT id. An id that is no RT is left out.
+///
+/// # Errors
+/// Fails when the query fails.
+pub async fn places(conn: &mut PgConnection, rts: &[Uuid]) -> anyhow::Result<HashMap<Uuid, Place>> {
+    let places = sqlx::query_as!(
+        Place,
+        r#"SELECT rt.id AS rt_id, rt.number AS "rt!", rw.number AS "rw?", h.id AS hamlet_id,
+                  h.name AS "hamlet!"
+           FROM region_units rt
+           LEFT JOIN region_units rw ON rw.id = rt.parent_id AND rw.level = 'rw'
+           JOIN region_units h ON h.id = COALESCE(rw.parent_id, rt.parent_id)
+           WHERE rt.level = 'rt' AND rt.id = ANY($1)"#,
+        rts
+    )
+    .fetch_all(conn)
+    .await
+    .context("reading the places")?;
+    Ok(places
+        .into_iter()
+        .map(|place| (place.rt_id, place))
+        .collect())
+}

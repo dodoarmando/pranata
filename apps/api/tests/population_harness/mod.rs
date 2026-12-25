@@ -107,6 +107,45 @@ pub fn population_operations() -> Vec<(Method, String, String)> {
     operations
 }
 
+/// Where Families are kept.
+pub const FAMILIES: &str = "/api/admin/population/families";
+/// The numbers of [`family`]: its card, Sutrisno's NIK and Wagiyem's.
+pub const CARD: &str = "9999990101200001";
+pub const SUTRISNO: &str = "9999991203800001";
+pub const WAGIYEM: &str = "9999995507830002";
+
+/// The spec's example Family as the form sends it, at RT 3 of RW 1, under a
+/// new id.
+pub async fn family(h: &Harness) -> Value {
+    json!({
+        "id": Uuid::new_v4(),
+        "updated_at": null,
+        "rt_id": h.rt(1, 3).await,
+        "card_number": CARD,
+        "address": "Jl. Melati 7",
+        "members": [
+            {
+                "nik": SUTRISNO, "name": "Sutrisno", "sex": "male",
+                "relationship": "head", "birth_date": "1980-03-12",
+            },
+            {
+                "nik": WAGIYEM, "name": "Wagiyem", "sex": "female",
+                "relationship": "wife", "birth_date": "1983-07-15",
+            },
+        ],
+    })
+}
+
+/// A member whose NIK is not known yet.
+pub fn child(name: &str) -> Value {
+    json!({"name": name, "sex": "male", "relationship": "child"})
+}
+
+/// Add a member to a Family's JSON.
+pub fn add(family: &mut Value, member: Value) {
+    family["members"].as_array_mut().unwrap().push(member);
+}
+
 impl Harness {
     /// Population data switched to `demo`.
     pub async fn new(pool: PgPool) -> Self {
@@ -264,6 +303,21 @@ impl Harness {
             cookie,
             csrf: body["csrf_token"].as_str().unwrap().to_owned(),
         }
+    }
+
+    /// Save a new Family and answer with its `FamilyDetail`.
+    pub async fn save(&self, session: &Session, family: &Value) -> Value {
+        let reply = self.post(FAMILIES, session, family.clone()).await;
+        assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
+        reply.body
+    }
+
+    /// The Family as its form gets it, full numbers included.
+    pub async fn form(&self, session: &Session, id: &Value) -> Value {
+        let path = format!("{FAMILIES}/{}/reveal", id.as_str().unwrap());
+        let reply = self.post(&path, session, json!({})).await;
+        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        reply.body
     }
 
     /// Send a request with an empty JSON body on everything but `GET`.
