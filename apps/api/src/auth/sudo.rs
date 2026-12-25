@@ -63,6 +63,7 @@ pub(crate) async fn reopen(
             object_id: session.user.id.0.to_string(),
             summary,
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;

@@ -13,6 +13,9 @@ export interface ShownChange {
   after: unknown;
   before: unknown;
   field: string;
-  /** Personal data this reader may not see; `before` and `after` are then `null`. */
+  /**
+     * Personal data this reader may not see, or that was never stored;
+     * `before` and `after` are then `null`.
+     */
   hidden: boolean;
 }

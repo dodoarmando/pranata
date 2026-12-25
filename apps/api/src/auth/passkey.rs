@@ -407,6 +407,7 @@ pub async fn finish_registration(
             object_id: summary.id.0.to_string(),
             summary: format!("Registered passkey {name}"),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;
@@ -440,6 +441,7 @@ pub async fn delete_own(db: &PgPool, user: &CurrentUser, id: PasskeyId) -> Resul
             object_id: id.0.to_string(),
             summary: format!("Deleted passkey {name}"),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;

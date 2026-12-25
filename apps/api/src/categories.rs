@@ -260,6 +260,7 @@ macro_rules! label_list {
                         object_id: row.id.to_string(),
                         summary: format!(concat!("Created ", $noun, " {}"), row.name),
                         changes: Vec::new(),
+                        residents: &[],
                     },
                 )
                 .await?;
@@ -312,6 +313,7 @@ macro_rules! label_list {
                         object_id: id.0.to_string(),
                         summary: format!(concat!("Updated ", $noun, " {}"), after.name),
                         changes,
+                        residents: &[],
                     },
                 )
                 .await?;
@@ -360,6 +362,7 @@ macro_rules! label_list {
                         object_id: id.0.to_string(),
                         summary: format!(concat!("Deleted ", $noun, " {}"), row.name),
                         changes: Vec::new(),
+                        residents: &[],
                     },
                 )
                 .await?;

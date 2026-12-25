@@ -245,6 +245,7 @@ pub async fn create(
             object_id: id.0.to_string(),
             summary: format!("Created role {name}"),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;
@@ -320,6 +321,7 @@ pub async fn update(
                 object_id: id.0.to_string(),
                 summary: format!("Edited role {name}"),
                 changes,
+                residents: &[],
             },
         )
         .await?;
@@ -363,6 +365,7 @@ pub async fn delete(db: &PgPool, actor: &CurrentUser, id: RoleId) -> Result<(), 
             object_id: id.0.to_string(),
             summary: format!("Deleted role {}", target.0.role.name),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;

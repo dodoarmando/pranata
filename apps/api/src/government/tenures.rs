@@ -561,6 +561,7 @@ async fn record(
             object_id: id.to_string(),
             summary,
             changes,
+            residents: &[],
         },
     )
     .await?;

@@ -203,6 +203,7 @@ pub async fn logout(
             object_id: session.user.id.0.to_string(),
             summary: format!("{} signed out", session.user.username),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;

@@ -19053,7 +19053,7 @@
 					},
 					"hidden": {
 						"type": "boolean",
-						"description": "Personal data this reader may not see; `before` and `after` are then `null`."
+						"description": "Personal data this reader may not see, or that was never stored;\n`before` and `after` are then `null`."
 					}
 				}
 			},

@@ -423,6 +423,7 @@ pub async fn create(
             object_id: id.0.to_string(),
             summary: format!("Created transparency document {}", fields.title),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;
@@ -431,6 +432,34 @@ pub async fn create(
         .await
         .context("committing the transparency document")?;
     Ok(created)
+}
+
+/// Write an edited document's two rows.
+async fn store(conn: &mut PgConnection, id: ContentId, fields: &Fields) -> Result<(), ApiError> {
+    sqlx::query!(
+        "UPDATE content_items SET title = $2, search_text = $3, updated_at = clock_timestamp()
+         WHERE id = $1",
+        id.0,
+        fields.title,
+        fields.search_text(),
+    )
+    .execute(&mut *conn)
+    .await
+    .context("updating the content item")?;
+    sqlx::query!(
+        "UPDATE transparency_documents
+         SET document_type = $2, fiscal_year = $3, description = $4, file_asset_id = $5
+         WHERE item_id = $1",
+        id.0,
+        fields.document_type.as_str(),
+        fields.fiscal_year,
+        fields.description,
+        fields.file,
+    )
+    .execute(&mut *conn)
+    .await
+    .context("updating the transparency document")?;
+    Ok(())
 }
 
 /// Replace every field of a Transparency Document. The edit rule is checked
@@ -488,29 +517,7 @@ pub async fn update(
         let value = detail(&mut tx, actor, id).await?;
         return writes::unchanged(tx, value).await;
     }
-    sqlx::query!(
-        "UPDATE content_items SET title = $2, search_text = $3, updated_at = clock_timestamp()
-         WHERE id = $1",
-        id.0,
-        fields.title,
-        fields.search_text(),
-    )
-    .execute(&mut *tx)
-    .await
-    .context("updating the content item")?;
-    sqlx::query!(
-        "UPDATE transparency_documents
-         SET document_type = $2, fiscal_year = $3, description = $4, file_asset_id = $5
-         WHERE item_id = $1",
-        id.0,
-        fields.document_type.as_str(),
-        fields.fiscal_year,
-        fields.description,
-        fields.file,
-    )
-    .execute(&mut *tx)
-    .await
-    .context("updating the transparency document")?;
+    store(&mut tx, id, &fields).await?;
     audit::record(
         &mut tx,
         NewAuditEntry {
@@ -520,6 +527,7 @@ pub async fn update(
             object_id: id.0.to_string(),
             summary: format!("Updated transparency document {}", fields.title),
             changes,
+            residents: &[],
         },
     )
     .await?;
