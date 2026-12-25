@@ -116,6 +116,7 @@ fn test_state_with(pool: PgPool, clock: Arc<dyn SessionClock>, web_internal_url:
         purge_token: SecretString::from("test-purge-token"),
         media_dir: media_dir.clone(),
         listen: "127.0.0.1:0".parse().expect("valid addr"),
+        resident_data: pranata::config::ResidentData::Off,
     };
     let purger = Purger::new(&config).expect("purger");
     let webauthn = pranata::auth::passkey::relying_party(&config.public_origin).expect("webauthn");

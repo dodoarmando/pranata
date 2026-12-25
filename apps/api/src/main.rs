@@ -1,9 +1,10 @@
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use pranata::auth::session::{SessionClock, SystemClock};
-use pranata::config::{self, MigrationConfig};
+use pranata::config::{self, MigrationConfig, ResidentData};
 use pranata::http::client_ip;
 use pranata::media::LocalStorage;
+use pranata::population::{access::Mode, state};
 use pranata::region_codes::VillageCode;
 use pranata::village::{self, InitError, SetupChoices};
 use pranata::{AppState, Config, HashLimiter, access, auth, db, jobs, openapi};
@@ -148,6 +149,7 @@ async fn serve() -> Result<()> {
         .await
         .context("binding listener")?;
     tracing::info!(addr = %config.listen, "listening");
+    report_population_mismatch(&pool, config.resident_data).await;
     let media_dir = config.media_dir.clone();
     let purger =
         pranata::cache_purge::Purger::new(&config).context("preparing the cache purger")?;
@@ -187,6 +189,23 @@ async fn serve() -> Result<()> {
     worker.await.context("waiting for the job worker")?;
     pruner.await.context("waiting for the limiter pruner")?;
     served
+}
+
+/// Say at start what every population request is about to answer with, so the
+/// operator does not learn it from a User. The website runs either way.
+async fn report_population_mismatch(pool: &sqlx::PgPool, switch: ResidentData) {
+    let Some(mode) = Mode::of(switch) else {
+        return;
+    };
+    match state::holds_other(pool, mode).await {
+        Ok(false) => {}
+        Ok(true) => tracing::error!(
+            mode = mode.as_str(),
+            "PRANATA_RESIDENT_DATA does not match the data in the database; \
+             population data stays refused"
+        ),
+        Err(error) => tracing::error!(?error, "could not read the population state"),
+    }
 }
 
 /// Drop rate-limit entries that have refilled completely, so the map of

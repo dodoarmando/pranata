@@ -50,6 +50,10 @@ const MESSAGES: Record<string, string> = {
 	overview_too_large: "Ringkasan desa terlalu besar.",
 	validation_failed: "Isian belum benar. Periksa kembali.",
 	village_not_initialized: "Data desa belum disiapkan.",
+	resident_data_disabled: "Data penduduk tidak diaktifkan di server ini.",
+	resident_data_mode_mismatch:
+		"Jenis data penduduk di basis data tidak sama dengan pengaturan server. Hubungi pengelola server.",
+	population_locked: "Data awal sudah dikunci dan belum dapat diubah.",
 	village_code_format: "Kode desa terdiri dari 10 angka, mis. 14.05.03.2002.",
 	village_code_unknown:
 		"Kode desa tidak ditemukan dalam data wilayah Kemendagri.",

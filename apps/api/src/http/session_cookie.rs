@@ -16,6 +16,7 @@ use crate::{
     ApiError, access,
     audit::{self, AuditAction, NewAuditEntry},
     auth::{self, CurrentUser, Identified, session, sudo::SUDO_WINDOW},
+    config::ResidentData,
     village,
 };
 
@@ -32,6 +33,9 @@ pub struct SessionInfo {
     /// True while no Village exists yet, so the web app sends the first
     /// Administrator to the Setup Wizard.
     pub setup_required: bool,
+    /// Whose residents this Installation holds; "off" hides everything about
+    /// population data.
+    pub resident_data: ResidentData,
 }
 
 impl std::fmt::Debug for SessionInfo {
@@ -41,6 +45,7 @@ impl std::fmt::Debug for SessionInfo {
             .field("csrf_token", &"[redacted]")
             .field("sudo_until", &self.sudo_until)
             .field("setup_required", &self.setup_required)
+            .field("resident_data", &self.resident_data)
             .finish()
     }
 }
@@ -79,6 +84,7 @@ pub(crate) async fn begin_session(
     user: Identified,
     remember: bool,
     now: OffsetDateTime,
+    resident_data: ResidentData,
     summary: String,
 ) -> Result<SignedIn, ApiError> {
     if let Some(old) = session::token_from_headers(headers) {
@@ -109,6 +115,7 @@ pub(crate) async fn begin_session(
         csrf_token: new.csrf_token,
         sudo_until: Some(now + SUDO_WINDOW),
         setup_required: village::setup_required(conn).await?,
+        resident_data,
     };
     Ok(SignedIn {
         token: new.token,
