@@ -647,6 +647,70 @@ render migrate.env.j2 "$work/migrate.env"
     { echo "check-infra: migrate.env must hold PRANATA_MIGRATION_DATABASE_URL and nothing else" >&2; exit 1; }
 echo "  0.5.0 keeps the owner URL in api.env; $split has it only in migrate.env"
 
+# Only a server with an encrypted home may hold residents, and real ones only
+# in Indonesia (D-65, D-66). Each case is written as an inventory's YAML, not
+# JSON: YAML reads an unquoted off as false.
+echo "check-infra: the resident data switch"
+resident="$work/resident"
+mkdir -p "$resident"
+cat >"$resident/play.yml" <<'YAML'
+- name: Run the resident data checks of the role
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Check the resident data switch
+      ansible.builtin.include_role:
+        name: pranata
+        tasks_from: resident_data
+YAML
+# resident_data <value, - for unset> <encrypted home> <server country> <backup country>:
+# runs the checks, with those variables in $resident/vars.yml
+resident_data() {
+    {
+        [ "$1" = - ] || echo "pranata_resident_data: $1"
+        echo "pranata_encrypted_home: $2"
+        echo "pranata_server_country: '$3'"
+        echo "pranata_backup_country: '$4'"
+    } >"$resident/vars.yml"
+    ansible-playbook -i localhost, "$resident/play.yml" -e "@$resident/vars.yml" >"$resident/checks.log" 2>&1
+}
+# resident_failed <what is wrong>
+resident_failed() {
+    cat "$resident/checks.log" "$resident/vars.yml" >&2
+    echo "check-infra: the resident data switch $1" >&2
+    exit 1
+}
+# expect_resident_mode <mode> <resident_data's arguments>
+expect_resident_mode() {
+    resident_data "${@:2}" || resident_failed "refuses '${*:2}'"
+    render api.env.j2 "$resident/api.env" "@$resident/vars.yml"
+    grep -qx "PRANATA_RESIDENT_DATA=$1" "$resident/api.env" ||
+        resident_failed "does not put $1 into api.env for '${*:2}'"
+}
+# expect_resident_refusal <message> <resident_data's arguments>
+expect_resident_refusal() {
+    if resident_data "${@:2}"; then resident_failed "accepts '${*:2}'"; fi
+    grep -F "fatal: [localhost]: FAILED!" "$resident/checks.log" | grep -qF "$1" ||
+        resident_failed "does not say about '${*:2}': $1"
+}
+expect_resident_mode off off false "" ""
+expect_resident_mode off '"off"' false "" ""
+expect_resident_mode off false false "" ""
+expect_resident_mode off - false "" ""
+expect_resident_mode demo demo true "" ""
+expect_resident_refusal "needs pranata_encrypted_home: true" demo false "" ""
+expect_resident_mode real real true ID id
+expect_resident_refusal "must be in Indonesia" real true ID SG
+expect_resident_refusal "must be in Indonesia" real true SG ID
+expect_resident_refusal "must be in Indonesia" real true "" ""
+expect_resident_refusal "needs pranata_encrypted_home: true" real false ID ID
+expect_resident_refusal "use off, demo or real" nyala true ID ID
+# With more than one thing wrong, the value is named first, then the home.
+expect_resident_refusal "use off, demo or real" nyala false SG SG
+expect_resident_refusal "needs pranata_encrypted_home: true" real false SG SG
+echo "  takes off, demo and real, only an encrypted home for residents, and only Indonesia for real ones"
+
 # The file of an encrypted home takes most of / from the first day on. The
 # alarm must not ring for it, and must ring when the home inside fills up (D-64).
 echo "check-infra: the disk check"
@@ -873,7 +937,7 @@ import sys
 
 import yaml
 
-for name in ("deploy", "rollback", "create-admin", "unlock"):
+for name in ("deploy", "rollback", "create-admin", "unlock", "provision"):
     with open(f"infra/{name}.yml", encoding="utf-8") as file:
         [play] = yaml.safe_load(file)
     play["environment"] = {
@@ -926,6 +990,35 @@ for server in never-provisioned provision-stopped; do
     expect_refused create-admin "$server" "$server has no pranata-api unit; run just provision first"
 done
 echo "  is called locked by deploy, rollback and create-admin, before anything else and whatever the inventory says"
+
+# provision.yml would otherwise stop only at "Wait for the user's bus", on a
+# server that its inventory, an old copy, does not know to be locked. Only the
+# tasks tagged always run here: the others would set up this machine.
+ANSIBLE_GATHERING=explicit run_playbook provision --limit locked-old-inventory,ordinary --tags always \
+    -e pranata_db_superuser_password=superuser -e pranata_restic_password=restic \
+    -e pranata_restic_repository=/restic
+expect_refused provision locked-old-inventory "locked-old-inventory is locked: run just unlock locked-old-inventory first"
+grep -Eq '^ordinary +: ok=[1-9][0-9]* +changed=0 +unreachable=0 +failed=0 ' "$unlocking/provision.log" ||
+    playbook_failed provision "refuses an ordinary Installation"
+# Before the first part that changes anything, whatever the tags.
+listing="$(tasks_with --tags ssh)" || { cat "$work/list-tasks.log" >&2; exit 1; }
+for refusal in "Refuse a locked server" "Refuse resident data without an encrypted home"; do
+    awk -v refusal="pranata : $refusal" -F '\t' '
+        { sub(/^ +/, "", $1) }
+        $1 == refusal { found = 1 }
+        $1 ~ /^pranata : (Install|Create|Turn off)/ { exit }
+        END { exit !found }' <<<"$listing" ||
+        { echo "check-infra: provision.yml does not run '$refusal' before it changes the server" >&2; exit 1; }
+done
+echo "  is called locked by provision too, whose inventory does not say that the home is encrypted"
+
+# A deploy renders api.env, so it refuses what provisioning refuses; a locked
+# server is named first. One host a run: a deploy stops at the first that fails.
+ANSIBLE_GATHERING=explicit run_playbook deploy --limit ordinary -e pranata_resident_data=demo
+expect_refused deploy ordinary "needs pranata_encrypted_home: true"
+ANSIBLE_GATHERING=explicit run_playbook deploy --limit locked -e pranata_resident_data=demo
+expect_refused deploy locked "locked is locked: run just unlock locked first"
+echo "  and a deploy refuses resident data where provisioning would"
 
 run_playbook unlock
 # expect_unlocked <server> <report> <steps> <changed>

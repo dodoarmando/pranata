@@ -84,6 +84,17 @@ pranata_encrypted_home_file: /var/lib/pranata/home.luks
 pranata_encrypted_home_place: "{{ pranata_encrypted_home_device or pranata_encrypted_home_file }}"
 pranata_encrypted_home_mapper: pranata-home
 
+# Whose residents this Installation may hold (D-65): "off" none, "demo"
+# invented ones on staging, "real" a village's own.
+pranata_resident_data: "off"
+# The value above as the API gets it, empty when it is none of the three. YAML
+# reads an unquoted off as false, which means the same here.
+pranata_resident_mode: "{{ {'off': 'off', 'false': 'off', 'demo': 'demo', 'real': 'real'}.get(pranata_resident_data | string | lower, '') }}"
+# Country codes of the VPS and of the backup bucket. "real" needs ID for both:
+# a village's data stays in Indonesia (PP 71/2019 art. 20).
+pranata_server_country: ""
+pranata_backup_country: ""
+
 # How long a deploy waits for the new version to answer, in seconds.
 pranata_health_timeout: 120
 # The version /api/healthz reports for a release tag, for tags that are not the

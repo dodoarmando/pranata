@@ -1,0 +1,33 @@
+---
+# Whether this Installation may hold residents (D-65, D-66), before api.env
+# tells the API so. These tasks only read the inventory.
+- name: Check the value of pranata_resident_data
+  ansible.builtin.assert:
+    that: pranata_resident_mode | length > 0
+    fail_msg: >-
+      pranata_resident_data for {{ inventory_hostname }} is
+      {{ pranata_resident_data }}; use off, demo or real.
+    quiet: true
+
+- name: Refuse resident data without an encrypted home
+  ansible.builtin.assert:
+    that: pranata_resident_mode == 'off' or pranata_encrypted_home | bool
+    fail_msg: >-
+      pranata_resident_data {{ pranata_resident_mode }} for
+      {{ inventory_hostname }} needs pranata_encrypted_home: true, so that
+      residents are stored only on an encrypted volume.
+    quiet: true
+
+# A village's data stays in Indonesia (PP 71/2019 art. 20).
+- name: Refuse real residents outside Indonesia
+  ansible.builtin.assert:
+    that:
+      - pranata_server_country | string | upper == 'ID'
+      - pranata_backup_country | string | upper == 'ID'
+    fail_msg: >-
+      The VPS and the backup bucket of {{ inventory_hostname }} must be in
+      Indonesia to hold real residents (PP 71/2019 art. 20). Set
+      pranata_server_country and pranata_backup_country to ID once they are;
+      until then, leave pranata_resident_data off.
+    quiet: true
+  when: pranata_resident_mode == 'real'
