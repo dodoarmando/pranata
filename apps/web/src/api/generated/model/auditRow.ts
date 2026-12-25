@@ -6,7 +6,7 @@
  * OpenAPI spec version: 1
  */
 import type { ActorRef } from './actorRef';
-import type { FieldChange } from './fieldChange';
+import type { ShownChange } from './shownChange';
 
 /**
  * One entry of the log as the admin screen and the CSV show it.
@@ -15,7 +15,7 @@ export interface AuditRow {
   action: string;
   actor?: ActorRef | null;
   at: string;
-  changes: FieldChange[];
+  changes: ShownChange[];
   id: string;
   object_id: string;
   object_type: string;

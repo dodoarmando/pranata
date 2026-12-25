@@ -14330,7 +14330,7 @@
 					"changes": {
 						"type": "array",
 						"items": {
-							"$ref": "#/components/schemas/FieldChange"
+							"$ref": "#/components/schemas/ShownChange"
 						}
 					},
 					"id": {
@@ -15213,18 +15213,6 @@
 					}
 				},
 				"additionalProperties": false
-			},
-			"FieldChange": {
-				"type": "object",
-				"description": "One changed top-level field.",
-				"required": ["field", "before", "after"],
-				"properties": {
-					"after": {},
-					"before": {},
-					"field": {
-						"type": "string"
-					}
-				}
 			},
 			"FieldError": {
 				"type": "object",
@@ -18976,6 +18964,22 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"ShownChange": {
+				"type": "object",
+				"description": "One changed field as a reader of the log sees it.",
+				"required": ["field", "before", "after", "hidden"],
+				"properties": {
+					"after": {},
+					"before": {},
+					"field": {
+						"type": "string"
+					},
+					"hidden": {
+						"type": "boolean",
+						"description": "Personal data this reader may not see; `before` and `after` are then `null`."
+					}
+				}
 			},
 			"SignInPhoto": {
 				"type": "object",

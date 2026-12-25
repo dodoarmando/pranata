@@ -228,7 +228,7 @@ async fn lists_newest_first_with_keyset_pages(pool: PgPool) {
     assert_eq!(summaries, ["entry 119", "entry 118", "entry 117"]);
     assert_eq!(
         first["entries"][0]["changes"],
-        json!([{"field": "display_name", "before": "A", "after": "B"}])
+        json!([{"field": "display_name", "before": "A", "after": "B", "hidden": false}])
     );
     assert!(first["entries"][0]["actor"].is_null());
 }
@@ -444,5 +444,36 @@ async fn query_errors_and_unknown_parameters(pool: PgPool) {
     ] {
         let reply = h.get(uri, &session).await;
         assert_eq!(reply.status, StatusCode::OK, "{uri}");
+    }
+}
+
+#[sqlx::test]
+async fn sensitive_values_are_hidden_in_the_list_and_the_export(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let session = h.reader().await;
+    sqlx::query(
+        "INSERT INTO audit_entries (action, object_type, object_id, summary, changes)
+         VALUES ('update', 'user', 'x', 'Updated a record', $1)",
+    )
+    .bind(json!([
+        {"field": "name", "before": "Sutrisno", "after": "Sutrisna", "sensitive": true},
+        {"field": "note", "before": null, "after": "baru"},
+    ]))
+    .execute(&h.pool)
+    .await
+    .unwrap();
+
+    let list = h.get("/api/admin/audit", &session).await;
+    assert_eq!(
+        list.json()["entries"][0]["changes"],
+        json!([
+            {"field": "name", "before": null, "after": null, "hidden": true},
+            {"field": "note", "before": null, "after": "baru", "hidden": false},
+        ])
+    );
+    let export = h.get("/api/admin/audit.csv", &session).await;
+    assert_eq!(export.status, StatusCode::OK);
+    for text in [&list.text, &export.text] {
+        assert!(!text.contains("Sutrisn"), "{text}");
     }
 }
