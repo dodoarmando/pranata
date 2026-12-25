@@ -106,66 +106,92 @@ echo "  compares IPv6 addresses however they are written, and names a public add
 
 # A home with data must not be hidden or written over, a disk in use not be
 # formatted, and memory not be written to an unencrypted disk (D-64). Every host
-# below is one case; stand-ins answer for what its server mounts, swaps to, keeps
-# on the volume's place and has open, so none of this needs root or a disk.
-echo "check-infra: the checks of the encrypted home"
+# below is one case. A stand-in for each program answers for its server and
+# writes down the call, so this needs neither root nor a disk. The tasks are the
+# role's own, except the few that would need root.
+echo "check-infra: the encrypted home"
 servers="$work/servers"
-mkdir -p "$servers/bin" "$servers/empty" "$servers/full"
+mkdir -p "$servers/bin" "$servers/calls" "$servers/empty" "$servers/full"
 touch "$servers/full/.profile" "$servers/place"
 ln -s full "$servers/link"
-cat >"$servers/bin/findmnt" <<'SH'
+cat >"$servers/bin/stand-in" <<'SH'
 #!/bin/sh
-# What is mounted on the home, or what fstab has for it; exits 1 for nothing.
-case " $* " in *" --fstab "*) answer="$STAND_IN_FSTAB" ;; *) answer="$STAND_IN_MOUNTED" ;; esac
-[ -n "$answer" ] && echo "$answer"
+# say <exit status when there is nothing to say> [line]...
+say() {
+    nothing="$1"
+    shift
+    [ $# -gt 0 ] || return "$nothing"
+    printf '%s\n' "$@"
+}
+called() { grep -q -- "$1" "$STAND_IN_CALLS" 2>/dev/null; }
+call="${0##*/} $*"
+case "$call" in
+    "findmnt --fstab "*) say 1 $STAND_IN_FSTAB ;;
+    "findmnt "*) say 1 $STAND_IN_MOUNTED ;;
+    "swapon "*) say 0 $STAND_IN_SWAP ;;
+    "dd "*) [ -z "$STAND_IN_UNREADABLE" ] || { echo "dd: error reading: Input/output error" >&2; false; } ;;
+    # The role asks twice, and the second answer can differ.
+    "wipefs "*) if called "^wipefs "; then say 0 $STAND_IN_SIGNATURES_LATER; else say 0 $STAND_IN_SIGNATURES; fi ;;
+    "dmsetup "*) say 1 $STAND_IN_OPEN ;;
+    "blkid "*" UUID "*) say 2 $STAND_IN_UUID ;;
+    "blkid "*" LABEL "*) if called "--label pranata-home-new"; then echo pranata-home-new; else say 2 $STAND_IN_LABEL; fi ;;
+    "fallocate "*) for path; do :; done; : >"$path" ;;
+    # It reads the passphrase, or whoever writes it would fail.
+    "cryptsetup "*"--key-file - "*) cat >/dev/null ;;
+esac
+status=$?
+echo "$call" >>"$STAND_IN_CALLS"
+exit "$status"
 SH
-cat >"$servers/bin/swapon" <<'SH'
-#!/bin/sh
-[ -z "$STAND_IN_SWAP" ] || printf '%s\n' $STAND_IN_SWAP
-SH
-cat >"$servers/bin/wipefs" <<'SH'
-#!/bin/sh
-[ -z "$STAND_IN_SIGNATURES" ] || printf '%s\n' $STAND_IN_SIGNATURES
-SH
-cat >"$servers/bin/dmsetup" <<'SH'
-#!/bin/sh
-[ -n "$STAND_IN_OPEN" ] || { echo "Device does not exist." >&2; exit 1; }
-echo "$STAND_IN_OPEN"
-SH
-cat >"$servers/bin/blkid" <<'SH'
-#!/bin/sh
-# The UUID of the volume on its place; exits 2 for none.
-[ -n "$STAND_IN_UUID" ] || exit 2
-echo "$STAND_IN_UUID"
-SH
-chmod +x "$servers/bin/"*
+chmod +x "$servers/bin/stand-in"
+for program in findmnt swapon dd wipefs dmsetup blkid fallocate cryptsetup mkfs.ext4; do
+    ln -s stand-in "$servers/bin/$program"
+done
 cat >"$servers/inventory.yml" <<YAML
 all:
   vars:
     ansible_connection: local
     pranata_home: $servers/empty
-    pranata_encrypted_home_file: $servers/absent
+    pranata_encrypted_home_file: "$servers/{{ inventory_hostname }}.luks"
+    pranata_encrypted_home_size: 8
     # 20 characters, the fewest it may have.
     pranata_encrypted_home_passphrase: enam kata acak desa.
+    luks: crypto_LUKS crypto_LUKS
   hosts:
     no-home-yet: { pranata_home: $servers/absent }
     empty-home: {}
-    # As a run leaves it that stops before it formats the volume.
+    swap-in-memory: { swap: /dev/zram0 }
+    # As a run leaves it that stops before it formats the volume, or after.
     blank-file: { pranata_encrypted_home_file: $servers/place }
+    unfinished-volume: { pranata_encrypted_home_file: $servers/place, signatures: "{{ luks }}", label: pranata-home-new }
     open-volume:
       pranata_home: $servers/full
       mounted: /dev/mapper/pranata-home
       fstab: /dev/mapper/pranata-home
       pranata_encrypted_home_file: $servers/place
-      signatures: crypto_LUKS crypto_LUKS
+      signatures: "{{ luks }}"
+      label: pranata-home
       uuid: 11111111-2222-3333-4444-555555555555
       open: CRYPT-LUKS2-11111111222233334444555555555555-pranata-home
     locked-volume:
       fstab: /dev/mapper/pranata-home
       pranata_encrypted_home_file: $servers/place
-      signatures: crypto_LUKS crypto_LUKS
-    swap-in-memory: { swap: /dev/zram0 }
-    luks-disk: { pranata_encrypted_home_device: $servers/place, signatures: crypto_LUKS crypto_LUKS }
+      signatures: "{{ luks }}"
+      label: pranata-home
+    luks-disk: { pranata_encrypted_home_device: $servers/place, signatures: "{{ luks }}", label: pranata-home }
+    # wipefs finds nothing when it cannot read. The volume of a village is on both.
+    locked-volume-found-once:
+      fstab: /dev/mapper/pranata-home
+      pranata_encrypted_home_file: $servers/place
+      signatures: "{{ luks }}"
+      signatures_later: ""
+      label: pranata-home
+    luks-disk-found-once:
+      pranata_encrypted_home_device: $servers/place
+      signatures: "{{ luks }}"
+      signatures_later: ""
+      label: pranata-home
+    unreadable-disk: { pranata_encrypted_home_device: $servers/place, unreadable: true }
     home-with-data: { pranata_home: $servers/full }
     home-behind-a-link: { pranata_home: $servers/link }
     home-on-another-disk: { mounted: /dev/vdb1 }
@@ -174,7 +200,7 @@ all:
       pranata_home: $servers/full
       mounted: /dev/mapper/pranata-home
       pranata_encrypted_home_device: $servers/place
-      signatures: crypto_LUKS crypto_LUKS
+      signatures: "{{ luks }}"
       uuid: 99999999-2222-3333-4444-555555555555
       open: CRYPT-LUKS2-11111111222233334444555555555555-pranata-home
     blank-disk-while-open:
@@ -197,49 +223,82 @@ all:
     passphrase-of-two-lines: { pranata_encrypted_home_passphrase: "enam kata acak\nmilik satu desa" }
     passphrase-with-a-last-space: { pranata_encrypted_home_passphrase: "enam kata acak milik satu desa " }
 YAML
-cat >"$servers/checks.yml" <<'YAML'
-- name: Run the checks of the encrypted home
+python3 -I - >"$servers/tasks.yml" <<'PY'
+import json
+
+import yaml
+
+# The checks run on their own below; the others need root.
+skipped = {"ansible.builtin.import_tasks", "ansible.builtin.apt", "ansible.builtin.file", "ansible.posix.mount"}
+with open("infra/roles/pranata/tasks/encrypted_home.yml", encoding="utf-8") as tasks:
+    print(json.dumps([task for task in yaml.safe_load(tasks) if not skipped & task.keys()]))
+PY
+cat >"$servers/play.yml" <<YAML
+- name: Set up the encrypted home
   hosts: all
   gather_facts: false
   environment:
+    PATH: "$servers/bin:{{ lookup('env', 'PATH') }}"
+    STAND_IN_CALLS: "$servers/calls/{{ inventory_hostname }}"
     STAND_IN_MOUNTED: "{{ mounted | default('') }}"
     STAND_IN_FSTAB: "{{ fstab | default('') }}"
     STAND_IN_SWAP: "{{ swap | default('') }}"
+    STAND_IN_UNREADABLE: "{{ unreadable | default('') }}"
     STAND_IN_SIGNATURES: "{{ signatures | default('') }}"
+    STAND_IN_SIGNATURES_LATER: "{{ signatures_later | default(signatures | default('')) }}"
+    STAND_IN_LABEL: "{{ label | default('') }}"
     STAND_IN_OPEN: "{{ open | default('') }}"
     STAND_IN_UUID: "{{ uuid | default('') }}"
   tasks:
-    - name: Check the encrypted home can be set up
+    - name: Check that this server can have an encrypted home
       ansible.builtin.include_role:
         name: pranata
         tasks_from: encrypted_home_checks
+        public: true
+    - name: Format and open the volume
+      ansible.builtin.include_tasks: tasks.yml
 YAML
-PATH="$servers/bin:$PATH" ansible-playbook -i "$servers/inventory.yml" "$servers/checks.yml" >"$work/home-checks.log" 2>&1 || true
-# home_check_failed <what is wrong>
-home_check_failed() {
-    cat "$work/home-checks.log" >&2
-    echo "check-infra: $1" >&2
+ansible-playbook -i "$servers/inventory.yml" "$servers/play.yml" >"$work/encrypted-home.log" 2>&1 || true
+# encrypted_home_failed <what is wrong>
+encrypted_home_failed() {
+    cat "$work/encrypted-home.log" >&2
+    echo "check-infra: the encrypted home: $1" >&2
     exit 1
 }
-# Accepted means every check ran, and none changed anything.
-for server in no-home-yet empty-home blank-file open-volume locked-volume swap-in-memory luks-disk; do
-    grep -Eq "^$server +: ok=[1-9][0-9]* +changed=0 +unreachable=0 +failed=0 " "$work/home-checks.log" ||
-        home_check_failed "the checks of the encrypted home refuse $server"
-done
-# expect_home_refusal <server> <message>
+# steps <server>: what was done to it, without the calls that only read.
+steps() {
+    sed -nE 's/^(fallocate|mkfs\.ext4) .*/\1/p; s/^cryptsetup ([a-zA-Z]+) .*/\1/p' "$servers/calls/$1" 2>/dev/null | paste -sd ' '
+}
+# expect_steps <steps> <server>...: each of them ends well after exactly these
+# steps. The first "open" only tries the passphrase.
+expect_steps() {
+    local server
+    for server in "${@:2}"; do
+        grep -Eq "^$server +: ok=[1-9][0-9]* +changed=[0-9]+ +unreachable=0 +failed=0 " "$work/encrypted-home.log" ||
+            encrypted_home_failed "the role refuses $server"
+        [ "$(steps "$server")" = "$1" ] || encrypted_home_failed "the role did '$(steps "$server")' to $server, want '$1'"
+    done
+}
+expect_steps "fallocate luksFormat open open mkfs.ext4 config" no-home-yet empty-home swap-in-memory
+expect_steps "luksFormat open open mkfs.ext4 config" blank-file
+expect_steps "open open mkfs.ext4 config" unfinished-volume
+expect_steps "open open" locked-volume locked-volume-found-once luks-disk luks-disk-found-once
+expect_steps "open" open-volume
+# expect_home_refusal <server> <message>: the role says so and has done nothing.
 expect_home_refusal() {
     local refusal
-    refusal="$(grep -F "fatal: [$1]: FAILED!" "$work/home-checks.log")" ||
-        home_check_failed "the checks of the encrypted home accept $1"
-    grep -qF "$2" <<<"$refusal" || home_check_failed "the refusal of $1 does not say: $2"
+    refusal="$(grep -F "fatal: [$1]: FAILED!" "$work/encrypted-home.log")" || encrypted_home_failed "the role accepts $1"
+    grep -qF "$2" <<<"$refusal" || encrypted_home_failed "the refusal of $1 does not say: $2"
+    [ -z "$(steps "$1")" ] || encrypted_home_failed "the role did '$(steps "$1")' to $1 before it refused it"
 }
+expect_home_refusal unreadable-disk "Input/output error"
 expect_home_refusal home-with-data "already holds data"
 expect_home_refusal home-behind-a-link "already holds data"
 expect_home_refusal home-on-another-disk "is mounted from /dev/vdb1"
 expect_home_refusal another-volume-is-open "is not the volume on $servers/place"
 expect_home_refusal blank-disk-while-open "is not the volume on $servers/place"
-expect_home_refusal home-on-lvm "is not the volume on $servers/absent"
-expect_home_refusal volume-gone "$servers/absent does not exist"
+expect_home_refusal home-on-lvm "is not the volume on $servers/home-on-lvm.luks"
+expect_home_refusal volume-gone "$servers/volume-gone.luks does not exist"
 expect_home_refusal volume-blank "$servers/place holds no volume"
 expect_home_refusal swap-file "swaps to /swapfile"
 expect_home_refusal ext4-disk "holds ext4"
@@ -247,10 +306,10 @@ expect_home_refusal no-such-disk "pranata_encrypted_home_device"
 for server in passphrase-of-19 passphrase-of-digits passphrase-of-two-lines passphrase-with-a-last-space; do
     expect_home_refusal "$server" pranata_encrypted_home_passphrase
 done
-if grep -n 'enam kata acak\|kata sandi terlalu' "$work/home-checks.log" >&2; then
-    home_check_failed "the checks of the encrypted home print a passphrase"
+if grep -n 'enam kata acak\|kata sandi terlalu' "$work/encrypted-home.log" "$servers/calls/"* >&2; then
+    encrypted_home_failed "the lines above show a passphrase"
 fi
-echo "  accept a new, an open and a locked server; name what stands in the way on others"
+echo "  sets up a new server, finishes an interrupted run, opens a volume without formatting it; says what stands in the way"
 
 # A deploy renders the env files from these, so it must stop at its first task
 # with the role's own message, not render an empty value or a traceback (D-50).

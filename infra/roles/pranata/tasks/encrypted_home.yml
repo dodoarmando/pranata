@@ -2,11 +2,11 @@
 # Keeps the Pranata user's home on a LUKS2 volume (D-64), in a file on / or on a
 # disk of its own. On a locked server a run opens the volume again.
 #
-# Nothing here may cost a village its data. A place is formatted only while it
-# is empty, and a file system is made only while the volume's own label says
-# that it is new, not when none can be found: a damaged one cannot be found
-# either. The label changes after the file system is made and before the home is
-# mounted, so a run that was interrupted can be repeated.
+# Nothing here may cost a village its data. A place is formatted only when all
+# signs say that it is empty, and a file system is made only while the volume's
+# own label says that it is new, not when none can be found: a damaged one
+# cannot be found either. The label changes after the file system is made and
+# before the home is mounted, so a run that was interrupted can be repeated.
 - name: Check that this server can have an encrypted home
   ansible.builtin.import_tasks: encrypted_home_checks.yml
 
@@ -68,9 +68,9 @@
     mode: "0600"
   when: pranata_encrypted_home_device | length == 0
 
-# Asked again although the checks have done so: whether the place is formatted
-# depends on this answer alone.
-- name: Read whether the volume's place is empty
+# Asked again right before the format, but nothing is formatted on this answer
+# alone: wipefs also finds nothing when it cannot read.
+- name: Read again whether the volume's place is empty
   ansible.builtin.command:
     argv:
       [
@@ -112,7 +112,12 @@
         stdin: "{{ pranata_encrypted_home_passphrase }}"
         stdin_add_newline: false
       register: pranata_cryptsetup
-      when: pranata_volume_content.stdout | length == 0
+      # The checks found nothing either, or there was no file yet, and fstab,
+      # which has the home once its volume is finished, does not have it.
+      when:
+        - pranata_volume_content.stdout | length == 0
+        - pranata_volume_signatures is skipped or pranata_volume_signatures.stdout | length == 0
+        - pranata_home_fstab.stdout | length == 0
       changed_when: true
       no_log: true
 
