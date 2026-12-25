@@ -174,9 +174,9 @@ infra-tools:
 check-infra: infra-tools
     @infra/check.sh
 
-# Run decision traceability in strict mode (roadmap-only citations fail).
-check-trace-strict:
-    bun tools/trace/trace.ts --strict
+# Run decision traceability in strict mode (roadmap-only citations fail), for one release if named.
+check-trace-strict release="":
+    bun tools/trace/trace.ts --strict {{ release }}
 
 # Run web unit tests.
 test-web:

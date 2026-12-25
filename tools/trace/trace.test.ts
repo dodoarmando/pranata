@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { check, warnings } from "./trace";
+import { check, report, specsOf, warnings } from "./trace";
 
 const spec = "**D-01 First.** text\n\n**D-02 Second.** text\n";
 
@@ -263,5 +263,36 @@ describe("check", () => {
 			"```",
 		].join("\n");
 		expect(check([spec], [plan], false).missing).toEqual(["D-02"]);
+	});
+});
+
+describe("strict for one release", () => {
+	const r1 = "**D-01 First.** text\n";
+	const r2 = "**D-61 Later.** text\n";
+	const plan = [
+		"### Task 1: Foo",
+		"**Decisions:** D-01",
+		"| R2-A Server | Volume | D-61 |",
+	].join("\n");
+
+	test("a later release's roadmap does not fail the release it judges", () => {
+		const result = check([r1, r2], [plan], true, [r1]);
+		expect(result.missing).toEqual([]);
+		expect(result.unknown).toEqual([]);
+		expect(report(result, true, "R1")).toBe("trace (strict, R1): ok");
+	});
+
+	test("without a release it judges every spec", () => {
+		expect(check([r1, r2], [plan], true).missing).toEqual(["D-61"]);
+	});
+
+	test("finds a release's specs by their file name", () => {
+		const names = [
+			"specs/2026-11-24-pranata-r1-cms-design.md",
+			"specs/2026-12-24-anyaman-redesign-design.md",
+			"specs/2026-12-25-pranata-r2-population-design.md",
+		];
+		expect(specsOf("R1", names, ["a", "b", "c"])).toEqual(["a"]);
+		expect(specsOf("R9", names, ["a", "b", "c"])).toEqual([]);
 	});
 });
