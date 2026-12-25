@@ -161,6 +161,7 @@ async fn serve() -> Result<()> {
         storage: Arc::new(LocalStorage::new(media_dir)),
         purger,
         webauthn: Arc::new(webauthn),
+        printer: pranata::print::Printer::new().context("preparing the print engine")?,
     };
     // Exactly one worker; it stops with the server and finishes its current job.
     let shutdown = CancellationToken::new();

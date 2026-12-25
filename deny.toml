@@ -12,6 +12,13 @@ ignore = [
     # because a release candidate sorts before 0.10.0. Pranata only verifies
     # RSA signatures of Passkeys and never decrypts or signs with a private key.
     { id = "RUSTSEC-2023-0071", reason = "Pranata only verifies RSA signatures and never decrypts with a private key" },
+    # Quadratic and unbounded work on hostile XML in quick-xml 0.38. Typst's
+    # bibliography (hayagriva, citationberg) pulls it in to read citation
+    # styles, and no release of those takes a fixed one yet. A print's layouts
+    # are compiled in, cite nothing and can read no other file (D-85), so no
+    # XML reaches it.
+    { id = "RUSTSEC-2026-0194", reason = "only reads citation styles, and prints have none" },
+    { id = "RUSTSEC-2026-0195", reason = "only reads citation styles, and prints have none" },
 ]
 
 [licenses]
@@ -30,6 +37,11 @@ allow = [
     "MPL-2.0",
     "CC0-1.0",
     "AGPL-3.0-or-later",
+]
+# A build tool of Typst's stack guard (psm), not part of the binary. The LLVM
+# exception only adds permissions to Apache-2.0.
+exceptions = [
+    { crate = "ar_archive_writer", allow = ["Apache-2.0 WITH LLVM-exception"] },
 ]
 
 [bans]

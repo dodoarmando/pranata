@@ -37,3 +37,51 @@ opt-level = 3
 
 [profile.dev.package.libwebp-sys]
 opt-level = 3
+
+# Typst lays out every page of a print; unoptimised it makes the print tests
+# take minutes.
+
+[profile.dev.package.comemo]
+opt-level = 3
+
+[profile.dev.package.krilla]
+opt-level = 3
+
+[profile.dev.package.krilla-svg]
+opt-level = 3
+
+[profile.dev.package.typst]
+opt-level = 3
+
+[profile.dev.package.typst-assets]
+opt-level = 3
+
+[profile.dev.package.typst-eval]
+opt-level = 3
+
+[profile.dev.package.typst-html]
+opt-level = 3
+
+[profile.dev.package.typst-layout]
+opt-level = 3
+
+[profile.dev.package.typst-library]
+opt-level = 3
+
+[profile.dev.package.typst-pdf]
+opt-level = 3
+
+[profile.dev.package.typst-realize]
+opt-level = 3
+
+[profile.dev.package.typst-svg]
+opt-level = 3
+
+[profile.dev.package.typst-syntax]
+opt-level = 3
+
+[profile.dev.package.typst-timing]
+opt-level = 3
+
+[profile.dev.package.typst-utils]
+opt-level = 3
