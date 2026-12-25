@@ -21,6 +21,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  PopulationLists,
   PopulationStatus,
   Problem
 } from '../model';
@@ -47,6 +48,129 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetPopulationListsUrl = () => {
+
+
+
+
+  return `/api/admin/population/lists`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary The lists of the family card, in Dukcapil's order.
+ */
+export const getPopulationLists = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PopulationLists> => {
+
+  return apiFetch<PopulationLists>(getGetPopulationListsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPopulationListsQueryKey = () => {
+    return [
+    `/api/admin/population/lists`
+    ] as const;
+    }
+
+
+export const getGetPopulationListsQueryOptions = <TData = Awaited<ReturnType<typeof getPopulationLists>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPopulationLists>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPopulationListsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPopulationLists>>> = ({ signal }) => getPopulationLists({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPopulationLists>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPopulationListsQueryResult = NonNullable<Awaited<ReturnType<typeof getPopulationLists>>>
+export type GetPopulationListsQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary The lists of the family card, in Dukcapil's order.
+ */
+export function useGetPopulationLists<TData = Awaited<ReturnType<typeof getPopulationLists>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPopulationLists>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPopulationLists>>,
+          TError,
+          Awaited<ReturnType<typeof getPopulationLists>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary The lists of the family card, in Dukcapil's order.
+ */
+export function useGetPopulationLists<TData = Awaited<ReturnType<typeof getPopulationLists>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPopulationLists>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPopulationLists>>,
+          TError,
+          Awaited<ReturnType<typeof getPopulationLists>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary The lists of the family card, in Dukcapil's order.
+ */
+export function useGetPopulationLists<TData = Awaited<ReturnType<typeof getPopulationLists>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPopulationLists>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary The lists of the family card, in Dukcapil's order.
+ */
+export function useGetPopulationLists<TData = Awaited<ReturnType<typeof getPopulationLists>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPopulationLists>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPopulationListsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export const getGetPopulationStatusUrl = () => {
 

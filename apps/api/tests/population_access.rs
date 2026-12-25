@@ -15,7 +15,10 @@ const STATUS: &str = "/api/admin/population/status";
 
 /// The Permission each population operation asks for. An operation without an
 /// entry fails `every_operation_asks_for_its_permission`.
-const REQUIRED: &[(&str, Permission)] = &[("getPopulationStatus", Permission::ResidentRead)];
+const REQUIRED: &[(&str, Permission)] = &[
+    ("getPopulationStatus", Permission::ResidentRead),
+    ("getPopulationLists", Permission::ResidentRead),
+];
 
 #[sqlx::test]
 async fn the_switch_answers_for_every_population_endpoint(pool: PgPool) {
@@ -141,6 +144,36 @@ async fn the_app_cannot_delete_what_the_database_holds(pool: PgPool) {
         .execute(&mut *tx)
         .await
         .unwrap();
+}
+
+#[sqlx::test]
+async fn the_lists_come_with_the_words_on_the_card(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let reader = h.session(&[Permission::ResidentRead]).await;
+    let reply = h.get("/api/admin/population/lists", &reader).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(
+        reply.body["sex"],
+        json!([
+            {"value": "male", "label": "Laki-laki"},
+            {"value": "female", "label": "Perempuan"},
+        ])
+    );
+    assert_eq!(
+        reply.body["occupation"][8],
+        json!({"value": 9, "label": "Petani/Pekebun"})
+    );
+    for (list, length) in [
+        ("relationship", 11),
+        ("marital_status", 5),
+        ("religion", 7),
+        ("education", 10),
+        ("occupation", 99),
+        ("citizenship", 2),
+        ("reads", 6),
+    ] {
+        assert_eq!(reply.body[list].as_array().unwrap().len(), length, "{list}");
+    }
 }
 
 #[sqlx::test]
