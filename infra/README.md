@@ -630,13 +630,14 @@ At the prompt, type the words from the paper. It must print
 If it says `that passphrase does not open the encrypted home`, run it again and
 type slowly. If it still does, the paper and the server differ. On a server
 that holds data, never reinstall: `just unlock <host>` still opens it, and you
-replace the paper by [changing the passphrase](#change-the-passphrase) (the
-command of [Check the inventory](#check-the-inventory) without `| length` shows
-the present one). Only on a server on which nothing has been entered (a
-restored backup does not count), start again while that is cheap: reinstall the
-VPS (with a second disk, also delete that disk at the provider and create a new
-one), run `ssh-keygen -R <vps-ip>` on your computer, create the [sudo
-user](#a-non-root-sudo-user-on-the-vps) again, redo [the steps
+replace the paper by [changing the passphrase](#change-the-passphrase). The
+command of [Check the inventory](#check-the-inventory) shows the words of the
+present one with `msg={{ pranata_encrypted_home_passphrase | split(" ") }}`;
+without `split`, Ansible hides it. Only on a server on which nothing has been
+entered (a restored backup does not count), start again while that is cheap:
+reinstall the VPS (with a second disk, also delete that disk at the provider and
+create a new one), run `ssh-keygen -R <vps-ip>` on your computer, create the
+[sudo user](#a-non-root-sudo-user-on-the-vps) again, redo [the steps
 above](#before-the-first-provision) and [provision](#provision).
 
 ### After a reboot: unlock it
