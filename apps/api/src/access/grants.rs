@@ -14,42 +14,42 @@ pub struct Grants {
     pub role: RoleRef,
     /// In catalogue order: all of them for the Administrator Role.
     pub permissions: Vec<Permission>,
+    /// The Role also holds names this release does not know: a newer release
+    /// granted them, and this one runs after a rollback (D-71).
+    pub has_unknown: bool,
 }
 
 impl Grants {
     /// Build the grants of one Role row, given the permission names stored
-    /// for it.
-    ///
-    /// # Errors
-    /// Fails when a stored name is not in the catalogue, which the check
-    /// constraint rules out.
+    /// for it. A name outside the catalogue grants nothing and sets
+    /// `has_unknown`.
     pub(crate) fn from_row(
         id: RoleId,
         name: String,
         is_administrator: bool,
         stored: &[String],
-    ) -> anyhow::Result<Self> {
-        let permissions = if is_administrator {
-            Permission::ALL.to_vec()
+    ) -> Self {
+        let (permissions, has_unknown) = if is_administrator {
+            (Permission::ALL.to_vec(), false)
         } else {
-            let held = stored
-                .iter()
-                .map(|name| name.parse::<Permission>())
-                .collect::<Result<Vec<_>, _>>()
-                .context("reading role permissions")?;
-            Permission::ALL
+            let held: Vec<Permission> =
+                stored.iter().filter_map(|name| name.parse().ok()).collect();
+            let has_unknown = held.len() < stored.len();
+            let permissions = Permission::ALL
                 .into_iter()
                 .filter(|permission| held.contains(permission))
-                .collect()
+                .collect();
+            (permissions, has_unknown)
         };
-        Ok(Self {
+        Self {
             role: RoleRef {
                 id,
                 name,
                 is_administrator,
             },
             permissions,
-        })
+            has_unknown,
+        }
     }
 }
 
@@ -70,7 +70,8 @@ pub async fn for_role(conn: &mut PgConnection, role: RoleId) -> anyhow::Result<O
     )
     .fetch_optional(conn)
     .await
-    .context("loading a role")?
-    .map(|row| Grants::from_row(row.id, row.name, row.is_administrator, &row.permissions))
-    .transpose()
+    .context("loading a role")
+    .map(|found| {
+        found.map(|row| Grants::from_row(row.id, row.name, row.is_administrator, &row.permissions))
+    })
 }

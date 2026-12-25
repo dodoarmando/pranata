@@ -19,7 +19,7 @@ use sqlx::{PgConnection, PgPool};
 use utoipa::ToSchema;
 
 use super::{
-    Permission, RoleRef, can_change_role, can_grant,
+    Permission, can_change_role, can_grant,
     grants::{self, Grants},
 };
 use crate::{
@@ -96,9 +96,8 @@ async fn details(conn: &mut PgConnection, only: Option<RoleId>) -> anyhow::Resul
     .await
     .context("listing roles")?;
     rows.into_iter()
-        .map(|row| -> anyhow::Result<RoleDetail> {
-            let grants =
-                Grants::from_row(row.id, row.name, row.is_administrator, &row.permissions)?;
+        .map(|row| {
+            let grants = Grants::from_row(row.id, row.name, row.is_administrator, &row.permissions);
             Ok(RoleDetail {
                 id: grants.role.id,
                 name: grants.role.name,
@@ -126,25 +125,22 @@ pub async fn list(db: &PgPool) -> anyhow::Result<Vec<RoleDetail>> {
 }
 
 /// The Role a write acts on, locked for the rest of the transaction.
-struct Target {
-    role: RoleRef,
-    permissions: Vec<Permission>,
-}
+struct Target(Grants);
 
 impl Target {
     /// The escalation rules for changing or deleting this Role: a
     /// non-Administrator may not touch the Role they hold, nor a Role that
     /// grants a Permission they lack (or the Administrator Role).
     fn check_actor(&self, actor: &CurrentUser) -> Result<(), ApiError> {
-        if !actor.role.is_administrator && actor.role.id == self.role.id {
+        if !actor.role.is_administrator && actor.role.id == self.0.role.id {
             return Err(ApiError::Forbidden("own_role"));
         }
-        can_change_role(actor, &self.role, &self.permissions)
+        can_change_role(actor, &self.0)
     }
 
     /// D-33: the Administrator Role is built in.
     fn check_not_builtin(&self) -> Result<(), ApiError> {
-        if self.role.is_administrator {
+        if self.0.role.is_administrator {
             Err(ApiError::Conflict("role_builtin"))
         } else {
             Ok(())
@@ -185,10 +181,10 @@ async fn lock_target(
     if !found {
         return Ok(None);
     }
-    let Grants { role, permissions } = grants::for_role(conn, id)
+    let grants = grants::for_role(conn, id)
         .await?
         .context("the locked role is missing")?;
-    Ok(Some(Target { role, permissions }))
+    Ok(Some(Target(grants)))
 }
 
 fn not_found() -> ApiError {
@@ -297,8 +293,8 @@ pub async fn update(
     target.check_not_builtin()?;
     let changes = audit::diff(
         &Audited {
-            name: &target.role.name,
-            permissions: &target.permissions,
+            name: &target.0.role.name,
+            permissions: &target.0.permissions,
         },
         &Audited {
             name,
@@ -310,9 +306,18 @@ pub async fn update(
             .execute(&mut *tx)
             .await
             .map_err(name_taken)?;
-        sqlx::query!("DELETE FROM role_permissions WHERE role_id = $1", id.0)
-            .execute(&mut *tx)
-            .await?;
+        // Names a newer release granted are not the editor's to remove (D-71).
+        let known: Vec<String> = Permission::ALL
+            .iter()
+            .map(|permission| permission.as_str().to_owned())
+            .collect();
+        sqlx::query!(
+            "DELETE FROM role_permissions WHERE role_id = $1 AND permission = ANY($2)",
+            id.0,
+            &known,
+        )
+        .execute(&mut *tx)
+        .await?;
         insert_permissions(&mut tx, id, &permissions).await?;
         audit::record(
             &mut tx,
@@ -364,7 +369,7 @@ pub async fn delete(db: &PgPool, actor: &CurrentUser, id: RoleId) -> Result<(), 
             action: AuditAction::Delete,
             object_type: "role",
             object_id: id.0.to_string(),
-            summary: format!("Deleted role {}", target.role.name),
+            summary: format!("Deleted role {}", target.0.role.name),
             changes: Vec::new(),
         },
     )

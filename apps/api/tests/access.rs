@@ -180,6 +180,19 @@ async fn administrators_hold_every_permission(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_role_with_an_unknown_permission_still_signs_in(pool: PgPool) {
+    let h = Harness::new(pool);
+    let role = h.role("Petugas", &["content.write"]).await;
+    h.user("budi", role).await;
+    common::grant_unknown(&h.pool, role).await;
+
+    let (cookie, _) = h.login("budi").await;
+    let me = h.me(&cookie).await;
+    assert_eq!(me.status, StatusCode::OK, "{}", me.body);
+    assert_eq!(me.body["user"]["permissions"], json!(["content.write"]));
+}
+
+#[sqlx::test]
 async fn users_need_a_role(pool: PgPool) {
     let rejected =
         sqlx::query!("INSERT INTO users (username, display_name) VALUES ('baru', 'Baru')")

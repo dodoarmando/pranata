@@ -189,7 +189,7 @@ async fn find(
         row.role_name,
         row.is_administrator,
         &row.permissions,
-    )?;
+    );
     let session = AuthSession {
         user: CurrentUser {
             id: row.user_id,

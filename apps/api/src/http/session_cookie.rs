@@ -85,7 +85,7 @@ pub(crate) async fn begin_session(
         session::delete(conn, &auth::hash_token(&old)).await?;
     }
     let new = session::create(conn, user.id, remember, now).await?;
-    let (role, permissions) = access::load_for_user(conn, user.id).await?;
+    let grants = access::load_for_user(conn, user.id).await?;
     audit::record(
         conn,
         NewAuditEntry {
@@ -103,8 +103,8 @@ pub(crate) async fn begin_session(
             id: user.id,
             username: user.username,
             display_name: user.display_name,
-            role,
-            permissions,
+            role: grants.role,
+            permissions: grants.permissions,
         },
         csrf_token: new.csrf_token,
         sudo_until: Some(now + SUDO_WINDOW),

@@ -99,14 +99,11 @@ pub struct RoleRef {
     pub is_administrator: bool,
 }
 
-/// Load the Role of a User and the Permissions it grants.
+/// Load the Role of a User and what it grants.
 ///
 /// # Errors
 /// Fails when the User does not exist or the query fails.
-pub async fn load_for_user(
-    conn: &mut PgConnection,
-    user: UserId,
-) -> anyhow::Result<(RoleRef, Vec<Permission>)> {
+pub async fn load_for_user(conn: &mut PgConnection, user: UserId) -> anyhow::Result<Grants> {
     let row = sqlx::query!(
         r#"SELECT r.id AS "id: RoleId", r.name, r.is_administrator,
                   COALESCE(array_agg(rp.permission) FILTER (WHERE rp.permission IS NOT NULL), '{}')
@@ -121,8 +118,12 @@ pub async fn load_for_user(
     .fetch_one(conn)
     .await
     .context("loading the role of a user")?;
-    let grants = Grants::from_row(row.id, row.name, row.is_administrator, &row.permissions)?;
-    Ok((grants.role, grants.permissions))
+    Ok(Grants::from_row(
+        row.id,
+        row.name,
+        row.is_administrator,
+        &row.permissions,
+    ))
 }
 
 /// How far a non-Administrator's reach falls short of a target Role.
@@ -135,19 +136,22 @@ enum Shortfall {
 
 /// Whether `actor` may act on something holding a Role: an Administrator may
 /// act on anything; anyone else not on the Administrator Role, and only on a
-/// Role whose Permissions they all hold.
+/// Role whose Permissions they all hold. A Permission this release does not
+/// know (D-71) is one they lack.
 fn shortfall(
     actor: &CurrentUser,
     target_is_administrator: bool,
     target_permissions: &[Permission],
+    target_has_unknown: bool,
 ) -> Option<Shortfall> {
     if actor.role.is_administrator {
         None
     } else if target_is_administrator {
         Some(Shortfall::Administrator)
-    } else if target_permissions
-        .iter()
-        .all(|permission| actor.permissions.contains(permission))
+    } else if !target_has_unknown
+        && target_permissions
+            .iter()
+            .all(|permission| actor.permissions.contains(permission))
     {
         None
     } else {
@@ -155,20 +159,25 @@ fn shortfall(
     }
 }
 
-/// The escalation rules (D-33) for handing out `target_role`: assigning it to
-/// a User, or putting `target_permissions` into a Role. A non-Administrator
-/// can never hand out more than they have.
+/// [`shortfall`] for a stored Role.
+fn shortfall_of(actor: &CurrentUser, target: &Grants) -> Option<Shortfall> {
+    shortfall(
+        actor,
+        target.role.is_administrator,
+        &target.permissions,
+        target.has_unknown,
+    )
+}
+
+/// The escalation rules (D-33) for handing out the `target` Role by assigning
+/// it to a User. A non-Administrator can never hand out more than they have.
 ///
 /// # Errors
 /// 403 `administrator_only` when the target is the Administrator Role and the
 /// actor is not an Administrator; 403 `permission_not_held` when the target
 /// grants a Permission the actor lacks.
-pub fn can_manage(
-    actor: &CurrentUser,
-    target_role: &RoleRef,
-    target_permissions: &[Permission],
-) -> Result<(), ApiError> {
-    match shortfall(actor, target_role.is_administrator, target_permissions) {
+pub fn can_manage(actor: &CurrentUser, target: &Grants) -> Result<(), ApiError> {
+    match shortfall_of(actor, target) {
         None => Ok(()),
         Some(Shortfall::Administrator) => Err(ApiError::Forbidden("administrator_only")),
         Some(Shortfall::Permission) => Err(ApiError::Forbidden("permission_not_held")),
@@ -182,12 +191,8 @@ pub fn can_manage(
 /// 403 `administrator_only` when the Role is the Administrator Role and the
 /// actor is not an Administrator; 403 `stronger_role` when the Role grants a
 /// Permission the actor lacks.
-pub fn can_change_role(
-    actor: &CurrentUser,
-    target_role: &RoleRef,
-    target_permissions: &[Permission],
-) -> Result<(), ApiError> {
-    match shortfall(actor, target_role.is_administrator, target_permissions) {
+pub fn can_change_role(actor: &CurrentUser, target: &Grants) -> Result<(), ApiError> {
+    match shortfall_of(actor, target) {
         None => Ok(()),
         Some(Shortfall::Administrator) => Err(ApiError::Forbidden("administrator_only")),
         Some(Shortfall::Permission) => Err(ApiError::Forbidden("stronger_role")),
@@ -200,27 +205,23 @@ pub fn can_change_role(
 /// # Errors
 /// 403 `permission_not_held` when a non-Administrator lacks one of them.
 pub fn can_grant(actor: &CurrentUser, permissions: &[Permission]) -> Result<(), ApiError> {
-    match shortfall(actor, false, permissions) {
+    match shortfall(actor, false, permissions, false) {
         None => Ok(()),
         Some(_) => Err(ApiError::Forbidden("permission_not_held")),
     }
 }
 
-/// The escalation rules (D-33) for acting on a User who holds `target_role`.
-/// A non-Administrator may not act on an Administrator, nor on a User whose
-/// Permissions reach beyond their own: they could take over that account
-/// (with an Access Link) or strip it of what they cannot grant back.
+/// The escalation rules (D-33) for acting on a User who holds the `target`
+/// Role. A non-Administrator may not act on an Administrator, nor on a User
+/// whose Permissions reach beyond their own: they could take over that
+/// account (with an Access Link) or strip it of what they cannot grant back.
 ///
 /// # Errors
 /// 403 `administrator_only` when the User is an Administrator and the actor
 /// is not; 403 `stronger_user` when the User holds a Permission the actor
 /// lacks.
-pub fn can_manage_user(
-    actor: &CurrentUser,
-    target_role: &RoleRef,
-    target_permissions: &[Permission],
-) -> Result<(), ApiError> {
-    match shortfall(actor, target_role.is_administrator, target_permissions) {
+pub fn can_manage_user(actor: &CurrentUser, target: &Grants) -> Result<(), ApiError> {
+    match shortfall_of(actor, target) {
         None => Ok(()),
         Some(Shortfall::Administrator) => Err(ApiError::Forbidden("administrator_only")),
         Some(Shortfall::Permission) => Err(ApiError::Forbidden("stronger_user")),
@@ -250,6 +251,14 @@ mod tests {
         }
     }
 
+    fn grants(is_administrator: bool, permissions: &[Permission]) -> Grants {
+        Grants {
+            role: role(is_administrator),
+            permissions: permissions.to_vec(),
+            has_unknown: false,
+        }
+    }
+
     fn actor(is_administrator: bool, permissions: &[Permission]) -> CurrentUser {
         CurrentUser {
             id: UserId(uuid::Uuid::nil()),
@@ -272,11 +281,11 @@ mod tests {
     fn administrators_manage_everything() {
         let admin = actor(true, &Permission::ALL);
         assert_eq!(
-            code(&can_manage(&admin, &role(true), &Permission::ALL)),
+            code(&can_manage(&admin, &grants(true, &Permission::ALL))),
             None
         );
         assert_eq!(
-            code(&can_manage(&admin, &role(false), &Permission::ALL)),
+            code(&can_manage(&admin, &grants(false, &Permission::ALL))),
             None
         );
     }
@@ -285,7 +294,7 @@ mod tests {
     fn others_never_touch_the_administrator_role() {
         let manager = actor(false, &Permission::ALL);
         assert_eq!(
-            code(&can_manage(&manager, &role(true), &[])),
+            code(&can_manage(&manager, &grants(true, &[]))),
             Some("administrator_only")
         );
     }
@@ -296,17 +305,18 @@ mod tests {
         assert_eq!(
             code(&can_manage(
                 &manager,
-                &role(false),
-                &[Permission::ContentWrite]
+                &grants(false, &[Permission::ContentWrite])
             )),
             None
         );
-        assert_eq!(code(&can_manage(&manager, &role(false), &[])), None);
+        assert_eq!(code(&can_manage(&manager, &grants(false, &[]))), None);
         assert_eq!(
             code(&can_manage(
                 &manager,
-                &role(false),
-                &[Permission::ContentWrite, Permission::VillageManage]
+                &grants(
+                    false,
+                    &[Permission::ContentWrite, Permission::VillageManage]
+                )
             )),
             Some("permission_not_held")
         );
@@ -318,21 +328,45 @@ mod tests {
         assert_eq!(
             code(&can_manage_user(
                 &manager,
-                &role(false),
-                &[Permission::UserManage, Permission::VillageManage]
+                &grants(false, &[Permission::UserManage, Permission::VillageManage])
             )),
             Some("stronger_user")
         );
         assert_eq!(
-            code(&can_manage_user(&manager, &role(true), &[])),
+            code(&can_manage_user(&manager, &grants(true, &[]))),
             Some("administrator_only")
         );
         assert_eq!(
             code(&can_manage_user(
                 &manager,
-                &role(false),
-                &[Permission::UserManage]
+                &grants(false, &[Permission::UserManage])
             )),
+            None
+        );
+    }
+
+    #[test]
+    fn unknown_permissions_are_out_of_reach_for_others() {
+        let target = Grants {
+            role: role(false),
+            permissions: Vec::new(),
+            has_unknown: true,
+        };
+        let manager = actor(false, &Permission::ALL);
+        assert_eq!(
+            code(&can_manage(&manager, &target)),
+            Some("permission_not_held")
+        );
+        assert_eq!(
+            code(&can_change_role(&manager, &target)),
+            Some("stronger_role")
+        );
+        assert_eq!(
+            code(&can_manage_user(&manager, &target)),
+            Some("stronger_user")
+        );
+        assert_eq!(
+            code(&can_manage(&actor(true, &Permission::ALL), &target)),
             None
         );
     }
