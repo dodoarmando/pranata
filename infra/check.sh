@@ -292,12 +292,14 @@ expect_steps "luksFormat open open mkfs.ext4 config" blank-file
 expect_steps "open open mkfs.ext4 config" unfinished-volume
 expect_steps "open open" locked-volume locked-volume-found-once luks-disk luks-disk-found-once
 expect_steps "open" open-volume
-# expect_home_refusal <server> <message>: the role says so and has done nothing.
+# expect_home_refusal <server> <message>: the role says so and has changed nothing.
 expect_home_refusal() {
     local refusal
     refusal="$(grep -F "fatal: [$1]: FAILED!" "$work/encrypted-home.log")" || encrypted_home_failed "the role accepts $1"
     grep -qF "$2" <<<"$refusal" || encrypted_home_failed "the refusal of $1 does not say: $2"
     [ -z "$(steps "$1")" ] || encrypted_home_failed "the role did '$(steps "$1")' to $1 before it refused it"
+    grep -Eq "^$1 +: ok=[0-9]+ +changed=0 +unreachable=0 +failed=1 " "$work/encrypted-home.log" ||
+        encrypted_home_failed "a check changed something on $1"
 }
 expect_home_refusal unreadable-start "cannot be read"
 expect_home_refusal unreadable-end "cannot be read"
