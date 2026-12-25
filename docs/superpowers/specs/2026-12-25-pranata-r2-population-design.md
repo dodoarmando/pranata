@@ -352,7 +352,7 @@ Printing a closed or Sent month always gives the stored PDF. *Check:* tests of e
 
 *Check:* golden tests; review against the regulation's annex.
 
-**D-87 Printing fits the small server.** One print is rendered at a time; others wait their turn. A Hamlet of 2,000 Residents prints as B.1 within 20 seconds and adds at most 300 MB to the API's memory. R2-B starts by measuring this on the R1 server size, before any layout is written. If Typst cannot meet it, a large book is rendered RT by RT and joined. *Check:* a timed test in CI job `perf`.
+**D-87 Printing fits the small server.** One print is rendered at a time; others wait their turn. Every print is rendered in parts of at most 250 rows, which are then joined, because one large table needs more memory than the server can spare (ADR 0012). A Hamlet of 2,000 Residents prints as B.1 within 20 seconds and adds at most 300 MB to the API's memory. R2-B starts by measuring this on the R1 server size, before any layout is written. *Check:* a timed test in CI job `perf`.
 
 **D-88 Prints leave a trace.** Each print about people writes an Audit Entry: which one, its filter, whether it held full numbers, and which Residents were in it. The last part is there from the first print on, because the Audit Log cannot be completed afterwards. B.1, B.4, the print of D-94 and lists printed with "Sertakan NIK" hold them; they need `resident.sensitive` and Sudo Mode. *Check:* tests.
 
@@ -403,8 +403,9 @@ Each plan ends in a release that can be deployed on its own.
 
 | Area | Choice | Version |
 |---|---|---|
-| PDF | typst, typst-pdf (Apache-2.0) | 0.15.1 |
-| Typst host | typst-as-lib (MIT), or our own `World` | 0.18.1 |
+| PDF | typst, typst-layout, typst-pdf (Apache-2.0), with our own `World` | 0.15.1 |
+| Joining the parts of a print | lopdf (MIT) | 0.48.0 |
+| PDF text in tests | pdf-extract (MIT), as a dev-dependency | 0.12.1 |
 | PDF fonts | Liberation Serif and Sans (OFL), bundled | — |
 | Spreadsheet import (R2-B) | calamine (MIT) | 0.41.0 |
 | Property tests | proptest, as a dev-dependency | checked when added |
