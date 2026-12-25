@@ -741,6 +741,56 @@ async fn two_transfers_that_cross_do_not_deadlock(pool: PgPool) {
     );
 }
 
+/// Two Users type the same two people, whose NIKs nobody has yet, in opposite
+/// order. Each would hold the NIK the other asks for next.
+#[sqlx::test]
+async fn the_same_people_in_another_order_do_not_deadlock(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    // The very first write holds back every other one by itself.
+    h.save(&admin, &neighbours(&h).await).await;
+    // Every save stops before its second member until this test lets go, so
+    // that both have written their first if nothing holds one of them back.
+    for statement in [
+        "CREATE FUNCTION stop_before_the_second() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN PERFORM pg_advisory_xact_lock_shared(1); RETURN NEW; END $$",
+        "CREATE TRIGGER stop BEFORE INSERT ON residents FOR EACH ROW
+         WHEN (NEW.position = 2) EXECUTE FUNCTION stop_before_the_second()",
+    ] {
+        sqlx::query(statement).execute(&h.pool).await.unwrap();
+    }
+    let mut gate = h.pool.begin().await.unwrap();
+    sqlx::query("SELECT pg_advisory_xact_lock(1)")
+        .execute(&mut *gate)
+        .await
+        .unwrap();
+
+    let mut one = family(&h).await;
+    one["card_number"] = Value::Null;
+    let mut two = one.clone();
+    two["id"] = json!(Uuid::new_v4());
+    two["members"].as_array_mut().unwrap().reverse();
+    let (a, b, ()) = tokio::join!(
+        h.post(FAMILIES, &admin, one),
+        h.post(FAMILIES, &admin, two),
+        async {
+            common::wait_for_lock_waits(&h.pool, 2).await;
+            gate.commit().await.unwrap();
+        },
+    );
+    let (saved, refused) = if a.status == StatusCode::CREATED {
+        (a, b)
+    } else {
+        (b, a)
+    };
+    assert_eq!(saved.status, StatusCode::CREATED, "{}", saved.body);
+    assert_eq!(
+        errors(&refused),
+        ["members.0.nik", "members.1.nik"].map(|field| (field.to_owned(), "nik_taken".to_owned()))
+    );
+    assert_eq!(count(&h.pool, "SELECT count(*) FROM families").await, 2);
+}
+
 /// D-69: what changed about a person is kept, for those who may see it.
 #[sqlx::test]
 async fn a_transfer_is_recorded_as_personal(pool: PgPool) {
