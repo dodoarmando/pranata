@@ -76,13 +76,18 @@ impl Harness {
     /// 11:59 after sign-in.
     async fn remembered_after_11_59(&self, username: &str) -> String {
         let token = token_of(&self.login(username, PASSWORD, true).await);
+        self.use_until_11_59(&token).await;
+        token
+    }
+
+    /// Use a session just opened every hour, until 11:59 after sign-in.
+    async fn use_until_11_59(&self, token: &str) {
         for _ in 0..11 {
             self.clock.advance(Duration::hours(1));
-            assert_eq!(self.me(&token).await.status, StatusCode::OK);
+            assert_eq!(self.me(token).await.status, StatusCode::OK);
         }
         self.clock.advance(Duration::minutes(59));
-        assert_eq!(self.me(&token).await.status, StatusCode::OK);
-        token
+        assert_eq!(self.me(token).await.status, StatusCode::OK);
     }
 
     async fn seed_user(&self, username: &str) -> UserId {
@@ -392,6 +397,59 @@ async fn a_session_with_population_data_ends_12h_after_sign_in(pool: PgPool) {
     let reply = h.me(&token).await;
     assert_eq!(reply.status, StatusCode::UNAUTHORIZED);
     assert_eq!(reply.body["code"], "unauthenticated");
+}
+
+/// D-70: closing the browser signs them out, so the cookie has no `Max-Age`.
+#[sqlx::test]
+async fn sign_in_does_not_remember_whoever_may_see_residents(pool: PgPool) {
+    let h = Harness::with_resident_data(pool, ResidentData::Demo);
+    h.seed_user_with("budi", &["resident.read"]).await;
+
+    let login = h.login("budi", PASSWORD, true).await;
+    assert_eq!(login.status, StatusCode::OK, "{}", login.body);
+    assert!(!set_cookie(&login).contains("Max-Age"));
+    let (remember, expires_at): (bool, time::OffsetDateTime) =
+        sqlx::query_as("SELECT remember, expires_at FROM sessions")
+            .fetch_one(&h.pool)
+            .await
+            .unwrap();
+    assert!(!remember);
+    assert_eq!(expires_at - h.clock.now_for_test(), Duration::hours(12));
+}
+
+#[sqlx::test]
+async fn sign_in_remembers_while_the_switch_is_off(pool: PgPool) {
+    let h = Harness::new(pool);
+    h.seed_user_with("budi", &["resident.read"]).await;
+    let login = h.login("budi", PASSWORD, true).await;
+    assert!(set_cookie(&login).contains("Max-Age=2592000"));
+}
+
+#[sqlx::test]
+async fn sign_in_remembers_without_a_population_permission(pool: PgPool) {
+    let h = Harness::with_resident_data(pool, ResidentData::Demo);
+    h.seed_user_with("budi", &["content.write"]).await;
+    let login = h.login("budi", PASSWORD, true).await;
+    assert!(set_cookie(&login).contains("Max-Age=2592000"));
+}
+
+/// The sign-in could not know, so the session is judged on every request.
+#[sqlx::test]
+async fn a_permission_granted_to_an_open_session_ends_it_at_12h(pool: PgPool) {
+    let h = Harness::with_resident_data(pool, ResidentData::Demo);
+    h.seed_user_with("budi", &["content.write"]).await;
+    let token = token_of(&h.login("budi", PASSWORD, true).await);
+    sqlx::query(
+        "INSERT INTO role_permissions (role_id, permission)
+         SELECT id, 'resident.read' FROM roles WHERE name = 'budi'",
+    )
+    .execute(&h.pool)
+    .await
+    .unwrap();
+
+    h.use_until_11_59(&token).await;
+    h.clock.advance(Duration::minutes(1));
+    assert_eq!(h.me(&token).await.status, StatusCode::UNAUTHORIZED);
 }
 
 #[sqlx::test]

@@ -139,14 +139,19 @@ pub async fn delete(conn: &mut PgConnection, token_hash: &[u8]) -> anyhow::Resul
     Ok(())
 }
 
+/// Whether a sign-in with these Permissions is limited to
+/// [`SHORT_LIFETIME`], "remember me" or not (D-70).
+pub(crate) fn is_short_lived(resident_data: ResidentData, permissions: &[Permission]) -> bool {
+    resident_data != ResidentData::Off && permissions.iter().copied().any(Permission::is_population)
+}
+
 /// Look a session up. Returns `None` for unknown or expired tokens and for
 /// deactivated Users. The flag says that a "remember me" session was renewed,
 /// so the cookie should be re-issued.
 ///
-/// While population data is on, a User with a population Permission is signed
-/// out [`SHORT_LIFETIME`] after signing in, "remember me" or not (D-70). It is
-/// judged here and not at sign-in, so it also holds for a Permission given to
-/// a session that is already open.
+/// A session that [`is_short_lived`] ends [`SHORT_LIFETIME`] after sign-in.
+/// Sign-in already opens it without "remember me"; it is judged here too, for
+/// a Permission given to a session that is already open.
 async fn find(
     db: &PgPool,
     token: &str,
@@ -182,12 +187,7 @@ async fn find(
         row.is_administrator,
         &row.permissions,
     );
-    let short = resident_data != ResidentData::Off
-        && grants
-            .permissions
-            .iter()
-            .copied()
-            .any(Permission::is_population);
+    let short = is_short_lived(resident_data, &grants.permissions);
     if row.expires_at <= now || (short && row.created_at + SHORT_LIFETIME <= now) {
         delete(&mut *db.acquire().await?, &token_hash).await?;
         return Ok(None);

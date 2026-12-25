@@ -90,8 +90,10 @@ pub(crate) async fn begin_session(
     if let Some(old) = session::token_from_headers(headers) {
         session::delete(conn, &auth::hash_token(&old)).await?;
     }
-    let new = session::create(conn, user.id, remember, now).await?;
     let grants = access::load_for_user(conn, user.id).await?;
+    // Also the cookie's `Max-Age`: closing the browser must sign them out.
+    let remember = remember && !session::is_short_lived(resident_data, &grants.permissions);
+    let new = session::create(conn, user.id, remember, now).await?;
     audit::record(
         conn,
         NewAuditEntry {
