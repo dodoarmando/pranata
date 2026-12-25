@@ -12,6 +12,9 @@ Environment=POSTGRES_DB=pranata
 # From the Podman secret, so no unit or env file holds it.
 Secret=pranata-db-superuser,type=env,target=POSTGRES_PASSWORD
 Volume=pranata-pgdata:/var/lib/postgresql
+# The journal lies outside the encrypted home, and an error's DETAIL line
+# quotes data, such as the value a unique index refused (D-70).
+Exec=postgres -c log_error_verbosity=terse
 HealthCmd=pg_isready -U postgres -d pranata
 HealthInterval=5s
 HealthRetries=12
