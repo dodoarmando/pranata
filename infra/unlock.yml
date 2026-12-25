@@ -1,0 +1,107 @@
+---
+# Opens the encrypted home of an Installation after a reboot, with the
+# passphrase of the inventory, and waits until its site answers
+# (`just unlock <host>`, D-64). On a server that is open it changes nothing.
+# Not one host at a time, as a deploy does: one that stays locked must not keep
+# the others locked.
+- name: Unlock an Installation
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Learn whether the server has an encrypted home
+      ansible.builtin.import_role:
+        name: pranata
+        tasks_from: has_encrypted_home.yml
+
+    - name: Refuse a server without an encrypted home
+      ansible.builtin.fail:
+        msg: >-
+          {{ inventory_hostname }} has no encrypted home
+          {{- ' yet: just provision ' ~ inventory_hostname ~ ' makes one, or says why it cannot.'
+              if pranata_encrypted_home | bool else
+              ', so nothing is locked: after a reboot its site comes back by itself.' }}
+      when: not pranata_has_encrypted_home | bool
+
+    - name: Refuse an inventory that does not know the encrypted home
+      ansible.builtin.assert:
+        that: pranata_encrypted_home | bool
+        fail_msg: >-
+          {{ inventory_hostname }} has an encrypted home, but pranata_encrypted_home
+          is not true for it in your inventory. Set there pranata_encrypted_home to
+          true, pranata_encrypted_home_passphrase to its passphrase and, when it is
+          on a second disk, pranata_encrypted_home_device to that disk. Then run
+          just unlock {{ inventory_hostname }} again.
+        quiet: true
+
+    # Here, because the step that uses it hides why it fails.
+    - name: Check that the inventory has the passphrase
+      ansible.builtin.assert:
+        that: lookup('ansible.builtin.vars', 'pranata_encrypted_home_passphrase', default='') | default('', true) | string | length > 0
+        fail_msg: Set pranata_encrypted_home_passphrase in your inventory (see infra/inventory.example.yml).
+        quiet: true
+
+    # Without it the next step would end with 2, as with a wrong passphrase.
+    - name: Look for pranata-unlock
+      ansible.builtin.stat:
+        path: /usr/local/sbin/pranata-unlock
+      register: pranata_unlock_script
+
+    - name: Refuse a server without pranata-unlock
+      ansible.builtin.assert:
+        that: pranata_unlock_script.stat.exists
+        fail_msg: >-
+          {{ inventory_hostname }} has no /usr/local/sbin/pranata-unlock: run
+          just provision {{ inventory_hostname }}, which opens the encrypted home
+          too and installs it.
+        quiet: true
+
+    # With pipelining, because Ansible otherwise puts a module and all that it is
+    # given into a temporary file on the server.
+    - name: Open the encrypted home and start Pranata
+      ansible.builtin.command:
+        argv: [/usr/local/sbin/pranata-unlock]
+        stdin: "{{ pranata_encrypted_home_passphrase }}"
+        stdin_add_newline: false
+      register: pranata_unlock
+      changed_when: pranata_unlock.rc == 0 and 'was open already' not in pranata_unlock.stdout
+      failed_when: false
+      no_log: true
+      vars:
+        ansible_pipelining: true
+
+    # pranata-unlock never repeats the passphrase, so its words are safe to show.
+    - name: Report why the encrypted home did not open
+      ansible.builtin.fail:
+        msg: >-
+          {{ 'The passphrase in the inventory does not open the encrypted home on ' ~ inventory_hostname ~ '.'
+             if pranata_unlock.rc == 2 else
+             'Could not unlock ' ~ inventory_hostname ~ ': ' ~ pranata_unlock.stderr | default(pranata_unlock.msg, true) }}
+      when: pranata_unlock.rc != 0
+
+    - name: Look up the release that runs now
+      ansible.builtin.import_role:
+        name: pranata
+        tasks_from: current_release.yml
+
+    - name: Refuse to wait for a Pranata that was never installed
+      ansible.builtin.assert:
+        that: pranata_running_release | length > 0
+        fail_msg: >-
+          The encrypted home of {{ inventory_hostname }} is open, but has no
+          pranata-api unit, because no provisioning ever finished: run just
+          provision {{ inventory_hostname }}.
+        quiet: true
+
+    - name: Wait until Pranata answers
+      ansible.builtin.import_role:
+        name: pranata
+        tasks_from: wait_healthy.yml
+      vars:
+        pranata_release: "{{ pranata_running_release }}"
+
+    - name: Report the unlocking
+      ansible.builtin.debug:
+        msg: >-
+          {{ 'Unlocked ' ~ inventory_hostname if pranata_unlock is changed else inventory_hostname ~ ' was open already' }};
+          Pranata {{ pranata_running_release }} answers.

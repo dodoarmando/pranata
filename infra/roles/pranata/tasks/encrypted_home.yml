@@ -187,6 +187,18 @@
              ~ ('wipefs --all ' if pranata_encrypted_home_device | length > 0 else 'rm ') ~ pranata_encrypted_home_place
              ~ ' and run again.' if pranata_volume_label.stdout == 'pranata-home-new' else '' }}
 
+# It opens the place that it is installed with. So only after the passphrase has
+# opened that place, or a wrong disk in the inventory would be what it tries
+# after the next reboot. And before the home gets into fstab, so that no server
+# has an encrypted home without it.
+- name: Install pranata-unlock
+  ansible.builtin.template:
+    src: pranata-unlock.sh.j2
+    dest: /usr/local/sbin/pranata-unlock
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: Read the volume's label
   ansible.builtin.command:
     argv:

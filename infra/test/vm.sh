@@ -8,9 +8,10 @@
 #                               itself after a reboot
 #   infra/test/vm.sh encrypted  an Installation with its home on an encrypted
 #                               volume, which an interrupted run has begun; it
-#                               must stay locked after a reboot (D-64)
+#                               must stay locked after a reboot, until somebody
+#                               gives it the passphrase (D-64)
 #
-# Needs Linux with KVM, QEMU, cloud-localds, ssh and flock, and the images
+# Needs Linux with KVM, QEMU, cloud-localds, ssh, flock and just, and the images
 # localhost/pranata-{api,web}:$PRANATA_INFRA_TEST_TAG (default local;
 # `just images [tag]`). It installs nothing: tools/ci/setup-kvm.sh does that on
 # a CI runner.
@@ -50,7 +51,7 @@ if [ ! -w /dev/kvm ]; then
     echo "infra-vm: needs Linux with KVM (/dev/kvm)" >&2
     exit 3
 fi
-for program in qemu-system-x86_64 qemu-img cloud-localds ssh flock; do
+for program in qemu-system-x86_64 qemu-img cloud-localds ssh flock just; do
     if ! command -v "$program" >/dev/null; then
         echo "infra-vm: needs $program, which is not installed" >&2
         exit 3
@@ -160,6 +161,21 @@ readable() {
     {
         cat "$work/disk.qcow2" && on_vm sudo journalctl --no-pager --all --output=export
     } | LC_ALL=C grep -aoE "[[:print:]]{0,60}($texts)" | sort -u
+}
+
+# Fails when something that opens the data can be read without the passphrase.
+# `control` is a text that can be, so finding nothing at all proves nothing.
+expect_nothing_readable() {
+    local found
+    found="$(readable "$control" "$marker" "$passphrase" "$secret" "$access_link")" ||
+        fail "the control is not on the machine's disk, so this check proves nothing"
+    [ "$found" = "$control" ] || fail "readable without the passphrase: $found"
+}
+
+# just_unlock <log>: as the operator does it.
+just_unlock() {
+    PRANATA_INVENTORY="$work/inventory.yml" just unlock pranata-vm >"$work/$1" 2>&1 ||
+        { tail -n 40 "$work/$1" >&2; fail "just unlock failed"; }
 }
 
 # Not by the pid alone: when a machine has died, another process can have it.
@@ -400,9 +416,7 @@ if [ "$kind" = encrypted ]; then
     [ -n "$access_link" ] || fail "provisioning printed no Access Link"
     control="infra-vm-control-$(openssl rand -hex 8)"
     printf '\n%s\n' "$control" | on_vm sudo tee /root/control >/dev/null
-    found="$(readable "$control" "$marker" "$passphrase" "$secret" "$access_link")" ||
-        fail "the control is not on the machine's disk, so this check proves nothing"
-    [ "$found" = "$control" ] || fail "readable without the passphrase: $found"
+    expect_nothing_readable
     # A file that is deleted at once can be written over, and then the search
     # misses it. But sudo logs the path of every module Ansible copies to the
     # server, and what Ansible installs lies next to it: all in RAM, except for
@@ -445,6 +459,55 @@ if [ "$kind" = encrypted ]; then
     # Locked again, as the reboot left it.
     on_vm sudo umount /home/pranata
     on_vm sudo cryptsetup close pranata-home
+
+    section "a locked server refuses a deploy and says why"
+    if play infra/deploy.yml -e pranata_version="$version" >"$work/locked-deploy.log" 2>&1; then fail "a deploy to a locked server succeeded"; fi
+    grep -q 'pranata-vm is locked: run just unlock pranata-vm first' "$work/locked-deploy.log" ||
+        { tail -n 40 "$work/locked-deploy.log" >&2; fail "the deploy did not say that the server is locked"; }
+
+    section "a wrong passphrase opens nothing"
+    status=0
+    printf 'bukan kata sandi yang benar' | on_vm sudo pranata-unlock || status=$?
+    [ "$status" = 2 ] || fail "a wrong passphrase ended with $status, want 2"
+    mounted="$(home_source)"
+    [ -z "$mounted" ] || fail "a wrong passphrase mounted the home from $mounted"
+
+    section "just unlock brings the site back with its data"
+    just_unlock unlock.log
+    grep -q 'Unlocked pranata-vm' "$work/unlock.log" || fail "just unlock did not say that it opened the server"
+    wait_for_site 180
+    overview="$(vm_sql pranata 'SELECT overview FROM village')"
+    grep -qF "$marker" <<<"$overview" || fail "the data did not survive the reboot"
+    # All that an ordinary Installation starts by itself, the timers too.
+    failed="$(as_pranata "systemctl --user --failed --no-legend")"
+    [ -z "$failed" ] || fail "units of the pranata user failed after the unlock: $failed"
+    timers="$(as_pranata "systemctl --user list-units --type=timer --state=active --plain --no-legend 'pranata-*'" | cut -d ' ' -f 1 | sort | paste -sd ' ')"
+    [ "$timers" = "pranata-backup.timer pranata-disk-check.timer pranata-restore-check.timer" ] ||
+        fail "of the timers, only these run after the unlock: $timers"
+    just_unlock unlock-again.log
+    grep -q 'pranata-vm was open already' "$work/unlock-again.log" || fail "just unlock did not say that the server was open"
+    grep -Eq '^pranata-vm +: ok=[1-9][0-9]* +changed=0 ' "$work/unlock-again.log" || fail "just unlock changed an open server"
+
+    section "a typed passphrase opens a volume that was enlarged while locked"
+    reboot_vm
+    on_vm sudo fallocate --length 10GiB /var/lib/pranata/home.luks
+    typed="$work/typed.log"
+    # After the prompt, as a person types; before it the terminal shows all it gets.
+    # shellcheck disable=SC2094
+    {
+        poll 60 grep -qs 'Passphrase of the encrypted home: ' "$typed" || true
+        printf '%s\n' "$passphrase"
+    } | ssh -tt "${ssh_options[@]}" deploy@127.0.0.1 sudo pranata-unlock >"$typed" 2>&1 ||
+        { cat "$typed" >&2; fail "the typed passphrase did not open the volume"; }
+    if grep -qF "$passphrase" "$typed"; then fail "the terminal showed the typed passphrase"; fi
+    wait_for_site 180
+    on_vm sudo resize2fs /dev/mapper/pranata-home >"$work/resize.log" 2>&1 ||
+        { cat "$work/resize.log" >&2; fail "resize2fs could not enlarge the home"; }
+    size="$(on_vm df --block-size=1G --output=size /home/pranata | tail -n 1 | tr -d ' ')"
+    [ "$size" -ge 9 ] || fail "the home did not grow: it has $size GiB"
+
+    section "unlocking left nothing that opens the data on the disk outside the volume"
+    expect_nothing_readable
 fi
 
 echo "infra-vm: ok"

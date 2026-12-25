@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Managed by Ansible. Opens the encrypted home and starts Pranata after a
+# reboot (D-64). The passphrase comes on stdin, or is asked for on a terminal.
+# Exit 0: open, also when it already was; 2: the passphrase does not open it, or
+# there was none; 1: anything else.
+set -euo pipefail
+
+place="{{ pranata_encrypted_home_place }}"
+mapper="{{ pranata_encrypted_home_mapper }}"
+home="{{ pranata_home }}"
+user="{{ pranata_user }}"
+
+# fail <message> [exit status]: what the failed program said stands above it.
+fail() {
+    echo "pranata-unlock: $1" >&2
+    exit "${2:-1}"
+}
+
+# For a volume that is not on that disk: it can have another name now, and
+# another disk its old one.
+other_name=""
+case "$place" in
+    /dev/*) other_name="A disk can get another name with a reboot: lsblk --fs lists them, and the encrypted home is the one labelled pranata-home. Set pranata_encrypted_home_device to it, best to its name in /dev/disk/by-id, and run just provision, which opens the home too. If it is not listed, attach it again at the VPS provider." ;;
+esac
+
+[ "$(id -u)" = 0 ] || fail "run it with sudo"
+
+was_open=yes
+if ! cryptsetup status "$mapper" >/dev/null 2>&1; then
+    was_open=""
+    [ -e "$place" ] ||
+        fail "$place, which holds the encrypted home, is not there. ${other_name:-Look for it with: sudo ls -l $(dirname "$place")}"
+    if [ -t 0 ]; then
+        IFS= read -r -s -p "Passphrase of the encrypted home: " passphrase || true
+        echo
+    else
+        IFS= read -r passphrase || true
+    fi
+    # Without the line's end, which cryptsetup would take as part of it. Lines
+    # that come from Windows end with one more character.
+    passphrase="${passphrase%$'\r'}"
+    [ -n "$passphrase" ] || fail "no passphrase was given" 2
+    status=0
+    printf %s "$passphrase" | cryptsetup open --type luks2 --key-file - "$place" "$mapper" || status=$?
+    unset passphrase
+    [ "$status" -ne 2 ] || fail "that passphrase does not open the encrypted home" 2
+    [ "$status" -eq 0 ] || fail "could not open $place${other_name:+. $other_name}"
+fi
+
+if ! mountpoint --quiet "$home"; then
+    was_open=""
+    mount "$home" ||
+        fail "the volume is open, but its file system could not be mounted. Check it with: sudo e2fsck -f /dev/mapper/$mapper; then run pranata-unlock again"
+fi
+
+# The user's manager starts the containers and the timers, which live in the home.
+unit="user@$(id -u "$user").service" ||
+    fail "the encrypted home is open, but there is no user $user: the first provisioning never finished"
+systemctl start "$unit" ||
+    fail "the encrypted home is open, but Pranata did not start. See: sudo systemctl status $unit"
+
+if [ -n "$was_open" ]; then
+    echo "pranata-unlock: the encrypted home was open already"
+else
+    echo "pranata-unlock: the encrypted home is open and Pranata is starting"
+fi
