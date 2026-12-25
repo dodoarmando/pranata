@@ -391,6 +391,7 @@ pub async fn update(
             object_id: "1".to_owned(),
             summary: "Village map updated".to_owned(),
             changes,
+            residents: &[],
         },
     )
     .await?;
@@ -408,6 +409,7 @@ fn boundary_change(before: usize, after: usize) -> Vec<FieldChange> {
         field: "boundary_positions".to_owned(),
         before: before.into(),
         after: after.into(),
+        sensitive: false,
     }]
 }
 
@@ -461,6 +463,7 @@ pub async fn set_boundary(
             }
             .to_owned(),
             changes: boundary_change(count(&before), count(&after)),
+            residents: &[],
         },
     )
     .await?;

@@ -357,6 +357,7 @@ pub async fn create(
             object_id: id.to_string(),
             summary: format!("Created institution {}", created.name),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;
@@ -429,6 +430,7 @@ pub async fn update(
             object_id: id.0.to_string(),
             summary: format!("Updated institution {}", after.name),
             changes,
+            residents: &[],
         },
     )
     .await?;
@@ -477,6 +479,7 @@ pub async fn delete(db: &PgPool, actor: UserId, id: InstitutionId) -> Result<i64
             object_id: id.0.to_string(),
             summary: format!("Deleted institution {name}"),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;

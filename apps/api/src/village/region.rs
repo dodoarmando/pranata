@@ -360,6 +360,7 @@ pub async fn create_hamlet(
             object_id: id.to_string(),
             summary: format!("Created hamlet {name}"),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;
@@ -423,6 +424,7 @@ pub async fn create_child(
             object_id: id.to_string(),
             summary: format!("Created {} {number}", level.label()),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;
@@ -493,6 +495,7 @@ pub async fn update(
             object_id: id.0.to_string(),
             summary: format!("Updated {label}"),
             changes,
+            residents: &[],
         },
     )
     .await?;
@@ -617,6 +620,7 @@ async fn set_active(
             object_id: unit.id.to_string(),
             summary: format!("{verb} {label}"),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;
@@ -665,6 +669,7 @@ pub async fn delete(db: &PgPool, actor: UserId, id: RegionUnitId) -> Result<i64,
             object_id: id.0.to_string(),
             summary: format!("Deleted {label}"),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;

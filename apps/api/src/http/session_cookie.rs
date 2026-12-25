@@ -103,6 +103,7 @@ pub(crate) async fn begin_session(
             object_id: user.id.0.to_string(),
             summary,
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;

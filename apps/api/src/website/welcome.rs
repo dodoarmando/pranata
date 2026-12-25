@@ -276,6 +276,7 @@ pub async fn update(
             object_id: "1".to_owned(),
             summary: "Head's welcome updated".to_owned(),
             changes,
+            residents: &[],
         },
     )
     .await?;

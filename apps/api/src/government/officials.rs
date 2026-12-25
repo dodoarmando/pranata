@@ -242,6 +242,7 @@ pub async fn create(
             object_id: row.id.to_string(),
             summary: format!("Created official {}", row.name),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;
@@ -297,6 +298,7 @@ pub async fn update(
             object_id: id.0.to_string(),
             summary: format!("Updated official {}", after.name),
             changes,
+            residents: &[],
         },
     )
     .await?;
@@ -397,6 +399,7 @@ async fn set_active(
             object_id: id.0.to_string(),
             summary: format!("{verb} official {}", row.name),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;

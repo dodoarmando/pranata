@@ -199,6 +199,7 @@ pub async fn create(
             object_id: row.id.to_string(),
             summary: format!("Created quick link {}", row.label),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;
@@ -259,6 +260,7 @@ pub async fn update(
             object_id: id.0.to_string(),
             summary: format!("Updated quick link {}", after.label),
             changes,
+            residents: &[],
         },
     )
     .await?;
@@ -294,6 +296,7 @@ pub async fn delete(db: &PgPool, actor: UserId, id: QuickLinkId) -> Result<i64, 
             object_id: id.0.to_string(),
             summary: format!("Deleted quick link {label}"),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;

@@ -190,6 +190,7 @@ pub(crate) async fn insert_user_with_access_link(
             object_id: id.0.to_string(),
             summary: format!("Created user {username}"),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await

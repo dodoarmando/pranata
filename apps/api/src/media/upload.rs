@@ -312,6 +312,7 @@ async fn record_upload(
                 created("original_name", Value::from(name.to_owned())),
                 created("bytes", Value::from(size)),
             ],
+            residents: &[],
         },
     )
     .await?;
@@ -371,7 +372,9 @@ async fn record_retry(
                 field: "status".to_owned(),
                 before: Value::from("failed"),
                 after: Value::from("pending"),
+                sensitive: false,
             }],
+            residents: &[],
         },
     )
     .await?;
@@ -389,6 +392,7 @@ fn created(field: &str, after: Value) -> FieldChange {
         field: field.to_owned(),
         before: Value::Null,
         after,
+        sensitive: false,
     }
 }
 

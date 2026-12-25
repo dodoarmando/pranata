@@ -370,6 +370,7 @@ pub async fn create(
             object_id: id.0.to_string(),
             summary: format!("Created announcement {}", fields.title),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;
@@ -445,6 +446,7 @@ pub async fn update(
             object_id: id.0.to_string(),
             summary: format!("Updated announcement {}", fields.title),
             changes,
+            residents: &[],
         },
     )
     .await?;

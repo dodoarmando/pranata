@@ -200,6 +200,7 @@ pub async fn redeem(
             object_id: link.user_id.0.to_string(),
             summary: "Set a password with an Access Link".to_owned(),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;

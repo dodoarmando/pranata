@@ -342,6 +342,7 @@ pub async fn create(
             object_id: id.to_string(),
             summary: format!("Created position {}", created.title),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;
@@ -393,6 +394,7 @@ pub async fn update(
             object_id: id.0.to_string(),
             summary: format!("Updated position {}", after.title),
             changes,
+            residents: &[],
         },
     )
     .await?;
@@ -505,6 +507,7 @@ async fn set_active(
             object_id: id.0.to_string(),
             summary: format!("{verb} position {}", shown.title),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;

@@ -3,6 +3,7 @@ mod content_harness;
 
 use axum::http::{Method, StatusCode};
 use content_harness::{Harness, doc};
+use pranata::audit::{self, AuditAction, FieldChange, NewAuditEntry};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
@@ -231,4 +232,41 @@ async fn sections_follow_permissions(pool: PgPool) {
 
     let anonymous = h.public(DASHBOARD).await;
     assert_eq!(anonymous.status, StatusCode::UNAUTHORIZED);
+}
+
+#[sqlx::test]
+async fn recent_changes_show_personal_values_only_with_resident_read(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let auditor = h.user_with("pemeriksa", &["audit.read"]).await;
+    let clerk = h
+        .user_with("petugas", &["audit.read", "resident.read"])
+        .await;
+    let mut conn = h.pool.acquire().await.unwrap();
+    // Ahead of the sign-ins above, so that it is the newest entry.
+    audit::record(
+        &mut conn,
+        NewAuditEntry {
+            actor: None,
+            action: AuditAction::Update,
+            object_type: "user",
+            object_id: "x".into(),
+            summary: "Updated a record".into(),
+            changes: vec![
+                FieldChange::personal("name", json!("Sutrisno"), json!("Sutrisna")),
+                FieldChange::number("nik"),
+            ],
+            residents: &[],
+        },
+    )
+    .await
+    .unwrap();
+
+    let number = json!({"field": "nik", "before": null, "after": null, "hidden": true});
+    let hidden = json!({"field": "name", "before": null, "after": null, "hidden": true});
+    let shown =
+        json!({"field": "name", "before": "Sutrisno", "after": "Sutrisna", "hidden": false});
+    for (session, name) in [(&auditor, hidden), (&clerk, shown)] {
+        let body = h.dashboard(session).await;
+        assert_eq!(body["recent_changes"][0]["changes"], json!([name, number]));
+    }
 }

@@ -613,6 +613,7 @@ pub async fn update(
                 object_id: id.0.to_string(),
                 summary: format!("Edited user {}", target.username),
                 changes,
+                residents: &[],
             },
         )
         .await?;
@@ -660,6 +661,7 @@ pub async fn deactivate(
                 object_id: id.0.to_string(),
                 summary: format!("Deactivated user {}", target.username),
                 changes: Vec::new(),
+                residents: &[],
             },
         )
         .await?;
@@ -699,6 +701,7 @@ pub async fn reactivate(
                 object_id: id.0.to_string(),
                 summary: format!("Reactivated user {}", target.username),
                 changes: Vec::new(),
+                residents: &[],
             },
         )
         .await?;
@@ -734,6 +737,7 @@ pub async fn issue_access_link(
             object_id: id.0.to_string(),
             summary: format!("Issued an Access Link for {}", target.username),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;
@@ -778,6 +782,7 @@ pub async fn remove_passkeys(db: &PgPool, actor: &CurrentUser, id: UserId) -> Re
             object_id: id.0.to_string(),
             summary: format!("Removed all passkeys of {}", target.username),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;

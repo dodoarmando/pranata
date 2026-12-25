@@ -143,6 +143,7 @@ pub(crate) async fn insert(
             object_id: code.to_string(),
             summary: format!("Village initialised from code {code}"),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;

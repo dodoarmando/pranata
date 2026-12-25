@@ -12,11 +12,8 @@ fn entry() -> NewAuditEntry<'static> {
         object_type: "page",
         object_id: "p1".into(),
         summary: "Edited page".into(),
-        changes: vec![FieldChange {
-            field: "title".into(),
-            before: json!("a"),
-            after: json!("b"),
-        }],
+        changes: vec![FieldChange::plain("title", json!("a"), json!("b"))],
+        residents: &[],
     }
 }
 
@@ -100,6 +97,9 @@ fn action_names_are_pinned_and_match_serde() {
         (AuditAction::Delete, "delete"),
         (AuditAction::SignIn, "sign_in"),
         (AuditAction::SignOut, "sign_out"),
+        (AuditAction::Reveal, "reveal"),
+        (AuditAction::Print, "print"),
+        (AuditAction::Import, "import"),
     ];
     for (action, name) in expected {
         assert_eq!(action.as_str(), name);
@@ -110,14 +110,7 @@ fn action_names_are_pinned_and_match_serde() {
 #[test]
 fn diff_lists_only_changed_fields() {
     let changes = diff(&json!({"a": 1, "b": 2}), &json!({"a": 1, "b": 3}));
-    assert_eq!(
-        changes,
-        vec![FieldChange {
-            field: "b".into(),
-            before: json!(2),
-            after: json!(3)
-        }]
-    );
+    assert_eq!(changes, vec![FieldChange::plain("b", json!(2), json!(3))]);
 }
 
 #[test]

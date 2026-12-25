@@ -308,6 +308,7 @@ pub async fn create(
             object_id: id.0.to_string(),
             summary: format!("Created important contact {}", fields.title),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;
@@ -401,6 +402,7 @@ pub async fn update(
             object_id: id.0.to_string(),
             summary: format!("Updated important contact {}", fields.title),
             changes,
+            residents: &[],
         },
     )
     .await?;

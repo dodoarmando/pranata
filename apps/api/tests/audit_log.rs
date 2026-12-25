@@ -9,8 +9,9 @@ use axum::{
 };
 use http_body_util::BodyExt;
 use pranata::{
+    audit::{self, AuditAction, FieldChange, NewAuditEntry},
     auth,
-    ids::{RoleId, UserId},
+    ids::{ResidentId, RoleId, UserId},
     region_codes::VillageCode,
     village::{self, SetupChoices},
 };
@@ -479,5 +480,74 @@ async fn sensitive_values_are_hidden_in_the_list_and_the_export(pool: PgPool) {
     assert_eq!(export.status, StatusCode::OK);
     for text in [&list.text, &export.text] {
         assert!(!text.contains("Sutrisn"), "{text}");
+    }
+}
+
+#[sqlx::test]
+async fn personal_values_are_shown_only_with_resident_read(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let auditor = h.reader().await;
+    let role = h
+        .role("Petugas data", &["audit.read", "resident.read"])
+        .await;
+    h.user("petugas", "Petugas", role).await;
+    let clerk = h.login("petugas").await;
+    sqlx::query!("DELETE FROM audit_entries")
+        .execute(&h.pool)
+        .await
+        .unwrap();
+    let resident = ResidentId(uuid::Uuid::new_v4());
+    let mut conn = h.pool.acquire().await.unwrap();
+    audit::record(
+        &mut conn,
+        NewAuditEntry {
+            actor: None,
+            action: AuditAction::Update,
+            object_type: "user",
+            object_id: "x".into(),
+            summary: "Updated a record".into(),
+            changes: vec![
+                FieldChange::personal("name", json!("Sutrisno"), json!("Sutrisna")),
+                FieldChange::number("nik"),
+                FieldChange::plain("note", Value::Null, json!("baru")),
+            ],
+            residents: &[resident],
+        },
+    )
+    .await
+    .unwrap();
+
+    let stored = sqlx::query!(
+        r#"SELECT changes AS "changes!: Value", resident_ids AS "resident_ids!: Vec<uuid::Uuid>"
+           FROM audit_entries"#
+    )
+    .fetch_one(&h.pool)
+    .await
+    .unwrap();
+    assert_eq!(stored.resident_ids, [resident.0]);
+    assert_eq!(
+        stored.changes,
+        json!([
+            {"field": "name", "before": "Sutrisno", "after": "Sutrisna", "sensitive": true},
+            {"field": "nik", "sensitive": true},
+            {"field": "note", "before": null, "after": "baru"},
+        ])
+    );
+
+    // A number is stored without either value, so nobody sees one.
+    let number = json!({"field": "nik", "before": null, "after": null, "hidden": true});
+    let note = json!({"field": "note", "before": null, "after": "baru", "hidden": false});
+    let hidden = json!({"field": "name", "before": null, "after": null, "hidden": true});
+    let shown =
+        json!({"field": "name", "before": "Sutrisno", "after": "Sutrisna", "hidden": false});
+    for (session, name) in [(&auditor, &hidden), (&clerk, &shown)] {
+        let expected = json!([name, number, note]);
+        let list = h.get("/api/admin/audit", session).await;
+        assert_eq!(list.json()["entries"][0]["changes"], expected);
+
+        let export = h.get("/api/admin/audit.csv", session).await;
+        let mut reader = csv::Reader::from_reader(export.text.as_bytes());
+        let record = reader.records().next().unwrap().unwrap();
+        assert_eq!(serde_json::from_str::<Value>(&record[6]).unwrap(), expected);
     }
 }

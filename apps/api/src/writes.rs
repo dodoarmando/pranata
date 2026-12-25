@@ -68,6 +68,7 @@ pub async fn record_reorder(
             object_id: "order".to_owned(),
             summary: format!("{list} reordered"),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;

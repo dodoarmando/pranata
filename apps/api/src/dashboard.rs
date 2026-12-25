@@ -10,7 +10,7 @@ use utoipa::ToSchema;
 use crate::{
     ApiError, AppState,
     access::Permission,
-    audit::{self, AuditFilter, AuditRow},
+    audit::{self, AuditFilter, AuditReader, AuditRow},
     auth::CurrentUser,
     content::{ContentKind, announcements},
     government::{self, iso_date},
@@ -316,7 +316,7 @@ pub async fn get(state: &AppState, user: &CurrentUser) -> Result<Dashboard, ApiE
                 before: None,
                 limit: RECENT,
             };
-            Some(audit::list(db, &filter, zone.utc_offset()).await?)
+            Some(audit::list(db, &filter, zone.utc_offset(), AuditReader::from(user)).await?)
         } else {
             None
         },

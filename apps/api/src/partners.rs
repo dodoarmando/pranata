@@ -237,6 +237,7 @@ pub async fn create(
             object_id: row.id.to_string(),
             summary: format!("Created partner {}", row.name),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;
@@ -304,6 +305,7 @@ pub async fn update(
             object_id: id.0.to_string(),
             summary: format!("Updated partner {}", after.name),
             changes,
+            residents: &[],
         },
     )
     .await?;
@@ -336,6 +338,7 @@ pub async fn delete(db: &PgPool, actor: UserId, id: PartnerId) -> Result<i64, Ap
             object_id: id.0.to_string(),
             summary: format!("Deleted partner {name}"),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;

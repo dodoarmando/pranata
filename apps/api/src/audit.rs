@@ -10,14 +10,19 @@ use std::collections::BTreeSet;
 
 use anyhow::{Context, Result};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer, ser::SerializeStruct};
 use serde_json::{Map, Value};
 use sqlx::{PgConnection, PgPool};
 use time::{Date, Duration, OffsetDateTime, Time, UtcOffset};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::ids::{AuditEntryId, UserId};
+use crate::{
+    access::Permission,
+    auth::CurrentUser,
+    ids::{AuditEntryId, ResidentId, UserId},
+    writes::present,
+};
 
 /// What happened to the audited object.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -36,6 +41,10 @@ pub enum AuditAction {
     SignIn,
     SignOut,
     Reauthenticate,
+    /// Full numbers were shown.
+    Reveal,
+    Print,
+    Import,
 }
 
 impl AuditAction {
@@ -56,32 +65,100 @@ impl AuditAction {
             Self::SignIn => "sign_in",
             Self::SignOut => "sign_out",
             Self::Reauthenticate => "reauthenticate",
+            Self::Reveal => "reveal",
+            Self::Print => "print",
+            Self::Import => "import",
         }
     }
 }
 
 /// One changed top-level field.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FieldChange {
     pub field: String,
     pub before: Value,
     pub after: Value,
+    /// The values are personal data, shown only to Users who may see residents.
+    pub sensitive: bool,
+}
+
+impl FieldChange {
+    /// A change every reader of the log may see.
+    #[must_use]
+    pub fn plain(field: &str, before: Value, after: Value) -> Self {
+        Self {
+            field: field.to_owned(),
+            before,
+            after,
+            sensitive: false,
+        }
+    }
+
+    /// A change of a person's data (D-69).
+    #[must_use]
+    pub fn personal(field: &str, before: Value, after: Value) -> Self {
+        Self {
+            sensitive: true,
+            ..Self::plain(field, before, after)
+        }
+    }
+
+    /// A NIK or family card number changed. The log can never be cleaned, so it
+    /// takes neither value (D-69).
+    #[must_use]
+    pub fn number(field: &str) -> Self {
+        Self::personal(field, Value::Null, Value::Null)
+    }
+}
+
+/// The stored form. Written by hand because whether the values are left out
+/// depends on the change as a whole.
+impl Serialize for FieldChange {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        // A change has two different sides, so a sensitive one without any
+        // value is one whose values are not to be kept.
+        let values = !(self.sensitive && self.before.is_null() && self.after.is_null());
+        let mut stored = serializer.serialize_struct("FieldChange", 4)?;
+        stored.serialize_field("field", &self.field)?;
+        if values {
+            stored.serialize_field("before", &self.before)?;
+            stored.serialize_field("after", &self.after)?;
+        }
+        // Only when true, so every other entry keeps its stored form.
+        if self.sensitive {
+            stored.serialize_field("sensitive", &true)?;
+        }
+        stored.end()
+    }
 }
 
 /// One changed field as the `changes` column holds it.
 #[derive(Deserialize)]
 struct StoredChange {
     field: String,
-    /// A newer release may leave both values out of a sensitive change, and
-    /// one such entry must not fail the whole page.
-    #[serde(default)]
-    before: Value,
-    #[serde(default)]
-    after: Value,
-    /// Marks the values as personal data. Nothing in this release writes it; a
-    /// newer one does, and its entries stay after a rollback (D-69, D-71).
+    /// `None` when the key is absent, which a sensitive change may be; a
+    /// stored `null` is a value.
+    #[serde(default, deserialize_with = "present")]
+    before: Option<Value>,
+    #[serde(default, deserialize_with = "present")]
+    after: Option<Value>,
     #[serde(default)]
     sensitive: bool,
+}
+
+/// What the reader of the log may see.
+#[derive(Debug, Clone, Copy)]
+pub struct AuditReader {
+    /// Personal values are shown (`resident.read`).
+    pub sees_residents: bool,
+}
+
+impl From<&CurrentUser> for AuditReader {
+    fn from(user: &CurrentUser) -> Self {
+        Self {
+            sees_residents: user.permissions.contains(&Permission::ResidentRead),
+        }
+    }
 }
 
 /// One changed field as a reader of the log sees it.
@@ -90,19 +167,26 @@ pub struct ShownChange {
     pub field: String,
     pub before: Value,
     pub after: Value,
-    /// Personal data this reader may not see; `before` and `after` are then `null`.
+    /// Personal data this reader may not see, or that was never stored;
+    /// `before` and `after` are then `null`.
     pub hidden: bool,
 }
 
-impl From<StoredChange> for ShownChange {
-    fn from(change: StoredChange) -> Self {
-        // No reader may see personal data yet, the Administrator included.
-        let hidden = change.sensitive;
-        let shown = |value| if hidden { Value::Null } else { value };
-        Self {
-            field: change.field,
-            before: shown(change.before),
-            after: shown(change.after),
+impl StoredChange {
+    fn shown_to(self, reader: AuditReader) -> ShownChange {
+        let unstored = self.before.is_none() && self.after.is_none();
+        let hidden = self.sensitive && (!reader.sees_residents || unstored);
+        let shown = |value: Option<Value>| {
+            if hidden {
+                Value::Null
+            } else {
+                value.unwrap_or(Value::Null)
+            }
+        };
+        ShownChange {
+            field: self.field,
+            before: shown(self.before),
+            after: shown(self.after),
             hidden,
         }
     }
@@ -117,6 +201,9 @@ pub struct NewAuditEntry<'a> {
     pub object_id: String,
     pub summary: String,
     pub changes: Vec<FieldChange>,
+    /// Whose data the entry concerns, so that one person's history can be
+    /// found (D-69, D-94); empty when it concerns no resident.
+    pub residents: &'a [ResidentId],
 }
 
 /// Append an entry. Call it with the transaction that carries the change.
@@ -125,15 +212,18 @@ pub struct NewAuditEntry<'a> {
 /// Fails when the insert fails.
 pub async fn record(conn: &mut PgConnection, entry: NewAuditEntry<'_>) -> Result<AuditEntryId> {
     let changes = serde_json::to_value(&entry.changes).context("serializing audit changes")?;
+    let residents: Vec<Uuid> = entry.residents.iter().map(|resident| resident.0).collect();
     sqlx::query_scalar!(
-        r#"INSERT INTO audit_entries (actor, action, object_type, object_id, summary, changes)
-           VALUES ($1, $2, $3, $4, $5, $6) RETURNING id AS "id: AuditEntryId""#,
+        r#"INSERT INTO audit_entries
+               (actor, action, object_type, object_id, summary, changes, resident_ids)
+           VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id AS "id: AuditEntryId""#,
         entry.actor.map(|user| user.0),
         entry.action.as_str(),
         entry.object_type,
         entry.object_id,
         entry.summary,
         changes,
+        &residents,
     )
     .fetch_one(conn)
     .await
@@ -161,11 +251,7 @@ pub fn diff<T: Serialize>(before: &T, after: &T) -> Vec<FieldChange> {
         .filter_map(|name| {
             let b = before.get(name).cloned().unwrap_or(Value::Null);
             let a = after.get(name).cloned().unwrap_or(Value::Null);
-            (a != b).then(|| FieldChange {
-                field: name.clone(),
-                before: b,
-                after: a,
-            })
+            (a != b).then(|| FieldChange::plain(name, b, a))
         })
         .collect()
 }
@@ -258,7 +344,7 @@ struct RawRow {
 }
 
 impl RawRow {
-    fn into_row(self) -> Result<AuditRow> {
+    fn into_row(self, reader: AuditReader) -> Result<AuditRow> {
         let actor = match (self.actor_id, self.actor_display_name, self.actor_username) {
             (Some(id), Some(display_name), Some(username)) => Some(ActorRef {
                 id: UserId(id),
@@ -277,7 +363,10 @@ impl RawRow {
             object_type: self.object_type,
             object_id: self.object_id,
             summary: self.summary,
-            changes: changes.into_iter().map(ShownChange::from).collect(),
+            changes: changes
+                .into_iter()
+                .map(|change| change.shown_to(reader))
+                .collect(),
         })
     }
 }
@@ -286,11 +375,17 @@ fn start_of_day(date: Date, offset: UtcOffset) -> OffsetDateTime {
     date.with_time(Time::MIDNIGHT).assume_offset(offset)
 }
 
-/// Entries newest first, at most `filter.limit`, after `filter.before`.
+/// Entries newest first, at most `filter.limit`, after `filter.before`, with
+/// the values `reader` may see.
 ///
 /// # Errors
 /// Fails when the query fails or a stored `changes` value is malformed.
-pub async fn list(db: &PgPool, filter: &AuditFilter, offset: UtcOffset) -> Result<Vec<AuditRow>> {
+pub async fn list(
+    db: &PgPool,
+    filter: &AuditFilter,
+    offset: UtcOffset,
+    reader: AuditReader,
+) -> Result<Vec<AuditRow>> {
     let from = filter.from.map(|date| start_of_day(date, offset));
     // `to` is inclusive, so the range ends where the next day begins.
     let until = filter
@@ -325,7 +420,7 @@ pub async fn list(db: &PgPool, filter: &AuditFilter, offset: UtcOffset) -> Resul
     .fetch_all(db)
     .await
     .context("listing audit entries")?;
-    rows.into_iter().map(RawRow::into_row).collect()
+    rows.into_iter().map(|row| row.into_row(reader)).collect()
 }
 
 #[cfg(test)]
@@ -357,11 +452,7 @@ mod tests {
     fn diff_of_non_objects_uses_a_value_field() {
         assert_eq!(
             diff(&"a", &"b"),
-            vec![FieldChange {
-                field: "value".into(),
-                before: json!("a"),
-                after: json!("b"),
-            }]
+            vec![FieldChange::plain("value", json!("a"), json!("b"))]
         );
         assert_eq!(diff(&1, &1), Vec::new());
     }

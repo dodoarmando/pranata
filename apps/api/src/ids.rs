@@ -128,3 +128,19 @@ pub struct ApbdesVersionId(pub Uuid);
 #[serde(transparent)]
 #[sqlx(transparent)]
 pub struct ContentId(pub Uuid);
+
+/// Identifier of a Resident.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type, utoipa::ToSchema,
+)]
+#[serde(transparent)]
+#[sqlx(transparent)]
+pub struct ResidentId(pub Uuid);
+
+/// Identifier of a Family.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type, utoipa::ToSchema,
+)]
+#[serde(transparent)]
+#[sqlx(transparent)]
+pub struct FamilyId(pub Uuid);
