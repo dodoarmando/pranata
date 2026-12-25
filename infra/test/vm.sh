@@ -410,7 +410,7 @@ if [ "$kind" = encrypted ]; then
     sudo_log="$(on_vm sudo journalctl --no-pager --output=cat --identifier=sudo)" ||
         fail "could not read what sudo logged"
     modules="$(grep -oE '/[^ ]+/AnsiballZ_[a-z_]+\.py' <<<"$sudo_log" || true)"
-    if [ "$(ansible-config dump | sed -n 's/^ANSIBLE_PIPELINING(.*) = //p')" = True ]; then
+    if [ "$(ansible-config dump 2>/dev/null | sed -n 's/^ANSIBLE_PIPELINING(.*) = //p')" = True ]; then
         echo "  not checked: where Ansible's temporary files were, since with pipelining sudo logs no paths"
     else
         grep -q '^/dev/shm/' <<<"$modules" ||
