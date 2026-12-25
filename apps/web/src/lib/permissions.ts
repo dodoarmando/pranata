@@ -1,4 +1,8 @@
-import type { Permission, SessionInfo } from "@/api/generated/model";
+import type {
+	Permission,
+	ResidentData,
+	SessionInfo,
+} from "@/api/generated/model";
 
 export const PERMISSION_LABELS: Record<Permission, string> = {
 	"village.manage": "Mengelola data desa",
@@ -72,6 +76,16 @@ export const PERMISSION_GROUPS: { label: string; permissions: Permission[] }[] =
 			permissions: ["audit.read", "user.manage", "role.manage"],
 		},
 	];
+
+/** The groups a Role editor offers: nothing about residents while off. */
+export function permissionGroups(
+	residentData: ResidentData,
+): typeof PERMISSION_GROUPS {
+	if (residentData !== "off") return PERMISSION_GROUPS;
+	return PERMISSION_GROUPS.filter(
+		(group) => !group.permissions.some((p) => p.startsWith("resident.")),
+	);
+}
 
 export function can(
 	session: SessionInfo | null,
