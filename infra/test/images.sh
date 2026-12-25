@@ -29,5 +29,5 @@ save_images() {
         esac
     done
     rm -f "$archive"
-    podman save --multi-image-archive -o "$archive" "${refs[@]}"
+    podman save --quiet --multi-image-archive -o "$archive" "${refs[@]}"
 }
