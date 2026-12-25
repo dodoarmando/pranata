@@ -105,6 +105,9 @@ reboot_vm() {
     # The machine can go down before ssh hears that the command worked.
     on_vm sudo systemctl reboot || true
     wait_for_boot "$before"
+    # ssh answers while other units still start. Before the boot has ended, a
+    # unit that does not run or has not failed proves nothing.
+    on_vm systemctl is-system-running --wait >/dev/null || true
 }
 
 # from_site <path> [curl options...]: a request through the forwarded port.
