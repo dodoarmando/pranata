@@ -1,7 +1,8 @@
 ---
 # Sets pranata_has_encrypted_home by what the server says, not the inventory,
 # which can be an old copy: the role writes the home into fstab once its volume
-# is finished, and only then (D-64).
+# is finished, and only then (D-64). pranata_home_fstab keeps where fstab has it
+# from, which can also be another disk.
 - name: Look for the encrypted home in fstab
   ansible.builtin.command:
     argv:
