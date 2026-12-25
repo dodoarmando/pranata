@@ -168,7 +168,7 @@ Not collected: blood type, disability, health, phone number, insurance, income, 
 ### 6.2 Protecting resident data
 
 **D-64 Encrypted volume, unlocked by hand.**
-- The home of the `pranata` user, which holds the database, media, secrets, images and backup dumps, is a LUKS2 volume: on a second disk when the VPS has one, otherwise in a file on its only disk. The inventory asks for it with `pranata_encrypted_home`; D-65 requires it, and an Installation that only wants the website may leave it out.
+- The home of the `pranata` user, which holds the database, media, secrets, images and backup dumps, is a LUKS2 volume: on a second disk when the inventory names one, otherwise in a file on the VPS's disk (amended 2026-12-25 in plan R2-A, ADR 0011: the role does not look for a second disk by itself). The inventory asks for it with `pranata_encrypted_home`; D-65 requires it, and an Installation that only wants the website may leave it out.
 - After a boot, SSH answers and nothing of Pranata runs. `just unlock <host>` sends the passphrase from the operator's vault over SSH, mounts the volume and waits until the site is healthy. The passphrase is never stored on the VPS. The guide also explains unlocking with nothing but an SSH session, for when the operator is away from their computer.
 - No unencrypted swap is in use.
 - The role never mounts the volume over a home that already holds data. An Installation from before R2 becomes encrypted through a backup, a rebuild and a restore, which the guide already describes.
