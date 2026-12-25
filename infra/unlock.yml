@@ -14,11 +14,19 @@
         name: pranata
         tasks_from: has_encrypted_home.yml
 
+    # An Installation that runs without one, although the inventory asks for it,
+    # gets the answer that a deploy gives.
+    - name: Refuse an Installation provisioned without an encrypted home
+      ansible.builtin.import_role:
+        name: pranata
+        tasks_from: home_open.yml
+      when: not pranata_has_encrypted_home | bool
+
     - name: Refuse a server without an encrypted home
       ansible.builtin.fail:
         msg: >-
           {{ inventory_hostname }} has no encrypted home
-          {{- ' yet: just provision ' ~ inventory_hostname ~ ' makes one, or says why it cannot.'
+          {{- ' yet: run just provision ' ~ inventory_hostname ~ '.'
               if pranata_encrypted_home | bool else
               ', so nothing is locked: after a reboot its site comes back by itself.' }}
       when: not pranata_has_encrypted_home | bool
@@ -93,12 +101,22 @@
           provision {{ inventory_hostname }}.
         quiet: true
 
-    - name: Wait until Pranata answers
-      ansible.builtin.import_role:
-        name: pranata
-        tasks_from: wait_healthy.yml
-      vars:
-        pranata_release: "{{ pranata_running_release }}"
+    - name: Wait for the site
+      block:
+        - name: Wait until Pranata answers
+          ansible.builtin.import_role:
+            name: pranata
+            tasks_from: wait_healthy.yml
+          vars:
+            pranata_release: "{{ pranata_running_release }}"
+      rescue:
+        - name: Report that Pranata does not answer yet
+          ansible.builtin.fail:
+            msg: >-
+              The encrypted home of {{ inventory_hostname }} is open, but Pranata
+              does not answer yet: {{ ansible_failed_result.msg }}. On a small server
+              it can take longer. Running just unlock {{ inventory_hostname }} again
+              is harmless: it only waits once more.
 
     - name: Report the unlocking
       ansible.builtin.debug:

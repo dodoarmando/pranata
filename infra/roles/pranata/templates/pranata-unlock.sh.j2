@@ -18,6 +18,12 @@ fail() {
 
 [ "$(id -u)" = 0 ] || fail "run it with sudo"
 
+# The role adds the home to fstab when its volume is finished, and creates the
+# user after that. A run that stopped earlier has left nothing to unlock.
+unfinished="provisioning never finished on this server, so there is nothing to unlock yet: run just provision"
+findmnt --fstab --mountpoint "$home" >/dev/null || fail "$unfinished"
+unit="user@$(id -u "$user").service" || fail "$unfinished"
+
 was_open=yes
 if ! cryptsetup status "$mapper" >/dev/null 2>&1; then
     was_open=""
@@ -33,9 +39,10 @@ if ! cryptsetup status "$mapper" >/dev/null 2>&1; then
     else
         IFS= read -r passphrase || true
     fi
-    # Without the line's end, which cryptsetup would take as part of it. Lines
-    # that come from Windows end with one more character.
-    passphrase="${passphrase%$'\r'}"
+    # Without blanks at either end, which the role accepts in no passphrase: a
+    # phone's keyboard adds one after a word, and a line from Windows ends with one.
+    passphrase="${passphrase#"${passphrase%%[![:space:]]*}"}"
+    passphrase="${passphrase%"${passphrase##*[![:space:]]}"}"
     [ -n "$passphrase" ] || fail "no passphrase was given" 2
     status=0
     printf %s "$passphrase" | cryptsetup open --type luks2 --key-file - "$place" "$mapper" || status=$?
@@ -51,10 +58,11 @@ if ! mountpoint --quiet "$home"; then
 fi
 
 # The user's manager starts the containers and the timers, which live in the home.
-unit="user@$(id -u "$user").service" ||
-    fail "the encrypted home is open, but there is no user $user: the first provisioning never finished"
-systemctl start "$unit" ||
-    fail "the encrypted home is open, but Pranata did not start. See: sudo systemctl status $unit"
+if ! systemctl is-active --quiet "$unit"; then
+    was_open=""
+    systemctl start "$unit" ||
+        fail "the encrypted home is open, but Pranata did not start. See: sudo systemctl status $unit"
+fi
 
 if [ -n "$was_open" ]; then
     echo "pranata-unlock: the encrypted home was open already"
