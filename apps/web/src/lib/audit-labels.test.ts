@@ -403,6 +403,25 @@ describe("audit labels", () => {
 		expect(found.filter((t) => !Object.hasOwn(OBJECT_LABELS, t))).toEqual([]);
 	});
 
+	// No entry is written with these yet, so the scan above cannot ask for them.
+	it("labels the kinds of record about residents", () => {
+		expect(
+			[
+				"resident",
+				"family",
+				"rt_check",
+				"resident_import",
+				"population_print",
+			].map(objectLabel),
+		).toEqual([
+			"Penduduk",
+			"Keluarga",
+			"Pemeriksaan RT",
+			"Impor penduduk",
+			"Cetakan kependudukan",
+		]);
+	});
+
 	it("falls back to the raw key", () => {
 		expect(actionLabel("deactivate")).toBe("Menonaktifkan");
 		expect(actionLabel("brand_new")).toBe("brand_new");
