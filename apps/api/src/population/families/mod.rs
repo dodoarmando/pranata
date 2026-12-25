@@ -28,7 +28,7 @@ mod store;
 
 pub use lookup::{LookupInput, LookupMatch, LookupResult, MatchKind, lookup, refs};
 pub use save::{Creation, TransferInput, create, delete, transfer, update};
-use store::{read, record_family, record_resident};
+use store::{read, record_family, record_resident, snapshot};
 
 /// A Family as the form sends it, and as a reveal answers it.
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -380,9 +380,9 @@ fn resident_not_found() -> ApiError {
 /// # Errors
 /// 404 `family_not_found`.
 pub async fn get(db: &PgPool, id: FamilyId) -> Result<FamilyDetail, ApiError> {
-    let mut conn = db.acquire().await.context("acquiring a connection")?;
-    let family = read(&mut conn, id).await?.ok_or_else(family_not_found)?;
-    family.into_detail(&mut conn).await
+    let mut tx = snapshot(db).await?;
+    let family = read(&mut tx, id).await?.ok_or_else(family_not_found)?;
+    family.into_detail(&mut tx).await
 }
 
 /// A Family with its full numbers, for its form. It leaves an Audit Entry,
@@ -433,12 +433,12 @@ fn resident_in(family: FamilyDetail, id: ResidentId) -> Result<ResidentDetail, A
 /// # Errors
 /// 404 `resident_not_found`.
 pub async fn resident(db: &PgPool, id: ResidentId) -> Result<ResidentDetail, ApiError> {
-    let mut conn = db.acquire().await.context("acquiring a connection")?;
-    let family = family_of(&mut conn, id).await?;
-    let family = read(&mut conn, family)
+    let mut tx = snapshot(db).await?;
+    let family = family_of(&mut tx, id).await?;
+    let family = read(&mut tx, family)
         .await?
         .ok_or_else(resident_not_found)?;
-    resident_in(family.into_detail(&mut conn).await?, id)
+    resident_in(family.into_detail(&mut tx).await?, id)
 }
 
 /// The full numbers of one Resident. It leaves an Audit Entry, and works on a
