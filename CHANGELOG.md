@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.10.0](https://github.com/dodoarmando/pranata/compare/v0.9.0...v0.10.0) (2026-12-25)
+
+
+### Features
+
+* **api:** hide values the Audit Log marks as sensitive ([2c2c6cf](https://github.com/dodoarmando/pranata/commit/2c2c6cf50d3897192978de6361ff1ac1e02029a1))
+* **api:** keep a Role working when it holds a newer Permission ([be23df0](https://github.com/dodoarmando/pranata/commit/be23df0f3fdf0d3b7d2637d3e3d6d0b933f058ff))
+* **infra:** allow resident data only on a protected server ([0bfa831](https://github.com/dodoarmando/pranata/commit/0bfa831a9afa834553b87e7adcdbcdf83f31a941))
+* **infra:** keep the home on an encrypted volume ([c23ae09](https://github.com/dodoarmando/pranata/commit/c23ae09bfc24e058215dd0aecc5382eb61925af3))
+* **infra:** unlock an Installation after a reboot ([35c3fcf](https://github.com/dodoarmando/pranata/commit/35c3fcfc72d9816e196b3e60b0acd03e2efaa918))
+* **tools:** judge strict traceability for one release ([1c06c25](https://github.com/dodoarmando/pranata/commit/1c06c25d1c8c6ec2212f32a52d41016e8cd5b4d3))
+* **web:** say when a value of the Audit Log is hidden ([8db1867](https://github.com/dodoarmando/pranata/commit/8db18679b57b6e4b8092fa761febba5d9b90665f))
+
+
+### Bug Fixes
+
+* **api:** log a database error without its detail ([0758800](https://github.com/dodoarmando/pranata/commit/0758800d77a8c2e0585845c89a0d58884eded133))
+* **api:** show a sensitive change that has neither value ([9d0448a](https://github.com/dodoarmando/pranata/commit/9d0448abb6facd75d65e5ac07c1f395f3a6275cc))
+* **infra:** answer whoever unlocks a server from a phone ([bc7196d](https://github.com/dodoarmando/pranata/commit/bc7196da9cecdd58df46b811d25710162f46a043))
+* **infra:** close the gaps the final review found around the encrypted home ([9585405](https://github.com/dodoarmando/pranata/commit/95854051a1a098be57ebab4913dc07fd9a5b9664))
+* **infra:** do not read the whole volume on every run ([ec2f460](https://github.com/dodoarmando/pranata/commit/ec2f460a701047af8277b462fd023a3807684163))
+* **infra:** find an encrypted disk by its UUID ([6261590](https://github.com/dodoarmando/pranata/commit/6261590e7bd0e740f47af589f179c7e423c00676))
+* **infra:** format only what every sign calls empty ([e347040](https://github.com/dodoarmando/pranata/commit/e347040dd79ee9eb3e7f52a631182abbc7570b13))
+* **infra:** keep quoted data out of PostgreSQL's log ([37cfd7e](https://github.com/dodoarmando/pranata/commit/37cfd7ee578d45ba88d5974240c5741abb94af75))
+* **infra:** keep secrets off the server's disk ([e0051b7](https://github.com/dodoarmando/pranata/commit/e0051b79abba61d6eac00961b769edb59b85d70d))
+* **infra:** leave the volume's file out of / only where it lies there ([3a97170](https://github.com/dodoarmando/pranata/commit/3a97170f01ae1572da156b9c5b5e104a0d8f97e7))
+* **infra:** leave the volume's own file out of the disk alarm ([efd86a0](https://github.com/dodoarmando/pranata/commit/efd86a01d3d17c2cecbb82beb323fb587653f296))
+* **infra:** make the mount point of the home immutable ([8e06a16](https://github.com/dodoarmando/pranata/commit/8e06a16f7623df266e25225c55286dfa5da05f0e))
+* **infra:** mount the encrypted home without a warning ([4b61616](https://github.com/dodoarmando/pranata/commit/4b6161641459e82ec94e36c099ab8f6785296ff1))
+* **infra:** open the encrypted home whatever the tags ([5c7f184](https://github.com/dodoarmando/pranata/commit/5c7f184c49db3a9b5f792e5f602529803b1f96ed))
+* **infra:** open the home before any part that writes to it ([5153248](https://github.com/dodoarmando/pranata/commit/515324804d66b898e2372b822b800e0d05c1537c))
+* **infra:** read both ends of a place before calling it empty ([e5a10c2](https://github.com/dodoarmando/pranata/commit/e5a10c2b05b74014d845a175799675c39d97c625))
+* **infra:** refuse a resident mode set by hand ([360a28d](https://github.com/dodoarmando/pranata/commit/360a28d55e3ed6e4957b3d84fe86a705bb9b4ab0))
+* **infra:** refuse swap on a disk before a deploy lets residents in ([df25e8c](https://github.com/dodoarmando/pranata/commit/df25e8cf7171624d3a0a46d924d8f196dae34cf4))
+* **infra:** refuse the example's placeholder as a passphrase ([3c3691e](https://github.com/dodoarmando/pranata/commit/3c3691e954195bcee2d8b8896a2d80e9c69defd8))
+* **infra:** remove a stale restic lock before the backup ([0d442ca](https://github.com/dodoarmando/pranata/commit/0d442ca26de47a53cd53f1e86e93f1161da33e33))
+
 ## [0.9.0](https://github.com/dodoarmando/pranata/compare/v0.8.0...v0.9.0) (2026-12-24)
 
 
