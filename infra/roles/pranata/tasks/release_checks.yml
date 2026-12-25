@@ -2,6 +2,9 @@
 # What a deploy and a rollback check before they move an Installation; sets
 # pranata_running_release to the release it runs now.
 
+- name: Refuse a locked server
+  ansible.builtin.import_tasks: home_open.yml
+
 # release.yml renders api.env and migrate.env from these; an empty one would
 # write a broken env file and take the api down.
 - name: Check the variables a release renders

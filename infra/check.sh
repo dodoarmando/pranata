@@ -11,10 +11,10 @@ cd "$root"
 . infra/default-of.sh
 
 echo "check-infra: ansible-lint"
-ansible-lint --offline -c infra/.ansible-lint infra/provision.yml infra/deploy.yml infra/rollback.yml infra/create-admin.yml infra/roles
+ansible-lint --offline -c infra/.ansible-lint infra/provision.yml infra/deploy.yml infra/rollback.yml infra/create-admin.yml infra/unlock.yml infra/roles
 
 echo "check-infra: syntax"
-for playbook in provision deploy rollback create-admin; do
+for playbook in provision deploy rollback create-admin unlock; do
     ansible-playbook --syntax-check -i localhost, "infra/$playbook.yml"
 done
 
@@ -138,14 +138,14 @@ case "$call" in
     "blkid "*" LABEL "*) if called "--label pranata-home-new"; then echo pranata-home-new; else say 2 $STAND_IN_LABEL; fi ;;
     "fallocate "*) for path; do :; done; : >"$path" ;;
     # It reads the passphrase, or whoever writes it would fail.
-    "cryptsetup "*"--key-file - "*) cat >/dev/null ;;
+    "cryptsetup "*"--key-file - "*) cat >/dev/null; [ -z "$STAND_IN_OTHER_KEY" ] || (exit 2) ;;
 esac
 status=$?
 echo "$call" >>"$STAND_IN_CALLS"
 exit "$status"
 SH
 chmod +x "$servers/bin/stand-in"
-for program in findmnt swapon head tail wipefs dmsetup blkid fallocate cryptsetup mkfs.ext4; do
+for program in findmnt swapon head tail wipefs dmsetup blkid fallocate cryptsetup mkfs.ext4 install-pranata-unlock; do
     ln -s stand-in "$servers/bin/$program"
 done
 cat >"$servers/inventory.yml" <<YAML
@@ -213,6 +213,13 @@ all:
       pranata_home: $servers/full
       mounted: /dev/mapper/pranata-home
       open: LVM-kGmTZcRjyBzN4H1vWq8sXoUe2LdPfA7i
+    # Somebody else's disk, named while the server is locked.
+    another-luks-disk:
+      fstab: /dev/mapper/pranata-home
+      pranata_encrypted_home_device: $servers/place
+      signatures: "{{ luks }}"
+      label: pranata-home
+      other_key: true
     volume-gone: { fstab: /dev/mapper/pranata-home }
     volume-blank: { fstab: /dev/mapper/pranata-home, pranata_encrypted_home_file: $servers/place }
     swap-file: { swap: /dev/zram0 /swapfile }
@@ -231,10 +238,15 @@ import json
 
 import yaml
 
-# The checks run on their own below; the others need root.
+# The checks run on their own below; the others need root. When pranata-unlock is
+# installed matters, so a stand-in writes that down.
 skipped = {"ansible.builtin.import_tasks", "ansible.builtin.apt", "ansible.builtin.file", "ansible.posix.mount"}
-with open("infra/roles/pranata/tasks/encrypted_home.yml", encoding="utf-8") as tasks:
-    print(json.dumps([task for task in yaml.safe_load(tasks) if not skipped & task.keys()]))
+with open("infra/roles/pranata/tasks/encrypted_home.yml", encoding="utf-8") as file:
+    tasks = [task for task in yaml.safe_load(file) if not skipped & task.keys()]
+for task in tasks:
+    if task.pop("ansible.builtin.template", None):
+        task["ansible.builtin.command"] = {"argv": ["install-pranata-unlock"]}
+print(json.dumps(tasks))
 PY
 cat >"$servers/play.yml" <<YAML
 - name: Set up the encrypted home
@@ -252,6 +264,7 @@ cat >"$servers/play.yml" <<YAML
     STAND_IN_LABEL: "{{ label | default('') }}"
     STAND_IN_OPEN: "{{ open | default('') }}"
     STAND_IN_UUID: "{{ uuid | default('') }}"
+    STAND_IN_OTHER_KEY: "{{ other_key | default('') }}"
   tasks:
     - name: Check that this server can have an encrypted home
       ansible.builtin.include_role:
@@ -275,7 +288,8 @@ encrypted_home_failed() {
 }
 # steps <server>: what was done to it, without the calls that only read.
 steps() {
-    sed -nE 's/^(fallocate|mkfs\.ext4) .*/\1/p; s/^cryptsetup ([a-zA-Z]+) .*/\1/p' "$servers/calls/$1" 2>/dev/null | paste -sd ' '
+    sed -nE 's/^(fallocate|mkfs\.ext4) .*/\1/p; s/^cryptsetup ([a-zA-Z]+) .*/\1/p; s/^install-pranata-unlock .*/install/p' \
+        "$servers/calls/$1" 2>/dev/null | paste -sd ' '
 }
 # expect_steps <steps> <server>...: each of them ends well after exactly these
 # steps. The first "open" only tries the passphrase.
@@ -287,11 +301,16 @@ expect_steps() {
         [ "$(steps "$server")" = "$1" ] || encrypted_home_failed "the role did '$(steps "$server")' to $server, want '$1'"
     done
 }
-expect_steps "fallocate luksFormat open open mkfs.ext4 config" no-home-yet empty-home swap-in-memory
-expect_steps "luksFormat open open mkfs.ext4 config" blank-file
-expect_steps "open open mkfs.ext4 config" unfinished-volume
-expect_steps "open open" locked-volume locked-volume-found-once luks-disk luks-disk-found-once
-expect_steps "open" open-volume
+expect_steps "fallocate luksFormat open open install mkfs.ext4 config" no-home-yet empty-home swap-in-memory
+expect_steps "luksFormat open open install mkfs.ext4 config" blank-file
+expect_steps "open open install mkfs.ext4 config" unfinished-volume
+expect_steps "open open install" locked-volume locked-volume-found-once luks-disk luks-disk-found-once
+expect_steps "open install" open-volume
+# pranata-unlock would look for the home on that disk after the next reboot.
+if ! grep -F "fatal: [another-luks-disk]: FAILED!" "$work/encrypted-home.log" | grep -qF "does not open the encrypted home on another-luks-disk" ||
+    [ "$(steps another-luks-disk)" != open ]; then
+    encrypted_home_failed "the role did '$(steps another-luks-disk)' to a server whose inventory names another disk"
+fi
 # expect_home_refusal <server> <message>: the role says so and has changed nothing.
 expect_home_refusal() {
     local refusal
@@ -339,15 +358,15 @@ if ! grep -q '^ *pranata : Mount the home	' <<<"$listing" || grep -q '^ *pranata
 fi
 echo "  is open before any part that writes to the home, whatever the tags"
 
-# A deploy renders the env files from these, so it must stop at its first task
-# with the role's own message, not render an empty value or a traceback (D-50).
-# Explicit gathering: the check needs no facts, and gathering would need sudo.
+# A deploy renders the env files from these, so it must stop before that with the
+# role's own message, not render an empty value or a traceback (D-50). Neither
+# facts nor root, which what runs until then can do without: both need sudo.
 echo "check-infra: a deploy names the variable that is missing"
 # expect_missing <variable> <extra ansible-playbook args...>
 expect_missing() {
     if ANSIBLE_GATHERING=explicit ansible-playbook -i localhost, -c local infra/deploy.yml -e pranata_version=1.0.0 \
         -e pranata_db_owner_password=owner -e pranata_db_app_password=app -e pranata_purge_token=token \
-        "${@:2}" >"$work/deploy-missing.log" 2>&1; then
+        -e ansible_become=false "${@:2}" >"$work/deploy-missing.log" 2>&1; then
         cat "$work/deploy-missing.log" >&2
         echo "check-infra: a deploy without $1 passed its checks" >&2
         exit 1
@@ -647,6 +666,287 @@ truncate -s 30G "$disks/home.luks"
 expect_disk_check 0 "3 27" "/ is 40 % full" "/home/pranata is 10 % full"
 expect_disk_check 1 "17 3" "/ is 40 % full" "/home/pranata is 85 % full (limit 80 %)"
 echo "  leaves the volume's file out, and names the home when that is full"
+
+# After a reboot this script is what stands between a village and its data, and
+# whoever runs it may have only a phone, so it must say what is wrong (D-64). The
+# stand-ins keep a server as files: `open` is there while the volume is, `fstab`
+# and `mounted` say what is mounted on the home, and a `no-...` takes something
+# away. The home shows what is on the volume once that is mounted.
+echo "check-infra: pranata-unlock"
+unlocking="$work/unlocking"
+mkdir -p "$unlocking/bin"
+touch "$unlocking/home.luks"
+cat >"$unlocking/bin/stand-in" <<'SH'
+#!/bin/sh
+has() { [ -e "$SERVER/$1" ]; }
+# lacks <what> <exit status> <message>: ends like a program that misses it.
+lacks() { ! has "no-$1" || { echo "$3" >&2; exit "$2"; }; }
+call="${0##*/} $*"
+echo "$call" >>"$SERVER/calls"
+case "$call" in
+    "id -u") if has no-root; then echo 1000; else echo 0; fi ;;
+    "id -u pranata") lacks user 1 "id: 'pranata': no such user"; echo 1001 ;;
+    "cryptsetup status pranata-home") has open || exit 4 ;;
+    # As the real one, it takes all of stdin for the key, a line's end too.
+    "cryptsetup open --type luks2 --key-file - "*" pranata-home")
+        cat >"$SERVER/key"
+        lacks volume 1 "Device is not a valid LUKS device."
+        [ -s "$SERVER/key" ] || { echo "Nothing to read on input." >&2; exit 1; }
+        cmp -s "$SERVER/key" "$SERVER/../passphrase" || { echo "No key available with this passphrase." >&2; exit 2; }
+        touch "$SERVER/open" ;;
+    "mountpoint --quiet "*) has mounted || exit 32 ;;
+    "mount "*)
+        lacks file-system 32 "mount: wrong fs type, bad option, bad superblock on /dev/mapper/pranata-home."
+        echo /dev/mapper/pranata-home >"$SERVER/mounted"
+        [ ! -d "$SERVER/volume" ] || cp -R "$SERVER/volume/." "$SERVER/home" ;;
+    "systemctl start user@1001.service") lacks manager 1 "Job for user@1001.service failed." ;;
+    "findmnt --fstab "*) cat "$SERVER/fstab" 2>/dev/null ;;
+    "findmnt "*) cat "$SERVER/mounted" 2>/dev/null ;;
+    "curl "*/api/healthz) echo '{"status":"ok","version":"1.0.0"}' ;;
+    "curl "*) echo 200 ;;
+    *) echo "stand-in: nothing for $call" >&2; exit 99 ;;
+esac
+SH
+chmod +x "$unlocking/bin/stand-in"
+for program in id cryptsetup mountpoint mount systemctl findmnt curl; do
+    ln -s stand-in "$unlocking/bin/$program"
+done
+# Spaces side by side, a backslash and signs that a shell would expand.
+# shellcheck disable=SC2016
+passphrase='kuda  hujan\pasar * $HOME'
+printf %s "$passphrase" >"$unlocking/passphrase"
+render pranata-unlock.sh.j2 "$unlocking/pranata-unlock" "{\"pranata_encrypted_home_file\":\"$unlocking/home.luks\"}"
+render pranata-unlock.sh.j2 "$unlocking/pranata-unlock-gone" "{\"pranata_encrypted_home_file\":\"$unlocking/gone.luks\"}"
+# No machine has the first; every machine has the second, which is another disk.
+render pranata-unlock.sh.j2 "$unlocking/pranata-unlock-no-disk" '{"pranata_encrypted_home_device":"/dev/no-such-disk"}'
+render pranata-unlock.sh.j2 "$unlocking/pranata-unlock-other-disk" '{"pranata_encrypted_home_device":"/dev/null"}'
+chmod +x "$unlocking/pranata-unlock"*
+# steps <server>: what was done to it, without the calls that only read.
+unlock_steps() {
+    sed -nE 's/^cryptsetup open .*/open/p; s/^(mount|systemctl start) .*/\1/p' "$unlocking/$1/calls" 2>/dev/null | paste -sd ' '
+}
+# expect_unlock <exit status> <steps> <message> <what the server has> <stdin> [script]
+expect_unlock() {
+    local status=0 file
+    rm -rf "$unlocking/server"
+    mkdir "$unlocking/server"
+    for file in $4; do touch "$unlocking/server/$file"; done
+    printf %s "$5" >"$unlocking/stdin"
+    SERVER="$unlocking/server" PATH="$unlocking/bin:$PATH" bash "$unlocking/${6:-pranata-unlock}" \
+        <"$unlocking/stdin" >"$unlocking/log" 2>&1 || status=$?
+    cat "$unlocking/log" "$unlocking/server/calls" >>"$unlocking/shown"
+    if [ "$status" != "$1" ] || [ "$(unlock_steps server)" != "$2" ] || ! grep -qF -- "pranata-unlock: $3" "$unlocking/log"; then
+        cat "$unlocking/log" >&2
+        echo "check-infra: pranata-unlock on a server with '$4' ended with $status after '$(unlock_steps server)'; want $1 after '$2', and: $3" >&2
+        exit 1
+    fi
+}
+opened="the encrypted home is open and Pranata is starting"
+wrong="that passphrase does not open the encrypted home"
+# The end of the line is not part of the passphrase, also not that of Windows.
+expect_unlock 0 "open mount systemctl start" "$opened" "" "$passphrase"
+expect_unlock 0 "open mount systemctl start" "$opened" "" "$passphrase"$'\n'
+expect_unlock 0 "open mount systemctl start" "$opened" "" "$passphrase"$'\r\n'
+expect_unlock 2 "open" "$wrong" "" $'bukan kata sandi yang benar\n'
+expect_unlock 2 "open" "$wrong" "" $'kuda hujan\\pasar * $HOME\n'
+expect_unlock 2 "" "no passphrase was given" "" $'\n'
+expect_unlock 2 "" "no passphrase was given" "" ""
+# Without a passphrase, which nobody has to give for an open volume.
+expect_unlock 0 "systemctl start" "the encrypted home was open already" "open mounted" ""
+expect_unlock 0 "mount systemctl start" "$opened" "open" ""
+expect_unlock 1 "open" "could not open $unlocking/home.luks" "no-volume" "$passphrase"
+grep -qF "Device is not a valid LUKS device." "$unlocking/log" ||
+    { echo "check-infra: pranata-unlock hides why cryptsetup failed" >&2; exit 1; }
+expect_unlock 1 "" "$unlocking/gone.luks, which holds the encrypted home, is not there. Look for it with: sudo ls -l $unlocking" \
+    "" "$passphrase" pranata-unlock-gone
+# After a reboot a disk can have another name, and another disk its old one.
+other_name="A disk can get another name with a reboot: lsblk --fs lists them, and the encrypted home is the one labelled pranata-home"
+expect_unlock 1 "" "/dev/no-such-disk, which holds the encrypted home, is not there. $other_name" "" "$passphrase" pranata-unlock-no-disk
+expect_unlock 1 "open" "could not open /dev/null. $other_name" "no-volume" "$passphrase" pranata-unlock-other-disk
+# mount ends with 32, which must not pass for one of the script's own.
+broken="the volume is open, but its file system could not be mounted. Check it with: sudo e2fsck -f /dev/mapper/pranata-home"
+expect_unlock 1 "open mount" "$broken" "no-file-system" "$passphrase"
+expect_unlock 1 "mount" "$broken" "open no-file-system" ""
+grep -qF "wrong fs type" "$unlocking/log" ||
+    { echo "check-infra: pranata-unlock hides why mount failed" >&2; exit 1; }
+expect_unlock 1 "open mount systemctl start" "the encrypted home is open, but Pranata did not start" "no-manager" "$passphrase"
+expect_unlock 1 "open mount" "the encrypted home is open, but there is no user pranata" "no-user" "$passphrase"
+expect_unlock 1 "" "run it with sudo" "no-root" "$passphrase"
+# expect_no_passphrase <file>...: not whole, because a log can write the
+# backslash in another way.
+expect_no_passphrase() {
+    if grep -nF -e "kuda  hujan" -e "bukan kata sandi" "$@" >&2; then
+        echo "check-infra: the lines above show a passphrase" >&2
+        exit 1
+    fi
+}
+expect_no_passphrase "$unlocking/shown"
+echo "  takes the passphrase without the line's end, and says which of its steps failed"
+
+# A locked server looks like one that was never provisioned: its home is empty.
+# So deploy, rollback and create-admin ask first whether it is locked, and they
+# ask the server, because an inventory can be wrong. Every server below is one
+# state, with what its operator has in the inventory. The playbooks are the real
+# ones, but for the stand-ins.
+echo "check-infra: a locked server"
+cat >"$unlocking/inventory.yml" <<YAML
+all:
+  vars:
+    ansible_connection: local
+    # The playbooks become root, which the stand-ins do not need.
+    ansible_become: false
+    script: $unlocking/pranata-unlock
+    pranata_home: "$unlocking/{{ inventory_hostname }}/home"
+    # A user that every machine has.
+    pranata_user: root
+    pranata_domain: localhost
+    # Not what runs there, so waiting for it would fail.
+    pranata_version: 2.0.0
+    pranata_health_timeout: 1
+    pranata_db_owner_password: owner
+    pranata_db_app_password: app
+    pranata_purge_token: token
+    pranata_encrypted_home_file: $unlocking/home.luks
+    pranata_encrypted_home_passphrase: '$passphrase'
+  hosts:
+YAML
+units() {
+    mkdir -p "$1/.config/containers/systemd"
+    echo "Image=localhost/pranata-api:1.0.0" >"$1/.config/containers/systemd/pranata-api.container"
+    touch "$1/.config/containers/systemd/pranata-db.network"
+}
+# server <name> <what it has> [its inventory]
+server() {
+    local dir="$unlocking/$1" what
+    mkdir -p "$dir/home"
+    for what in $2; do
+        case "$what" in
+            in-home) units "$dir/home" ;;
+            on-volume) units "$dir/volume" ;;
+            fstab | mounted) echo /dev/mapper/pranata-home >"$dir/$what" ;;
+            own-disk) echo /dev/vdb1 | tee "$dir/fstab" >"$dir/mounted" ;;
+            *) touch "$dir/$what" ;;
+        esac
+    done
+    echo "    $1: { ${3:-} }" >>"$unlocking/inventory.yml"
+}
+encrypted="pranata_encrypted_home: true"
+server ordinary "in-home"
+server ordinary-own-disk "in-home own-disk"
+server open "in-home fstab open mounted" "$encrypted"
+server open-old-inventory "in-home fstab open mounted"
+server locked "on-volume fstab" "$encrypted"
+server locked-old-inventory "on-volume fstab"
+server locked-and-incomplete "on-volume fstab" "$encrypted, pranata_domain: ''"
+server locked-disk-gone "on-volume fstab" "$encrypted, pranata_encrypted_home_device: /dev/no-such-disk, script: $unlocking/pranata-unlock-no-disk"
+server not-encrypted "in-home" "$encrypted, pranata_encrypted_home_file: $unlocking/gone.luks"
+server not-encrypted-second-disk "in-home" "$encrypted, pranata_encrypted_home_device: $unlocking/home.luks"
+server not-encrypted-own-disk "in-home own-disk" "$encrypted"
+server never-provisioned "" "$encrypted, pranata_encrypted_home_file: $unlocking/gone.luks"
+server provision-stopped "" "$encrypted"
+# What only unlocking can meet.
+server wrong-passphrase "on-volume fstab" "$encrypted, pranata_encrypted_home_passphrase: bukan kata sandi yang benar"
+server forgotten-vault "on-volume fstab" "$encrypted, pranata_encrypted_home_passphrase: '{{ vault_passphrase }}'"
+server broken-file-system "on-volume fstab no-file-system" "$encrypted"
+server no-script "on-volume fstab" "$encrypted, script: $unlocking/no-such-script"
+server empty-volume "fstab" "$encrypted"
+python3 -I - "$unlocking" <<'PY'
+import json
+import sys
+
+import yaml
+
+for name in ("deploy", "rollback", "create-admin", "unlock"):
+    with open(f"infra/{name}.yml", encoding="utf-8") as file:
+        [play] = yaml.safe_load(file)
+    play["environment"] = {
+        "PATH": sys.argv[1] + "/bin:{{ lookup('env', 'PATH') }}",
+        "SERVER": sys.argv[1] + "/{{ inventory_hostname }}",
+    }
+    with open(f"{sys.argv[1]}/{name}.yml", "w", encoding="utf-8") as file:
+        file.write(json.dumps([play]).replace("/usr/local/sbin/pranata-unlock", "{{ script }}"))
+PY
+# run_playbook <name> [options...]: each server ends in its own way, so the log
+# is judged, not the exit status.
+run_playbook() {
+    ansible-playbook -i "$unlocking/inventory.yml" --forks 20 "$unlocking/$1.yml" "${@:2}" >"$unlocking/$1.log" 2>&1 || true
+}
+# playbook_failed <name of the log> <what is wrong>
+playbook_failed() {
+    cat "$unlocking/$1.log" >&2
+    echo "check-infra: ${1%-verbose}.yml $2" >&2
+    exit 1
+}
+# expect_failed <playbook> <server> <message>
+expect_failed() {
+    local failure
+    failure="$(grep -F "fatal: [$2]: FAILED!" "$unlocking/$1.log")" || playbook_failed "$1" "accepts $2"
+    grep -qF -- "$3" <<<"$failure" || playbook_failed "$1" "does not say about $2: $3"
+}
+# expect_refused <playbook> <server> <message>: says so and has changed nothing.
+expect_refused() {
+    expect_failed "$@"
+    grep -Eq "^$2 +: ok=[0-9]+ +changed=0 +unreachable=0 +failed=1 " "$unlocking/$1.log" ||
+        playbook_failed "$1" "changed something on $2 before it refused it"
+}
+for playbook in deploy rollback; do
+    ANSIBLE_GATHERING=explicit run_playbook "$playbook" --limit locked
+    expect_refused "$playbook" locked "locked is locked: run just unlock locked first"
+done
+# Without a user name, so what passes the shared checks ends at its own first one.
+run_playbook create-admin
+for server in ordinary ordinary-own-disk open open-old-inventory; do
+    expect_refused create-admin "$server" "pranata_admin_username must be"
+done
+for server in locked locked-old-inventory locked-and-incomplete locked-disk-gone; do
+    expect_refused create-admin "$server" "$server is locked: run just unlock $server first"
+done
+for server in not-encrypted not-encrypted-second-disk not-encrypted-own-disk; do
+    expect_refused create-admin "$server" "$server was provisioned without an encrypted home"
+    expect_refused create-admin "$server" "Encrypt an Installation that already runs"
+done
+for server in never-provisioned provision-stopped; do
+    expect_refused create-admin "$server" "$server has no pranata-api unit; run just provision first"
+done
+echo "  is called locked by deploy, rollback and create-admin, before anything else and whatever the inventory says"
+
+run_playbook unlock
+# expect_unlocked <server> <report> <steps> <changed>
+expect_unlocked() {
+    grep -qF "\"msg\": \"$2\"" "$unlocking/unlock.log" || playbook_failed unlock "does not say: $2"
+    [ "$(unlock_steps "$1")" = "$3" ] || playbook_failed unlock "did '$(unlock_steps "$1")' to $1, want '$3'"
+    grep -Eq "^$1 +: ok=[1-9][0-9]* +changed=$4 +unreachable=0 +failed=0 " "$unlocking/unlock.log" ||
+        playbook_failed unlock "did not end well on $1, or did not count $4 changes"
+}
+expect_unlocked locked "Unlocked locked; Pranata 1.0.0 answers." "open mount systemctl start" 1
+expect_unlocked open "open was open already; Pranata 1.0.0 answers." "systemctl start" 0
+expect_refused unlock ordinary "ordinary has no encrypted home"
+expect_refused unlock locked-old-inventory "locked-old-inventory has an encrypted home, but pranata_encrypted_home is not true for it in your inventory"
+expect_refused unlock locked-disk-gone "/dev/no-such-disk, which holds the encrypted home, is not there. $other_name"
+for server in not-encrypted not-encrypted-second-disk not-encrypted-own-disk never-provisioned provision-stopped; do
+    expect_refused unlock "$server" "$server has no encrypted home yet: just provision $server makes one, or says why it cannot"
+done
+expect_refused unlock wrong-passphrase "The passphrase in the inventory does not open the encrypted home on wrong-passphrase"
+expect_refused unlock forgotten-vault "Set pranata_encrypted_home_passphrase in your inventory"
+expect_refused unlock no-script "run just provision no-script"
+for server in ordinary locked-old-inventory locked-disk-gone forgotten-vault never-provisioned provision-stopped; do
+    [ -z "$(unlock_steps "$server")" ] || playbook_failed unlock "did '$(unlock_steps "$server")' to $server"
+done
+# These two are open now.
+expect_failed unlock broken-file-system "$broken"
+expect_failed unlock empty-volume "run just provision empty-volume"
+# Like this Ansible shows all that it gives a module, and the file on the server
+# that it puts that into. The step with the passphrase must do neither.
+ANSIBLE_INJECT_INVOCATION=True ansible-playbook -vvv -i "$unlocking/inventory.yml" --limit open "$unlocking/unlock.yml" \
+    >"$unlocking/unlock-verbose.log" 2>&1 || playbook_failed unlock-verbose "fails when it has to show more"
+for shown in '"module_args"' ' PUT .*AnsiballZ_stat'; do
+    grep -q "$shown" "$unlocking/unlock-verbose.log" || playbook_failed unlock-verbose "shows no $shown, so the next check proves nothing"
+done
+if sed -n '/^TASK \[Open the encrypted home/,/^TASK \[Report why/p' "$unlocking/unlock-verbose.log" | grep ' PUT ' >&2; then
+    playbook_failed unlock-verbose "puts the passphrase into a file on the server"
+fi
+expect_no_passphrase "$unlocking/"*.log "$unlocking/"*/calls
+echo "  is opened by just unlock, which waits for the release that runs there and says what stands in the way"
 
 echo "check-infra: Caddyfile routes match infra/dev/Caddyfile"
 render Caddyfile.j2 "$work/Caddyfile"

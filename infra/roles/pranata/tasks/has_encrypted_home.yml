@@ -1,0 +1,24 @@
+---
+# Sets pranata_has_encrypted_home by what the server says, not the inventory,
+# which can be an old copy: the role writes the home into fstab once its volume
+# is finished, and only then (D-64).
+- name: Look for the encrypted home in fstab
+  ansible.builtin.command:
+    argv:
+      [
+        findmnt,
+        --fstab,
+        --noheadings,
+        --output,
+        SOURCE,
+        --mountpoint,
+        "{{ pranata_home }}",
+      ]
+  register: pranata_home_fstab
+  changed_when: false
+  # 1 says that fstab does not have the home.
+  failed_when: pranata_home_fstab.rc not in [0, 1]
+
+- name: Work out whether this server has an encrypted home
+  ansible.builtin.set_fact:
+    pranata_has_encrypted_home: "{{ '/dev/mapper/' ~ pranata_encrypted_home_mapper in pranata_home_fstab.stdout_lines }}"
