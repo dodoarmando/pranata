@@ -127,6 +127,7 @@ fn test_state_with(pool: PgPool, clock: Arc<dyn SessionClock>, web_internal_url:
         hasher: HashLimiter::new(2).expect("dummy hash"),
         storage: Arc::new(LocalStorage::new(media_dir)),
         webauthn: Arc::new(webauthn),
+        printer: pranata::print::Printer::new().expect("print engine"),
     }
 }
 
@@ -403,4 +404,35 @@ pub fn capture_logs() -> LogBuffer {
         logs
     })
     .clone()
+}
+
+/// The text of each page of a PDF.
+#[allow(dead_code)]
+pub fn pdf_text(pdf: &[u8]) -> Vec<String> {
+    pdf_extract::extract_text_from_mem_by_pages(pdf).expect("a readable PDF")
+}
+
+/// Compare a print's pages and text with `tests/golden/<name>.txt`. Run with
+/// `UPDATE_GOLDEN=1` to write the file after an intended change, and read the
+/// diff before committing it.
+#[allow(dead_code)]
+pub fn assert_golden(name: &str, pdf: &[u8]) {
+    use std::fmt::Write as _;
+
+    let pages = pdf_text(pdf);
+    let mut text = format!("pages: {}\n", pages.len());
+    for (index, page) in pages.iter().enumerate() {
+        writeln!(text, "--- page {} ---\n{}", index + 1, page.trim()).expect("writing to a string");
+    }
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/golden")
+        .join(format!("{name}.txt"));
+    if std::env::var("UPDATE_GOLDEN").is_ok_and(|value| value == "1") {
+        std::fs::create_dir_all(path.parent().expect("a parent")).expect("golden directory");
+        std::fs::write(&path, text).expect("golden file written");
+        return;
+    }
+    let golden = std::fs::read_to_string(&path)
+        .unwrap_or_else(|error| panic!("{}: {error}; run with UPDATE_GOLDEN=1", path.display()));
+    assert_eq!(text, golden, "{} differs", path.display());
 }

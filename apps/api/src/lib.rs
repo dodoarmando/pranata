@@ -22,6 +22,7 @@ pub mod media;
 pub mod openapi;
 pub mod ordering;
 pub mod partners;
+pub mod print;
 pub mod quick_links;
 pub mod region_codes;
 pub mod rich_text;
@@ -56,6 +57,8 @@ pub struct AppState {
     pub purger: cache_purge::Purger,
     /// The WebAuthn Relying Party for Passkeys, from the public origin.
     pub webauthn: Arc<webauthn_rs::Webauthn>,
+    /// Renders prints, one at a time (D-87).
+    pub printer: print::Printer,
 }
 
 /// Build the full router, mounted under `/api`, with its own per-IP limiter.

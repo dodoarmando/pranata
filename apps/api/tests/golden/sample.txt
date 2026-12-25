@@ -1,0 +1,11 @@
+pages: 1
+--- page 1 ---
+Contoh Daftar Warga Dusun Contoh
+Desa Sukamaju Contoh, Kecamatan Contoh Hilir, Kabupaten Contoh
+
+No Nama lengkap L/P Status Tempat lahir Tanggal lahir Agama Pendidikan Pekerjaan Baca WN Alamat Kedudukan NIK Nomor KK Ket.
+1 WARGA 1 CONTOH - - - - - - - - - - - - - -
+2 WARGA 2 CONTOH - - - - - - - - - - - - - -
+3 WARGA 3 CONTOH - - - - - - - - - - - - - -
+
+Dicetak 25-11-2026 Halaman 1 dari 1
