@@ -145,8 +145,13 @@ card_list! {
 /// Labels of Dukcapil's occupations; the one with code `n` is at `n - 1`.
 static OCCUPATIONS: LazyLock<Vec<String>> = LazyLock::new(|| {
     csv::Reader::from_reader(include_str!("../../data/occupations.csv").as_bytes())
-        .deserialize::<(i16, String)>()
-        .map(|row| row.expect("the bundled occupations are well formed").1)
+        .deserialize::<(usize, String)>()
+        .enumerate()
+        .map(|(index, row)| {
+            let (code, label) = row.expect("the bundled occupations are well formed");
+            assert_eq!(code, index + 1, "an occupation's code is its place");
+            label
+        })
         .collect()
 });
 
