@@ -7,7 +7,7 @@
 #   infra/test/vm.sh plain    an ordinary Installation; it must come back by
 #                             itself after a reboot
 #
-# Needs Linux with KVM, QEMU, cloud-localds and ssh, and the images
+# Needs Linux with KVM, QEMU, cloud-localds, ssh and flock, and the images
 # localhost/pranata-{api,web}:$PRANATA_INFRA_TEST_TAG (default local;
 # `just images [tag]`). It installs nothing: tools/ci/setup-kvm.sh does that on
 # a CI runner.
@@ -47,7 +47,7 @@ if [ ! -w /dev/kvm ]; then
     echo "infra-vm: needs Linux with KVM (/dev/kvm)" >&2
     exit 3
 fi
-for program in qemu-system-x86_64 qemu-img cloud-localds ssh; do
+for program in qemu-system-x86_64 qemu-img cloud-localds ssh flock; do
     if ! command -v "$program" >/dev/null; then
         echo "infra-vm: needs $program, which is not installed" >&2
         exit 3
@@ -58,6 +58,8 @@ work="$root/target/infra-vm/$kind"
 version="$(sed -n 's/^version = "\(.*\)"$/\1/p' apps/api/Cargo.toml | head -n 1)"
 tag="${PRANATA_INFRA_TEST_TAG:-local}"
 tagged=()
+# The pid of this run's own machine, once QEMU has started it.
+machine=""
 
 section() { echo "infra-vm: $1"; }
 # fail <message>: the exit trap adds the console log and what systemd says.
@@ -119,14 +121,9 @@ vm_sql() {
         as_pranata "podman exec -i pranata-postgres psql -U postgres -d $1 -tA -v ON_ERROR_STOP=1"
 }
 
-# The pid of the machine that runs on this kind's disk, if there is one. A pid
-# file alone can outlive its machine and name another process by now.
-vm_pid() {
-    local pid
-    pid="$(cat "$work/qemu.pid" 2>/dev/null)" || return 0
-    if grep -qaF "$work/disk.qcow2" "/proc/$pid/cmdline" 2>/dev/null; then
-        echo "$pid"
-    fi
+# Not by the pid alone: when a machine has died, another process can have it.
+machine_is_up() {
+    [ -n "$machine" ] && grep -qaF "$work/disk.qcow2" "/proc/$machine/cmdline" 2>/dev/null
 }
 
 # What a reader of a CI log needs to know about a failure. CI uploads the logs
@@ -134,8 +131,8 @@ vm_pid() {
 diagnose() {
     echo "--- console of the machine (last 40 lines)"
     tail -n 40 "$work/console.log"
-    if ! on_vm true; then
-        echo "--- the machine does not answer over ssh"
+    if ! machine_is_up || ! on_vm true; then
+        echo "--- the machine is gone or does not answer over ssh"
         return
     fi
     on_vm sudo journalctl --no-pager >"$work/journal.log"
@@ -149,29 +146,38 @@ diagnose() {
 }
 
 cleanup() {
-    local status=$? pid ref
+    local status=$? ref
     set +e
     # A Ctrl-C from here on would leave the machine running.
     trap '' INT TERM
     if [ "$status" -ne 0 ] && [ -f "$work/console.log" ]; then
         diagnose >&2
     fi
-    # Always this run's own: next to another one it would not have started.
-    pid="$(vm_pid)"
-    [ -z "$pid" ] || kill "$pid"
+    if machine_is_up; then
+        kill "$machine"
+        # It holds the lock until it is gone, which would stop the next run.
+        for _ in $(seq 1 10); do
+            machine_is_up || break
+            sleep 1
+        done
+    fi
     rm -f "$work/disk.qcow2"
     for ref in "${tagged[@]}"; do
         podman untag "$ref" "$ref" >/dev/null 2>&1
     done
 }
 
-pid="$(vm_pid)"
-if [ -n "$pid" ]; then
-    echo "infra-vm: the $kind machine of another run is still up (pid $pid); wait for that run, or end the machine yourself" >&2
+# One run of a kind at a time: a second one would empty the directory the first
+# one works in. QEMU inherits the lock, so a machine that outlives its run
+# (kill -9) holds it as well.
+mkdir -p "$root/target/infra-vm"
+exec 9>"$work.lock"
+if ! flock --nonblock 9; then
+    echo "infra-vm: another run of $kind is going on, or left its machine up (its pid is in $work/qemu.pid)" >&2
     exit 3
 fi
 rm -rf "$work"
-mkdir -p "$work"
+mkdir "$work"
 trap cleanup EXIT
 
 section "the images"
@@ -235,6 +241,7 @@ qemu-system-x86_64 -machine accel=kvm -cpu host -smp 2 -m 2048 -display none \
     -drive "file=$work/disk.qcow2,if=virtio" -drive "file=$work/seed.img,if=virtio,format=raw" \
     -netdev "user,id=net0,hostfwd=tcp:127.0.0.1:$ssh_port-:22,hostfwd=tcp:127.0.0.1:$https_port-:443" \
     -device virtio-net-pci,netdev=net0
+machine="$(cat "$work/qemu.pid")"
 wait_for_boot ""
 on_vm sudo cloud-init status --wait --long >"$work/cloud-init.log" 2>&1 ||
     { cat "$work/cloud-init.log" >&2; fail "cloud-init did not succeed"; }
