@@ -581,6 +581,18 @@ pings | grep -qx 'GET /disk/fail' || { echo "infra-test: the failed disk check d
 [ "$(restic_as_pranata 'snapshots --json' | python3 -I -c 'import json, sys; print(len(json.load(sys.stdin)))')" = "1" ] ||
     { echo "infra-test: a failing run created a snapshot" >&2; exit 1; }
 
+echo "infra-test: PostgreSQL logs no value a failed statement quotes (D-70)"
+psql_live pranata "INSERT INTO categories (name) VALUES ('infra-test-duplicate')" >/dev/null
+psql_live pranata "INSERT INTO categories (name) VALUES ('infra-test-duplicate')" >/dev/null 2>&1 || true
+psql_live pranata "DELETE FROM categories WHERE name = 'infra-test-duplicate'" >/dev/null
+postgres_log="$(as_pranata 'podman logs pranata-postgres 2>&1')"
+grep -q 'duplicate key value violates unique constraint "categories_name_key"' <<<"$postgres_log" ||
+    { echo "infra-test: the duplicate did not reach PostgreSQL's log, so this proves nothing" >&2; exit 1; }
+if grep 'DETAIL:' <<<"$postgres_log" >&2; then
+    echo "infra-test: PostgreSQL logs the detail of an error, which quotes the data" >&2
+    exit 1
+fi
+
 echo "infra-test: backup retention keeps 7 daily, 4 weekly and 12 monthly"
 # 120 daily snapshots of a tiny directory, one per day at 12:00 UTC, ending
 # yesterday, next to the snapshot of today's backup above. They span five
