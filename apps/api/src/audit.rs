@@ -72,7 +72,11 @@ pub struct FieldChange {
 #[derive(Deserialize)]
 struct StoredChange {
     field: String,
+    /// A newer release may leave both values out of a sensitive change, and
+    /// one such entry must not fail the whole page.
+    #[serde(default)]
     before: Value,
+    #[serde(default)]
     after: Value,
     /// Marks the values as personal data. Nothing in this release writes it; a
     /// newer one does, and its entries stay after a rollback (D-69, D-71).
