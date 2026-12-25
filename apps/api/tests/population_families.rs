@@ -977,3 +977,22 @@ async fn a_save_marks_what_the_database_holds(pool: PgPool) {
     let reply = real.get(&path(&saved), &real.admin().await).await;
     assert_problem(&reply, StatusCode::FORBIDDEN, "resident_data_mode_mismatch");
 }
+
+/// A save waits for an RT that is being deactivated, and then refuses it.
+#[sqlx::test]
+async fn an_rt_closed_meanwhile_is_refused(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let mut closing = h.pool.begin().await.unwrap();
+    sqlx::query("UPDATE region_units SET is_active = false WHERE id = $1")
+        .bind(h.rt(1, 3).await)
+        .execute(&mut *closing)
+        .await
+        .unwrap();
+    let input = family(&h).await;
+    let (reply, ()) = tokio::join!(h.post(FAMILIES, &admin, input), async {
+        common::wait_for_a_lock_wait(&h.pool).await;
+        closing.commit().await.unwrap();
+    });
+    assert_error(&reply, "rt_id", "rt_inactive");
+}

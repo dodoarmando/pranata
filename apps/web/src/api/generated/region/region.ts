@@ -615,7 +615,8 @@ export const useCreateRegionChild = <TError = ErrorType<Problem>,
 /**
  * # Errors
  * 403 `permission_denied`; 404 `region_unit_not_found`; 409
- * `region_unit_has_active_children` or `position_has_active_tenure`.
+ * `region_unit_has_active_children`, `position_has_active_tenure` or
+ * `region_unit_has_families`.
  * @summary Deactivate a unit whose RWs and RTs are all inactive, then purge the public
 cache.
  */
@@ -671,7 +672,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     /**
  * # Errors
  * 403 `permission_denied`; 404 `region_unit_not_found`; 409
- * `region_unit_has_active_children` or `position_has_active_tenure`.
+ * `region_unit_has_active_children`, `position_has_active_tenure` or
+ * `region_unit_has_families`.
  * @summary Deactivate a unit whose RWs and RTs are all inactive, then purge the public
 cache.
  */

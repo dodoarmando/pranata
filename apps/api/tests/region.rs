@@ -482,6 +482,94 @@ async fn used_units_cannot_be_deleted(pool: PgPool) {
     );
 }
 
+/// A Family at `rt` with one member in `state`. Runtime SQL: this file tests
+/// the region tree, not how a Family is saved.
+async fn family_at(pool: &PgPool, rt: &str, state: &str) -> Uuid {
+    let id = Uuid::new_v4();
+    sqlx::query("INSERT INTO families (id, rt_id) VALUES ($1, $2)")
+        .bind(id)
+        .bind(rt.parse::<Uuid>().unwrap())
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO residents (family_id, position, state, name, sex, relationship)
+         VALUES ($1, 1, $2, 'Kartini', 'female', 'head')",
+    )
+    .bind(id)
+    .bind(state)
+    .execute(pool)
+    .await
+    .unwrap();
+    id
+}
+
+#[sqlx::test]
+async fn an_rt_that_families_live_in_is_kept(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let hamlet = h.hamlet("Makmur").await;
+    let rw = h.child(&hamlet, 1).await;
+    let rt = h.child(&rw, 1).await;
+    family_at(&h.pool, &rt, "active").await;
+
+    let refused = h.action(Method::POST, &rt, "deactivate").await;
+    assert_eq!(refused.status, StatusCode::CONFLICT, "{}", refused.body);
+    assert_eq!(refused.code(), "region_unit_has_families");
+    let refused = h.action(Method::DELETE, &rt, "").await;
+    assert_eq!(refused.status, StatusCode::CONFLICT, "{}", refused.body);
+    assert_eq!(refused.code(), "region_unit_in_use");
+
+    // Once nobody lives there it can be closed, but its record stays.
+    let empty = h.child(&rw, 2).await;
+    family_at(&h.pool, &empty, "left").await;
+    let closed = h.action(Method::POST, &empty, "deactivate").await;
+    assert_eq!(closed.status, StatusCode::OK, "{}", closed.body);
+    let refused = h.action(Method::DELETE, &empty, "").await;
+    assert_eq!(refused.code(), "region_unit_in_use");
+}
+
+/// A Family being saved holds its RT, so the deactivation waits and then
+/// sees it.
+#[sqlx::test]
+async fn deactivating_an_rt_waits_for_a_family_being_saved(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let hamlet = h.hamlet("Makmur").await;
+    let rw = h.child(&hamlet, 1).await;
+    let rt = h.child(&rw, 1).await;
+    let mut saving = h.pool.begin().await.unwrap();
+    let family = Uuid::new_v4();
+    let rt_id: Uuid = rt.parse().unwrap();
+    sqlx::query("SELECT id FROM region_units WHERE id = $1 FOR SHARE")
+        .bind(rt_id)
+        .execute(&mut *saving)
+        .await
+        .unwrap();
+    let (refused, ()) = tokio::join!(h.action(Method::POST, &rt, "deactivate"), async {
+        common::wait_for_a_lock_wait(&h.pool).await;
+        sqlx::query("INSERT INTO families (id, rt_id) VALUES ($1, $2)")
+            .bind(family)
+            .bind(rt_id)
+            .execute(&mut *saving)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO residents (family_id, position, name, sex, relationship)
+             VALUES ($1, 1, 'Kartini', 'female', 'head')",
+        )
+        .bind(family)
+        .execute(&mut *saving)
+        .await
+        .unwrap();
+        saving.commit().await.unwrap();
+    });
+    assert_eq!(
+        refused.code(),
+        "region_unit_has_families",
+        "{}",
+        refused.body
+    );
+}
+
 #[sqlx::test]
 async fn rw_level_cannot_change_once_used(pool: PgPool) {
     let h = Harness::new(pool).await;
