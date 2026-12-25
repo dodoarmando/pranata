@@ -1,0 +1,284 @@
+#!/usr/bin/env bash
+# Provisions a disposable Debian 13 virtual machine with infra/provision.yml,
+# over ssh as an operator does with a VPS, and reboots it. run.sh checks the
+# role in more depth, but in a container, which never really boots and can open
+# no encrypted volume.
+#
+#   infra/test/vm.sh plain    an ordinary Installation; it must come back by
+#                             itself after a reboot
+#
+# Needs Linux with KVM, QEMU, cloud-localds and ssh, and the images
+# localhost/pranata-{api,web}:$PRANATA_INFRA_TEST_TAG (default local;
+# `just images [tag]`). It installs nothing: tools/ci/setup-kvm.sh does that on
+# a CI runner.
+#
+# In the host's image store it pulls the role's Postgres and Caddy images when
+# they are missing; these stay. It tags the local builds with the version of
+# apps/api/Cargo.toml and takes its own tags off at the end.
+#
+# Debian's cloud image stays in target/infra-vm and is downloaded again only
+# when Debian has published another one. Everything else goes to
+# target/infra-vm/<kind>, which each run empties first; the machine and its disk
+# are gone when the script ends.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+export PATH="$root/target/infra/bin:$PATH"
+export ANSIBLE_CONFIG="$root/infra/ansible.cfg"
+# As in run.sh: a task that reads a fact as a top-level variable fails here.
+export ANSIBLE_INJECT_FACT_VARS=False
+cd "$root"
+# shellcheck source=infra/default-of.sh
+. infra/default-of.sh
+# shellcheck source=infra/test/images.sh
+. infra/test/images.sh
+
+kind="${1:-}"
+case "$kind" in
+    plain) ;;
+    *)
+        echo "usage: $0 plain" >&2
+        exit 2
+        ;;
+esac
+
+# There is no fallback to emulation: it is so slow that units time out.
+if [ ! -w /dev/kvm ]; then
+    echo "infra-vm: needs Linux with KVM (/dev/kvm)" >&2
+    exit 3
+fi
+for program in qemu-system-x86_64 qemu-img cloud-localds ssh; do
+    if ! command -v "$program" >/dev/null; then
+        echo "infra-vm: needs $program, which is not installed" >&2
+        exit 3
+    fi
+done
+
+work="$root/target/infra-vm/$kind"
+version="$(sed -n 's/^version = "\(.*\)"$/\1/p' apps/api/Cargo.toml | head -n 1)"
+tag="${PRANATA_INFRA_TEST_TAG:-local}"
+tagged=()
+
+section() { echo "infra-vm: $1"; }
+# fail <message>: the exit trap adds the console log and what systemd says.
+fail() {
+    echo "infra-vm: $1" >&2
+    exit 1
+}
+
+# ssh hands the shell of the machine one string; quoted, the words arrive there
+# as they are given here.
+# shellcheck disable=SC2029
+on_vm() { ssh "${ssh_options[@]}" deploy@127.0.0.1 "${*@Q}"; }
+# Runs a shell snippet as the Pranata user, within reach of its systemd manager.
+as_pranata() { on_vm sudo -u pranata -H sh -c "cd; export XDG_RUNTIME_DIR=/run/user/\$(id -u); $1"; }
+play() { ansible-playbook -i "$work/inventory.yml" "$@"; }
+
+boot_id() { on_vm cat /proc/sys/kernel/random/boot_id; }
+# wait_for_boot [boot id]: until ssh answers, from another boot than that one.
+wait_for_boot() {
+    local id
+    for _ in $(seq 1 180); do
+        if id="$(boot_id 2>/dev/null)" && [ "$id" != "${1:-}" ]; then
+            return 0
+        fi
+        sleep 1
+    done
+    fail "ssh did not answer from a new boot within 180 s"
+}
+reboot_vm() {
+    local before
+    before="$(boot_id)"
+    # The machine can go down before ssh hears that the command worked.
+    on_vm sudo systemctl reboot || true
+    wait_for_boot "$before"
+}
+
+site_answers() {
+    curl -fsk --max-time 10 -o /dev/null --connect-to "localhost:443:127.0.0.1:$https_port" \
+        https://localhost/api/healthz
+}
+# wait_for_site <seconds>
+wait_for_site() {
+    for _ in $(seq 1 "$1"); do
+        if site_answers; then
+            return 0
+        fi
+        sleep 1
+    done
+    fail "the site did not answer within $1 s"
+}
+
+# vm_sql <database> <statement>: the SQL goes in on stdin, so it needs no
+# quoting. A statement that fails makes this fail.
+vm_sql() {
+    printf '%s\n' "$2" |
+        as_pranata "podman exec -i pranata-postgres psql -U postgres -d $1 -tA -v ON_ERROR_STOP=1"
+}
+
+# The pid of the machine that runs on this kind's disk, if there is one. A pid
+# file alone can outlive its machine and name another process by now.
+vm_pid() {
+    local pid
+    pid="$(cat "$work/qemu.pid" 2>/dev/null)" || return 0
+    if grep -qaF "$work/disk.qcow2" "/proc/$pid/cmdline" 2>/dev/null; then
+        echo "$pid"
+    fi
+}
+
+# What a reader of a CI log needs to know about a failure. CI uploads the logs
+# in $work, the whole journal among them.
+diagnose() {
+    echo "--- console of the machine (last 40 lines)"
+    tail -n 40 "$work/console.log"
+    if ! on_vm true; then
+        echo "--- the machine does not answer over ssh"
+        return
+    fi
+    on_vm sudo journalctl --no-pager >"$work/journal.log"
+    echo "--- failed units of the machine"
+    on_vm sudo systemctl status --failed --no-pager
+    echo "--- units of the pranata user"
+    as_pranata "systemctl --user list-units --all --no-legend --no-pager 'pranata*'"
+    # Podman reports every health check, which would hide everything else.
+    echo "--- journal of the pranata user, without Podman's events (last 40 lines; all of it: $work/journal.log)"
+    as_pranata "journalctl --user --no-pager | grep -v ' podman\[' | tail -n 40"
+}
+
+cleanup() {
+    local status=$? pid ref
+    set +e
+    # A Ctrl-C from here on would leave the machine running.
+    trap '' INT TERM
+    if [ "$status" -ne 0 ] && [ -f "$work/console.log" ]; then
+        diagnose >&2
+    fi
+    # Always this run's own: next to another one it would not have started.
+    pid="$(vm_pid)"
+    [ -z "$pid" ] || kill "$pid"
+    rm -f "$work/disk.qcow2"
+    for ref in "${tagged[@]}"; do
+        podman untag "$ref" "$ref" >/dev/null 2>&1
+    done
+}
+
+pid="$(vm_pid)"
+if [ -n "$pid" ]; then
+    echo "infra-vm: the $kind machine of another run is still up (pid $pid); wait for that run, or end the machine yourself" >&2
+    exit 3
+fi
+rm -rf "$work"
+mkdir -p "$work"
+trap cleanup EXIT
+
+section "the images"
+tag_local_images "$tag"
+postgres_image="$(default_of pranata_postgres_image)"
+caddy_image="$(default_of pranata_caddy_image)"
+for ref in "$postgres_image" "$caddy_image"; do
+    podman image exists "$ref" || podman pull --quiet "$ref" >/dev/null
+done
+# Postgres and Caddy too: a unit that has to pull its image first can run into
+# its start timeout, and a real server has its images before the units start.
+save_images "$work/images.tar" "$version" "$postgres_image" "$caddy_image"
+
+section "Debian's cloud image"
+image="debian-13-genericcloud-amd64.qcow2"
+published="https://cloud.debian.org/images/cloud/trixie/latest"
+base="$root/target/infra-vm/$image"
+curl -fsSL --retry 3 -o "$work/SHA512SUMS" "$published/SHA512SUMS"
+image_sum="$(awk -v image="$image" '$2 == image { print $1 }' "$work/SHA512SUMS")"
+[ -n "$image_sum" ] || fail "$published/SHA512SUMS does not list $image"
+# is_current <file>: the file is the image Debian publishes now.
+is_current() { [ -f "$1" ] && [ "$(sha512sum <"$1")" = "$image_sum  -" ]; }
+if is_current "$base"; then
+    echo "  the copy from an earlier run is current"
+else
+    echo "  downloading $published/$image"
+    # Moved into place when it is complete, because a run of the other kind can
+    # look for it at the same time.
+    curl -fsSL --retry 3 -o "$work/$image" "$published/$image"
+    is_current "$work/$image" || fail "the downloaded $image does not match SHA512SUMS"
+    mv "$work/$image" "$base"
+fi
+
+section "boot a machine from it"
+qemu-img create -q -f qcow2 -b "$base" -F qcow2 "$work/disk.qcow2" 24G
+ssh-keygen -q -t ed25519 -N '' -C infra-vm -f "$work/ssh_key"
+cat >"$work/user-data.yml" <<YAML
+#cloud-config
+users:
+  - name: deploy
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    ssh_authorized_keys:
+      - $(cat "$work/ssh_key.pub")
+YAML
+cloud-localds "$work/seed.img" "$work/user-data.yml"
+# Two free ports of this host, so that both kinds can run at the same time.
+ports="$(python3 -I -c '
+import socket
+
+listeners = [socket.create_server(("127.0.0.1", 0)) for _ in range(2)]
+print(*(listener.getsockname()[1] for listener in listeners))
+')"
+read -r ssh_port https_port <<<"$ports"
+# The keepalive ends a connection the machine did not close as it went down.
+ssh_options=(-i "$work/ssh_key" -p "$ssh_port" -o IdentitiesOnly=yes -o BatchMode=yes
+    -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR
+    -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
+qemu-system-x86_64 -machine accel=kvm -cpu host -smp 2 -m 2048 -display none \
+    -serial "file:$work/console.log" -pidfile "$work/qemu.pid" -daemonize \
+    -drive "file=$work/disk.qcow2,if=virtio" -drive "file=$work/seed.img,if=virtio,format=raw" \
+    -netdev "user,id=net0,hostfwd=tcp:127.0.0.1:$ssh_port-:22,hostfwd=tcp:127.0.0.1:$https_port-:443" \
+    -device virtio-net-pci,netdev=net0
+wait_for_boot
+on_vm sudo cloud-init status --wait --long >"$work/cloud-init.log" 2>&1 ||
+    { cat "$work/cloud-init.log" >&2; fail "cloud-init did not succeed"; }
+
+cat >"$work/inventory.yml" <<YAML
+all:
+  hosts:
+    pranata-vm:
+      ansible_host: 127.0.0.1
+      ansible_port: $ssh_port
+      ansible_user: deploy
+      ansible_ssh_private_key_file: "$work/ssh_key"
+      ansible_ssh_host_key_checking: false
+      ansible_ssh_common_args: -o IdentitiesOnly=yes -o UserKnownHostsFile=/dev/null
+      ansible_python_interpreter: /usr/bin/python3
+      # sshd listens on 22 in the machine; $ssh_port is only this host's forward.
+      pranata_ssh_port: 22
+      pranata_domain: localhost
+      pranata_version: "$version"
+      pranata_tls: internal
+      pranata_image_registry: localhost
+      pranata_pull_images: false
+      pranata_images_archive: "$work/images.tar"
+      pranata_admin_username: infra-vm
+      pranata_admin_name: Infra VM
+      pranata_db_owner_password: "test owner/password+1"
+      pranata_db_app_password: "test app/password+1"
+      pranata_db_superuser_password: "test superuser/password+1"
+      # The local images have the split migrate command whatever their version says.
+      pranata_split_migrate_since: "$version"
+      pranata_purge_token: infra-vm-purge-token
+      pranata_restic_password: "infra-vm restic/password+1"
+      # A directory on the server, so the backup needs no S3 server.
+      pranata_restic_repository: /home/pranata/restic-repository
+YAML
+
+section "provision over ssh, firewall and ssh steps included"
+play infra/provision.yml >"$work/provision.log" 2>&1 ||
+    { tail -n 40 "$work/provision.log" >&2; fail "provisioning failed"; }
+wait_for_site 60
+
+section "an Installation comes back by itself after a reboot"
+reboot_vm
+wait_for_site 180
+failed="$(on_vm systemctl --failed --no-legend)"
+[ -z "$failed" ] || fail "units failed after the reboot: $failed"
+ruleset="$(on_vm sudo nft list ruleset)"
+grep -q 'policy drop' <<<"$ruleset" || fail "the firewall is off after the reboot"
+
+echo "infra-vm: ok"
