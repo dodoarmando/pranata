@@ -519,6 +519,7 @@ pub async fn create(db: &PgPool, actor: &Actor, input: NewEvent) -> Result<Event
             object_id: id.0.to_string(),
             summary: format!("Created event {}", fields.title),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;
@@ -636,6 +637,7 @@ pub async fn update(
             object_id: id.0.to_string(),
             summary: format!("Updated event {}", fields.title),
             changes,
+            residents: &[],
         },
     )
     .await?;
@@ -689,11 +691,13 @@ pub async fn cancel(
             field: "cancelled".to_owned(),
             before: Value::Bool(false),
             after: Value::Bool(true),
+            sensitive: false,
         },
         FieldChange {
             field: "cancellation_note".to_owned(),
             before: Value::Null,
             after: note.map_or(Value::Null, Value::String),
+            sensitive: false,
         },
     ];
     finish_cancellation(tx, actor, &item, "Event cancelled", changes).await
@@ -730,11 +734,13 @@ pub async fn reinstate(
             field: "cancelled".to_owned(),
             before: Value::Bool(true),
             after: Value::Bool(false),
+            sensitive: false,
         },
         FieldChange {
             field: "cancellation_note".to_owned(),
             before: note.map_or(Value::Null, Value::String),
             after: Value::Null,
+            sensitive: false,
         },
     ];
     finish_cancellation(tx, actor, &item, "Event reinstated", changes).await
@@ -781,6 +787,7 @@ async fn finish_cancellation(
             object_id: item.id.0.to_string(),
             summary: summary.to_owned(),
             changes,
+            residents: &[],
         },
     )
     .await?;

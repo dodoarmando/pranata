@@ -281,6 +281,7 @@ pub async fn create(db: &PgPool, actor: &Actor, input: NewPage) -> Result<Page, 
             object_id: id.0.to_string(),
             summary: format!("Created page {}", fields.title),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;
@@ -373,6 +374,7 @@ pub async fn update(
             object_id: id.0.to_string(),
             summary: format!("Updated page {}", fields.title),
             changes,
+            residents: &[],
         },
     )
     .await?;

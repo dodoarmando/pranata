@@ -237,6 +237,7 @@ pub async fn create(
             object_id: id.to_string(),
             summary: format!("Created landmark {}", created.name),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;
@@ -282,6 +283,7 @@ async fn save(
             object_id: after.id.0.to_string(),
             summary,
             changes,
+            residents: &[],
         },
     )
     .await?;

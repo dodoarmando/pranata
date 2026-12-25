@@ -76,6 +76,7 @@ pub async fn create_version(
             object_id: id.to_string(),
             summary: format!("Created APBDes {year} version {number}"),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;
@@ -175,6 +176,7 @@ pub async fn update_version(
             object_id: id.0.to_string(),
             summary: format!("Updated APBDes {year} version {}", after.number),
             changes,
+            residents: &[],
         },
     )
     .await?;
@@ -223,6 +225,7 @@ pub async fn delete_version(
             object_id: id.0.to_string(),
             summary: format!("Deleted APBDes {year} version {number}"),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;
@@ -244,6 +247,7 @@ pub async fn delete_version(
                     object_id: format!("{year}-{semester}"),
                     summary: format!("Deleted APBDes {year} realisation of semester {semester}"),
                     changes: Vec::new(),
+                    residents: &[],
                 },
             )
             .await?;
@@ -307,6 +311,7 @@ pub async fn put_realisation(
             object_id: format!("{year}-{semester}"),
             summary: format!("Saved APBDes {year} realisation of semester {semester}"),
             changes,
+            residents: &[],
         },
     )
     .await?;
@@ -351,6 +356,7 @@ pub async fn delete_realisation(
             object_id: format!("{year}-{semester}"),
             summary: format!("Deleted APBDes {year} realisation of semester {semester}"),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;

@@ -413,6 +413,7 @@ pub async fn create(db: &PgPool, actor: &Actor, input: NewAlbum) -> Result<Album
             object_id: id.0.to_string(),
             summary: format!("Created album {}", fields.title),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;
@@ -500,6 +501,7 @@ pub async fn update(
             object_id: id.0.to_string(),
             summary: format!("Updated album {}", fields.title),
             changes,
+            residents: &[],
         },
     )
     .await?;
@@ -547,6 +549,7 @@ fn count_change(before: usize, after: usize) -> FieldChange {
         field: "photo_count".to_owned(),
         before: before.into(),
         after: after.into(),
+        sensitive: false,
     }
 }
 
@@ -691,6 +694,7 @@ pub async fn set_caption(
         field: "caption".to_owned(),
         before: before.map_or(serde_json::Value::Null, serde_json::Value::String),
         after: caption.map_or(serde_json::Value::Null, serde_json::Value::String),
+        sensitive: false,
     };
     let purge_job = record_photo_write(
         &mut tx,

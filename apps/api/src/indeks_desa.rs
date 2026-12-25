@@ -580,6 +580,7 @@ pub async fn create(
             object_id: id.to_string(),
             summary: format!("Created indeks desa edition {}", created.year),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;
@@ -652,6 +653,7 @@ pub async fn update(
             object_id: id.0.to_string(),
             summary: format!("Updated indeks desa edition {}", after.year),
             changes,
+            residents: &[],
         },
     )
     .await?;
@@ -687,6 +689,7 @@ pub async fn delete(db: &PgPool, actor: UserId, id: EditionId) -> Result<i64, Ap
             object_id: id.0.to_string(),
             summary: format!("Deleted indeks desa edition {year}"),
             changes: Vec::new(),
+            residents: &[],
         },
     )
     .await?;

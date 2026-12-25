@@ -946,6 +946,7 @@ async fn record(
             object_id: item.id.0.to_string(),
             summary,
             changes,
+            residents: &[],
         },
     )
     .await?;
@@ -1046,6 +1047,7 @@ pub async fn change_slug(
         field: "slug".to_owned(),
         before: Value::String(current.to_owned()),
         after: Value::String(new.to_owned()),
+        sensitive: false,
     };
     record(
         &mut tx,
