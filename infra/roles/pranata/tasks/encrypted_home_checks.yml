@@ -1,0 +1,226 @@
+---
+# Whether this server can keep the Pranata user's home on an encrypted volume
+# (D-64). These tasks only read, so a refusal leaves the server as it was.
+# None of the messages quotes the passphrase, which somebody may have to type
+# from paper after a reboot.
+- name: Check the passphrase of the encrypted home
+  ansible.builtin.assert:
+    that:
+      - pranata_encrypted_home_passphrase is string
+      - pranata_encrypted_home_passphrase | length >= 20
+      - pranata_encrypted_home_passphrase is not search('[\\r\\n]')
+      - pranata_encrypted_home_passphrase is not search('^\\s|\\s$')
+    fail_msg: >-
+      Set pranata_encrypted_home_passphrase for {{ inventory_hostname }} to at
+      least 20 characters, without a line break and without a space at its
+      start or end. Put it in quotes if it has only digits, which YAML would
+      read as a number.
+    quiet: true
+
+- name: Read what is mounted on the home
+  ansible.builtin.command:
+    argv:
+      [
+        findmnt,
+        --noheadings,
+        --output,
+        SOURCE,
+        --mountpoint,
+        "{{ pranata_home }}",
+      ]
+  register: pranata_home_source
+  changed_when: false
+  # 1 says that nothing is.
+  failed_when: pranata_home_source.rc not in [0, 1]
+
+# Files would go to that disk, which is not encrypted, or be hidden with it.
+- name: Refuse a home that is on another disk
+  ansible.builtin.assert:
+    that: pranata_home_source.stdout in ['', '/dev/mapper/' ~ pranata_encrypted_home_mapper]
+    fail_msg: >-
+      {{ pranata_home }} on {{ inventory_hostname }} is mounted from
+      {{ pranata_home_source.stdout }}, not from the encrypted volume. If that
+      disk is the one for the volume, unmount it, remove it from /etc/fstab
+      and name it in pranata_encrypted_home_device.
+    quiet: true
+
+- name: Look for the home
+  ansible.builtin.stat:
+    path: "{{ pranata_home }}"
+  register: pranata_home_directory
+
+# With the slash, find also looks behind a symbolic link.
+- name: Look for anything in a home that is not mounted
+  ansible.builtin.command:
+    argv:
+      [
+        find,
+        "{{ pranata_home }}/",
+        -mindepth,
+        "1",
+        -maxdepth,
+        "1",
+        -print,
+        -quit,
+      ]
+  register: pranata_home_entry
+  changed_when: false
+  when:
+    - pranata_home_source.stdout | length == 0
+    - pranata_home_directory.stat.exists
+
+- name: Refuse to hide a home that holds data
+  ansible.builtin.assert:
+    that: pranata_home_entry.stdout | length == 0
+    fail_msg: >-
+      {{ pranata_home }} on {{ inventory_hostname }} already holds data, and the
+      role never hides or converts it. To move that data to an encrypted
+      volume, follow "Encrypt an Installation that already runs" in
+      infra/README.md; otherwise set pranata_encrypted_home to false.
+    quiet: true
+  when: pranata_home_entry is not skipped
+
+- name: Read the swap in use
+  ansible.builtin.command:
+    argv: [swapon, --show=NAME, --noheadings, --raw]
+  register: pranata_swap
+  changed_when: false
+
+# The kernel can write any part of the memory to swap. zram stays in memory.
+- name: Refuse swap on a disk
+  ansible.builtin.assert:
+    that: pranata_disk_swap | length == 0
+    fail_msg: >-
+      {{ inventory_hostname }} swaps to {{ pranata_disk_swap | join(', ') }},
+      where parts of the memory can be read by whoever gets the disk. Turn it
+      off with swapoff, remove it from /etc/fstab, and run again. Swap on zram
+      stays in memory and is fine.
+    quiet: true
+  vars:
+    pranata_disk_swap: "{{ pranata_swap.stdout_lines | reject('match', '/dev/zram') | list }}"
+
+- name: Look for the volume
+  ansible.builtin.stat:
+    path: "{{ pranata_encrypted_home_place }}"
+  register: pranata_volume_place
+
+- name: Refuse a disk that is not there
+  ansible.builtin.assert:
+    that: pranata_volume_place.stat.exists
+    fail_msg: >-
+      pranata_encrypted_home_device is {{ pranata_encrypted_home_device }},
+      which {{ inventory_hostname }} does not have; lsblk there lists its disks.
+    quiet: true
+  when: pranata_encrypted_home_device | length > 0
+
+- name: Read what is on the volume's place
+  ansible.builtin.command:
+    argv:
+      [
+        wipefs,
+        --noheadings,
+        --output,
+        TYPE,
+        "{{ pranata_encrypted_home_place }}",
+      ]
+  register: pranata_volume_signatures
+  changed_when: false
+  when: pranata_volume_place.stat.exists
+
+# LUKS2 shows twice, once for each copy of its header.
+- name: Refuse a place that holds something else
+  ansible.builtin.assert:
+    that: pranata_other_signatures | length == 0
+    fail_msg: >-
+      {{ pranata_encrypted_home_place }} on {{ inventory_hostname }} holds
+      {{ pranata_other_signatures | join(', ') }}, and the role formats only
+      what is empty. Name an empty disk in pranata_encrypted_home_device.
+    quiet: true
+  when: pranata_volume_signatures is not skipped
+  vars:
+    pranata_other_signatures: "{{ pranata_volume_signatures.stdout_lines | map('trim') | unique | difference(['crypto_LUKS']) }}"
+
+# The role adds the home to fstab once its volume is finished. Where fstab has
+# it, an empty place is not that of a new server: the disk was replaced, the
+# volume's header is damaged, or the inventory names another place than it did.
+# A new volume would hide the village's data, or write over what is left of it.
+- name: Look for the home in fstab
+  ansible.builtin.command:
+    argv:
+      [
+        findmnt,
+        --fstab,
+        --noheadings,
+        --output,
+        SOURCE,
+        --mountpoint,
+        "{{ pranata_home }}",
+      ]
+  register: pranata_home_fstab
+  changed_when: false
+  failed_when: pranata_home_fstab.rc not in [0, 1]
+
+- name: Refuse to make a second volume for a home that has one
+  ansible.builtin.assert:
+    that:
+      - pranata_volume_place.stat.exists
+      - pranata_volume_signatures.stdout | length > 0
+    fail_msg: >-
+      /etc/fstab on {{ inventory_hostname }} already has {{ pranata_home }} on
+      {{ pranata_home_fstab.stdout }}, but {{ pranata_encrypted_home_place }}
+      {{ 'holds no volume' if pranata_volume_place.stat.exists else 'does not exist' }}.
+      Check that pranata_encrypted_home_device and pranata_encrypted_home_file
+      name the place the encrypted home was made on. Only if its data may be
+      lost, remove that line from /etc/fstab and run again for a new, empty home.
+    quiet: true
+  when: pranata_home_fstab.stdout | length > 0
+
+# Fails where nothing is open, and where dmsetup is not installed yet.
+- name: Read which volume is open
+  ansible.builtin.command:
+    argv:
+      [
+        dmsetup,
+        info,
+        --columns,
+        --noheadings,
+        --options,
+        uuid,
+        "{{ pranata_encrypted_home_mapper }}",
+      ]
+  register: pranata_open_volume
+  changed_when: false
+  failed_when: false
+
+- name: Read which volume the inventory names
+  ansible.builtin.command:
+    argv:
+      [
+        blkid,
+        --probe,
+        --output,
+        value,
+        --match-tag,
+        UUID,
+        "{{ pranata_encrypted_home_place }}",
+      ]
+  register: pranata_named_volume
+  changed_when: false
+  # 2 says that there is none.
+  failed_when: pranata_named_volume.rc not in [0, 2]
+  when: pranata_open_volume.rc == 0
+
+# Otherwise the role would look at one volume and write to the other: to the
+# village's data, when a new disk is added to the inventory of a running server.
+- name: Refuse to go on with another volume than the open one
+  ansible.builtin.assert:
+    that:
+      - pranata_named_volume.stdout | length > 0
+      - pranata_open_volume.stdout is search(pranata_named_volume.stdout | replace('-', ''))
+    fail_msg: >-
+      /dev/mapper/{{ pranata_encrypted_home_mapper }} on {{ inventory_hostname }}
+      is not the volume on {{ pranata_encrypted_home_place }}. Check that
+      pranata_encrypted_home_device and pranata_encrypted_home_file name the
+      place the encrypted home was made on.
+    quiet: true
+  when: pranata_open_volume.rc == 0

@@ -4,8 +4,11 @@
 # role in more depth, but in a container, which never really boots and can open
 # no encrypted volume.
 #
-#   infra/test/vm.sh plain    an ordinary Installation; it must come back by
-#                             itself after a reboot
+#   infra/test/vm.sh plain      an ordinary Installation; it must come back by
+#                               itself after a reboot
+#   infra/test/vm.sh encrypted  an Installation with its home on an encrypted
+#                               volume, which an interrupted run has begun; it
+#                               must stay locked after a reboot (D-64)
 #
 # Needs Linux with KVM, QEMU, cloud-localds, ssh and flock, and the images
 # localhost/pranata-{api,web}:$PRANATA_INFRA_TEST_TAG (default local;
@@ -35,9 +38,9 @@ cd "$root"
 
 kind="${1:-}"
 case "$kind" in
-    plain) ;;
+    plain | encrypted) ;;
     *)
-        echo "usage: $0 plain" >&2
+        echo "usage: $0 plain|encrypted" >&2
         exit 2
         ;;
 esac
@@ -134,6 +137,29 @@ wait_for_site() { poll "$1" site_answers || fail "the site did not answer within
 vm_sql() {
     printf '%s\n' "$2" |
         as_pranata "podman exec -i pranata-postgres psql -U postgres -d $1 -tA -v ON_ERROR_STOP=1"
+}
+
+# Where the home is mounted from; prints nothing when it is not a mount, for
+# which findmnt exits 1. An ssh that fails makes this fail.
+home_source() {
+    local status=0
+    on_vm findmnt --noheadings --output SOURCE --mountpoint /home/pranata || status=$?
+    [ "$status" -le 1 ]
+}
+
+# readable <text>...: which of the texts can be read without the passphrase by
+# whoever gets a copy of the machine's disk, each with what stands before it, to
+# tell where it comes from. It looks everywhere on the disk, so in deleted files
+# too, and in the journal, which compresses what is long. The image of the disk
+# is not compressed. Fails when it finds none, so one text has to be a control.
+# The texts are letters, digits, spaces, "-" and "_".
+readable() {
+    local texts
+    texts="$(IFS='|' && echo "$*")"
+    on_vm sync
+    {
+        cat "$work/disk.qcow2" && on_vm sudo journalctl --no-pager --all --output=export
+    } | LC_ALL=C grep -aoE "[[:print:]]{0,60}($texts)" | sort -u
 }
 
 # Not by the pid alone: when a machine has died, another process can have it.
@@ -264,6 +290,8 @@ wait_for_boot ""
 on_vm sudo cloud-init status --wait --long >"$work/cloud-init.log" 2>&1 ||
     { cat "$work/cloud-init.log" >&2; fail "cloud-init did not succeed"; }
 
+# A part of every secret below, so that one search finds each of them.
+secret="$(openssl rand -hex 16)"
 cat >"$work/inventory.yml" <<YAML
 all:
   hosts:
@@ -285,31 +313,120 @@ all:
       pranata_images_archive: "$work/images.tar"
       pranata_admin_username: infra-vm
       pranata_admin_name: Infra VM
-      pranata_db_owner_password: "test owner/password+1"
-      pranata_db_app_password: "test app/password+1"
-      pranata_db_superuser_password: "test superuser/password+1"
+      pranata_db_owner_password: "test owner/password+$secret"
+      pranata_db_app_password: "test app/password+$secret"
+      pranata_db_superuser_password: "test superuser/password+$secret"
       # The local images have the split migrate command whatever their version says.
       pranata_split_migrate_since: "$version"
-      pranata_purge_token: infra-vm-purge-token
-      pranata_restic_password: "infra-vm restic/password+1"
+      pranata_purge_token: infra-vm-purge-token-$secret
+      pranata_restic_password: "infra-vm restic/password+$secret"
       # A directory on the server, so the backup needs no S3 server.
       pranata_restic_repository: /home/pranata/restic-repository
+      # Not used by that repository, but handled as a bucket's key.
+      pranata_restic_env:
+        AWS_SECRET_ACCESS_KEY: infra-vm-bucket-key-$secret
 YAML
+
+if [ "$kind" = encrypted ]; then
+    # Random words with spaces between them, as an operator would choose.
+    passphrase="$(openssl rand -hex 16 | fold -w 4 | paste -sd ' ')"
+    cat >>"$work/inventory.yml" <<YAML
+      pranata_encrypted_home: true
+      pranata_encrypted_home_size: 8
+      pranata_encrypted_home_passphrase: "$passphrase"
+YAML
+
+    section "a run that stops before it formats the volume can be repeated"
+    # In place of cryptsetup, so that the role itself has made the volume's file.
+    on_vm sudo tee /usr/local/sbin/cryptsetup >/dev/null <<'SH'
+#!/bin/sh
+echo "vm.sh lets the run stop here" >&2
+exit 1
+SH
+    on_vm sudo chmod 0755 /usr/local/sbin/cryptsetup
+    if play infra/provision.yml >"$work/provision-interrupted.log" 2>&1; then fail "provisioning succeeded without cryptsetup"; fi
+    grep -qF "vm.sh lets the run stop here" "$work/provision-interrupted.log" ||
+        { tail -n 40 "$work/provision-interrupted.log" >&2; fail "provisioning stopped before it formatted the volume"; }
+    content="$(on_vm sudo wipefs --noheadings --output TYPE /var/lib/pranata/home.luks)" ||
+        fail "the interrupted run left no file for the volume"
+    [ -z "$content" ] || fail "the interrupted run left $content in the volume's file"
+    mounted="$(home_source)"
+    [ -z "$mounted" ] || fail "the interrupted run mounted the home from $mounted"
+    on_vm sudo rm /usr/local/sbin/cryptsetup
+fi
 
 section "provision over ssh, firewall and ssh steps included"
 play infra/provision.yml >"$work/provision.log" 2>&1 ||
     { tail -n 40 "$work/provision.log" >&2; fail "provisioning failed"; }
 wait_for_site 60
 
-section "an Installation comes back by itself after a reboot"
-reboot_vm
-wait_for_site 180
-failed="$(on_vm systemctl --failed --no-legend)"
-[ -z "$failed" ] || fail "units failed after the reboot: $failed"
-# The containers and timers are units of the pranata user.
-failed="$(as_pranata "systemctl --user --failed --no-legend")"
-[ -z "$failed" ] || fail "units of the pranata user failed after the reboot: $failed"
-ruleset="$(on_vm sudo nft list ruleset)"
-grep -q 'policy drop' <<<"$ruleset" || fail "the firewall is off after the reboot"
+if [ "$kind" = plain ]; then
+    section "an Installation comes back by itself after a reboot"
+    reboot_vm
+    wait_for_site 180
+    failed="$(on_vm systemctl --failed --no-legend)"
+    [ -z "$failed" ] || fail "units failed after the reboot: $failed"
+    # The containers and timers are units of the pranata user.
+    failed="$(as_pranata "systemctl --user --failed --no-legend")"
+    [ -z "$failed" ] || fail "units of the pranata user failed after the reboot: $failed"
+    ruleset="$(on_vm sudo nft list ruleset)"
+    grep -q 'policy drop' <<<"$ruleset" || fail "the firewall is off after the reboot"
+fi
+
+if [ "$kind" = encrypted ]; then
+    section "the home is on the encrypted volume (D-64)"
+    [ "$(home_source)" = /dev/mapper/pranata-home ] || fail "the home is not on the encrypted volume"
+    # The CLI makes the Village, as in run.sh; the marker needs its row.
+    as_pranata "podman run --rm --network pranata-db --env-file /home/pranata/.config/pranata/migrate.env localhost/pranata-api:$version village init --code 14.05.03.2002"
+    marker="infra-vm-marker-$(openssl rand -hex 8)"
+    vm_sql pranata "UPDATE village SET overview = '{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"$marker\"}]}]}'" >/dev/null
+    vm_sql pranata CHECKPOINT >/dev/null
+    on_vm sync
+    # On stdin, because sudo writes its command lines to the journal, which is not
+    # on the volume.
+    database=/home/pranata/.local/share/containers/storage/volumes/pranata-pgdata
+    printf '%s\n' "$marker" | on_vm sudo grep -rqF -f - "$database" ||
+        fail "the marker is not in the database's files, so the next check proves nothing"
+
+    section "nothing that opens the data can be read on the disk outside the volume"
+    # The first Administrator's, which is as good as a password until it is used.
+    access_link="$(sed -n 's/.*\/akses#\([A-Za-z0-9_-]*\).*/\1/p' "$work/provision.log" | head -n 1)"
+    [ -n "$access_link" ] || fail "provisioning printed no Access Link"
+    control="infra-vm-control-$(openssl rand -hex 8)"
+    printf '\n%s\n' "$control" | on_vm sudo tee /root/control >/dev/null
+    found="$(readable "$control" "$marker" "$passphrase" "$secret" "$access_link")" ||
+        fail "the control is not on the machine's disk, so this check proves nothing"
+    [ "$found" = "$control" ] || fail "readable without the passphrase: $found"
+    # A file that is deleted at once can be written over, and then the search
+    # misses it. But sudo logs the path of every module Ansible copies to the
+    # server, and what Ansible installs lies next to it: all in RAM, except for
+    # the image archive, which is large and holds no secret.
+    on_disk="$(on_vm sudo journalctl --no-pager --output=cat --identifier=sudo |
+        grep -oE '/[^ ]+/AnsiballZ_[a-z_]+\.py' |
+        grep -vE '^/dev/shm/|^/var/tmp/[^/]+/AnsiballZ_(stat|copy)\.py$' |
+        sed -E 's|/[^/]+/[^/]+$||' | sort -u || true)"
+    [ -z "$on_disk" ] || fail "Ansible put temporary files on the disk, in $on_disk"
+
+    section "after a reboot ssh answers and nothing of Pranata runs"
+    reboot_vm
+    mounted="$(home_source)"
+    [ -z "$mounted" ] || fail "the home is mounted without a passphrase"
+    listeners="$(on_vm ss --listening --tcp --udp --numeric --no-header 'sport = :80 or sport = :443')"
+    [ -z "$listeners" ] || fail "the site answers on a locked server: $listeners"
+    state="$(on_vm systemctl is-active "user@$(on_vm id -u pranata).service" || true)"
+    [ "$state" = inactive ] || fail "the pranata user's services started"
+    failed="$(on_vm systemctl --failed --no-legend)"
+    [ -z "$failed" ] || fail "units failed on a locked server: $failed"
+
+    section "provisioning opens a locked server and leaves its data alone"
+    play infra/provision.yml --tags encrypted_home >"$work/provision-locked.log" 2>&1 ||
+        { tail -n 40 "$work/provision-locked.log" >&2; fail "provisioning a locked server failed"; }
+    [ "$(home_source)" = /dev/mapper/pranata-home ] || fail "provisioning did not open the encrypted home"
+    printf '%s\n' "$marker" | on_vm sudo grep -rqF -f - "$database" ||
+        fail "the data did not survive provisioning a locked server"
+    # Locked again, as the reboot left it.
+    on_vm sudo umount /home/pranata
+    on_vm sudo cryptsetup close pranata-home
+fi
 
 echo "infra-vm: ok"

@@ -69,6 +69,21 @@ pranata_media_dir: "{{ pranata_home }}/media"
 # The api and web images run as this uid inside the container.
 pranata_container_uid: 65532
 
+# Keeps the pranata user's home, and with it the database, media, secrets and
+# backup dumps, on an encrypted volume (D-64). Choose before the first
+# provision: the role never hides or converts a home that holds data.
+pranata_encrypted_home: false
+# Opens the volume; at least 20 characters. You may have to type it on a phone
+# after a reboot, so prefer a few random words. Secret.
+pranata_encrypted_home_passphrase: ""
+# An empty second disk for the volume, such as /dev/vdb. Empty: a file on /.
+pranata_encrypted_home_device: ""
+# Size of that file in GiB. Empty: three quarters of the disk.
+pranata_encrypted_home_size: ""
+pranata_encrypted_home_file: /var/lib/pranata/home.luks
+pranata_encrypted_home_place: "{{ pranata_encrypted_home_device or pranata_encrypted_home_file }}"
+pranata_encrypted_home_mapper: pranata-home
+
 # How long a deploy waits for the new version to answer, in seconds.
 pranata_health_timeout: 120
 # The version /api/healthz reports for a release tag, for tags that are not the

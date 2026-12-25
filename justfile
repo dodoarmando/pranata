@@ -196,7 +196,7 @@ create-admin host username name: infra-tools
 infra-test: infra-tools images
     infra/test/run.sh
 
-# Provision and reboot a disposable Debian 13 virtual machine (needs Linux with KVM and QEMU): just infra-vm-test plain
+# Provision and reboot a disposable Debian 13 virtual machine (needs Linux with KVM and QEMU): just infra-vm-test plain|encrypted
 infra-vm-test kind: infra-tools images
     infra/test/vm.sh {{ kind }}
 

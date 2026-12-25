@@ -15,6 +15,10 @@
     home: "{{ pranata_home }}"
     password_lock: true
 
+- name: Prepare the user for its encrypted home
+  ansible.builtin.import_tasks: encrypted_home_user.yml
+  when: pranata_encrypted_home | bool
+
 - name: Check the user has subordinate ids for rootless Podman
   ansible.builtin.command: grep -q "^{{ pranata_user }}:" /etc/subuid /etc/subgid
   register: pranata_subids

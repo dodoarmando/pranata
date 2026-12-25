@@ -1,0 +1,237 @@
+---
+# Keeps the Pranata user's home on a LUKS2 volume (D-64), in a file on / or on a
+# disk of its own. On a locked server a run opens the volume again.
+#
+# Nothing here may cost a village its data. A place is formatted only while it
+# is empty, and a file system is made only while the volume's own label says
+# that it is new, not when none can be found: a damaged one cannot be found
+# either. The label changes after the file system is made and before the home is
+# mounted, so a run that was interrupted can be repeated.
+- name: Check that this server can have an encrypted home
+  ansible.builtin.import_tasks: encrypted_home_checks.yml
+
+- name: Install cryptsetup
+  ansible.builtin.apt:
+    name: cryptsetup-bin
+    state: present
+
+# Others may not list it, but the disk check, which runs as the Pranata user,
+# reads the size of the volume's file.
+- name: Create the directory of the volume's file
+  ansible.builtin.file:
+    path: "{{ pranata_encrypted_home_file | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0711"
+
+- name: Create the volume's file
+  when:
+    - pranata_encrypted_home_device | length == 0
+    - not pranata_volume_place.stat.exists
+  block:
+    - name: Reserve the space of the volume
+      ansible.builtin.command:
+        argv:
+          [
+            fallocate,
+            --length,
+            "{{ pranata_volume_gib }}GiB",
+            "{{ pranata_encrypted_home_file }}",
+          ]
+        creates: "{{ pranata_encrypted_home_file }}"
+      register: pranata_volume_file
+      vars:
+        pranata_root_bytes: "{{ ansible_facts['mounts'] | selectattr('mount', 'equalto', '/') | map(attribute='size_total') | first }}"
+        pranata_volume_gib: "{{ pranata_encrypted_home_size or pranata_root_bytes * 3 // 4 // 1024 ** 3 }}"
+  rescue:
+    # On a full disk fallocate leaves a file of the size it got, which fills /,
+    # and which the next run would format as it is.
+    - name: Remove the file that did not get its space
+      ansible.builtin.file:
+        path: "{{ pranata_encrypted_home_file }}"
+        state: absent
+
+    - name: Report that there is no space for the volume
+      ansible.builtin.fail:
+        msg: >-
+          Could not reserve the space for {{ pranata_encrypted_home_file }} on
+          {{ inventory_hostname }} ({{ pranata_volume_file.stderr }}). Set
+          pranata_encrypted_home_size to a whole number of GiB that fits on /.
+
+- name: Keep the volume's file from other users
+  ansible.builtin.file:
+    path: "{{ pranata_encrypted_home_file }}"
+    state: file
+    owner: root
+    group: root
+    mode: "0600"
+  when: pranata_encrypted_home_device | length == 0
+
+# Asked again although the checks have done so: whether the place is formatted
+# depends on this answer alone.
+- name: Read whether the volume's place is empty
+  ansible.builtin.command:
+    argv:
+      [
+        wipefs,
+        --noheadings,
+        --output,
+        TYPE,
+        "{{ pranata_encrypted_home_place }}",
+      ]
+  register: pranata_volume_content
+  changed_when: false
+
+# The passphrase travels on stdin only: without a line end, which cryptsetup
+# would take as part of it, and with pipelining, because Ansible otherwise puts
+# a module and all that it is given into a temporary file on the server.
+- name: Format a new volume and open it
+  vars:
+    ansible_pipelining: true
+  block:
+    # 256 MiB: the default can ask for more memory than a server with 2 GB has
+    # free while Pranata runs, and opening the volume takes as much each time.
+    - name: Format the volume
+      ansible.builtin.command:
+        argv:
+          - cryptsetup
+          - luksFormat
+          - --batch-mode
+          - --type
+          - luks2
+          - --pbkdf
+          - argon2id
+          - --pbkdf-memory
+          - "262144"
+          - --label
+          - pranata-home-new
+          - --key-file
+          - "-"
+          - "{{ pranata_encrypted_home_place }}"
+        stdin: "{{ pranata_encrypted_home_passphrase }}"
+        stdin_add_newline: false
+      register: pranata_cryptsetup
+      when: pranata_volume_content.stdout | length == 0
+      changed_when: true
+      no_log: true
+
+    # Also when the volume is open: after a reboot the inventory has to open it.
+    - name: Try the passphrase
+      ansible.builtin.command:
+        argv:
+          [
+            cryptsetup,
+            open,
+            --test-passphrase,
+            --key-file,
+            "-",
+            "{{ pranata_encrypted_home_place }}",
+          ]
+        stdin: "{{ pranata_encrypted_home_passphrase }}"
+        stdin_add_newline: false
+      register: pranata_cryptsetup
+      changed_when: false
+      no_log: true
+
+    - name: Open the volume
+      ansible.builtin.command:
+        argv:
+          - cryptsetup
+          - open
+          - --type
+          - luks2
+          - --key-file
+          - "-"
+          - "{{ pranata_encrypted_home_place }}"
+          - "{{ pranata_encrypted_home_mapper }}"
+        stdin: "{{ pranata_encrypted_home_passphrase }}"
+        stdin_add_newline: false
+      register: pranata_cryptsetup
+      # By the answer of the checks, which know that the open volume is this one.
+      when: pranata_open_volume.rc != 0
+      changed_when: true
+      no_log: true
+  rescue:
+    - name: Look whether the volume was ever finished
+      ansible.builtin.command:
+        argv:
+          [
+            blkid,
+            --probe,
+            --output,
+            value,
+            --match-tag,
+            LABEL,
+            "{{ pranata_encrypted_home_place }}",
+          ]
+      register: pranata_volume_label
+      changed_when: false
+      failed_when: false
+
+    # The steps above hide their output, so this says what cryptsetup said. Its
+    # exit status 2 is a wrong passphrase.
+    - name: Report why the volume does not open
+      ansible.builtin.fail:
+        msg: >-
+          {{ 'The passphrase in the inventory does not open the encrypted home on ' ~ inventory_hostname ~ '.'
+             if pranata_cryptsetup.rc == 2 else
+             ansible_failed_task.name ~ ': cryptsetup ended with ' ~ pranata_cryptsetup.rc ~ ' for '
+             ~ pranata_encrypted_home_place ~ ' on ' ~ inventory_hostname ~ ': ' ~ pranata_cryptsetup.stderr }}
+          {{ 'The volume was never finished, so nothing is in it: should the next run end like this too, remove it there with sudo '
+             ~ ('wipefs --all ' if pranata_encrypted_home_device | length > 0 else 'rm ') ~ pranata_encrypted_home_place
+             ~ ' and run again.' if pranata_volume_label.stdout == 'pranata-home-new' else '' }}
+
+- name: Read the volume's label
+  ansible.builtin.command:
+    argv:
+      [
+        blkid,
+        --probe,
+        --output,
+        value,
+        --match-tag,
+        LABEL,
+        "{{ pranata_encrypted_home_place }}",
+      ]
+  register: pranata_volume_label
+  changed_when: false
+  # 2 says that it has none.
+  failed_when: pranata_volume_label.rc not in [0, 2]
+
+- name: Finish a new volume
+  when: pranata_volume_label.stdout == 'pranata-home-new'
+  block:
+    - name: Make the volume's file system
+      ansible.builtin.command:
+        argv:
+          [
+            mkfs.ext4,
+            -q,
+            -L,
+            pranata-home,
+            "/dev/mapper/{{ pranata_encrypted_home_mapper }}",
+          ]
+      changed_when: true
+
+    # From here on no run makes a file system on it again.
+    - name: Mark the volume as finished
+      ansible.builtin.command:
+        argv:
+          [
+            cryptsetup,
+            config,
+            --label,
+            pranata-home,
+            "{{ pranata_encrypted_home_place }}",
+          ]
+      changed_when: true
+
+# noauto: a boot must neither ask for a passphrase nor wait for one.
+- name: Mount the home
+  ansible.posix.mount:
+    path: "{{ pranata_home }}"
+    src: "/dev/mapper/{{ pranata_encrypted_home_mapper }}"
+    fstype: ext4
+    opts: noauto,nofail
+    state: mounted
