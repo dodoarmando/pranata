@@ -222,6 +222,7 @@ all:
     passphrase-of-digits: { pranata_encrypted_home_passphrase: 012345670123456701234567 }
     passphrase-of-two-lines: { pranata_encrypted_home_passphrase: "enam kata acak\nmilik satu desa" }
     passphrase-with-a-last-space: { pranata_encrypted_home_passphrase: "enam kata acak milik satu desa " }
+    passphrase-of-the-example: { pranata_encrypted_home_passphrase: CHANGE-ME-with-ansible-vault }
 YAML
 python3 -I - >"$servers/tasks.yml" <<'PY'
 import json
@@ -311,6 +312,7 @@ expect_home_refusal no-such-disk "pranata_encrypted_home_device"
 for server in passphrase-of-19 passphrase-of-digits passphrase-of-two-lines passphrase-with-a-last-space; do
     expect_home_refusal "$server" pranata_encrypted_home_passphrase
 done
+expect_home_refusal passphrase-of-the-example "is still the placeholder"
 if grep -n 'enam kata acak\|kata sandi terlalu' "$work/encrypted-home.log" "$servers/calls/"* >&2; then
     encrypted_home_failed "the lines above show a passphrase"
 fi

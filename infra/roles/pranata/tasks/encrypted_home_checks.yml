@@ -17,6 +17,15 @@
       read as a number.
     quiet: true
 
+- name: Refuse the placeholder of the example inventory
+  ansible.builtin.assert:
+    that: pranata_encrypted_home_passphrase is not match('CHANGE-ME')
+    fail_msg: >-
+      pranata_encrypted_home_passphrase for {{ inventory_hostname }} is still
+      the placeholder of infra/inventory.example.yml, which anybody can read.
+      Choose a passphrase of your own and encrypt it with ansible-vault.
+    quiet: true
+
 - name: Read what is mounted on the home
   ansible.builtin.command:
     argv:
