@@ -1,0 +1,61 @@
+//! Population routes, all under `/api/admin/population/`. Each handler takes
+//! [`Population`] and checks its Permission before anything else.
+
+use axum::{
+    Json,
+    extract::State,
+    http::{HeaderValue, header},
+    response::Response,
+};
+use utoipa_axum::{router::OpenApiRouter, routes};
+
+use crate::{
+    ApiError, AppState,
+    access::Permission,
+    error::Problem,
+    population::{
+        access::Population,
+        state::{self, PopulationStatus},
+    },
+};
+
+/// Whose residents this Installation holds and whether the Baseline is locked.
+///
+/// # Errors
+/// 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+/// `permission_denied`.
+#[utoipa::path(
+    get,
+    path = "/admin/population/status",
+    operation_id = "getPopulationStatus",
+    tag = "population",
+    security(("session" = [])),
+    responses(
+        (status = 200, description = "The mode and the lock", body = PopulationStatus),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn get_population_status(
+    State(state): State<AppState>,
+    population: Population,
+) -> Result<Json<PopulationStatus>, ApiError> {
+    population.require(Permission::ResidentRead)?;
+    Ok(Json(state::status(&state.db, population.mode).await?))
+}
+
+/// Nothing about residents is kept by a browser or a proxy, refusals
+/// included.
+async fn no_store(mut response: Response) -> Response {
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response
+}
+
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(get_population_status))
+        // Stays last, so it covers every route above.
+        .route_layer(axum::middleware::map_response(no_store))
+}

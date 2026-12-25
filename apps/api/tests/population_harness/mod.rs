@@ -1,0 +1,329 @@
+//! Helpers for the population tests. Each test binary takes this beside
+//! `common`. Test-only SQL uses runtime queries so it stays out of `.sqlx/`.
+
+#![allow(dead_code)]
+
+use std::sync::{
+    Arc,
+    atomic::{AtomicU32, Ordering},
+};
+
+use axum::{
+    Router,
+    body::Body,
+    http::{HeaderMap, Method, Request, StatusCode, header},
+};
+use http_body_util::BodyExt;
+use pranata::{
+    Config,
+    access::Permission,
+    auth,
+    config::ResidentData,
+    region_codes::VillageCode,
+    village::{self, SetupChoices},
+};
+use serde_json::{Value, json};
+use sqlx::PgPool;
+use tower::ServiceExt;
+use uuid::Uuid;
+
+use crate::common::{self, FixedClock, test_state_with_clock};
+
+const PASSWORD: &str = "correct horse battery";
+
+/// Where every population endpoint lies.
+const PREFIX: &str = "/api/admin/population/";
+
+pub struct Reply {
+    pub status: StatusCode,
+    pub headers: HeaderMap,
+    pub body: Value,
+}
+
+/// A signed-in browser: the session cookie and its CSRF token.
+pub struct Session {
+    pub cookie: String,
+    pub csrf: String,
+}
+
+/// A Village with RWs: Hamlet Mawar (RW 1 with RT 1 to 3) and Hamlet Melati
+/// (RW 2 with RT 1).
+pub struct Harness {
+    pub pool: PgPool,
+    pub clock: Arc<FixedClock>,
+    pub app: Router,
+    mode: ResidentData,
+}
+
+/// A client address nobody used before, so the per-IP limit on sign-in never
+/// interferes.
+fn fresh_ip() -> String {
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    format!("10.2.{}.{}", (n >> 8) & 255, n & 255)
+}
+
+pub fn assert_problem(reply: &Reply, status: StatusCode, code: &str) {
+    assert_eq!(
+        (reply.status, reply.body["code"].as_str()),
+        (status, Some(code)),
+        "{}",
+        reply.body
+    );
+}
+
+/// Every population operation of the API contract as `(method, path,
+/// operation id)`, path parameters filled with the nil UUID. Read from the
+/// document, so an endpoint added later is covered without editing a test.
+pub fn population_operations() -> Vec<(Method, String, String)> {
+    let document = serde_json::to_value(pranata::openapi::document()).unwrap();
+    let mut operations = Vec::new();
+    for (path, item) in document["paths"].as_object().unwrap() {
+        if !path.starts_with(PREFIX) {
+            continue;
+        }
+        let filled: Vec<String> = path
+            .split('/')
+            .map(|part| {
+                if part.starts_with('{') {
+                    Uuid::nil().to_string()
+                } else {
+                    part.to_owned()
+                }
+            })
+            .collect();
+        for (method, operation) in item.as_object().unwrap() {
+            let Some(id) = operation["operationId"].as_str() else {
+                continue;
+            };
+            operations.push((
+                method.to_uppercase().parse().unwrap(),
+                filled.join("/"),
+                id.to_owned(),
+            ));
+        }
+    }
+    assert!(!operations.is_empty(), "no population operation found");
+    operations
+}
+
+impl Harness {
+    /// Population data switched to `demo`.
+    pub async fn new(pool: PgPool) -> Self {
+        Self::with_mode(pool, ResidentData::Demo).await
+    }
+
+    /// A second harness on the same database finds the Village as the first
+    /// left it.
+    pub async fn with_mode(pool: PgPool, mode: ResidentData) -> Self {
+        let clock = FixedClock::new();
+        let mut state = test_state_with_clock(pool.clone(), clock.clone());
+        state.config = Arc::new(Config {
+            resident_data: mode,
+            ..(*state.config).clone()
+        });
+        let harness = Self {
+            app: pranata::app(state),
+            pool,
+            clock,
+            mode,
+        };
+        harness.village().await;
+        harness
+    }
+
+    async fn village(&self) {
+        let code = VillageCode::parse("14.05.03.2002").unwrap();
+        match village::init(&self.pool, &code, &SetupChoices::default(), None).await {
+            Ok(_) => {}
+            Err(village::InitError::AlreadyInitialised) => return,
+            Err(error) => panic!("creating the village: {error}"),
+        }
+        for (name, rw, rts) in [("Mawar", 1_i16, 3_i16), ("Melati", 2, 1)] {
+            let hamlet: Uuid = sqlx::query_scalar(
+                "INSERT INTO region_units (level, name, position)
+                 VALUES ('hamlet', $1, $2) RETURNING id",
+            )
+            .bind(name)
+            .bind(i32::from(rw))
+            .fetch_one(&self.pool)
+            .await
+            .unwrap();
+            let unit: Uuid = sqlx::query_scalar(
+                "INSERT INTO region_units (level, parent_id, number)
+                 VALUES ('rw', $1, $2) RETURNING id",
+            )
+            .bind(hamlet)
+            .bind(rw)
+            .fetch_one(&self.pool)
+            .await
+            .unwrap();
+            for number in 1..=rts {
+                sqlx::query(
+                    "INSERT INTO region_units (level, parent_id, number) VALUES ('rt', $1, $2)",
+                )
+                .bind(unit)
+                .bind(number)
+                .execute(&self.pool)
+                .await
+                .unwrap();
+            }
+        }
+    }
+
+    /// The id of RT `rt` in RW `rw`.
+    pub async fn rt(&self, rw: i16, rt: i16) -> Uuid {
+        sqlx::query_scalar(
+            "SELECT rt.id FROM region_units rt JOIN region_units rw ON rw.id = rt.parent_id
+             WHERE rt.level = 'rt' AND rw.number = $1 AND rt.number = $2",
+        )
+        .bind(rw)
+        .bind(rt)
+        .fetch_one(&self.pool)
+        .await
+        .unwrap()
+    }
+
+    /// Lock the Baseline, which only R2-C can do through the API.
+    pub async fn lock_baseline(&self) {
+        let mode = if self.mode == ResidentData::Real {
+            "real"
+        } else {
+            "demo"
+        };
+        sqlx::query(
+            "INSERT INTO population_state (mode, locked_at) VALUES ($1, $2)
+             ON CONFLICT (id) DO UPDATE SET locked_at = excluded.locked_at",
+        )
+        .bind(mode)
+        .bind(self.clock.now_for_test())
+        .execute(&self.pool)
+        .await
+        .unwrap();
+    }
+
+    /// A signed-in Administrator, who holds every Permission.
+    pub async fn admin(&self) -> Session {
+        let role = common::administrator_role(&self.pool).await;
+        self.signed_in(role.0).await
+    }
+
+    /// A signed-in User whose Role grants `permissions` and what they include.
+    pub async fn session(&self, permissions: &[Permission]) -> Session {
+        let role: Uuid = sqlx::query_scalar("INSERT INTO roles (name) VALUES ($1) RETURNING id")
+            .bind(format!("Peran {}", Uuid::new_v4()))
+            .fetch_one(&self.pool)
+            .await
+            .unwrap();
+        for permission in permissions {
+            sqlx::query("INSERT INTO role_permissions (role_id, permission) VALUES ($1, $2)")
+                .bind(role)
+                .bind(permission.as_str())
+                .execute(&self.pool)
+                .await
+                .unwrap();
+        }
+        self.signed_in(role).await
+    }
+
+    async fn signed_in(&self, role: Uuid) -> Session {
+        let username = format!("u{}", Uuid::new_v4().simple());
+        let hash = auth::password::hash_password(PASSWORD).unwrap();
+        sqlx::query(
+            "INSERT INTO users (username, display_name, password_hash, role_id)
+             VALUES ($1, $1, $2, $3)",
+        )
+        .bind(&username)
+        .bind(hash)
+        .bind(role)
+        .execute(&self.pool)
+        .await
+        .unwrap();
+        let request = Request::builder()
+            .method(Method::POST)
+            .uri("/api/auth/login")
+            .header("x-forwarded-for", fresh_ip())
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(
+                json!({"username": username, "password": PASSWORD}).to_string(),
+            ))
+            .unwrap();
+        let response = self.app.clone().oneshot(request).await.unwrap();
+        let cookie = response.headers()[header::SET_COOKIE]
+            .to_str()
+            .unwrap()
+            .split(';')
+            .next()
+            .unwrap()
+            .to_owned();
+        let status = response.status();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(status, StatusCode::OK, "{body}");
+        Session {
+            cookie,
+            csrf: body["csrf_token"].as_str().unwrap().to_owned(),
+        }
+    }
+
+    /// Send a request with an empty JSON body on everything but `GET`.
+    pub async fn send(&self, method: Method, path: &str, session: &Session) -> Reply {
+        let body = (method != Method::GET).then(|| json!({}));
+        self.call(method, path, Some(session), body).await
+    }
+
+    pub async fn get(&self, path: &str, session: &Session) -> Reply {
+        self.call(Method::GET, path, Some(session), None).await
+    }
+
+    pub async fn post(&self, path: &str, session: &Session, body: Value) -> Reply {
+        self.call(Method::POST, path, Some(session), Some(body))
+            .await
+    }
+
+    pub async fn put(&self, path: &str, session: &Session, body: Value) -> Reply {
+        self.call(Method::PUT, path, Some(session), Some(body))
+            .await
+    }
+
+    pub async fn delete(&self, path: &str, session: &Session, body: Value) -> Reply {
+        self.call(Method::DELETE, path, Some(session), Some(body))
+            .await
+    }
+
+    pub async fn call(
+        &self,
+        method: Method,
+        path: &str,
+        session: Option<&Session>,
+        body: Option<Value>,
+    ) -> Reply {
+        let mut request = Request::builder().method(method.clone()).uri(path);
+        if let Some(session) = session {
+            request = request.header(header::COOKIE, &session.cookie);
+            if method != Method::GET {
+                request = request.header("x-csrf-token", &session.csrf);
+            }
+        }
+        let body = match body {
+            Some(body) => {
+                request = request.header(header::CONTENT_TYPE, "application/json");
+                Body::from(body.to_string())
+            }
+            None => Body::empty(),
+        };
+        let response = self
+            .app
+            .clone()
+            .oneshot(request.body(body).unwrap())
+            .await
+            .unwrap();
+        let (parts, body) = response.into_parts();
+        let bytes = body.collect().await.unwrap().to_bytes();
+        Reply {
+            status: parts.status,
+            headers: parts.headers,
+            body: serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+        }
+    }
+}

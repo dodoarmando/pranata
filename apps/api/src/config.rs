@@ -1,7 +1,9 @@
 use std::{net::SocketAddr, path::PathBuf};
 
 use secrecy::SecretString;
+use serde::Serialize;
 use url::Url;
+use utoipa::ToSchema;
 
 const DEFAULT_LISTEN: &str = "0.0.0.0:8080";
 
@@ -11,6 +13,20 @@ pub enum ConfigError {
     Missing(&'static str),
     #[error("invalid value for {name}: {reason}")]
     Invalid { name: &'static str, reason: String },
+}
+
+/// Whose residents this Installation may hold (D-65). The inventory sets it,
+/// and provisioning refuses `demo` and `real` on a server that does not
+/// protect them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum ResidentData {
+    /// None: the website only.
+    Off,
+    /// Invented people only.
+    Demo,
+    /// A village's own residents.
+    Real,
 }
 
 /// What `serve` needs. It connects with the app role only; the owner role's
@@ -23,6 +39,7 @@ pub struct Config {
     pub purge_token: SecretString,
     pub media_dir: PathBuf,
     pub listen: SocketAddr,
+    pub resident_data: ResidentData,
 }
 
 impl std::fmt::Debug for Config {
@@ -34,6 +51,7 @@ impl std::fmt::Debug for Config {
             .field("purge_token", &"[redacted]")
             .field("media_dir", &self.media_dir)
             .field("listen", &self.listen)
+            .field("resident_data", &self.resident_data)
             .finish()
     }
 }
@@ -80,6 +98,17 @@ impl Config {
                     name: "PRANATA_LISTEN",
                     reason: e.to_string(),
                 })?,
+            resident_data: match get("PRANATA_RESIDENT_DATA").as_deref() {
+                None | Some("" | "off") => ResidentData::Off,
+                Some("demo") => ResidentData::Demo,
+                Some("real") => ResidentData::Real,
+                Some(_) => {
+                    return Err(ConfigError::Invalid {
+                        name: "PRANATA_RESIDENT_DATA",
+                        reason: "use off, demo or real".to_owned(),
+                    });
+                }
+            },
         })
     }
 }
@@ -174,6 +203,31 @@ mod tests {
         assert_eq!(config.listen.to_string(), "0.0.0.0:8080");
         assert_eq!(config.purge_token.expose_secret(), "s3cret");
         assert_eq!(config.public_origin.as_str(), "https://desa.example/");
+    }
+
+    #[test]
+    fn resident_data_is_off_unless_asked_for() {
+        let mut env = env();
+        assert_eq!(load(&env).unwrap().resident_data, ResidentData::Off);
+        for (value, expected) in [
+            ("", ResidentData::Off),
+            ("off", ResidentData::Off),
+            ("demo", ResidentData::Demo),
+            ("real", ResidentData::Real),
+        ] {
+            env.insert("PRANATA_RESIDENT_DATA", value);
+            assert_eq!(load(&env).unwrap().resident_data, expected, "{value:?}");
+        }
+        for value in ["on", "Demo", "true"] {
+            env.insert("PRANATA_RESIDENT_DATA", value);
+            assert!(matches!(
+                load(&env).unwrap_err(),
+                ConfigError::Invalid {
+                    name: "PRANATA_RESIDENT_DATA",
+                    ..
+                }
+            ));
+        }
     }
 
     #[test]

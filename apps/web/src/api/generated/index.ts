@@ -18,6 +18,7 @@ export * from './ops/ops';
 export * from './pages/pages';
 export * from './partners/partners';
 export * from './passkeys/passkeys';
+export * from './population/population';
 export * from './public/public';
 export * from './quick-links/quick-links';
 export * from './region/region';

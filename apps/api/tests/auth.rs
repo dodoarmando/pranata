@@ -9,7 +9,7 @@ use axum::{
 };
 use common::{FixedClock, capture_logs, test_state_with_clock};
 use http_body_util::BodyExt;
-use pranata::{auth, ids::UserId};
+use pranata::{auth, config::ResidentData, ids::UserId};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
@@ -785,6 +785,7 @@ fn debug_output_redacts_secrets() {
         csrf_token: "csrf-secret".into(),
         sudo_until: None,
         setup_required: false,
+        resident_data: ResidentData::Off,
     };
 
     let dump = format!("{login:?} {redeem:?} {new_session:?} {new_user:?} {info:?}");
