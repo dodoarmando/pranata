@@ -1016,8 +1016,8 @@ echo "  is called locked by provision too, whose inventory does not say that the
 # server is named first. One host a run: a deploy stops at the first that fails.
 ANSIBLE_GATHERING=explicit run_playbook deploy --limit ordinary -e pranata_resident_data=demo
 expect_refused deploy ordinary "needs pranata_encrypted_home: true"
-ANSIBLE_GATHERING=explicit run_playbook deploy --limit locked -e pranata_resident_data=demo
-expect_refused deploy locked "locked is locked: run just unlock locked first"
+ANSIBLE_GATHERING=explicit run_playbook deploy --limit locked-old-inventory -e pranata_resident_data=demo
+expect_refused deploy locked-old-inventory "locked-old-inventory is locked: run just unlock locked-old-inventory first"
 echo "  and a deploy refuses resident data where provisioning would"
 
 run_playbook unlock
