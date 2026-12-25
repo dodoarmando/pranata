@@ -5,6 +5,10 @@
 - name: Refuse a locked server
   ansible.builtin.import_tasks: home_open.yml
 
+# The release renders api.env, so it refuses what provisioning refuses.
+- name: Check the resident data switch
+  ansible.builtin.import_tasks: resident_data.yml
+
 # release.yml renders api.env and migrate.env from these; an empty one would
 # write a broken env file and take the api down.
 - name: Check the variables a release renders

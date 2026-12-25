@@ -61,6 +61,14 @@ all:
           # empty second disk to use that instead, or a size in GiB for the file.
           # pranata_encrypted_home_device: /dev/vdb
           # pranata_encrypted_home_size: 40
+          # Whose residents this Installation may hold: "off" none (the default),
+          # "demo" invented ones on staging, "real" the village's own. "demo" and
+          # "real" need pranata_encrypted_home.
+          # pranata_resident_data: "off"
+          # Country codes of the VPS and of the backup bucket. "real" needs ID for
+          # both: a village's data stays in Indonesia.
+          # pranata_server_country: ID
+          # pranata_backup_country: ID
           # Optional monitoring pings.
           pranata_monitor_ping_urls:
             backup: https://monitor.example/ping/village-a-backup

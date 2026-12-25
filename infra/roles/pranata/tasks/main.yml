@@ -20,10 +20,23 @@
     quiet: true
   tags: [always]
 
+# Before api.env can tell the API that it may hold residents (D-65).
+- name: Check the resident data switch
+  ansible.builtin.import_tasks: resident_data.yml
+  tags: [always]
+
 # Before anything changes, and long before Caddy asks for a certificate.
 - name: Check the domain points at this server
   ansible.builtin.import_tasks: dns_check.yml
   tags: [dns_check]
+
+# A server with an encrypted home whose inventory does not say so, being an old
+# copy, can be locked: say that here, not at "Wait for the user's bus". With
+# pranata_encrypted_home, the part below opens the home instead.
+- name: Refuse a locked server
+  ansible.builtin.import_tasks: home_open.yml
+  when: not pranata_encrypted_home | bool
+  tags: [always]
 
 - name: Prepare the base system
   ansible.builtin.import_tasks: base.yml

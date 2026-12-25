@@ -350,6 +350,7 @@ if [ "$kind" = encrypted ]; then
       pranata_encrypted_home: true
       pranata_encrypted_home_size: 8
       pranata_encrypted_home_passphrase: "$passphrase"
+      pranata_resident_data: demo
 YAML
 
     section "a run that stops before it formats the volume can be repeated"
@@ -392,6 +393,8 @@ fi
 if [ "$kind" = encrypted ]; then
     section "the home is on the encrypted volume (D-64)"
     [ "$(home_source)" = /dev/mapper/pranata-home ] || fail "the home is not on the encrypted volume"
+    mode="$(as_pranata "grep '^PRANATA_RESIDENT_DATA=' .config/pranata/api.env" || true)"
+    [ "$mode" = PRANATA_RESIDENT_DATA=demo ] || fail "api.env says '$mode' about resident data, want demo"
     # The CLI makes the Village, as in run.sh; the marker needs its row.
     as_pranata "podman run --rm --network pranata-db --env-file /home/pranata/.config/pranata/migrate.env localhost/pranata-api:$version village init --code 14.05.03.2002"
     marker="infra-vm-marker-$(openssl rand -hex 8)"
@@ -451,16 +454,20 @@ if [ "$kind" = encrypted ]; then
     [ -z "$failed" ] || fail "units failed on a locked server: $failed"
 
     section "provisioning opens a locked server and leaves its data alone"
-    play infra/provision.yml --tags encrypted_home >"$work/provision-locked.log" 2>&1 ||
+    # All of it, as pranata-unlock and the guide tell an operator to.
+    play infra/provision.yml >"$work/provision-locked.log" 2>&1 ||
         { tail -n 40 "$work/provision-locked.log" >&2; fail "provisioning a locked server failed"; }
     [ "$(home_source)" = /dev/mapper/pranata-home ] || fail "provisioning did not open the encrypted home"
     printf '%s\n' "$marker" | on_vm sudo grep -rqF -f - "$database" ||
         fail "the data did not survive provisioning a locked server"
-    # Locked again, as the reboot left it.
-    on_vm sudo umount /home/pranata
-    on_vm sudo cryptsetup close pranata-home
+    wait_for_site 180
+    failed="$(as_pranata "systemctl --user --failed --no-legend")"
+    [ -z "$failed" ] || fail "units of the pranata user failed after provisioning a locked server: $failed"
 
     section "a locked server refuses a deploy and says why"
+    # Locked again by a reboot: stopping the user's manager instead would leave
+    # Podman's pause.pid behind, and Podman would then refuse to start.
+    reboot_vm
     if play infra/deploy.yml -e pranata_version="$version" >"$work/locked-deploy.log" 2>&1; then fail "a deploy to a locked server succeeded"; fi
     grep -q 'pranata-vm is locked: run just unlock pranata-vm first' "$work/locked-deploy.log" ||
         { tail -n 40 "$work/locked-deploy.log" >&2; fail "the deploy did not say that the server is locked"; }
