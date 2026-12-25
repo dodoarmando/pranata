@@ -664,14 +664,15 @@ cat >"$resident/play.yml" <<'YAML'
         name: pranata
         tasks_from: resident_data
 YAML
-# resident_data <value, - for unset> <encrypted home> <server country> <backup country>:
-# runs the checks, with those variables in $resident/vars.yml
+# resident_data <value, - for unset> <encrypted home> <server country> <backup country>
+# [more YAML]: runs the checks, with those variables in $resident/vars.yml
 resident_data() {
     {
         [ "$1" = - ] || echo "pranata_resident_data: $1"
         echo "pranata_encrypted_home: $2"
         echo "pranata_server_country: '$3'"
         echo "pranata_backup_country: '$4'"
+        [ -z "${5:-}" ] || echo "$5"
     } >"$resident/vars.yml"
     ansible-playbook -i localhost, "$resident/play.yml" -e "@$resident/vars.yml" >"$resident/checks.log" 2>&1
 }
@@ -706,6 +707,8 @@ expect_resident_refusal "must be in Indonesia" real true SG ID
 expect_resident_refusal "must be in Indonesia" real true "" ""
 expect_resident_refusal "needs pranata_encrypted_home: true" real false ID ID
 expect_resident_refusal "use off, demo or real" nyala true ID ID
+# The derived value, set by hand, is checked too.
+expect_resident_refusal "use off, demo or real" off true ID ID "pranata_resident_mode: Real"
 # With more than one thing wrong, the value is named first, then the home.
 expect_resident_refusal "use off, demo or real" nyala false SG SG
 expect_resident_refusal "needs pranata_encrypted_home: true" real false SG SG

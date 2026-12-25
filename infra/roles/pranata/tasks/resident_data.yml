@@ -3,7 +3,7 @@
 # tells the API so. These tasks only read the inventory.
 - name: Check the value of pranata_resident_data
   ansible.builtin.assert:
-    that: pranata_resident_mode | length > 0
+    that: pranata_resident_mode in ['off', 'demo', 'real']
     fail_msg: >-
       pranata_resident_data for {{ inventory_hostname }} is
       {{ pranata_resident_data }}; use off, demo or real.
