@@ -205,6 +205,9 @@
     group: "{{ pranata_user }}"
     mode: "0600"
   when: pranata_images_archive | length > 0
+  # Too large for the RAM that ansible.cfg uses, and it holds no secret.
+  vars:
+    ansible_remote_tmp: /var/tmp
 
 - name: Load the images from the archive
   ansible.builtin.command:

@@ -47,8 +47,8 @@
   loop: "{{ [pranata_restic_repository, pranata_restic_password] + pranata_restic_env.values() | list }}"
   no_log: true
 
-# The credentials stay in a file readable by the Pranata user only; the unit
-# loads it with EnvironmentFile=, so they never appear on a command line.
+# The credentials stay in a file readable by the Pranata user only; the units
+# load it with EnvironmentFile=, so they never appear on a command line.
 - name: Install the restic credentials
   ansible.builtin.template:
     src: backup.env.j2
@@ -73,36 +73,39 @@
     - pranata-restore-check.timer
   notify: Reload user systemd units
 
-# restic init is skipped when the repository answers; the credentials reach
-# restic through its environment, not its arguments.
-- name: Look for the restic repository
-  ansible.builtin.command:
-    argv: [restic, cat, config]
-  register: pranata_restic_repo
-  changed_when: false
-  failed_when: false
-  no_log: true
+# As units that read the credentials from backup.env, like the backup itself. In
+# `environment` they would be on a command line, and sudo writes those to the
+# journal, which is not in the home (D-64).
+- name: Prepare the restic repository
   become: true
   become_user: "{{ pranata_user }}"
-  environment: "{{ pranata_user_env | combine(pranata_restic_login, pranata_restic_env) }}"
+  environment: "{{ pranata_user_env }}"
   vars:
-    pranata_restic_login:
-      RESTIC_REPOSITORY: "{{ pranata_restic_repository }}"
-      RESTIC_PASSWORD: "{{ pranata_restic_password }}"
+    pranata_restic:
+      - systemd-run
+      - --user
+      - --quiet
+      - --pipe
+      - --wait
+      - --collect
+      - "--property=EnvironmentFile={{ pranata_home }}/.config/pranata/backup.env"
+      - restic
+  block:
+    # restic init is skipped when the repository answers.
+    - name: Look for the restic repository
+      ansible.builtin.command:
+        argv: "{{ pranata_restic + ['cat', 'config'] }}"
+      register: pranata_restic_repo
+      changed_when: false
+      failed_when: false
+      no_log: true
 
-- name: Initialise the restic repository
-  ansible.builtin.command:
-    argv: [restic, init]
-  when: pranata_restic_repo.rc != 0
-  changed_when: true
-  no_log: true
-  become: true
-  become_user: "{{ pranata_user }}"
-  environment: "{{ pranata_user_env | combine(pranata_restic_login, pranata_restic_env) }}"
-  vars:
-    pranata_restic_login:
-      RESTIC_REPOSITORY: "{{ pranata_restic_repository }}"
-      RESTIC_PASSWORD: "{{ pranata_restic_password }}"
+    - name: Initialise the restic repository
+      ansible.builtin.command:
+        argv: "{{ pranata_restic + ['init'] }}"
+      when: pranata_restic_repo.rc != 0
+      changed_when: true
+      no_log: true
 
 - name: Load the units
   ansible.builtin.meta: flush_handlers
