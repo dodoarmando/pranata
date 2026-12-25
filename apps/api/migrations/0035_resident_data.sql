@@ -8,6 +8,9 @@ CREATE TABLE population_state (
     mode text NOT NULL CHECK (mode IN ('demo', 'real')),
     locked_at timestamptz
 );
+-- The row is the only record of demo or real and of the lock. UPDATE stays:
+-- the lock sets `locked_at`, and `FOR SHARE` needs it.
+REVOKE DELETE, TRUNCATE ON population_state FROM pranata_app;
 ALTER TABLE role_permissions DROP CONSTRAINT role_permissions_permission_check;
 ALTER TABLE role_permissions ADD CONSTRAINT role_permissions_permission_check CHECK (permission IN (
     'village.manage', 'content.write', 'content.publish', 'budget.manage', 'audit.read',

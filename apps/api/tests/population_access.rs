@@ -86,6 +86,63 @@ async fn status_says_what_is_held_and_whether_it_is_locked(pool: PgPool) {
     );
 }
 
+/// R2-C locks the Baseline with an `UPDATE`; no write may still be running
+/// when it lands.
+#[sqlx::test]
+async fn locking_the_baseline_waits_for_a_running_write(pool: PgPool) {
+    begin_write(&mut pool.acquire().await.unwrap(), Mode::Demo)
+        .await
+        .unwrap();
+    let mut write = pool.begin().await.unwrap();
+    begin_write(&mut write, Mode::Demo).await.unwrap();
+
+    let locker = pool.clone();
+    let lock = tokio::spawn(async move {
+        sqlx::query("UPDATE population_state SET locked_at = now()")
+            .execute(&locker)
+            .await
+            .unwrap()
+            .rows_affected()
+    });
+    common::wait_for_a_lock_wait(&pool).await;
+    assert!(!lock.is_finished());
+
+    write.commit().await.unwrap();
+    assert_eq!(lock.await.unwrap(), 1);
+}
+
+/// The row is the only record of demo or real and of the lock.
+#[sqlx::test]
+async fn the_app_cannot_delete_what_the_database_holds(pool: PgPool) {
+    begin_write(&mut pool.acquire().await.unwrap(), Mode::Demo)
+        .await
+        .unwrap();
+    // Runtime SQL on purpose: the statements run under `SET LOCAL ROLE`.
+    for statement in ["DELETE FROM population_state", "TRUNCATE population_state"] {
+        let mut tx = pool.begin().await.unwrap();
+        sqlx::query("SET LOCAL ROLE pranata_app")
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        let error = sqlx::query(statement).execute(&mut *tx).await.unwrap_err();
+        let code = error
+            .as_database_error()
+            .and_then(sqlx::error::DatabaseError::code);
+        assert_eq!(code.as_deref(), Some("42501"), "{statement}");
+    }
+    // It still writes: `begin_write` holds the row, and the lock updates it.
+    let mut tx = pool.begin().await.unwrap();
+    sqlx::query("SET LOCAL ROLE pranata_app")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    begin_write(&mut tx, Mode::Demo).await.unwrap();
+    sqlx::query("UPDATE population_state SET locked_at = now()")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+}
+
 #[sqlx::test]
 async fn refusals_are_not_stored_either(pool: PgPool) {
     let h = Harness::with_mode(pool, ResidentData::Off).await;
