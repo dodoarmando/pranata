@@ -74,18 +74,29 @@ on_vm() { ssh "${ssh_options[@]}" deploy@127.0.0.1 "${*@Q}"; }
 as_pranata() { on_vm sudo -u pranata -H sh -c "cd; export XDG_RUNTIME_DIR=/run/user/\$(id -u); $1"; }
 play() { ansible-playbook -i "$work/inventory.yml" "$@"; }
 
-boot_id() { on_vm cat /proc/sys/kernel/random/boot_id; }
-# wait_for_boot [boot id]: until ssh answers, from another boot than that one.
-wait_for_boot() {
-    local id
-    for _ in $(seq 1 180); do
-        if id="$(boot_id 2>/dev/null)" && [ "$id" != "${1:-}" ]; then
+# poll <seconds> <command...>: asks every 5 s until the command succeeds, and
+# fails when the time is up. QEMU accepts connections for a machine that hangs,
+# so each question can take its own limit of 10 s on top, and 180 s become 9
+# minutes. Asking every second would make them 33: the CI job would end before
+# this script can say what is wrong.
+poll() {
+    for _ in $(seq 1 "$(($1 / 5))"); do
+        if "${@:2}"; then
             return 0
         fi
-        sleep 1
+        sleep 5
     done
-    fail "ssh did not answer from a new boot within 180 s"
+    return 1
 }
+
+boot_id() { on_vm cat /proc/sys/kernel/random/boot_id; }
+# is_another_boot <boot id>: ssh answers, and not from that boot.
+is_another_boot() {
+    local id
+    id="$(boot_id 2>/dev/null)" && [ "$id" != "$1" ]
+}
+# wait_for_boot <boot id>: the one before; empty when there was none.
+wait_for_boot() { poll 180 is_another_boot "$1" || fail "ssh did not answer from a new boot within 180 s"; }
 reboot_vm() {
     local before
     before="$(boot_id)"
@@ -99,15 +110,7 @@ site_answers() {
         https://localhost/api/healthz
 }
 # wait_for_site <seconds>
-wait_for_site() {
-    for _ in $(seq 1 "$1"); do
-        if site_answers; then
-            return 0
-        fi
-        sleep 1
-    done
-    fail "the site did not answer within $1 s"
-}
+wait_for_site() { poll "$1" site_answers || fail "the site did not answer within $1 s"; }
 
 # vm_sql <database> <statement>: the SQL goes in on stdin, so it needs no
 # quoting. A statement that fails makes this fail.
@@ -232,7 +235,7 @@ qemu-system-x86_64 -machine accel=kvm -cpu host -smp 2 -m 2048 -display none \
     -drive "file=$work/disk.qcow2,if=virtio" -drive "file=$work/seed.img,if=virtio,format=raw" \
     -netdev "user,id=net0,hostfwd=tcp:127.0.0.1:$ssh_port-:22,hostfwd=tcp:127.0.0.1:$https_port-:443" \
     -device virtio-net-pci,netdev=net0
-wait_for_boot
+wait_for_boot ""
 on_vm sudo cloud-init status --wait --long >"$work/cloud-init.log" 2>&1 ||
     { cat "$work/cloud-init.log" >&2; fail "cloud-init did not succeed"; }
 
