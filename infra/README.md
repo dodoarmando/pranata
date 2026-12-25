@@ -688,11 +688,13 @@ Below, `<place>` is `/var/lib/pranata/home.luks`, or with a second disk its
    sudo cryptsetup luksRemoveKey <place>
    ```
 
-6. Run `just provision <host>` once more. When it passes, destroy the old paper.
-   If it says that the passphrase does not open, repeat the test of step 3 with
-   the new paper. If it opens, only the inventory is wrong: correct it and run
-   again. If not, you removed the new one, and the old one still opens the
-   server: repeat from step 2.
+6. Repeat the test of step 3, typed from the new paper. If it fails, the new one
+   is not on the volume: the old one still opens the server, so keep both papers
+   and repeat from step 2. If it passes, run `just provision <host>`; should that
+   say that the passphrase does not open, only the inventory is wrong: correct it
+   and run again. Last, run the test with the old passphrase, which must now
+   answer `No key available with this passphrase.` (otherwise repeat step 5).
+   Only then destroy the old paper.
 
 ### When unlocking says something else
 
@@ -1318,7 +1320,7 @@ guide calls it the `pranata` shell (on an encrypted server,
 ```sh
 sudo -u pranata -H env XDG_RUNTIME_DIR=/run/user/$(id -u pranata) bash
 cd ~
-set -a; . ~/.config/pranata/backup.env; set +a
+while IFS= read -r line; do export "$line"; done < ~/.config/pranata/backup.env
 ```
 
 `-H` sets `HOME` to `/home/pranata`, where Podman, systemd and restic keep the
@@ -1328,7 +1330,8 @@ Podman then fails or looks in the wrong place. `XDG_RUNTIME_DIR` lets
 `sudo -u pranata` command in this guide uses both.
 
 The last line loads the repository address, password and bucket key that the
-timers use. It works because the role forbids quotes and backslashes in them.
+timers use. It takes every line as it is, so a space, `;` or `$` in a password
+does no harm.
 Leave the shell with `exit`, which also forgets those variables.
 
 ### Run a backup now and list snapshots
@@ -1588,9 +1591,12 @@ For example to a bucket in Indonesia, before the first real resident.
    and backups fail until it passes.
 4. [Run a backup and list the
    snapshots](#run-a-backup-now-and-list-snapshots), in a new `pranata` shell.
-   The list must hold **only snapshots made since step 3**. If older ones are in
-   it, the server still uses the old bucket: delete nothing, and correct
-   `pranata_restic_repository`.
+   The list must hold **at least one snapshot made since step 3, and none
+   older**. If it is empty or the backup failed, delete nothing:
+   `journalctl --user -u pranata-backup.service -n 20` says why; fix that and
+   repeat this step. If older ones are in it, the server still uses the old
+   bucket: delete nothing, correct `pranata_restic_repository` and repeat from
+   step 3.
 5. Only then, and when you no longer need the older snapshots, delete the old
    bucket and its key.
 
