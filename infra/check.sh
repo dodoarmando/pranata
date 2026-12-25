@@ -731,6 +731,17 @@ echo "Mounted on Used Avail"
 echo "$1 $(($2 << 30)) $(($3 << 30))"
 SH
 chmod +x "$disks/bin/df"
+# Which file system a path lies on: the same for all, unless VOLUME_DEVICE says
+# that the volume's file is on another one than /.
+cat >"$disks/bin/stat" <<'SH'
+#!/bin/sh
+case "$*" in
+    "--format=%d /") echo 1 ;;
+    "--format=%d "*) echo "${VOLUME_DEVICE:-1}" ;;
+    *) exec /usr/bin/stat "$@" ;;
+esac
+SH
+chmod +x "$disks/bin/stat"
 # expect_disk_check <exit status> <home disk, empty for none> <output line>...
 expect_disk_check() {
     local status=0
@@ -742,7 +753,9 @@ expect_disk_check 1 "" "/ is 85 % full (limit 80 %)"
 truncate -s 30G "$disks/home.luks"
 expect_disk_check 0 "3 27" "/ is 40 % full" "/home/pranata is 10 % full"
 expect_disk_check 1 "17 3" "/ is 40 % full" "/home/pranata is 85 % full (limit 80 %)"
-echo "  leaves the volume's file out, and names the home when that is full"
+# With /var on a partition of its own, the file takes nothing from /.
+VOLUME_DEVICE=2 expect_disk_check 1 "3 27" "/ is 85 % full (limit 80 %)" "/home/pranata is 10 % full"
+echo "  leaves the volume's file out where it lies on /, and names the home when that is full"
 
 # After a reboot this script is what stands between a village and its data, and
 # whoever runs it may have only a phone, so it must say what is wrong (D-64). The

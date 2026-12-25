@@ -39,8 +39,11 @@ judge() {
 
 # The file of an encrypted home is as large on the first day as when the home
 # is full, so it says nothing about /. How full the home is, is judged below.
+# With /var on a partition of its own, the file takes nothing from /.
 volume_size=0
-[ ! -e "$volume" ] || volume_size="$(stat --format=%s "$volume")"
+if [ -e "$volume" ] && [ "$(stat --format=%d "$volume")" = "$(stat --format=%d /)" ]; then
+    volume_size="$(stat --format=%s "$volume")"
+fi
 measure / "$volume_size"
 judge /
 measure "$home"
