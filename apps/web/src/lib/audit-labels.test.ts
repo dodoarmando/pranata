@@ -260,6 +260,9 @@ const EXAMPLES: Record<
 	"Printed a resident list": [
 		["population_print", "Printed a resident list", "Daftar penduduk"],
 	],
+	"Printed a resident's data": [
+		["population_print", "Printed a resident's data", "Data dan riwayat warga"],
+	],
 	"Reactivated user {}": [["user", "Reactivated user budi", "Pengguna budi"]],
 	"Registered passkey {}": [
 		["passkey", "Registered passkey HP kantor", "Passkey HP kantor"],
