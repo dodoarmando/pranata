@@ -25,7 +25,7 @@ export function FamilyList() {
 	});
 	return (
 		<>
-			<SearchBar store={familySearch}>
+			<SearchBar store={familySearch} found={families} noun="keluarga">
 				<FamilyFilters store={familySearch} />
 			</SearchBar>
 			<Results
@@ -58,14 +58,21 @@ export function FamilyTable({
 		{
 			header: "Kepala keluarga",
 			cell: (family) => (
-				<Link
-					to="/admin/kependudukan/keluarga/$id"
-					params={{ id: family.id }}
-					// On a phone the whole row is the link.
-					className="font-medium whitespace-normal underline-offset-4 wrap-anywhere hover:underline max-md:after:absolute max-md:after:inset-0"
-				>
-					{family.head_name ?? "Belum ada kepala keluarga"}
-				</Link>
+				<span className="grid justify-items-start gap-0.5">
+					<Link
+						to="/admin/kependudukan/keluarga/$id"
+						params={{ id: family.id }}
+						// On a phone the whole row is the link.
+						className="font-medium whitespace-normal underline-offset-4 wrap-anywhere hover:underline max-md:after:absolute max-md:after:inset-0"
+					>
+						{family.head_name ?? "Belum ada kepala keluarga"}
+					</Link>
+					{family.matched_member ? (
+						<span className="whitespace-normal text-muted-foreground wrap-anywhere">
+							Anggota: {family.matched_member}
+						</span>
+					) : null}
+				</span>
 			),
 		},
 		{

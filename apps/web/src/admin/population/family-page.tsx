@@ -15,15 +15,20 @@ import {
 	PlaceName,
 	StateBadge,
 	sexLetter,
-	useLists,
 	useToday,
 	wordsOf,
 } from "@/admin/population/facts";
 import { refreshPopulation } from "@/admin/population/forget";
+import { WithLists } from "@/admin/population/lists";
 import { NumberText, useReveal } from "@/admin/population/reveal";
 import { TransferDialog } from "@/admin/population/transfer-dialog";
 import { useCanChange } from "@/admin/population/use-can-change";
-import type { FamilyDetail, MemberDetail } from "@/api/generated/model";
+import { errorCode } from "@/api/fetcher";
+import type {
+	FamilyDetail,
+	MemberDetail,
+	PopulationLists,
+} from "@/api/generated/model";
 import {
 	deleteFamily,
 	getGetFamilyQueryKey,
@@ -78,7 +83,7 @@ export function FamilyActions({ id }: Readonly<{ id: string }>) {
 				Ubah
 			</ButtonLink>
 			<Dialog open={deleting} onOpenChange={setDeleting}>
-				<DialogContent>
+				<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
 					<DeleteForm family={data} onCancel={() => setDeleting(false)} />
 				</DialogContent>
 			</Dialog>
@@ -92,13 +97,22 @@ function DeleteForm({
 }: Readonly<{ family: FamilyDetail; onCancel: () => void }>) {
 	const client = useQueryClient();
 	const navigate = useNavigate();
+	// What the User decided on. The page is read again behind the dialog, and
+	// whoever a colleague adds must not go unseen.
+	const [opened] = useState(family.updated_at);
 	const remove = useMutation({
-		mutationFn: () =>
-			deleteFamily(
-				family.id,
-				{ updated_at: family.updated_at },
-				{ signal: AbortSignal.timeout(TIMEOUT_MS) },
-			),
+		mutationFn: async () => {
+			try {
+				await deleteFamily(
+					family.id,
+					{ updated_at: family.updated_at },
+					{ signal: AbortSignal.timeout(TIMEOUT_MS) },
+				);
+			} catch (error) {
+				// Gone already, also when an earlier answer was lost.
+				if (errorCode(error) !== "family_not_found") throw error;
+			}
+		},
 		networkMode: "always",
 		gcTime: 0,
 		onSuccess: async () => {
@@ -108,23 +122,40 @@ function DeleteForm({
 			client.removeQueries({ queryKey: getGetFamilyQueryKey(family.id) });
 			refreshPopulation(client);
 		},
+		onError: async (error) => {
+			// The button waits until the dialog shows who is there now.
+			if (errorCode(error) === "stale_write") {
+				await client.refetchQueries({
+					queryKey: getGetFamilyQueryKey(family.id),
+				});
+			}
+		},
 	});
 	const head = headOf(family);
-	const count = family.members.length;
+	const { members } = family;
+	const hasChanged =
+		family.updated_at !== opened || errorCode(remove.error) === "stale_write";
 	return (
 		<>
 			<DialogHeader>
-				<DialogTitle>
+				<DialogTitle className="pr-8">
 					{head ? `Hapus keluarga ${head}?` : "Hapus keluarga ini?"}
 				</DialogTitle>
 				<DialogDescription>
-					{count === 1
+					{members.length === 1
 						? "Satu orang di dalamnya"
-						: `${count} orang di dalamnya`}{" "}
-					ikut dihapus dari data penduduk. Tidak dapat dikembalikan.
+						: `${members.length} orang di dalamnya`}{" "}
+					ikut dihapus dari data penduduk:{" "}
+					{members.map(({ name }) => name).join(", ")}. Tidak dapat
+					dikembalikan.
 				</DialogDescription>
 			</DialogHeader>
-			{remove.isError ? (
+			{hasChanged ? (
+				<p role="alert" className="text-sm/relaxed text-warning">
+					Data keluarga ini baru saja diubah orang lain. Periksa lagi siapa yang
+					ikut dihapus.
+				</p>
+			) : remove.isError ? (
 				<p role="alert" className="text-sm/relaxed text-destructive">
 					{actionMessage(remove.error)}
 				</p>
@@ -166,15 +197,19 @@ export function FamilyPage({ id }: Readonly<{ id: string }>) {
 			{family.isRefetchError ? (
 				<RefreshFailed onRetry={() => void family.refetch()} />
 			) : null}
-			<Family family={family.data} />
+			<WithLists>
+				{(lists) => <Family family={family.data} lists={lists} />}
+			</WithLists>
 		</>
 	);
 }
 
-function Family({ family }: Readonly<{ family: FamilyDetail }>) {
+function Family({
+	family,
+	lists,
+}: Readonly<{ family: FamilyDetail; lists: PopulationLists }>) {
 	const navigate = useNavigate();
 	const canChange = useCanChange();
-	const lists = useLists();
 	const today = useToday();
 	const [moving, setMoving] = useState<MemberDetail | null>(null);
 	const { numbers, button } = useReveal({
@@ -207,7 +242,7 @@ function Family({ family }: Readonly<{ family: FamilyDetail }>) {
 		},
 		{
 			header: "Hubungan",
-			cell: (member) => wordsOf(lists?.relationship, member.relationship),
+			cell: (member) => wordsOf(lists.relationship, member.relationship),
 		},
 		{ header: "L/P", cell: (member) => sexLetter(member.sex) },
 		{

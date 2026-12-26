@@ -10,16 +10,21 @@ import {
 	Facts,
 	headOf,
 	PlaceName,
+	recordedWords,
 	relationText,
 	StateBadge,
-	useLists,
 	useToday,
 	wordsOf,
 } from "@/admin/population/facts";
+import { useLists, WithLists } from "@/admin/population/lists";
 import { NumberText, useReveal } from "@/admin/population/reveal";
 import { TransferDialog } from "@/admin/population/transfer-dialog";
 import { useCanChange } from "@/admin/population/use-can-change";
-import type { MemberDetail, ResidentDetail } from "@/api/generated/model";
+import type {
+	MemberDetail,
+	PopulationLists,
+	ResidentDetail,
+} from "@/api/generated/model";
 import {
 	revealResident,
 	useGetResident,
@@ -49,8 +54,9 @@ export function ResidentSummary({ id }: Readonly<{ id: string }>) {
 	if (!data) return null;
 	return (
 		<>
-			{relationText(data.resident.relationship, headOf(data.family), lists)}
-			{" · "}
+			{lists
+				? `${relationText(data.resident.relationship, headOf(data.family), lists)} · `
+				: null}
 			<PlaceName place={data.family.place} />
 		</>
 	);
@@ -105,16 +111,26 @@ export function ResidentPage({ id }: Readonly<{ id: string }>) {
 				<RefreshFailed onRetry={() => void person.refetch()} />
 			) : null}
 			<div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-				<Person detail={person.data} />
-				<FamilyCard detail={person.data} />
+				<WithLists>
+					{(lists) => (
+						<>
+							<Person detail={person.data} lists={lists} />
+							<FamilyCard detail={person.data} lists={lists} />
+						</>
+					)}
+				</WithLists>
 			</div>
 		</>
 	);
 }
 
-function Person({ detail }: Readonly<{ detail: ResidentDetail }>) {
+interface PartProps {
+	detail: ResidentDetail;
+	lists: PopulationLists;
+}
+
+function Person({ detail, lists }: Readonly<PartProps>) {
 	const { resident, family } = detail;
-	const lists = useLists();
 	const today = useToday();
 	const { numbers, button } = useReveal({
 		version: `${family.id} ${family.updated_at}`,
@@ -148,26 +164,26 @@ function Person({ detail }: Readonly<{ detail: ResidentDetail }>) {
 						{resident.birth_date ? bornText(resident.birth_date, today) : null}
 					</Fact>
 					<Fact label="Tempat lahir">{resident.birth_place}</Fact>
-					<Fact label="Jenis kelamin">{wordsOf(lists?.sex, resident.sex)}</Fact>
+					<Fact label="Jenis kelamin">{wordsOf(lists.sex, resident.sex)}</Fact>
 					<Fact label="Agama">
-						{wordsOf(lists?.religion, resident.religion)}
+						{recordedWords(resident, "religion", lists)}
 					</Fact>
 					<Fact label="Pendidikan">
-						{wordsOf(lists?.education, resident.education)}
+						{recordedWords(resident, "education", lists)}
 					</Fact>
 					<Fact label="Pekerjaan">
-						{wordsOf(lists?.occupation, resident.occupation)}
+						{recordedWords(resident, "occupation", lists)}
 					</Fact>
 					<Fact label="Status perkawinan">
-						{wordsOf(lists?.marital_status, resident.marital_status)}
+						{recordedWords(resident, "marital_status", lists)}
 					</Fact>
 					<Fact label="Kewarganegaraan">
-						{wordsOf(lists?.citizenship, resident.citizenship)}
+						{recordedWords(resident, "citizenship", lists)}
 					</Fact>
 					<Fact label="Nama ayah">{resident.father_name}</Fact>
 					<Fact label="Nama ibu">{resident.mother_name}</Fact>
 					<Fact label="Dapat membaca">
-						{wordsOf(lists?.reads, resident.reads)}
+						{recordedWords(resident, "reads", lists)}
 					</Fact>
 					<Fact label="Keterangan">{resident.notes}</Fact>
 				</Facts>
@@ -193,9 +209,8 @@ function Nik({
 	);
 }
 
-function FamilyCard({ detail }: Readonly<{ detail: ResidentDetail }>) {
+function FamilyCard({ detail, lists }: Readonly<PartProps>) {
 	const { resident, family } = detail;
-	const lists = useLists();
 	return (
 		<Card className="gap-3 p-4 text-sm/relaxed">
 			<div className="flex items-center justify-between gap-3">
@@ -227,7 +242,7 @@ function FamilyCard({ detail }: Readonly<{ detail: ResidentDetail }>) {
 							</Link>
 						)}
 						<span className="flex flex-wrap items-center gap-2 text-muted-foreground">
-							{wordsOf(lists?.relationship, member.relationship)}
+							{wordsOf(lists.relationship, member.relationship)}
 							<StateBadge state={member.state} />
 						</span>
 					</li>

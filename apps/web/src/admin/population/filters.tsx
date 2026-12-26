@@ -1,3 +1,4 @@
+import type { UseQueryResult } from "@tanstack/react-query";
 import { ListFilterIcon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { byHamlet, useHamletTerm } from "@/admin/population/place-picker";
@@ -20,6 +21,7 @@ import { Field, FieldLabel, FieldTitle } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { formatCount } from "@/lib/format-count";
 import { hamletLabel, rtLabel, unitNumber } from "@/lib/region-labels";
 
 // As long as a name may be.
@@ -34,12 +36,22 @@ const LABEL = "Cari nama, NIK, nomor KK";
  */
 export function SearchBar<Filter>({
 	store,
+	found,
+	noun,
 	children,
-}: Readonly<{ store: SearchStore<Filter>; children: ReactNode }>) {
+}: Readonly<{
+	store: SearchStore<Filter>;
+	// What the list below shows.
+	found: UseQueryResult<{ total: number }>;
+	// "orang"
+	noun: string;
+	children: ReactNode;
+}>) {
 	const { text, filter } = useSearch(store);
 	const [open, setOpen] = useState(false);
 	const panel = useId();
 	const box = useRef<HTMLInputElement>(null);
+	const toggle = useRef<HTMLButtonElement>(null);
 	const count = filterCount(filter);
 
 	// Whoever opens the screen is about to type. Whoever comes back to their
@@ -65,6 +77,7 @@ export function SearchBar<Filter>({
 					onChange={(event) => store.type(event.target.value)}
 				/>
 				<Button
+					ref={toggle}
 					type="button"
 					variant="outline"
 					aria-expanded={open}
@@ -85,7 +98,25 @@ export function SearchBar<Filter>({
 				hidden={!open}
 				className="grid gap-x-4 gap-y-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4 [&[hidden]]:hidden"
 			>
-				{open ? children : null}
+				{open ? (
+					<>
+						{children}
+						{/* The filters are longer than a phone's screen. */}
+						<Button
+							type="button"
+							className="col-span-full lg:hidden"
+							onClick={() => {
+								setOpen(false);
+								// It stands right above the list.
+								toggle.current?.focus();
+							}}
+						>
+							{found.data && !found.isPlaceholderData
+								? `Lihat ${formatCount(found.data.total)} ${noun}`
+								: "Lihat hasil"}
+						</Button>
+					</>
+				) : null}
 			</div>
 		</div>
 	);

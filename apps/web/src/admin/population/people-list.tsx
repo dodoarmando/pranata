@@ -7,10 +7,10 @@ import {
 	relationText,
 	StateBadge,
 	sexLetter,
-	useLists,
 	useToday,
 } from "@/admin/population/facts";
 import { PeopleFilters, SearchBar } from "@/admin/population/filters";
+import { WithLists } from "@/admin/population/lists";
 import { Results } from "@/admin/population/results";
 import { NumberText } from "@/admin/population/reveal";
 import { peopleSearch, useSearch } from "@/admin/population/search-store";
@@ -25,17 +25,17 @@ import { useIsMobile } from "@/hooks/use-mobile";
 /** Finding one person among everyone, or everyone a filter describes (D-75). */
 export function PeopleList() {
 	const { asked } = useSearch(peopleSearch);
-	const lists = useLists();
 	const people = useQuery({
 		queryKey: [getSearchResidentsUrl(), asked],
 		queryFn: ({ signal }) => searchResidents(asked, { signal }),
 		placeholderData: keepPreviousData,
 	});
-	const columns = useColumns(lists);
 	return (
 		<>
-			<SearchBar store={peopleSearch}>
-				{lists ? <PeopleFilters store={peopleSearch} lists={lists} /> : null}
+			<SearchBar store={peopleSearch} found={people} noun="orang">
+				<WithLists>
+					{(lists) => <PeopleFilters store={peopleSearch} lists={lists} />}
+				</WithLists>
 			</SearchBar>
 			<Results
 				store={peopleSearch}
@@ -44,23 +44,22 @@ export function PeopleList() {
 				nothingYet="Belum ada penduduk yang dicatat."
 			>
 				{({ residents }) => (
-					<DataTable
-						rows={residents}
-						rowKey={(person) => person.id}
-						columns={columns}
-					/>
+					<WithLists>
+						{(lists) => <PeopleTable rows={residents} lists={lists} />}
+					</WithLists>
 				)}
 			</Results>
 		</>
 	);
 }
 
-function useColumns(
-	lists: PopulationLists | undefined,
-): DataColumn<ResidentRow>[] {
+function PeopleTable({
+	rows,
+	lists,
+}: Readonly<{ rows: readonly ResidentRow[]; lists: PopulationLists }>) {
 	const today = useToday();
 	const phone = useIsMobile();
-	return [
+	const columns: DataColumn<ResidentRow>[] = [
 		{
 			header: "Nama",
 			cell: (person) => (
@@ -114,4 +113,7 @@ function useColumns(
 				) : null,
 		},
 	];
+	return (
+		<DataTable rows={rows} rowKey={(person) => person.id} columns={columns} />
+	);
 }

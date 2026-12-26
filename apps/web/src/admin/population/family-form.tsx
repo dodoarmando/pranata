@@ -12,7 +12,7 @@ import {
 import { flushSync } from "react-dom";
 import { useTimeZone } from "@/admin/content/use-time-zone";
 import { errorMessage } from "@/admin/government/error-message";
-import { FormBar, PageError, PageLoading, SaveButton } from "@/admin/page";
+import { FormBar, SaveButton } from "@/admin/page";
 import { CardFields } from "@/admin/population/card-fields";
 import {
 	emptyMember,
@@ -25,6 +25,7 @@ import {
 	type MemberDraft,
 	typedNumber,
 } from "@/admin/population/family-draft";
+import { WithLists } from "@/admin/population/lists";
 import {
 	EXTRA_COLUMNS,
 	EXTRA_HEADS,
@@ -59,7 +60,6 @@ import {
 import { useUnsavedGuard } from "@/admin/unsaved-guard";
 import { ApiError } from "@/api/fetcher";
 import type { Place, PopulationLists } from "@/api/generated/model";
-import { useGetPopulationLists } from "@/api/generated/population/population";
 import { Button } from "@/components/ui/button";
 import { messageFor } from "@/lib/errors";
 import { formatTypedDate, parseTypedDate } from "@/lib/typed-date";
@@ -81,15 +81,7 @@ interface FormProps {
 
 /** One Family as it stands on its family card, typed or corrected (D-76). */
 export function FamilyForm(props: Readonly<FormProps>) {
-	const lists = useGetPopulationLists({
-		query: { staleTime: Number.POSITIVE_INFINITY },
-	});
-	if (lists.data) return <Form {...props} lists={lists.data} />;
-	return lists.isError ? (
-		<PageError>{errorMessage(lists.error)}</PageError>
-	) : (
-		<PageLoading />
-	);
+	return <WithLists>{(lists) => <Form {...props} lists={lists} />}</WithLists>;
 }
 
 function Form({
