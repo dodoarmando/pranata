@@ -19,6 +19,7 @@ pub mod lists;
 pub mod numbers;
 pub mod prints;
 pub mod progress;
+pub mod search;
 pub mod state;
 
 /// An RT and what it lies in.
@@ -27,6 +28,8 @@ pub struct Place {
     pub rt_id: Uuid,
     pub rt: i16,
     /// `null` when the Village has no RW level.
+    pub rw_id: Option<Uuid>,
+    /// As `rw_id`.
     pub rw: Option<i16>,
     pub hamlet_id: Uuid,
     pub hamlet: String,
@@ -49,8 +52,8 @@ pub struct FamilyRef {
 pub async fn places(conn: &mut PgConnection, rts: &[Uuid]) -> anyhow::Result<HashMap<Uuid, Place>> {
     let places = sqlx::query_as!(
         Place,
-        r#"SELECT rt.id AS rt_id, rt.number AS "rt!", rw.number AS "rw?", h.id AS hamlet_id,
-                  h.name AS "hamlet!"
+        r#"SELECT rt.id AS rt_id, rt.number AS "rt!", rw.id AS "rw_id?",
+                  rw.number AS "rw?", h.id AS hamlet_id, h.name AS "hamlet!"
            FROM region_units rt
            LEFT JOIN region_units rw ON rw.id = rt.parent_id AND rw.level = 'rw'
            JOIN region_units h ON h.id = COALESCE(rw.parent_id, rt.parent_id)

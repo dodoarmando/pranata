@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT f.id FROM families f\n         LEFT JOIN residents head\n             ON head.family_id = f.id AND head.relationship = 'head' AND head.state = 'active'\n         WHERE f.rt_id = $1\n         ORDER BY lower(f.address) COLLATE natural_order, lower(head.name), f.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "families",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a976a4046c3b79f156091cb36ceddc183afeb146c5082777c2c5ea0264827124"
+}
