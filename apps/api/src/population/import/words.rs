@@ -197,8 +197,8 @@ pub(super) fn is_value(list: WordList, value: &str) -> bool {
 pub(super) fn sex(text: &str) -> Option<Sex> {
     let word = normalise(text);
     match word.as_str() {
-        "l" => Some(Sex::Male),
-        "p" => Some(Sex::Female),
+        "l" | "lk" => Some(Sex::Male),
+        "p" | "pr" => Some(Sex::Female),
         _ => Sex::ALL
             .into_iter()
             .find(|value| normalise(value.label()) == word),
@@ -451,6 +451,8 @@ mod tests {
         assert_eq!(sex("PEREMPUAN"), Some(Sex::Female));
         assert_eq!(sex("L"), Some(Sex::Male));
         assert_eq!(sex("P"), Some(Sex::Female));
+        assert_eq!(sex("LK"), Some(Sex::Male));
+        assert_eq!(sex("Pr."), Some(Sex::Female));
         assert_eq!(sex("-"), None);
     }
 

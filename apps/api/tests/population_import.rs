@@ -1641,7 +1641,7 @@ async fn a_code_that_opensids_list_does_not_have_is_asked_about(pool: PgPool) {
     for (key, text) in [
         ("warganegara_id", "3"),
         ("agama_id", "8"),
-        ("pekerjaan_id", "100"),
+        ("pekerjaan_id", "95"),
         // OpenSID writes zero for nothing.
         ("pendidikan_kk_id", "0"),
     ] {
@@ -1675,7 +1675,7 @@ async fn a_code_that_opensids_list_does_not_have_is_asked_about(pool: PgPool) {
         [
             ("relationship", "12"),
             ("religion", "8"),
-            ("occupation", "100"),
+            ("occupation", "95"),
             ("marital_status", "5"),
             ("citizenship", "Dua Kewarganegaraan"),
         ]
@@ -1958,4 +1958,19 @@ async fn prodeskels_rows_without_a_card_number_stay_together_by_their_head(pool:
         let report = check_file(&h, &admin, &file.bytes(), json!([])).await.body;
         assert_eq!(counts(&report), [2, 1, 1, 0, 0], "{report}");
     }
+}
+
+/// A card number without a digit, such as "BELUM ADA", says nothing and joins
+/// nobody.
+#[sqlx::test]
+async fn a_card_number_without_a_digit_is_none(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let file = workbook(&[
+        row("BELUM ADA", "", "SITI", HEAD, "1980-01-01"),
+        row("BELUM ADA", "", "AMINAH", HEAD, "1981-01-01"),
+    ]);
+    let report = check_file(&h, &admin, &file, json!([])).await.body;
+    assert_eq!(counts(&report), [2, 2, 2, 0, 0], "{report}");
+    assert_eq!(notes(&report), []);
 }
