@@ -159,29 +159,29 @@ impl<'a> Numbers<'a> {
     }
 }
 
-/// Which of the heads are one person: the same `K` and no differing NIKs. A
-/// Family has at most one of `heads`, each with its index.
-pub(super) fn twins<K: Hash + Eq>(
-    heads: impl Iterator<Item = (usize, K, Option<Number16>)>,
-) -> HashSet<usize> {
-    let mut alike: HashMap<K, Vec<(usize, Option<Number16>)>> = HashMap::new();
-    for (family, key, nik) in heads {
-        alike.entry(key).or_default().push((family, nik));
+/// Which of these may be one person with another: the same `K` and no
+/// differing NIKs. `I` says where each stands.
+pub(super) fn twins<I: Hash + Eq + Copy, K: Hash + Eq>(
+    people: impl Iterator<Item = (I, K, Option<Number16>)>,
+) -> HashSet<I> {
+    let mut alike: HashMap<K, Vec<(I, Option<Number16>)>> = HashMap::new();
+    for (at, key, nik) in people {
+        alike.entry(key).or_default().push((at, nik));
     }
     let mut twins = HashSet::new();
-    for heads in alike.into_values().filter(|heads| heads.len() > 1) {
+    for people in alike.into_values().filter(|people| people.len() > 1) {
         let mut times: HashMap<&str, usize> = HashMap::new();
-        for nik in heads.iter().filter_map(|(_, nik)| nik.as_ref()) {
+        for nik in people.iter().filter_map(|(_, nik)| nik.as_ref()) {
             *times.entry(nik.as_str()).or_default() += 1;
         }
-        let someone_without = heads.iter().any(|(_, nik)| nik.is_none());
+        let someone_without = people.iter().any(|(_, nik)| nik.is_none());
         twins.extend(
-            heads
+            people
                 .iter()
                 .filter(|(_, nik)| {
                     someone_without || nik.as_ref().is_some_and(|nik| times[nik.as_str()] > 1)
                 })
-                .map(|(family, _)| *family),
+                .map(|(at, _)| *at),
         );
     }
     twins

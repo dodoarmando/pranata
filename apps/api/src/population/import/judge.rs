@@ -60,6 +60,8 @@ pub(super) struct Found<'a> {
     notes: Vec<ImportCode>,
     /// The words that nobody matched.
     words: Vec<(WordList, &'a str)>,
+    /// Another row of the file may be the same person, by name and birth date.
+    maybe_again: bool,
 }
 
 /// Something to say about a row.
@@ -159,6 +161,8 @@ struct Household<'a> {
     people: Vec<Found<'a>>,
     home: Home<'a>,
     card_number: Option<Number16>,
+    /// The file has a Family with the same head again.
+    twice: bool,
 }
 
 impl Household<'_> {
@@ -199,7 +203,7 @@ pub(super) fn judge(
         today,
         numbers: Numbers::of(&groups),
     };
-    let households: Vec<Household> = groups
+    let mut households: Vec<Household> = groups
         .into_iter()
         .map(|group| judge.household(group))
         .collect();
@@ -214,11 +218,26 @@ pub(super) fn judge(
         Some((at, key, head.nik.clone()))
     }));
 
+    let everyone = households.iter().enumerate().flat_map(|(at, household)| {
+        let people = household.people.iter().enumerate();
+        people.filter_map(move |(place, person)| {
+            let key = (person.name(), person.birth_date?);
+            Some(((at, place), key, person.nik.clone()))
+        })
+    });
+    let again = twins(everyone);
+    for at in twice {
+        households[at].twice = true;
+    }
+    for (at, place) in again {
+        households[at].people[place].maybe_again = true;
+    }
+
     let mut judged = Judged::default();
     let mut words = BTreeMap::new();
-    for (at, household) in households.into_iter().enumerate() {
+    for household in households {
         judged.people += household.people.len();
-        judge.decide(household, twice.contains(&at), &mut judged, &mut words);
+        judge.decide(household, &mut judged, &mut words);
     }
     judged.words = words.into_values().collect();
     judged
@@ -355,6 +374,7 @@ impl<'a> Judge<'a> {
             problems,
             notes,
             words,
+            maybe_again: false,
         }
     }
 
@@ -367,6 +387,7 @@ impl<'a> Judge<'a> {
                 .as_deref()
                 .and_then(Number16::parse),
             group,
+            twice: false,
         }
     }
 
@@ -408,22 +429,22 @@ impl<'a> Judge<'a> {
     }
 
     /// The members to record and what stops or marks them, once the Family is
-    /// known not to be recorded. `twice` tells that the file has it again.
+    /// known not to be recorded.
     fn weigh(
         &self,
         household: &mut Household,
-        twice: bool,
     ) -> (Option<Vec<Member>>, Vec<ImportLine>, Vec<ImportLine>) {
         let Household {
             group,
             people,
             home,
+            twice,
             ..
         } = household;
         let first = |code| line(group.rows[0], code);
         let mut problems: Vec<ImportLine> = home.problem.take().into_iter().collect();
         let mut notes: Vec<ImportLine> = home.elsewhere.take().into_iter().collect();
-        if twice {
+        if *twice {
             problems.push(first(ImportCode::FamilyTwice));
         }
         if people.len() > MEMBERS_MAX {
@@ -444,6 +465,9 @@ impl<'a> Judge<'a> {
             );
             problems.extend(heads.err().map(first));
         }
+        // The whole Family may be there again, so nobody of it is told apart.
+        let mut suspected = *twice;
+        let mut maybe = Vec::new();
         for person in people.iter() {
             problems.extend(person.lines(&person.problems));
             let nik = person.nik.as_ref().map(Number16::as_str);
@@ -455,8 +479,16 @@ impl<'a> Judge<'a> {
                     .is_some_and(|rt| self.stored.may_hold(person, rt.place.rt_id))
             {
                 problems.push(line(person.raw, ImportCode::HeadRecorded));
+                suspected = true;
+            } else if !person.problems.contains(&ImportCode::PersonTwice)
+                && (person.maybe_again || self.stored.may_have(person))
+            {
+                maybe.push(line(person.raw, ImportCode::SamePersonMaybe));
             }
             notes.extend(person.lines(&person.notes));
+        }
+        if !suspected {
+            notes.append(&mut maybe);
         }
         let repeated = group.repeated.iter();
         notes.extend(repeated.map(|raw| line(raw, ImportCode::RowRepeated)));
@@ -492,7 +524,6 @@ impl<'a> Judge<'a> {
     fn decide(
         &self,
         mut household: Household,
-        twice: bool,
         judged: &mut Judged,
         words: &mut BTreeMap<(WordList, String), UnknownWord>,
     ) {
@@ -508,7 +539,7 @@ impl<'a> Judge<'a> {
         }
         self.count_words(&household.people, words);
 
-        let (members, mut problems, mut notes) = self.weigh(&mut household, twice);
+        let (members, mut problems, mut notes) = self.weigh(&mut household);
         let rows = &household.group.rows;
         let written_card = rows[0].card_number.as_deref();
         let mut left_out = Vec::new();
