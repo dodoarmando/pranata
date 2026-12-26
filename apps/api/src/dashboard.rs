@@ -17,7 +17,7 @@ use crate::{
     ids::ContentId,
     media::{self, MediaRef},
     population::{
-        access::Mode,
+        access::Showing,
         progress::{self, Progress},
         state,
     },
@@ -281,10 +281,10 @@ async fn active_users(db: &PgPool) -> anyhow::Result<ActiveUsers> {
 /// shown: the switch is off, the database holds the other kind of data, or the
 /// Baseline is locked.
 async fn population_progress(app: &AppState) -> anyhow::Result<Option<Progress>> {
-    let Some(mode) = Mode::of(app.config.resident_data) else {
+    let Showing::Open(mode) = Showing::of(app).await? else {
         return Ok(None);
     };
-    if state::holds_other(&app.db, mode).await? || state::status(&app.db, mode).await?.locked {
+    if state::status(&app.db, mode).await?.locked {
         return Ok(None);
     }
     Ok(Some(progress::progress(&app.db).await?))
@@ -337,7 +337,8 @@ pub async fn get(state: &AppState, user: &CurrentUser) -> Result<Dashboard, ApiE
                 before: None,
                 limit: RECENT,
             };
-            Some(audit::list(db, &filter, zone.utc_offset(), AuditReader::from(user)).await?)
+            let reader = AuditReader::of(state, user).await?;
+            Some(audit::list(db, &filter, zone.utc_offset(), reader).await?)
         } else {
             None
         },

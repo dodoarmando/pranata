@@ -241,10 +241,10 @@ async fn sections_follow_permissions(pool: PgPool) {
 
 #[sqlx::test]
 async fn recent_changes_show_personal_values_only_with_resident_read(pool: PgPool) {
-    let h = Harness::new(pool).await;
-    let auditor = h.user_with("pemeriksa", &["audit.read"]).await;
+    let h = population_harness::Harness::new(pool).await;
+    let auditor = h.session(&[Permission::AuditRead]).await;
     let clerk = h
-        .user_with("petugas", &["audit.read", "resident.read"])
+        .session(&[Permission::AuditRead, Permission::ResidentRead])
         .await;
     let mut conn = h.pool.acquire().await.unwrap();
     // Ahead of the sign-ins above, so that it is the newest entry.
@@ -271,7 +271,7 @@ async fn recent_changes_show_personal_values_only_with_resident_read(pool: PgPoo
     let shown =
         json!({"field": "name", "before": "Sutrisno", "after": "Sutrisna", "hidden": false});
     for (session, name) in [(&auditor, hidden), (&clerk, shown)] {
-        let body = h.dashboard(session).await;
+        let body = h.get(DASHBOARD, session).await.body;
         assert_eq!(body["recent_changes"][0]["changes"], json!([name, number]));
     }
 }

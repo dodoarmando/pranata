@@ -18,9 +18,11 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
+    AppState,
     access::Permission,
     auth::CurrentUser,
     ids::{AuditEntryId, ResidentId, UserId},
+    population::access::Showing,
     writes::present,
 };
 
@@ -78,7 +80,7 @@ pub struct FieldChange {
     pub field: String,
     pub before: Value,
     pub after: Value,
-    /// The values are personal data, shown only to Users who may see residents.
+    /// The values are personal data, shown only as [`AuditReader::of`] decides.
     pub sensitive: bool,
 }
 
@@ -149,15 +151,21 @@ struct StoredChange {
 /// What the reader of the log may see.
 #[derive(Debug, Clone, Copy)]
 pub struct AuditReader {
-    /// Personal values are shown (`resident.read`).
-    pub sees_residents: bool,
+    /// Personal values are shown.
+    sees_residents: bool,
 }
 
-impl From<&CurrentUser> for AuditReader {
-    fn from(user: &CurrentUser) -> Self {
-        Self {
-            sees_residents: user.permissions.contains(&Permission::ResidentRead),
-        }
+impl AuditReader {
+    /// Personal values need `resident.read`, which every Administrator has,
+    /// and a server that may show its residents at all (D-65, D-67): what the
+    /// population endpoints refuse does not come out here.
+    ///
+    /// # Errors
+    /// Fails when the query fails.
+    pub async fn of(app: &AppState, user: &CurrentUser) -> Result<Self> {
+        let sees_residents = user.permissions.contains(&Permission::ResidentRead)
+            && matches!(Showing::of(app).await?, Showing::Open(_));
+        Ok(Self { sees_residents })
     }
 }
 
