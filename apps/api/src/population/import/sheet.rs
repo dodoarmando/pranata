@@ -256,7 +256,9 @@ pub struct RawPerson {
     /// Without what the layout puts in front of it. `None` when the file has
     /// none, which some write as zeros.
     pub card_number: Option<String>,
-    /// Only groups the rows without a family card number.
+    /// Only groups the rows without a family card number. `None` when the
+    /// layout does not name the head, which joins no rows; empty when the cell
+    /// is.
     pub head_name: Option<String>,
     /// As `card_number`.
     pub nik: Option<String>,

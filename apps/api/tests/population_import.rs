@@ -1876,3 +1876,86 @@ async fn a_number_that_starts_with_zero_is_not_a_number(pool: PgPool) {
     let reply = import_file(&h, &admin, IMPORT_CHECK, &file, None).await;
     assert_eq!(counts(&reply.body), [3, 2, 0, 1, 1], "{}", reply.body);
 }
+
+/// `OpenSID` and SIAK do not name a row's head, so nothing says which rows
+/// without a card number belong together.
+#[sqlx::test]
+async fn without_a_card_number_nobody_is_joined_where_no_head_is_named(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let mut head = opensid_head();
+    opensid_set(&mut head, "no_kk", "");
+    let mut child = head.clone();
+    for (key, text) in [("nama", "DIMAS"), ("nik", ""), ("kk_level", "4")] {
+        opensid_set(&mut child, key, text);
+    }
+    let siak = [
+        "Nomor KK",
+        "NIK",
+        "Nama Penduduk",
+        "Status",
+        "Tempat Lahir",
+        "Tanggal Lahir",
+        "Kelamin",
+        "Ayah",
+        "Ibu",
+        "Status Kawin",
+        "SHDK",
+        "Agama",
+        "Alamat",
+        "RW",
+        "RT",
+        "Pendidikan",
+        "Pekerjaan",
+    ];
+    let person = |name, relationship| {
+        row_of(&[
+            "",
+            "",
+            name,
+            "Hidup",
+            "",
+            "01-01-1980",
+            "Laki-laki",
+            "",
+            "",
+            "",
+            relationship,
+            "",
+            "",
+            "1",
+            "3",
+            "",
+            "",
+        ])
+    };
+    let siak = row_of(&siak) + &person("SUGENG", "Kepala Keluarga") + &person("DIMAS", "Anak");
+    for file in [
+        opensid_sheet(&[head, child]),
+        population_harness::xlsx(&siak),
+    ] {
+        let report = check_file(&h, &admin, &file, json!([])).await.body;
+        assert_eq!(counts(&report), [2, 2, 1, 0, 1], "{report}");
+        assert_eq!(refused(&report), [("-", vec!["head_missing"])]);
+    }
+}
+
+/// Prodeskel names the head, and its rows without a card number stay together,
+/// also when that cell is empty.
+#[sqlx::test]
+async fn prodeskels_rows_without_a_card_number_stay_together_by_their_head(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let mut file = Workbook::new(&[
+        row("", "", "SITI", "Kepala Keluarga", "1980-01-01"),
+        row("", "", "AMINAH", "Anak", "2010-01-01"),
+    ]);
+    for named in [true, false] {
+        if !named {
+            file.set(0, "Nama Kepala Keluarga", "");
+            file.set(1, "Nama Kepala Keluarga", "");
+        }
+        let report = check_file(&h, &admin, &file.bytes(), json!([])).await.body;
+        assert_eq!(counts(&report), [2, 1, 1, 0, 0], "{report}");
+    }
+}
