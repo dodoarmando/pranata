@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT f.id, f.address, f.card_number,\n                  max(r.name) FILTER (WHERE r.relationship = 'head') AS head_name,\n                  count(*) AS \"members!\",\n                  COALESCE(f.updated_at > c.checked_at, false) AS \"changed!\"\n           FROM families f\n           JOIN residents r ON r.family_id = f.id AND r.state = 'active'\n           LEFT JOIN rt_checks c ON c.rt_id = f.rt_id\n           WHERE f.rt_id = $1\n           GROUP BY f.id, c.checked_at\n           ORDER BY lower(f.address),\n                    lower(max(r.name) FILTER (WHERE r.relationship = 'head')), f.id",
+  "query": "SELECT f.id, f.address, f.card_number,\n                  max(r.name) FILTER (WHERE r.relationship = 'head') AS head_name,\n                  count(*) AS \"members!\",\n                  COALESCE(f.updated_at > c.checked_at, false) AS \"changed!\"\n           FROM families f\n           JOIN residents r ON r.family_id = f.id AND r.state = 'active'\n           LEFT JOIN rt_checks c ON c.rt_id = f.rt_id\n           WHERE f.rt_id = $1\n           GROUP BY f.id, c.checked_at\n           ORDER BY lower(f.address) COLLATE natural_order,\n                    lower(max(r.name) FILTER (WHERE r.relationship = 'head')), f.id",
   "describe": {
     "columns": [
       {
@@ -69,5 +69,5 @@
       null
     ]
   },
-  "hash": "918dcd81704f65a5e167237d38bfe81bf8ddb2249043fe91bfe2ba37763bbc23"
+  "hash": "9c9f0e6f76274784787212c9ee6a672d7a133141c4a4f38ce4e9b2994465aa88"
 }
