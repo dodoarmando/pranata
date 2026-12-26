@@ -143,13 +143,18 @@ async fn a_family_is_saved_with_only_what_must_be_known(pool: PgPool) {
         .fetch_one(&h.pool)
         .await
         .unwrap();
+    let rw: Uuid = sqlx::query_scalar("SELECT id FROM region_units WHERE parent_id = $1")
+        .bind(hamlet)
+        .fetch_one(&h.pool)
+        .await
+        .unwrap();
     assert_eq!(
         reply.body,
         json!({
             "id": input["id"],
             "updated_at": saved["updated_at"],
             "place": {
-                "rt_id": input["rt_id"], "rt": 1, "rw": 2,
+                "rt_id": input["rt_id"], "rt": 1, "rw_id": rw, "rw": 2,
                 "hamlet_id": hamlet, "hamlet": "Melati",
             },
             "address": null,

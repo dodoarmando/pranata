@@ -8,6 +8,7 @@ use axum::{
 use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
 
+use super::today;
 use crate::{
     ApiError, AppState,
     access::Permission,
@@ -19,6 +20,7 @@ use crate::{
         families::{
             self, LookupInput, LookupResult, ResidentDetail, ResidentNumbers, TransferInput,
         },
+        search::{self, ResidentPage, ResidentSearch},
     },
 };
 
@@ -26,6 +28,41 @@ use crate::{
 fn resident_id(path: Result<Path<Uuid>, PathRejection>) -> Result<ResidentId, ApiError> {
     path.map(|Path(id)| ResidentId(id))
         .map_err(|_| ApiError::NotFound("resident_not_found"))
+}
+
+/// Find Residents, numbers masked. The search is in the body, so that
+/// no address holds a name.
+///
+/// # Errors
+/// 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+/// `permission_denied`; 422 `validation_failed`.
+#[utoipa::path(
+    post,
+    path = "/admin/population/residents/search",
+    operation_id = "searchResidents",
+    tag = "population",
+    params(("x-csrf-token" = String, Header, description = "The CSRF token from sign-in")),
+    security(("session" = [])),
+    request_body = ResidentSearch,
+    responses(
+        (status = 200, description = "One page of those found, and how many there are", body = ResidentPage),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid fields (code validation_failed; field codes invalid, text_too_long, age_range)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn search_residents(
+    State(state): State<AppState>,
+    population: Population,
+    body: Result<ApiJson<ResidentSearch>, ApiError>,
+) -> Result<Json<ResidentPage>, ApiError> {
+    population.require(Permission::ResidentRead)?;
+    let ApiJson(input) = body?;
+    search::residents(&state.db, today(&state).await?, &input)
+        .await
+        .map(Json)
 }
 
 /// A Resident with their Family, numbers masked.
@@ -171,6 +208,7 @@ pub async fn lookup_residents(
 
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
+        .routes(routes!(search_residents))
         .routes(routes!(get_resident))
         .routes(routes!(reveal_resident))
         .routes(routes!(transfer_resident))

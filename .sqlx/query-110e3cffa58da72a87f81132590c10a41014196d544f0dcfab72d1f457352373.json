@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT f.id, f.address, f.card_number,\n                  max(r.name) FILTER (WHERE r.relationship = 'head') AS head_name,\n                  count(*) AS \"members!\",\n                  COALESCE(f.updated_at > c.checked_at, false) AS \"changed!\"\n           FROM families f\n           JOIN residents r ON r.family_id = f.id AND r.state = 'active'\n           LEFT JOIN rt_checks c ON c.rt_id = f.rt_id\n           WHERE f.rt_id = $1\n           GROUP BY f.id, c.checked_at\n           ORDER BY lower(f.address) COLLATE natural_order,\n                    lower(max(r.name) FILTER (WHERE r.relationship = 'head')), f.id",
+  "query": "SELECT f.id, f.rt_id, f.address, f.card_number,\n                  max(r.name) FILTER (WHERE r.relationship = 'head') AS head_name,\n                  count(*) AS \"members!\",\n                  COALESCE(f.updated_at > c.checked_at, false) AS \"changed!\"\n           FROM families f\n           JOIN residents r ON r.family_id = f.id AND r.state = 'active'\n           LEFT JOIN rt_checks c ON c.rt_id = f.rt_id\n           WHERE f.id = ANY($1)\n           GROUP BY f.id, c.checked_at\n           ORDER BY array_position($1, f.id)",
   "describe": {
     "columns": [
       {
@@ -16,6 +16,17 @@
       },
       {
         "ordinal": 1,
+        "name": "rt_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "families",
+            "name": "rt_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
         "name": "address",
         "type_info": "Text",
         "origin": {
@@ -26,7 +37,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "card_number",
         "type_info": "Text",
         "origin": {
@@ -37,19 +48,19 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "head_name",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "members!",
         "type_info": "Int8",
         "origin": "Expression"
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "changed!",
         "type_info": "Bool",
         "origin": "Expression"
@@ -57,10 +68,11 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "UuidArray"
       ]
     },
     "nullable": [
+      false,
       false,
       true,
       true,
@@ -69,5 +81,5 @@
       null
     ]
   },
-  "hash": "9c9f0e6f76274784787212c9ee6a672d7a133141c4a4f38ce4e9b2994465aa88"
+  "hash": "110e3cffa58da72a87f81132590c10a41014196d544f0dcfab72d1f457352373"
 }

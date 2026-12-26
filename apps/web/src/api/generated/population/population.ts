@@ -27,7 +27,9 @@ import type {
 import type {
   FamilyDetail,
   FamilyInput,
+  FamilyPage,
   FamilyRow,
+  FamilySearch,
   ImportForm,
   ImportReport,
   LookupInput,
@@ -39,6 +41,8 @@ import type {
   Progress,
   ResidentDetail,
   ResidentNumbers,
+  ResidentPage,
+  ResidentSearch,
   RtCheckInput,
   TransferInput
 } from '../model';
@@ -168,6 +172,87 @@ export const useCreateFamily = <TError = ErrorType<Problem>,
         TContext
       > => {
       return useMutation(getCreateFamilyMutationOptions(options), queryClient);
+    }
+    export const getSearchFamiliesUrl = () => {
+
+
+
+
+  return `/api/admin/population/families/search`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 422 `validation_failed`.
+ * @summary Find Families, numbers masked. The search is in the body, so that
+no address holds a name.
+ */
+export const searchFamilies = async (familySearch: FamilySearch, options?: Parameters<typeof apiFetch>[1]): Promise<FamilyPage> => {
+
+  return apiFetch<FamilyPage>(getSearchFamiliesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(familySearch)
+  }
+);}
+
+
+
+
+
+export const getSearchFamiliesMutationKey = () => ['searchFamilies'] as const;
+
+export const getSearchFamiliesMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof searchFamilies>>, TError,SearchFamiliesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof searchFamilies>>, TError,SearchFamiliesMutationVariables, TContext> => {
+
+const mutationKey = getSearchFamiliesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof searchFamilies>>, SearchFamiliesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  searchFamilies(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SearchFamiliesMutationResult = NonNullable<Awaited<ReturnType<typeof searchFamilies>>>
+    export type SearchFamiliesMutationBody = BodyType<FamilySearch>
+    export type SearchFamiliesMutationError = ErrorType<Problem>
+    export type SearchFamiliesMutationVariables = {data: BodyType<FamilySearch>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 422 `validation_failed`.
+ * @summary Find Families, numbers masked. The search is in the body, so that
+no address holds a name.
+ */
+export const useSearchFamilies = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof searchFamilies>>, TError,SearchFamiliesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof searchFamilies>>,
+        TError,
+        SearchFamiliesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSearchFamiliesMutationOptions(options), queryClient);
     }
     export const getGetFamilyUrl = (id: string,) => {
 
@@ -1040,6 +1125,87 @@ export const useLookupResidents = <TError = ErrorType<Problem>,
         TContext
       > => {
       return useMutation(getLookupResidentsMutationOptions(options), queryClient);
+    }
+    export const getSearchResidentsUrl = () => {
+
+
+
+
+  return `/api/admin/population/residents/search`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 422 `validation_failed`.
+ * @summary Find Residents, numbers masked. The search is in the body, so that
+no address holds a name.
+ */
+export const searchResidents = async (residentSearch: ResidentSearch, options?: Parameters<typeof apiFetch>[1]): Promise<ResidentPage> => {
+
+  return apiFetch<ResidentPage>(getSearchResidentsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(residentSearch)
+  }
+);}
+
+
+
+
+
+export const getSearchResidentsMutationKey = () => ['searchResidents'] as const;
+
+export const getSearchResidentsMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof searchResidents>>, TError,SearchResidentsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof searchResidents>>, TError,SearchResidentsMutationVariables, TContext> => {
+
+const mutationKey = getSearchResidentsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof searchResidents>>, SearchResidentsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  searchResidents(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SearchResidentsMutationResult = NonNullable<Awaited<ReturnType<typeof searchResidents>>>
+    export type SearchResidentsMutationBody = BodyType<ResidentSearch>
+    export type SearchResidentsMutationError = ErrorType<Problem>
+    export type SearchResidentsMutationVariables = {data: BodyType<ResidentSearch>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 422 `validation_failed`.
+ * @summary Find Residents, numbers masked. The search is in the body, so that
+no address holds a name.
+ */
+export const useSearchResidents = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof searchResidents>>, TError,SearchResidentsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof searchResidents>>,
+        TError,
+        SearchResidentsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSearchResidentsMutationOptions(options), queryClient);
     }
     export const getGetResidentUrl = (id: string,) => {
 

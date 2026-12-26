@@ -18,6 +18,7 @@ use crate::{
     population::{
         access::Population,
         families::{self, Creation, FamilyDetail, FamilyInput},
+        search::{self, FamilyPage, FamilySearch},
     },
 };
 
@@ -68,6 +69,39 @@ pub async fn create_family(
             Creation::Repeated(family) => (StatusCode::OK, Json(family)),
         },
     )
+}
+
+/// Find Families, numbers masked. The search is in the body, so that
+/// no address holds a name.
+///
+/// # Errors
+/// 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+/// `permission_denied`; 422 `validation_failed`.
+#[utoipa::path(
+    post,
+    path = "/admin/population/families/search",
+    operation_id = "searchFamilies",
+    tag = "population",
+    params(("x-csrf-token" = String, Header, description = "The CSRF token from sign-in")),
+    security(("session" = [])),
+    request_body = FamilySearch,
+    responses(
+        (status = 200, description = "One page of those found, and how many there are", body = FamilyPage),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid fields (code validation_failed; field codes invalid, text_too_long)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn search_families(
+    State(state): State<AppState>,
+    population: Population,
+    body: Result<ApiJson<FamilySearch>, ApiError>,
+) -> Result<Json<FamilyPage>, ApiError> {
+    population.require(Permission::ResidentRead)?;
+    let ApiJson(input) = body?;
+    search::families(&state.db, &input).await.map(Json)
 }
 
 /// A Family with its members, numbers masked.
@@ -216,6 +250,7 @@ pub async fn delete_family(
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(create_family))
+        .routes(routes!(search_families))
         .routes(routes!(get_family, update_family, delete_family))
         .routes(routes!(reveal_family))
 }
