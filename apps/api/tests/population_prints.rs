@@ -683,7 +683,7 @@ async fn the_history_follows_a_person_into_another_family(pool: PgPool) {
         assert!(text.contains(expected), "{expected} is missing: {text}");
     }
     // Deleting the Family they left is no line of theirs.
-    for absent in ["Sutrisno", "Wagiyem", "Tindakan lain"] {
+    for absent in ["Sutrisno", "Wagiyem", "Tindakan lain", "Dihapus"] {
         assert!(!text.contains(absent), "{absent} is there: {text}");
     }
 }
