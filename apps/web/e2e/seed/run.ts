@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SeedClient } from "../../seed/client";
+import { demoFamilies } from "../../seed/residents";
 import {
 	getAddAlbumPhotosUrl,
 	getCreateAlbumUrl,
@@ -51,8 +52,12 @@ import { getCreateInstitutionUrl } from "../../src/api/generated/institutions/in
 import { getCreateNewsPostUrl } from "../../src/api/generated/news/news";
 import { getCreatePageUrl } from "../../src/api/generated/pages/pages";
 import { getCreatePartnerUrl } from "../../src/api/generated/partners/partners";
+import { getCreateFamilyUrl } from "../../src/api/generated/population/population";
 import { getCreateQuickLinkUrl } from "../../src/api/generated/quick-links/quick-links";
-import { getCreateHamletUrl } from "../../src/api/generated/region/region";
+import {
+	getCreateHamletUrl,
+	getCreateRegionChildUrl,
+} from "../../src/api/generated/region/region";
 import {
 	getGetVillageProfileUrl,
 	getGetVillageSettingsUrl,
@@ -278,9 +283,12 @@ async function seed(
 	await create(getCreateIndeksDesaEditionUrl(), SEED.indeksDesa.idm);
 	await create(getCreateIndeksDesaEditionUrl(), SEED.indeksDesa.indeksDesa);
 
-	// Region: two Hamlets, listed on the region page.
+	// Region: two Hamlets, listed on the region page, with an RW and its RTs in
+	// the first one.
+	const hamlets: Item[] = [];
 	for (const name of SEED.map.hamlets)
-		await create(getCreateHamletUrl(), { name });
+		hamlets.push(await create(getCreateHamletUrl(), { name }));
+	await seedResidents(api, (hamlets[0] as Item).id);
 
 	// Map: Landmarks, the office point and facts, then the boundary.
 	for (const landmark of SEED.map.landmarks)
@@ -493,6 +501,21 @@ async function seed(
 	};
 	mkdirSync(dirname(SEED_FILE), { recursive: true });
 	writeFileSync(SEED_FILE, `${JSON.stringify(file, null, "\t")}\n`);
+}
+
+// The Families (D-90).
+async function seedResidents(api: SeedClient, hamletId: string): Promise<void> {
+	const rw = await api.post<Item>(getCreateRegionChildUrl(hamletId), {
+		number: SEED.map.rw.number,
+	});
+	const rts: string[] = [];
+	for (const number of SEED.map.rw.rts) {
+		const rt = await api.post<Item>(getCreateRegionChildUrl(rw.id), { number });
+		rts.push(rt.id);
+	}
+	for (const family of demoFamilies(rts, SEED.families)) {
+		await api.post(getCreateFamilyUrl(), family);
+	}
 }
 
 await main();

@@ -8,6 +8,10 @@
 // PRANATA_SEED_INSECURE_TLS=1 accepts an untrusted certificate (the e2e pod's
 // internal CA); never set it for a real Installation.
 //
+// Where the Installation holds invented residents (D-65, D-90) it adds those
+// too; where it holds none, only the website; and on a real village's server
+// nothing at all.
+//
 // Exit codes: 0 when the content is in; 3 when the Installation already has a
 // Village (asked anonymously first, then as the signed-in user), before
 // anything is written; 1 for anything else, naming the request
@@ -66,6 +70,10 @@ import type {
 import { getCreateNewsPostUrl } from "../../src/api/generated/news/news";
 import { getCreatePageUrl } from "../../src/api/generated/pages/pages";
 import { getCreatePartnerUrl } from "../../src/api/generated/partners/partners";
+import {
+	getCreateFamilyUrl,
+	getSetRtCheckUrl,
+} from "../../src/api/generated/population/population";
 import { getCreateQuickLinkUrl } from "../../src/api/generated/quick-links/quick-links";
 import {
 	getCreateHamletUrl,
@@ -91,6 +99,7 @@ import {
 	getPutHomeHeroUrl,
 } from "../../src/api/generated/website/website";
 import { SeedClient } from "../client";
+import { demoFamilies } from "../residents";
 import {
 	ALBUMS,
 	ANNOUNCEMENTS,
@@ -98,6 +107,7 @@ import {
 	CATEGORIES,
 	type Category,
 	CONTACTS,
+	DEMO_FAMILIES,
 	DRAFT_NEWS,
 	dayFrom,
 	doc,
@@ -129,6 +139,7 @@ import {
 	VILLAGE_HEADS,
 	WELCOME,
 } from "./content";
+import { demoScope } from "./scope";
 
 const EXIT_FAILED = 1;
 const EXIT_HAS_VILLAGE = 3;
@@ -203,8 +214,26 @@ async function main(): Promise<number> {
 		// The authoritative check, as the signed-in Administrator.
 		const session = await api.get<SessionInfo>(getGetMeUrl());
 		if (!session.setup_required) return refuse();
+		const scope = demoScope(session);
+		if (scope === "refuse") {
+			// Signing in has redeemed the link by now, so say what that leaves.
+			const used = process.env.PRANATA_SEED_ACCESS_LINK
+				? "; the Access Link is used and the password is set, and nothing else was written"
+				: "";
+			console.error(
+				`seed: the demo seed never writes invented residents into a real village${used}`,
+			);
+			return EXIT_FAILED;
+		}
 		wrote = true;
-		await fill(api, new Date());
+		const rts = await fill(api, new Date());
+		if (scope === "everything") {
+			await fillResidents(api, rts);
+		} else {
+			console.log(
+				`seed: ${origin} holds no residents (resident data is off), so only the website is filled`,
+			);
+		}
 		console.log(`seed: demo content added to ${origin}`);
 		return 0;
 	} catch (error) {
@@ -225,7 +254,8 @@ function step(name: string): void {
 	console.log(`seed: ${name}`);
 }
 
-async function fill(api: SeedClient, now: Date): Promise<void> {
+// Answers with the ids of the RTs it made.
+async function fill(api: SeedClient, now: Date): Promise<string[]> {
 	const create = (path: string, body: unknown): Promise<Item> =>
 		api.post<Item>(path, body);
 	const publish = (item: Item): Promise<Item> =>
@@ -285,6 +315,7 @@ async function fill(api: SeedClient, now: Date): Promise<void> {
 		updated_at: profile.updated_at,
 	});
 	const hamlets: HamletNode[] = [];
+	const rtIds: string[] = [];
 	for (const hamlet of REGION) {
 		const node = await api.post<HamletNode>(getCreateHamletUrl(), {
 			name: hamlet.name,
@@ -296,7 +327,11 @@ async function fill(api: SeedClient, now: Date): Promise<void> {
 				{ number: rw.number },
 			);
 			for (const rt of rw.rts) {
-				await api.post(getCreateRegionChildUrl(unit.id), { number: rt });
+				const { id } = await api.post<RegionChild>(
+					getCreateRegionChildUrl(unit.id),
+					{ number: rt },
+				);
+				rtIds.push(id);
 			}
 		}
 	}
@@ -545,6 +580,15 @@ async function fill(api: SeedClient, now: Date): Promise<void> {
 		portrait_asset_id: null,
 		updated_at: welcome.updated_at,
 	});
+	return rtIds;
+}
+
+async function fillResidents(api: SeedClient, rts: string[]): Promise<void> {
+	step("invented residents");
+	for (const family of demoFamilies(rts, DEMO_FAMILIES)) {
+		await api.post(getCreateFamilyUrl(), family);
+	}
+	await api.put(getSetRtCheckUrl(rts[0] as string), { checked: true });
 }
 
 process.exit(await main());
