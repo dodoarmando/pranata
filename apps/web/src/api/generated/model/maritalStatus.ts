@@ -14,9 +14,9 @@ export type MaritalStatus = typeof MaritalStatus[keyof typeof MaritalStatus];
 
 
 export const MaritalStatus = {
-  Single: 'Single',
-  Married: 'Married',
-  Divorced: 'Divorced',
-  Widowed: 'Widowed',
-  Ended: 'Ended',
+  single: 'single',
+  married: 'married',
+  divorced: 'divorced',
+  widowed: 'widowed',
+  ended: 'ended',
 } as const;

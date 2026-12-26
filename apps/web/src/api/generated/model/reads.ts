@@ -13,10 +13,10 @@ export type Reads = typeof Reads[keyof typeof Reads];
 
 
 export const Reads = {
-  L: 'L',
-  D: 'D',
-  A: 'A',
-  Al: 'Al',
-  Ad: 'Ad',
-  Ald: 'Ald',
+  l: 'l',
+  d: 'd',
+  a: 'a',
+  al: 'al',
+  ad: 'ad',
+  ald: 'ald',
 } as const;

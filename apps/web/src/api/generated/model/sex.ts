@@ -10,6 +10,6 @@ export type Sex = typeof Sex[keyof typeof Sex];
 
 
 export const Sex = {
-  Male: 'Male',
-  Female: 'Female',
+  male: 'male',
+  female: 'female',
 } as const;
