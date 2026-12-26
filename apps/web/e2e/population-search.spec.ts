@@ -498,6 +498,17 @@ test("the Family to delete changed meanwhile, so the dialog asks again", async (
 	await expect(ask).toContainText(`Kartini ${name}`);
 	expect((await analyzeAxe(page)).violations).toEqual([]);
 
+	// A press that fails for another reason says so, the warning still there.
+	await page.route(
+		`**${getDeleteFamilyUrl(family.id)}`,
+		(route) => route.abort("connectionreset"),
+		{ times: 1 },
+	);
+	await confirm.click();
+	await expect(
+		ask.getByRole("alert").filter({ hasText: "Koneksi terputus" }),
+	).toBeVisible();
+
 	// Now it goes, though the answer is lost, and the next press finds it gone.
 	const lost = page.waitForEvent("requestfailed");
 	await page.route(
