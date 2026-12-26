@@ -6,6 +6,7 @@ import type {
 } from "@/api/generated/model";
 import { forgetPopulation } from "./forget";
 import {
+	asideOf,
 	beginImport,
 	choicesOf,
 	chooseFile,
@@ -13,8 +14,11 @@ import {
 	familySaved,
 	hasNewChoices,
 	importState,
+	keepOffered,
 	leftToType,
 	openRefused,
+	putAside,
+	takeBack,
 } from "./import-store";
 
 const FILE = new File(["x"], "prodeskel.xls");
@@ -60,7 +64,9 @@ const idsOf = (row: number) => {
 };
 
 describe("the import store", () => {
-	beforeEach(() => chooseFile(FILE));
+	beforeEach(() => {
+		chooseFile(FILE);
+	});
 
 	it("starts each word with what is suggested for it", () => {
 		const hamlet: UnknownWord = {
@@ -127,6 +133,140 @@ describe("the import store", () => {
 		expect(leftToType(importState()).map(({ row }) => row)).toEqual([20]);
 		finish("check", report());
 		expect(leftToType(importState()).map(({ row }) => row)).toEqual([20]);
+	});
+
+	it("counts who has a word by the latest report", () => {
+		finish("check", report({ words: [{ ...COUSIN, people: 21 }] }));
+		finish(
+			"check",
+			report({ words: [{ ...COUSIN, text: "SEPUPU JAUH", people: 5 }] }),
+		);
+		expect(importState().words).toMatchObject([
+			{ text: "SEPUPU JAUH", people: 5 },
+		]);
+	});
+
+	it("offers a chosen word after a take-over while somebody left has it", () => {
+		finish("check", report({ words: [{ ...COUSIN, people: 21 }] }));
+		chooseWord(wordKey(), "relative");
+		const left = refused(18);
+		left.draft.members[1] = { name: "ILHAM", relationship: "relative" };
+		finish("check", report({ words: [], refused: [left] }));
+		// Before anything is taken, everyone in the file still has it.
+		expect(importState().words).toMatchObject([{ people: 21 }]);
+		finish("take", report({ words: [], refused: [left] }));
+		// The API does not say how many of those are left.
+		expect(importState().words).toMatchObject([
+			{ value: "relative", people: null },
+		]);
+		finish(
+			"check",
+			report({ words: [], refused: [refused(18)], ready: 0, notes: [] }),
+		);
+		expect(importState().words).toEqual([]);
+		// Which is no new choice.
+		expect(hasNewChoices(importState())).toBe(false);
+	});
+
+	it("takes back a suggestion that is not on offer", () => {
+		const hamlet: UnknownWord = {
+			list: "hamlet",
+			text: "Mawer",
+			people: 4,
+			suggested: "7d3c",
+		};
+		finish("check", report({ words: [hamlet, COUSIN] }));
+		chooseWord(wordKey(1), "relative");
+		keepOffered("hamlet", ["7d3c"]);
+		expect(importState().words[0]?.value).toBe("7d3c");
+		keepOffered("hamlet", ["91aa"]);
+		expect(importState().words.map(({ value }) => value)).toEqual([
+			"",
+			"relative",
+		]);
+	});
+
+	describe("after a take-over without an answer", () => {
+		const lose = () =>
+			beginImport("take").fail({ text: "", again: true, lost: true });
+
+		beforeEach(() => {
+			finish("check", report());
+		});
+
+		it("tells what it took when the next check finds it recorded", () => {
+			lose();
+			expect(importState().taken).toBeNull();
+			// Typed in between, so not taken.
+			familySaved(18);
+			finish(
+				"check",
+				report({
+					ready: 0,
+					already_recorded: 11,
+					notes: [],
+					refused: [refused(20)],
+				}),
+			);
+			const { taken } = importState();
+			expect(taken).toMatchObject({ families: 10 });
+			expect(taken?.notes).toHaveLength(1);
+			// Only once.
+			finish("check", report({ ready: 0, already_recorded: 11, notes: [] }));
+			expect(importState().taken?.families).toBe(10);
+		});
+
+		it("tells it as well when the User takes again", () => {
+			lose();
+			lose();
+			finish("take", report({ ready: 0, already_recorded: 10, notes: [] }));
+			expect(importState().taken).toMatchObject({
+				families: 10,
+				notes: [{ row: 7 }],
+			});
+		});
+
+		it("says nothing of it when it never arrived", () => {
+			lose();
+			familySaved(18);
+			finish("check", report({ already_recorded: 1, refused: [refused(20)] }));
+			expect(importState().taken).toBeNull();
+			finish("take", report({ already_recorded: 1, refused: [refused(20)] }));
+			expect(importState().taken).toMatchObject({ families: 10 });
+			expect(importState().taken?.notes).toHaveLength(1);
+		});
+
+		it("does not take the twin of a typed Family for a taken one", () => {
+			const twin = (row: number): RefusedFamily => ({
+				...refused(row),
+				problems: [{ code: "family_twice", row, name: "DULLAH" }],
+			});
+			finish("check", report({ ready: 1, refused: [twin(11), twin(15)] }));
+			lose();
+			familySaved(11);
+			// The API recognises both by their head.
+			finish("check", report({ ready: 1, already_recorded: 2, refused: [] }));
+			expect(importState().taken).toBeNull();
+		});
+
+		it("forgets a refusal that was clear", () => {
+			beginImport("take").fail({ text: "", again: false });
+			finish("check", report({ ready: 0, already_recorded: 10 }));
+			expect(importState().taken).toBeNull();
+		});
+	});
+
+	it("puts a Family aside and takes it back, also over another check", () => {
+		finish("check", report());
+		putAside(18);
+		finish("check", report());
+		expect(leftToType(importState()).map(({ row }) => row)).toEqual([20]);
+		expect(asideOf(importState()).map(({ row }) => row)).toEqual([18]);
+		takeBack(18);
+		expect(leftToType(importState())).toHaveLength(2);
+		putAside(18);
+		familySaved(18);
+		expect(asideOf(importState())).toEqual([]);
 	});
 
 	it("gives a Family and its people their ids once", () => {

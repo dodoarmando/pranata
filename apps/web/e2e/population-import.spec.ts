@@ -175,7 +175,9 @@ test("takes the Village over from Prodeskel's file and types the rest", async ({
 	await typeButton(page, "BAMBANG").click();
 	await expect(page.getByLabel("Nama anggota 1")).toHaveValue("BAMBANG");
 	await page.reload();
-	await expect(page.getByText("sudah tidak ada di sini")).toBeVisible();
+	await expect(
+		page.getByText("tidak ada di hasil impor yang sedang terbuka"),
+	).toBeVisible();
 	await page.getByRole("link", { name: "Kembali ke hasil impor" }).click();
 	await expect(
 		page.getByRole("button", { name: "Pilih berkas" }),
@@ -253,11 +255,8 @@ test("a file that cannot be read says why, and another can follow", async ({
 	await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-test("an answer that never came is asked for again and records nobody twice", async ({
-	page,
-}) => {
-	const { api, rts } = await start(page);
-	await choose(page, "prodeskel.xls");
+// Loses the answer of the next take-over, which is recorded all the same.
+async function takeWithoutAnswer(page: Page) {
 	await page.route(
 		"**/api/admin/population/import",
 		async (route) => {
@@ -266,13 +265,90 @@ test("an answer that never came is asked for again and records nobody twice", as
 		},
 		{ times: 1 },
 	);
-	const take = page.getByRole("button", { name: "Ambil 10 keluarga" });
-	await take.click();
+	await page.getByRole("button", { name: "Ambil 10 keluarga" }).click();
 	await page.getByRole("button", { name: "Ambil", exact: true }).click();
 	await expect(page.getByRole("alert")).toContainText("Koneksi terputus");
-	await take.click();
-	await page.getByRole("button", { name: "Ambil", exact: true }).click();
-	await expect(page.getByText("Tidak ada keluarga baru")).toBeVisible();
+}
+
+// What the screen says once 10 Families are taken over.
+async function tellsWhatWasTaken(page: Page) {
+	await expect(page.getByText("10 keluarga sudah diambil")).toHaveCount(1);
+	await expect(page.getByText("sudah tercatat.")).toHaveCount(0);
+	await expect(
+		page.getByRole("heading", { name: "Sudah diambil, tetapi perlu dilihat" }),
+	).toBeVisible();
+	await page.getByRole("button", { name: /^NIK bukan 16 angka/ }).click();
+	await expect(page.getByText("SUMINAH")).toBeVisible();
+}
+
+test("a double press takes the Families over once and says so", async ({
+	page,
+}) => {
+	await start(page);
+	await choose(page, "prodeskel.xls");
+	let sent = 0;
+	page.on("request", (request) => {
+		if (request.url().endsWith("/population/import")) sent += 1;
+	});
+	await page.getByRole("button", { name: "Ambil 10 keluarga" }).click();
+	await page.getByRole("button", { name: "Ambil", exact: true }).dblclick();
 	await counts(page, 0, 5, 10);
+	await tellsWhatWasTaken(page);
+	expect(sent).toBe(1);
+	// The words of those who were taken are settled.
+	await expect(page.getByLabel("Pawang Hujan")).toHaveCount(0);
+	await expect(page.getByLabel("Sepupu Jauh")).toBeVisible();
+});
+
+test("an answer that never came is told by the next take-over", async ({
+	page,
+}) => {
+	const { api, rts } = await start(page);
+	await choose(page, "prodeskel.xls");
+	await takeWithoutAnswer(page);
+	await page.getByRole("button", { name: "Ambil 10 keluarga" }).click();
+	await page.getByRole("button", { name: "Ambil", exact: true }).click();
+	await counts(page, 0, 5, 10);
+	await tellsWhatWasTaken(page);
 	expect(await familiesOf(api, rts[2] as string)).toHaveLength(2);
+});
+
+test("an answer that never came is told by the next check, without typed Families", async ({
+	page,
+}) => {
+	await start(page);
+	await choose(page, "prodeskel.xls");
+	await takeWithoutAnswer(page);
+	await typeButton(page, "NURHAYATI").click();
+	await page.getByLabel("Hubungan anggota 1").selectOption("head");
+	await save(page).click();
+	await counts(page, 10, 4, 1);
+	await page.getByRole("button", { name: "Periksa lagi" }).first().click();
+	await counts(page, 0, 4, 11);
+	await tellsWhatWasTaken(page);
+
+	// Back in the form of the Family that was typed.
+	await page.goBack();
+	await expect(page.getByText("Keluarga ini sudah tersimpan.")).toBeVisible();
+});
+
+test("a Family that needs no typing is put aside and taken back", async ({
+	page,
+}) => {
+	await start(page);
+	await choose(page, "prodeskel-repeats.xls");
+	await counts(page, 2, 7);
+	// The line of totals.
+	await page
+		.getByRole("button", { name: "Lewati Tanpa nama kepala keluarga" })
+		.click();
+	await counts(page, 2, 6);
+	await expect(page.getByText("1 keluarga dilewati")).toBeVisible();
+	await page.getByRole("button", { name: "Lewati HASAN" }).click();
+	await expect(typeButton(page, "YUSUF")).toBeFocused();
+	await page.getByRole("button", { name: /^Dilewati/ }).click();
+	expect((await analyzeAxe(page)).violations).toEqual([]);
+	await page.getByRole("button", { name: "Kembalikan HASAN" }).click();
+	await expect(typeButton(page, "HASAN")).toBeFocused();
+	await counts(page, 2, 6);
 });

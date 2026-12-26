@@ -3,8 +3,9 @@ import { CircleCheckIcon } from "lucide-react";
 import { type Ref, useEffect, useMemo, useRef, useState } from "react";
 import { noteGroups } from "@/admin/population/import-groups";
 import { More, Part } from "@/admin/population/import-parts";
-import { Refused } from "@/admin/population/import-refused";
+import { Aside, Refused } from "@/admin/population/import-refused";
 import {
+	asideOf,
 	hasNewChoices,
 	type ImportState,
 	leftToType,
@@ -28,9 +29,9 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { formatCount } from "@/lib/format-count";
-import type { ImportLabels } from "@/lib/import-labels";
 import {
 	type ImportLabel,
+	type ImportLabels,
 	importLabels,
 	LAYOUT_LABELS,
 } from "@/lib/import-labels";
@@ -53,7 +54,9 @@ export function ImportResult({
 	const term = useHamletTerm();
 	const labels = useMemo(() => importLabels(term), [term]);
 	const left = leftToType(now);
-	const typed = report.refused.length - left.length;
+	const aside = asideOf(now);
+	const typed = report.refused.length - left.length - aside.length;
+	const isAllRecorded = left.length === 0 && aside.length === 0;
 	const { taken, pending } = now;
 	// The button that was pressed is gone by now.
 	const outcome = useRef<HTMLDivElement>(null);
@@ -64,7 +67,14 @@ export function ImportResult({
 	}, [taken]);
 	return (
 		<div className="grid gap-6" aria-busy={pending !== null}>
-			{taken ? <Taken ref={outcome} families={taken.families} /> : null}
+			{taken ? (
+				<Taken
+					ref={outcome}
+					families={taken.families}
+					left={left.length}
+					isAllRecorded={isAllRecorded}
+				/>
+			) : null}
 			<div className="grid gap-3">
 				<dl className="grid gap-3 sm:grid-cols-3">
 					<Count label="Siap diambil" count={report.ready} />
@@ -78,12 +88,16 @@ export function ImportResult({
 					Di berkas {LAYOUT_LABELS[report.layout]} ini ada{" "}
 					{formatCount(report.families)} keluarga, {formatCount(report.people)}{" "}
 					orang.
+					{aside.length > 0
+						? ` ${formatCount(aside.length)} keluarga dilewati.`
+						: null}
 				</p>
 			</div>
 			<TakeButton
 				now={now}
 				ready={report.ready}
 				left={left.length}
+				isAllRecorded={isAllRecorded}
 				onTake={onTake}
 			/>
 			{report.notes.length > 0 ? (
@@ -104,6 +118,7 @@ export function ImportResult({
 			{left.length > 0 ? (
 				<Refused now={now} left={left} labels={labels} onCheck={onCheck} />
 			) : null}
+			{aside.length > 0 ? <Aside families={aside} shown={now.shown} /> : null}
 		</div>
 	);
 }
@@ -122,10 +137,19 @@ function Count({ label, count }: Readonly<{ label: string; count: number }>) {
 	);
 }
 
+const ALL_RECORDED = "Semua keluarga di berkas ini sudah tercatat.";
+
 function Taken({
 	ref,
 	families,
-}: Readonly<{ ref: Ref<HTMLDivElement>; families: number }>) {
+	left,
+	isAllRecorded,
+}: Readonly<{
+	ref: Ref<HTMLDivElement>;
+	families: number;
+	left: number;
+	isAllRecorded: boolean;
+}>) {
 	return (
 		<div
 			ref={ref}
@@ -143,7 +167,11 @@ function Taken({
 						tercatat di RT masing-masing.
 					</>
 				) : (
-					"Tidak ada keluarga baru yang diambil. Semuanya sudah tercatat."
+					<>
+						Tidak ada keluarga baru yang diambil.
+						{left > 0 ? " Yang belum tercatat perlu diketik." : null}
+						{isAllRecorded ? ` ${ALL_RECORDED}` : null}
+					</>
 				)}
 			</p>
 			<ButtonLink
@@ -162,11 +190,13 @@ function TakeButton({
 	now,
 	ready,
 	left,
+	isAllRecorded,
 	onTake,
 }: Readonly<{
 	now: ImportState;
 	ready: number;
 	left: number;
+	isAllRecorded: boolean;
 	onTake: () => void;
 }>) {
 	const [asking, setAsking] = useState(false);
@@ -178,7 +208,9 @@ function TakeButton({
 	if (ready === 0 && pending !== "take") {
 		return now.taken ? null : (
 			<p className="text-sm/relaxed">
-				Belum ada keluarga yang siap diambil dari berkas ini.
+				{isAllRecorded
+					? ALL_RECORDED
+					: "Belum ada keluarga yang siap diambil dari berkas ini."}
 			</p>
 		);
 	}

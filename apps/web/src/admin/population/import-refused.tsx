@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouteContext } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { ProblemList } from "@/admin/population/file-problems";
+import { flushSync } from "react-dom";
 import {
 	eachOnce,
 	isAboutPlace,
@@ -11,11 +11,17 @@ import { More, Part } from "@/admin/population/import-parts";
 import {
 	type ImportState,
 	markOpened,
+	putAside,
 	showMore,
+	takeBack,
 } from "@/admin/population/import-store";
 import { PlacePicker } from "@/admin/population/place-picker";
 import { useVillage } from "@/admin/village-mark";
-import type { ImportCode, RefusedFamily } from "@/api/generated/model";
+import type {
+	ImportCode,
+	ImportLine,
+	RefusedFamily,
+} from "@/api/generated/model";
 import {
 	Accordion,
 	AccordionContent,
@@ -55,8 +61,9 @@ function Families({ count }: Readonly<{ count: number }>) {
 }
 
 const buttonId = (row: number) => `ketik-${row}`;
+const ASIDE_ID = "dilewati";
 
-/** The Families that are left, under what stops each of them. */
+/** The Families that are left to type, under what stops each of them. */
 export function Refused({
 	now,
 	left,
@@ -97,7 +104,7 @@ export function Refused({
 	return (
 		<Part
 			title={`Perlu diketik: ${formatCount(left.length)} keluarga`}
-			description="Tekan Ketik untuk membuka formulir yang sudah berisi data dari berkas. Betulkan yang salah, lalu simpan."
+			description="Tekan Ketik untuk membuka formulir yang sudah berisi data dari berkas. Betulkan yang salah, lalu simpan. Tekan Lewati kalau tidak perlu dicatat."
 		>
 			<Accordion
 				multiple
@@ -140,7 +147,7 @@ export function Refused({
  * scrolls to it.
  */
 function useGoOn(
-	{ opened, report, saved }: ImportState,
+	{ opened, report }: ImportState,
 	groups: readonly RefusedGroup[],
 ): number | null {
 	const hasRw = useVillage()?.settings.region_has_rw ?? true;
@@ -150,7 +157,10 @@ function useGoOn(
 			familiesOf(group.places).map((one) => one.row),
 		);
 		const at = everyone.indexOf(opened);
-		const isLeft = (one: number) => !saved.has(one);
+		const left = new Set(
+			groups.flatMap(({ places }) => familiesOf(places).map(({ row }) => row)),
+		);
+		const isLeft = (one: number) => left.has(one);
 		return (
 			everyone.slice(at).find(isLeft) ??
 			everyone.slice(0, at).reverse().find(isLeft) ??
@@ -262,6 +272,13 @@ function FamilyList({
 		shown[name] ?? FAMILIES_SHOWN,
 		families.findIndex(({ row }) => row === goOn) + 1,
 	);
+	function skip({ row }: RefusedFamily) {
+		const at = families.findIndex((one) => one.row === row);
+		const next = families[at + 1] ?? families[at - 1];
+		flushSync(() => putAside(row));
+		// The button that was pressed is gone.
+		document.getElementById(next ? buttonId(next.row) : ASIDE_ID)?.focus();
+	}
 	return (
 		<div className="grid gap-3">
 			<ul className="divide-y border-t">
@@ -272,6 +289,7 @@ function FamilyList({
 						code={code}
 						labels={labels}
 						onPlace={onPlace}
+						onSkip={skip}
 					/>
 				))}
 			</ul>
@@ -290,14 +308,16 @@ function Family({
 	code,
 	labels,
 	onPlace,
+	onSkip,
 }: Readonly<{
 	family: RefusedFamily;
 	code: ImportCode;
 	labels: ImportLabels;
 	onPlace: (family: RefusedFamily) => void;
+	onSkip: (family: RefusedFamily) => void;
 }>) {
-	const { row, head_name: head, place, draft } = family;
-	const name = head ?? "Tanpa nama kepala keluarga";
+	const { row, draft } = family;
+	const name = headOf(family);
 	// The heading above says what is wrong, and here with whom.
 	const problems = eachOnce(family.problems);
 	const lines = problems.filter(
@@ -315,14 +335,7 @@ function Family({
 	return (
 		<li className="flex items-start gap-4 py-3 text-sm/relaxed last:pb-0">
 			<div className="min-w-0 flex-1">
-				<p className="font-medium wrap-anywhere">{name}</p>
-				<p className="text-muted-foreground">
-					{[
-						place || "Tanpa RT",
-						`${draft.members.length} orang`,
-						`baris ${row}`,
-					].join(" · ")}
-				</p>
+				<WhoAndWhere family={family} />
 				{about.length > 0 ? (
 					<p className="wrap-anywhere">Orangnya: {about.join(", ")}</p>
 				) : null}
@@ -336,35 +349,151 @@ function Family({
 					</p>
 				) : null}
 			</div>
-			{draft.rt_id ? (
-				<ButtonLink
-					{...typing}
-					variant="outline"
-					size="sm"
-					className="scroll-my-24"
-					render={
-						<Link
-							to="/admin/kependudukan/data-awal/rt/$rtId/baru"
-							params={{ rtId: draft.rt_id }}
-							search={{ baris: row }}
-						/>
-					}
-				>
-					Ketik
-				</ButtonLink>
-			) : (
+			<div className="flex shrink-0 gap-1 max-sm:flex-col-reverse">
 				<Button
-					{...typing}
 					type="button"
-					variant="outline"
+					variant="ghost"
 					size="sm"
-					className="scroll-my-24"
-					onClick={() => onPlace(family)}
+					aria-label={`Lewati ${name}`}
+					onClick={() => onSkip(family)}
 				>
-					Ketik
+					Lewati
 				</Button>
-			)}
+				{draft.rt_id ? (
+					<ButtonLink
+						{...typing}
+						variant="outline"
+						size="sm"
+						className="scroll-my-24"
+						render={
+							<Link
+								to="/admin/kependudukan/data-awal/rt/$rtId/baru"
+								params={{ rtId: draft.rt_id }}
+								search={{ baris: row }}
+							/>
+						}
+					>
+						Ketik
+					</ButtonLink>
+				) : (
+					<Button
+						{...typing}
+						type="button"
+						variant="outline"
+						size="sm"
+						className="scroll-my-24"
+						onClick={() => onPlace(family)}
+					>
+						Ketik
+					</Button>
+				)}
+			</div>
 		</li>
+	);
+}
+
+function headOf({ head_name: head }: RefusedFamily): string {
+	return head ?? "Tanpa nama kepala keluarga";
+}
+
+function WhoAndWhere({ family }: Readonly<{ family: RefusedFamily }>) {
+	const { place, draft, row } = family;
+	return (
+		<>
+			<p className="font-medium wrap-anywhere">{headOf(family)}</p>
+			<p className="text-muted-foreground">
+				{[
+					place || "Tanpa RT",
+					`${draft.members.length} orang`,
+					`baris ${row}`,
+				].join(" · ")}
+			</p>
+		</>
+	);
+}
+
+/** The Families that the User will not type, with a way back. */
+export function Aside({
+	families,
+	shown,
+}: Readonly<{
+	families: readonly RefusedFamily[];
+	shown: ImportState["shown"];
+}>) {
+	const count = shown[ASIDE_ID] ?? FAMILIES_SHOWN;
+	function restore(row: number) {
+		flushSync(() => takeBack(row));
+		// Its place in the list may be folded away.
+		const back =
+			document.getElementById(buttonId(row)) ??
+			document.getElementById(ASIDE_ID);
+		back?.focus();
+	}
+	return (
+		<Accordion className="rounded-lg border bg-card">
+			<AccordionItem value={ASIDE_ID}>
+				<AccordionTrigger
+					id={ASIDE_ID}
+					className="scroll-my-24 px-4 py-3"
+					header={(props) => <h3 {...props} />}
+				>
+					<span className="min-w-0 flex-1">Dilewati</span>
+					<Families count={families.length} />
+				</AccordionTrigger>
+				<AccordionContent className="grid gap-3 px-4 pb-4">
+					<p className="max-w-prose text-sm/relaxed text-muted-foreground">
+						Keluarga ini tidak dicatat dari berkas. Tekan Kembalikan kalau
+						ternyata perlu diketik.
+					</p>
+					<ul className="divide-y border-t">
+						{families.slice(0, count).map((family) => (
+							<li
+								key={family.row}
+								className="flex items-start gap-4 py-3 text-sm/relaxed last:pb-0"
+							>
+								<div className="min-w-0 flex-1">
+									<WhoAndWhere family={family} />
+								</div>
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									aria-label={`Kembalikan ${headOf(family)}`}
+									onClick={() => restore(family.row)}
+								>
+									Kembalikan
+								</Button>
+							</li>
+						))}
+					</ul>
+					<More
+						hidden={families.length - count}
+						step={FAMILIES_SHOWN}
+						what="keluarga"
+						onMore={() => showMore(ASIDE_ID, count + FAMILIES_SHOWN)}
+					/>
+				</AccordionContent>
+			</AccordionItem>
+		</Accordion>
+	);
+}
+
+// What is wrong, a line each: "SUMINAH: NIK bukan 16 angka".
+function ProblemList({
+	problems,
+	labels,
+}: Readonly<{ problems: readonly ImportLine[]; labels: ImportLabels }>) {
+	return (
+		<ul className="empty:hidden">
+			{problems.map((line) => (
+				<li key={`${line.row} ${line.code}`} className="wrap-anywhere">
+					{labels[line.code].family
+						? null
+						: `${line.name ?? `Baris ${line.row}`}: `}
+					{labels[line.code].title}
+				</li>
+			))}
+		</ul>
 	);
 }
 
