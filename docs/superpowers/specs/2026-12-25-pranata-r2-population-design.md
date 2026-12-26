@@ -267,25 +267,28 @@ None of them changes how many people the Village has; D-81 says how they show in
 
 *Check:* a test per refusal, and of the undo.
 
-**D-79 Import before the lock.** Spreadsheet files fill Data awal: Prodeskel's list of family members, OpenSID's resident sheet, and the list the regency's civil registry exports from SIAK (Appendix B). Amended on 2026-12-25: Prodeskel's export turned out to be usable, so import moves from R2-D to R2-B and Prodeskel comes first.
+**D-79 Import before the lock.** Spreadsheet files fill Data awal: Prodeskel's list of family members, OpenSID's resident sheet, and the list the regency's civil registry exports from SIAK (Appendix B). Amended on 2026-12-25: Prodeskel's export turned out to be usable, so import moves from R2-D to R2-B and Prodeskel comes first. Amended on 2026-12-26: the table below says when a Family counts as recorded, and what happens to people who stand in the file twice.
 
 - A file is checked first, which writes nothing, and answers with a line per problem. Families without a problem that stops them are then taken over in one step; the others are listed for typing, and open in the family screen filled with what the file holds.
-- The file is read and discarded, at the check and again at the take-over. Checking the same file later is safe: Families that are already recorded are recognised and left alone.
+- The file is read and discarded, at the check and again at the take-over, in a process of its own with limits on memory and time, because a small file can ask for more memory than the server has. Checking the same file later is safe: Families that are already recorded are recognised and left alone.
 - Imported Families still go through D-77. After the lock there is no import.
 
 What a problem does:
 
 | In the file | What happens |
 |---|---|
-| A NIK or family card number stored as a number | The whole file is refused with the reason: Excel keeps 15 digits, so the last one is already lost |
+| A NIK or family card number stored as a number | The whole file is refused with the reason: Excel keeps 15 digits, so the last one is already lost. A row without a person's name, such as a line of totals, may hold numbers |
 | Family without a head, or with two; one family card number at two RTs; an RT that Wilayah does not have; a person without a name, sex or relationship; a NIK that is already recorded in another Family | The Family is not taken over and is listed for typing |
-| A Family that is already recorded, typed or taken over earlier | It is counted and left alone |
-| A NIK that does not have 16 digits, stands twice in the file, or equals a family card number; a family card number that does not have 16 digits | The Family is taken over and that number stays empty, because "not known yet" is allowed and a wrong number is not. Where a NIK stands twice, both stay empty: the file does not say whose it is |
-| A birth date that cannot be read, lies in the future, or is missing; a word in a list that nobody matched | The Family is taken over and that field stays empty |
+| A Family that is already recorded, typed or taken over earlier: its card number is; or all its usable NIKs are in one Family that has the same head and no other card number; or it has no usable number, and its RT has a head with the same name and birth date (when nobody knows the birth date, every member's name has to agree) | It is counted and left alone |
+| A head with the name and birth date of one recorded in the same RT, while one of the two has no NIK | The Family is not taken over and is listed for typing: a person decides whether it is the same |
+| One person at two places in the file: the same NIK with the same name, such as a married child still on the parents' card; or two Families whose heads have the same RT, name and birth date and no differing NIKs | None of these Families is taken over; all are listed for typing with what the file holds |
+| Rows of one Family with the same name, birth date and relationship, and no differing NIKs | They are one person, taken over once and reported |
+| A NIK that does not have 16 digits, stands in the file under different names, or equals a family card number; a family card number that does not have 16 digits | The Family is taken over and that number stays empty, because "not known yet" is allowed and a wrong number is not. Where two people have one NIK, both stay empty: the file does not say whose it is. A NIK that is recorded already is compared first |
+| A birth date that cannot be read, lies in the future, or is missing; a cell that holds an error; a word in a list that nobody matched | The Family is taken over and that field stays empty |
 | A birth date or sex that differs from the NIK | Both are taken over as they stand, and the person can be found by it (D-72 warns and does not block) |
 | Age | Never read. Prodeskel computes it once and lets it go stale; Pranata computes it from the birth date |
 
-- **Words the file spells its own way.** Hamlets come in several spellings, and Prodeskel's lists are longer than the family card's. Pranata matches what it knows, without regard to capitals, spaces and punctuation, and shows every other word once, with the number of people it concerns and a list to choose from. In a Village with RWs the RW and RT lead to the place; the Hamlet's name is then only compared, and a difference is reported.
+- **Words the file spells its own way.** Hamlets come in several spellings, and Prodeskel's lists are longer than the family card's. Pranata matches what it knows, without regard to capitals, spaces and punctuation, and shows every other word once, with the number of people it concerns and a list to choose from. A name that two Hamlets share but for the word *Dusun* is asked about too. In a Village with RWs the RW and RT lead to the place; the Hamlet's name is then only compared, and a difference is reported.
 - **What the file does not have** (father's and mother's name, scripts the person can read) stays empty and stops nothing.
 - **Not read:** blood type and ethnicity (D-63), and everything else that D-63 does not name.
 
