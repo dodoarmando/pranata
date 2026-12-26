@@ -175,6 +175,17 @@ describe("the import store", () => {
 		expect(importState().words[0]?.hidden).toBeFalsy();
 	});
 
+	it("says nothing of who has a word until a check follows a take-over", () => {
+		finish("check", report({ words: [{ ...COUSIN, people: 21 }] }));
+		// The answer of a take-over still counts everyone it took.
+		finish("take", report({ words: [{ ...COUSIN, people: 21 }] }));
+		expect(importState().words).toMatchObject([{ people: null }]);
+		beginImport("check").fail(null);
+		expect(importState().words).toMatchObject([{ people: null }]);
+		finish("check", report({ words: [{ ...COUSIN, people: 3 }] }));
+		expect(importState().words).toMatchObject([{ people: 3 }]);
+	});
+
 	it("keeps what concerns the file itself apart from what was taken", () => {
 		const assumed = { code: "citizenship_assumed", row: 0 } as const;
 		const gone = { code: "not_living_here", row: 5, name: "KASNO" } as const;
