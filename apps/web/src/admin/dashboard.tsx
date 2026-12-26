@@ -4,6 +4,7 @@ import { type ReactNode, useId } from "react";
 import { useTimeZone } from "@/admin/content/use-time-zone";
 import { type AdminPath, iconOf } from "@/admin/nav";
 import { AdminPage, PageError } from "@/admin/page";
+import { checkCounts } from "@/admin/population/progress-table";
 import { useGetDashboard } from "@/api/generated/dashboard/dashboard";
 import type {
 	ContentKind,
@@ -278,8 +279,8 @@ function InitialData({
 }: Readonly<{ progress: Progress; term: string }>) {
 	const { rts } = progress;
 	// Without a Family there is nothing to check (D-78).
-	const filled = rts.filter((rt) => rt.families > 0);
-	const open = filled.filter((rt) => !rt.checked_at);
+	const open = rts.filter((rt) => rt.families > 0 && !rt.checked_at);
+	const { filled, changed } = checkCounts(rts);
 	const more = open.length - RTS_SHOWN;
 	return (
 		<Panel
@@ -297,14 +298,15 @@ function InitialData({
 				<p className="px-4 py-3 text-muted-foreground">
 					Isi RW dan RT di menu Wilayah dulu
 				</p>
-			) : filled.length === 0 ? (
+			) : filled === 0 ? (
 				<p className="px-4 py-3 text-muted-foreground">
 					Belum ada keluarga yang dicatat.
 				</p>
 			) : open.length === 0 ? (
 				<p className="flex items-center gap-3 px-4 py-3 text-muted-foreground">
 					<CircleCheckIcon aria-hidden="true" className="size-4 shrink-0" />
-					Semua RT yang berisi sudah diperiksa.
+					Semua RT yang berisi sudah diperiksa
+					{changed > 0 ? `, ${changed} berubah sejak diperiksa` : null}.
 				</p>
 			) : (
 				<ul className="divide-y">

@@ -25,6 +25,26 @@ export function missingText(missing: Missing): string | null {
 	return parts.length > 0 ? parts.join(", ") : null;
 }
 
+/**
+ * How the RTs stand with their check on paper. One without Families is not
+ * counted: there is nothing to check (D-78).
+ */
+export function checkCounts(rts: readonly RtProgress[]): {
+	filled: number;
+	checked: number;
+	// Ticked, but no longer what the RT head saw.
+	changed: number;
+} {
+	const filled = rts.filter((rt) => rt.families > 0);
+	const ticked = filled.filter((rt) => rt.checked_at);
+	const changed = ticked.filter((rt) => rt.changed_since_check).length;
+	return {
+		filled: filled.length,
+		checked: ticked.length - changed,
+		changed,
+	};
+}
+
 /** "Sudah, hari ini 08.30" */
 function checkedText(checkedAt: string, timeZone: string): string {
 	const time = formatAuditTime(checkedAt, timeZone).replace(",", "");
