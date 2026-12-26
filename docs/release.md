@@ -243,13 +243,12 @@ release pull request.
    start with `load:` into the pull request. The `compat` job signs in a User
    with `resident.write` on the previous release, 0.10.0, and both `infra-vm`
    jobs check that `pranata_resident_data` reaches the API.
-3. **Staging runs with `pranata_resident_data: demo` and was filled**, once by
-   the import of the synthetic
+3. **Staging runs with `pranata_resident_data: demo` and was filled.** First
+   give it the places of the synthetic file under Wilayah: after the demo seed,
+   add RT 3 under RW 1 and RT 1 under RW 2. Then fill it once by the import of
    [`prodeskel.xls`](../apps/api/tests/fixtures/import/prodeskel.xls) and once
    by typing five Families from invented family cards. Write down the minutes
-   per Family. Every NIK and family card number typed starts with `99`. Under
-   Wilayah, staging needs the file's places first: after the demo seed, add RT 3
-   under RW 1 and RT 1 under RW 2.
+   per Family. Every NIK and family card number typed starts with `99`.
 4. **Deploy and rollback work on staging.** Back up first. Then `just deploy
    staging <new release>` and `just rollback staging`; a User with
    `resident.write` can sign in after the rollback. Deploy the new release again
@@ -261,10 +260,15 @@ release pull request.
    both if the menu or the buttons differ.
 7. **The guide's list [Before the first real
    resident](../infra/README.md#before-the-first-real-resident) is complete for
-   the first village** before its `real` switch is turned on.
+   the first village** before anyone types or imports the first resident.
 8. **The maintainer imports the real file there, and only there.** Not on
    staging or on a developer's computer, and nothing of it, not even a count,
    enters this repository or a pull request.
+9. **SIAK's `Status` words are checked, if a village with a SIAK file turns
+   up.** Compare them with [Appendix
+   B](superpowers/specs/2026-12-25-pranata-r2-population-design.md#appendix-b-files-the-import-reads)
+   of the R2 design: they were not seen in a real file. The file itself stays
+   with the village.
 
 ## The first release was pinned to 0.1.0
 
