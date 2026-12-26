@@ -25,6 +25,12 @@ export function missingText(missing: Missing): string | null {
 	return parts.length > 0 ? parts.join(", ") : null;
 }
 
+/** "Sudah, hari ini 08.30" */
+function checkedText(checkedAt: string, timeZone: string): string {
+	const time = formatAuditTime(checkedAt, timeZone).replace(",", "");
+	return `Sudah, ${time.charAt(0).toLowerCase()}${time.slice(1)}`;
+}
+
 function CheckState({
 	rt,
 	timeZone,
@@ -33,7 +39,9 @@ function CheckState({
 	return rt.changed_since_check ? (
 		<Badge variant="warning">Berubah sejak diperiksa</Badge>
 	) : (
-		<Badge variant="positive">{formatAuditTime(rt.checked_at, timeZone)}</Badge>
+		<Badge variant="secondary" className="bg-muted">
+			{checkedText(rt.checked_at, timeZone)}
+		</Badge>
 	);
 }
 
@@ -80,7 +88,9 @@ export function ProgressTable({ rts }: Readonly<{ rts: RtProgress[] }>) {
 		{
 			header: "Diperiksa",
 			labelled: true,
-			cell: (rt) => <CheckState rt={rt} timeZone={timeZone} />,
+			// Without a Family there is nothing to check.
+			cell: (rt) =>
+				rt.families > 0 ? <CheckState rt={rt} timeZone={timeZone} /> : null,
 		},
 	];
 	return byHamlet(rts).map((hamlet) => (

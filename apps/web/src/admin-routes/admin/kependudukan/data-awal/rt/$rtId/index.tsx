@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { useTimeZone } from "@/admin/content/use-time-zone";
 import { type DataColumn, DataTable } from "@/admin/data-table";
@@ -22,6 +23,14 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { formatAuditTime } from "@/lib/audit-time";
 import { can } from "@/lib/permissions";
@@ -158,6 +167,7 @@ function CheckTick({
 	const check = useSetRtCheck();
 	const missing = missingText(rt.missing);
 	const { checked_at: checkedAt } = rt;
+	const [clearing, setClearing] = useState(false);
 
 	async function tick(checked: boolean) {
 		try {
@@ -185,7 +195,9 @@ function CheckTick({
 					<Checkbox
 						checked={Boolean(checkedAt)}
 						disabled={!canWrite || check.isPending}
-						onCheckedChange={(checked) => void tick(checked === true)}
+						onCheckedChange={(checked) =>
+							checked ? void tick(true) : setClearing(true)
+						}
 					/>
 					Sudah diperiksa ketua RT
 				</Label>
@@ -214,6 +226,35 @@ function CheckTick({
 					) : null}
 				</div>
 			) : null}
+			<Dialog open={clearing} onOpenChange={setClearing}>
+				<DialogContent>
+					<DialogHeader>
+						<DialogTitle>Cabut tanda sudah diperiksa?</DialogTitle>
+						<DialogDescription>
+							Waktu pemeriksaannya ikut hilang dan tidak dapat dikembalikan.
+						</DialogDescription>
+					</DialogHeader>
+					<DialogFooter>
+						<Button
+							type="button"
+							variant="outline"
+							onClick={() => setClearing(false)}
+						>
+							Batal
+						</Button>
+						<Button
+							type="button"
+							variant="destructive"
+							onClick={() => {
+								setClearing(false);
+								void tick(false);
+							}}
+						>
+							Cabut tanda
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
 		</div>
 	);
 }

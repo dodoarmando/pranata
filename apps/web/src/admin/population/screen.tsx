@@ -12,6 +12,8 @@ interface Head {
 	title: ReactNode;
 	description?: ReactNode;
 	actions?: ReactNode;
+	// As in `AdminPage`.
+	wide?: boolean;
 	children: ReactNode;
 }
 
@@ -31,14 +33,15 @@ export function PopulationScreen({
 	);
 }
 
-function Frame({ title, description, actions, children }: Readonly<Head>) {
+function Frame({ title, children, ...head }: Readonly<Head>) {
 	const { session } = useRouteContext({ from: "/admin" });
 	const client = useQueryClient();
 	useEffect(() => rememberClient(client), [client]);
 
 	if (session.resident_data === "off") {
 		return (
-			<AdminPage title={title}>
+			// Not `title`, which may read the API.
+			<AdminPage title="Kependudukan">
 				<PageError>{messageFor("resident_data_disabled")}</PageError>
 			</AdminPage>
 		);
@@ -57,8 +60,7 @@ function Frame({ title, description, actions, children }: Readonly<Head>) {
 					title
 				)
 			}
-			description={description}
-			actions={actions}
+			{...head}
 		>
 			{children}
 		</AdminPage>
