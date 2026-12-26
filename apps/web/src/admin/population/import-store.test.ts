@@ -163,9 +163,16 @@ describe("the import store", () => {
 			"check",
 			report({ words: [], refused: [refused(18)], ready: 0, notes: [] }),
 		);
-		expect(importState().words).toEqual([]);
-		// Which is no new choice.
+		// Out of sight, but still sent: a Family without a usable number is
+		// recognised as recorded only through what was chosen for it.
+		expect(importState().words).toMatchObject([{ hidden: true }]);
+		expect(choicesOf(importState())).toEqual([
+			{ list: "relationship", text: "Sepupu Jauh", value: "relative" },
+		]);
 		expect(hasNewChoices(importState())).toBe(false);
+		// Asked about again, it is shown again.
+		finish("check", report({ words: [COUSIN], refused: [refused(18)] }));
+		expect(importState().words[0]?.hidden).toBeFalsy();
 	});
 
 	it("keeps what concerns the file itself apart from what was taken", () => {
