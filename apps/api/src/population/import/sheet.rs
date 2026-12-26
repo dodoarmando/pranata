@@ -449,8 +449,13 @@ impl Sheets {
     }
 
     fn found(self) -> Found {
-        self.list
-            .ok_or_else(|| self.problem.unwrap_or(FileProblem::LayoutUnknown))
+        match (self.list, self.problem) {
+            // Without people in the list, what kept another sheet from being
+            // read says more than an empty report.
+            (Some((_, listing)), Some(problem)) if listing.people.is_empty() => Err(problem),
+            (Some(found), _) => Ok(found),
+            (None, problem) => Err(problem.unwrap_or(FileProblem::LayoutUnknown)),
+        }
     }
 }
 
@@ -706,6 +711,18 @@ mod tests {
             ),
             Err(FileProblem::NumberStoredAsNumber)
         );
+    }
+
+    #[test]
+    fn a_list_without_people_does_not_hide_why_another_cannot_be_read() {
+        let mut sheets = Sheets::default();
+        sheets
+            .add(ImportLayout::Prodeskel, Ok(Listing::default()))
+            .unwrap();
+        sheets
+            .add(ImportLayout::Prodeskel, Err(FileProblem::ColumnsMissing))
+            .unwrap();
+        assert_eq!(sheets.found().err(), Some(FileProblem::ColumnsMissing));
     }
 
     #[test]
