@@ -62,6 +62,12 @@ describe("importLabels", () => {
 		}
 	});
 
+	it("sends the User to look for a recorded head in every RT", () => {
+		const { refused } = labels.head_recorded;
+		expect(refused).toContain("RT lain");
+		expect(refused).toContain("Keluarga atau Penduduk");
+	});
+
 	it("tells which lines are about the file and not about a Family", () => {
 		expect([...ABOUT_THE_FILE].sort()).toEqual([
 			"citizenship_assumed",
