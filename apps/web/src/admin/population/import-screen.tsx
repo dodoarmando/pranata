@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { TriangleAlertIcon } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { toast } from "sonner";
 import { errorMessage } from "@/admin/government/error-message";
 import { refreshPopulation } from "@/admin/population/forget";
@@ -9,6 +9,7 @@ import {
 	beginImport,
 	choicesOf,
 	chooseFile,
+	type ImportFailure,
 	type ImportState,
 	importState,
 	leftToType,
@@ -32,8 +33,29 @@ const TIMEOUT_MS = 5 * 60_000;
 const TAKE_LOST =
 	"Koneksi terputus sebelum ada jawaban. Tekan Ambil sekali lagi: keluarga yang sudah tercatat tidak akan tercatat dua kali.";
 
-function refuse(code: string): void {
-	beginImport("check").fail({ text: messageFor(code), again: false });
+const CHECK_LOST = "Koneksi terputus, jadi berkas belum diperiksa. Coba lagi.";
+const TOO_LARGE =
+	"Berkas ini lebih besar dari 10 MB. Gunakan berkas asli dari aplikasinya, tanpa diubah.";
+const CHOICE_GONE =
+	"Ada pilihan di Cocokkan yang sudah tidak berlaku. Pilih lagi, lalu tekan Periksa lagi.";
+
+function refuse(text: string): void {
+	beginImport("check").fail({ text, again: false });
+}
+
+function failureOf(kind: "check" | "take", error: unknown): ImportFailure {
+	const answer = error instanceof ApiError ? error : null;
+	// Without a word from the API itself nobody knows how far it came.
+	if (!answer || (answer.status >= 500 && !answer.problem)) {
+		return kind === "take"
+			? { text: TAKE_LOST, again: true, lost: true }
+			: { text: CHECK_LOST, again: true };
+	}
+	let text = errorMessage(answer);
+	if (answer.messageCode === "file_too_large") text = TOO_LARGE;
+	if (answer.problem?.errors?.[0]?.field === "choices") text = CHOICE_GONE;
+	// Below 500 the API has read the request and will not have it.
+	return { text, again: answer.status >= 500 };
 }
 
 /** Sends the chosen file. The answers go to the store, whatever is on screen. */
@@ -57,36 +79,45 @@ function useImportRequests() {
 		gcTime: 0,
 	});
 
-	async function request(kind: "check" | "take") {
+	// On another screen the User would not learn how it ended.
+	const mounted = useRef(true);
+	useEffect(() => {
+		mounted.current = true;
+		return () => {
+			mounted.current = false;
+		};
+	}, []);
+
+	async function request(kind: "check" | "take", isQuiet = false) {
 		const now = importState();
-		if (!now.file) return;
+		// One at a time: of two take-overs the first answer, which says what was
+		// taken, would be dropped.
+		if (!now.file || now.pending) return;
 		const choices = JSON.stringify(choicesOf(now));
 		const { finish, fail } = beginImport(kind);
+		let isTaken = false;
 		try {
 			const report = await send.mutateAsync({
 				kind,
 				form: { file: now.file, choices },
 			});
-			if (finish(report) && kind === "take") {
+			isTaken = finish(report) && kind === "take";
+			if (isTaken && !mounted.current) {
 				toast.success(`${formatCount(report.ready)} keluarga sudah diambil.`);
 			}
 		} catch (error) {
-			const lost = kind === "take" ? TAKE_LOST : messageFor("connection_lost");
-			const answered = error instanceof ApiError;
-			fail({
-				text: answered ? errorMessage(error) : lost,
-				// Below that the API has read the request and will not have it.
-				again: !answered || error.status >= 500,
-			});
+			fail(isQuiet ? null : failureOf(kind, error));
 		}
 		if (kind === "take") refreshPopulation(client);
+		// The answer still has the words of everyone who was taken.
+		if (isTaken) await request("check", true);
 	}
 
 	async function choose([file]: File[]) {
 		if (!file) return;
 		if (file.size > FILE_BYTES_MAX) {
 			chooseFile(file);
-			refuse("file_too_large");
+			refuse(TOO_LARGE);
 			return;
 		}
 		try {
@@ -97,7 +128,7 @@ function useImportRequests() {
 			chooseFile(new File([await file.arrayBuffer()], file.name));
 		} catch {
 			chooseFile(file);
-			refuse("file_unreadable");
+			refuse(messageFor("file_unreadable"));
 			return;
 		}
 		await request("check");
@@ -114,7 +145,7 @@ function useImportRequests() {
 export function ImportSteps() {
 	const now = useImportState();
 	const { choose, check, take } = useImportRequests();
-	const { file, report, words, pending, failure } = now;
+	const { file, report, words, taken, pending, failure } = now;
 	return (
 		<>
 			<Step number={1} title="Pilih berkas">
@@ -157,7 +188,11 @@ export function ImportSteps() {
 				<Step
 					number={2}
 					title="Cocokkan"
-					description="Kata-kata ini ditulis lain di berkas. Pilih artinya, lalu tekan Periksa lagi."
+					description={
+						taken
+							? "Pranata belum mengenal kata-kata ini. Pilihan Anda hanya berlaku untuk keluarga yang belum diambil."
+							: "Pranata belum mengenal kata-kata ini. Pilih artinya, lalu tekan Periksa lagi."
+					}
 				>
 					<ImportWords now={now} onCheck={check} />
 				</Step>
@@ -179,19 +214,29 @@ export function ImportSteps() {
 
 // The counts are far down when the file has many words of its own.
 function statusOf(now: ImportState): string | null {
-	const { report, pending } = now;
+	const { report, pending, failure } = now;
 	if (pending === "check") {
 		return "Memeriksa berkas… Berkas dengan ribuan orang bisa makan waktu sampai satu menit.";
 	}
 	if (pending === "take") return "Mengambil keluarga dari berkas…";
-	return report
+	return report && !failure
 		? `Selesai diperiksa: ${formatCount(report.ready)} keluarga siap diambil, ${formatCount(leftToType(now).length)} perlu diketik.`
 		: null;
 }
 
 function Failure({ children }: Readonly<{ children: ReactNode }>) {
+	const text = useRef<HTMLParagraphElement>(null);
+	// The button that was pressed may stand a screen away.
+	useEffect(() => {
+		// Newer browsers answer with a promise, which is no clean-up.
+		void text.current?.scrollIntoView({ block: "nearest" });
+	}, []);
 	return (
-		<p role="alert" className="text-sm/relaxed text-destructive">
+		<p
+			ref={text}
+			role="alert"
+			className="scroll-my-24 text-sm/relaxed text-destructive"
+		>
 			{children}
 		</p>
 	);

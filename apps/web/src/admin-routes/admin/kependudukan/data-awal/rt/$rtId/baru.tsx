@@ -110,17 +110,17 @@ function RefusedFamilyForm({
 		};
 	});
 	useEffect(() => markOpened(row), [row]);
+	if (saved) {
+		return <p className="text-sm/relaxed">Keluarga ini sudah tersimpan.</p>;
+	}
 	if (!family || !draft) {
 		return (
 			<p className="text-sm/relaxed">
-				Isi berkasnya sudah tidak ada di sini, karena halaman ini dimuat ulang.
-				Kembali ke hasil impor dan pilih lagi berkasnya. Keluarga yang sudah
+				Keluarga ini tidak ada di hasil impor yang sedang terbuka. Kembali ke
+				hasil impor, dan pilih lagi berkasnya kalau diminta. Keluarga yang sudah
 				tersimpan tidak akan tercatat dua kali.
 			</p>
 		);
-	}
-	if (saved) {
-		return <p className="text-sm/relaxed">Keluarga ini sudah tersimpan.</p>;
 	}
 	return (
 		<>

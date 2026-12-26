@@ -1,8 +1,11 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { errorMessage } from "@/admin/government/error-message";
+import { PageError, PageLoading } from "@/admin/page";
 import {
 	chooseWord,
 	hasNewChoices,
 	type ImportState,
+	keepOffered,
 	type Word,
 } from "@/admin/population/import-store";
 import { useHamletTerm } from "@/admin/population/place-picker";
@@ -40,9 +43,29 @@ export function ImportWords({
 	onCheck,
 }: Readonly<{ now: ImportState; onCheck: () => void }>) {
 	const term = useHamletTerm();
-	const options = useOptions();
+	const { options, error, retry } = useOptions();
 	const { words, pending } = now;
 	const changed = hasNewChoices(now);
+	// The API may suggest a Hamlet that no Family can be recorded in.
+	useEffect(() => {
+		if (!options || pending) return;
+		const values = options.hamlet.map(({ value }) => value);
+		keepOffered("hamlet", values);
+	}, [options, pending]);
+	if (!options) {
+		return error ? (
+			<div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+				<PageError>
+					Daftar pilihan belum bisa dimuat. {errorMessage(error)}
+				</PageError>
+				<Button type="button" variant="outline" size="sm" onClick={retry}>
+					Muat lagi
+				</Button>
+			</div>
+		) : (
+			<PageLoading />
+		);
+	}
 	return (
 		<div className="grid gap-5">
 			{byList(words).map(([list, ofList]) => (
@@ -72,9 +95,11 @@ export function ImportWords({
 									className="flex flex-wrap items-baseline gap-x-3"
 								>
 									<span className="font-medium wrap-anywhere">{word.text}</span>
-									<span className="text-muted-foreground">
-										{formatCount(word.people)} orang
-									</span>
+									{word.people === null ? null : (
+										<span className="text-muted-foreground">
+											{formatCount(word.people)} orang
+										</span>
+									)}
 								</label>
 								<NativeSelect
 									id={word.key}
@@ -115,20 +140,25 @@ export function ImportWords({
 	);
 }
 
-function useOptions(): Record<WordList, Option[]> {
-	const lists = useGetPopulationLists({
+function useOptions(): {
+	// `null` until both answers are there.
+	options: Record<WordList, Option[]> | null;
+	error: unknown;
+	retry: () => void;
+} {
+	const listsQuery = useGetPopulationLists({
 		query: { staleTime: Number.POSITIVE_INFINITY },
-	}).data;
-	const rts = useGetPopulationProgress().data?.rts;
-	return useMemo(() => {
+	});
+	const progress = useGetPopulationProgress();
+	const lists = listsQuery.data;
+	const rts = progress.data?.rts;
+	const options = useMemo(() => {
+		if (!lists || !rts) return null;
 		const list = (name: keyof PopulationLists): Option[] =>
-			(lists?.[name] ?? []).map(({ value, label }) => ({
-				value: String(value),
-				label,
-			}));
+			lists[name].map(({ value, label }) => ({ value: String(value), label }));
 		// One without an RT in use can hold no Family.
 		const hamlets = new Map(
-			rts?.map(({ place }) => [place.hamlet_id, place.hamlet]),
+			rts.map(({ place }) => [place.hamlet_id, place.hamlet]),
 		);
 		return {
 			hamlet: [...hamlets].map(([value, label]) => ({ value, label })),
@@ -140,4 +170,12 @@ function useOptions(): Record<WordList, Option[]> {
 			citizenship: list("citizenship"),
 		};
 	}, [lists, rts]);
+	return {
+		options,
+		error: listsQuery.error ?? progress.error,
+		retry: () => {
+			if (!lists) void listsQuery.refetch();
+			if (!rts) void progress.refetch();
+		},
+	};
 }
