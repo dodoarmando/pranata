@@ -168,6 +168,16 @@ describe("the import store", () => {
 		expect(hasNewChoices(importState())).toBe(false);
 	});
 
+	it("keeps what concerns the file itself apart from what was taken", () => {
+		const assumed = { code: "citizenship_assumed", row: 0 } as const;
+		const gone = { code: "not_living_here", row: 5, name: "KASNO" } as const;
+		const notes = [assumed, gone, ...report().notes];
+		finish("check", report({ notes }));
+		finish("take", report({ notes }));
+		expect(importState().report?.notes).toEqual([assumed, gone]);
+		expect(importState().taken?.notes).toEqual(report().notes);
+	});
+
 	it("takes back a suggestion that is not on offer", () => {
 		const hamlet: UnknownWord = {
 			list: "hamlet",
