@@ -30,6 +30,40 @@ const NOTES_MAX: usize = 500;
 /// Nobody a Village can record was born earlier; a typing mistake was.
 const FIRST_BIRTH_YEAR: i32 = 1900;
 
+/// As many digits as a NIK or a family card number has.
+const NUMBER_DIGITS: usize = 16;
+
+/// Whether a text holds a whole number, however it was spaced out.
+fn holds_number(text: &str) -> bool {
+    let mut digits = 0;
+    for character in text.chars() {
+        if character.is_numeric() {
+            digits += 1;
+            if digits == NUMBER_DIGITS {
+                return true;
+            }
+        } else if !(character.is_whitespace() || matches!(character, '.' | '-')) {
+            digits = 0;
+        }
+    }
+    false
+}
+
+/// A text the User is free to write. It may hold no NIK or family card number,
+/// which would be shown and printed unmasked (D-68, D-77).
+fn free_text(
+    field: &str,
+    value: Option<String>,
+    max: usize,
+    errors: &mut Vec<FieldError>,
+) -> Option<String> {
+    let text = optional_text(field, value, max, errors);
+    if text.as_deref().is_some_and(holds_number) {
+        errors.push(invalid(field, "number_in_text"));
+    }
+    text
+}
+
 /// How a field error names a field of one member.
 fn at(index: usize, field: &str) -> String {
     format!("members.{index}.{field}")
@@ -81,7 +115,7 @@ pub(in crate::population) fn checked_member(
     today: Date,
     errors: &mut Vec<FieldError>,
 ) -> Member {
-    let name = optional_text(&at(index, "name"), Some(input.name), NAME_MAX, errors);
+    let name = free_text(&at(index, "name"), Some(input.name), NAME_MAX, errors);
     if name.is_none() {
         errors.push(invalid(&at(index, "name"), "required"));
     }
@@ -106,7 +140,7 @@ pub(in crate::population) fn checked_member(
             today,
             errors,
         ),
-        birth_place: optional_text(
+        birth_place: free_text(
             &at(index, "birth_place"),
             input.birth_place,
             NAME_MAX,
@@ -118,19 +152,19 @@ pub(in crate::population) fn checked_member(
         occupation: input.occupation,
         marital_status: input.marital_status,
         reads: input.reads,
-        father_name: optional_text(
+        father_name: free_text(
             &at(index, "father_name"),
             input.father_name,
             NAME_MAX,
             errors,
         ),
-        mother_name: optional_text(
+        mother_name: free_text(
             &at(index, "mother_name"),
             input.mother_name,
             NAME_MAX,
             errors,
         ),
-        notes: optional_text(&at(index, "notes"), input.notes, NOTES_MAX, errors),
+        notes: free_text(&at(index, "notes"), input.notes, NOTES_MAX, errors),
     };
     Member {
         id: input.id,
@@ -152,7 +186,7 @@ pub(in crate::population) fn checked(
             invalid("card_number", "card_number_format"),
             errors,
         ),
-        address: optional_text("address", input.address, ADDRESS_MAX, errors),
+        address: free_text("address", input.address, ADDRESS_MAX, errors),
     };
     if input.members.len() > MEMBERS_MAX {
         errors.push(invalid("members", "too_many_items"));
