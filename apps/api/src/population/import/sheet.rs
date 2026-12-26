@@ -406,9 +406,9 @@ pub(super) fn read(file: &[u8]) -> Found {
 /// The answer once the layout is known: its people, or what is wrong.
 pub(super) type Found = Result<(ImportLayout, Listing), FileProblem>;
 
-/// What the sheets looked at so far come to. The first that a layout reads is
-/// the file's list; a second one of the same layout with people in it refuses
-/// the file. A sheet that lacks columns, such as the codes beside `OpenSID`'s
+/// What the sheets looked at so far come to. The first that a layout reads with
+/// people in it is the file's list; a second one of the same layout with people
+/// refuses the file. A sheet that lacks columns, such as the codes beside `OpenSID`'s
 /// template, is no list.
 #[derive(Default)]
 struct Sheets {
@@ -427,6 +427,14 @@ impl Sheets {
             }
             (None, Ok(listing)) => self.list = Some((layout, listing)),
             (None, Err(problem)) => return Err(problem),
+            // A list without people, such as an unused template, gives way to
+            // one with some.
+            (Some((_, kept)), read) if kept.people.is_empty() => {
+                let listing = read?;
+                if !listing.people.is_empty() {
+                    self.list = Some((layout, listing));
+                }
+            }
             (Some((first, _)), read) if *first == layout => match read {
                 Ok(listing) if listing.people.is_empty() => {}
                 // Its numbers are lost, but its people are there.
@@ -668,6 +676,36 @@ mod tests {
             .flat_map(|row| [(row, 0), (row, 1), (row, 2)])
             .try_for_each(|(row, column)| filling.add(row, column, cell.clone()));
         assert_eq!(filled, Err(FileProblem::TooManyRows));
+    }
+
+    #[test]
+    fn a_list_without_people_gives_way_to_one_with_some() {
+        let listing = |people: usize| Listing {
+            people: (0..people).map(|_| RawPerson::default()).collect(),
+            notes: Vec::new(),
+        };
+        let found = |sheets: Sheets| {
+            let (layout, listing) = sheets.found().unwrap();
+            (layout, listing.people.len())
+        };
+        for later in [ImportLayout::Prodeskel, ImportLayout::Siak] {
+            let mut sheets = Sheets::default();
+            sheets.add(ImportLayout::Prodeskel, Ok(listing(0))).unwrap();
+            sheets.add(later, Ok(listing(2))).unwrap();
+            // Another empty one changes nothing.
+            sheets.add(later, Ok(listing(0))).unwrap();
+            assert_eq!(found(sheets), (later, 2));
+        }
+        // Its people are there, so what is wrong with them is told.
+        let mut sheets = Sheets::default();
+        sheets.add(ImportLayout::Prodeskel, Ok(listing(0))).unwrap();
+        assert_eq!(
+            sheets.add(
+                ImportLayout::Prodeskel,
+                Err(FileProblem::NumberStoredAsNumber)
+            ),
+            Err(FileProblem::NumberStoredAsNumber)
+        );
     }
 
     #[test]
