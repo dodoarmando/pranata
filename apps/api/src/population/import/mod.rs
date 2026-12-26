@@ -114,8 +114,8 @@ pub enum ImportCode {
     TooManyMembers,
     /// The NIK is recorded in another Family.
     NikRecorded,
-    /// A head with this name and birth date is recorded in this RT, and no NIK
-    /// tells whether it is the same person.
+    /// A head with this name is recorded in this RT, and neither the birth
+    /// dates nor the NIKs say that it is someone else.
     HeadRecorded,
     /// The person stands in the file more than once, by NIK and name. Staff
     /// decide where they belong.
@@ -141,6 +141,9 @@ pub enum ImportCode {
     NikBirthDate,
     /// The NIK says another sex.
     NikSex,
+    /// Someone with this name and birth date is recorded or stands in the file
+    /// again, and no NIK tells whether it is the same person.
+    SamePersonMaybe,
     /// This row was left out: its person has another one in the Family.
     RowRepeated,
     /// The RW does not lie in the Hamlet that the file names.

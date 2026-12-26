@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT name, birth_date AS \"birth_date!\", nik IS NOT NULL AS \"has_nik!\"\n               FROM residents WHERE birth_date = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "birth_date!",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "birth_date"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "has_nik!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "DateArray"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "799d1d204f8447c6cb112c38b03bfef8ba021cae8f2300ad908d976691def133"
+}

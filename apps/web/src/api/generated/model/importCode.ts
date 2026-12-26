@@ -39,6 +39,7 @@ export const ImportCode = {
   text_too_long: 'text_too_long',
   nik_birth_date: 'nik_birth_date',
   nik_sex: 'nik_sex',
+  same_person_maybe: 'same_person_maybe',
   row_repeated: 'row_repeated',
   hamlet_differs: 'hamlet_differs',
 } as const;

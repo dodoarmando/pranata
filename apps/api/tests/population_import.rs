@@ -964,6 +964,92 @@ async fn heads_whose_niks_differ_are_two_people(pool: PgPool) {
     assert_eq!(counts(&report), [2, 2, 2, 0, 0]);
 }
 
+/// The file has no birth date and no number. Staff type the date afterwards,
+/// and the same file comes again.
+#[sqlx::test]
+async fn a_head_whose_birth_date_was_typed_since_is_not_recorded_again(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    for (born, card) in [("31/02/1980", ""), ("", NEW_CARD)] {
+        let name = format!("SITI {}", card.len());
+        let rows = [
+            row("", "", &name, HEAD, born),
+            row("", "", "ANI", CHILD, "03/04/2009"),
+        ];
+        let report = take_rows(&h, &admin, &rows).await;
+        assert_eq!(counts(&report)[2..], [1, 0, 0]);
+        let mut form = form_of(&h, &admin, &name).await;
+        form["members"][0]["birth_date"] = "1980-02-01".into();
+        let path = format!("{FAMILIES}/{}", form["id"].as_str().unwrap());
+        assert_ok(&h.put(&path, &admin, form).await);
+
+        // The card may be known by now, which the RT's own head does not have.
+        let rows = [
+            row(card, "", &name, HEAD, born),
+            row(card, "", "ANI", CHILD, "03/04/2009"),
+        ];
+        let report = take_rows(&h, &admin, &rows).await;
+        assert_eq!(counts(&report)[2..], [0, 0, 1], "{report}");
+        assert!(refused(&report)[0].1.contains(&"head_recorded"));
+        for table in ["DELETE FROM residents", "DELETE FROM families"] {
+            sqlx::query(table).execute(&h.pool).await.unwrap();
+        }
+    }
+}
+
+/// D-76 warns about the same name and birth date on the family screen.
+#[sqlx::test]
+async fn someone_without_a_nik_who_may_be_there_twice_is_pointed_out(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let nik = "9999990409100003";
+    let born = "04/09/2010";
+    // In two Families of the file, as the child of one and head of the other.
+    let rows = |second| {
+        [
+            row(CARD, SUTRISNO, "SUTRISNO", HEAD, "12/03/1980"),
+            row(CARD, nik, "BUDI", CHILD, born),
+            row(NEW_CARD, second, "Budi", HEAD, born),
+        ]
+    };
+    let file = workbook(&rows("9999990409100004"));
+    let differ = import_file(&h, &admin, IMPORT_CHECK, &file, None).await;
+    assert_eq!(notes(&differ.body), []);
+    let report = take_rows(&h, &admin, &rows("")).await;
+    assert_eq!(counts(&report), [3, 2, 2, 0, 0]);
+    assert_eq!(
+        notes(&report),
+        [("BUDI", "same_person_maybe"), ("Budi", "same_person_maybe")]
+    );
+
+    // In the file and in a recorded Family that has the NIK.
+    let rows = [
+        row(OTHER_CARD, "", "PAIMAN", HEAD, "01/01/1950"),
+        row(OTHER_CARD, "", "SUTRISNO", CHILD, "12/03/1980"),
+    ];
+    let report = take_rows(&h, &admin, &rows).await;
+    assert_eq!(counts(&report), [2, 1, 1, 0, 0]);
+    assert_eq!(notes(&report), [("SUTRISNO", "same_person_maybe")]);
+}
+
+/// One head without a NIK is enough not to know.
+#[sqlx::test]
+async fn heads_of_whom_one_has_a_nik_may_be_one_person(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let head = |card, nik| row(card, nik, "SUTRISNO", HEAD, "12/03/1980");
+    let report = take_rows(
+        &h,
+        &admin,
+        &[head(NEW_CARD, SUTRISNO), head(OTHER_CARD, "")],
+    )
+    .await;
+    assert_eq!(counts(&report), [2, 2, 0, 0, 2]);
+    for (_, codes) in refused(&report) {
+        assert_eq!(codes, ["family_twice"]);
+    }
+}
+
 /// Without a number and a birth date, everyone's name has to agree.
 #[sqlx::test]
 async fn a_name_alone_does_not_tell_a_family(pool: PgPool) {

@@ -17374,6 +17374,7 @@
 					"text_too_long",
 					"nik_birth_date",
 					"nik_sex",
+					"same_person_maybe",
 					"row_repeated",
 					"hamlet_differs"
 				]
