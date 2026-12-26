@@ -3,19 +3,26 @@
 # times search and prints on them (residents.ts), for `just perf`.
 # Usage: load/residents.sh   (after infra/dev/stack.sh up and load/seed.sh)
 #
-# Another server than the pod: set PRANATA_LOAD_DATABASE_URL (the owner's),
-# PRANATA_API_PID (its API's process), PRANATA_LOAD_ORIGIN and, unless it has
-# the seed's User, PRANATA_LOAD_USERNAME and PRANATA_LOAD_PASSWORD. Restart its
-# API first: the memory figure is the highest the process ever reached.
+# Only for a database that already holds invented residents (mode `demo`, as
+# load/seed.sh leaves it): residents.sql refuses any other, an empty one too.
+#
+# Another server than the pod: set PRANATA_LOAD_ORIGIN, PRANATA_API_PID (its
+# API's process) and, for the database, PGHOST, PGPORT, PGUSER (the owner
+# role), PGPASSWORD and PGDATABASE, so no password stands on a command line.
+# Unless it has the seed's User, set PRANATA_LOAD_USERNAME and
+# PRANATA_LOAD_PASSWORD. Restart its API first: the memory figure is the highest
+# the process ever reached.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 pod="pranata-e2e"
 sql="$root/load/residents.sql"
 
-if [ -n "${PRANATA_LOAD_DATABASE_URL:-}" ]; then
+if [ -n "${PRANATA_LOAD_ORIGIN:-}" ]; then
     : "${PRANATA_API_PID:?set it to the process of the API}"
-    psql "$PRANATA_LOAD_DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$sql"
+    : "${PGHOST:?set it to the host of the database}"
+    : "${PGDATABASE:?set it to the database}"
+    psql -v ON_ERROR_STOP=1 -q -f "$sql"
 else
     podman exec -i "$pod-db" psql -h 127.0.0.1 -U pranata_owner -d pranata -v ON_ERROR_STOP=1 -q <"$sql"
     # The seed processed photos in this process, which left its highest memory
@@ -26,7 +33,10 @@ else
         curl -fsk "$origin/api/healthz" >/dev/null 2>&1 && break
         sleep 1
     done
-    curl -fsk "$origin/api/healthz" >/dev/null
+    if ! curl -fsk "$origin/api/healthz" >/dev/null; then
+        echo "residents: the API did not answer at $origin within 90 s of its restart" >&2
+        exit 1
+    fi
     PRANATA_API_PID="$(podman inspect "$pod-api" --format '{{.State.Pid}}')"
     export PRANATA_API_PID
 fi

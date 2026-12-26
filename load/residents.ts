@@ -33,6 +33,12 @@ import {
 // The Hamlet of residents.sql that holds 2,000 of them.
 const HAMLET = "Uji Beban 1";
 const SEARCHES = 50;
+// What residents.sql loads: the figures the limits are stated for.
+const RESIDENTS = 6_000;
+const IN_HAMLET = 2_000;
+// A list of people is far larger than this for each of them; a page that only
+// says something went wrong is not.
+const PDF_BYTES_PER_PERSON = 100;
 const SEARCH_P95_MS = 300;
 const PRINT_MS = 20_000;
 const PRINT_MEMORY_MB = 300;
@@ -72,16 +78,21 @@ async function searches(
 	api: SeedClient,
 	what: string,
 	filters: ResidentFilter[],
+	// Whether a search that finds this many measured what it is for.
+	expected: (total: number) => boolean = (total) => total > 0,
 ): Promise<number[]> {
 	const times: number[] = [];
-	let found = 0;
-	for (const filter of filters) {
+	for (const [n, filter] of filters.entries()) {
 		const [time, page] = await timed(() => search(api, filter));
 		times.push(time);
-		found += page.total;
+		// One that finds nobody would be fast for the wrong reason. The text
+		// is not told: it may be a number.
+		if (!expected(page.total)) {
+			throw new Error(
+				`load: search ${n + 1} ${what} found ${page.total} Residents`,
+			);
+		}
 	}
-	// A search that finds nobody would be fast for the wrong reason.
-	if (found === 0) throw new Error(`load: the searches ${what} found nobody`);
 	report(what, times);
 	return times;
 }
@@ -103,6 +114,7 @@ async function print(
 	api: SeedClient,
 	what: string,
 	filter: ResidentFilter,
+	people: number,
 ): Promise<void> {
 	// Each asks for the numbers, the widest list there is.
 	const [time, pdf] = await timed(() =>
@@ -110,6 +122,11 @@ async function print(
 	);
 	if (new TextDecoder().decode(pdf.slice(0, 5)) !== "%PDF-") {
 		throw new Error(`load: the print of ${what} is no PDF`);
+	}
+	if (pdf.byteLength < people * PDF_BYTES_PER_PERSON) {
+		throw new Error(
+			`load: the print of ${what} has ${pdf.byteLength} bytes, too few for ${people} people`,
+		);
 	}
 	console.log(
 		`load: the print of ${what}: ${(time / 1000).toFixed(1)} s, ${(pdf.byteLength / 1024).toFixed(0)} kB`,
@@ -136,6 +153,12 @@ async function main(): Promise<void> {
 	// People to look for, from all over the alphabet.
 	const everyone = (await search(api, {})).total;
 	console.log(`load: ${everyone} Residents, ${progress.families} Families`);
+	const inHamlet = (await search(api, { hamlet_id: hamletId })).total;
+	if (everyone < RESIDENTS || inHamlet < IN_HAMLET) {
+		throw new Error(
+			`load: ${everyone} Residents, ${inHamlet} in "${HAMLET}"; the limits are for ${RESIDENTS} and ${IN_HAMLET}`,
+		);
+	}
 	const people: ResidentRow[] = [];
 	for (let n = 0; n < SEARCHES; n++) {
 		const page = await search(
@@ -151,6 +174,9 @@ async function main(): Promise<void> {
 			getRevealResidentUrl(person.id),
 		);
 		if (nik) niks.push(nik);
+	}
+	if (niks.length !== SEARCHES) {
+		throw new Error(`load: ${niks.length} NIKs to look for, not ${SEARCHES}`);
 	}
 
 	const times = [
@@ -175,6 +201,7 @@ async function main(): Promise<void> {
 			api,
 			"by full NIK",
 			niks.map((text) => ({ text })),
+			(total) => total === 1,
 		)),
 		...(await searches(
 			api,
@@ -190,8 +217,8 @@ async function main(): Promise<void> {
 
 	const before = memory("VmRSS");
 	await api.post(getConfirmSudoUrl(), { password });
-	await print(api, `the Hamlet "${HAMLET}"`, { hamlet_id: hamletId });
-	await print(api, "the whole Village", {});
+	await print(api, `the Hamlet "${HAMLET}"`, { hamlet_id: hamletId }, inHamlet);
+	await print(api, "the whole Village", {}, everyone);
 	// The highest the process has been, so what the prints added at most.
 	const peak = memory("VmHWM");
 	const added = peak - before;

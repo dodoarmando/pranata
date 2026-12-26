@@ -2,14 +2,20 @@
 -- database that has a Village and the schema of migrations 0035 to 0039: 2,000
 -- of them in the Hamlet "Uji Beban 1", the rest in three others. Every number
 -- starts with 9998, which no province has and no seed uses. Loaded once, with
--- the owner role; a second load fails on the Hamlets' names.
+-- the owner role; a second load fails on the Hamlets' names. It refuses a
+-- database that does not already say that its residents are invented (D-65).
 BEGIN;
 
--- The same data on every load.
-DO $$ BEGIN PERFORM setseed(0.42); END $$;
+-- Before anything is written: a real village's database, and an empty one that
+-- may become one, take none of this.
+DO $$ BEGIN
+    IF (SELECT mode FROM population_state) IS DISTINCT FROM 'demo' THEN
+        RAISE EXCEPTION 'residents.sql: only for a database that holds invented residents';
+    END IF;
+END $$;
 
--- Says that the database holds invented residents, unless it says already.
-INSERT INTO population_state (mode) VALUES ('demo') ON CONFLICT (id) DO NOTHING;
+-- The same names and dates on every load; the ids are new each time.
+DO $$ BEGIN PERFORM setseed(0.42); END $$;
 
 -- Four Hamlets with two RWs of four RTs each. RWs are numbered across the
 -- Village, from 901.
