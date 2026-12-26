@@ -15,6 +15,8 @@ const EFFECTS = {
 	elsewhere: "Orang ini tetap tercatat di keluarganya yang lain.",
 };
 
+export type RemoveEffect = keyof typeof EFFECTS;
+
 /** Asks before a member's row goes: a wrong press must not cost a typed one. */
 export function RemoveDialog({
 	name,
@@ -24,7 +26,7 @@ export function RemoveDialog({
 }: Readonly<{
 	// Whose row it is; `null` while nothing is asked.
 	name: string | null;
-	effect: keyof typeof EFFECTS;
+	effect: RemoveEffect;
 	onCancel: () => void;
 	onRemove: () => void;
 }>) {

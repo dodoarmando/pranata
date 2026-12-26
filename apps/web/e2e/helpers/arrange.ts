@@ -44,6 +44,7 @@ import type {
 	Edition,
 	FamilyDetail,
 	FamilyInput,
+	FamilyRow,
 	HomeHero,
 	HomeHeroUpdate,
 	LookupResult,
@@ -65,6 +66,7 @@ import { getCreateNewsPostUrl } from "../../src/api/generated/news/news";
 import {
 	getCreateFamilyUrl,
 	getDeleteFamilyUrl,
+	getListRtFamiliesUrl,
 	getLookupResidentsUrl,
 } from "../../src/api/generated/population/population";
 import {
@@ -462,6 +464,37 @@ export async function anRt(
 	const rw = await aRegionChild(api, hamlet.id, number);
 	const { id } = await aRegionChild(api, rw.id, 3);
 	return { id, label: `RT 003 RW ${number}`, hamlet: hamlet.name };
+}
+
+// The places that the files of tools/import-fixtures name: RW 1 with RT 1 to 3
+// in Hamlet Mawar, and RW 2 with RT 1 in Hamlet Melati. RWs are numbered across
+// the Village, so every run on a pod shares them, without the Families an
+// earlier one left there. Answers with the ids of the four RTs.
+export async function theImportedRts(api: Api): Promise<string[]> {
+	const ids: string[] = [];
+	for (const [name, rwNumber, rtNumbers] of [
+		["Mawar", 1, [1, 2, 3]],
+		["Melati", 2, [1]],
+	] as const) {
+		const { hamlets } = await api.get<RegionTree>(getGetRegionTreeUrl());
+		const known = hamlets
+			.flatMap(({ rws }) => rws)
+			.find(({ number }) => number === rwNumber);
+		const hamlet =
+			hamlets.find((one) => one.name === name) ?? (await aHamlet(api, name));
+		const rw = known ?? (await aRegionChild(api, hamlet.id, rwNumber));
+		for (const number of rtNumbers) {
+			const rt = known?.rts.find((one) => one.number === number);
+			ids.push((rt ?? (await aRegionChild(api, rw.id, number))).id);
+		}
+	}
+	for (const id of ids) {
+		const families = await api.get<FamilyRow[]>(getListRtFamiliesUrl(id));
+		for (const family of families) {
+			await api.delete(getDeleteFamilyUrl(family.id));
+		}
+	}
+	return ids;
 }
 
 // 16 digits nobody else has. With a birth day ("120380") it is a NIK of that

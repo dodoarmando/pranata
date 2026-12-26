@@ -16,6 +16,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 // What a screen inside an item of the menu does.
 function insideTitle(pathname: string): string {
 	if (pathname.endsWith("/baru")) return "Baru";
+	if (pathname.endsWith("/impor")) return "Impor";
 	return /\/data-awal\/rt\/[^/]+$/.test(pathname) ? "RT" : "Ubah";
 }
 
