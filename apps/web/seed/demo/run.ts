@@ -139,6 +139,7 @@ import {
 	VILLAGE_HEADS,
 	WELCOME,
 } from "./content";
+import { demoScope } from "./scope";
 
 const EXIT_FAILED = 1;
 const EXIT_HAS_VILLAGE = 3;
@@ -213,15 +214,20 @@ async function main(): Promise<number> {
 		// The authoritative check, as the signed-in Administrator.
 		const session = await api.get<SessionInfo>(getGetMeUrl());
 		if (!session.setup_required) return refuse();
-		if (session.resident_data === "real") {
+		const scope = demoScope(session);
+		if (scope === "refuse") {
+			// Signing in has redeemed the link by now, so say what that leaves.
+			const used = process.env.PRANATA_SEED_ACCESS_LINK
+				? "; the Access Link is used and the password is set, and nothing else was written"
+				: "";
 			console.error(
-				"seed: the demo seed never writes invented residents into a real village",
+				`seed: the demo seed never writes invented residents into a real village${used}`,
 			);
 			return EXIT_FAILED;
 		}
 		wrote = true;
 		const rts = await fill(api, new Date());
-		if (session.resident_data === "demo") {
+		if (scope === "everything") {
 			await fillResidents(api, rts);
 		} else {
 			console.log(
