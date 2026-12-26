@@ -94,3 +94,17 @@ export function RtSummary({ rtId }: Readonly<{ rtId: string }>): string | null {
 	if (!rt) return null;
 	return `${hamletLabel(term, rt.place.hamlet)} · ${rt.families} KK, ${rt.residents} jiwa`;
 }
+
+/** Where the next Family goes, and how many are there already. */
+export function RtTyped({ rtId }: Readonly<{ rtId: string }>) {
+	const { rt } = useRt(rtId);
+	const term = useHamletTerm();
+	if (!rt) return null;
+	const { place } = rt;
+	return (
+		<>
+			{place.rw ? `${hamletLabel(term, place.hamlet)}, ` : null}
+			{rtLabel(place, term)} · <strong>{rt.families} KK terisi</strong>
+		</>
+	);
+}

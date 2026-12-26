@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, useRouteContext } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
+import { PlusIcon } from "lucide-react";
 import { toast } from "sonner";
 import { useTimeZone } from "@/admin/content/use-time-zone";
 import { type DataColumn, DataTable } from "@/admin/data-table";
@@ -19,7 +20,7 @@ import {
 	useSetRtCheck,
 } from "@/api/generated/population/population";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { formatAuditTime } from "@/lib/audit-time";
@@ -39,10 +40,25 @@ function RtScreen() {
 			description={<RtSummary rtId={rtId} />}
 			permission="resident.read"
 			actions={
-				<PrintButton
-					label="Cetak daftar periksa"
-					print={(paper) => printCheckList(rtId, { paper })}
-				/>
+				<>
+					<PrintButton
+						label="Cetak daftar periksa"
+						print={(paper) => printCheckList(rtId, { paper })}
+					/>
+					{can(session, "resident.write") ? (
+						<ButtonLink
+							render={
+								<Link
+									to="/admin/kependudukan/data-awal/rt/$rtId/baru"
+									params={{ rtId }}
+								/>
+							}
+						>
+							<PlusIcon data-icon="inline-start" />
+							Tambah keluarga
+						</ButtonLink>
+					) : null}
+				</>
 			}
 		>
 			<Families
@@ -72,11 +88,22 @@ function Families({
 	const columns: DataColumn<FamilyRow>[] = [
 		{
 			header: "Kepala keluarga",
-			cell: (family) => (
-				<span className="font-medium whitespace-normal wrap-anywhere">
-					{family.head_name ?? "Belum ada kepala keluarga"}
-				</span>
-			),
+			cell: (family) => {
+				const name = family.head_name ?? "Belum ada kepala keluarga";
+				return canWrite ? (
+					<Link
+						to="/admin/kependudukan/keluarga/$id/ubah"
+						params={{ id: family.id }}
+						className="font-medium whitespace-normal underline-offset-4 wrap-anywhere hover:underline"
+					>
+						{name}
+					</Link>
+				) : (
+					<span className="font-medium whitespace-normal wrap-anywhere">
+						{name}
+					</span>
+				);
+			},
 		},
 		{
 			header: "Alamat",

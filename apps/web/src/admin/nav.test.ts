@@ -148,6 +148,12 @@ describe("placeOf", () => {
 		}
 	});
 
+	it("puts a Family's form under Data awal", () => {
+		const place = placeOf(groups, "/admin/kependudukan/keluarga/1/ubah");
+		expect(place?.item.label).toBe("Data awal");
+		expect(place?.inside).toBe(true);
+	});
+
 	it("has no place for the home screen or an unknown address", () => {
 		expect(placeOf(groups, "/admin")).toBeNull();
 		expect(placeOf(groups, "/admin/situs/beritas")).toBeNull();

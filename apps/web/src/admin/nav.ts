@@ -268,6 +268,8 @@ export const NAV: NavGroup[] = [
 				label: "Data awal",
 				icon: ClipboardListIcon,
 				to: "/admin/kependudukan/data-awal",
+				// A Family is changed from its RT until "Keluarga" is in the menu.
+				also: "/admin/kependudukan/keluarga",
 				permission: "resident.read",
 			},
 			...planned(

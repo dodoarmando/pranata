@@ -26,3 +26,23 @@ export function readNik(nik: string, today: string): NikFacts | null {
 	const birthDate = recent <= today ? recent : isoDate(1900 + year, month, day);
 	return birthDate ? { birthDate, sex: female ? "female" : "male" } : null;
 }
+
+// Which of the typed facts a complete NIK contradicts, as `mismatch` in
+// `numbers.rs` compares them: the year only by its last two digits, since a
+// NIK cannot tell the century. `readNik` guesses one, and would warn about
+// everyone past 100.
+export function nikMismatch(
+	nik: string,
+	birthDate: string | null,
+	sex: string | null,
+): { birthDate: boolean; sex: boolean } {
+	if (!/^\d{16}$/.test(nik)) return { birthDate: false, sex: false };
+	const raw = Number(nik.slice(6, 8));
+	const female = raw > FEMALE_DAY;
+	const day = String(female ? raw - FEMALE_DAY : raw).padStart(2, "0");
+	const digits = `${nik.slice(10, 12)}-${nik.slice(8, 10)}-${day}`;
+	return {
+		birthDate: Boolean(birthDate) && birthDate?.slice(2) !== digits,
+		sex: Boolean(sex) && sex !== (female ? "female" : "male"),
+	};
+}
