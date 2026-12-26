@@ -415,6 +415,8 @@ seed-check: images
     set -euo pipefail
     root="{{ justfile_directory() }}"
     trap 'status=$?; if [ "$status" -ne 0 ]; then "$root/infra/dev/stack.sh" logs "$root/target/e2e/logs" --no-init || true; fi; "$root/infra/dev/stack.sh" down --no-init' EXIT
+    # The demo seed fills an Installation that may hold invented residents.
+    export PRANATA_RESIDENT_DATA=demo
     "$root/infra/dev/stack.sh" up --no-init
     origin="https://localhost:${PRANATA_E2E_NOINIT_PORT:-8444}"
     # The --no-init pod's first Administrator (apps/web/e2e/stack.ts): test values, not secrets.

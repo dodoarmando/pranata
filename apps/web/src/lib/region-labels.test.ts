@@ -3,6 +3,7 @@ import {
 	hamletLabel,
 	headTitle,
 	regencyLabel,
+	rtLabel,
 	unitNumber,
 	withoutTerm,
 } from "./region-labels";
@@ -31,6 +32,14 @@ describe("region labels", () => {
 		expect(regencyLabel("Kota Administrasi Jakarta Pusat")).toBe(
 			"Kota Administrasi Jakarta Pusat",
 		);
+	});
+});
+
+describe("rtLabel", () => {
+	it("names the RW, or the Hamlet where there are no RWs", () => {
+		const place = { rt: 3, rw: 1, hamlet: "Mawar" };
+		expect(rtLabel(place, "Dusun")).toBe("RT 003 RW 001");
+		expect(rtLabel({ ...place, rw: null }, "Dusun")).toBe("RT 003 Dusun Mawar");
 	});
 });
 

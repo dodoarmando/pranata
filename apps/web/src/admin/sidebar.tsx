@@ -8,7 +8,8 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { placeOf, type VisibleGroup, type VisibleItem } from "@/admin/nav";
+import { leadsTo, placeOf, type VisibleGroup } from "@/admin/nav";
+import { forgetPopulation } from "@/admin/population/forget";
 import { initials } from "@/admin/session";
 import { useVillage, VillageMark } from "@/admin/village-mark";
 import { useLogout } from "@/api/generated/auth/auth";
@@ -70,6 +71,7 @@ function UserMenu({
 			onSuccess: () => {
 				clearUserDrafts(user.id);
 				setCsrfToken(null);
+				forgetPopulation();
 				queryClient.clear();
 				void navigate({ to: "/masuk", search: {} });
 			},
@@ -122,9 +124,6 @@ function UserMenu({
 	);
 }
 
-const isOpen = (item: VisibleItem, pathname: string) =>
-	pathname === item.to || pathname.startsWith(`${item.to}/`);
-
 // The groups as an accordion: opening one folds the one before it, so the
 // whole menu stays on one screen. The group of the open screen unfolds by
 // itself, also for whoever arrives through a link.
@@ -167,7 +166,7 @@ function GroupAccordion({
 							{group.items.map((item) => (
 								<SidebarMenuItem key={item.to}>
 									<SidebarMenuButton
-										isActive={isOpen(item, pathname)}
+										isActive={leadsTo(item, pathname)}
 										className="font-normal text-sidebar-foreground/85 data-active:font-semibold"
 										render={
 											<Link
@@ -225,7 +224,7 @@ function GroupRail({
 									<DropdownMenuItem
 										key={item.to}
 										className="data-current:bg-accent data-current:font-medium"
-										data-current={isOpen(item, pathname) ? "" : undefined}
+										data-current={leadsTo(item, pathname) ? "" : undefined}
 										render={
 											<Link
 												to={item.to}

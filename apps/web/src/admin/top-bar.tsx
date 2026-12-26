@@ -13,6 +13,12 @@ import { ButtonLink } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 
+// What a screen inside an item of the menu does.
+function insideTitle(pathname: string): string {
+	if (pathname.endsWith("/baru")) return "Baru";
+	return /\/data-awal\/rt\/[^/]+$/.test(pathname) ? "RT" : "Ubah";
+}
+
 // Where the screen is and the way back up: group, item, and for a screen
 // inside an item, what it does. Phones leave the group out.
 function Trail({
@@ -45,9 +51,7 @@ function Trail({
 				<>
 					<BreadcrumbSeparator />
 					<BreadcrumbItem>
-						<BreadcrumbPage>
-							{pathname.endsWith("/baru") ? "Baru" : "Ubah"}
-						</BreadcrumbPage>
+						<BreadcrumbPage>{insideTitle(pathname)}</BreadcrumbPage>
 					</BreadcrumbItem>
 				</>
 			) : null}

@@ -19,6 +19,9 @@ export interface DataColumn<Row> {
 	labelled?: boolean;
 	// Controls, not data: on a phone they go beside the row's menu.
 	control?: boolean;
+	// The column's width in the table, such as "w-40", where several tables
+	// stand under each other.
+	width?: string;
 }
 
 // The rows of an admin screen. A desktop gets a table. A phone is too narrow
@@ -79,7 +82,9 @@ export function DataTable<Row>({
 			<TableHeader>
 				<TableRow>
 					{columns.map((column) => (
-						<TableHead key={column.header}>{column.header}</TableHead>
+						<TableHead key={column.header} className={column.width}>
+							{column.header}
+						</TableHead>
 					))}
 					{menu ? (
 						<TableHead className="w-10">
