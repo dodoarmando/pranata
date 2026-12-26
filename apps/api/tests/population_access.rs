@@ -30,6 +30,9 @@ const REQUIRED: &[(&str, Permission)] = &[
     ("revealResident", Permission::ResidentSensitive),
     ("transferResident", Permission::ResidentWrite),
     ("lookupResidents", Permission::ResidentWrite),
+    ("getPopulationProgress", Permission::ResidentRead),
+    ("listRtFamilies", Permission::ResidentRead),
+    ("setRtCheck", Permission::ResidentWrite),
 ];
 
 /// The only operations that may answer with a full NIK or family card number
@@ -50,7 +53,9 @@ fn request(operation: &str, stored: &Stored) -> (Value, Value) {
     let family = stored.form["id"].clone();
     let sutrisno = stored.form["members"][0]["id"].clone();
     match operation {
-        "getPopulationStatus" | "getPopulationLists" => (Value::Null, json!({})),
+        "getPopulationStatus" | "getPopulationLists" | "getPopulationProgress" => {
+            (Value::Null, json!({}))
+        }
         // The same save again, which answers with the Family.
         "createFamily" => {
             let mut form = stored.form.clone();
@@ -80,6 +85,8 @@ fn request(operation: &str, stored: &Stored) -> (Value, Value) {
                 "birth_date": "1980-03-12",
             }),
         ),
+        "listRtFamilies" => (stored.form["rt_id"].clone(), json!({})),
+        "setRtCheck" => (stored.form["rt_id"].clone(), json!({"checked": true})),
         _ => panic!("{operation} has no request here"),
     }
 }

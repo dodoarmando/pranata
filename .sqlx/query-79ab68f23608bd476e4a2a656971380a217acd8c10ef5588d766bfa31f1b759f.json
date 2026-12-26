@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO rt_checks (rt_id, checked_at, checked_by)\n             VALUES ($1, clock_timestamp(), $2)\n             ON CONFLICT (rt_id) DO UPDATE\n             SET checked_at = excluded.checked_at, checked_by = excluded.checked_by,\n                 changed_at = NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "79ab68f23608bd476e4a2a656971380a217acd8c10ef5588d766bfa31f1b759f"
+}

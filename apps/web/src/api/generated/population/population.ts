@@ -27,13 +27,16 @@ import type {
 import type {
   FamilyDetail,
   FamilyInput,
+  FamilyRow,
   LookupInput,
   LookupResult,
   PopulationLists,
   PopulationStatus,
   Problem,
+  Progress,
   ResidentDetail,
   ResidentNumbers,
+  RtCheckInput,
   TransferInput
 } from '../model';
 
@@ -653,6 +656,129 @@ export function useGetPopulationLists<TData = Awaited<ReturnType<typeof getPopul
 
 
 
+export const getGetPopulationProgressUrl = () => {
+
+
+
+
+  return `/api/admin/population/progress`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary How far each active RT is with its data.
+ */
+export const getPopulationProgress = async ( options?: Parameters<typeof apiFetch>[1]): Promise<Progress> => {
+
+  return apiFetch<Progress>(getGetPopulationProgressUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPopulationProgressQueryKey = () => {
+    return [
+    `/api/admin/population/progress`
+    ] as const;
+    }
+
+
+export const getGetPopulationProgressQueryOptions = <TData = Awaited<ReturnType<typeof getPopulationProgress>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPopulationProgress>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPopulationProgressQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPopulationProgress>>> = ({ signal }) => getPopulationProgress({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPopulationProgress>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPopulationProgressQueryResult = NonNullable<Awaited<ReturnType<typeof getPopulationProgress>>>
+export type GetPopulationProgressQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary How far each active RT is with its data.
+ */
+export function useGetPopulationProgress<TData = Awaited<ReturnType<typeof getPopulationProgress>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPopulationProgress>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPopulationProgress>>,
+          TError,
+          Awaited<ReturnType<typeof getPopulationProgress>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary How far each active RT is with its data.
+ */
+export function useGetPopulationProgress<TData = Awaited<ReturnType<typeof getPopulationProgress>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPopulationProgress>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPopulationProgress>>,
+          TError,
+          Awaited<ReturnType<typeof getPopulationProgress>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary How far each active RT is with its data.
+ */
+export function useGetPopulationProgress<TData = Awaited<ReturnType<typeof getPopulationProgress>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPopulationProgress>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary How far each active RT is with its data.
+ */
+export function useGetPopulationProgress<TData = Awaited<ReturnType<typeof getPopulationProgress>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPopulationProgress>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPopulationProgressQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 export const getLookupResidentsUrl = () => {
 
 
@@ -1022,7 +1148,214 @@ export const useTransferResident = <TError = ErrorType<Problem>,
       > => {
       return useMutation(getTransferResidentMutationOptions(options), queryClient);
     }
-    export const getGetPopulationStatusUrl = () => {
+    export const getSetRtCheckUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/population/rts/${id}/check`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `region_unit_not_found`; 409
+ * `rt_without_families` or `population_locked`.
+ * @summary Tick an RT as checked on paper, or take the tick back. Ticking again
+forgets what changed before.
+ */
+export const setRtCheck = async (id: string,
+    rtCheckInput: RtCheckInput, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getSetRtCheckUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(rtCheckInput)
+  }
+);}
+
+
+
+
+
+export const getSetRtCheckMutationKey = () => ['setRtCheck'] as const;
+
+export const getSetRtCheckMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setRtCheck>>, TError,SetRtCheckMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setRtCheck>>, TError,SetRtCheckMutationVariables, TContext> => {
+
+const mutationKey = getSetRtCheckMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setRtCheck>>, SetRtCheckMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setRtCheck(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetRtCheckMutationResult = NonNullable<Awaited<ReturnType<typeof setRtCheck>>>
+    export type SetRtCheckMutationBody = BodyType<RtCheckInput>
+    export type SetRtCheckMutationError = ErrorType<Problem>
+    export type SetRtCheckMutationVariables = {id: string;data: BodyType<RtCheckInput>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `region_unit_not_found`; 409
+ * `rt_without_families` or `population_locked`.
+ * @summary Tick an RT as checked on paper, or take the tick back. Ticking again
+forgets what changed before.
+ */
+export const useSetRtCheck = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setRtCheck>>, TError,SetRtCheckMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setRtCheck>>,
+        TError,
+        SetRtCheckMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetRtCheckMutationOptions(options), queryClient);
+    }
+    export const getListRtFamiliesUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/population/rts/${id}/families`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `region_unit_not_found`.
+ * @summary The Families of one RT, by address and then head's name.
+ */
+export const listRtFamilies = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<FamilyRow[]> => {
+
+  return apiFetch<FamilyRow[]>(getListRtFamiliesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListRtFamiliesQueryKey = (id: string,) => {
+    return [
+    `/api/admin/population/rts/${id}/families`
+    ] as const;
+    }
+
+
+export const getListRtFamiliesQueryOptions = <TData = Awaited<ReturnType<typeof listRtFamilies>>, TError = ErrorType<Problem>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRtFamilies>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRtFamiliesQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRtFamilies>>> = ({ signal }) => listRtFamilies(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRtFamilies>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListRtFamiliesQueryResult = NonNullable<Awaited<ReturnType<typeof listRtFamilies>>>
+export type ListRtFamiliesQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `region_unit_not_found`.
+ * @summary The Families of one RT, by address and then head's name.
+ */
+export function useListRtFamilies<TData = Awaited<ReturnType<typeof listRtFamilies>>, TError = ErrorType<Problem>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRtFamilies>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRtFamilies>>,
+          TError,
+          Awaited<ReturnType<typeof listRtFamilies>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `region_unit_not_found`.
+ * @summary The Families of one RT, by address and then head's name.
+ */
+export function useListRtFamilies<TData = Awaited<ReturnType<typeof listRtFamilies>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRtFamilies>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRtFamilies>>,
+          TError,
+          Awaited<ReturnType<typeof listRtFamilies>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `region_unit_not_found`.
+ * @summary The Families of one RT, by address and then head's name.
+ */
+export function useListRtFamilies<TData = Awaited<ReturnType<typeof listRtFamilies>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRtFamilies>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `region_unit_not_found`.
+ * @summary The Families of one RT, by address and then head's name.
+ */
+export function useListRtFamilies<TData = Awaited<ReturnType<typeof listRtFamilies>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRtFamilies>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListRtFamiliesQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetPopulationStatusUrl = () => {
 
 
 

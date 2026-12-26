@@ -1,0 +1,73 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT f.id, f.address, f.card_number,\n                  max(r.name) FILTER (WHERE r.relationship = 'head') AS head_name,\n                  count(*) AS \"members!\",\n                  COALESCE(f.updated_at > c.checked_at, false) AS \"changed!\"\n           FROM families f\n           JOIN residents r ON r.family_id = f.id AND r.state = 'active'\n           LEFT JOIN rt_checks c ON c.rt_id = f.rt_id\n           WHERE f.rt_id = $1\n           GROUP BY f.id, c.checked_at\n           ORDER BY lower(f.address),\n                    lower(max(r.name) FILTER (WHERE r.relationship = 'head')), f.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "families",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "address",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "families",
+            "name": "address"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "card_number",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "families",
+            "name": "card_number"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "head_name",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "members!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "changed!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "918dcd81704f65a5e167237d38bfe81bf8ddb2249043fe91bfe2ba37763bbc23"
+}

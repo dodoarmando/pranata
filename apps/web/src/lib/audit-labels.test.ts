@@ -87,12 +87,18 @@ const EXAMPLES: Record<
 			"Album Panen, keterangan foto",
 		],
 	],
+	"Checked an RT on paper": [
+		["rt_check", "Checked an RT on paper", "Pemeriksaan RT, sudah diperiksa"],
+	],
 	"Changed the address of {} {}": [
 		[
 			"news_post",
 			"Changed the address of news post Jalan baru",
 			"Alamat berita Jalan baru",
 		],
+	],
+	"Cleared the check of an RT": [
+		["rt_check", "Cleared the check of an RT", "Pemeriksaan RT, tanda dicabut"],
 	],
 	"Created APBDes {} version {}": [
 		["apbdes_version", "Created APBDes 2026 version 1", "APBDes 2026"],

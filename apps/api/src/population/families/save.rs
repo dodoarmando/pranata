@@ -2,7 +2,8 @@
 //!
 //! Writers lock in this order: the row of [`state::begin_write`], the RT, the
 //! Families (by id), the numbers ([`lock_numbers`]), then what they write.
-//! Whoever changes a member holds the member's Family.
+//! Whoever changes a member holds the member's Family. Each write also marks
+//! the RTs it touched ([`touch_rt`]).
 
 use std::collections::HashMap;
 
@@ -29,7 +30,7 @@ use crate::{
     ApiError,
     audit::{AuditAction, FieldChange},
     ids::{FamilyId, ResidentId, UserId},
-    population::{access::Mode, lists::Relationship, numbers::Number16, state},
+    population::{access::Mode, lists::Relationship, numbers::Number16, progress::touch_rt, state},
     writes::invalid,
 };
 
@@ -139,6 +140,7 @@ pub async fn create(
         &residents,
     )
     .await?;
+    touch_rt(&mut tx, &[card.rt_id.0]).await?;
     let saved = lock(&mut tx, id).await?.into_detail(&mut tx).await?;
     tx.commit().await.context("committing the family")?;
     Ok(Creation::New(saved))
@@ -223,6 +225,7 @@ pub async fn update(
         .await?;
     }
     touch(&mut tx, &[id]).await?;
+    touch_rt(&mut tx, &[before.card.rt_id.0, card.rt_id.0]).await?;
     let saved = lock(&mut tx, id).await?.into_detail(&mut tx).await?;
     tx.commit().await.context("committing the family")?;
     Ok(saved)
@@ -349,6 +352,7 @@ pub async fn delete(db: &PgPool, mode: Mode, actor: UserId, id: FamilyId) -> Res
         .await
         .context("deleting the members")?;
     delete_family(&mut tx, actor, id, &family.resident_ids()).await?;
+    touch_rt(&mut tx, &[family.card.rt_id.0]).await?;
     tx.commit().await.context("committing the deletion")?;
     Ok(())
 }
@@ -475,6 +479,7 @@ pub async fn transfer(
         delete_family(&mut tx, actor, from, &[id]).await?;
     }
     touch(&mut tx, &[from, to]).await?;
+    touch_rt(&mut tx, &[left.card.rt_id.0, joined.card.rt_id.0]).await?;
     let saved = lock(&mut tx, to).await?.into_detail(&mut tx).await?;
     tx.commit().await.context("committing the transfer")?;
     resident_in(saved, id)

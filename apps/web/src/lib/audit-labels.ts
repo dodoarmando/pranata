@@ -163,6 +163,8 @@ const WORDINGS: [
 		/^Reordered the members of a family$/,
 		() => only("Urutan anggota keluarga"),
 	],
+	[/^Checked an RT on paper$/, (kind) => only(`${kind}, sudah diperiksa`)],
+	[/^Cleared the check of an RT$/, (kind) => only(`${kind}, tanda dicabut`)],
 	[/^Tenure ended$/, (kind) => only(`${kind}, diakhiri`)],
 	[/^\w+ tenure of (.+)$/, (kind, name = "") => ({ kind, name })],
 	[
