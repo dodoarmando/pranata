@@ -19,6 +19,7 @@ import { useTimeZone } from "@/admin/content/use-time-zone";
 import { DataTable } from "@/admin/data-table";
 import type { AdminPath } from "@/admin/nav";
 import { AdminPage, PageError, PageLoading } from "@/admin/page";
+import { Pager } from "@/admin/pager";
 import { useListContent } from "@/api/generated/content/content";
 import type {
 	ContentKind,
@@ -352,64 +353,23 @@ export function ContentListScreen({
 					)}
 
 					{list.data ? (
-						<Pager
-							total={list.data.total}
-							noun={noun}
-							page={page}
-							onPage={setPage}
-						/>
+						<div className="flex items-center justify-between gap-3 text-sm/relaxed text-muted-foreground">
+							<p>
+								{list.data.total} {noun}.
+							</p>
+							<Pager
+								total={list.data.total}
+								pageSize={PAGE_SIZE}
+								page={page}
+								onPage={setPage}
+							/>
+						</div>
 					) : null}
 				</TabsContent>
 			</Tabs>
 			{actions.dialog}
 			{extras?.dialog}
 		</AdminPage>
-	);
-}
-
-function Pager({
-	total,
-	noun,
-	page,
-	onPage,
-}: Readonly<{
-	total: number;
-	noun: string;
-	page: number;
-	onPage: (page: number) => void;
-}>) {
-	const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-	return (
-		<div className="flex items-center justify-between gap-3 text-sm/relaxed text-muted-foreground">
-			<p>
-				{total} {noun}.
-			</p>
-			{pages > 1 ? (
-				<div className="flex items-center gap-2">
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						disabled={page <= 1}
-						onClick={() => onPage(page - 1)}
-					>
-						Sebelumnya
-					</Button>
-					<span>
-						Halaman {page} dari {pages}
-					</span>
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						disabled={page >= pages}
-						onClick={() => onPage(page + 1)}
-					>
-						Berikutnya
-					</Button>
-				</div>
-			) : null}
-		</div>
 	);
 }
 

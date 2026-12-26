@@ -245,7 +245,7 @@ test("a number that is recorded already names its Family", async ({ page }) => {
 	await expect(page.getByLabel("L/P anggota 1")).toBeFocused();
 	const opened = page.context().waitForEvent("page");
 	await page.keyboard.press("Alt+Enter");
-	await expect(await opened).toHaveURL(new RegExp(`/${family?.id}/ubah$`));
+	await expect(await opened).toHaveURL(new RegExp(`/keluarga/${family?.id}$`));
 	await expect(page.getByLabel("NIK anggota 1")).toHaveValue(nik);
 	// The NIK also said when they were born, as staff write it.
 	await expect(page.getByLabel("Tanggal lahir anggota 1")).toHaveValue(
@@ -261,7 +261,7 @@ test("a number that is recorded already names its Family", async ({ page }) => {
 		await page.getByLabel(field, { exact: true }).focus();
 		const again = page.context().waitForEvent("page");
 		await page.keyboard.press("Alt+Enter");
-		await expect(await again).toHaveURL(new RegExp(`/${family?.id}/ubah$`));
+		await expect(await again).toHaveURL(new RegExp(`/keluarga/${family?.id}$`));
 	}
 
 	// Another date is a warning, not a refusal.
@@ -434,8 +434,8 @@ test("the late answer of a form that was left disturbs no other one", async ({
 		await route.continue();
 	});
 	await page.getByRole("button", { name: "Simpan", exact: true }).click();
-	const trail = page.getByRole("navigation", { name: "Breadcrumb" });
-	await trail.getByRole("link", { name: "Data awal" }).click();
+	const menu = page.getByRole("navigation", { name: "Menu admin" });
+	await menu.getByRole("link", { name: "Data awal" }).click();
 	await page.getByRole("button", { name: "Tinggalkan" }).click();
 	await page.getByRole("link", { name: next.label }).click();
 	await page.getByRole("link", { name: "Tambah keluarga" }).click();
@@ -834,6 +834,7 @@ test("opening a Family's form reveals its numbers once, and no address or title 
 	});
 	await page.goto(`/admin/kependudukan/data-awal/rt/${rt.id}`);
 	await page.getByRole("link", { name }).click();
+	await page.getByRole("link", { name: "Ubah" }).click();
 	await expect(page.getByLabel("NIK anggota 1")).toHaveValue(nik);
 	await expect(page).toHaveTitle(/^Ubah keluarga/);
 	expect(page.url()).toContain(family.id);

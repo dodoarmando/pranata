@@ -1,5 +1,10 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
-import { ChevronRightIcon, CircleCheckIcon, PlusIcon } from "lucide-react";
+import {
+	ChevronRightIcon,
+	CircleCheckIcon,
+	PlusIcon,
+	SearchIcon,
+} from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { useTimeZone } from "@/admin/content/use-time-zone";
 import { type AdminPath, iconOf } from "@/admin/nav";
@@ -13,6 +18,7 @@ import type {
 	EndingAnnouncement,
 	IncompleteItem,
 	Progress,
+	ResidentData,
 	VillageCard,
 	WelcomeWarning,
 } from "@/api/generated/model";
@@ -58,8 +64,29 @@ function formatEndDay(date: string): string {
 	return `${Number(day)} ${MONTHS[Number(month) - 1]} ${year}`;
 }
 
-// What staff write most, one tap from the first screen.
-function Shortcuts() {
+// What staff do most, one tap from the first screen: writing, and looking a
+// person up, which they also do on a phone.
+function Shortcuts({
+	writes,
+	findsPeople,
+}: Readonly<{ writes: boolean; findsPeople: boolean }>) {
+	return (
+		<>
+			{writes ? <WriteShortcuts /> : null}
+			{findsPeople ? (
+				<ButtonLink
+					variant={writes ? "outline" : "default"}
+					render={<Link to="/admin/kependudukan/penduduk" />}
+				>
+					<SearchIcon data-icon="inline-start" />
+					Cari penduduk
+				</ButtonLink>
+			) : null}
+		</>
+	);
+}
+
+function WriteShortcuts() {
 	return (
 		<>
 			<ButtonLink render={<Link to="/admin/situs/berita/baru" />}>
@@ -469,19 +496,24 @@ function ActiveUsers({
 }
 
 /** The admin home: what waits for the signed-in User comes first (D-23). */
-export function DashboardScreen({ user }: Readonly<{ user: CurrentUser }>) {
+export function DashboardScreen({
+	user,
+	residentData,
+}: Readonly<{ user: CurrentUser; residentData: ResidentData }>) {
 	const timeZone = useTimeZone();
 	const dashboard = useGetDashboard();
 	const data = dashboard.data;
 	const writes =
 		user.permissions.includes("content.write") ||
 		user.permissions.includes("content.publish");
+	const findsPeople =
+		residentData !== "off" && user.permissions.includes("resident.read");
 
 	return (
 		<AdminPage
 			title={`Selamat datang, ${user.display_name}`}
 			description={longDate(timeZone)}
-			actions={writes ? <Shortcuts /> : undefined}
+			actions={<Shortcuts writes={writes} findsPeople={findsPeople} />}
 		>
 			{dashboard.isError ? (
 				<PageError>{messageFor(dashboard.error.messageCode)}</PageError>

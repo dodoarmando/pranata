@@ -10,6 +10,7 @@ import {
 	FolderOpenIcon,
 	HandshakeIcon,
 	HistoryIcon,
+	IdCardIcon,
 	IdCardLanyardIcon,
 	ImagesIcon,
 	LandmarkIcon,
@@ -28,6 +29,7 @@ import {
 	SlidersHorizontalIcon,
 	SquarePenIcon,
 	UserCogIcon,
+	UserSearchIcon,
 	UsersIcon,
 	WalletIcon,
 } from "lucide-react";
@@ -43,6 +45,8 @@ export type AdminPath =
 	| "/admin/desa/indeks-desa"
 	| "/admin/desa/pengaturan"
 	| "/admin/kependudukan/data-awal"
+	| "/admin/kependudukan/penduduk"
+	| "/admin/kependudukan/keluarga"
 	| "/admin/situs/hero"
 	| "/admin/situs/sambutan"
 	| "/admin/situs/berita"
@@ -69,8 +73,6 @@ interface Screen {
 	icon: LucideIcon;
 	// The page of the public site this screen feeds, for "Lihat situs".
 	site?: string;
-	// Another address whose screens belong to this item.
-	also?: string;
 }
 
 export interface NavItem extends Screen {
@@ -268,13 +270,21 @@ export const NAV: NavGroup[] = [
 				label: "Data awal",
 				icon: ClipboardListIcon,
 				to: "/admin/kependudukan/data-awal",
-				// A Family is changed from its RT until "Keluarga" is in the menu.
-				also: "/admin/kependudukan/keluarga",
+				permission: "resident.read",
+			},
+			{
+				label: "Penduduk",
+				icon: UserSearchIcon,
+				to: "/admin/kependudukan/penduduk",
+				permission: "resident.read",
+			},
+			{
+				label: "Keluarga",
+				icon: IdCardIcon,
+				to: "/admin/kependudukan/keluarga",
 				permission: "resident.read",
 			},
 			...planned(
-				"Penduduk",
-				"Keluarga",
 				"Peristiwa",
 				"Penduduk sementara",
 				"Rekap bulanan",
@@ -378,10 +388,7 @@ export interface Place {
 
 // Whether an address is an item's own or lies under it.
 export function leadsTo(item: VisibleItem, pathname: string): boolean {
-	return (
-		pathname === item.to ||
-		[item.to, item.also].some((path) => path && pathname.startsWith(`${path}/`))
-	);
+	return pathname === item.to || pathname.startsWith(`${item.to}/`);
 }
 
 // Where an address sits in the menu, or null for the home screen and for one
