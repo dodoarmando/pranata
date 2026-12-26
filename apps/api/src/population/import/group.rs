@@ -44,7 +44,8 @@ fn name_of(person: &RawPerson) -> String {
 
 /// The people of each Family, in the order of the file: those with the same
 /// family card number as it is written, also a temporary one, or without one,
-/// neighbours with the same head, RW and RT. `relationship` says what a row's relationship means.
+/// neighbours with the same head, RW and RT. Where the layout does not name the
+/// head, a row without a card number is a Family of its own. `relationship` says what a row's relationship means.
 pub(super) fn groups(
     people: &[RawPerson],
     relationship: impl Fn(&RawPerson) -> String,
@@ -59,7 +60,8 @@ pub(super) fn groups(
         let group = match (&person.card_number, before) {
             (Some(card), _) => by_card.get(card.as_str()).copied(),
             (None, Some(last))
-                if last.card_number.is_none()
+                if person.head_name.is_some()
+                    && last.card_number.is_none()
                     && last.head_name == person.head_name
                     && place(last) == place(person) =>
             {
