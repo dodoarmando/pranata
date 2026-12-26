@@ -14,6 +14,7 @@ use crate::ids::FamilyId;
 
 pub mod access;
 pub mod families;
+pub mod history;
 pub mod import;
 pub mod lists;
 pub mod numbers;

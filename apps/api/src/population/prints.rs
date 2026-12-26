@@ -11,8 +11,12 @@ use utoipa::ToSchema;
 use super::{
     Place,
     access::Mode,
-    families::{ResidentState, snapshot},
-    lists::{Occupation, Relationship, Sex},
+    families::{self, ResidentState, snapshot},
+    history,
+    lists::{
+        Citizenship, Education, MaritalStatus, Occupation, Reads, Relationship, Religion, Sex,
+    },
+    numbers::Number16,
     places,
     progress::{rows_of, rt_place},
     search::{self, NikState, ResidentFilter},
@@ -23,6 +27,7 @@ use crate::{
     auth::CurrentUser,
     ids::{RegionUnitId, ResidentId, UserId},
     print::{self, Layout, Paper, Print, Printer},
+    village,
     writes::invalid,
 };
 
@@ -31,6 +36,8 @@ const MISSING_LINES: usize = 12;
 /// The most a list's title may hold.
 const TITLE_MAX: usize = 80;
 const LIST_TITLE: &str = "Daftar Penduduk";
+/// What a field without a value reads on a person's own print.
+const NOT_RECORDED: &str = "Belum dicatat";
 
 /// How a print of one thing is asked for.
 #[derive(Debug, Default, Deserialize, ToSchema)]
@@ -66,7 +73,7 @@ pub struct Pdf {
 
 /// What the Audit Log keeps of one print.
 pub struct PrintRecord<'a> {
-    /// Which print: `check_list` or `resident_list`.
+    /// Which print: `check_list`, `resident_list` or `resident_record`.
     pub kind: &'static str,
     /// What was asked for.
     pub filter: Vec<FieldChange>,
@@ -88,6 +95,7 @@ pub async fn record_print(
     let summary = match print.kind {
         "check_list" => "Printed a Check List",
         "resident_list" => "Printed a resident list",
+        "resident_record" => "Printed a resident's data",
         other => anyhow::bail!("no summary for the print {other}"),
     };
     let mut changes = print.filter;
@@ -429,6 +437,186 @@ fn filter_changes(filter: &ResidentFilter) -> Vec<FieldChange> {
     .collect()
 }
 
+/// Everything recorded about one Resident and everything done with it, for the
+/// Resident who asks (D-94). Nothing of the others in their Family is on it.
+///
+/// # Errors
+/// 404 `resident_not_found`; 503 `print_busy`.
+pub async fn resident_record(
+    db: &PgPool,
+    printer: &Printer,
+    mode: Mode,
+    actor: UserId,
+    today: Date,
+    id: ResidentId,
+    paper: Paper,
+) -> Result<Pdf, ApiError> {
+    let zone = village::time_zone(db).await?;
+    let mut tx = snapshot(db).await?;
+    let person = person_on_paper(&mut tx, id).await?;
+    let history = history::of(&mut tx, id).await?;
+    drop(tx);
+
+    let moment = format_description!("[day]-[month]-[year] [hour]:[minute]");
+    let history: Vec<[String; 3]> = history
+        .into_iter()
+        .map(|line| {
+            Ok([
+                line.at
+                    .to_offset(zone.utc_offset())
+                    .format(moment)
+                    .context("writing a moment")?,
+                line.what,
+                line.role.unwrap_or_else(|| "Sistem".to_owned()),
+            ])
+        })
+        .collect::<anyhow::Result<_>>()?;
+
+    let head = print::head(
+        db,
+        "Data dan Riwayat Warga".to_owned(),
+        None,
+        mode == Mode::Demo,
+        today,
+    )
+    .await?;
+    let bytes = printer
+        .render(Print {
+            layout: Layout::ResidentRecord,
+            paper,
+            head,
+            parts: record_parts(&person, &history, zone.abbreviation()),
+        })
+        .await?;
+
+    // After the history was read, so that this print is not on it.
+    record(
+        db,
+        actor,
+        PrintRecord {
+            kind: "resident_record",
+            filter: Vec::new(),
+            full_numbers: true,
+            residents: &[id],
+        },
+    )
+    .await?;
+    Ok(Pdf {
+        bytes,
+        file_name: "data-warga.pdf".to_owned(),
+    })
+}
+
+/// The person's fields with the history, and the rest of a long history in
+/// parts of its own. Each table's rows count towards [`print::PART_ROWS`].
+fn record_parts(person: &[(String, String)], history: &[[String; 3]], zone: &str) -> Vec<Value> {
+    // The history has a heading row, also in the first part.
+    let first = history.len().min(print::PART_ROWS - person.len() - 1);
+    let (first, rest) = history.split_at(first);
+    let part = |person: Option<&[(String, String)]>, history: &[[String; 3]]| json!({ "person": person, "history": history, "zone": zone });
+    std::iter::once(part(Some(person), first))
+        .chain(
+            rest.chunks(print::PART_ROWS - 1)
+                .map(|history| part(None, history)),
+        )
+        .collect()
+}
+
+/// Each field of D-63 with its words, then where they live.
+async fn person_on_paper(
+    conn: &mut PgConnection,
+    id: ResidentId,
+) -> Result<Vec<(String, String)>, ApiError> {
+    let families::Whole {
+        card,
+        person,
+        state,
+        unknown_fields,
+    } = families::whole(conn, id).await?;
+    let place = places(conn, &[card.rt_id.0])
+        .await?
+        .remove(&card.rt_id.0)
+        .context("a Family's RT has no place")?;
+    let hamlet_term = sqlx::query_scalar!("SELECT hamlet_term FROM village WHERE id = 1")
+        .fetch_one(conn)
+        .await
+        .context("reading the Hamlet term")?;
+
+    let text = |value: Option<String>| value.unwrap_or_else(|| NOT_RECORDED.to_owned());
+    let listed = |field: &str, label: Option<&str>| match label {
+        Some(label) => label.to_owned(),
+        None if unknown_fields.contains(&field) => "Tidak dikenal di versi aplikasi ini".to_owned(),
+        None => NOT_RECORDED.to_owned(),
+    };
+    let number = |number: Option<Number16>| text(number.map(|number| number.as_str().to_owned()));
+    let mut fields = [
+        ("Nama", person.name),
+        ("NIK", number(person.nik)),
+        ("Nomor KK", number(card.card_number)),
+        ("Jenis kelamin", person.sex.label().to_owned()),
+        ("Tempat lahir", text(person.birth_place)),
+        (
+            "Tanggal lahir",
+            text(person.birth_date.map(written).transpose()?),
+        ),
+        (
+            "Kewarganegaraan",
+            listed("citizenship", person.citizenship.map(Citizenship::label)),
+        ),
+        (
+            "Agama",
+            listed("religion", person.religion.map(Religion::label)),
+        ),
+        (
+            "Pendidikan",
+            listed("education", person.education.map(Education::label)),
+        ),
+        (
+            "Pekerjaan",
+            listed(
+                "occupation",
+                person
+                    .occupation
+                    .and_then(Occupation::new)
+                    .map(Occupation::label),
+            ),
+        ),
+        (
+            "Status perkawinan",
+            listed(
+                "marital_status",
+                person.marital_status.map(MaritalStatus::label),
+            ),
+        ),
+        (
+            "Dapat membaca",
+            listed("reads", person.reads.map(Reads::label)),
+        ),
+        (
+            "Hubungan dalam keluarga",
+            person.relationship.label().to_owned(),
+        ),
+        ("Nama ayah", text(person.father_name)),
+        ("Nama ibu", text(person.mother_name)),
+        ("Keterangan", text(person.notes)),
+        ("Alamat", text(card.address)),
+        (
+            if place.rw.is_some() { "RT/RW" } else { "RT" },
+            rt_and_rw(&place),
+        ),
+    ]
+    .map(|(label, value)| (label.to_owned(), value))
+    .to_vec();
+    // By the Village's own word for it.
+    fields.push((hamlet_term, place.hamlet));
+    match state {
+        ResidentState::Active => {}
+        ResidentState::Died => fields.push(("Keadaan".to_owned(), "Sudah meninggal".to_owned())),
+        ResidentState::Left => fields.push(("Keadaan".to_owned(), "Sudah pindah".to_owned())),
+    }
+    Ok(fields)
+}
+
 /// One part of a Check List's body; the layout tells them apart by `kind`.
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -611,6 +799,20 @@ mod tests {
             .map(|part| part["rows"].as_array().unwrap().len() + 1)
             .collect();
         assert_eq!(held, [250, 250, 103]);
+    }
+
+    #[test]
+    fn a_long_history_goes_on_in_parts_without_the_person() {
+        let person = vec![(String::new(), String::new()); 19];
+        let history = vec![<[String; 3]>::default(); 500];
+        let held: Vec<_> = record_parts(&person, &history, "WIB")
+            .iter()
+            .map(|part| {
+                let fields = part["person"].as_array().map_or(0, Vec::len);
+                (fields, part["history"].as_array().unwrap().len() + 1)
+            })
+            .collect();
+        assert_eq!(held, [(19, 231), (0, 250), (0, 22)]);
     }
 
     #[test]

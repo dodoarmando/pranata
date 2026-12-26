@@ -1,0 +1,51 @@
+pages: 1
+--- page 1 ---
+DATA CONTOH
+
+Data dan Riwayat Warga
+Desa Contoh, Kecamatan Contoh Hilir, Kabupaten Contoh
+
+Nama Wagiyem
+
+NIK 9999995507830002
+
+Nomor KK 9999990101200001
+
+Jenis kelamin Perempuan
+
+Tempat lahir Desa Contoh
+
+Tanggal lahir 15-07-1983
+
+Kewarganegaraan WNI
+
+Agama Islam
+
+Pendidikan SLTA/Sederajat
+
+Pekerjaan Petani/Pekebun
+
+Status perkawinan Kawin
+
+Dapat membaca Latin
+
+Hubungan dalam keluarga Istri
+
+Nama ayah Kromo
+
+Nama ibu Ngatinem
+
+Keterangan Pindahan dari desa lain
+
+Alamat Jl. Melati 7
+
+RT/RW 003/001
+
+Dusun Mawar
+
+Riwayat penggunaan data
+ Waktu (WIB) Yang dilakukan Jabatan petugas
+
+01-11-2026 09:30 Dicatat Operator Desa
+
+Dicetak 25-11-2026 Halaman 1 dari 1

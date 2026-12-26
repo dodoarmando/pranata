@@ -1424,7 +1424,91 @@ export function useGetResident<TData = Awaited<ReturnType<typeof getResident>>, 
 
 
 
-export const getRevealResidentUrl = (id: string,) => {
+export const getPrintResidentRecordUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/population/residents/${id}/print`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
+ * `permission_denied` or `sudo_required`; 404 `resident_not_found`; 503
+ * `print_busy`.
+ * @summary Everything recorded about one Resident, full numbers included, and what was
+done with it, as a PDF for that Resident. Needs Sudo Mode, and is recorded.
+ */
+export const printResidentRecord = async (id: string,
+    paperInput: PaperInput, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+
+  return apiFetch<Blob>(getPrintResidentRecordUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(paperInput)
+  }
+);}
+
+
+
+
+
+export const getPrintResidentRecordMutationKey = () => ['printResidentRecord'] as const;
+
+export const getPrintResidentRecordMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof printResidentRecord>>, TError,PrintResidentRecordMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof printResidentRecord>>, TError,PrintResidentRecordMutationVariables, TContext> => {
+
+const mutationKey = getPrintResidentRecordMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof printResidentRecord>>, PrintResidentRecordMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  printResidentRecord(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PrintResidentRecordMutationResult = NonNullable<Awaited<ReturnType<typeof printResidentRecord>>>
+    export type PrintResidentRecordMutationBody = BodyType<PaperInput>
+    export type PrintResidentRecordMutationError = ErrorType<Problem>
+    export type PrintResidentRecordMutationVariables = {id: string;data: BodyType<PaperInput>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
+ * `permission_denied` or `sudo_required`; 404 `resident_not_found`; 503
+ * `print_busy`.
+ * @summary Everything recorded about one Resident, full numbers included, and what was
+done with it, as a PDF for that Resident. Needs Sudo Mode, and is recorded.
+ */
+export const usePrintResidentRecord = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof printResidentRecord>>, TError,PrintResidentRecordMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof printResidentRecord>>,
+        TError,
+        PrintResidentRecordMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPrintResidentRecordMutationOptions(options), queryClient);
+    }
+    export const getRevealResidentUrl = (id: string,) => {
 
 
 
