@@ -1,10 +1,11 @@
-//! Reading a spreadsheet, whatever its layout. A small file can unpack into a
-//! huge one, so every limit holds while it is read. No error says what a cell
-//! holds.
+//! Reading a spreadsheet, whatever its layout, in the process that
+//! [`reader`](super::reader) starts for it. A small file can unpack into a huge
+//! one, so every limit holds while it is read. No error says what a cell holds.
 
 use std::io::{Cursor, Read, copy, sink};
 
 use calamine::{Data, DataRef, Reader, Xls, XlsError, XlsOptions, Xlsx, XlsxError};
+use serde::{Deserialize, Serialize};
 use time::{Date, Month};
 
 use super::{ImportLayout, prodeskel::Prodeskel, words::normalise};
@@ -14,11 +15,12 @@ use crate::{ApiError, writes::invalid};
 const ROWS_MAX: usize = 30_000;
 /// No layout has as many. What stands further right is not read.
 const COLUMNS_MAX: usize = 64;
-/// The longest text a form takes has 500 characters. More of a longer one is
-/// not kept, and it stays too long.
-const TEXT_MAX: usize = 1_000;
-/// All the text of one sheet: 2 KB for each row.
-const TEXTS_MAX: usize = 60_000_000;
+/// The longest text a form takes has 500 characters. A longer one is cut here,
+/// and is still too long.
+const TEXT_MAX: usize = 501;
+/// All the text of one sheet: 500 bytes for each row, several times what a
+/// list of people has.
+const TEXTS_MAX: usize = 15_000_000;
 /// What an `.xlsx`, which is a ZIP archive, may unpack to.
 const UNPACKED_MAX: u64 = 128 * 1024 * 1024;
 
@@ -27,7 +29,7 @@ const OLE_START: &[u8] = &[0xD0, 0xCF, 0x11, 0xE0];
 const ZIP_START: &[u8] = b"PK";
 
 /// Why a whole file is refused.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FileProblem {
     /// No spreadsheet that can be read.
     Unreadable,
@@ -36,6 +38,8 @@ pub enum FileProblem {
     /// A spreadsheet's number keeps 15 digits, so the last ones are lost.
     NumberStoredAsNumber,
     TooManyRows,
+    /// Reading it took more memory or time than any list of people does.
+    TooComplex,
 }
 
 impl From<FileProblem> for ApiError {
@@ -46,6 +50,7 @@ impl From<FileProblem> for ApiError {
             FileProblem::ColumnsMissing => invalid("file", "columns_missing"),
             FileProblem::NumberStoredAsNumber => invalid("file", "number_stored_as_number"),
             FileProblem::TooManyRows => invalid("file", "too_many_rows"),
+            FileProblem::TooComplex => invalid("file", "file_too_complex"),
         }])
     }
 }
@@ -224,7 +229,7 @@ impl Filling {
 
 /// One person as a row has them: every text as found, and nothing judged. The
 /// layout that made it is the only one that knows where it stood.
-#[derive(Default)]
+#[derive(Default, Serialize, Deserialize)]
 pub struct RawPerson {
     /// As the spreadsheet shows it.
     pub row: u32,
@@ -254,7 +259,7 @@ pub struct RawPerson {
 }
 
 /// Where a row says that its person lives.
-#[derive(Default)]
+#[derive(Default, Serialize, Deserialize)]
 pub struct RawPlace {
     pub hamlet: Option<String>,
     pub rw: Option<String>,
@@ -304,7 +309,7 @@ pub(super) fn read(file: &[u8]) -> Found {
 }
 
 /// The answer once the layout is known: its people, or what is wrong.
-type Found = Result<(ImportLayout, Vec<RawPerson>), FileProblem>;
+pub(super) type Found = Result<(ImportLayout, Vec<RawPerson>), FileProblem>;
 
 /// Fill a sheet from its cells, with the row and column of each from 0, and
 /// read its people when a layout recognises it. A limit it breaks is told only

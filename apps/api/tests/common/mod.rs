@@ -129,6 +129,7 @@ fn test_state_with(pool: PgPool, clock: Arc<dyn SessionClock>, web_internal_url:
         storage: Arc::new(LocalStorage::new(media_dir)),
         webauthn: Arc::new(webauthn),
         printer: pranata::print::Printer::new().expect("print engine"),
+        sheets: pranata::population::import::SheetReader::new(env!("CARGO_BIN_EXE_pranata").into()),
     }
 }
 

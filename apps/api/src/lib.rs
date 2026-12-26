@@ -60,6 +60,8 @@ pub struct AppState {
     pub webauthn: Arc<webauthn_rs::Webauthn>,
     /// Renders prints, one at a time (D-87).
     pub printer: print::Printer,
+    /// Reads the spreadsheets of the import, one at a time (D-79).
+    pub sheets: population::import::SheetReader,
 }
 
 /// Build the full router, mounted under `/api`, with its own per-IP limiter.

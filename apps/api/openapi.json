@@ -7982,7 +7982,7 @@
 			"post": {
 				"tags": ["population"],
 				"summary": "Record every Family of a file that is ready, in one step, and answer as the\ncheck does. Families that are recorded already are left alone, so sending\nthe file again is safe. It leaves one Audit Entry, and the file is not kept.",
-				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 409 `population_locked`; 413 `file_too_large`; 422\n`validation_failed`.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 409 `population_locked`; 413 `file_too_large`; 422\n`validation_failed`; 503 `import_busy`.",
 				"operationId": "takeImport",
 				"parameters": [
 					{
@@ -8057,7 +8057,17 @@
 						}
 					},
 					"422": {
-						"description": "A file that cannot be taken (code validation_failed; codes of field file: required, invalid_multipart, file_unreadable, layout_unknown, columns_missing, number_stored_as_number, too_many_rows; of field choices: invalid)",
+						"description": "A file that cannot be taken (code validation_failed; codes of field file: required, invalid_multipart, file_unreadable, file_too_complex, layout_unknown, columns_missing, number_stored_as_number, too_many_rows; of field choices: invalid)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "Another file is being read (code import_busy)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -8078,7 +8088,7 @@
 			"post": {
 				"tags": ["population"],
 				"summary": "Say what would happen to each Family of a file. It writes nothing, and the\nfile is not kept.",
-				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 409 `population_locked`; 413 `file_too_large`; 422\n`validation_failed`.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 409 `population_locked`; 413 `file_too_large`; 422\n`validation_failed`; 503 `import_busy`.",
 				"operationId": "checkImport",
 				"parameters": [
 					{
@@ -8153,7 +8163,17 @@
 						}
 					},
 					"422": {
-						"description": "A file that cannot be taken (code validation_failed; codes of field file: required, invalid_multipart, file_unreadable, layout_unknown, columns_missing, number_stored_as_number, too_many_rows; of field choices: invalid)",
+						"description": "A file that cannot be taken (code validation_failed; codes of field file: required, invalid_multipart, file_unreadable, file_too_complex, layout_unknown, columns_missing, number_stored_as_number, too_many_rows; of field choices: invalid)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "Another file is being read (code import_busy)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
