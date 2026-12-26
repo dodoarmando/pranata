@@ -38,22 +38,32 @@ pub async fn of(db: &mut PgConnection, resident: ResidentId) -> anyhow::Result<V
     .fetch_all(db)
     .await
     .context("reading a person's history")?;
-    // A save that records a person may change their Family's card too, and
-    // those changes are none of theirs: they never had what was there before.
-    let recorded: Vec<OffsetDateTime> = entries
-        .iter()
-        .filter(|entry| matches!(entry.summary.as_str(), CREATED_FAMILY | CREATED))
-        .map(|entry| entry.at)
-        .collect();
+    // The entries of one save or move share their moment.
+    let moments = |summaries: &[&str]| -> Vec<OffsetDateTime> {
+        entries
+            .iter()
+            .filter(|entry| summaries.contains(&entry.summary.as_str()))
+            .map(|entry| entry.at)
+            .collect()
+    };
+    let recorded = moments(&[CREATED_FAMILY, CREATED]);
+    let moved = moments(&[MOVED]);
     Ok(entries
         .into_iter()
-        .filter(|entry| !(entry.summary == UPDATED_FAMILY && recorded.contains(&entry.at)))
-        .filter_map(|entry| {
-            Some(HistoryLine {
-                at: entry.at,
-                what: words(&entry.summary, &entry.changes)?,
-                role: entry.role,
-            })
+        .filter(|entry| match entry.summary.as_str() {
+            // A save that records a person may change their Family's card or
+            // its order too, and that is none of theirs: they never had what
+            // was there before.
+            UPDATED_FAMILY | REORDERED => !recorded.contains(&entry.at),
+            // A move that empties the Family they leave deletes it, and not
+            // them.
+            DELETED_FAMILY => !moved.contains(&entry.at),
+            _ => true,
+        })
+        .map(|entry| HistoryLine {
+            at: entry.at,
+            what: words(&entry.summary, &entry.changes),
+            role: entry.role,
         })
         .collect())
 }
@@ -61,16 +71,18 @@ pub async fn of(db: &mut PgConnection, resident: ResidentId) -> anyhow::Result<V
 const CREATED: &str = "Created resident";
 const CREATED_FAMILY: &str = "Created family";
 const UPDATED_FAMILY: &str = "Updated family";
+const REORDERED: &str = "Reordered the members of a family";
+const MOVED: &str = "Moved a resident to another family";
+const DELETED_FAMILY: &str = "Deleted family";
 
-/// An entry in words, or `None` for one that says nothing about a person who
-/// is still recorded.
-fn words(summary: &str, changes: &Value) -> Option<String> {
+/// An entry in words.
+fn words(summary: &str, changes: &Value) -> String {
     let words = match summary {
         CREATED | CREATED_FAMILY => "Dicatat",
         "Imported residents from a file" => "Diimpor dari berkas",
-        "Updated resident" | UPDATED_FAMILY => return Some(changed(changes)),
-        "Reordered the members of a family" => "Diubah: urutan di Kartu Keluarga",
-        "Moved a resident to another family" => "Dipindahkan ke keluarga lain",
+        "Updated resident" | UPDATED_FAMILY => return changed(changes),
+        REORDERED => "Diubah: urutan di Kartu Keluarga",
+        MOVED => "Dipindahkan ke keluarga lain",
         "Revealed the numbers of a resident" | "Revealed the numbers of a family" => {
             "Nomor ditampilkan"
         }
@@ -84,13 +96,13 @@ fn words(summary: &str, changes: &Value) -> Option<String> {
         }
         "Printed a resident list" => "Dicetak: Daftar penduduk",
         "Printed a resident's data" => "Dicetak: Data dan riwayat warga",
-        // A person who is deleted has no history to print, so this is the
-        // Family they were the last to leave.
-        "Deleted family" | "Deleted resident" => return None,
+        // Someone removed by one User comes back under the same id when
+        // another keeps their own version, so a history can tell of both.
+        DELETED_FAMILY | "Deleted resident" => "Dihapus",
         // Of a newer release (D-50): better said vaguely than left out.
         _ => "Tindakan lain atas data",
     };
-    Some(words.to_owned())
+    words.to_owned()
 }
 
 fn holds_numbers(changes: &Value) -> bool {
@@ -157,7 +169,7 @@ mod tests {
             {"field": "of_a_newer_release", "before": 1, "after": 2},
         ]);
         assert_eq!(
-            words("Updated resident", &changes).unwrap(),
+            words("Updated resident", &changes),
             "Diubah: Nama, NIK, data lain"
         );
     }
@@ -165,9 +177,11 @@ mod tests {
     #[test]
     fn an_entry_of_a_newer_release_is_still_told() {
         assert_eq!(
-            words("Lent a resident to another village", &json!([])).unwrap(),
+            words("Lent a resident to another village", &json!([])),
             "Tindakan lain atas data"
         );
-        assert_eq!(words("Deleted family", &json!([])), None);
+        for deleted in ["Deleted resident", "Deleted family"] {
+            assert_eq!(words(deleted, &json!([])), "Dihapus", "{deleted}");
+        }
     }
 }
