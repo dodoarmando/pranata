@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/dialog";
 import { formatCount } from "@/lib/format-count";
 import {
+	ABOUT_THE_FILE,
 	type ImportLabel,
 	type ImportLabels,
 	importLabels,
@@ -56,6 +57,15 @@ export function ImportResult({
 	const left = leftToType(now);
 	const aside = asideOf(now);
 	const typed = report.refused.length - left.length - aside.length;
+	// What the file has to say about itself stands apart from what becomes of
+	// its Families.
+	const ofFamilies = report.notes.filter(
+		({ code }) => !ABOUT_THE_FILE.has(code),
+	);
+	const skipped = report.notes.filter(({ code }) => code === "not_living_here");
+	const assumesCitizenship = report.notes.some(
+		({ code }) => code === "citizenship_assumed",
+	);
 	const isAllRecorded = left.length === 0 && aside.length === 0;
 	const { taken, pending } = now;
 	// The button that was pressed is gone by now.
@@ -92,6 +102,11 @@ export function ImportResult({
 						? ` ${formatCount(aside.length)} keluarga dilewati.`
 						: null}
 				</p>
+				{assumesCitizenship ? (
+					<p className="rounded-lg bg-warning-tint px-4 py-3 text-sm/relaxed text-warning">
+						{labels.citizenship_assumed.noted}
+					</p>
+				) : null}
 			</div>
 			<TakeButton
 				now={now}
@@ -100,10 +115,10 @@ export function ImportResult({
 				isAllRecorded={isAllRecorded}
 				onTake={onTake}
 			/>
-			{report.notes.length > 0 ? (
+			{ofFamilies.length > 0 ? (
 				<Notes
 					title="Siap diambil, tetapi perlu dilihat lagi"
-					notes={report.notes}
+					notes={ofFamilies}
 					labels={labels}
 				/>
 			) : null}
@@ -119,6 +134,13 @@ export function ImportResult({
 				<Refused now={now} left={left} labels={labels} onCheck={onCheck} />
 			) : null}
 			{aside.length > 0 ? <Aside families={aside} shown={now.shown} /> : null}
+			{skipped.length > 0 ? (
+				<Notes
+					title="Tidak diambil dari berkas"
+					notes={skipped}
+					labels={labels}
+				/>
+			) : null}
 		</div>
 	);
 }
