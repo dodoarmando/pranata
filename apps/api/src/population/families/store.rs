@@ -5,7 +5,8 @@ use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
 use super::{
-    FamilyFields, Member, Person, ResidentState, StoredFamily, StoredMember, check::taken,
+    FamilyFields, Member, Person, ResidentState, StoredFamily, StoredMember,
+    check::{elsewhere, taken},
     family_not_found,
 };
 use crate::{
@@ -113,7 +114,9 @@ pub(super) async fn lock(conn: &mut PgConnection, id: FamilyId) -> Result<Stored
     read(conn, id).await?.ok_or_else(family_not_found)
 }
 
-/// Write one member at their place on the card, new or not.
+/// Write one member at their place on the card, new or not. A person of
+/// another Family is never written over: `check_elsewhere` cannot see one whose
+/// save still runs, and the insert that waited for it then writes nothing.
 pub(super) async fn save_member(
     conn: &mut PgConnection,
     family: FamilyId,
@@ -138,6 +141,7 @@ pub(super) async fn save_member(
              occupation = excluded.occupation, marital_status = excluded.marital_status,
              reads = excluded.reads, father_name = excluded.father_name,
              mother_name = excluded.mother_name, notes = excluded.notes
+         WHERE residents.family_id = excluded.family_id
          RETURNING id",
         member.id.map(|id| id.0),
         family.0,
@@ -159,9 +163,10 @@ pub(super) async fn save_member(
         person.mother_name,
         person.notes,
     )
-    .fetch_one(conn)
+    .fetch_optional(conn)
     .await
-    .map_err(|error| taken(error, index))?;
+    .map_err(|error| taken(error, index))?
+    .ok_or_else(|| ApiError::Validation(vec![elsewhere(index)]))?;
     Ok(ResidentId(id))
 }
 

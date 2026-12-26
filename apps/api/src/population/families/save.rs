@@ -18,8 +18,8 @@ use super::{
     FamilyDetail, FamilyFields, FamilyInput, Member, Person, ResidentDetail, ResidentState,
     StoredFamily, StoredMember,
     check::{
-        MEMBERS_MAX, check_head, check_ids, check_numbers, check_rt, checked, lock_numbers, taken,
-        valid,
+        MEMBERS_MAX, check_elsewhere, check_head, check_ids, check_numbers, check_rt, checked,
+        lock_numbers, taken, valid,
     },
     family_of, resident_in,
     store::{
@@ -98,9 +98,10 @@ pub async fn create(
     if well_formed && let Some(answer) = repeated(&mut tx, id, &card, &members).await? {
         return Ok(answer);
     }
-    check_ids(&members, &[], &mut errors);
+    check_ids(&members, &mut errors);
     check_head(&members, &[], &mut errors);
-    lock_numbers(&mut tx, &card, &members).await?;
+    lock_numbers(&mut tx, &card, &members, &[]).await?;
+    check_elsewhere(&mut tx, id, &members, &mut errors).await?;
     check_numbers(&mut tx, id, &card, &members, &mut errors).await?;
     valid(errors)?;
 
@@ -146,7 +147,9 @@ pub async fn create(
     Ok(Creation::New(saved))
 }
 
-/// Replace a Family with what the form holds. A member left out is deleted.
+/// Replace a Family with what the form holds. A member left out is deleted,
+/// and one whose id nobody has is recorded under it, also when another User
+/// removed that person meanwhile.
 /// A form that changes nothing leaves no trace.
 ///
 /// # Errors
@@ -178,9 +181,10 @@ pub async fn update(
     if updated_at.is_some_and(|updated_at| updated_at != before.updated_at) {
         return Err(ApiError::Conflict("stale_write"));
     }
-    check_ids(&members, &before.members, &mut errors);
+    check_ids(&members, &mut errors);
     check_head(&members, &before.members, &mut errors);
-    lock_numbers(&mut tx, &card, &members).await?;
+    lock_numbers(&mut tx, &card, &members, &before.members).await?;
+    check_elsewhere(&mut tx, id, &members, &mut errors).await?;
     check_numbers(&mut tx, id, &card, &members, &mut errors).await?;
     valid(errors)?;
 
