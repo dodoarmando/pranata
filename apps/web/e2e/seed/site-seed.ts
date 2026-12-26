@@ -138,6 +138,9 @@ export const SEED = {
 	},
 	map: {
 		hamlets: ["Cempaka", "Melati"],
+		// The one RW and its RTs, under the first Hamlet, where the invented
+		// residents live. No spec and no import fixture takes the number 100.
+		rw: { number: 100, rts: [1, 2] },
 		office: { latitude: -0.45, longitude: 101.65 },
 		facts: {
 			area_m2: 18_400_000,
@@ -165,6 +168,8 @@ export const SEED = {
 			},
 		],
 	},
+	// Invented Families (seed/residents.ts) in the RTs above.
+	families: 6,
 	category: "Pertanian",
 	youtubeVideoId: "M7lc1UVf-VE",
 	// Eleven published posts, newest first. [0] has a cover and a YouTube

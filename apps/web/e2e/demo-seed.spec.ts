@@ -8,7 +8,15 @@ import {
 	request,
 	test,
 } from "@playwright/test";
-import { apbdes, HERO, QUICK_LINKS, VILLAGE_HEADS } from "../seed/demo/content";
+import {
+	apbdes,
+	DEMO_FAMILIES,
+	HERO,
+	QUICK_LINKS,
+	REGION,
+	VILLAGE_HEADS,
+} from "../seed/demo/content";
+import { demoFamilies } from "../seed/residents";
 import { getListAuditEntriesUrl } from "../src/api/generated/audit/audit";
 import {
 	getConfirmSudoUrl,
@@ -107,6 +115,34 @@ test("apbdes shows the amended version", async ({ page }) => {
 	await expect(page.getByText(/^Versi Perubahan, ditetapkan /)).toBeVisible();
 	await expect(
 		page.getByRole("heading", { level: 2, name: "Realisasi Semester II" }),
+	).toBeVisible();
+});
+
+// The demo seed adds invented residents where the Installation may hold them,
+// as this pod may (`just seed-check`). Who lives where does not change how many
+// there are.
+test("Data awal holds the invented residents", async ({ page }) => {
+	const residents = demoFamilies(["rt"], DEMO_FAMILIES).flatMap(
+		(family) => family.members,
+	).length;
+	const rts = REGION.flatMap(({ rws }) => rws.flatMap((rw) => rw.rts)).length;
+
+	await page.goto("/masuk");
+	await page.getByLabel("Nama pengguna").fill(SETUP_ADMIN_USERNAME);
+	await page
+		.getByLabel("Kata sandi", { exact: true })
+		.fill(SETUP_ADMIN_PASSWORD);
+	await page.getByRole("button", { name: "Masuk", exact: true }).click();
+	await expect(page).toHaveURL(/\/admin$/);
+
+	await page.goto("/admin/kependudukan/data-awal");
+	await expect(page.getByRole("heading", { level: 1 })).toContainText(
+		"Data contoh",
+	);
+	await expect(
+		page.getByText(
+			`Seluruh desa: ${DEMO_FAMILIES} KK, ${residents} jiwa. 1 dari ${rts} RT yang berisi sudah diperiksa.`,
+		),
 	).toBeVisible();
 });
 

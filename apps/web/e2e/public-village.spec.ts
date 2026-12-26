@@ -190,6 +190,9 @@ test("region map loads on tap and lists hamlets", async ({ page, request }) => {
 	await expect(facts).toContainText("Luas wilayah");
 	await expect(facts).toContainText("Koordinat kantor desa");
 	await expect(facts).toContainText(map.facts.borders.north);
+	await expect(facts).toContainText(
+		`${map.hamlets.length} / 1 / ${map.rw.rts.length}`,
+	);
 	await expect(
 		page.getByRole("link", { name: /Petunjuk arah/ }),
 	).toHaveAttribute("href", /./);

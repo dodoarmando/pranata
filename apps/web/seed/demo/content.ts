@@ -178,6 +178,10 @@ export const REGION: {
 	},
 ];
 
+// Invented residents (seed/residents.ts), spread over every RT above; the first
+// RT counts as checked on paper, so that Data awal shows both states.
+export const DEMO_FAMILIES = 60;
+
 type HeadTenure = {
 	name: string;
 	kind: TenureKind;
