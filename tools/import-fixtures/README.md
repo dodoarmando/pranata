@@ -1,9 +1,19 @@
 # Spreadsheets for the import tests
 
-`build.py` writes `prodeskel.xls` and `prodeskel-numbers.xls` into
-`apps/api/tests/fixtures/import`. Each Family in them is a case of its own, with
-a comment that says what is wrong with it. Everyone is invented; every NIK and
-family card number starts with `99`. Never put a real export here.
+`build.py` writes these into `apps/api/tests/fixtures/import`:
+
+| File | What it holds |
+|---|---|
+| `prodeskel.xls` | cases A to O: 15 Families, of which 10 are ready and 5 refused |
+| `prodeskel-numbers.xls` | case A with every NIK stored as a number |
+| `prodeskel-repeats.xls` | cases P to T, people and Families who stand there twice, blank rows and a line of totals: 9 Families, of which 2 are ready and 7 refused |
+| `prodeskel-shared-text.xls` | a small file that asks for more memory than its reader has |
+
+Each case has a comment that says what is wrong with it. Everyone is invented;
+every NIK and family card number starts with `99`. Never put a real export here.
+
+The tests of the import screen count the Families of `prodeskel.xls`, so a new
+case goes into another file.
 
 The result is committed and no CI job runs the script. Run it after changing a
 case, from the root of the repository:
