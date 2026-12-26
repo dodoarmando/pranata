@@ -45,6 +45,15 @@ const MESSAGES: Record<string, string> = {
 	// Web-only: no answer came, so nothing says whether the save went through.
 	connection_lost: "Koneksi terputus. Isian tetap ada, coba lagi.",
 	invalid_multipart: "Unggahan tidak dapat dibaca. Coba lagi.",
+	file_unreadable: "Berkas ini bukan berkas Excel yang bisa dibaca.",
+	layout_unknown:
+		"Susunan berkas ini tidak dikenal. Gunakan berkas asli dari aplikasinya, tanpa diubah.",
+	columns_missing:
+		"Ada kolom yang hilang di berkas ini. Unduh ulang berkasnya, jangan diubah.",
+	number_stored_as_number:
+		"NIK atau nomor KK di berkas ini tersimpan sebagai angka, jadi digit terakhirnya sudah hilang. Unduh ulang berkasnya dan jangan simpan ulang di Excel.",
+	too_many_rows:
+		"Isi berkas ini terlalu banyak. Satu berkas paling banyak 30.000 baris.",
 	media_not_found: "Foto tidak ditemukan.",
 	stale_write: "Data sudah diubah orang lain. Muat ulang halaman.",
 	hero_not_ready: "Foto masih diproses. Tunggu sebentar.",

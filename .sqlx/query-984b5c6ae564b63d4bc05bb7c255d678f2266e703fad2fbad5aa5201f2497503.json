@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT f.rt_id, r.name, r.birth_date, r.nik IS NOT NULL AS \"has_nik!\"\n               FROM residents r JOIN families f ON f.id = r.family_id\n               WHERE r.relationship = 'head' AND r.state = 'active' AND f.rt_id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rt_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "families",
+            "name": "rt_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "birth_date",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "birth_date"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "has_nik!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "984b5c6ae564b63d4bc05bb7c255d678f2266e703fad2fbad5aa5201f2497503"
+}

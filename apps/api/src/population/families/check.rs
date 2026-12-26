@@ -23,10 +23,10 @@ use crate::{
 };
 
 pub(in crate::population) const MEMBERS_MAX: usize = 40;
-const ADDRESS_MAX: usize = 200;
+pub(in crate::population) const ADDRESS_MAX: usize = 200;
 /// Names of people and places.
-const NAME_MAX: usize = 100;
-const NOTES_MAX: usize = 500;
+pub(in crate::population) const NAME_MAX: usize = 100;
+pub(in crate::population) const NOTES_MAX: usize = 500;
 /// Nobody a Village can record was born earlier; a typing mistake was.
 const FIRST_BIRTH_YEAR: i32 = 1900;
 
@@ -51,7 +51,7 @@ fn holds_number(text: &str) -> bool {
 
 /// A text the User is free to write. It may hold no NIK or family card number,
 /// which would be shown and printed unmasked (D-68, D-77).
-fn free_text(
+pub(in crate::population) fn free_text(
     field: &str,
     value: Option<String>,
     max: usize,

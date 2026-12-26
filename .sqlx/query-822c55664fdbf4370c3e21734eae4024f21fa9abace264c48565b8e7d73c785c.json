@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT card_number AS \"card_number!\" FROM families WHERE card_number = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "card_number!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "families",
+            "name": "card_number"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "822c55664fdbf4370c3e21734eae4024f21fa9abace264c48565b8e7d73c785c"
+}

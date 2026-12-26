@@ -1,0 +1,497 @@
+//! Reading a spreadsheet, whatever its layout. A small file can unpack into a
+//! huge one, so every limit holds while it is read. No error says what a cell
+//! holds.
+
+use std::io::{Cursor, Read, copy, sink};
+
+use calamine::{Data, DataRef, Reader, Xls, XlsError, XlsOptions, Xlsx, XlsxError};
+use time::{Date, Month};
+
+use super::{ImportLayout, prodeskel::Prodeskel, words::normalise};
+use crate::{ApiError, writes::invalid};
+
+/// More people than any Village has.
+const ROWS_MAX: usize = 30_000;
+/// No layout has as many. What stands further right is not read.
+const COLUMNS_MAX: usize = 64;
+/// The longest text a form takes has 500 characters. More of a longer one is
+/// not kept, and it stays too long.
+const TEXT_MAX: usize = 1_000;
+/// All the text of one sheet: 2 KB for each row.
+const TEXTS_MAX: usize = 60_000_000;
+/// What an `.xlsx`, which is a ZIP archive, may unpack to.
+const UNPACKED_MAX: u64 = 128 * 1024 * 1024;
+
+/// How the two kinds of file start.
+const OLE_START: &[u8] = &[0xD0, 0xCF, 0x11, 0xE0];
+const ZIP_START: &[u8] = b"PK";
+
+/// Why a whole file is refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileProblem {
+    /// No spreadsheet that can be read.
+    Unreadable,
+    LayoutUnknown,
+    ColumnsMissing,
+    /// A spreadsheet's number keeps 15 digits, so the last ones are lost.
+    NumberStoredAsNumber,
+    TooManyRows,
+}
+
+impl From<FileProblem> for ApiError {
+    fn from(problem: FileProblem) -> Self {
+        Self::Validation(vec![match problem {
+            FileProblem::Unreadable => invalid("file", "file_unreadable"),
+            FileProblem::LayoutUnknown => invalid("file", "layout_unknown"),
+            FileProblem::ColumnsMissing => invalid("file", "columns_missing"),
+            FileProblem::NumberStoredAsNumber => invalid("file", "number_stored_as_number"),
+            FileProblem::TooManyRows => invalid("file", "too_many_rows"),
+        }])
+    }
+}
+
+/// What Pranata reads of a cell.
+#[derive(Clone, PartialEq)]
+pub enum Cell {
+    Empty,
+    Text(String),
+    Number(f64),
+    Date(Date),
+}
+
+impl Cell {
+    /// Its text on one line, without what cannot be seen. A date is written
+    /// `YYYY-MM-DD`.
+    #[must_use]
+    pub fn text(&self) -> Option<String> {
+        match self {
+            Self::Empty => None,
+            Self::Text(text) => {
+                let words: Vec<&str> = text
+                    .split(|c: char| c.is_whitespace() || c.is_control())
+                    .filter(|word| !word.is_empty())
+                    .collect();
+                (!words.is_empty()).then(|| words.join(" "))
+            }
+            Self::Number(number) => Some(number.to_string()),
+            Self::Date(date) => Some(date.to_string()),
+        }
+    }
+
+    /// Whether the file has lost what a long number ends with.
+    fn is_number(&self) -> bool {
+        matches!(self, Self::Number(_) | Self::Date(_))
+    }
+
+    /// A calendar date out of a spreadsheet's count of days.
+    fn date((year, month, day, ..): (u16, u8, u8, u8, u8, u8, u16)) -> Self {
+        Month::try_from(month)
+            .and_then(|month| Date::from_calendar_date(year.into(), month, day))
+            .map_or(Self::Empty, Self::Date)
+    }
+
+    fn short_text(text: &str) -> Self {
+        Self::Text(text.chars().take(TEXT_MAX).collect())
+    }
+}
+
+impl From<&Data> for Cell {
+    fn from(data: &Data) -> Self {
+        match data {
+            #[allow(clippy::cast_precision_loss)] // a number that long is refused
+            Data::Int(number) => Self::Number(*number as f64),
+            Data::Float(number) => Self::Number(*number),
+            Data::String(text) | Data::DateTimeIso(text) => Self::short_text(text),
+            Data::DateTime(moment) => Self::date(moment.to_ymd_hms_milli()),
+            Data::Bool(_) | Data::DurationIso(_) | Data::Error(_) | Data::Empty => Self::Empty,
+        }
+    }
+}
+
+impl From<&DataRef<'_>> for Cell {
+    fn from(data: &DataRef<'_>) -> Self {
+        match data {
+            // The texts of the workbook, which many cells can share.
+            DataRef::SharedString(text) => Self::short_text(text),
+            other => Self::from(&Data::from(other.clone())),
+        }
+    }
+}
+
+/// One row below the titles.
+pub struct Row {
+    /// As the spreadsheet shows it, from 1.
+    pub number: u32,
+    cells: Vec<Cell>,
+}
+
+impl Row {
+    /// The text of a column that [`Sheet::column`] found.
+    #[must_use]
+    pub fn text(&self, column: usize) -> Option<String> {
+        self.cells.get(column).and_then(Cell::text)
+    }
+}
+
+/// A sheet whose first row with anything in it holds the titles.
+#[derive(Default)]
+pub struct Sheet {
+    titles: Vec<String>,
+    /// Those with anything in them.
+    pub rows: Vec<Row>,
+}
+
+impl Sheet {
+    /// The column with this title, whatever its place and spelling.
+    ///
+    /// # Errors
+    /// [`FileProblem::ColumnsMissing`].
+    pub fn column(&self, title: &str) -> Result<usize, FileProblem> {
+        let title = normalise(title);
+        self.titles
+            .iter()
+            .position(|found| normalise(found) == title)
+            .ok_or(FileProblem::ColumnsMissing)
+    }
+
+    /// A column of NIKs or family card numbers, which must be text: with 16
+    /// digits stored as a number the last one is already lost.
+    ///
+    /// # Errors
+    /// [`FileProblem::ColumnsMissing`] or
+    /// [`FileProblem::NumberStoredAsNumber`].
+    pub fn number_column(&self, title: &str) -> Result<usize, FileProblem> {
+        let column = self.column(title)?;
+        let lost = |row: &Row| row.cells.get(column).is_some_and(Cell::is_number);
+        if self.rows.iter().any(lost) {
+            return Err(FileProblem::NumberStoredAsNumber);
+        }
+        Ok(column)
+    }
+}
+
+/// Fills a [`Sheet`] cell by cell, row after row.
+#[derive(Default)]
+struct Filling {
+    sheet: Sheet,
+    /// The row of the titles, once found.
+    titles_at: Option<u32>,
+    text: usize,
+}
+
+impl Filling {
+    /// `row` and `column` count from 0.
+    ///
+    /// # Errors
+    /// [`FileProblem::TooManyRows`].
+    fn add(&mut self, row: u32, column: u32, cell: Cell) -> Result<(), FileProblem> {
+        let text = cell.text();
+        let Some(column) = usize::try_from(column)
+            .ok()
+            .filter(|&column| column < COLUMNS_MAX && text.is_some())
+        else {
+            return Ok(());
+        };
+        let text = text.unwrap_or_default();
+        self.text += text.len();
+        if self.text > TEXTS_MAX {
+            return Err(FileProblem::TooManyRows);
+        }
+        if *self.titles_at.get_or_insert(row) == row {
+            let titles = &mut self.sheet.titles;
+            titles.resize(titles.len().max(column + 1), String::new());
+            titles[column] = text;
+            return Ok(());
+        }
+        let rows = &mut self.sheet.rows;
+        let number = row + 1;
+        if rows.last().is_none_or(|last| last.number != number) {
+            if rows.len() == ROWS_MAX {
+                return Err(FileProblem::TooManyRows);
+            }
+            rows.push(Row {
+                number,
+                cells: Vec::new(),
+            });
+        }
+        if let Some(Row { cells, .. }) = rows.last_mut() {
+            cells.resize(cells.len().max(column + 1), Cell::Empty);
+            cells[column] = cell;
+        }
+        Ok(())
+    }
+}
+
+/// One person as a row has them: every text as found, and nothing judged. The
+/// layout that made it is the only one that knows where it stood.
+#[derive(Default)]
+pub struct RawPerson {
+    /// As the spreadsheet shows it.
+    pub row: u32,
+    pub place: RawPlace,
+    pub address: Option<String>,
+    /// Without what the layout puts in front of it. `None` when the file has
+    /// none, which some write as zeros.
+    pub card_number: Option<String>,
+    /// Only groups the rows without a family card number.
+    pub head_name: Option<String>,
+    /// As `card_number`.
+    pub nik: Option<String>,
+    pub name: Option<String>,
+    pub sex: Option<String>,
+    pub relationship: Option<String>,
+    pub birth_place: Option<String>,
+    /// `YYYY-MM-DD` where the layout could read it, or else as the file has it.
+    pub birth_date: Option<String>,
+    pub marital_status: Option<String>,
+    pub religion: Option<String>,
+    pub citizenship: Option<String>,
+    pub education: Option<String>,
+    pub occupation: Option<String>,
+    pub father_name: Option<String>,
+    pub mother_name: Option<String>,
+    pub notes: Option<String>,
+}
+
+/// Where a row says that its person lives.
+#[derive(Default)]
+pub struct RawPlace {
+    pub hamlet: Option<String>,
+    pub rw: Option<String>,
+    pub rt: Option<String>,
+}
+
+/// A NIK or family card number without the signs around it. Zeros alone stand
+/// for a number that is not known.
+#[must_use]
+pub fn written_number(text: Option<String>) -> Option<String> {
+    let number: String = text?
+        .chars()
+        .filter(|c| !c.is_whitespace() && !matches!(c, '_' | '\''))
+        .collect();
+    number
+        .chars()
+        .any(|c| c.is_alphanumeric() && c != '0')
+        .then_some(number)
+}
+
+/// How one application writes its list of people.
+pub trait SheetLayout {
+    /// Whether a sheet with these titles and this name is one of its own. It
+    /// may still lack a column.
+    fn recognises(titles: &[String], sheet: &str) -> bool;
+
+    /// The people in it, in the order of the file.
+    ///
+    /// # Errors
+    /// [`FileProblem::ColumnsMissing`] or
+    /// [`FileProblem::NumberStoredAsNumber`].
+    fn people(sheet: &Sheet) -> Result<Vec<RawPerson>, FileProblem>;
+}
+
+/// The people of a file, and which layout it has.
+///
+/// # Errors
+/// Any [`FileProblem`].
+pub(super) fn read(file: &[u8]) -> Found {
+    if file.starts_with(OLE_START) {
+        read_xls(file)
+    } else if file.starts_with(ZIP_START) {
+        read_xlsx(file)
+    } else {
+        Err(FileProblem::Unreadable)
+    }
+}
+
+/// The answer once the layout is known: its people, or what is wrong.
+type Found = Result<(ImportLayout, Vec<RawPerson>), FileProblem>;
+
+/// Fill a sheet from its cells, with the row and column of each from 0, and
+/// read its people when a layout recognises it. A limit it breaks is told only
+/// then: a sheet that nobody reads may be of any size.
+fn people_of(
+    name: &str,
+    cells: impl Iterator<Item = Result<(u32, u32, Cell), FileProblem>>,
+) -> Option<Found> {
+    let mut filling = Filling::default();
+    let mut filled = Ok(());
+    for cell in cells {
+        filled = cell.and_then(|(row, column, cell)| filling.add(row, column, cell));
+        if filled.is_err() {
+            break;
+        }
+    }
+    let sheet = filling.sheet;
+    Prodeskel::recognises(&sheet.titles, name).then(|| {
+        filled?;
+        Ok((ImportLayout::Prodeskel, Prodeskel::people(&sheet)?))
+    })
+}
+
+fn read_xls(file: &[u8]) -> Found {
+    let mut options = XlsOptions::default();
+    // The library reads every sheet at once, so it has to hold the limit.
+    options.max_cells = (ROWS_MAX + 1) * COLUMNS_MAX;
+    let mut workbook =
+        Xls::new_with_options(Cursor::new(file), options).map_err(|error| match error {
+            XlsError::CellLimitExceeded { .. } => FileProblem::TooManyRows,
+            _ => FileProblem::Unreadable,
+        })?;
+    for name in workbook.sheet_names() {
+        let range = workbook
+            .worksheet_range(&name)
+            .map_err(|_| FileProblem::Unreadable)?;
+        let (top, left) = range.start().unwrap_or_default();
+        let cells = range.used_cells().map(|(row, column, data)| {
+            let from = |start: u32, offset: usize| {
+                u32::try_from(offset)
+                    .map(|offset| start + offset)
+                    .map_err(|_| FileProblem::TooManyRows)
+            };
+            Ok((from(top, row)?, from(left, column)?, data.into()))
+        });
+        if let Some(found) = people_of(&name, cells) {
+            return found;
+        }
+    }
+    Err(FileProblem::LayoutUnknown)
+}
+
+fn read_xlsx(file: &[u8]) -> Found {
+    check_unpacked(file, UNPACKED_MAX)?;
+    let mut workbook = Xlsx::new(Cursor::new(file)).map_err(|_| FileProblem::Unreadable)?;
+    for name in workbook.sheet_names() {
+        let mut reader = match workbook.worksheet_cells_reader(&name) {
+            Ok(reader) => reader,
+            // A chart on a sheet of its own.
+            Err(XlsxError::NotAWorksheet(_)) => continue,
+            Err(_) => return Err(FileProblem::Unreadable),
+        };
+        let cells = std::iter::from_fn(|| {
+            reader
+                .next_cell()
+                .map(|cell| cell.map(|cell| (cell.get_position(), cell.get_value().into())))
+                .map_err(|_| FileProblem::Unreadable)
+                .transpose()
+        })
+        .map(|cell| cell.map(|((row, column), cell)| (row, column, cell)));
+        if let Some(found) = people_of(&name, cells) {
+            return found;
+        }
+    }
+    Err(FileProblem::LayoutUnknown)
+}
+
+/// The library unpacks some parts of the archive as a whole, so what they add
+/// up to is counted before. The archive's own word for it is not trusted.
+fn check_unpacked(file: &[u8], max: u64) -> Result<(), FileProblem> {
+    let mut archive =
+        zip::ZipArchive::new(Cursor::new(file)).map_err(|_| FileProblem::Unreadable)?;
+    let mut left = max;
+    for index in 0..archive.len() {
+        let part = archive
+            .by_index(index)
+            .map_err(|_| FileProblem::Unreadable)?;
+        let size =
+            copy(&mut part.take(left + 1), &mut sink()).map_err(|_| FileProblem::Unreadable)?;
+        left = left.checked_sub(size).ok_or(FileProblem::TooManyRows)?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Write;
+
+    use super::*;
+
+    fn text(length: usize) -> Cell {
+        Cell::Text("a".repeat(length))
+    }
+
+    #[test]
+    fn a_cell_is_one_line_of_text() {
+        for (cell, text) in [
+            (
+                Cell::Text(" SITI\u{a0} \u{0}AMINAH\n".to_owned()),
+                Some("SITI AMINAH"),
+            ),
+            (Cell::Text(" \t".to_owned()), None),
+            (Cell::Number(3.0), Some("3")),
+            (Cell::date((1980, 3, 12, 0, 0, 0, 0)), Some("1980-03-12")),
+            (Cell::Empty, None),
+        ] {
+            assert_eq!(cell.text().as_deref(), text);
+        }
+    }
+
+    #[test]
+    fn a_number_is_read_without_the_signs_around_it() {
+        let read = |text: &str| written_number(Some(text.to_owned()));
+        assert_eq!(
+            read("_9999991203800001").as_deref(),
+            Some("9999991203800001")
+        );
+        assert_eq!(
+            read("'9999 9912 0380 0001").as_deref(),
+            Some("9999991203800001")
+        );
+        assert_eq!(read("_12").as_deref(), Some("12"));
+        for unknown in ["_", "-", "0", "_0000000000000000"] {
+            assert_eq!(read(unknown), None, "{unknown}");
+        }
+    }
+
+    #[test]
+    fn a_sheet_is_filled_up_to_its_limits() {
+        let mut filling = Filling::default();
+        filling.add(4, 1, text(3)).unwrap();
+        // Empty cells and those far to the right make nothing grow.
+        filling.add(9, 0, Cell::Empty).unwrap();
+        filling.add(9, u32::MAX, text(3)).unwrap();
+        assert_eq!(filling.sheet.titles, ["", "aaa"]);
+        assert_eq!(filling.sheet.rows.len(), 0);
+
+        for row in 0..30_000 {
+            filling.add(5 + row, 1, text(1)).unwrap();
+        }
+        assert_eq!(filling.sheet.rows[0].number, 6);
+        // Another cell of the last row, and then one row more.
+        filling.add(30_004, 2, text(1)).unwrap();
+        assert_eq!(
+            filling.add(30_005, 1, text(1)),
+            Err(FileProblem::TooManyRows)
+        );
+    }
+
+    #[test]
+    fn a_long_text_shared_by_many_cells_is_cut_and_counted() {
+        let long = "a".repeat(5_000_000);
+        let cell = Cell::from(&DataRef::SharedString(&long));
+        assert_eq!(cell.text().unwrap().len(), TEXT_MAX);
+        let mut filling = Filling::default();
+        let filled = (0..30_000)
+            .flat_map(|row| [(row, 0), (row, 1), (row, 2)])
+            .try_for_each(|(row, column)| filling.add(row, column, cell.clone()));
+        assert_eq!(filled, Err(FileProblem::TooManyRows));
+    }
+
+    #[test]
+    fn an_archive_may_not_unpack_to_more_than_the_limit() {
+        let mut file = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        for name in ["a", "b"] {
+            file.start_file(name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            file.write_all(&vec![b' '; 50_000]).unwrap();
+        }
+        let file = file.finish().unwrap().into_inner();
+        assert!(file.len() < 1_000);
+        assert_eq!(check_unpacked(&file, 100_000), Ok(()));
+        // Neither part alone is over it.
+        assert_eq!(check_unpacked(&file, 99_999), Err(FileProblem::TooManyRows));
+        assert_eq!(
+            check_unpacked(&file[..100], 100_000),
+            Err(FileProblem::Unreadable)
+        );
+    }
+}

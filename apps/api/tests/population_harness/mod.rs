@@ -3,9 +3,13 @@
 
 #![allow(dead_code)]
 
-use std::sync::{
-    Arc,
-    atomic::{AtomicU32, Ordering},
+use std::{
+    io::Write,
+    path::PathBuf,
+    sync::{
+        Arc,
+        atomic::{AtomicU32, Ordering},
+    },
 };
 
 use axum::{
@@ -148,6 +152,95 @@ pub fn add(family: &mut Value, member: Value) {
     family["members"].as_array_mut().unwrap().push(member);
 }
 
+/// Where a file is checked, and where it is taken over.
+pub const IMPORT_CHECK: &str = "/api/admin/population/import/check";
+pub const IMPORT: &str = "/api/admin/population/import";
+
+/// A spreadsheet that `tools/import-fixtures/build.py` wrote.
+pub fn import_fixture(name: &str) -> Vec<u8> {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/import")
+        .join(name);
+    std::fs::read(&path).unwrap_or_else(|e| panic!("reading {}: {e}", path.display()))
+}
+
+/// A workbook with one sheet, whose rows are given as they stand in it.
+pub fn xlsx(rows: &str) -> Vec<u8> {
+    let main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    let relationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    let package = "http://schemas.openxmlformats.org/package/2006/relationships";
+    let mut file = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (name, xml) in [
+        (
+            "_rels/.rels",
+            format!(
+                r#"<Relationships xmlns="{package}"><Relationship Id="rId1"
+                Type="{relationships}/officeDocument" Target="xl/workbook.xml"/></Relationships>"#
+            ),
+        ),
+        (
+            "xl/workbook.xml",
+            format!(
+                r#"<workbook xmlns="{main}" xmlns:r="{relationships}"><sheets>
+                <sheet name="Worksheet" sheetId="1" r:id="rId1"/></sheets></workbook>"#
+            ),
+        ),
+        (
+            "xl/_rels/workbook.xml.rels",
+            format!(
+                r#"<Relationships xmlns="{package}"><Relationship Id="rId1"
+                Type="{relationships}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"#
+            ),
+        ),
+        (
+            "xl/worksheets/sheet1.xml",
+            format!(r#"<worksheet xmlns="{main}"><sheetData>{rows}</sheetData></worksheet>"#),
+        ),
+    ] {
+        file.start_file(name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        file.write_all(xml.as_bytes()).unwrap();
+    }
+    file.finish().unwrap().into_inner()
+}
+
+/// Send a file, and what its words mean, as the import screen does.
+pub async fn import_file(
+    h: &Harness,
+    session: &Session,
+    path: &str,
+    file: &[u8],
+    choices: Option<&Value>,
+) -> Reply {
+    const BOUNDARY: &str = "pranata-test-boundary";
+    let mut body = format!(
+        "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"file\"; \
+         filename=\"warga.xls\"\r\nContent-Type: application/vnd.ms-excel\r\n\r\n"
+    )
+    .into_bytes();
+    body.extend(file);
+    if let Some(choices) = choices {
+        body.extend(
+            format!(
+                "\r\n--{BOUNDARY}\r\nContent-Disposition: form-data; \
+                 name=\"choices\"\r\n\r\n{choices}"
+            )
+            .into_bytes(),
+        );
+    }
+    body.extend(format!("\r\n--{BOUNDARY}--\r\n").into_bytes());
+    h.request(
+        Method::POST,
+        path,
+        Some(session),
+        Some((
+            format!("multipart/form-data; boundary={BOUNDARY}"),
+            body.into(),
+        )),
+    )
+    .await
+}
+
 impl Harness {
     /// Population data switched to `demo`.
     pub async fn new(pool: PgPool) -> Self {
@@ -223,6 +316,18 @@ impl Harness {
         .fetch_one(&self.pool)
         .await
         .unwrap()
+    }
+
+    /// Make it a Village without RWs, whose RTs lie in the Hamlets.
+    pub async fn drop_rws(&self) {
+        for statement in [
+            "UPDATE region_units rt SET parent_id = rw.parent_id FROM region_units rw
+             WHERE rt.level = 'rt' AND rw.id = rt.parent_id",
+            "DELETE FROM region_units WHERE level = 'rw'",
+            "UPDATE village SET region_has_rw = false",
+        ] {
+            sqlx::query(statement).execute(&self.pool).await.unwrap();
+        }
     }
 
     /// Lock the Baseline, which only R2-C can do through the API.
@@ -354,6 +459,18 @@ impl Harness {
         session: Option<&Session>,
         body: Option<Value>,
     ) -> Reply {
+        let body = body.map(|body| ("application/json".to_owned(), body.to_string().into()));
+        self.request(method, path, session, body).await
+    }
+
+    /// Send a body of any content type.
+    async fn request(
+        &self,
+        method: Method,
+        path: &str,
+        session: Option<&Session>,
+        body: Option<(String, Body)>,
+    ) -> Reply {
         let mut request = Request::builder().method(method.clone()).uri(path);
         if let Some(session) = session {
             request = request.header(header::COOKIE, &session.cookie);
@@ -362,9 +479,9 @@ impl Harness {
             }
         }
         let body = match body {
-            Some(body) => {
-                request = request.header(header::CONTENT_TYPE, "application/json");
-                Body::from(body.to_string())
+            Some((kind, body)) => {
+                request = request.header(header::CONTENT_TYPE, kind);
+                body
             }
             None => Body::empty(),
         };

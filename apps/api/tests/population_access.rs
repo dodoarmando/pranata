@@ -3,8 +3,8 @@ mod population_harness;
 
 use axum::http::{Method, StatusCode, header};
 use population_harness::{
-    CARD, Harness, Reply, SUTRISNO, WAGIYEM, add, assert_problem, child, family,
-    population_operations,
+    CARD, Harness, Reply, SUTRISNO, WAGIYEM, add, assert_problem, child, family, import_file,
+    import_fixture, population_operations,
 };
 use pranata::{
     access::Permission,
@@ -35,11 +35,17 @@ const REQUIRED: &[(&str, Permission)] = &[
     ("listRtFamilies", Permission::ResidentRead),
     ("setRtCheck", Permission::ResidentWrite),
     ("printCheckList", Permission::ResidentRead),
+    ("checkImport", Permission::ResidentWrite),
 ];
 
 /// The only operations that may answer with a full NIK or family card number
-/// (D-68).
+/// (D-68). The import repeats those of the file it was sent, never one that is
+/// stored.
 const SHOWS_NUMBERS: &[&str] = &["revealFamily", "revealResident"];
+
+/// The operation that takes a file. The one sent holds the example Family,
+/// which is then found by its numbers.
+const IMPORTS: &[&str] = &["checkImport"];
 
 /// The example Family as stored, and another one.
 struct Stored {
@@ -102,6 +108,7 @@ fn request(operation: &str, stored: &Stored) -> (Value, Value) {
         ),
         "listRtFamilies" => (stored.form["rt_id"].clone(), json!({})),
         "setRtCheck" => (stored.form["rt_id"].clone(), json!({"checked": true})),
+        "checkImport" => (Value::Null, Value::Null),
         "printCheckList" => (stored.form["rt_id"].clone(), json!({"paper": "f4"})),
         _ => panic!("{operation} has no request here"),
     }
@@ -328,7 +335,12 @@ async fn full_numbers_come_only_from_a_reveal(pool: PgPool) {
             None => path.clone(),
         };
         let body = (*method != Method::GET).then_some(body);
-        let reply = h.call(method.clone(), &path, Some(&admin), body).await;
+        let reply = if IMPORTS.contains(&id.as_str()) {
+            let file = import_fixture("prodeskel.xls");
+            import_file(&h, &admin, &path, &file, None).await
+        } else {
+            h.call(method.clone(), &path, Some(&admin), body).await
+        };
         // A refusal would prove nothing.
         assert!(reply.status.is_success(), "{id}: {}", reply.body);
         let answer = answer_of(&reply);
