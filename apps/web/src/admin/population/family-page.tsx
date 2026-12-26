@@ -94,7 +94,11 @@ function DeleteForm({
 	const navigate = useNavigate();
 	const remove = useMutation({
 		mutationFn: () =>
-			deleteFamily(family.id, { signal: AbortSignal.timeout(TIMEOUT_MS) }),
+			deleteFamily(
+				family.id,
+				{ updated_at: family.updated_at },
+				{ signal: AbortSignal.timeout(TIMEOUT_MS) },
+			),
 		networkMode: "always",
 		gcTime: 0,
 		onSuccess: async () => {

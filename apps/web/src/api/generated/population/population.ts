@@ -25,6 +25,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  DeleteInput,
   FamilyDetail,
   FamilyInput,
   FamilyPage,
@@ -186,7 +187,8 @@ export const useCreateFamily = <TError = ErrorType<Problem>,
  * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
  * `permission_denied`; 422 `validation_failed`.
  * @summary Find Families, numbers masked. The search is in the body, so that
-no address holds a name.
+no address holds a name. Someone found by a full number leaves an Audit
+Entry, unless the User may see the number anyway.
  */
 export const searchFamilies = async (familySearch: FamilySearch, options?: Parameters<typeof apiFetch>[1]): Promise<FamilyPage> => {
 
@@ -242,7 +244,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
  * `permission_denied`; 422 `validation_failed`.
  * @summary Find Families, numbers masked. The search is in the body, so that
-no address holds a name.
+no address holds a name. Someone found by a full number leaves an Audit
+Entry, unless the User may see the number anyway.
  */
 export const useSearchFamilies = <TError = ErrorType<Problem>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof searchFamilies>>, TError,SearchFamiliesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
@@ -470,18 +473,20 @@ export const useUpdateFamily = <TError = ErrorType<Problem>,
 /**
  * # Errors
  * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
- * `permission_denied`; 404 `family_not_found`; 409 `population_locked`.
- * @summary Delete a Family with its members, which only works before the Baseline is
-locked.
+ * `permission_denied`; 404 `family_not_found`; 409 `population_locked` or
+ * `stale_write`.
+ * @summary Delete a Family with its members, as it was last read. It only works before
+the Baseline is locked.
  */
-export const deleteFamily = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+export const deleteFamily = async (id: string,
+    deleteInput: DeleteInput, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
 
   return apiFetch<void>(getDeleteFamilyUrl(id),
   {
     ...options,
-    method: 'DELETE'
-
-
+    method: 'DELETE',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(deleteInput)
   }
 );}
 
@@ -506,9 +511,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteFamily>>, DeleteFamilyMutationVariables> = (props) => {
-          const {id} = props ?? {};
+          const {id,data} = props ?? {};
 
-          return  deleteFamily(id,requestOptions)
+          return  deleteFamily(id,data,requestOptions)
         }
 
 
@@ -519,16 +524,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type DeleteFamilyMutationResult = NonNullable<Awaited<ReturnType<typeof deleteFamily>>>
-
+    export type DeleteFamilyMutationBody = BodyType<DeleteInput>
     export type DeleteFamilyMutationError = ErrorType<Problem>
-    export type DeleteFamilyMutationVariables = {id: string}
+    export type DeleteFamilyMutationVariables = {id: string;data: BodyType<DeleteInput>}
 
     /**
  * # Errors
  * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
- * `permission_denied`; 404 `family_not_found`; 409 `population_locked`.
- * @summary Delete a Family with its members, which only works before the Baseline is
-locked.
+ * `permission_denied`; 404 `family_not_found`; 409 `population_locked` or
+ * `stale_write`.
+ * @summary Delete a Family with its members, as it was last read. It only works before
+the Baseline is locked.
  */
 export const useDeleteFamily = <TError = ErrorType<Problem>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFamily>>, TError,DeleteFamilyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
@@ -1139,7 +1145,8 @@ export const useLookupResidents = <TError = ErrorType<Problem>,
  * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
  * `permission_denied`; 422 `validation_failed`.
  * @summary Find Residents, numbers masked. The search is in the body, so that
-no address holds a name.
+no address holds a name. Someone found by a full number leaves an Audit
+Entry, unless the User may see the number anyway.
  */
 export const searchResidents = async (residentSearch: ResidentSearch, options?: Parameters<typeof apiFetch>[1]): Promise<ResidentPage> => {
 
@@ -1195,7 +1202,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
  * `permission_denied`; 422 `validation_failed`.
  * @summary Find Residents, numbers masked. The search is in the body, so that
-no address holds a name.
+no address holds a name. Someone found by a full number leaves an Audit
+Entry, unless the User may see the number anyway.
  */
 export const useSearchResidents = <TError = ErrorType<Problem>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof searchResidents>>, TError,SearchResidentsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}

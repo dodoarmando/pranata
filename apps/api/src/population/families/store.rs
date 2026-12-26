@@ -31,6 +31,21 @@ pub(in crate::population) async fn snapshot(
         .context("starting a snapshot")?)
 }
 
+/// What this release knows a stored value as; `field` goes to `unknown` when it
+/// does not know the value.
+fn known<S, T>(
+    field: &'static str,
+    stored: Option<S>,
+    unknown: &mut Vec<&'static str>,
+    read: impl FnOnce(&S) -> Option<T>,
+) -> Option<T> {
+    let value = read(&stored?);
+    if value.is_none() {
+        unknown.push(field);
+    }
+    value
+}
+
 /// A Family and everyone recorded in it. The Family is read first, so a
 /// change in between shows as an older `updated_at`, which no save accepts.
 pub(super) async fn read(
@@ -61,34 +76,49 @@ pub(super) async fn read(
     .map(|row| -> anyhow::Result<StoredMember> {
         // A word of a newer release reads as not known, or as the list's own
         // "other": this release must still run after a rollback (D-50).
+        let mut unknown_fields = Vec::new();
+        let person = Person {
+            nik: row.nik.as_deref().and_then(Number16::parse),
+            name: row.name,
+            sex: Sex::from_word(&row.sex).context("unknown stored sex")?,
+            relationship: Relationship::from_word(&row.relationship).unwrap_or(Relationship::Other),
+            birth_date: row.birth_date,
+            birth_place: row.birth_place,
+            citizenship: known(
+                "citizenship",
+                row.citizenship,
+                &mut unknown_fields,
+                |word| Citizenship::from_word(word),
+            ),
+            religion: known("religion", row.religion, &mut unknown_fields, |word| {
+                Religion::from_word(word)
+            }),
+            education: known("education", row.education, &mut unknown_fields, |word| {
+                Education::from_word(word)
+            }),
+            occupation: known("occupation", row.occupation, &mut unknown_fields, |code| {
+                Occupation::new(*code).map(Occupation::code)
+            }),
+            marital_status: known(
+                "marital_status",
+                row.marital_status,
+                &mut unknown_fields,
+                |word| MaritalStatus::from_word(word),
+            ),
+            reads: known("reads", row.reads, &mut unknown_fields, |word| {
+                Reads::from_word(word)
+            }),
+            father_name: row.father_name,
+            mother_name: row.mother_name,
+            notes: row.notes,
+        };
         Ok(StoredMember {
             id: ResidentId(row.id),
             position: row.position,
             state: ResidentState::from_db(&row.state)?,
             nik_mismatch: row.nik_mismatch,
-            person: Person {
-                nik: row.nik.as_deref().and_then(Number16::parse),
-                name: row.name,
-                sex: Sex::from_word(&row.sex).context("unknown stored sex")?,
-                relationship: Relationship::from_word(&row.relationship)
-                    .unwrap_or(Relationship::Other),
-                birth_date: row.birth_date,
-                birth_place: row.birth_place,
-                citizenship: row.citizenship.as_deref().and_then(Citizenship::from_word),
-                religion: row.religion.as_deref().and_then(Religion::from_word),
-                education: row.education.as_deref().and_then(Education::from_word),
-                occupation: row
-                    .occupation
-                    .filter(|code| Occupation::new(*code).is_some()),
-                marital_status: row
-                    .marital_status
-                    .as_deref()
-                    .and_then(MaritalStatus::from_word),
-                reads: row.reads.as_deref().and_then(Reads::from_word),
-                father_name: row.father_name,
-                mother_name: row.mother_name,
-                notes: row.notes,
-            },
+            unknown_fields,
+            person,
         })
     })
     .collect::<anyhow::Result<_>>()?;

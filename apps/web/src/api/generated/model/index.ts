@@ -53,6 +53,7 @@ export * from './createdUser';
 export * from './createUserRequest';
 export * from './currentUser';
 export * from './dashboard';
+export * from './deleteInput';
 export * from './dimension';
 export * from './dimensionScore';
 export * from './dimensionScoreInput';

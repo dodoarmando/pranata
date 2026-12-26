@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "-- The Families that match a filter (D-75) and that somebody lives in: best\n-- match first, then as one walks through the Village. Like\n-- `search_residents.sql`, a NULL asks for nothing. `matched_member` is who\n-- matched the name best, unless that is the head.\n--\n-- $1 text, $2 a complete number, $3 Hamlet, $4 RW, $5 RT, $6 without a card\n-- number, $7 changed after its RT was ticked\nWITH alike AS (\n    SELECT family_id, position, name, relationship = 'head' AS leads,\n           word_similarity(pranata_unaccent(lower($1)), pranata_unaccent(lower(name)))\n               AS likeness\n    FROM residents\n    WHERE $1::text IS NOT NULL\n      AND state = 'active'\n      AND (pranata_unaccent(lower(name)) %> pranata_unaccent(lower($1))\n           OR pranata_unaccent(lower(name)) LIKE\n              '%' || regexp_replace(pranata_unaccent(lower($1)), '([\\\\%_])', '\\\\\\1', 'g') || '%')\n), named AS (\n    SELECT family_id, max(likeness) AS likeness,\n           (array_agg(CASE WHEN NOT leads THEN name END\n                      ORDER BY likeness DESC, leads DESC, position))[1] AS member\n    FROM alike\n    GROUP BY family_id\n)\nSELECT f.id, named.member AS \"matched_member?\"\nFROM families f\nJOIN region_units rt ON rt.id = f.rt_id\nLEFT JOIN region_units rw ON rw.id = rt.parent_id AND rw.level = 'rw'\nJOIN region_units h ON h.id = COALESCE(rw.parent_id, rt.parent_id)\nLEFT JOIN rt_checks c ON c.rt_id = rt.id\nLEFT JOIN residents head\n    ON head.family_id = f.id AND head.relationship = 'head' AND head.state = 'active'\nLEFT JOIN named ON named.family_id = f.id\nWHERE EXISTS (SELECT 1 FROM residents r WHERE r.family_id = f.id AND r.state = 'active')\n  AND ($1::text IS NULL OR named.family_id IS NOT NULL)\n  AND ($2::text IS NULL OR f.card_number = $2\n       OR EXISTS (SELECT 1 FROM residents r WHERE r.family_id = f.id AND r.nik = $2))\n  AND ($3::uuid IS NULL OR h.id = $3)\n  AND ($4::uuid IS NULL OR rw.id = $4)\n  AND ($5::uuid IS NULL OR rt.id = $5)\n  AND (NOT $6::boolean OR f.card_number IS NULL)\n  AND (NOT $7::boolean OR f.updated_at > c.checked_at)\nORDER BY named.likeness DESC, h.position, h.id, rw.number, rt.number,\n         lower(f.address) COLLATE natural_order, lower(head.name), f.id\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "families",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "matched_member?",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Bool",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "e0719ab6dcb26f4b1ed9ebff530776263738ee18782ba5b85469d37b4346de1a"
+}

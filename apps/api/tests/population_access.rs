@@ -88,7 +88,8 @@ fn request(operation: &str, stored: &Stored) -> (Value, Value) {
             }
             (Value::Null, form)
         }
-        "getFamily" | "revealFamily" | "deleteFamily" => (family, json!({})),
+        "getFamily" | "revealFamily" => (family, json!({})),
+        "deleteFamily" => (family, json!({"updated_at": stored.form["updated_at"]})),
         "updateFamily" => {
             let mut form = stored.form.clone();
             form["address"] = "Jl. Melati 9".into();

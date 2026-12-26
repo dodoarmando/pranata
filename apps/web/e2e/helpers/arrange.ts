@@ -66,6 +66,7 @@ import { getCreateNewsPostUrl } from "../../src/api/generated/news/news";
 import {
 	getCreateFamilyUrl,
 	getDeleteFamilyUrl,
+	getGetFamilyUrl,
 	getListRtFamiliesUrl,
 	getLookupResidentsUrl,
 } from "../../src/api/generated/population/population";
@@ -217,7 +218,7 @@ export async function arrange(context: APIRequestContext) {
 		post: <T>(path: string, data?: unknown) => send<T>("POST", path, data),
 		put: <T>(path: string, data: unknown) => send<T>("PUT", path, data),
 		patch: <T>(path: string, data: unknown) => send<T>("PATCH", path, data),
-		delete: (path: string) => send<void>("DELETE", path),
+		delete: (path: string, data?: unknown) => send<void>("DELETE", path, data),
 		upload: async (
 			kind: "image" | "document",
 			file: { name: string; mimeType: string; buffer: Buffer },
@@ -491,7 +492,7 @@ export async function theImportedRts(api: Api): Promise<string[]> {
 	for (const id of ids) {
 		const families = await api.get<FamilyRow[]>(getListRtFamiliesUrl(id));
 		for (const family of families) {
-			await api.delete(getDeleteFamilyUrl(family.id));
+			await removeFamily(api, family.id);
 		}
 	}
 	return ids;
@@ -522,6 +523,11 @@ export async function aFamily(
 	});
 }
 
+export async function removeFamily(api: Api, id: string): Promise<void> {
+	const { updated_at } = await api.get<FamilyDetail>(getGetFamilyUrl(id));
+	await api.delete(getDeleteFamilyUrl(id), { updated_at });
+}
+
 // Deletes the Families that hold one of these numbers, so that a test which
 // types fixed ones can run again.
 export async function freeNumbers(api: Api, numbers: string[]): Promise<void> {
@@ -531,7 +537,7 @@ export async function freeNumbers(api: Api, numbers: string[]): Promise<void> {
 			nik: number,
 		});
 		for (const { family } of matches) {
-			await api.delete(getDeleteFamilyUrl(family.id));
+			await removeFamily(api, family.id);
 		}
 	}
 }

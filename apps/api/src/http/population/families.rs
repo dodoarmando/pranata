@@ -17,7 +17,7 @@ use crate::{
     ids::FamilyId,
     population::{
         access::Population,
-        families::{self, Creation, FamilyDetail, FamilyInput},
+        families::{self, Creation, DeleteInput, FamilyDetail, FamilyInput},
         search::{self, FamilyPage, FamilySearch},
     },
 };
@@ -72,7 +72,8 @@ pub async fn create_family(
 }
 
 /// Find Families, numbers masked. The search is in the body, so that
-/// no address holds a name.
+/// no address holds a name. Someone found by a full number leaves an Audit
+/// Entry, unless the User may see the number anyway.
 ///
 /// # Errors
 /// 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
@@ -101,7 +102,9 @@ pub async fn search_families(
 ) -> Result<Json<FamilyPage>, ApiError> {
     population.require(Permission::ResidentRead)?;
     let ApiJson(input) = body?;
-    search::families(&state.db, &input).await.map(Json)
+    search::families(&state.db, population.user(), &input)
+        .await
+        .map(Json)
 }
 
 /// A Family with its members, numbers masked.
@@ -212,12 +215,13 @@ pub async fn update_family(
         .map(Json)
 }
 
-/// Delete a Family with its members, which only works before the Baseline is
-/// locked.
+/// Delete a Family with its members, as it was last read. It only works before
+/// the Baseline is locked.
 ///
 /// # Errors
 /// 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
-/// `permission_denied`; 404 `family_not_found`; 409 `population_locked`.
+/// `permission_denied`; 404 `family_not_found`; 409 `population_locked` or
+/// `stale_write`.
 #[utoipa::path(
     delete,
     path = "/admin/population/families/{id}",
@@ -228,22 +232,28 @@ pub async fn update_family(
         ("x-csrf-token" = String, Header, description = "The CSRF token from sign-in"),
     ),
     security(("session" = [])),
+    request_body = DeleteInput,
     responses(
         (status = 204, description = "The Family and its members are deleted"),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
         (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Family (code family_not_found)", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The Baseline is locked (code population_locked)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The Baseline is locked (code population_locked), or the Family changed since it was read (code stale_write)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn delete_family(
     State(state): State<AppState>,
     population: Population,
     id: Result<Path<Uuid>, PathRejection>,
+    body: Result<ApiJson<DeleteInput>, ApiError>,
 ) -> Result<StatusCode, ApiError> {
     population.require(Permission::ResidentWrite)?;
+    let ApiJson(input) = body?;
     let id = family_id(id)?;
-    families::delete(&state.db, population.mode, population.user().id, id).await?;
+    let (mode, actor) = (population.mode, population.user().id);
+    families::delete(&state.db, mode, actor, id, &input).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

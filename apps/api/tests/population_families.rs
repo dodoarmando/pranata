@@ -165,7 +165,7 @@ async fn a_family_is_saved_with_only_what_must_be_known(pool: PgPool) {
                 "nik_masked": null, "nik_mismatch": false, "birth_date": null,
                 "birth_place": null, "citizenship": null, "religion": null, "education": null,
                 "occupation": null, "marital_status": null, "reads": null, "father_name": null,
-                "mother_name": null, "notes": null,
+                "mother_name": null, "notes": null, "unknown_fields": [],
             }],
         })
     );
@@ -220,7 +220,19 @@ fn the_fields_are_pinned() {
     );
     assert_eq!(
         keys("MemberDetail"),
-        expected(&[&person[..], &["id", "nik_masked", "nik_mismatch", "state"]].concat())
+        expected(
+            &[
+                &person[..],
+                &[
+                    "id",
+                    "nik_masked",
+                    "nik_mismatch",
+                    "state",
+                    "unknown_fields"
+                ]
+            ]
+            .concat()
+        )
     );
 }
 
@@ -907,7 +919,7 @@ async fn a_family_is_deleted_with_its_members(pool: PgPool) {
     let h = Harness::new(pool).await;
     let admin = h.admin().await;
     let saved = h.save(&admin, &family(&h).await).await;
-    let reply = h.delete(&path(&saved), &admin, json!({})).await;
+    let reply = h.remove(&admin, &saved).await;
     assert_eq!(reply.status, StatusCode::NO_CONTENT, "{}", reply.body);
     assert_eq!(count(&h.pool, "SELECT count(*) FROM residents").await, 0);
     let ids: Vec<Uuid> = (0..2).map(|n| uuid(&saved["members"][n])).collect();
@@ -915,12 +927,32 @@ async fn a_family_is_deleted_with_its_members(pool: PgPool) {
         trail(&h.pool, 1).await,
         [line("delete", "family", &[], &ids)]
     );
-    let again = h.delete(&path(&saved), &admin, json!({})).await;
+    let again = h.remove(&admin, &saved).await;
     assert_problem(&again, StatusCode::NOT_FOUND, "family_not_found");
     let resident = h.get(&resident_path(&saved["members"][0]), &admin).await;
     assert_problem(&resident, StatusCode::NOT_FOUND, "resident_not_found");
     // Its numbers are free again.
     h.save(&admin, &family(&h).await).await;
+}
+
+/// Nobody deletes who they have not seen: a colleague may have added somebody.
+#[sqlx::test]
+async fn a_family_that_changed_since_it_was_read_is_not_deleted(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let seen = h.save(&admin, &family(&h).await).await;
+    let mut form = h.form(&admin, &seen["id"]).await;
+    add(&mut form, child("Budi"));
+    let now = h.put(&path(&seen), &admin, form).await.body;
+
+    let reply = h.remove(&admin, &seen).await;
+    assert_problem(&reply, StatusCode::CONFLICT, "stale_write");
+    assert_eq!(h.get(&path(&seen), &admin).await.body, now);
+    let reply = h.delete(&path(&seen), &admin, json!({})).await;
+    assert_problem(&reply, StatusCode::BAD_REQUEST, "invalid_json");
+
+    let reply = h.remove(&admin, &now).await;
+    assert_eq!(reply.status, StatusCode::NO_CONTENT, "{}", reply.body);
 }
 
 #[sqlx::test]
@@ -939,7 +971,7 @@ async fn a_locked_baseline_refuses_every_change(pool: PgPool) {
     for reply in [
         h.post(FAMILIES, &admin, other).await,
         h.put(&path(&saved), &admin, form).await,
-        h.delete(&path(&saved), &admin, json!({})).await,
+        h.remove(&admin, &saved).await,
         transfer(&h, &admin, wagiyem, &saved, &to, "relative").await,
     ] {
         assert_problem(&reply, StatusCode::CONFLICT, "population_locked");
@@ -985,7 +1017,8 @@ async fn the_audit_log_names_nobody(pool: PgPool) {
         reply.body,
         json!({"nik": "9999991203800009", "card_number": "9999990101200009"})
     );
-    h.delete(&path(&input), &admin, json!({})).await;
+    let last = h.get(&path(&input), &admin).await.body;
+    h.remove(&admin, &last).await;
 
     assert_eq!(
         trail(&h.pool, 0).await,
@@ -1177,6 +1210,11 @@ async fn a_word_of_a_newer_release_survives_a_new_place(pool: PgPool) {
             .unwrap()
     };
     let new = || "new".to_owned();
+    // It reads as not filled in, and the answer says that it is not.
+    let read = h.get(&path(&input), &admin).await.body;
+    assert_eq!(read["members"][3]["religion"], Value::Null);
+    assert_eq!(read["members"][3]["unknown_fields"], json!(["religion"]));
+    assert_eq!(read["members"][0]["unknown_fields"], json!([]));
 
     // An earlier member goes.
     let mut form = h.form(&admin, &input["id"]).await;
