@@ -143,7 +143,7 @@ pub(super) async fn rt_place(conn: &mut PgConnection, rt: RegionUnitId) -> Resul
 }
 
 /// The Families of one RT, by address and then head's name, which is how the
-/// Check List has them too.
+/// Check List has them too. House 7 comes before house 10.
 ///
 /// # Errors
 /// 404 `region_unit_not_found`.
@@ -168,7 +168,7 @@ pub(super) async fn rows_of(
            LEFT JOIN rt_checks c ON c.rt_id = f.rt_id
            WHERE f.rt_id = $1
            GROUP BY f.id, c.checked_at
-           ORDER BY lower(f.address),
+           ORDER BY lower(f.address) COLLATE natural_order,
                     lower(max(r.name) FILTER (WHERE r.relationship = 'head')), f.id"#,
         place.rt_id
     )

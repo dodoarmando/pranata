@@ -373,3 +373,39 @@ async fn members_who_left_are_not_counted(pool: PgPool) {
     assert_eq!(progress_of(&h, &admin, rt).await["residents"], 2);
     assert_eq!(families_of(&h, &admin, rt).await[0]["members"], 2);
 }
+
+#[sqlx::test]
+async fn house_numbers_are_ordered_as_numbers(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let rt = json!(h.rt(1, 3).await);
+    for address in [
+        "Jl. Melati 10",
+        "jl. melati 7",
+        "Jl. Anggrek 12",
+        "Jl. Melati 7A",
+        "Jl. Melati 2",
+    ] {
+        let family = json!({
+            "id": Uuid::new_v4(), "rt_id": rt, "address": address,
+            "members": [{"name": "Kartini", "sex": "female", "relationship": "head"}],
+        });
+        h.save(&admin, &family).await;
+    }
+
+    let addresses: Vec<Value> = families_of(&h, &admin, &rt)
+        .await
+        .iter()
+        .map(|row| row["address"].clone())
+        .collect();
+    assert_eq!(
+        addresses,
+        [
+            "Jl. Anggrek 12",
+            "Jl. Melati 2",
+            "jl. melati 7",
+            "Jl. Melati 7A",
+            "Jl. Melati 10",
+        ]
+    );
+}
