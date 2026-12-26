@@ -37,6 +37,22 @@ function byList(words: readonly Word[]): [WordList, Word[]][] {
 	return [...lists];
 }
 
+// The empty word stands for the Hamlet of a file that names none, in a Village
+// without RWs.
+function saidNowhere(term: string): string {
+	const hamlet = term.toLowerCase();
+	return `Berkas ini tidak menyebut ${hamlet}. Pilih ${hamlet}nya.`;
+}
+
+function hintFor(list: WordList, words: readonly Word[], term: string): string {
+	if (!isNeeded(list)) {
+		return "Boleh dibiarkan. Isiannya nanti kosong dan bisa dilengkapi.";
+	}
+	return words.every(({ text }) => !text)
+		? `Keluarganya baru bisa diambil kalau ${term.toLowerCase()}nya sudah dipilih.`
+		: "Keluarganya baru bisa diambil kalau kata ini sudah dicocokkan.";
+}
+
 /** Every word that the file spells its own way, with a list to choose from. */
 export function ImportWords({
 	now,
@@ -79,9 +95,7 @@ export function ImportWords({
 							{wordListLabel(list, term)}
 						</h3>
 						<p className="text-sm/relaxed text-muted-foreground">
-							{isNeeded(list)
-								? "Keluarganya baru bisa diambil kalau kata ini sudah dicocokkan."
-								: "Boleh dibiarkan. Isiannya nanti kosong dan bisa dilengkapi."}
+							{hintFor(list, ofList, term)}
 						</p>
 					</div>
 					<ul className="divide-y rounded-lg border bg-card text-sm">
@@ -94,7 +108,9 @@ export function ImportWords({
 									htmlFor={word.key}
 									className="flex flex-wrap items-baseline gap-x-3"
 								>
-									<span className="font-medium wrap-anywhere">{word.text}</span>
+									<span className="font-medium wrap-anywhere">
+										{word.text || saidNowhere(term)}
+									</span>
 									{word.people === null ? null : (
 										<span className="text-muted-foreground">
 											{formatCount(word.people)} orang

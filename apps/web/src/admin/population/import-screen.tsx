@@ -14,6 +14,7 @@ import {
 	importState,
 	leftToType,
 	useImportState,
+	type Word,
 } from "@/admin/population/import-store";
 import { ImportWords } from "@/admin/population/import-words";
 import { ApiError } from "@/api/fetcher";
@@ -188,11 +189,7 @@ export function ImportSteps() {
 				<Step
 					number={2}
 					title="Cocokkan"
-					description={
-						taken
-							? "Pranata belum mengenal kata-kata ini. Pilihan Anda hanya berlaku untuk keluarga yang belum diambil."
-							: "Pranata belum mengenal kata-kata ini. Pilih artinya, lalu tekan Periksa lagi."
-					}
+					description={toMatch(words, taken !== null)}
 				>
 					<ImportWords now={now} onCheck={check} />
 				</Step>
@@ -210,6 +207,18 @@ export function ImportSteps() {
 			) : null}
 		</>
 	);
+}
+
+function toMatch(words: readonly Word[], someTaken: boolean): string {
+	// A file without Hamlets asks for one, which is no word of its own.
+	const isAsked = words.every(({ text }) => !text);
+	const why = isAsked
+		? "Ada yang tidak disebut di berkas."
+		: "Pranata belum mengenal kata-kata ini.";
+	const what = someTaken
+		? "Pilihan Anda hanya berlaku untuk keluarga yang belum diambil."
+		: `${isAsked ? "Pilih" : "Pilih artinya"}, lalu tekan Periksa lagi.`;
+	return `${why} ${what}`;
 }
 
 // The counts are far down when the file has many words of its own.

@@ -12,6 +12,7 @@ import type {
 	UnknownWord,
 	WordList,
 } from "@/api/generated/model";
+import { ABOUT_THE_FILE } from "@/lib/import-labels";
 
 // The file that is being taken over and how far it is. It lives in a variable
 // of this module, so it is there when the User comes back from typing a
@@ -217,6 +218,8 @@ function mergeWords(
 	return [...kept, ...added];
 }
 
+const isOfAFamily = ({ code }: ImportLine) => !ABOUT_THE_FILE.has(code);
+
 /**
  * How many Families a take-over without an answer has recorded: those that are
  * recorded since, without the ones that were typed. It records all that were
@@ -272,25 +275,26 @@ export function beginImport(kind: "check" | "take"): {
 							families: (state.taken?.families ?? 0) + unseen + justNow,
 							notes: [
 								...(state.taken?.notes ?? []),
-								...(unseen > 0 && lost ? lost.notes : []),
-								...(kind === "take" ? report.notes : []),
+								...(unseen > 0 && lost ? lost.notes.filter(isOfAFamily) : []),
+								...(kind === "take" ? report.notes.filter(isOfAFamily) : []),
 							],
 						}
 					: state.taken;
+			const words = mergeWords(state.words, report, (taken?.families ?? 0) > 0);
 			set({
 				pending: null,
 				sent,
 				taken,
 				// It may still be on its way as long as nothing of it is seen.
 				lost: kind === "take" || unseen > 0 ? null : lost,
-				words: mergeWords(state.words, report, (taken?.families ?? 0) > 0),
+				words,
 				// As a check of the same file would say now.
 				report: justNow
 					? {
 							...report,
 							ready: 0,
 							already_recorded: report.already_recorded + justNow,
-							notes: [],
+							notes: report.notes.filter((line) => !isOfAFamily(line)),
 						}
 					: report,
 			});

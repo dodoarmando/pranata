@@ -255,6 +255,38 @@ test("a file that cannot be read says why, and another can follow", async ({
 	await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
+test("takes the Village over from OpenSID's file", async ({ page }) => {
+	const { api, rts } = await start(page);
+	await freeNumbers(api, [card(41), card(42)]);
+	await choose(page, "opensid.xlsx");
+	await counts(page, 2, 0);
+	await expect(page.getByText("Di berkas OpenSID ini ada")).toContainText(
+		"2 keluarga, 5 orang",
+	);
+	// Who has died is named, apart from the Families that are taken.
+	await expect(
+		page.getByRole("heading", { name: "Tidak diambil dari berkas" }),
+	).toBeVisible();
+	await page
+		.getByRole("button", { name: /^Menurut berkas sudah tidak tinggal/ })
+		.click();
+	await expect(page.getByText("MBAH WIRYO")).toBeVisible();
+	await keepsNothing(page);
+	expect((await analyzeAxe(page)).violations).toEqual([]);
+
+	await page.getByRole("button", { name: "Ambil 2 keluarga" }).click();
+	await page.getByRole("button", { name: "Ambil", exact: true }).click();
+	await expect(page.getByText("2 keluarga sudah diambil dan")).toBeVisible();
+	await counts(page, 0, 0, 2);
+	await expect(page.getByText("MBAH WIRYO")).toHaveCount(1);
+	expect(await familiesOf(api, rts[0] as string)).toMatchObject([
+		{ head_name: "SUGENG", members: 3 },
+	]);
+	expect(await familiesOf(api, rts[3] as string)).toMatchObject([
+		{ head_name: "ROSIDA", members: 2 },
+	]);
+});
+
 // Loses the answer of the next take-over, which is recorded all the same.
 async function takeWithoutAnswer(page: Page) {
 	await page.route(
