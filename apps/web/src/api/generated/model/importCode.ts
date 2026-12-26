@@ -19,6 +19,7 @@ export const ImportCode = {
   rt_unknown: 'rt_unknown',
   rt_inactive: 'rt_inactive',
   hamlet_unknown: 'hamlet_unknown',
+  hamlet_needed: 'hamlet_needed',
   name_missing: 'name_missing',
   sex_unknown: 'sex_unknown',
   relationship_unknown: 'relationship_unknown',
@@ -42,4 +43,6 @@ export const ImportCode = {
   same_person_maybe: 'same_person_maybe',
   row_repeated: 'row_repeated',
   hamlet_differs: 'hamlet_differs',
+  not_living_here: 'not_living_here',
+  citizenship_assumed: 'citizenship_assumed',
 } as const;

@@ -6,9 +6,11 @@ use std::io::{Cursor, Read, copy, sink};
 
 use calamine::{Data, DataRef, Reader, Xls, XlsError, XlsOptions, Xlsx, XlsxError};
 use serde::{Deserialize, Serialize};
-use time::{Date, Month};
+use time::{Date, Month, format_description::well_known::Iso8601, macros::format_description};
 
-use super::{ImportLayout, prodeskel::Prodeskel, words::normalise};
+use super::{
+    ImportLayout, ImportLine, opensid::OpenSid, prodeskel::Prodeskel, siak::Siak, words::normalise,
+};
 use crate::{ApiError, writes::invalid};
 
 /// More people than any Village has.
@@ -305,12 +307,54 @@ pub trait SheetLayout {
     /// may still lack a column.
     fn recognises(titles: &[String], sheet: &str) -> bool;
 
+    /// Whether the list stops at this row, which is then not read, nor is what
+    /// follows.
+    fn ends_at(_row: &Row) -> bool {
+        false
+    }
+
     /// The people in it, in the order of the file.
     ///
     /// # Errors
     /// [`FileProblem::ColumnsMissing`] or
     /// [`FileProblem::NumberStoredAsNumber`].
-    fn people(sheet: &Sheet) -> Result<Vec<RawPerson>, FileProblem>;
+    fn people(sheet: &Sheet) -> Result<Listing, FileProblem>;
+}
+
+/// What a layout understood of a sheet.
+#[derive(Default, Serialize, Deserialize)]
+pub struct Listing {
+    pub people: Vec<RawPerson>,
+    /// About rows that are not among them, and about the file as a whole.
+    pub notes: Vec<ImportLine>,
+}
+
+/// Whether a titles row has one of these, however it is written.
+#[must_use]
+pub fn has_title(titles: &[String], wanted: &[&str]) -> bool {
+    let wanted: Vec<String> = wanted.iter().map(|title| normalise(title)).collect();
+    titles
+        .iter()
+        .any(|title| wanted.contains(&normalise(title)))
+}
+
+/// A birth date written `dd-mm-yyyy` as `YYYY-MM-DD`. Anything else stays as it
+/// is: `YYYY-MM-DD` is read later, as a spreadsheet's own date is by now, and
+/// the rest is unreadable.
+#[must_use]
+pub fn day_first_date(text: String) -> String {
+    let written = format_description!("[day padding:none]-[month padding:none]-[year]");
+    Date::parse(&text, &written)
+        .ok()
+        .and_then(|date| date.format(&Iso8601::DATE).ok())
+        .unwrap_or(text)
+}
+
+/// Whether a list's living status says that the person lives in the Village:
+/// *Hidup*, or `OpenSID`'s code for it.
+#[must_use]
+pub fn is_living(status: &str) -> bool {
+    matches!(normalise(status).as_str(), "hidup" | "1")
 }
 
 /// The people of a file, and which layout it has.
@@ -328,7 +372,7 @@ pub(super) fn read(file: &[u8]) -> Found {
 }
 
 /// The answer once the layout is known: its people, or what is wrong.
-pub(super) type Found = Result<(ImportLayout, Vec<RawPerson>), FileProblem>;
+pub(super) type Found = Result<(ImportLayout, Listing), FileProblem>;
 
 /// Fill a sheet from its cells, with the row and column of each from 0, and
 /// read its people when a layout recognises it. A limit it breaks is told only
@@ -345,10 +389,25 @@ fn people_of(
             break;
         }
     }
-    let sheet = filling.sheet;
-    Prodeskel::recognises(&sheet.titles, name).then(|| {
+    let mut sheet = filling.sheet;
+    read_as::<Prodeskel>(ImportLayout::Prodeskel, &mut sheet, name, filled)
+        .or_else(|| read_as::<OpenSid>(ImportLayout::OpenSid, &mut sheet, name, filled))
+        .or_else(|| read_as::<Siak>(ImportLayout::Siak, &mut sheet, name, filled))
+}
+
+/// The answer of one layout, or `None` when the sheet is not one of its own.
+fn read_as<L: SheetLayout>(
+    layout: ImportLayout,
+    sheet: &mut Sheet,
+    name: &str,
+    filled: Result<(), FileProblem>,
+) -> Option<Found> {
+    L::recognises(&sheet.titles, name).then(|| {
         filled?;
-        Ok((ImportLayout::Prodeskel, Prodeskel::people(&sheet)?))
+        if let Some(end) = sheet.rows.iter().position(L::ends_at) {
+            sheet.rows.truncate(end);
+        }
+        Ok((layout, L::people(sheet)?))
     })
 }
 
@@ -464,6 +523,30 @@ mod tests {
         assert_eq!(read("_12").as_deref(), Some("12"));
         for unknown in ["_", "-", "0", "_0000000000000000"] {
             assert_eq!(read(unknown), None, "{unknown}");
+        }
+    }
+
+    #[test]
+    fn a_date_that_starts_with_its_day_is_turned_round() {
+        for (text, read) in [
+            ("12-03-1980", "1980-03-12"),
+            ("1-9-1980", "1980-09-01"),
+            ("1980-03-12", "1980-03-12"),
+            ("31-02-1980", "31-02-1980"),
+            ("12-03-80", "12-03-80"),
+            ("12/03/1980", "12/03/1980"),
+        ] {
+            assert_eq!(day_first_date(text.to_owned()), read);
+        }
+    }
+
+    #[test]
+    fn only_hidup_is_living() {
+        for living in ["Hidup", "HIDUP", "1"] {
+            assert!(is_living(living), "{living}");
+        }
+        for gone in ["2", "MATI", "Pindah", "Hilang", "Tidak Valid", ""] {
+            assert!(!is_living(gone), "{gone}");
         }
     }
 

@@ -406,7 +406,12 @@ impl<'a> Judge<'a> {
             (Some(&other), _) => Some(line(rows[other], ImportCode::TwoPlaces)),
             (None, Some(rt)) => (!rt.active).then(|| line(rows[0], ImportCode::RtInactive)),
             (None, None) if matches!(spot, Spot::Unmatched(..)) => {
-                Some(line(rows[0], ImportCode::HamletUnknown))
+                let code = if self.choices.names_no_hamlet {
+                    ImportCode::HamletNeeded
+                } else {
+                    ImportCode::HamletUnknown
+                };
+                Some(line(rows[0], code))
             }
             (None, None) => Some(line(rows[0], ImportCode::RtUnknown)),
         };
@@ -499,13 +504,15 @@ impl<'a> Judge<'a> {
     fn count_words(&self, people: &[Found], words: &mut BTreeMap<(WordList, String), UnknownWord>) {
         for person in people {
             let place = &person.raw.place;
+            // An empty word asks which Hamlet a file without them is about.
             let hamlet = said(place.hamlet.as_deref())
+                .or_else(|| self.choices.names_no_hamlet.then_some(""))
                 .filter(|_| !self.region.has_rw)
                 .filter(|_| self.region.hamlet(place, self.choices).is_none())
                 .map(|text| (WordList::Hamlet, text));
             for (list, text) in person.words.iter().copied().chain(hamlet) {
                 let suggested = || match list {
-                    WordList::Hamlet => self.region.hamlets.suggest(text),
+                    WordList::Hamlet if !text.is_empty() => self.region.hamlets.suggest(text),
                     _ => None,
                 };
                 words

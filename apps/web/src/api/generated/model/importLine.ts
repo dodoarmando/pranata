@@ -15,7 +15,7 @@ export interface ImportLine {
      */
   name?: string | null;
   /**
-     * As the spreadsheet counts its rows.
+     * As the spreadsheet counts its rows; 0 when it is about the whole file.
      * @minimum 0
      */
   row: number;

@@ -18,6 +18,7 @@ export const SETTLED_TOGETHER: readonly ImportCode[] = [
 	"rt_unknown",
 	"rt_inactive",
 	"hamlet_unknown",
+	"hamlet_needed",
 	"relationship_unknown",
 ];
 const ORDER = [...new Set([...SETTLED_TOGETHER, ...Object.values(ImportCode)])];

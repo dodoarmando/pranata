@@ -23,8 +23,9 @@ export interface ImportReport {
   families: number;
   layout: ImportLayout;
   /**
-     * About Families that are taken over: something is left empty or worth a
-     * look.
+     * About Families that are taken over, where something is left empty or
+     * worth a look. Before them what concerns the file itself: the rows that
+     * are not read as people, and what is assumed of everyone.
      */
   notes: ImportLine[];
   /**

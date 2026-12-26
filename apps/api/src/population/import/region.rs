@@ -126,11 +126,17 @@ impl Region {
     }
 
     pub(super) fn hamlet(&self, place: &RawPlace, choices: &Choices) -> Option<Uuid> {
-        let text = said(place.hamlet.as_deref())?;
-        choices
-            .value(self, WordList::Hamlet, text)
-            .and_then(|id| id.parse().ok())
-            .or_else(|| self.hamlets.find(text))
+        let chosen = |text| {
+            choices
+                .value(self, WordList::Hamlet, text)
+                .and_then(|id| id.parse().ok())
+        };
+        match said(place.hamlet.as_deref()) {
+            Some(text) => chosen(text).or_else(|| self.hamlets.find(text)),
+            // A file without Hamlets has one choice for all of it.
+            None if choices.names_no_hamlet => chosen(""),
+            None => None,
+        }
     }
 
     /// Whether a row names another Hamlet than the one of the RT that its RW
@@ -161,13 +167,22 @@ impl Region {
 }
 
 /// What the User says that words mean.
-pub(super) struct Choices(HashMap<(WordList, String), String>);
+pub(super) struct Choices {
+    meanings: HashMap<(WordList, String), String>,
+    /// No row of the file names a Hamlet, so the empty text stands for the one
+    /// that the whole file is about.
+    pub(super) names_no_hamlet: bool,
+}
 
 impl Choices {
     /// # Errors
     /// 422 `validation_failed` when a value is not of its list.
-    pub(super) fn new(choices: Vec<Choice>, region: &Region) -> Result<Self, ApiError> {
-        choices
+    pub(super) fn new(
+        choices: Vec<Choice>,
+        region: &Region,
+        people: &[RawPerson],
+    ) -> Result<Self, ApiError> {
+        let meanings = choices
             .into_iter()
             .map(|Choice { list, text, value }| {
                 let is_hamlet = || {
@@ -182,12 +197,17 @@ impl Choices {
                     Err(ApiError::Validation(vec![invalid("choices", "invalid")]))
                 }
             })
-            .collect::<Result<_, _>>()
-            .map(Self)
+            .collect::<Result<_, _>>()?;
+        Ok(Self {
+            meanings,
+            names_no_hamlet: people
+                .iter()
+                .all(|person| said(person.place.hamlet.as_deref()).is_none()),
+        })
     }
 
     fn value(&self, region: &Region, list: WordList, text: &str) -> Option<&str> {
-        self.0
+        self.meanings
             .get(&(list, region.key(list, text)))
             .map(String::as_str)
     }

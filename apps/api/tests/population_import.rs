@@ -1490,3 +1490,332 @@ async fn a_tick_and_a_closing_wait_for_a_running_take_over(pool: PgPool) {
     assert_eq!(ticked.status, StatusCode::NO_CONTENT, "{}", ticked.body);
     assert_problem(&closed, StatusCode::CONFLICT, "region_unit_has_families");
 }
+
+/// The keys of `OpenSID`'s sheet that are read.
+const OPENSID_KEYS: [&str; 20] = [
+    "nama",
+    "no_kk",
+    "nik",
+    "status_dasar",
+    "kk_level",
+    "sex",
+    "tempatlahir",
+    "tanggallahir",
+    "dusun",
+    "rw",
+    "rt",
+    "alamat",
+    "agama_id",
+    "pendidikan_kk_id",
+    "pekerjaan_id",
+    "status_kawin",
+    "warganegara_id",
+    "nama_ayah",
+    "nama_ibu",
+    "ket",
+];
+
+/// A man who heads a Family at RT 003 RW 001, coded in numbers.
+fn opensid_head() -> Vec<String> {
+    [
+        "SUGENG",
+        "9999990101200041",
+        "9999991402790201",
+        "1",
+        "1",
+        "1",
+        "PEKANBARU",
+        "14-02-1979",
+        "Mawar",
+        "1",
+        "3",
+        "",
+        "1",
+        "5",
+        "9",
+        "2",
+        "1",
+        "",
+        "",
+        "",
+    ]
+    .map(str::to_owned)
+    .to_vec()
+}
+
+fn opensid_set(row: &mut [String], key: &str, text: &str) {
+    let at = OPENSID_KEYS.iter().position(|one| *one == key).unwrap();
+    text.clone_into(&mut row[at]);
+}
+
+fn opensid_sheet(rows: &[Vec<String>]) -> Vec<u8> {
+    let rows: String = rows.iter().map(|row| row_of(row)).collect();
+    population_harness::xlsx(&(row_of(&OPENSID_KEYS) + &rows))
+}
+
+async fn check_file(h: &Harness, session: &Session, file: &[u8], choices: Value) -> Reply {
+    import_file(h, session, IMPORT_CHECK, file, Some(&choices)).await
+}
+
+/// The members of a recorded Family without their ids.
+fn people(form: &Value) -> Value {
+    let mut members = form["members"].clone();
+    for member in members.as_array_mut().unwrap() {
+        member.as_object_mut().unwrap().remove("id");
+    }
+    members
+}
+
+#[sqlx::test]
+async fn opensids_sheet_is_read_by_its_keys_in_numbers_and_labels(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let file = fixture("opensid.xlsx");
+    // Below the row of `###` stands a NIK as a number, which would refuse the
+    // file were it read.
+    let reply = import_file(&h, &admin, IMPORT, &file, None).await;
+    assert_ok(&reply);
+    assert_eq!(reply.body["layout"], "open_sid");
+    assert_eq!(counts(&reply.body), [5, 2, 2, 0, 0], "{}", reply.body);
+    assert_eq!(reply.body["words"], json!([]));
+    assert_eq!(
+        notes(&reply.body),
+        [
+            ("MBAH WIRYO", "not_living_here"),
+            ("SUROTO", "not_living_here"),
+        ]
+    );
+
+    let numbered = form_of(&h, &admin, "SUGENG").await;
+    assert_eq!(numbered["rt_id"], json!(h.rt(1, 1).await));
+    assert_eq!(numbered["card_number"], "9999990101200041");
+    assert_eq!(numbered["address"], "JL. KENANGA 2");
+    assert_eq!(
+        people(&numbered),
+        json!([
+            {
+                "nik": "9999991402790201", "name": "SUGENG", "sex": "male",
+                "relationship": "head", "birth_date": "1979-02-14",
+                "birth_place": "PEKANBARU", "citizenship": "wni", "religion": "islam",
+                "education": "senior", "occupation": 9, "marital_status": "married",
+                "reads": null, "father_name": "KARTO", "mother_name": "SARMI",
+                "notes": "Ketua kelompok tani",
+            },
+            {
+                "nik": "9999994306820202", "name": "MARYATI", "sex": "female",
+                "relationship": "wife", "birth_date": "1982-06-03",
+                "birth_place": "PEKANBARU", "citizenship": "wni", "religion": "islam",
+                "education": "junior", "occupation": 2, "marital_status": "married",
+                "reads": null, "father_name": null, "mother_name": null, "notes": null,
+            },
+            {
+                "nik": "9999990910110203", "name": "DIMAS", "sex": "male",
+                "relationship": "child", "birth_date": "2011-10-09",
+                "birth_place": "PEKANBARU", "citizenship": "wni", "religion": "islam",
+                "education": "primary_unfinished", "occupation": 3,
+                "marital_status": "single", "reads": null, "father_name": "SUGENG",
+                "mother_name": "MARYATI", "notes": null,
+            },
+        ])
+    );
+    let labelled = form_of(&h, &admin, "ROSIDA").await;
+    assert_eq!(labelled["rt_id"], json!(h.rt(2, 1).await));
+    assert_eq!(each(&labelled, "sex"), ["female", "male"]);
+    assert_eq!(each(&labelled, "relationship"), ["head", "child"]);
+    assert_eq!(each(&labelled, "birth_date"), ["1975-11-30", "2004-03-21"]);
+    assert_eq!(each(&labelled, "education"), ["diploma_3", "senior"]);
+    assert_eq!(each(&labelled, "occupation"), [99, 3]);
+    assert_eq!(each(&labelled, "marital_status"), ["widowed", "single"]);
+    assert_eq!(each(&labelled, "citizenship"), ["wni", "wni"]);
+
+    // The same file again.
+    let reply = import_file(&h, &admin, IMPORT_CHECK, &file, None).await;
+    assert_eq!(counts(&reply.body), [5, 2, 0, 2, 0], "{}", reply.body);
+}
+
+#[sqlx::test]
+async fn a_code_that_opensids_list_does_not_have_is_asked_about(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let mut head = opensid_head();
+    for (key, text) in [
+        ("warganegara_id", "3"),
+        ("agama_id", "8"),
+        ("pekerjaan_id", "100"),
+        // OpenSID writes zero for nothing.
+        ("pendidikan_kk_id", "0"),
+    ] {
+        opensid_set(&mut head, key, text);
+    }
+    let mut child = opensid_head();
+    for (key, text) in [
+        ("nama", "DIMAS"),
+        ("nik", ""),
+        ("kk_level", "12"),
+        ("sex", "3"),
+        ("status_kawin", "5"),
+    ] {
+        opensid_set(&mut child, key, text);
+    }
+    let reply = check_file(&h, &admin, &opensid_sheet(&[head, child]), json!([])).await;
+    assert_ok(&reply);
+    let words: Vec<_> = reply.body["words"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|word| {
+            (
+                word["list"].as_str().unwrap(),
+                word["text"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        words,
+        [
+            ("relationship", "12"),
+            ("religion", "8"),
+            ("occupation", "100"),
+            ("marital_status", "5"),
+            ("citizenship", "Dua Kewarganegaraan"),
+        ]
+    );
+    assert_eq!(
+        refused(&reply.body),
+        [("SUGENG", vec!["sex_unknown", "relationship_unknown"])]
+    );
+}
+
+#[sqlx::test]
+async fn a_nik_that_opensids_sheet_holds_as_a_number_refuses_it(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let head = opensid_head();
+    let nik = &head[2];
+    let file = row_of(&OPENSID_KEYS)
+        + &row_of(&head).replace(
+            &[CELL.0, nik, CELL.1].concat(),
+            &["<c><v>", nik, "</v></c>"].concat(),
+        );
+    let file = population_harness::xlsx(&file);
+    let reply = check_file(&h, &admin, &file, json!([])).await;
+    assert_file_error(&reply, "number_stored_as_number");
+}
+
+/// What the columns about officers and dates of change hold in `siak.xls`.
+const OFFICERS: [&str; 4] = [
+    "PETUGAS REGISTRASI",
+    "operator-contoh",
+    "17-08-2024",
+    "02-05-2019",
+];
+
+#[sqlx::test]
+async fn siaks_list_is_read_and_everyone_taken_as_wni(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let file = fixture("siak.xls");
+    let reply = import_file(&h, &admin, IMPORT, &file, None).await;
+    assert_ok(&reply);
+    assert_eq!(reply.body["layout"], "siak");
+    assert_eq!(counts(&reply.body), [4, 2, 2, 0, 0], "{}", reply.body);
+    assert_eq!(reply.body["words"], json!([]));
+    assert_eq!(
+        reply.body["notes"],
+        json!([
+            {"row": 0, "name": null, "code": "citizenship_assumed"},
+            {"row": 5, "name": "KASNO", "code": "not_living_here"},
+        ])
+    );
+    let body = reply.body.to_string();
+    for value in OFFICERS {
+        assert!(!body.contains(value), "{value} is in the reply");
+    }
+
+    let form = form_of(&h, &admin, "BASUKI").await;
+    assert_eq!(form["rt_id"], json!(h.rt(1, 3).await));
+    assert_eq!(each(&form, "citizenship"), ["wni", "wni", "wni"]);
+    assert_eq!(each(&form, "relationship"), ["head", "wife", "child"]);
+    assert_eq!(
+        each(&form, "birth_date"),
+        ["1977-04-04", "1980-12-12", "2012-07-23"]
+    );
+    assert_eq!(form["members"][2]["father_name"], "BASUKI");
+    assert_eq!(form["members"][2]["mother_name"], "SUPARTI");
+    assert_eq!(form["members"][2]["education"], "primary_unfinished");
+}
+
+#[sqlx::test]
+async fn without_rws_the_hamlet_of_siaks_file_is_said_once(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let rts = [h.rt(1, 3).await, h.rt(1, 2).await];
+    let hamlet: Uuid = sqlx::query_scalar("SELECT id FROM region_units WHERE name = 'Mawar'")
+        .fetch_one(&h.pool)
+        .await
+        .unwrap();
+    h.drop_rws().await;
+    let admin = h.admin().await;
+    let file = fixture("siak.xls");
+
+    let report = check_file(&h, &admin, &file, json!([])).await.body;
+    assert_eq!(counts(&report), [4, 2, 0, 0, 2], "{report}");
+    assert_eq!(
+        refused(&report),
+        [
+            ("BASUKI", vec!["hamlet_needed"]),
+            ("JOKO SUSILO", vec!["hamlet_needed"]),
+        ]
+    );
+    assert_eq!(
+        report["words"],
+        json!([{"list": "hamlet", "text": "", "people": 4, "suggested": null}])
+    );
+
+    let choices = json!([{"list": "hamlet", "text": "", "value": hamlet}]);
+    let report = check_file(&h, &admin, &file, choices.clone()).await.body;
+    assert_eq!(counts(&report), [4, 2, 2, 0, 0], "{report}");
+    assert_eq!(report["words"], json!([]));
+    let reply = import_file(&h, &admin, IMPORT, &file, Some(&choices)).await;
+    assert_ok(&reply);
+    for (head, rt) in ["BASUKI", "JOKO SUSILO"].into_iter().zip(rts) {
+        assert_eq!(
+            form_of(&h, &admin, head).await["rt_id"],
+            json!(rt),
+            "{head}"
+        );
+    }
+}
+
+/// The word without a text is for a file that names no Hamlet at all. One
+/// empty cell in a file that does is not settled by it.
+#[sqlx::test]
+async fn an_empty_hamlet_among_named_ones_is_not_chosen_for(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let hamlet: Uuid = sqlx::query_scalar("SELECT id FROM region_units WHERE name = 'Mawar'")
+        .fetch_one(&h.pool)
+        .await
+        .unwrap();
+    h.drop_rws().await;
+    let admin = h.admin().await;
+    let mut file = Workbook::new(&[
+        row(
+            "9999990101200041",
+            "",
+            "SITI",
+            "Kepala Keluarga",
+            "1980-01-01",
+        ),
+        row(
+            "9999990101200042",
+            "",
+            "AMINAH",
+            "Kepala Keluarga",
+            "1980-01-01",
+        ),
+    ]);
+    file.set(1, "Dusun", "");
+    let choices = json!([{"list": "hamlet", "text": "", "value": hamlet}]);
+    let report = check_file(&h, &admin, &file.bytes(), choices).await.body;
+    assert_eq!(refused(&report), [("AMINAH", vec!["hamlet_unknown"])]);
+    assert_eq!(report["words"], json!([]));
+}

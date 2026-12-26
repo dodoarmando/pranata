@@ -1,6 +1,6 @@
 //! Taking Families over from a spreadsheet before the Baseline is locked
-//! (D-79). [`sheet`] reads the file, and a layout such as [`prodeskel`] says
-//! where each field stands. [`region`] knows where a row leads and [`stored`]
+//! (D-79). [`sheet`] reads the file, and a layout, [`prodeskel`], [`opensid`]
+//! or [`siak`], says where each field stands. [`region`] knows where a row leads and [`stored`]
 //! what is recorded already; [`group`] tells who belongs together. With them
 //! [`judge`] decides what happens to each Family, and [`take`] records those that are ready. The file is read and
 //! forgotten, and nothing it holds goes to a log.
@@ -23,10 +23,12 @@ use crate::{ApiError, ids::RegionUnitId};
 
 mod group;
 mod judge;
+mod opensid;
 mod prodeskel;
 mod reader;
 mod region;
 mod sheet;
+mod siak;
 mod stored;
 mod take;
 mod words;
@@ -34,6 +36,7 @@ mod words;
 use judge::Judged;
 pub use reader::{SheetReader, read_sheet};
 use region::{Choices, Region};
+use sheet::Listing;
 use stored::Stored;
 pub use take::take;
 
@@ -96,7 +99,7 @@ pub struct Choice {
 }
 
 /// What an import has to say about a person or a Family.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ImportCode {
     // These refuse the Family.
@@ -108,6 +111,9 @@ pub enum ImportCode {
     RtInactive,
     /// In a Village without RWs: nobody said which Hamlet is meant.
     HamletUnknown,
+    /// The same, for a file that names no Hamlet: one is said for all of it,
+    /// as the meaning of an empty word.
+    HamletNeeded,
     NameMissing,
     SexUnknown,
     RelationshipUnknown,
@@ -148,11 +154,17 @@ pub enum ImportCode {
     RowRepeated,
     /// The RW does not lie in the Hamlet that the file names.
     HamletDiffers,
+    // A layout says these, before anything is judged.
+    /// This row was not read as a person: the file says that they have died,
+    /// moved away or are otherwise not living here.
+    NotLivingHere,
+    /// About the whole file, which has no citizenship: everyone is WNI.
+    CitizenshipAssumed,
 }
 
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct ImportLine {
-    /// As the spreadsheet counts its rows.
+    /// As the spreadsheet counts its rows; 0 when it is about the whole file.
     pub row: u32,
     /// The person in that row, which for a whole Family is its first.
     pub name: Option<String>,
@@ -221,8 +233,9 @@ pub struct ImportReport {
     /// Families that are recorded already and left alone.
     pub already_recorded: u32,
     pub words: Vec<UnknownWord>,
-    /// About Families that are taken over: something is left empty or worth a
-    /// look.
+    /// About Families that are taken over, where something is left empty or
+    /// worth a look. Before them what concerns the file itself: the rows that
+    /// are not read as people, and what is assumed of everyone.
     pub notes: Vec<ImportLine>,
     pub refused: Vec<RefusedFamily>,
 }
@@ -239,7 +252,8 @@ async fn check_open(db: &PgPool, mode: Mode) -> Result<(), ApiError> {
     Ok(())
 }
 
-fn report(layout: ImportLayout, judged: Judged) -> ImportReport {
+/// `notes` are what the layout had to say about the file.
+fn report(layout: ImportLayout, mut notes: Vec<ImportLine>, judged: Judged) -> ImportReport {
     let families = judged.ready.len() + judged.already_recorded + judged.refused.len();
     ImportReport {
         layout,
@@ -248,7 +262,10 @@ fn report(layout: ImportLayout, judged: Judged) -> ImportReport {
         ready: count(judged.ready.len()),
         already_recorded: count(judged.already_recorded),
         words: judged.words,
-        notes: judged.notes,
+        notes: {
+            notes.extend(judged.notes);
+            notes
+        },
         refused: judged.refused,
     }
 }
@@ -266,12 +283,12 @@ pub async fn check(
     choices: Vec<Choice>,
 ) -> Result<ImportReport, ApiError> {
     check_open(db, mode).await?;
-    let (layout, people) = sheets.read(file).await?;
+    let (layout, Listing { people, notes }) = sheets.read(file).await?;
     let mut tx = snapshot(db).await?;
     let region = Region::read(&mut tx).await?;
-    let choices = Choices::new(choices, &region)?;
+    let choices = Choices::new(choices, &region, &people)?;
     let stored = Stored::read(&mut tx, &people, &region.rts_of(&people, &choices)).await?;
     tx.commit().await.context("ending the check")?;
     let judged = judge::judge(&people, &region, &choices, &stored, today);
-    Ok(report(layout, judged))
+    Ok(report(layout, notes, judged))
 }

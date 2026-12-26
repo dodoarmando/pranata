@@ -11,6 +11,7 @@ use super::{
     judge::{NewFamily, judge},
     region::{Choices, Region},
     report,
+    sheet::Listing,
     stored::Stored,
 };
 use crate::{
@@ -74,12 +75,12 @@ pub async fn take(
     choices: Vec<Choice>,
 ) -> Result<ImportReport, ApiError> {
     check_open(db, mode).await?;
-    let (layout, people) = sheets.read(file).await?;
+    let (layout, Listing { people, notes }) = sheets.read(file).await?;
 
     let mut tx = db.begin().await.context("starting transaction")?;
     state::begin_write(&mut tx, mode).await?;
     let region = Region::read(&mut tx).await?;
-    let choices = Choices::new(choices, &region)?;
+    let choices = Choices::new(choices, &region, &people)?;
     let rts = region.rts_of(&people, &choices);
     lock(&mut tx, &rts).await?;
     // An RT may have changed until it was held. One that this file leads to
@@ -94,7 +95,7 @@ pub async fn take(
         record(&mut tx, actor, layout, judged.ready.len(), &residents).await?;
         tx.commit().await.context("committing the import")?;
     }
-    Ok(report(layout, judged))
+    Ok(report(layout, notes, judged))
 }
 
 /// One entry for the whole file. It names nobody (D-69).
