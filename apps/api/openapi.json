@@ -7978,6 +7978,102 @@
 				]
 			}
 		},
+		"/api/admin/population/import": {
+			"post": {
+				"tags": ["population"],
+				"summary": "Record every Family of a file that is ready, in one step, and answer as the\ncheck does. Families that are recorded already are left alone, so sending\nthe file again is safe. It leaves one Audit Entry, and the file is not kept.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 409 `population_locked`; 413 `file_too_large`; 422\n`validation_failed`.",
+				"operationId": "takeImport",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"multipart/form-data": {
+							"schema": {
+								"$ref": "#/components/schemas/ImportForm"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "What was taken over and what was not",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ImportReport"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Baseline is locked (code population_locked)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"413": {
+						"description": "Over 10 MB (code file_too_large)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A file that cannot be taken (code validation_failed; codes of field file: required, invalid_multipart, file_unreadable, layout_unknown, columns_missing, number_stored_as_number, too_many_rows; of field choices: invalid)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/population/import/check": {
 			"post": {
 				"tags": ["population"],

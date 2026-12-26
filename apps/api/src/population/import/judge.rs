@@ -113,6 +113,12 @@ impl Region {
         })
     }
 
+    /// Without the RTs that are not in `rts`.
+    pub(super) fn only(mut self, rts: &[Uuid]) -> Self {
+        self.rts.retain(|_, rt| rts.contains(&rt.place.rt_id));
+        self
+    }
+
     /// The RTs that the rows name, in the order of their ids.
     pub(super) fn rts_of(&self, people: &[RawPerson], choices: &Choices) -> Vec<Uuid> {
         let mut rts: Vec<Uuid> = people
@@ -277,7 +283,6 @@ impl Stored {
 }
 
 /// A Family that is ready to be recorded.
-#[expect(dead_code)] // The next change records it.
 pub(super) struct NewFamily {
     pub(super) card: FamilyFields,
     pub(super) members: Vec<Member>,

@@ -536,6 +536,96 @@ export const useRevealFamily = <TError = ErrorType<Problem>,
       > => {
       return useMutation(getRevealFamilyMutationOptions(options), queryClient);
     }
+    export const getTakeImportUrl = () => {
+
+
+
+
+  return `/api/admin/population/import`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 409 `population_locked`; 413 `file_too_large`; 422
+ * `validation_failed`.
+ * @summary Record every Family of a file that is ready, in one step, and answer as the
+check does. Families that are recorded already are left alone, so sending
+the file again is safe. It leaves one Audit Entry, and the file is not kept.
+ */
+export const takeImport = async (importForm: ImportForm, options?: Parameters<typeof apiFetch>[1]): Promise<ImportReport> => {
+    const formData = new FormData();
+if(importForm.choices !== undefined && importForm.choices !== null) {
+ formData.append(`choices`, importForm.choices);
+ }
+formData.append(`file`, importForm.file);
+
+  return apiFetch<ImportReport>(getTakeImportUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getTakeImportMutationKey = () => ['takeImport'] as const;
+
+export const getTakeImportMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof takeImport>>, TError,TakeImportMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof takeImport>>, TError,TakeImportMutationVariables, TContext> => {
+
+const mutationKey = getTakeImportMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof takeImport>>, TakeImportMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  takeImport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TakeImportMutationResult = NonNullable<Awaited<ReturnType<typeof takeImport>>>
+    export type TakeImportMutationBody = BodyType<ImportForm>
+    export type TakeImportMutationError = ErrorType<Problem>
+    export type TakeImportMutationVariables = {data: BodyType<ImportForm>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 409 `population_locked`; 413 `file_too_large`; 422
+ * `validation_failed`.
+ * @summary Record every Family of a file that is ready, in one step, and answer as the
+check does. Families that are recorded already are left alone, so sending
+the file again is safe. It leaves one Audit Entry, and the file is not kept.
+ */
+export const useTakeImport = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof takeImport>>, TError,TakeImportMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof takeImport>>,
+        TError,
+        TakeImportMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTakeImportMutationOptions(options), queryClient);
+    }
     export const getCheckImportUrl = () => {
 
 
