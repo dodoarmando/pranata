@@ -48,7 +48,11 @@ export function DataTable<Row>({
 		return (
 			<ul className="divide-y border-y text-sm">
 				{rows.map((row, index) => (
-					<li key={rowKey(row)} className="flex items-start gap-2 py-3">
+					// `relative`, so that a title's link can cover the whole row.
+					<li
+						key={rowKey(row)}
+						className="relative flex items-start gap-2 py-3"
+					>
 						<div className="grid min-w-0 flex-1 gap-2">
 							{title?.cell(row, index)}
 							<div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-muted-foreground empty:hidden">
@@ -63,7 +67,7 @@ export function DataTable<Row>({
 								})}
 							</div>
 						</div>
-						<div className="flex shrink-0 items-center">
+						<div className="relative flex shrink-0 items-center">
 							{controls.map((column) => (
 								<span key={column.header} className="flex">
 									{column.cell(row, index)}

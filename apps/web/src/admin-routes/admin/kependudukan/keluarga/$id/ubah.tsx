@@ -54,10 +54,10 @@ function EditFamily({ id }: Readonly<{ id: string }>) {
 			rt={place}
 			initial={draftFromInput(input)}
 			familyId={id}
-			onSaved={({ rt_id: rtId }) =>
+			onSaved={() =>
 				void navigate({
-					to: "/admin/kependudukan/data-awal/rt/$rtId",
-					params: { rtId },
+					to: "/admin/kependudukan/keluarga/$id",
+					params: { id },
 					// What stands in the form is saved.
 					ignoreBlocker: true,
 				})

@@ -40,7 +40,9 @@ export function AdminPage({
 						</p>
 					) : null}
 				</div>
-				{actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
+				{actions ? (
+					<div className="flex flex-wrap gap-2 empty:hidden">{actions}</div>
+				) : null}
 			</div>
 			{children}
 		</div>

@@ -1,0 +1,292 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { PencilIcon, Trash2Icon } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { type DataColumn, DataTable } from "@/admin/data-table";
+import { actionMessage, errorMessage } from "@/admin/government/error-message";
+import { RefreshFailed, RowMenu } from "@/admin/government/shared";
+import { PageError, PageLoading } from "@/admin/page";
+import {
+	bornText,
+	Fact,
+	Facts,
+	headOf,
+	PlaceName,
+	StateBadge,
+	sexLetter,
+	useLists,
+	useToday,
+	wordsOf,
+} from "@/admin/population/facts";
+import { refreshPopulation } from "@/admin/population/forget";
+import { NumberText, useReveal } from "@/admin/population/reveal";
+import { TransferDialog } from "@/admin/population/transfer-dialog";
+import { useCanChange } from "@/admin/population/use-can-change";
+import type { FamilyDetail, MemberDetail } from "@/api/generated/model";
+import {
+	deleteFamily,
+	getGetFamilyQueryKey,
+	revealFamily,
+	useGetFamily,
+} from "@/api/generated/population/population";
+import { Badge } from "@/components/ui/badge";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "@/components/ui/dialog";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+
+const TIMEOUT_MS = 30_000;
+
+/** "Keluarga Sutrisno", as the heading of the page alone (D-70). */
+export function FamilyTitle({ id }: Readonly<{ id: string }>): string {
+	const { data } = useGetFamily(id);
+	if (!data) return "Data keluarga";
+	const head = headOf(data);
+	return head ? `Keluarga ${head}` : "Keluarga tanpa kepala";
+}
+
+/** What the User may change: gone once the data is locked. */
+export function FamilyActions({ id }: Readonly<{ id: string }>) {
+	const { data } = useGetFamily(id);
+	const canChange = useCanChange();
+	const [deleting, setDeleting] = useState(false);
+	if (!data || !canChange) return null;
+	return (
+		<>
+			<Button
+				type="button"
+				variant="destructive"
+				onClick={() => setDeleting(true)}
+			>
+				<Trash2Icon data-icon="inline-start" />
+				Hapus keluarga
+			</Button>
+			<ButtonLink
+				render={
+					<Link to="/admin/kependudukan/keluarga/$id/ubah" params={{ id }} />
+				}
+			>
+				<PencilIcon data-icon="inline-start" />
+				Ubah
+			</ButtonLink>
+			<Dialog open={deleting} onOpenChange={setDeleting}>
+				<DialogContent>
+					<DeleteForm family={data} onCancel={() => setDeleting(false)} />
+				</DialogContent>
+			</Dialog>
+		</>
+	);
+}
+
+function DeleteForm({
+	family,
+	onCancel,
+}: Readonly<{ family: FamilyDetail; onCancel: () => void }>) {
+	const client = useQueryClient();
+	const navigate = useNavigate();
+	const remove = useMutation({
+		mutationFn: () =>
+			deleteFamily(family.id, { signal: AbortSignal.timeout(TIMEOUT_MS) }),
+		networkMode: "always",
+		gcTime: 0,
+		onSuccess: async () => {
+			toast.success("Keluarga dihapus.");
+			await navigate({ to: "/admin/kependudukan/keluarga" });
+			// Nobody asks for it any more, and an answer would be a 404.
+			client.removeQueries({ queryKey: getGetFamilyQueryKey(family.id) });
+			refreshPopulation(client);
+		},
+	});
+	const head = headOf(family);
+	const count = family.members.length;
+	return (
+		<>
+			<DialogHeader>
+				<DialogTitle>
+					{head ? `Hapus keluarga ${head}?` : "Hapus keluarga ini?"}
+				</DialogTitle>
+				<DialogDescription>
+					{count === 1
+						? "Satu orang di dalamnya"
+						: `${count} orang di dalamnya`}{" "}
+					ikut dihapus dari data penduduk. Tidak dapat dikembalikan.
+				</DialogDescription>
+			</DialogHeader>
+			{remove.isError ? (
+				<p role="alert" className="text-sm/relaxed text-destructive">
+					{actionMessage(remove.error)}
+				</p>
+			) : null}
+			<DialogFooter>
+				<Button
+					type="button"
+					variant="outline"
+					disabled={remove.isPending}
+					onClick={onCancel}
+				>
+					Batal
+				</Button>
+				<Button
+					type="button"
+					variant="destructive"
+					disabled={remove.isPending || remove.isSuccess}
+					onClick={() => remove.mutate()}
+				>
+					{remove.isPending ? "Menghapus…" : "Hapus keluarga"}
+				</Button>
+			</DialogFooter>
+		</>
+	);
+}
+
+/** One Family with its people, where every change to it starts (D-73). */
+export function FamilyPage({ id }: Readonly<{ id: string }>) {
+	const family = useGetFamily(id);
+	if (!family.data) {
+		return family.isError ? (
+			<PageError>{errorMessage(family.error)}</PageError>
+		) : (
+			<PageLoading />
+		);
+	}
+	return (
+		<>
+			{family.isRefetchError ? (
+				<RefreshFailed onRetry={() => void family.refetch()} />
+			) : null}
+			<Family family={family.data} />
+		</>
+	);
+}
+
+function Family({ family }: Readonly<{ family: FamilyDetail }>) {
+	const navigate = useNavigate();
+	const canChange = useCanChange();
+	const lists = useLists();
+	const today = useToday();
+	const [moving, setMoving] = useState<MemberDetail | null>(null);
+	const { numbers, button } = useReveal({
+		version: family.updated_at,
+		ask: () =>
+			revealFamily(family.id, { signal: AbortSignal.timeout(TIMEOUT_MS) }),
+		hasNumbers:
+			Boolean(family.card_number_masked) ||
+			family.members.some(({ nik_masked }) => nik_masked),
+	});
+	const nikOf = (id: string) =>
+		numbers?.members.find((member) => member.id === id)?.nik;
+
+	const columns: DataColumn<MemberDetail>[] = [
+		{
+			header: "Nama",
+			cell: (member) => (
+				<span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+					<Link
+						to="/admin/kependudukan/penduduk/$id"
+						params={{ id: member.id }}
+						// On a phone the whole row is the link.
+						className="font-medium whitespace-normal underline-offset-4 wrap-anywhere hover:underline max-md:after:absolute max-md:after:inset-0"
+					>
+						{member.name}
+					</Link>
+					<StateBadge state={member.state} />
+				</span>
+			),
+		},
+		{
+			header: "Hubungan",
+			cell: (member) => wordsOf(lists?.relationship, member.relationship),
+		},
+		{ header: "L/P", cell: (member) => sexLetter(member.sex) },
+		{
+			header: "Tanggal lahir",
+			cell: (member) =>
+				member.birth_date ? bornText(member.birth_date, today) : null,
+		},
+		{
+			header: "NIK",
+			labelled: true,
+			cell: (member) =>
+				member.nik_masked ? (
+					<span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+						<NumberText full={nikOf(member.id)} masked={member.nik_masked} />
+						{member.nik_mismatch ? (
+							<Badge variant="warning">Tidak cocok</Badge>
+						) : null}
+					</span>
+				) : null,
+		},
+	];
+
+	return (
+		<>
+			<Card className="gap-3 p-4 md:p-5">
+				<Facts className="lg:grid-cols-3">
+					<Fact label="Nomor KK">
+						{family.card_number_masked ? (
+							<NumberText
+								full={numbers?.card_number}
+								masked={family.card_number_masked}
+							/>
+						) : null}
+					</Fact>
+					<Fact label="Alamat">{family.address}</Fact>
+					<Fact label="RT">
+						<Link
+							to="/admin/kependudukan/data-awal/rt/$rtId"
+							params={{ rtId: family.place.rt_id }}
+							// Its two parts are blocks, which take no underline from it.
+							className="underline underline-offset-4 *:underline"
+						>
+							<PlaceName place={family.place} />
+						</Link>
+					</Fact>
+				</Facts>
+				{button}
+			</Card>
+			<section aria-label="Anggota" className="grid gap-3">
+				<h2 className="text-base font-semibold">
+					Anggota ({family.members.length})
+				</h2>
+				<DataTable
+					rows={family.members}
+					rowKey={(member) => member.id}
+					columns={columns}
+					menu={
+						canChange
+							? (member) => (
+									<RowMenu label={`Menu ${member.name}`}>
+										<DropdownMenuItem onClick={() => setMoving(member)}>
+											Pindahkan ke keluarga lain
+										</DropdownMenuItem>
+									</RowMenu>
+								)
+							: undefined
+					}
+				/>
+			</section>
+			<TransferDialog
+				member={moving}
+				family={family}
+				onClose={() => setMoving(null)}
+				onMoved={(now) => {
+					// An empty Family is gone, so its page is too.
+					if (family.members.length > 1) return;
+					void navigate({
+						to: "/admin/kependudukan/keluarga/$id",
+						params: { id: now.family.id },
+						replace: true,
+					});
+				}}
+			/>
+		</>
+	);
+}

@@ -1,0 +1,238 @@
+import { Link } from "@tanstack/react-router";
+import { ArrowLeftRightIcon, PencilIcon } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { errorMessage } from "@/admin/government/error-message";
+import { RefreshFailed } from "@/admin/government/shared";
+import { PageError, PageLoading } from "@/admin/page";
+import {
+	bornText,
+	Fact,
+	Facts,
+	headOf,
+	PlaceName,
+	relationText,
+	StateBadge,
+	useLists,
+	useToday,
+	wordsOf,
+} from "@/admin/population/facts";
+import { NumberText, useReveal } from "@/admin/population/reveal";
+import { TransferDialog } from "@/admin/population/transfer-dialog";
+import { useCanChange } from "@/admin/population/use-can-change";
+import type { MemberDetail, ResidentDetail } from "@/api/generated/model";
+import {
+	revealResident,
+	useGetResident,
+} from "@/api/generated/population/population";
+import { Badge } from "@/components/ui/badge";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+
+const TIMEOUT_MS = 30_000;
+
+/** Their name, as the heading of the page alone (D-70). */
+export function ResidentName({ id }: Readonly<{ id: string }>): ReactNode {
+	const { data } = useGetResident(id);
+	if (!data) return "Data warga";
+	return (
+		<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+			{data.resident.name}
+			<StateBadge state={data.resident.state} />
+		</span>
+	);
+}
+
+/** Who they are in which Family, and where: what is looked up most. */
+export function ResidentSummary({ id }: Readonly<{ id: string }>) {
+	const { data } = useGetResident(id);
+	const lists = useLists();
+	if (!data) return null;
+	return (
+		<>
+			{relationText(data.resident.relationship, headOf(data.family), lists)}
+			{" · "}
+			<PlaceName place={data.family.place} />
+		</>
+	);
+}
+
+/** What the User may change about them: gone once the data is locked. */
+export function ResidentActions({ id }: Readonly<{ id: string }>) {
+	const { data } = useGetResident(id);
+	const canChange = useCanChange();
+	const [moving, setMoving] = useState(false);
+	if (!data || !canChange) return null;
+	const { resident, family } = data;
+	return (
+		<>
+			<Button type="button" variant="outline" onClick={() => setMoving(true)}>
+				<ArrowLeftRightIcon data-icon="inline-start" />
+				Pindahkan ke keluarga lain
+			</Button>
+			<ButtonLink
+				render={
+					<Link
+						to="/admin/kependudukan/keluarga/$id/ubah"
+						params={{ id: family.id }}
+					/>
+				}
+			>
+				<PencilIcon data-icon="inline-start" />
+				Ubah
+			</ButtonLink>
+			<TransferDialog
+				member={moving ? resident : null}
+				family={family}
+				onClose={() => setMoving(false)}
+			/>
+		</>
+	);
+}
+
+/** Everything recorded about one person (D-63), and their Family. */
+export function ResidentPage({ id }: Readonly<{ id: string }>) {
+	const person = useGetResident(id);
+	if (!person.data) {
+		return person.isError ? (
+			<PageError>{errorMessage(person.error)}</PageError>
+		) : (
+			<PageLoading />
+		);
+	}
+	return (
+		<>
+			{person.isRefetchError ? (
+				<RefreshFailed onRetry={() => void person.refetch()} />
+			) : null}
+			<div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+				<Person detail={person.data} />
+				<FamilyCard detail={person.data} />
+			</div>
+		</>
+	);
+}
+
+function Person({ detail }: Readonly<{ detail: ResidentDetail }>) {
+	const { resident, family } = detail;
+	const lists = useLists();
+	const today = useToday();
+	const { numbers, button } = useReveal({
+		version: `${family.id} ${family.updated_at}`,
+		ask: () =>
+			revealResident(resident.id, { signal: AbortSignal.timeout(TIMEOUT_MS) }),
+		hasNumbers: Boolean(resident.nik_masked ?? family.card_number_masked),
+	});
+	return (
+		<Card className="gap-5 p-4 md:p-5">
+			<div className="grid gap-3">
+				<Facts>
+					<Fact label="NIK">
+						{resident.nik_masked ? (
+							<Nik resident={resident} full={numbers?.nik} />
+						) : null}
+					</Fact>
+					<Fact label="Nomor KK">
+						{family.card_number_masked ? (
+							<NumberText
+								full={numbers?.card_number}
+								masked={family.card_number_masked}
+							/>
+						) : null}
+					</Fact>
+				</Facts>
+				{button}
+			</div>
+			<div className="border-t pt-5">
+				<Facts>
+					<Fact label="Tanggal lahir">
+						{resident.birth_date ? bornText(resident.birth_date, today) : null}
+					</Fact>
+					<Fact label="Tempat lahir">{resident.birth_place}</Fact>
+					<Fact label="Jenis kelamin">{wordsOf(lists?.sex, resident.sex)}</Fact>
+					<Fact label="Agama">
+						{wordsOf(lists?.religion, resident.religion)}
+					</Fact>
+					<Fact label="Pendidikan">
+						{wordsOf(lists?.education, resident.education)}
+					</Fact>
+					<Fact label="Pekerjaan">
+						{wordsOf(lists?.occupation, resident.occupation)}
+					</Fact>
+					<Fact label="Status perkawinan">
+						{wordsOf(lists?.marital_status, resident.marital_status)}
+					</Fact>
+					<Fact label="Kewarganegaraan">
+						{wordsOf(lists?.citizenship, resident.citizenship)}
+					</Fact>
+					<Fact label="Nama ayah">{resident.father_name}</Fact>
+					<Fact label="Nama ibu">{resident.mother_name}</Fact>
+					<Fact label="Dapat membaca">
+						{wordsOf(lists?.reads, resident.reads)}
+					</Fact>
+					<Fact label="Keterangan">{resident.notes}</Fact>
+				</Facts>
+			</div>
+		</Card>
+	);
+}
+
+/** The NIK, and whether it says another birth date or sex (D-72). */
+function Nik({
+	resident,
+	full,
+}: Readonly<{ resident: MemberDetail; full?: string | null }>) {
+	return (
+		<span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+			<NumberText full={full} masked={resident.nik_masked} />
+			{resident.nik_mismatch ? (
+				<Badge variant="warning">
+					Tidak cocok dengan tanggal lahir atau jenis kelamin
+				</Badge>
+			) : null}
+		</span>
+	);
+}
+
+function FamilyCard({ detail }: Readonly<{ detail: ResidentDetail }>) {
+	const { resident, family } = detail;
+	const lists = useLists();
+	return (
+		<Card className="gap-3 p-4 text-sm/relaxed">
+			<div className="flex items-center justify-between gap-3">
+				<h2 className="text-base font-semibold">Keluarga</h2>
+				<Link
+					to="/admin/kependudukan/keluarga/$id"
+					params={{ id: family.id }}
+					className="underline underline-offset-4"
+				>
+					Lihat keluarga
+				</Link>
+			</div>
+			<p className="wrap-anywhere">
+				{family.address ? `${family.address}, ` : null}
+				<PlaceName place={family.place} />
+			</p>
+			<ul className="divide-y border-t">
+				{family.members.map((member) => (
+					<li key={member.id} className="grid gap-0.5 py-2 last:pb-0">
+						{member.id === resident.id ? (
+							<span className="font-medium wrap-anywhere">{member.name}</span>
+						) : (
+							<Link
+								to="/admin/kependudukan/penduduk/$id"
+								params={{ id: member.id }}
+								className="justify-self-start font-medium wrap-anywhere underline-offset-4 hover:underline"
+							>
+								{member.name}
+							</Link>
+						)}
+						<span className="flex flex-wrap items-center gap-2 text-muted-foreground">
+							{wordsOf(lists?.relationship, member.relationship)}
+							<StateBadge state={member.state} />
+						</span>
+					</li>
+				))}
+			</ul>
+		</Card>
+	);
+}

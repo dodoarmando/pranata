@@ -17,7 +17,8 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 function insideTitle(pathname: string): string {
 	if (pathname.endsWith("/baru")) return "Baru";
 	if (pathname.endsWith("/impor")) return "Impor";
-	return /\/data-awal\/rt\/[^/]+$/.test(pathname) ? "RT" : "Ubah";
+	if (/\/data-awal\/rt\/[^/]+$/.test(pathname)) return "RT";
+	return /\/(penduduk|keluarga)\/[^/]+$/.test(pathname) ? "Rincian" : "Ubah";
 }
 
 // Where the screen is and the way back up: group, item, and for a screen
