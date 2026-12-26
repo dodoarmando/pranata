@@ -34,6 +34,8 @@ impl Modify for SessionCookie {
         crate::error::FieldError,
         // Named by a filter parameter only, so no response pulls it in.
         crate::content::events::When,
+        // Travels as JSON in a part of a form, which the form cannot say.
+        crate::population::import::Choice,
     )),
     modifiers(&SessionCookie)
 )]
