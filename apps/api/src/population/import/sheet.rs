@@ -573,7 +573,7 @@ fn check_unpacked(file: &[u8], max: u64) -> Result<(), FileProblem> {
 mod tests {
     use std::io::Write;
 
-    use super::*;
+    use super::{super::ImportCode, *};
 
     fn text(length: usize) -> Cell {
         Cell::Text("a".repeat(length))
@@ -706,6 +706,41 @@ mod tests {
             ),
             Err(FileProblem::NumberStoredAsNumber)
         );
+    }
+
+    /// Such as "Kode Data" beside `OpenSID`'s template: recognised, but no
+    /// list. It takes nothing from one that names nobody.
+    #[test]
+    fn a_sheet_without_its_columns_leaves_an_empty_list_as_it_is() {
+        let left_out = |number: usize| {
+            (0..number)
+                .map(|_| ImportLine {
+                    row: 2,
+                    name: None,
+                    code: ImportCode::NotLivingHere,
+                })
+                .collect()
+        };
+        // Nobody typed yet, and everybody left out.
+        for notes in [0, 1] {
+            for codes_first in [false, true] {
+                let mut sheets = Sheets::default();
+                let list = Listing {
+                    people: Vec::new(),
+                    notes: left_out(notes),
+                };
+                let mut read = [Ok(list), Err(FileProblem::ColumnsMissing)];
+                if codes_first {
+                    read.reverse();
+                }
+                for sheet in read {
+                    sheets.add(ImportLayout::OpenSid, sheet).unwrap();
+                }
+                let (_, listing) = sheets.found().unwrap();
+                assert!(listing.people.is_empty());
+                assert_eq!(listing.notes.len(), notes, "{codes_first}");
+            }
+        }
     }
 
     #[test]
