@@ -10,6 +10,8 @@ import {
 	getGetPopulationListsUrl,
 	getGetPopulationStatusUrl,
 	getGetResidentUrl,
+	getPrintResidentRecordUrl,
+	getPrintResidentsUrl,
 	getRevealFamilyUrl,
 	getTransferResidentUrl,
 	getUpdateFamilyUrl,
@@ -654,3 +656,177 @@ for (const width of [1280, 390]) {
 		await passes("a Family");
 	});
 }
+
+// The API as after ten minutes without the password, once.
+const requireSudoOnce = (page: Page, url: string) =>
+	page.route(
+		`**${url}`,
+		(route) =>
+			route.fulfill({
+				status: 403,
+				contentType: "application/problem+json",
+				body: JSON.stringify({
+					type: "about:blank",
+					title: "Forbidden",
+					status: 403,
+					code: "sudo_required",
+				}),
+			}),
+		{ times: 1 },
+	);
+
+// What a press of "Siapkan PDF" sent, once a PDF came back.
+async function printed(page: Page, url: string, press: () => Promise<void>) {
+	const answered = page.waitForResponse(
+		(response) => response.url().endsWith(url) && response.status() === 200,
+	);
+	await press();
+	const response = await answered;
+	expect(response.headers()["content-type"]).toBe("application/pdf");
+	return response.request().postDataJSON() as Record<string, unknown>;
+}
+
+test("the list that was filtered is printed under a title", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	const name = surname();
+	await threePeople(api, name, rt.id);
+	await page.goto(PEOPLE);
+	await box(page).fill(name);
+	await expect(page.getByText("3 orang", { exact: true })).toBeVisible();
+
+	await page.getByRole("button", { name: "Cetak daftar" }).click();
+	const ask = page.getByRole("dialog", { name: "Cetak daftar" });
+	await ask.getByLabel("Judul").fill("Balita Dusun Mawar");
+	expect((await analyzeAxe(page)).violations).toEqual([]);
+	const sent = await printed(page, getPrintResidentsUrl(), () =>
+		// From the keyboard.
+		ask.getByLabel("Judul").press("Enter"),
+	);
+	expect(sent).toEqual({
+		filter: { text: name },
+		title: "Balita Dusun Mawar",
+		with_numbers: false,
+		paper: "f4",
+	});
+	const link = ask.getByRole("link", { name: "Buka PDF" });
+	await expect(link).toBeFocused();
+	await expect(link).toHaveAttribute("href", /^blob:/);
+	// Another title is another print.
+	await ask.getByLabel("Judul").fill("Balita");
+	await expect(link).toHaveCount(0);
+});
+
+test("a list with numbers asks for the password, on a phone too", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 780 });
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	const name = surname();
+	await threePeople(api, name, rt.id);
+	await page.goto(PEOPLE);
+	await box(page).fill(name);
+	await expect(page.getByText("3 orang", { exact: true })).toBeVisible();
+
+	await page.getByRole("button", { name: "Cetak daftar" }).click();
+	const ask = page.getByRole("dialog", { name: "Cetak daftar" });
+	await ask.getByRole("checkbox", { name: "Sertakan NIK" }).check();
+	const make = ask.getByRole("button", { name: "Siapkan PDF" });
+	const sudo = page.getByRole("dialog", { name: "Konfirmasi kata sandi" });
+
+	// Closing the password dialog is a change of mind, not an error, and the
+	// print dialog stays.
+	await requireSudoOnce(page, getPrintResidentsUrl());
+	await make.click();
+	await expect(sudo.getByLabel("Kata sandi")).toBeFocused();
+	await page.keyboard.press("Escape");
+	await expect(sudo).toHaveCount(0);
+	await expect(ask).toBeVisible();
+	await expect(make).toBeEnabled();
+	await expect(ask.getByRole("alert")).toHaveCount(0);
+
+	await requireSudoOnce(page, getPrintResidentsUrl());
+	await make.click();
+	await sudo.getByLabel("Kata sandi").fill(ADMINISTRATORS.village.password);
+	const sent = await printed(page, getPrintResidentsUrl(), () =>
+		sudo.getByLabel("Kata sandi").press("Enter"),
+	);
+	expect(sent).toMatchObject({ with_numbers: true });
+	await expect(ask.getByRole("link", { name: "Buka PDF" })).toBeFocused();
+
+	// Opened again, it asks for no numbers until ticked.
+	await ask.getByRole("button", { name: "Tutup" }).first().click();
+	await page.getByRole("button", { name: "Cetak daftar" }).click();
+	await expect(
+		ask.getByRole("checkbox", { name: "Sertakan NIK" }),
+	).not.toBeChecked();
+});
+
+test("a list nobody is on says so", async ({ page }) => {
+	await page.goto(PEOPLE);
+	await box(page).fill(surname());
+	await expect(page.getByText("0 orang", { exact: true })).toBeVisible();
+	await page.getByRole("button", { name: "Cetak daftar" }).click();
+	const ask = page.getByRole("dialog", { name: "Cetak daftar" });
+	await ask.getByRole("button", { name: "Siapkan PDF" }).click();
+	await expect(ask.getByRole("alert")).toHaveText(
+		"Tidak ada penduduk yang cocok dengan pencarian dan saringan ini.",
+	);
+});
+
+test("one person's data and history are printed for them", async ({ page }) => {
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	const { family } = await threePeople(api, surname(), rt.id);
+	const id = family.members[1]?.id ?? "";
+	await page.goto(`${PEOPLE}/${id}`);
+	await page.getByRole("button", { name: "Cetak data dan riwayat" }).click();
+	const ask = page.getByRole("dialog", { name: "Cetak data dan riwayat" });
+	await expect(ask).toContainText("Periksa dulu identitas peminta.");
+	expect((await analyzeAxe(page)).violations).toEqual([]);
+
+	const url = getPrintResidentRecordUrl(id);
+	await requireSudoOnce(page, url);
+	await ask.getByRole("button", { name: "Siapkan PDF" }).click();
+	const sudo = page.getByRole("dialog", { name: "Konfirmasi kata sandi" });
+	await sudo.getByLabel("Kata sandi").fill(ADMINISTRATORS.village.password);
+	const sent = await printed(page, url, () =>
+		sudo.getByRole("button", { name: "Konfirmasi" }).click(),
+	);
+	expect(sent).toEqual({ paper: "f4" });
+	await expect(ask.getByRole("link", { name: "Buka PDF" })).toBeVisible();
+});
+
+test("without the numbers' Permission, no print holds them", async ({
+	page,
+	browser,
+}) => {
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	const { family } = await threePeople(api, surname(), rt.id);
+	const context = await browser.newContext({
+		storageState: ANONYMOUS,
+		ignoreHTTPSErrors: true,
+		baseURL: ORIGIN,
+	});
+	await aSignedInUser(context.request, api, ADMINISTRATORS.village.password, [
+		"resident.read",
+	]);
+	const reader = await context.newPage();
+	await reader.goto(`${PEOPLE}/${family.members[0]?.id}`);
+	await expect(reader.getByRole("heading", { level: 1 })).toContainText(
+		"Sutrisno",
+	);
+	await expect(
+		reader.getByRole("button", { name: "Cetak data dan riwayat" }),
+	).toHaveCount(0);
+	await reader.goto(PEOPLE);
+	await reader.getByRole("button", { name: "Cetak daftar" }).click();
+	const ask = reader.getByRole("dialog", { name: "Cetak daftar" });
+	await expect(ask.getByLabel("Judul")).toBeVisible();
+	await expect(ask.getByRole("checkbox")).toHaveCount(0);
+	await context.close();
+});

@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouteContext } from "@tanstack/react-router";
+import { useState } from "react";
 import { type DataColumn, DataTable } from "@/admin/data-table";
 import {
 	bornText,
@@ -11,16 +12,82 @@ import {
 } from "@/admin/population/facts";
 import { PeopleFilters, SearchBar } from "@/admin/population/filters";
 import { WithLists } from "@/admin/population/lists";
+import { PrintButton } from "@/admin/population/print-dialog";
 import { Results } from "@/admin/population/results";
 import { NumberText } from "@/admin/population/reveal";
 import { peopleSearch, useSearch } from "@/admin/population/search-store";
+import { useSudo } from "@/admin/sudo";
 import type { PopulationLists, ResidentRow } from "@/api/generated/model";
 import {
 	getSearchResidentsUrl,
+	printResidents,
 	searchResidents,
 } from "@/api/generated/population/population";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { can } from "@/lib/permissions";
+
+/** The list as it was asked for, on paper (D-62). */
+export function PeoplePrint() {
+	const { session } = useRouteContext({ from: "/admin" });
+	const sudo = useSudo();
+	const [title, setTitle] = useState("");
+	const [numbers, setNumbers] = useState(false);
+	return (
+		<PrintButton
+			label="Cetak daftar"
+			note="Berisi semua orang yang cocok dengan pencarian dan saringan yang sedang tampil."
+			// Whole numbers are asked for again each time.
+			onClose={() => setNumbers(false)}
+			print={(paper) =>
+				sudo(() =>
+					printResidents({
+						filter: peopleSearch.current().asked.filter,
+						title,
+						with_numbers: numbers,
+						paper,
+					}),
+				)
+			}
+		>
+			{({ busy, changed }) => (
+				<>
+					<Field>
+						<FieldLabel htmlFor="print-title">Judul</FieldLabel>
+						<Input
+							id="print-title"
+							value={title}
+							maxLength={80}
+							placeholder="Daftar Penduduk"
+							disabled={busy}
+							onChange={(event) => {
+								setTitle(event.target.value);
+								changed();
+							}}
+						/>
+					</Field>
+					{can(session, "resident.sensitive") ? (
+						<Label className="gap-2.5">
+							<Checkbox
+								checked={numbers}
+								disabled={busy}
+								onCheckedChange={(on) => {
+									setNumbers(on);
+									changed();
+								}}
+							/>
+							Sertakan NIK dan nomor KK
+						</Label>
+					) : null}
+				</>
+			)}
+		</PrintButton>
+	);
+}
 
 /** Finding one person among everyone, or everyone a filter describes (D-75). */
 export function PeopleList() {

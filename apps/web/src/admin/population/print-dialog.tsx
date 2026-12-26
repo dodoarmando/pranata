@@ -1,7 +1,8 @@
 import { useMutation } from "@tanstack/react-query";
 import { ExternalLinkIcon, PrinterIcon } from "lucide-react";
-import { useEffect, useState } from "react";
-import { errorMessage } from "@/admin/government/error-message";
+import { type ReactNode, useEffect, useState } from "react";
+import { actionMessage } from "@/admin/government/error-message";
+import { SudoCancelled } from "@/admin/sudo-retry";
 import type { Paper } from "@/api/generated/model";
 import { Button, ButtonLink } from "@/components/ui/button";
 import {
@@ -38,6 +39,14 @@ function useBlobUrl(blob: Blob | undefined): string | null {
 
 const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
+/** What a print's own fields get from the dialog. */
+export interface PrintForm {
+	/** The PDF is being made, so nothing may change. */
+	busy: boolean;
+	/** A field changed: the PDF made before is of no use. */
+	changed: () => void;
+}
+
 /**
  * A button that asks for the paper, has the PDF made, and then links to it.
  * A link, because a browser blocks a window that opens after a wait.
@@ -45,7 +54,18 @@ const focusOnMount = (element: HTMLElement | null) => element?.focus();
 export function PrintButton({
 	label,
 	print,
-}: Readonly<{ label: string; print: (paper: Paper) => Promise<Blob> }>) {
+	note,
+	children,
+	onClose,
+}: Readonly<{
+	label: string;
+	print: (paper: Paper) => Promise<Blob>;
+	/** What the User has to know before they print. */
+	note?: string;
+	/** What else the print asks for, above the paper. */
+	children?: (form: PrintForm) => ReactNode;
+	onClose?: () => void;
+}>) {
 	const [open, setOpen] = useState(false);
 	const [paper, setPaper] = useState<Paper>("f4");
 	const pdf = useMutation({
@@ -56,10 +76,13 @@ export function PrintButton({
 		gcTime: 0,
 	});
 	const url = useBlobUrl(open ? pdf.data : undefined);
+	// A User who closes the Sudo dialog changed their mind: nothing failed.
+	const failed = pdf.isError && !(pdf.error instanceof SudoCancelled);
 
 	function close() {
 		setOpen(false);
 		pdf.reset();
+		onClose?.();
 	}
 
 	return (
@@ -73,61 +96,67 @@ export function PrintButton({
 				onOpenChange={(next) => (next ? setOpen(true) : close())}
 			>
 				<DialogContent>
-					<DialogHeader>
-						<DialogTitle>{label}</DialogTitle>
-						<DialogDescription>
-							{url
-								? "PDF siap. Buka, lalu cetak dari sana."
-								: "Pilih kertas yang ada di printer."}
-						</DialogDescription>
-					</DialogHeader>
-					<Field>
-						<FieldLabel htmlFor="print-paper">Kertas</FieldLabel>
-						<NativeSelect
-							id="print-paper"
-							value={paper}
-							disabled={pdf.isPending}
-							onChange={(event) => {
-								setPaper(event.target.value as Paper);
-								pdf.reset();
-							}}
-						>
-							{PAPERS.map(({ value, label }) => (
-								<option key={value} value={value}>
-									{label}
-								</option>
-							))}
-						</NativeSelect>
-					</Field>
-					{pdf.isError ? (
-						<p role="alert" className="text-destructive">
-							{errorMessage(pdf.error)}
-						</p>
-					) : null}
-					<DialogFooter>
-						<Button type="button" variant="outline" onClick={close}>
-							Tutup
-						</Button>
-						{url ? (
-							<ButtonLink
-								ref={focusOnMount}
-								href={url}
-								target="_blank"
-								rel="noopener"
-							>
-								<ExternalLinkIcon data-icon="inline-start" />
-								Buka PDF
-							</ButtonLink>
-						) : (
-							<Button
-								type="button"
+					<form
+						className="grid gap-4"
+						onSubmit={(event) => {
+							event.preventDefault();
+							if (!pdf.isPending && !url) pdf.mutate(paper);
+						}}
+					>
+						<DialogHeader>
+							<DialogTitle className="pr-8">{label}</DialogTitle>
+							<DialogDescription>
+								{url
+									? "PDF siap. Buka, lalu cetak dari sana."
+									: (note ?? "Pilih kertas yang ada di printer.")}
+							</DialogDescription>
+						</DialogHeader>
+						{children?.({ busy: pdf.isPending, changed: () => pdf.reset() })}
+						<Field>
+							<FieldLabel htmlFor="print-paper">Kertas</FieldLabel>
+							<NativeSelect
+								id="print-paper"
+								value={paper}
 								disabled={pdf.isPending}
-								onClick={() => pdf.mutate(paper)}
+								onChange={(event) => {
+									setPaper(event.target.value as Paper);
+									pdf.reset();
+								}}
 							>
-								{pdf.isPending ? "Menyiapkan…" : "Siapkan PDF"}
+								{PAPERS.map(({ value, label }) => (
+									<option key={value} value={value}>
+										{label}
+									</option>
+								))}
+							</NativeSelect>
+						</Field>
+						{failed ? (
+							<p role="alert" className="text-destructive">
+								{actionMessage(pdf.error)}
+							</p>
+						) : null}
+						<DialogFooter>
+							<Button type="button" variant="outline" onClick={close}>
+								Tutup
 							</Button>
-						)}
-					</DialogFooter>
+							{url ? (
+								<ButtonLink
+									key="open"
+									ref={focusOnMount}
+									href={url}
+									target="_blank"
+									rel="noopener"
+								>
+									<ExternalLinkIcon data-icon="inline-start" />
+									Buka PDF
+								</ButtonLink>
+							) : (
+								<Button key="make" type="submit" disabled={pdf.isPending}>
+									{pdf.isPending ? "Menyiapkan…" : "Siapkan PDF"}
+								</Button>
+							)}
+						</DialogFooter>
+					</form>
 				</DialogContent>
 			</Dialog>
 		</>
