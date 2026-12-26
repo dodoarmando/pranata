@@ -21,7 +21,9 @@ use crate::{
 };
 
 /// A transaction that reads everything as it stood at one moment.
-pub(super) async fn snapshot(db: &PgPool) -> Result<Transaction<'static, Postgres>, ApiError> {
+pub(in crate::population) async fn snapshot(
+    db: &PgPool,
+) -> Result<Transaction<'static, Postgres>, ApiError> {
     Ok(db
         .begin_with("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")
         .await

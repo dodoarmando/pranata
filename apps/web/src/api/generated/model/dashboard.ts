@@ -11,6 +11,7 @@ import type { EndingAnnouncement } from './endingAnnouncement';
 import type { IncompleteItem } from './incompleteItem';
 import type { MyContent } from './myContent';
 import type { PendingContent } from './pendingContent';
+import type { Progress } from './progress';
 import type { VillageCard } from './villageCard';
 import type { WelcomeWarning } from './welcomeWarning';
 
@@ -25,6 +26,7 @@ export interface Dashboard {
   incomplete_village?: IncompleteItem[] | null;
   my_content?: MyContent | null;
   pending_content?: PendingContent | null;
+  population?: Progress | null;
   /** @nullable */
   recent_changes?: AuditRow[] | null;
   village?: VillageCard | null;

@@ -16,6 +16,11 @@ use crate::{
     government::{self, iso_date},
     ids::ContentId,
     media::{self, MediaRef},
+    population::{
+        access::Mode,
+        progress::{self, Progress},
+        state,
+    },
     village,
     website::welcome::{self, WelcomeWarning},
 };
@@ -112,6 +117,9 @@ pub struct Dashboard {
     pub welcome_warning: Option<WelcomeWarning>,
     pub recent_changes: Option<Vec<AuditRow>>,
     pub active_users: Option<ActiveUsers>,
+    /// How far each RT is (D-84): for `resident.write`, while population data
+    /// is on and the Baseline is not locked.
+    pub population: Option<Progress>,
 }
 
 fn has(user: &CurrentUser, permission: Permission) -> bool {
@@ -269,6 +277,19 @@ async fn active_users(db: &PgPool) -> anyhow::Result<ActiveUsers> {
     })
 }
 
+/// The progress per RT, unless there is nothing to wait for or nothing may be
+/// shown: the switch is off, the database holds the other kind of data, or the
+/// Baseline is locked.
+async fn population_progress(app: &AppState) -> anyhow::Result<Option<Progress>> {
+    let Some(mode) = Mode::of(app.config.resident_data) else {
+        return Ok(None);
+    };
+    if state::holds_other(&app.db, mode).await? || state::status(&app.db, mode).await?.locked {
+        return Ok(None);
+    }
+    Ok(Some(progress::progress(&app.db).await?))
+}
+
 /// Build the dashboard for `user`.
 ///
 /// # Errors
@@ -322,6 +343,11 @@ pub async fn get(state: &AppState, user: &CurrentUser) -> Result<Dashboard, ApiE
         },
         active_users: if has(user, Permission::UserManage) {
             Some(active_users(db).await?)
+        } else {
+            None
+        },
+        population: if has(user, Permission::ResidentWrite) {
+            population_progress(state).await?
         } else {
             None
         },

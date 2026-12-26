@@ -55,6 +55,8 @@ const MESSAGES: Record<string, string> = {
 		"Jenis data penduduk di basis data tidak sama dengan pengaturan server. Hubungi pengelola server.",
 	population_locked: "Data awal sudah dikunci dan belum dapat diubah.",
 	family_not_found: "Keluarga tidak ditemukan.",
+	rt_without_families:
+		"Belum ada keluarga di RT ini, jadi belum bisa ditandai sudah diperiksa.",
 	resident_not_found: "Penduduk tidak ditemukan.",
 	card_number_format: "Nomor KK terdiri dari 16 angka.",
 	card_number_taken: "Nomor KK ini sudah tercatat di keluarga lain.",

@@ -23,6 +23,7 @@ use crate::{
 };
 
 mod families;
+mod progress;
 mod residents;
 
 /// Today's date in the Village's time zone.
@@ -94,6 +95,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(get_population_status))
         .routes(routes!(get_population_lists))
         .merge(families::router())
+        .merge(progress::router())
         .merge(residents::router())
         // Stays last, so it covers every route above.
         .route_layer(axum::middleware::map_response(no_store))

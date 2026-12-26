@@ -1,9 +1,14 @@
 mod common;
 mod content_harness;
+mod population_harness;
 
 use axum::http::{Method, StatusCode};
 use content_harness::{Harness, doc};
-use pranata::audit::{self, AuditAction, FieldChange, NewAuditEntry};
+use pranata::{
+    access::Permission,
+    audit::{self, AuditAction, FieldChange, NewAuditEntry},
+    config::ResidentData,
+};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
@@ -269,4 +274,40 @@ async fn recent_changes_show_personal_values_only_with_resident_read(pool: PgPoo
         let body = h.dashboard(session).await;
         assert_eq!(body["recent_changes"][0]["changes"], json!([name, number]));
     }
+}
+
+#[sqlx::test]
+async fn the_dashboard_shows_progress(pool: PgPool) {
+    let h = population_harness::Harness::new(pool.clone()).await;
+    let admin = h.admin().await;
+    h.save(&admin, &population_harness::family(&h).await).await;
+
+    let writer = h.session(&[Permission::ResidentWrite]).await;
+    let section = h.get(DASHBOARD, &writer).await.body["population"].clone();
+    assert_eq!(
+        (&section["families"], &section["residents"]),
+        (&json!(1), &json!(2)),
+        "{section}"
+    );
+    assert_eq!(section["rts"].as_array().unwrap().len(), 4);
+
+    let reader = h.session(&[Permission::ResidentRead]).await;
+    assert_eq!(
+        h.get(DASHBOARD, &reader).await.body["population"],
+        Value::Null
+    );
+
+    // Switched off, and switched to the other kind of data.
+    for mode in [ResidentData::Off, ResidentData::Real] {
+        let other = population_harness::Harness::with_mode(pool.clone(), mode).await;
+        let reply = other.get(DASHBOARD, &other.admin().await).await;
+        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        assert_eq!(reply.body["population"], Value::Null, "{mode:?}");
+    }
+
+    h.lock_baseline().await;
+    assert_eq!(
+        h.get(DASHBOARD, &writer).await.body["population"],
+        Value::Null
+    );
 }

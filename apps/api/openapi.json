@@ -8023,6 +8023,51 @@
 				]
 			}
 		},
+		"/api/admin/population/progress": {
+			"get": {
+				"tags": ["population"],
+				"summary": "How far each active RT is with its data.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`.",
+				"operationId": "getPopulationProgress",
+				"responses": {
+					"200": {
+						"description": "Every active RT, by Hamlet, RW and RT",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Progress"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/population/residents/lookup": {
 			"post": {
 				"tags": ["population"],
@@ -8372,6 +8417,185 @@
 					},
 					"422": {
 						"description": "Invalid fields (code validation_failed; field family_id, codes family_not_found, invalid, too_many_items; field relationship, codes head_twice, head_missing)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/rts/{id}/check": {
+			"put": {
+				"tags": ["population"],
+				"summary": "Tick an RT as checked on paper, or take the tick back. Ticking again\nforgets what changed before.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `region_unit_not_found`; 409\n`rt_without_families` or `population_locked`.",
+				"operationId": "setRtCheck",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "RT id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/RtCheckInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"204": {
+						"description": "The tick is set or gone"
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such RT (code region_unit_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "No Family lives in the RT (code rt_without_families), or the Baseline is locked (code population_locked)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/rts/{id}/families": {
+			"get": {
+				"tags": ["population"],
+				"summary": "The Families of one RT, by address and then head's name.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `region_unit_not_found`.",
+				"operationId": "listRtFamilies",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "RT id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The Families",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"$ref": "#/components/schemas/FamilyRow"
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such RT (code region_unit_not_found)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -15751,6 +15975,17 @@
 							}
 						]
 					},
+					"population": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/Progress",
+								"description": "How far each RT is (D-84): for `resident.write`, while population data\nis on and the Baseline is not locked."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
 					"recent_changes": {
 						"type": ["array", "null"],
 						"items": {
@@ -16245,6 +16480,38 @@
 					},
 					"id": {
 						"$ref": "#/components/schemas/FamilyId"
+					},
+					"place": {
+						"$ref": "#/components/schemas/Place"
+					}
+				}
+			},
+			"FamilyRow": {
+				"type": "object",
+				"description": "A Family in a list, its card number masked (D-68).",
+				"required": ["id", "place", "members", "changed_since_check"],
+				"properties": {
+					"address": {
+						"type": ["string", "null"]
+					},
+					"card_number_masked": {
+						"type": ["string", "null"]
+					},
+					"changed_since_check": {
+						"type": "boolean",
+						"description": "Changed after its RT was ticked."
+					},
+					"head_name": {
+						"type": ["string", "null"],
+						"description": "`null` when nobody active is recorded as its head."
+					},
+					"id": {
+						"$ref": "#/components/schemas/FamilyId"
+					},
+					"members": {
+						"type": "integer",
+						"format": "int64",
+						"description": "How many living in the Village."
 					},
 					"place": {
 						"$ref": "#/components/schemas/Place"
@@ -17470,6 +17737,44 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"Missing": {
+				"type": "object",
+				"description": "How many lack it. The first two block the lock (D-78).",
+				"required": [
+					"birth_date",
+					"citizenship",
+					"nik",
+					"card_number",
+					"marital_status"
+				],
+				"properties": {
+					"birth_date": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Residents."
+					},
+					"card_number": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Families."
+					},
+					"citizenship": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Residents."
+					},
+					"marital_status": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Residents."
+					},
+					"nik": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Residents."
+					}
+				}
 			},
 			"Mode": {
 				"type": "string",
@@ -18815,6 +19120,27 @@
 					"vision": {
 						"type": ["string", "null"],
 						"description": "At most 500 characters, or `null` for none."
+					}
+				}
+			},
+			"Progress": {
+				"type": "object",
+				"required": ["rts", "families", "residents"],
+				"properties": {
+					"families": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"residents": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"rts": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/RtProgress"
+						},
+						"description": "Every active RT, by Hamlet, RW and RT."
 					}
 				}
 			},
@@ -20359,6 +20685,17 @@
 					}
 				}
 			},
+			"RtCheckInput": {
+				"type": "object",
+				"description": "Whether an RT was checked on paper.",
+				"required": ["checked"],
+				"properties": {
+					"checked": {
+						"type": "boolean"
+					}
+				},
+				"additionalProperties": false
+			},
 			"RtNode": {
 				"type": "object",
 				"description": "An RT, under an RW or directly under a Hamlet.",
@@ -20374,6 +20711,42 @@
 					"number": {
 						"type": "integer",
 						"format": "int32"
+					}
+				}
+			},
+			"RtProgress": {
+				"type": "object",
+				"description": "One RT. Only Families with someone living in the Village count, and only\nthose people.",
+				"required": [
+					"place",
+					"families",
+					"residents",
+					"missing",
+					"changed_since_check"
+				],
+				"properties": {
+					"changed_since_check": {
+						"type": "boolean",
+						"description": "A Family of this RT was added, changed or removed after the tick."
+					},
+					"checked_at": {
+						"type": ["string", "null"],
+						"format": "date-time",
+						"description": "`null` while it is not ticked."
+					},
+					"families": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"missing": {
+						"$ref": "#/components/schemas/Missing"
+					},
+					"place": {
+						"$ref": "#/components/schemas/Place"
+					},
+					"residents": {
+						"type": "integer",
+						"format": "int64"
 					}
 				}
 			},

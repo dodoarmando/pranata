@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE rt_checks SET changed_at = clock_timestamp() WHERE rt_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fc8ad2374883c982541c4322d666db820094dad50797cbd7b199371b7b64354b"
+}
