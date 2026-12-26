@@ -1,0 +1,20 @@
+pages: 1
+--- page 1 ---
+DATA CONTOH
+
+Daftar Penduduk RT 003
+Desa Contoh, Kecamatan Contoh Hilir, Kabupaten Contoh
+
+No Nama L/P Tanggal lahir Umur Hubungan Alamat RT/RW Dusun NIK Nomor KK
+
+1 Budi Santoso L 02-05-2023 3 Anak Jl. Melati 7 003/001 Mawar 9999990101200001
+
+2 Sari Santoso P 09-01-2025 1 Anak Jl. Melati 7 003/001 Mawar 9999990101200001
+
+3 Sutrisno L 12-03-1980 46 Kepala Keluarga Jl. Melati 7 003/001 Mawar 9999991203800001 9999990101200001
+
+4 Tono Santoso L 17-08-2015 11 Anak Jl. Melati 7 003/001 Mawar 9999990101200001
+
+5 Wagiyem P 15-07-1983 43 Istri Jl. Melati 7 003/001 Mawar 9999995507830002 9999990101200001
+
+Dicetak 25-11-2026 Halaman 1 dari 1

@@ -1,0 +1,15 @@
+pages: 1
+--- page 1 ---
+DATA CONTOH
+
+Balita Dusun Mawar
+Dusun Mawar; umur sampai 4 tahun
+Desa Contoh, Kecamatan Contoh Hilir, Kabupaten Contoh
+
+No Nama L/P Tanggal lahir Umur Hubungan Alamat RT/RW Dusun
+
+1 Budi Santoso L 02-05-2023 3 Anak Jl. Melati 7 003/001 Mawar
+
+2 Sari Santoso P 09-01-2025 1 Anak Jl. Melati 7 003/001 Mawar
+
+Dicetak 25-11-2026 Halaman 1 dari 1

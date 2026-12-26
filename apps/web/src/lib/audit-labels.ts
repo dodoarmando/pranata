@@ -185,6 +185,7 @@ const WORDINGS: [
 	[/^Cleared the check of an RT$/, (kind) => only(`${kind}, tanda dicabut`)],
 	[/^Imported residents from a file$/, () => only("Penduduk dari berkas")],
 	[/^Printed a Check List$/, () => only("Daftar periksa RT")],
+	[/^Printed a resident list$/, () => only("Daftar penduduk")],
 	[/^Tenure ended$/, (kind) => only(`${kind}, diakhiri`)],
 	[/^\w+ tenure of (.+)$/, (kind, name = "") => ({ kind, name })],
 	[

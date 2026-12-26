@@ -86,6 +86,8 @@ const MESSAGES: Record<string, string> = {
 		"Tanggal lahir ditulis hari-bulan-tahun, mis. 12-03-1980, dan harus ada di kalender.",
 	birth_date_future: "Tanggal lahir tidak boleh melewati hari ini.",
 	age_range: "Umur sampai harus sama dengan atau lebih dari umur mulai.",
+	nobody_matches:
+		"Tidak ada penduduk yang cocok dengan pencarian dan saringan ini.",
 	head_missing: "Keluarga harus punya satu Kepala Keluarga.",
 	head_twice: "Keluarga hanya boleh punya satu Kepala Keluarga.",
 	head_must_stay:
