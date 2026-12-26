@@ -761,3 +761,27 @@ async fn who_is_recorded_as_the_card_is_reordered_has_no_change_of_it(pool: PgPo
     let head = text_of(&record_of(&h, &admin, &reply.body["members"][0]["id"]).await);
     assert!(head.contains("Diubah: urutan di Kartu Keluarga"), "{head}");
 }
+
+/// RT numbers start again in each RW, so an RT is named with what it lies in.
+#[sqlx::test]
+async fn a_list_of_an_rt_names_its_whole_place(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    toddlers(&h, &admin).await;
+    let rt = h.rt(1, 3).await;
+    for filter in [
+        json!({"rt_id": rt}),
+        json!({"rt_id": rt, "hamlet_id": hamlet(&h, "Mawar").await}),
+    ] {
+        let text = text_of(&list(&h, &admin, json!({"filter": filter})).await);
+        assert!(text.contains("Dusun Mawar, RW 001, RT 003"), "{text}");
+        assert_eq!(text.matches("Dusun Mawar").count(), 1, "{text}");
+    }
+
+    h.drop_rws().await;
+    let text = text_of(&list(&h, &admin, json!({"filter": {"rt_id": rt}})).await);
+    assert!(text.contains("Dusun Mawar, RT 003"), "{text}");
+    // Nor has the table a column for RWs.
+    assert!(!text.contains("RW"), "{text}");
+    assert!(text.contains("Alamat RT Dusun"), "{text}");
+}

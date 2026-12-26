@@ -154,10 +154,11 @@ pub async fn resident_list(
             "nobody_matches",
         )]));
     }
-    let hamlet_term = sqlx::query_scalar!("SELECT hamlet_term FROM village WHERE id = 1")
+    let village = sqlx::query!("SELECT hamlet_term, region_has_rw FROM village WHERE id = 1")
         .fetch_one(&mut *tx)
         .await
-        .context("reading the Hamlet term")?;
+        .context("reading the region's words")?;
+    let hamlet_term = village.hamlet_term;
     let rows = list_rows(&mut tx, &residents, today, input.with_numbers).await?;
     let subtitle = filter_words(&mut tx, filter, &hamlet_term).await?;
     drop(tx);
@@ -175,7 +176,7 @@ pub async fn resident_list(
         "Umur",
         "Hubungan",
         "Alamat",
-        "RT/RW",
+        if village.region_has_rw { "RT/RW" } else { "RT" },
         &hamlet_term,
     ];
     if input.with_numbers {
@@ -295,6 +296,17 @@ fn written(date: Date) -> anyhow::Result<String> {
         .context("writing a date")
 }
 
+/// "Dusun Mawar, RW 001, RT 003": RT numbers start again in each RW.
+fn whole_place(hamlet_term: &str, place: &Place) -> String {
+    let rw = place.rw.map(|rw| format!("RW {rw:03}, "));
+    format!(
+        "{hamlet_term} {}, {}RT {:03}",
+        place.hamlet,
+        rw.unwrap_or_default(),
+        place.rt
+    )
+}
+
 /// "003/001", or the RT alone where the Village has no RWs.
 fn rt_and_rw(place: &Place) -> String {
     match place.rw {
@@ -338,7 +350,14 @@ async fn filter_words(
         }
         None => {}
     }
-    for (term, id) in [(hamlet_term, hamlet_id), ("RW", rw_id), ("RT", rt_id)] {
+    // An RT says where it lies, so what was narrowed down to reach it is not
+    // said again.
+    if let Some(rt) = rt_id {
+        let place = places(conn, &[*rt]).await?.remove(rt);
+        words.extend(place.map(|place| whole_place(hamlet_term, &place)));
+    }
+    let above = [(hamlet_term, hamlet_id), ("RW", rw_id)];
+    for (term, id) in above.into_iter().filter(|_| rt_id.is_none()) {
         let Some(id) = id else { continue };
         let unit = sqlx::query!("SELECT name, number FROM region_units WHERE id = $1", id)
             .fetch_optional(&mut *conn)
@@ -672,13 +691,7 @@ pub async fn check_list(
         .context("reading the Hamlet term")?;
     drop(tx);
 
-    let rw = place.rw.map(|rw| format!("RW {rw:03}, "));
-    let subtitle = format!(
-        "{hamlet_term} {}, {}RT {:03}",
-        place.hamlet,
-        rw.unwrap_or_default(),
-        place.rt
-    );
+    let subtitle = whole_place(&hamlet_term, &place);
     let head = print::head(
         db,
         "Daftar Periksa Data Warga".to_owned(),

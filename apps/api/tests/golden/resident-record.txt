@@ -44,7 +44,7 @@ RT/RW 003/001
 Dusun Mawar
 
 Riwayat penggunaan data
- Waktu (WIB) Yang dilakukan Jabatan petugas
+ Waktu (WIB) Yang dilakukan Peran petugas
 
 01-11-2026 09:30 Dicatat Operator Desa
 
