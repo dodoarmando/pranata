@@ -700,3 +700,25 @@ async fn a_number_confirmed_by_a_search_leaves_a_trace(pool: PgPool) {
         ]
     );
 }
+
+/// Whatever the filter leaves out, the number is the Family's: the same search
+/// without the filter leaves no second entry, so the first names everyone.
+#[sqlx::test]
+async fn a_filtered_search_for_a_card_number_concerns_the_whole_family(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let (example, _) = village(&h, &admin).await;
+    let reader = h.session(&[Permission::ResidentRead]).await;
+    let body = json!({"filter": {"text": CARD, "sex": "female"}});
+    assert_eq!(search(&h, &reader, RESIDENTS, body).await["total"], 1);
+    search(&h, &reader, RESIDENTS, json!({"filter": {"text": CARD}})).await;
+    let everyone: Vec<Uuid> = example["members"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|member| Uuid::parse_str(member["id"].as_str().unwrap()).unwrap())
+        .collect();
+    let entries = confirmed(&h).await;
+    assert_eq!(entries.len(), 1, "{entries:?}");
+    assert_eq!(entries[0].3, everyone);
+}

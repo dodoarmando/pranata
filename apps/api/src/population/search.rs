@@ -302,7 +302,9 @@ async fn record_match(
         r#"SELECT r.id, r.family_id, r.nik IS NOT DISTINCT FROM $1 AS "own!"
            FROM residents r JOIN families f ON f.id = r.family_id
            WHERE (r.nik = $1 OR f.card_number = $1)
-             AND (r.id = ANY($2) OR r.family_id = ANY($2))
+             AND EXISTS (SELECT 1 FROM residents found
+                         WHERE found.family_id = r.family_id
+                           AND (found.id = ANY($2) OR found.family_id = ANY($2)))
            ORDER BY r.position, r.id"#,
         number.as_str(),
         found,
@@ -310,7 +312,9 @@ async fn record_match(
     .fetch_all(&mut *tx)
     .await
     .context("reading whose number it is")?;
-    // The number is one person's, or a Family's.
+    // The number is one person's, or a Family's, which is then everyone's in
+    // it, also whom the filter left out: the same search without it adds no
+    // second entry.
     let (object_type, object_id, residents) = match matched.iter().find(|row| row.own) {
         Some(owner) => ("resident", owner.id, vec![ResidentId(owner.id)]),
         None => match matched.first() {
