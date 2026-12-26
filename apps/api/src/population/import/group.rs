@@ -37,6 +37,15 @@ fn whole_nik(person: &RawPerson) -> Option<&str> {
         .filter(|nik| !is_temporary(nik) && Number16::parse(nik).is_some())
 }
 
+/// A row's family card number. A cell without a digit, such as "BELUM ADA",
+/// holds none.
+pub(super) fn card_of(person: &RawPerson) -> Option<&str> {
+    person
+        .card_number
+        .as_deref()
+        .filter(|card| card.chars().any(|c| c.is_ascii_digit()))
+}
+
 /// The name as names are compared; empty when the row has none.
 fn name_of(person: &RawPerson) -> String {
     normalise(person.name.as_deref().unwrap_or_default())
@@ -45,7 +54,8 @@ fn name_of(person: &RawPerson) -> String {
 /// The people of each Family, in the order of the file: those with the same
 /// family card number as it is written, also a temporary one, or without one,
 /// neighbours with the same head, RW and RT. Where the layout does not name the
-/// head, a row without a card number is a Family of its own. `relationship` says what a row's relationship means.
+/// head, a row without a card number is a Family of its own. `relationship`
+/// says what a row's relationship means.
 pub(super) fn groups(
     people: &[RawPerson],
     relationship: impl Fn(&RawPerson) -> String,
@@ -57,11 +67,11 @@ pub(super) fn groups(
         let place = |person: &RawPerson| {
             [&person.place.rw, &person.place.rt].map(|number| region_number(number.as_deref()))
         };
-        let group = match (&person.card_number, before) {
-            (Some(card), _) => by_card.get(card.as_str()).copied(),
+        let group = match (card_of(person), before) {
+            (Some(card), _) => by_card.get(card).copied(),
             (None, Some(last))
                 if person.head_name.is_some()
-                    && last.card_number.is_none()
+                    && card_of(last).is_none()
                     && last.head_name == person.head_name
                     && place(last) == place(person) =>
             {
@@ -73,7 +83,7 @@ pub(super) fn groups(
             groups.push(Group::default());
             groups.len() - 1
         });
-        if let Some(card) = &person.card_number {
+        if let Some(card) = card_of(person) {
             by_card.insert(card, group);
         }
         groups[group].rows.push(person);

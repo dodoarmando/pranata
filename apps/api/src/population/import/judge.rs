@@ -8,7 +8,7 @@ use time::Date;
 
 use super::{
     DraftMember, FamilyDraft, ImportCode, ImportLine, RefusedFamily, UnknownWord, WordList,
-    group::{Group, Holders, Numbers, groups, is_temporary, twins},
+    group::{Group, Holders, Numbers, card_of, groups, is_temporary, twins},
     region::{Choices, Region, Rt, Spot, place_text, said},
     sheet::RawPerson,
     stored::Stored,
@@ -385,9 +385,7 @@ impl<'a> Judge<'a> {
         Household {
             people: group.people.iter().map(|raw| self.person(raw)).collect(),
             home: self.home(&group.rows),
-            card_number: group.rows[0]
-                .card_number
-                .as_deref()
+            card_number: card_of(group.rows[0])
                 .filter(|card| !is_temporary(card))
                 .and_then(Number16::parse),
             group,
@@ -552,7 +550,7 @@ impl<'a> Judge<'a> {
 
         let (members, mut problems, mut notes) = self.weigh(&mut household);
         let rows = &household.group.rows;
-        let written_card = rows[0].card_number.as_deref();
+        let written_card = card_of(rows[0]);
         let mut left_out = Vec::new();
         if written_card.is_some_and(is_temporary) {
             left_out.push(ImportCode::CardNumberTemporary);

@@ -60,6 +60,10 @@ fn occupation(code: u8) -> Option<&'static str> {
     if code == OTHER_OCCUPATION {
         return Some("Lainnya");
     }
+    // Those beyond are the card's alone, so nobody can tell what one means.
+    if code > OTHER_OCCUPATION {
+        return None;
+    }
     Occupation::new(code.into()).map(Occupation::label)
 }
 
@@ -176,57 +180,134 @@ impl SheetLayout for OpenSid {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::population::import::{WordList, words::known};
+    use crate::population::import::{WordList, words};
 
-    /// Every number of `OpenSID`'s lists, and the label it writes for it, mean
-    /// the same value of the card (`app/Enums` of `OpenSID`).
+    fn means(list: WordList, text: &str, value: &str) {
+        assert_eq!(words::known(list, text).as_deref(), Some(value), "{text}");
+    }
+
+    /// Every number of the card's lists is translated to words that mean the
+    /// same value.
     #[test]
-    fn opensids_numbers_and_labels_are_the_cards_values() {
-        let religion = coded(
-            Some("7".to_owned()),
-            labels!(Religion, std::convert::identity),
+    fn every_number_of_every_list_is_read() {
+        macro_rules! check {
+            ($($list:ident => $word_list:ident),+) => {$(
+                for value in $list::ALL {
+                    let number = value.number().to_string();
+                    let label = coded(Some(number), labels!($list, std::convert::identity));
+                    means(WordList::$word_list, &label.unwrap(), value.as_str());
+                }
+            )+};
+        }
+        check!(
+            Relationship => Relationship,
+            Religion => Religion,
+            Education => Education,
+            Citizenship => Citizenship
         );
-        assert_eq!(
-            known(WordList::Religion, &religion.unwrap()).as_deref(),
-            Some("belief")
-        );
-        for (list, label, value) in [
-            (WordList::Relationship, "ORANGTUA", "parent"),
-            (WordList::Religion, "KATHOLIK", "catholic"),
-            (WordList::Religion, "BUDHA", "buddhist"),
+        for value in MaritalStatus::ALL {
+            let Some(number) = value.number() else {
+                continue;
+            };
+            let label = coded(Some(number.to_string()), labels!(MaritalStatus, Some));
+            means(WordList::MaritalStatus, &label.unwrap(), value.as_str());
+        }
+        for value in Sex::ALL {
+            let number = value.number().to_string();
+            let label = coded(Some(number), labels!(Sex, std::convert::identity));
+            assert_eq!(words::sex(&label.unwrap()), Some(value));
+        }
+        for code in 1..OTHER_OCCUPATION {
+            let label = coded(Some(code.to_string()), occupation).unwrap();
+            means(WordList::Occupation, &label, &code.to_string());
+        }
+    }
+
+    /// The labels of `app/Enums` of `OpenSID`, list by list, in the order of
+    /// their numbers. Of its occupations only those that the card words
+    /// differently stand here.
+    #[test]
+    fn opensids_labels_are_read() {
+        for (list, labels) in [
+            (
+                WordList::Relationship,
+                &[
+                    ("KEPALA KELUARGA", "head"),
+                    ("SUAMI", "husband"),
+                    ("ISTRI", "wife"),
+                    ("ANAK", "child"),
+                    ("MENANTU", "child_in_law"),
+                    ("CUCU", "grandchild"),
+                    ("ORANGTUA", "parent"),
+                    ("MERTUA", "parent_in_law"),
+                    ("FAMILI LAIN", "relative"),
+                    ("PEMBANTU", "helper"),
+                    ("LAINNYA", "other"),
+                ][..],
+            ),
             (
                 WordList::Religion,
-                "Kepercayaan Terhadap Tuhan YME / Lainnya",
-                "belief",
+                &[
+                    ("ISLAM", "islam"),
+                    ("KRISTEN", "protestant"),
+                    ("KATHOLIK", "catholic"),
+                    ("HINDU", "hindu"),
+                    ("BUDHA", "buddhist"),
+                    ("KHONGHUCU", "confucian"),
+                    ("Kepercayaan Terhadap Tuhan YME / Lainnya", "belief"),
+                ],
             ),
-            (WordList::Education, "TIDAK/BELUM SEKOLAH", "none"),
             (
                 WordList::Education,
-                "AKADEMI/DIPLOMA III/S. MUDA",
-                "diploma_3",
+                &[
+                    ("TIDAK/BELUM SEKOLAH", "none"),
+                    ("BELUM TAMAT SD/SEDERAJAT", "primary_unfinished"),
+                    ("TAMAT SD/SEDERAJAT", "primary"),
+                    ("SLTP/SEDERAJAT", "junior"),
+                    ("SLTA/SEDERAJAT", "senior"),
+                    ("DIPLOMA I/II", "diploma_2"),
+                    ("AKADEMI/DIPLOMA III/S. MUDA", "diploma_3"),
+                    ("DIPLOMA IV/STRATA I", "bachelor"),
+                    ("STRATA II", "master"),
+                    ("STRATA III", "doctor"),
+                ],
             ),
-            (WordList::Education, "DIPLOMA IV/STRATA I", "bachelor"),
-            (WordList::MaritalStatus, "KAWIN TERCATAT", "married"),
-            (WordList::MaritalStatus, "KAWIN BELUM TERCATAT", "married"),
-            (WordList::MaritalStatus, "CERAI HIDUP TERCATAT", "divorced"),
             (
                 WordList::MaritalStatus,
-                "CERAI HIDUP BELUM TERCATAT",
-                "divorced",
+                &[
+                    ("BELUM KAWIN", "single"),
+                    ("KAWIN", "married"),
+                    ("KAWIN TERCATAT", "married"),
+                    ("KAWIN BELUM TERCATAT", "married"),
+                    ("CERAI HIDUP", "divorced"),
+                    ("CERAI HIDUP TERCATAT", "divorced"),
+                    ("CERAI HIDUP BELUM TERCATAT", "divorced"),
+                    ("CERAI MATI", "widowed"),
+                ],
             ),
-            (WordList::Occupation, "PENATA RIAS", "32"),
-            (WordList::Occupation, "DUTA BESAR", "55"),
-            (WordList::Occupation, "ANGGOTA DPRD KABUPATEN/KOTA", "63"),
-            (WordList::Occupation, "LAINNYA", "99"),
+            (WordList::Citizenship, &[("WNI", "wni"), ("WNA", "wna")]),
+            (
+                WordList::Occupation,
+                &[
+                    ("BURUH PETERNAKAN", "22"),
+                    ("PENATA RIAS", "32"),
+                    ("DUTA BESAR", "55"),
+                    ("ANGGOTA DPRD KABUPATEN/KOTA", "63"),
+                    ("LAINNYA", "99"),
+                ],
+            ),
         ] {
-            assert_eq!(known(list, label).as_deref(), Some(value), "{label}");
+            for (label, value) in labels {
+                means(list, label, value);
+            }
         }
     }
 
     #[test]
-    fn opensids_occupations_are_the_forms_but_for_the_last() {
-        assert_eq!(occupation(88), Some("Wiraswasta"));
+    fn opensids_occupations_end_with_its_other() {
         assert_eq!(occupation(89), Some("Lainnya"));
-        assert_eq!(occupation(100), None);
+        for beyond in [90, 99, 100] {
+            assert_eq!(occupation(beyond), None, "{beyond}");
+        }
     }
 }
