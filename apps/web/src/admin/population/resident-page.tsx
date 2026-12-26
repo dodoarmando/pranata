@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouteContext } from "@tanstack/react-router";
 import { ArrowLeftRightIcon, PencilIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { errorMessage } from "@/admin/government/error-message";
@@ -17,21 +17,25 @@ import {
 	wordsOf,
 } from "@/admin/population/facts";
 import { useLists, WithLists } from "@/admin/population/lists";
+import { PrintButton } from "@/admin/population/print-dialog";
 import { NumberText, useReveal } from "@/admin/population/reveal";
 import { TransferDialog } from "@/admin/population/transfer-dialog";
 import { useCanChange } from "@/admin/population/use-can-change";
+import { useSudo } from "@/admin/sudo";
 import type {
 	MemberDetail,
 	PopulationLists,
 	ResidentDetail,
 } from "@/api/generated/model";
 import {
+	printResidentRecord,
 	revealResident,
 	useGetResident,
 } from "@/api/generated/population/population";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { can } from "@/lib/permissions";
 
 const TIMEOUT_MS = 30_000;
 
@@ -59,6 +63,24 @@ export function ResidentSummary({ id }: Readonly<{ id: string }>) {
 				: null}
 			<PlaceName place={data.family.place} />
 		</>
+	);
+}
+
+/**
+ * Everything recorded about them and what was done with it, for when they ask
+ * (D-94). It changes nothing, so it stays on a locked Baseline.
+ */
+export function ResidentPrint({ id }: Readonly<{ id: string }>) {
+	const { session } = useRouteContext({ from: "/admin" });
+	const { data } = useGetResident(id);
+	const sudo = useSudo();
+	if (!data || !can(session, "resident.sensitive")) return null;
+	return (
+		<PrintButton
+			label="Cetak data dan riwayat"
+			note="Untuk warga yang meminta datanya sendiri. Periksa dulu identitas peminta."
+			print={(paper) => sudo(() => printResidentRecord(id, { paper }))}
+		/>
 	);
 }
 
