@@ -3,8 +3,9 @@ import { Link } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { actionMessage, errorMessage } from "@/admin/government/error-message";
-import { PlaceName, useLists } from "@/admin/population/facts";
+import { PlaceName } from "@/admin/population/facts";
 import { refreshPopulation } from "@/admin/population/forget";
+import { WithLists } from "@/admin/population/lists";
 import { errorCode } from "@/api/fetcher";
 import type {
 	FamilyDetail,
@@ -141,9 +142,8 @@ function TransferForm({
 }>) {
 	const id = useId();
 	const client = useQueryClient();
-	const lists = useLists();
 	const [target, setTarget] = useState<FamilyRow | null>(null);
-	const [relationship, setRelationship] = useState<Relationship | "">("");
+	const [chosen, setChosen] = useState<Relationship | "">("");
 	const transfer = useMutation({
 		mutationFn: async (to: FamilyRow): Promise<ResidentDetail> => {
 			try {
@@ -151,7 +151,7 @@ function TransferForm({
 					member.id,
 					{
 						family_id: to.id,
-						relationship: relationship as Relationship,
+						relationship: chosen as Relationship,
 						updated_at: family.updated_at,
 					},
 					{ signal: AbortSignal.timeout(TIMEOUT_MS) },
@@ -170,7 +170,7 @@ function TransferForm({
 
 	async function submit(event: FormEvent) {
 		event.preventDefault();
-		if (!target || !relationship || transfer.isPending) return;
+		if (!target || !chosen || transfer.isPending) return;
 		try {
 			const now = await transfer.mutateAsync(target);
 			toast.success(`${member.name} sudah dipindahkan.`);
@@ -183,10 +183,6 @@ function TransferForm({
 		refreshPopulation(client);
 	}
 
-	// A Family has one head, and whoever joins comes after them.
-	const relationships = (lists?.relationship ?? []).filter(
-		({ value }) => value !== "head" || !target?.head_name,
-	);
 	return (
 		<form className="grid gap-4" onSubmit={(event) => void submit(event)}>
 			{target ? (
@@ -210,23 +206,32 @@ function TransferForm({
 						<FieldLabel htmlFor={`${id}-relationship`}>
 							Hubungan dengan kepala keluarga
 						</FieldLabel>
-						<NativeSelect
-							id={`${id}-relationship`}
-							ref={focusOnMount}
-							required
-							value={relationship}
-							disabled={transfer.isPending}
-							onChange={(event) =>
-								setRelationship(event.target.value as Relationship | "")
-							}
-						>
-							<option value="">Pilih hubungan</option>
-							{relationships.map(({ value, label }) => (
-								<option key={value} value={value}>
-									{label}
-								</option>
-							))}
-						</NativeSelect>
+						<WithLists>
+							{({ relationship }) => (
+								<NativeSelect
+									id={`${id}-relationship`}
+									ref={focusOnMount}
+									required
+									value={chosen}
+									disabled={transfer.isPending}
+									onChange={(event) =>
+										setChosen(event.target.value as Relationship | "")
+									}
+								>
+									<option value="">Pilih hubungan</option>
+									{relationship
+										// A Family has one head, and whoever joins comes after them.
+										.filter(
+											({ value }) => value !== "head" || !target.head_name,
+										)
+										.map(({ value, label }) => (
+											<option key={value} value={value}>
+												{label}
+											</option>
+										))}
+								</NativeSelect>
+							)}
+						</WithLists>
 					</Field>
 				</>
 			) : (
@@ -245,7 +250,7 @@ function TransferForm({
 				</Button>
 				<Button
 					type="submit"
-					disabled={!target || !relationship || transfer.isPending}
+					disabled={!target || !chosen || transfer.isPending}
 				>
 					{transfer.isPending ? "Memindahkan…" : "Pindahkan"}
 				</Button>
@@ -261,6 +266,9 @@ function FamilySummary({ family }: Readonly<{ family: FamilyRow }>) {
 			<span className="font-medium wrap-anywhere">
 				{family.head_name ?? "Belum ada kepala keluarga"}
 			</span>
+			{family.matched_member ? (
+				<span className="wrap-anywhere">Anggota: {family.matched_member}</span>
+			) : null}
 			<span className="text-muted-foreground wrap-anywhere">
 				{`${family.members} jiwa · `}
 				{family.address ? `${family.address}, ` : null}

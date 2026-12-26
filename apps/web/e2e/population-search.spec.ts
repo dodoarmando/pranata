@@ -1,7 +1,13 @@
 import { expect, type Page, test } from "@playwright/test";
-import type { FamilyDetail, ResidentDetail } from "../src/api/generated/model";
+import type {
+	FamilyDetail,
+	FamilyInput,
+	ResidentDetail,
+} from "../src/api/generated/model";
 import {
+	getDeleteFamilyUrl,
 	getGetFamilyUrl,
+	getGetPopulationListsUrl,
 	getGetPopulationStatusUrl,
 	getGetResidentUrl,
 	getRevealFamilyUrl,
@@ -112,10 +118,10 @@ test("a person is found by part of their name, and the results are still there o
 	await expect(box(page)).toBeFocused();
 	// With a letter too few.
 	await page.keyboard.type(name.replace("zx", "x"));
-	await expect(page.getByText("3 orang")).toBeVisible();
+	await expect(page.getByText("3 orang", { exact: true })).toBeVisible();
 	await page.getByRole("button", { name: "Saring" }).click();
 	await page.getByLabel("Jenis kelamin").selectOption("male");
-	await expect(page.getByText("2 orang")).toBeVisible();
+	await expect(page.getByText("2 orang", { exact: true })).toBeVisible();
 	await expect(rowOf(page, `Budi ${name}`)).toContainText(
 		`Anak di keluarga Sutrisno ${name}`,
 	);
@@ -153,10 +159,10 @@ test("a person is found by part of their name, and the results are still there o
 
 	await page.goBack();
 	await expect(box(page)).toHaveValue(name.replace("zx", "x"));
-	await expect(page.getByText("2 orang")).toBeVisible();
+	await expect(page.getByText("2 orang", { exact: true })).toBeVisible();
 	await expect(page.getByRole("button", { name: "Saring (1)" })).toBeVisible();
 	await page.getByRole("button", { name: "Hapus saringan" }).click();
-	await expect(page.getByText("3 orang")).toBeVisible();
+	await expect(page.getByText("3 orang", { exact: true })).toBeVisible();
 	// The next visit of the page asks again.
 	await page.getByRole("link", { name: `Sutrisno ${name}` }).click();
 	await expect(
@@ -201,7 +207,7 @@ test("a full number finds its owner and the Family, a part of it nobody", async 
 	const { numbers } = await threePeople(api, name, rt.id);
 	await page.goto(PEOPLE);
 	await box(page).fill(numbers.wagiyem);
-	await expect(page.getByText("1 orang")).toBeVisible();
+	await expect(page.getByText("1 orang", { exact: true })).toBeVisible();
 	await expect(
 		page.getByRole("link", { name: `Wagiyem ${name}` }),
 	).toBeVisible();
@@ -210,13 +216,19 @@ test("a full number finds its owner and the Family, a part of it nobody", async 
 		page.getByText("NIK dan nomor KK dicari lengkap, 16 angka."),
 	).toBeVisible();
 	await box(page).fill(numbers.card);
-	await expect(page.getByText("3 orang")).toBeVisible();
+	await expect(page.getByText("3 orang", { exact: true })).toBeVisible();
 
 	await page.goto(FAMILIES);
 	await box(page).fill(numbers.wagiyem);
-	await expect(page.getByText("1 keluarga")).toBeVisible();
+	await expect(page.getByText("1 keluarga", { exact: true })).toBeVisible();
+	// The row says why it is there.
 	await box(page).fill(`budi ${name}`);
-	await expect(rowOf(page, `Sutrisno ${name}`).getByText(HIDDEN)).toBeVisible();
+	const row = rowOf(page, `Sutrisno ${name}`);
+	await expect(row.getByText(HIDDEN)).toBeVisible();
+	await expect(row).toContainText(`Anggota: Budi ${name}`);
+	await box(page).fill(numbers.card.replace(/(.{4})(?=.)/g, "$1."));
+	await expect(row).not.toContainText("Anggota:");
+	await expect(row).toBeVisible();
 });
 
 test("a place narrows what the next one offers, and ages are a range", async ({
@@ -230,18 +242,18 @@ test("a place narrows what the next one offers, and ages are a range", async ({
 	await expect(page.getByText(/^[\d.]+ orang$/)).toBeVisible();
 	await page.getByRole("button", { name: "Saring" }).click();
 	await page.getByLabel("Dusun").selectOption({ label: `Dusun ${rt.hamlet}` });
-	await expect(page.getByText("3 orang")).toBeVisible();
+	await expect(page.getByText("3 orang", { exact: true })).toBeVisible();
 	const rts = page.getByLabel("RT", { exact: true });
 	await expect(rts.locator("option")).toHaveText(["Semua", rt.label]);
 	await rts.selectOption({ label: rt.label });
 	await page.getByLabel("Umur dari").fill("40");
-	await expect(page.getByText("2 orang")).toBeVisible();
+	await expect(page.getByText("2 orang", { exact: true })).toBeVisible();
 	await page.getByLabel("Umur sampai").fill("30");
 	await expect(page.getByRole("alert")).toContainText("Umur sampai harus");
 	await page.getByLabel("Umur sampai").fill("120");
-	await expect(page.getByText("2 orang")).toBeVisible();
+	await expect(page.getByText("2 orang", { exact: true })).toBeVisible();
 	await page.getByLabel("Pekerjaan").selectOption("Petani/Pekebun");
-	await expect(page.getByText("1 orang")).toBeVisible();
+	await expect(page.getByText("1 orang", { exact: true })).toBeVisible();
 	await expect(page.getByRole("button", { name: "Saring (4)" })).toBeVisible();
 	// Another Hamlet has other RTs.
 	await page.getByLabel("Dusun").selectOption("");
@@ -436,7 +448,7 @@ test("a Family typed twice is found and deleted", async ({ page }) => {
 	]);
 	await page.goto(FAMILIES);
 	await box(page).fill(name);
-	await expect(page.getByText("2 keluarga")).toBeVisible();
+	await expect(page.getByText("2 keluarga", { exact: true })).toBeVisible();
 	await page
 		.getByRole("row")
 		.filter({ hasText: `Sutrisno ${name}` })
@@ -455,9 +467,99 @@ test("a Family typed twice is found and deleted", async ({ page }) => {
 	await page.getByRole("button", { name: "Hapus keluarga" }).click();
 	await ask.getByRole("button", { name: "Hapus keluarga" }).click();
 	await expect(page).toHaveURL(new RegExp(`${FAMILIES}$`));
-	await expect(page.getByText("1 keluarga")).toBeVisible();
+	await expect(page.getByText("1 keluarga", { exact: true })).toBeVisible();
 	const left = await api.get<FamilyDetail>(getGetFamilyUrl(kept.family.id));
 	expect(left.members).toHaveLength(3);
+});
+
+test("the Family to delete changed meanwhile, so the dialog asks again", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	const name = surname();
+	const { family } = await threePeople(api, name, rt.id);
+	await page.goto(`${FAMILIES}/${family.id}`);
+	await page.getByRole("button", { name: "Hapus keluarga" }).click();
+	const ask = page.getByRole("dialog");
+	await expect(ask).toContainText("3 orang di dalamnya");
+	const form = await api.post<FamilyInput>(getRevealFamilyUrl(family.id));
+	await api.put(getUpdateFamilyUrl(family.id), {
+		...form,
+		members: [
+			...form.members,
+			{ name: `Kartini ${name}`, sex: "female", relationship: "child" },
+		],
+	});
+	const confirm = ask.getByRole("button", { name: "Hapus keluarga" });
+	await confirm.click();
+	await expect(ask.getByRole("alert")).toContainText("baru saja diubah");
+	await expect(ask).toContainText("4 orang di dalamnya");
+	await expect(ask).toContainText(`Kartini ${name}`);
+	expect((await analyzeAxe(page)).violations).toEqual([]);
+
+	// Now it goes, though the answer is lost, and the next press finds it gone.
+	const lost = page.waitForEvent("requestfailed");
+	await page.route(
+		`**${getDeleteFamilyUrl(family.id)}`,
+		async (route) => {
+			await route.fetch();
+			await route.abort("connectionreset");
+		},
+		{ times: 1 },
+	);
+	await confirm.click();
+	await lost;
+	await expect(confirm).toBeEnabled();
+	await expect(page).toHaveURL(new RegExp(`${FAMILIES}/${family.id}$`));
+	await confirm.click();
+	await expect(page).toHaveURL(new RegExp(`${FAMILIES}$`));
+	await expect(page.getByText("Keluarga dihapus.")).toBeVisible();
+});
+
+test("recorded data never looks empty because the lists did not come", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	const name = surname();
+	const { family } = await threePeople(api, name, rt.id);
+	const [head] = family.members;
+	let down = true;
+	await page.route(`**${getGetPopulationListsUrl()}`, (route) =>
+		down ? route.abort("connectionreset") : route.continue(),
+	);
+	const again = page.getByRole("button", { name: "Coba lagi" });
+
+	await page.goto(PEOPLE);
+	await box(page).fill(name);
+	await expect(page.getByText("3 orang", { exact: true })).toBeVisible();
+	await page.getByRole("button", { name: "Saring" }).click();
+	await expect(again).toHaveCount(2);
+
+	await page.goto(`${FAMILIES}/${family.id}`);
+	await expect(page.getByRole("alert")).toContainText("Koneksi terputus");
+	await expect(page.getByText("Belum diisi")).toHaveCount(0);
+
+	await page.goto(`${PEOPLE}/${head?.id}`);
+	await expect(again).toBeVisible();
+	await expect(page.getByText("Belum diisi")).toHaveCount(0);
+	expect((await analyzeAxe(page)).violations).toEqual([]);
+	down = false;
+	await again.click();
+	await expect(page.getByText("Petani/Pekebun")).toBeVisible();
+
+	// A value of a newer release is not an empty one either.
+	await page.route(`**${getGetResidentUrl(head?.id ?? "")}`, async (route) => {
+		const response = await route.fetch();
+		const json = (await response.json()) as ResidentDetail;
+		json.resident.unknown_fields = ["religion"];
+		await route.fulfill({ response, json });
+	});
+	await page.reload();
+	await expect(
+		page.getByText("Tidak dikenal di versi aplikasi ini"),
+	).toHaveCount(1);
 });
 
 test.describe("on a phone", () => {
@@ -480,6 +582,25 @@ test.describe("on a phone", () => {
 		).toBeInViewport();
 		await page.getByRole("button", { name: "Tampilkan nomor" }).tap();
 		await expect(page.getByText(numbers.sutrisno)).toBeInViewport();
+	});
+
+	test("the end of the filters leads to the list", async ({ page }) => {
+		const api = await arrange(page.request);
+		const rt = await anRt(api);
+		const name = surname();
+		await threePeople(api, name, rt.id);
+		await page.goto(PEOPLE);
+		await box(page).fill(name);
+		await page.getByRole("button", { name: "Saring" }).tap();
+		await page.getByLabel("Jenis kelamin").selectOption("male");
+		await page.getByRole("button", { name: "Lihat 2 orang" }).tap();
+		await expect(page.getByLabel("Jenis kelamin")).toHaveCount(0);
+		await expect(
+			page.getByRole("button", { name: "Saring (1)" }),
+		).toBeFocused();
+		await expect(
+			page.getByRole("link", { name: `Sutrisno ${name}` }),
+		).toBeInViewport();
 	});
 });
 

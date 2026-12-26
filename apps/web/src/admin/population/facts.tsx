@@ -3,12 +3,12 @@ import { useTimeZone } from "@/admin/content/use-time-zone";
 import { useHamletTerm } from "@/admin/population/place-picker";
 import type {
 	FamilyDetail,
+	MemberDetail,
 	Place,
 	PopulationLists,
 	Relationship,
 	Sex,
 } from "@/api/generated/model";
-import { useGetPopulationLists } from "@/api/generated/population/population";
 import { Badge } from "@/components/ui/badge";
 import { ageOn } from "@/lib/age";
 import { hamletLabel, rtLabel } from "@/lib/region-labels";
@@ -16,20 +16,35 @@ import { formatTypedDate } from "@/lib/typed-date";
 import { cn } from "@/lib/utils";
 import { toZonedInput } from "@/lib/village-time";
 
-/** The family card's lists, which never change while Pranata runs. */
-export function useLists(): PopulationLists | undefined {
-	const lists = useGetPopulationLists({
-		query: { staleTime: Number.POSITIVE_INFINITY },
-	});
-	return lists.data;
-}
+// For a value that a newer release wrote, before this one was put back.
+const UNKNOWN = "Tidak dikenal di versi aplikasi ini";
 
-/** The words of one list for a stored value; `null` while there are none. */
+/** The words of one list for a recorded value; `null` when there is none. */
 export function wordsOf(
-	list: readonly { value: string | number; label: string }[] | undefined,
+	list: readonly { value: string | number; label: string }[],
 	value: string | number | null | undefined,
 ): string | null {
-	return list?.find((choice) => choice.value === value)?.label ?? null;
+	if (value === null || value === undefined) return null;
+	return list.find((choice) => choice.value === value)?.label ?? UNKNOWN;
+}
+
+type ListField =
+	| "religion"
+	| "education"
+	| "occupation"
+	| "marital_status"
+	| "citizenship"
+	| "reads";
+
+/** The same for a field of a person, whom the API may not understand either. */
+export function recordedWords(
+	person: MemberDetail,
+	field: ListField,
+	lists: PopulationLists,
+): string | null {
+	return person.unknown_fields.includes(field)
+		? UNKNOWN
+		: wordsOf(lists[field], person[field]);
 }
 
 export const sexLetter = (sex: Sex) => (sex === "male" ? "L" : "P");
@@ -56,9 +71,9 @@ export function headOf({ members }: FamilyDetail): string | null {
 export function relationText(
 	relationship: Relationship,
 	head: string | null | undefined,
-	lists: PopulationLists | undefined,
+	lists: PopulationLists,
 ): string {
-	const words = wordsOf(lists?.relationship, relationship) ?? "";
+	const words = wordsOf(lists.relationship, relationship) ?? "";
 	if (relationship === "head") return words;
 	return `${words} di keluarga ${head ?? "tanpa kepala"}`;
 }
