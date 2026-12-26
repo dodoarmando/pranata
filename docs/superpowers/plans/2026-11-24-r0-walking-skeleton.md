@@ -628,6 +628,27 @@ The R2 design is `docs/superpowers/specs/2026-12-25-pranata-r2-population-design
 | R2-C Events and books | The lock, Population Events, Internal Moves, splits and joins, the Monthly Recap, books B.1 to B.4, Temporary Stays, stored public figures | D-61, D-62, D-73, D-78, D-80, D-81, D-82, D-83, D-84, D-86, D-87, D-88, D-89, D-90, D-91, D-92, D-94 |
 | R2-D Public figures | The public page and home page section | D-61, D-89, D-90 |
 
+### Carry-over to R2-C
+
+What R2-B leaves to the plan of events and books (R2-B plan and its reviews).
+
+- Lock the Baseline with insert-or-update on `population_state`: a bare `UPDATE` finds no row before the very first write and does not wait for it.
+- `transferResident` does not check that the RT of the Family that is joined is active; that is needed once people can die or leave.
+- A word that a newer release adds to a card list reads as unknown in R2-B, and saving that person there clears it: add no word to a list, or handle this first.
+- Dated splits and joins replace "Pindahkan ke keluarga lain" after the lock (D-73).
+- An RT that any Family ever used is never deleted after the lock (D-72); R2-B only looks at the Families that are there now.
+- The Role in a person's history is the Role that the User has today, because the Audit Log stores none (D-94).
+
+Open minors:
+
+- Typst's warnings are dropped in release builds.
+- Two dates or two phone numbers side by side count as 16 digits in a free text, which is then refused.
+- "Simpan perubahan saya" replaces the whole Family, also a person whom another User has just added.
+- When the answer of a take-over was lost, Families that were typed elsewhere in the meantime can count as taken over.
+- An empty template sheet before a filled sheet that lacks a column gives an empty report instead of naming the column.
+- A sign-in that was remembered before the switch was turned on keeps its cookie until the 12 hours are over.
+- An audit change of a number is told by two missing values instead of by a mark of its own.
+
 ---
 
 ## Carry-over into R1 plans
