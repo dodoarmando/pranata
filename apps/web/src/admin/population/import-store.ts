@@ -10,6 +10,7 @@ import type {
 	ImportReport,
 	RefusedFamily,
 	UnknownWord,
+	WordList,
 } from "@/api/generated/model";
 
 // The file that is being taken over and how far it is. It lives in a variable
@@ -18,9 +19,12 @@ import type {
 // browser's storage (D-70).
 
 /** A word the file spells its own way, and what the User says it means. */
-export interface Word extends UnknownWord {
+export interface Word extends Pick<UnknownWord, "list" | "text"> {
 	// Also its field's id, so without spaces.
 	key: string;
+	// How many have it; `null` when only some of them are left and nobody says
+	// how many.
+	people: number | null;
 	// A value of its list; "" while nobody has said.
 	value: string;
 }
@@ -29,6 +33,8 @@ export interface ImportFailure {
 	text: string;
 	// The same file may go through the next time.
 	again: boolean;
+	// A take-over that may have happened, though no answer says so.
+	lost?: boolean;
 }
 
 export interface ImportState {
@@ -36,15 +42,20 @@ export interface ImportState {
 	// Every word that is or was unknown in this file, so that a choice can be
 	// seen and changed after the file was checked with it.
 	words: readonly Word[];
-	// The choices the report was made with, as they were sent.
-	sent: string;
+	// The choices the report was made with, by the word's key.
+	sent: Readonly<Record<string, string>>;
 	report: ImportReport | null;
 	// What was taken over from this file. Its notes come only once: a later
 	// check says nothing about Families that are recorded.
 	taken: { families: number; notes: readonly ImportLine[] } | null;
+	// The report before a take-over whose answer was lost, until another one
+	// tells whether it happened.
+	lost: ImportReport | null;
 	// The refused Families that were saved from the family form, by their first
 	// row in the file.
 	saved: ReadonlySet<number>;
+	// Those the User will not type, such as a line of totals, likewise.
+	aside: ReadonlySet<number>;
 	// The one that was opened last, to go on from there.
 	opened: number | null;
 	// How many entries of a long list are shown, by the list's name.
@@ -56,10 +67,12 @@ export interface ImportState {
 const EMPTY: ImportState = {
 	file: null,
 	words: [],
-	sent: "[]",
+	sent: {},
 	report: null,
 	taken: null,
+	lost: null,
 	saved: new Set(),
+	aside: new Set(),
 	opened: null,
 	shown: {},
 	pending: null,
@@ -115,6 +128,21 @@ export function chooseWord(key: string, value: string): void {
 	});
 }
 
+/**
+ * Takes back what was suggested or chosen for a list and is not on offer there,
+ * such as a Hamlet without an RT in use.
+ */
+export function keepOffered(list: WordList, values: readonly string[]): void {
+	const isGone = (word: Word) =>
+		word.list === list && word.value !== "" && !values.includes(word.value);
+	if (!state.words.some(isGone)) return;
+	set({
+		words: state.words.map((word) =>
+			isGone(word) ? { ...word, value: "" } : word,
+		),
+	});
+}
+
 export function choicesOf({ words }: ImportState): ImportChoice[] {
 	return words
 		.filter(({ value }) => value)
@@ -122,12 +150,30 @@ export function choicesOf({ words }: ImportState): ImportChoice[] {
 }
 
 /** Whether the report does not know yet what the User has chosen. */
-export function hasNewChoices(now: ImportState): boolean {
-	return JSON.stringify(choicesOf(now)) !== now.sent;
+export function hasNewChoices({ words, sent }: ImportState): boolean {
+	return words.some(({ key, value }) => value !== (sent[key] ?? ""));
 }
 
-export function leftToType({ report, saved }: ImportState): RefusedFamily[] {
-	return report?.refused.filter(({ row }) => !saved.has(row)) ?? [];
+export function leftToType({
+	report,
+	saved,
+	aside,
+}: ImportState): RefusedFamily[] {
+	return (
+		report?.refused.filter(({ row }) => !saved.has(row) && !aside.has(row)) ??
+		[]
+	);
+}
+
+/** The refused Families that the User has put aside. */
+export function asideOf({
+	report,
+	saved,
+	aside,
+}: ImportState): RefusedFamily[] {
+	return (
+		report?.refused.filter(({ row }) => !saved.has(row) && aside.has(row)) ?? []
+	);
 }
 
 // The file spells one word in several ways, and which of them the API names
@@ -135,68 +181,128 @@ export function leftToType({ report, saved }: ImportState): RefusedFamily[] {
 const keyOf = ({ list, text }: UnknownWord) =>
 	`${list}-${text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")}`;
 
+// Whether somebody who is left may have a word that was matched: the drafts
+// hold what it means. A Hamlet's word shows only in the place, and there as one
+// of several spellings, so it stays for as long as there is a Family.
+function mayBeLeft({ list, value }: Word, { refused }: ImportReport): boolean {
+	return refused.some(
+		({ draft }) =>
+			list === "hamlet" ||
+			draft.members.some((member) => String(member[list] ?? "") === value),
+	);
+}
+
 function mergeWords(
 	before: readonly Word[],
-	unknown: readonly UnknownWord[],
+	report: ImportReport,
+	someTaken: boolean,
 ): Word[] {
-	const asked = new Map(unknown.map((word) => [keyOf(word), word]));
-	// One without a choice that is not asked about any more concerns nobody.
-	const kept = before.filter(({ key, value }) => value || asked.has(key));
-	const known = new Set(kept.map(({ key }) => key));
-	const added = [...asked].filter(([key]) => !known.has(key));
-	return [
-		...kept,
-		...added.map(([key, word]) => ({
-			...word,
-			key,
-			value: word.suggested ?? "",
-		})),
-	];
+	const asked = new Map(report.words.map((word) => [keyOf(word), word]));
+	const kept = before.flatMap((word): Word[] => {
+		const now = asked.get(word.key);
+		asked.delete(word.key);
+		if (now) return [{ ...word, text: now.text, people: now.people }];
+		// Nobody asks about it any more: it is matched, or concerns nobody.
+		if (!word.value) return [];
+		if (!someTaken) return [word];
+		return mayBeLeft(word, report) ? [{ ...word, people: null }] : [];
+	});
+	const added = [...asked].map(([key, { list, text, people, suggested }]) => ({
+		key,
+		list,
+		text,
+		people,
+		value: suggested ?? "",
+	}));
+	return [...kept, ...added];
+}
+
+/**
+ * How many Families a take-over without an answer has recorded: those that are
+ * recorded since, without the ones that were typed. It records all that were
+ * ready or none, so fewer than that are somebody else's.
+ */
+function takenUnseen(
+	lost: ImportReport,
+	report: ImportReport,
+	saved: ReadonlySet<number>,
+): number {
+	const rowsOf = ({ refused }: ImportReport) =>
+		new Set(refused.map(({ row }) => row));
+	const [before, now] = [rowsOf(lost), rowsOf(report)];
+	const typed = lost.refused.filter(
+		({ row, problems }) =>
+			!now.has(row) &&
+			(saved.has(row) ||
+				// Once one of the two is typed, the other counts as recorded too.
+				problems.some(({ code }) => code === "family_twice")),
+	).length;
+	// Ready before, and refused because of what was typed.
+	const refusedSince = [...now].filter((row) => !before.has(row)).length;
+	const count = report.already_recorded - lost.already_recorded - typed;
+	return count > 0 && count >= lost.ready - refusedSince
+		? Math.min(count, lost.ready)
+		: 0;
 }
 
 /**
  * Marks a request as sent. `finish` takes its report and `fail` the reason why
- * there is none, unless the file has been replaced or forgotten since. Both
+ * there is none (`null` when it is not worth a word), unless the file has been replaced or forgotten since. Both
  * answer whether that is not so.
  */
 export function beginImport(kind: "check" | "take"): {
 	finish: (report: ImportReport) => boolean;
-	fail: (failure: ImportFailure) => boolean;
+	fail: (failure: ImportFailure | null) => boolean;
 } {
 	run += 1;
 	const mine = run;
-	const sent = JSON.stringify(choicesOf(state));
+	const sent = Object.fromEntries(
+		state.words.map(({ key, value }) => [key, value]),
+	);
 	set({ pending: kind, failure: null });
 	return {
 		finish: (report) => {
 			if (mine !== run) return false;
-			const taken = kind === "take" ? report.ready : 0;
+			const { lost, saved } = state;
+			const unseen = lost ? takenUnseen(lost, report, saved) : 0;
+			const justNow = kind === "take" ? report.ready : 0;
+			const taken =
+				kind === "take" || unseen > 0
+					? {
+							families: (state.taken?.families ?? 0) + unseen + justNow,
+							notes: [
+								...(state.taken?.notes ?? []),
+								...(unseen > 0 && lost ? lost.notes : []),
+								...(kind === "take" ? report.notes : []),
+							],
+						}
+					: state.taken;
 			set({
 				pending: null,
 				sent,
-				words: mergeWords(state.words, report.words),
+				taken,
+				// It may still be on its way as long as nothing of it is seen.
+				lost: kind === "take" || unseen > 0 ? null : lost,
+				words: mergeWords(state.words, report, (taken?.families ?? 0) > 0),
 				// As a check of the same file would say now.
-				report: taken
+				report: justNow
 					? {
 							...report,
 							ready: 0,
-							already_recorded: report.already_recorded + taken,
+							already_recorded: report.already_recorded + justNow,
 							notes: [],
 						}
 					: report,
-				taken:
-					kind === "take"
-						? {
-								families: (state.taken?.families ?? 0) + taken,
-								notes: [...(state.taken?.notes ?? []), ...report.notes],
-							}
-						: state.taken,
 			});
 			return true;
 		},
 		fail: (failure) => {
 			if (mine !== run) return false;
-			set({ pending: null, failure });
+			set({
+				pending: null,
+				failure,
+				...(failure?.lost ? { lost: state.report } : {}),
+			});
 			return true;
 		},
 	};
@@ -239,6 +345,15 @@ export function markOpened(row: number | null): void {
 /** Takes a Family off the list: it was saved from its form. */
 export function familySaved(row: number): void {
 	set({ saved: new Set([...state.saved, row]) });
+}
+
+/** Leaves a Family out of what is left to type. */
+export function putAside(row: number): void {
+	set({ aside: new Set([...state.aside, row]) });
+}
+
+export function takeBack(row: number): void {
+	set({ aside: new Set([...state.aside].filter((one) => one !== row)) });
 }
 
 export function showMore(list: string, count: number): void {
