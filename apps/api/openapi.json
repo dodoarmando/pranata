@@ -8586,7 +8586,7 @@
 						}
 					},
 					"422": {
-						"description": "Invalid fields (code validation_failed; field codes invalid, text_too_long, age_range, nobody_matches)",
+						"description": "Invalid fields (code validation_failed; field codes invalid, text_too_long, number_in_text, age_range, nobody_matches)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -21954,7 +21954,7 @@
 					},
 					"title": {
 						"type": ["string", "null"],
-						"description": "At most 80 characters; \"Daftar Penduduk\" when left out or empty. It may\nname someone, so it is not recorded."
+						"description": "At most 80 characters and no NIK or family card number; \"Daftar\nPenduduk\" when left out or empty. It may name someone, so it is not\nrecorded."
 					},
 					"with_numbers": {
 						"type": "boolean",

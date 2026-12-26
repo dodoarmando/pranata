@@ -350,13 +350,20 @@ async fn a_filtered_list_prints_with_its_title(pool: PgPool) {
         assert!(text.contains(expected), "{expected} is missing: {text}");
     }
     let long = "a".repeat(81);
-    let reply = list(&h, &admin, json!({"filter": {}, "title": long})).await;
-    assert_problem(
-        &reply,
-        StatusCode::UNPROCESSABLE_ENTITY,
-        "validation_failed",
-    );
-    assert_eq!(reply.body["errors"][0]["code"], "text_too_long");
+    // Nobody checks a title for `resident.sensitive`, and it is not masked.
+    let number = "Untuk 999999 120380 0001";
+    for (title, code) in [(long.as_str(), "text_too_long"), (number, "number_in_text")] {
+        let reply = list(&h, &admin, json!({"filter": {}, "title": title})).await;
+        assert_problem(
+            &reply,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "validation_failed",
+        );
+        assert_eq!(
+            reply.body["errors"],
+            json!([{"field": "title", "code": code}])
+        );
+    }
 }
 
 #[sqlx::test]

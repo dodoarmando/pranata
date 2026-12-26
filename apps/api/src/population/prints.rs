@@ -11,7 +11,7 @@ use utoipa::ToSchema;
 use super::{
     Place,
     access::Mode,
-    families::{self, ResidentState, snapshot},
+    families::{self, ResidentState, check::free_text, snapshot},
     history,
     lists::{
         Citizenship, Education, MaritalStatus, Occupation, Reads, Relationship, Religion, Sex,
@@ -52,8 +52,9 @@ pub struct PaperInput {
 #[serde(deny_unknown_fields)]
 pub struct ResidentListInput {
     pub filter: ResidentFilter,
-    /// At most 80 characters; "Daftar Penduduk" when left out or empty. It may
-    /// name someone, so it is not recorded.
+    /// At most 80 characters and no NIK or family card number; "Daftar
+    /// Penduduk" when left out or empty. It may name someone, so it is not
+    /// recorded.
     #[serde(default)]
     pub title: Option<String>,
     /// With every NIK and family card number.
@@ -125,8 +126,8 @@ pub async fn record_print(
 /// to check.
 ///
 /// # Errors
-/// 422 `validation_failed` (the filter's codes, `title`/`text_too_long`,
-/// `filter`/`nobody_matches`); 503 `print_busy`.
+/// 422 `validation_failed` (the filter's codes, `title`/`text_too_long` or
+/// `number_in_text`, `filter`/`nobody_matches`); 503 `print_busy`.
 pub async fn resident_list(
     db: &PgPool,
     printer: &Printer,
@@ -137,14 +138,12 @@ pub async fn resident_list(
 ) -> Result<Pdf, ApiError> {
     let filter = &input.filter;
     filter.check()?;
-    let title = input.title.as_deref().unwrap_or_default().trim();
-    if title.chars().count() > TITLE_MAX {
-        return Err(ApiError::Validation(vec![invalid(
-            "title",
-            "text_too_long",
-        )]));
+    let mut errors = Vec::new();
+    let title = free_text("title", input.title.clone(), TITLE_MAX, &mut errors)
+        .unwrap_or_else(|| LIST_TITLE.to_owned());
+    if !errors.is_empty() {
+        return Err(ApiError::Validation(errors));
     }
-    let title = if title.is_empty() { LIST_TITLE } else { title };
 
     let mut tx = snapshot(db).await?;
     let residents = search::matching(&mut tx, filter, today).await?;
@@ -182,14 +181,7 @@ pub async fn resident_list(
     if input.with_numbers {
         headings.extend(["NIK", "Nomor KK"]);
     }
-    let head = print::head(
-        db,
-        title.to_owned(),
-        Some(subtitle),
-        mode == Mode::Demo,
-        today,
-    )
-    .await?;
+    let head = print::head(db, title, Some(subtitle), mode == Mode::Demo, today).await?;
     let bytes = printer
         .render(Print {
             layout: Layout::ResidentList,

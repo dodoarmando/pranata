@@ -232,7 +232,7 @@ pub async fn lookup_residents(
         (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), the Role lacks resident.read, or with numbers resident.sensitive (code permission_denied), or numbers are asked for while Sudo Mode is closed (code sudo_required)", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Invalid fields (code validation_failed; field codes invalid, text_too_long, age_range, nobody_matches)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid fields (code validation_failed; field codes invalid, text_too_long, number_in_text, age_range, nobody_matches)", body = Problem, content_type = "application/problem+json"),
         (status = 503, description = "Another print still runs (code print_busy)", body = Problem, content_type = "application/problem+json"),
     )
 )]
