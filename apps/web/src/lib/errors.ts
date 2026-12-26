@@ -43,8 +43,7 @@ const MESSAGES: Record<string, string> = {
 	database_unavailable: "Layanan sedang terganggu. Coba lagi sebentar lagi.",
 	print_busy: "Cetakan lain sedang disiapkan. Coba lagi sebentar lagi.",
 	// Web-only: no answer came, so nothing says whether the save went through.
-	connection_lost:
-		"Koneksi terputus. Isian Anda masih ada di sini. Coba simpan lagi.",
+	connection_lost: "Koneksi terputus. Isian tetap ada, coba lagi.",
 	invalid_multipart: "Unggahan tidak dapat dibaca. Coba lagi.",
 	media_not_found: "Foto tidak ditemukan.",
 	stale_write: "Data sudah diubah orang lain. Muat ulang halaman.",

@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { toast } from "sonner";
 import { useDocumentTitle } from "@/admin/document-title";
 import { errorMessage } from "@/admin/government/error-message";
 import { PageError, PageLoading } from "@/admin/page";
@@ -21,7 +20,7 @@ function EditFamilyScreen() {
 	useDocumentTitle("Ubah keluarga");
 	const { id } = Route.useParams();
 	return (
-		<PopulationScreen title="Ubah keluarga" permission="resident.write">
+		<PopulationScreen title="Ubah keluarga" permission="resident.write" wide>
 			<EditFamily key={id} id={id} />
 		</PopulationScreen>
 	);
@@ -55,15 +54,14 @@ function EditFamily({ id }: Readonly<{ id: string }>) {
 			rt={place}
 			initial={draftFromInput(input)}
 			familyId={id}
-			onSaved={({ rt_id: rtId }) => {
-				toast.success("Keluarga tersimpan.");
+			onSaved={({ rt_id: rtId }) =>
 				void navigate({
 					to: "/admin/kependudukan/data-awal/rt/$rtId",
 					params: { rtId },
 					// What stands in the form is saved.
 					ignoreBlocker: true,
-				});
-			}}
+				})
+			}
 		/>
 	);
 }

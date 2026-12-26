@@ -1,16 +1,15 @@
 import { describe, expect, it } from "@rstest/core";
 import type { FamilyInput, MemberInput } from "@/api/generated/model";
 import {
-	adoptIds,
 	draftFromInput,
 	emptyDraft,
 	emptyMember,
 	type FormDraft,
 	fillFromNik,
 	inputFromDraft,
-	knownIds,
 	resized,
 	sameFamily,
+	settleIds,
 } from "./family-draft";
 
 const TODAY = "2026-11-25";
@@ -268,24 +267,95 @@ describe("after a lost answer", () => {
 			sameFamily(stored(input), { ...input, members: input.members.slice(1) }),
 		).toBe(false);
 	});
+});
 
-	it("goes on with the people who were saved, wherever their rows are now", () => {
-		const draft = typed();
-		const keys = draft.members.map((member) => member.key);
-		const saved = stored(inputFromDraft(draft).input);
-		const added = { ...emptyMember(), name: "Budi" };
-		const [head, wife] = draft.members;
-		if (!head || !wife) throw new Error("the example has two members");
-		expect(
-			adoptIds([wife, added], keys, saved.members).map((member) => member.id),
-		).toEqual([saved.members[1]?.id, null]);
+describe("settleIds", () => {
+	const person = (
+		id: string,
+		name: string,
+		change: object = {},
+	): MemberInput => ({
+		id,
+		name,
+		sex: "male",
+		relationship: "child",
+		nik: null,
+		birth_date: null,
+		...change,
+	});
+	const row = (name: string, change: object = {}) => ({
+		...emptyMember(),
+		name,
+		...change,
+	});
+	const ids = (members: { id: string | null }[]) => members.map((m) => m.id);
+
+	it("leaves the rows alone whose ids are stored", () => {
+		const rows = [row("Budi", { id: "b" }), row("Rini", { id: "r" })];
+		const settled = settleIds(rows, [], [person("r", "X"), person("b", "Y")]);
+		expect(settled).toEqual(rows);
+		expect(settled[0]).toBe(rows[0]);
 	});
 
 	it("records someone again whom another User removed", () => {
-		const saved = stored(inputFromDraft(typed()).input);
-		const members = draftFromInput(saved).members;
+		const rows = [row("Budi", { id: "b" }), row("Rini", { id: "gone" })];
+		expect(ids(settleIds(rows, [], [person("b", "Budi")]))).toEqual([
+			"b",
+			null,
+		]);
+	});
+
+	it("replaces an id that is gone by the one the person has now", () => {
+		const rows = [row("Budi", { id: "b" }), row("Rini", { id: "gone" })];
+		const stored = [person("b", "Budi"), person("new", "Rini")];
+		expect(ids(settleIds(rows, [], stored))).toEqual(["b", "new"]);
+	});
+
+	it("finds people by NIK before name and birth date", () => {
+		const nik = "9999991203800001";
+		const rows = [
+			row("Budi", { birth_date: "01-02-2010" }),
+			row("Sutrisno", { nik: "9999 9912 0380 0001" }),
+			row("RINI", { birth_date: "05062015" }),
+		];
+		const stored = [
+			person("s", "Sutrisna", { nik }),
+			person("r", "Rini", { birth_date: "2015-06-05" }),
+			// Another day: somebody else.
+			person("b", "Budi", { birth_date: "2010-02-02" }),
+		];
+		expect(ids(settleIds(rows, [], stored))).toEqual([null, "s", "r"]);
+	});
+
+	it("knows a corrected row by what an earlier attempt sent", () => {
+		const rows = [row("Rini"), row("Sutrisno")];
+		const [rini, corrected] = rows;
+		const attempt = {
+			keys: [corrected?.key ?? "", rini?.key ?? ""],
+			input: {
+				id: "f",
+				rt_id: RT,
+				members: [person("", "Sutrisna"), person("", "Rini")],
+			},
+		};
+		const stored = [person("s", "Sutrisna"), person("r", "Rini")];
+		expect(ids(settleIds(rows, [attempt], stored))).toEqual(["r", "s"]);
+	});
+
+	it("gives nobody's record to two rows", () => {
+		const rows = [row("Budi"), row("Budi")];
+		expect(ids(settleIds(rows, [], [person("b", "Budi")]))).toEqual([
+			"b",
+			null,
+		]);
 		expect(
-			knownIds(members, saved.members.slice(0, 1)).map((member) => member.id),
-		).toEqual([saved.members[0]?.id, null]);
+			ids(
+				settleIds(
+					[row("Budi"), row("Budi", { id: "b" })],
+					[],
+					[person("b", "Budi")],
+				),
+			),
+		).toEqual([null, "b"]);
 	});
 });
