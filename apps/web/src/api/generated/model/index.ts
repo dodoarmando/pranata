@@ -184,6 +184,8 @@ export * from './pageMenu';
 export * from './pageOrder';
 export * from './pageUpdate';
 export * from './pageUpdateBody';
+export * from './paper';
+export * from './paperInput';
 export * from './partner';
 export * from './partnerId';
 export * from './partnerOrder';

@@ -30,6 +30,7 @@ import type {
   FamilyRow,
   LookupInput,
   LookupResult,
+  PaperInput,
   PopulationLists,
   PopulationStatus,
   Problem,
@@ -1231,6 +1232,88 @@ export const useSetRtCheck = <TError = ErrorType<Problem>,
         TContext
       > => {
       return useMutation(getSetRtCheckMutationOptions(options), queryClient);
+    }
+    export const getPrintCheckListUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/population/rts/${id}/check-list`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `region_unit_not_found`; 503 `print_busy`.
+ * @summary The Check List of one RT, to be marked by its head. It holds no NIK or
+family card number. It leaves an Audit Entry.
+ */
+export const printCheckList = async (id: string,
+    paperInput: PaperInput, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+
+  return apiFetch<Blob>(getPrintCheckListUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(paperInput)
+  }
+);}
+
+
+
+
+
+export const getPrintCheckListMutationKey = () => ['printCheckList'] as const;
+
+export const getPrintCheckListMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof printCheckList>>, TError,PrintCheckListMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof printCheckList>>, TError,PrintCheckListMutationVariables, TContext> => {
+
+const mutationKey = getPrintCheckListMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof printCheckList>>, PrintCheckListMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  printCheckList(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PrintCheckListMutationResult = NonNullable<Awaited<ReturnType<typeof printCheckList>>>
+    export type PrintCheckListMutationBody = BodyType<PaperInput>
+    export type PrintCheckListMutationError = ErrorType<Problem>
+    export type PrintCheckListMutationVariables = {id: string;data: BodyType<PaperInput>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `region_unit_not_found`; 503 `print_busy`.
+ * @summary The Check List of one RT, to be marked by its head. It holds no NIK or
+family card number. It leaves an Audit Entry.
+ */
+export const usePrintCheckList = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof printCheckList>>, TError,PrintCheckListMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof printCheckList>>,
+        TError,
+        PrintCheckListMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPrintCheckListMutationOptions(options), queryClient);
     }
     export const getListRtFamiliesUrl = (id: string,) => {
 

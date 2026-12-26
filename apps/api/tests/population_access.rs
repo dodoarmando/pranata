@@ -3,7 +3,8 @@ mod population_harness;
 
 use axum::http::{Method, StatusCode, header};
 use population_harness::{
-    CARD, Harness, SUTRISNO, WAGIYEM, add, assert_problem, child, family, population_operations,
+    CARD, Harness, Reply, SUTRISNO, WAGIYEM, add, assert_problem, child, family,
+    population_operations,
 };
 use pranata::{
     access::Permission,
@@ -33,6 +34,7 @@ const REQUIRED: &[(&str, Permission)] = &[
     ("getPopulationProgress", Permission::ResidentRead),
     ("listRtFamilies", Permission::ResidentRead),
     ("setRtCheck", Permission::ResidentWrite),
+    ("printCheckList", Permission::ResidentRead),
 ];
 
 /// The only operations that may answer with a full NIK or family card number
@@ -44,6 +46,19 @@ struct Stored {
     /// Its form, full numbers included.
     form: Value,
     other: Value,
+}
+
+/// What a reader of the answer sees: a PDF's text, or the JSON.
+fn answer_of(reply: &Reply) -> String {
+    let pdf = reply
+        .headers
+        .get(header::CONTENT_TYPE)
+        .is_some_and(|kind| kind == "application/pdf");
+    if pdf {
+        common::pdf_text(&reply.bytes).join("\n")
+    } else {
+        reply.body.to_string()
+    }
 }
 
 /// The id in the path and the body with which `operation` finds the example
@@ -87,6 +102,7 @@ fn request(operation: &str, stored: &Stored) -> (Value, Value) {
         ),
         "listRtFamilies" => (stored.form["rt_id"].clone(), json!({})),
         "setRtCheck" => (stored.form["rt_id"].clone(), json!({"checked": true})),
+        "printCheckList" => (stored.form["rt_id"].clone(), json!({"paper": "f4"})),
         _ => panic!("{operation} has no request here"),
     }
 }
@@ -315,7 +331,7 @@ async fn full_numbers_come_only_from_a_reveal(pool: PgPool) {
         let reply = h.call(method.clone(), &path, Some(&admin), body).await;
         // A refusal would prove nothing.
         assert!(reply.status.is_success(), "{id}: {}", reply.body);
-        let answer = reply.body.to_string();
+        let answer = answer_of(&reply);
         let shown = [CARD, SUTRISNO, WAGIYEM]
             .iter()
             .any(|number| answer.contains(number));

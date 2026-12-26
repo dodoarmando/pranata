@@ -234,6 +234,9 @@ const EXAMPLES: Record<
 			"Penduduk, pindah keluarga",
 		],
 	],
+	"Printed a Check List": [
+		["population_print", "Printed a Check List", "Daftar periksa RT"],
+	],
 	"Reactivated user {}": [["user", "Reactivated user budi", "Pengguna budi"]],
 	"Registered passkey {}": [
 		["passkey", "Registered passkey HP kantor", "Passkey HP kantor"],
