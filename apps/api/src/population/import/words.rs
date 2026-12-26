@@ -47,8 +47,18 @@ const RELATIONSHIPS: &[(Relationship, &[&str])] = &[
         ],
     ),
 ];
-const MARITAL_STATUSES: &[(MaritalStatus, &[&str])] =
-    &[(MaritalStatus::Ended, &["jandaduda", "janda", "duda"])];
+/// `OpenSID` also says whether a marriage or a divorce was registered.
+const MARITAL_STATUSES: &[(MaritalStatus, &[&str])] = &[
+    (MaritalStatus::Ended, &["jandaduda", "janda", "duda"]),
+    (
+        MaritalStatus::Married,
+        &["kawintercatat", "kawinbelumtercatat"],
+    ),
+    (
+        MaritalStatus::Divorced,
+        &["ceraihiduptercatat", "ceraihidupbelumtercatat"],
+    ),
+];
 const CITIZENSHIPS: &[(Citizenship, &[&str])] = &[
     (Citizenship::Wni, &["warganegaraindonesia"]),
     (Citizenship::Wna, &["warganegaraasing"]),
@@ -57,7 +67,13 @@ const RELIGIONS: &[(Religion, &[&str])] = &[
     (Religion::Catholic, &["katholik"]),
     (Religion::Buddhist, &["budha"]),
     (Religion::Confucian, &["konghucu", "konghuchu"]),
-    (Religion::Belief, &["kepercayaankepadatuhanyme"]),
+    (
+        Religion::Belief,
+        &[
+            "kepercayaankepadatuhanyme",
+            "kepercayaanterhadaptuhanymelainnya",
+        ],
+    ),
 ];
 const UNSCHOOLED: &[&str] = &[
     "tidakpernahsekolah",
@@ -78,6 +94,10 @@ const OCCUPATIONS: &[(i16, &[&str])] = &[
     (20, &["buruhtani"]),
     // The form misprints it: "Buruh Pertenakan".
     (22, &["buruhpeternakan"]),
+    // OpenSID's words for these.
+    (32, &["penatarias"]),
+    (55, &["dutabesar"]),
+    (63, &["anggotadprdkabupatenkota"]),
     (65, &["guruswasta"]),
     (73, &["bidanswasta"]),
     (74, &["perawatswasta"]),
@@ -109,6 +129,10 @@ fn listed<T: Copy>(table: &[(T, &[&str])], word: &str) -> Option<T> {
 fn education(word: &str) -> Option<Education> {
     if UNSCHOOLED.contains(&word) {
         return Some(Education::None);
+    }
+    // OpenSID's short form of the card's "Sarjana Muda".
+    if word == "akademidiplomaiiismuda" {
+        return Some(Education::Diploma3);
     }
     let level = |rest: &str| {
         let school = rest.strip_suffix("sederajat").unwrap_or(rest);
