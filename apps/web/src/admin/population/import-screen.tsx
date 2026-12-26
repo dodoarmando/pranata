@@ -211,8 +211,8 @@ export function ImportSteps() {
 }
 
 function toMatch(words: readonly Word[], someTaken: boolean): string {
-	// A file without Hamlets asks for one, which is no word of its own.
-	const isAsked = words.every(({ text }) => !text);
+	// A file without Hamlets asks for them, which are no words of its own.
+	const isAsked = words.every(({ names_rw }) => names_rw);
 	const why = isAsked
 		? "Ada yang tidak disebut di berkas."
 		: "Pranata belum mengenal kata-kata ini.";

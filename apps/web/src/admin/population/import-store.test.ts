@@ -68,6 +68,23 @@ describe("the import store", () => {
 		chooseFile(FILE);
 	});
 
+	it("knows a word that stands for an RW of a file without Hamlets", () => {
+		const rw: UnknownWord = {
+			list: "hamlet",
+			text: "RW 002",
+			people: 4,
+			names_rw: true,
+		};
+		finish("check", report({ words: [rw] }));
+		expect(importState().words).toMatchObject([{ names_rw: true }]);
+		chooseWord(wordKey(), "7d3c");
+		expect(choicesOf(importState())).toEqual([
+			{ list: "hamlet", text: "RW 002", value: "7d3c" },
+		]);
+		finish("check", report({ words: [] }));
+		expect(importState().words).toMatchObject([{ names_rw: true }]);
+	});
+
 	it("starts each word with what is suggested for it", () => {
 		const hamlet: UnknownWord = {
 			list: "hamlet",

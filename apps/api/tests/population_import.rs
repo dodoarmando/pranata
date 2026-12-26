@@ -1746,7 +1746,7 @@ async fn siaks_list_is_read_and_everyone_taken_as_wni(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn without_rws_the_hamlet_of_siaks_file_is_said_once(pool: PgPool) {
+async fn without_rws_the_hamlet_is_said_for_each_rw_of_siaks_file(pool: PgPool) {
     let h = Harness::new(pool).await;
     let rts = [h.rt(1, 3).await, h.rt(1, 2).await];
     let hamlet: Uuid = sqlx::query_scalar("SELECT id FROM region_units WHERE name = 'Mawar'")
@@ -1768,10 +1768,13 @@ async fn without_rws_the_hamlet_of_siaks_file_is_said_once(pool: PgPool) {
     );
     assert_eq!(
         report["words"],
-        json!([{"list": "hamlet", "text": "", "people": 4, "suggested": null}])
+        json!([{
+            "list": "hamlet", "text": "RW 001", "people": 4, "suggested": null,
+            "names_rw": true,
+        }])
     );
 
-    let choices = json!([{"list": "hamlet", "text": "", "value": hamlet}]);
+    let choices = json!([{"list": "hamlet", "text": "RW 001", "value": hamlet}]);
     let report = check_file(&h, &admin, &file, choices.clone()).await.body;
     assert_eq!(counts(&report), [4, 2, 2, 0, 0], "{report}");
     assert_eq!(report["words"], json!([]));
@@ -1786,8 +1789,8 @@ async fn without_rws_the_hamlet_of_siaks_file_is_said_once(pool: PgPool) {
     }
 }
 
-/// The word without a text is for a file that names no Hamlet at all. One
-/// empty cell in a file that does is not settled by it.
+/// A word of an RW is for a file that names no Hamlet at all. One empty cell
+/// in a file that does is not settled by it.
 #[sqlx::test]
 async fn an_empty_hamlet_among_named_ones_is_not_chosen_for(pool: PgPool) {
     let h = Harness::new(pool).await;
@@ -1814,7 +1817,7 @@ async fn an_empty_hamlet_among_named_ones_is_not_chosen_for(pool: PgPool) {
         ),
     ]);
     file.set(1, "Dusun", "");
-    let choices = json!([{"list": "hamlet", "text": "", "value": hamlet}]);
+    let choices = json!([{"list": "hamlet", "text": "RW 001", "value": hamlet}]);
     let report = check_file(&h, &admin, &file.bytes(), choices).await.body;
     assert_eq!(refused(&report), [("AMINAH", vec!["hamlet_unknown"])]);
     assert_eq!(report["words"], json!([]));
@@ -1958,6 +1961,150 @@ async fn prodeskels_rows_without_a_card_number_stay_together_by_their_head(pool:
         let report = check_file(&h, &admin, &file.bytes(), json!([])).await.body;
         assert_eq!(counts(&report), [2, 1, 1, 0, 0], "{report}");
     }
+}
+
+/// SIAK's list with these rows: the name, the card number, the relationship,
+/// the birth date, the RW and the RT.
+fn siak_sheet(rows: &[[&str; 6]]) -> Vec<u8> {
+    let titles = [
+        "Nomor KK",
+        "NIK",
+        "Nama Penduduk",
+        "Status",
+        "Tempat Lahir",
+        "Tanggal Lahir",
+        "Kelamin",
+        "Ayah",
+        "Ibu",
+        "Status Kawin",
+        "SHDK",
+        "Agama",
+        "Alamat",
+        "RW",
+        "RT",
+        "Pendidikan",
+        "Pekerjaan",
+    ];
+    let rows: String = rows
+        .iter()
+        .map(|&[name, card, relationship, born, rw, rt]| {
+            row_of(&[
+                card,
+                "",
+                name,
+                "Hidup",
+                "",
+                born,
+                "Laki-laki",
+                "",
+                "",
+                "",
+                relationship,
+                "",
+                "",
+                rw,
+                rt,
+                "",
+                "",
+            ])
+        })
+        .collect();
+    population_harness::xlsx(&(row_of(&titles) + &rows))
+}
+
+/// A Village without RWs, and the ids of its two Hamlets.
+async fn without_rws(h: &Harness) -> [Uuid; 2] {
+    let mut hamlets = [Uuid::nil(); 2];
+    for (hamlet, name) in hamlets.iter_mut().zip(["Mawar", "Melati"]) {
+        *hamlet = sqlx::query_scalar("SELECT id FROM region_units WHERE name = $1")
+            .bind(name)
+            .fetch_one(&h.pool)
+            .await
+            .unwrap();
+    }
+    h.drop_rws().await;
+    hamlets
+}
+
+fn hamlet_of(text: &str, hamlet: Uuid) -> Value {
+    json!({"list": "hamlet", "text": text, "value": hamlet})
+}
+
+#[sqlx::test]
+async fn each_rw_of_a_file_without_hamlets_has_its_own(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let [mawar, melati] = without_rws(&h).await;
+    let admin = h.admin().await;
+    let file = siak_sheet(&[
+        ["SITI", "", HEAD, "01-01-1980", "1", "1"],
+        ["AMINAH", "", HEAD, "02-01-1980", "2", "1"],
+        ["WATI", "", HEAD, "03-01-1980", "", "1"],
+        ["SARI", NEW_CARD, HEAD, "04-01-1980", "1", "1"],
+        ["DEWI", NEW_CARD, "Anak", "05-01-2010", "2", "1"],
+    ]);
+    let report = check_file(&h, &admin, &file, json!([])).await.body;
+    let words: Vec<_> = report["words"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|word| {
+            (
+                word["text"].as_str().unwrap(),
+                word["people"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(words, [("RW 001", 2), ("RW 002", 2), ("Tanpa RW", 1)]);
+
+    // One Hamlet for two RWs does not make one place of them.
+    let choices = json!([
+        hamlet_of("RW 001", mawar),
+        hamlet_of("RW 002", mawar),
+        hamlet_of("Tanpa RW", mawar),
+    ]);
+    let report = check_file(&h, &admin, &file, choices).await.body;
+    assert_eq!(refused(&report), [("SARI", vec!["two_places"])]);
+    assert_eq!(
+        report["refused"][0]["place"],
+        "RT 001 RW 001 / RT 001 RW 002"
+    );
+
+    let choices = json!([
+        hamlet_of("RW 001", mawar),
+        hamlet_of("RW 002", melati),
+        hamlet_of("Tanpa RW", mawar),
+    ]);
+    let reply = import_file(&h, &admin, IMPORT, &file, Some(&choices)).await;
+    assert_ok(&reply);
+    assert_eq!(counts(&reply.body), [5, 4, 3, 0, 1], "{}", reply.body);
+    let at = |name: &'static str| {
+        let (h, admin) = (&h, &admin);
+        async move { form_of(h, admin, name).await["rt_id"].clone() }
+    };
+    assert_eq!(at("SITI").await, at("WATI").await);
+    assert_ne!(at("SITI").await, at("AMINAH").await);
+}
+
+/// Nothing but the head tells a Family without numbers, and a choice made
+/// differently puts it in another RT.
+#[sqlx::test]
+async fn a_hamlet_chosen_anew_records_no_family_twice(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let [mawar, melati] = without_rws(&h).await;
+    let admin = h.admin().await;
+    let file = |born| siak_sheet(&[["SITI", "", HEAD, born, "1", "1"]]);
+    let first = json!([hamlet_of("RW 001", mawar)]);
+    let reply = import_file(&h, &admin, IMPORT, &file("01-01-1980"), Some(&first)).await;
+    assert_ok(&reply);
+    let anew = json!([hamlet_of("RW 001", melati)]);
+    for born in ["01-01-1980", ""] {
+        let report = check_file(&h, &admin, &file(born), anew.clone()).await.body;
+        assert_eq!(counts(&report)[..4], [1, 1, 0, 0], "{born}: {report}");
+        assert_eq!(refused(&report)[0].1[0], "head_recorded", "{born}");
+    }
+    // Another birth date is another person.
+    let report = check_file(&h, &admin, &file("01-01-1990"), anew).await.body;
+    assert_eq!(counts(&report), [1, 1, 1, 0, 0], "{report}");
 }
 
 #[sqlx::test]

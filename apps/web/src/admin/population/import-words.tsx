@@ -37,19 +37,13 @@ function byList(words: readonly Word[]): [WordList, Word[]][] {
 	return [...lists];
 }
 
-// The empty word stands for the Hamlet of a file that names none, in a Village
-// without RWs.
-function saidNowhere(term: string): string {
-	const hamlet = term.toLowerCase();
-	return `Berkas ini tidak menyebut ${hamlet}. Pilih ${hamlet}nya.`;
-}
-
 function hintFor(list: WordList, words: readonly Word[], term: string): string {
 	if (!isNeeded(list)) {
 		return "Boleh dibiarkan. Isiannya nanti kosong dan bisa dilengkapi.";
 	}
-	return words.every(({ text }) => !text)
-		? `Keluarganya baru bisa diambil kalau ${term.toLowerCase()}nya sudah dipilih.`
+	const hamlet = term.toLowerCase();
+	return words.every(({ names_rw }) => names_rw)
+		? `Berkas ini tidak menyebut ${hamlet}. Pilih ${hamlet} untuk tiap RW: pilihan itu berlaku untuk semua orang di RW itu dalam berkas ini.`
 		: "Keluarganya baru bisa diambil kalau kata ini sudah dicocokkan.";
 }
 
@@ -109,9 +103,7 @@ export function ImportWords({
 									htmlFor={word.key}
 									className="flex flex-wrap items-baseline gap-x-3"
 								>
-									<span className="font-medium wrap-anywhere">
-										{word.text || saidNowhere(term)}
-									</span>
+									<span className="font-medium wrap-anywhere">{word.text}</span>
 									{word.people === null ? null : (
 										<span className="text-muted-foreground">
 											{formatCount(word.people)} orang

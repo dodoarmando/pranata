@@ -22809,6 +22809,10 @@
 					"list": {
 						"$ref": "#/components/schemas/WordList"
 					},
+					"names_rw": {
+						"type": "boolean",
+						"description": "The file names no Hamlet, and `text` is one of its RWs, not a word of\nit: the choice is the Hamlet of everyone in that RW of the file."
+					},
 					"people": {
 						"type": "integer",
 						"format": "int32",

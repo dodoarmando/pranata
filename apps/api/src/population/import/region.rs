@@ -31,6 +31,17 @@ pub(super) fn region_number(text: Option<&str>) -> Option<i16> {
         .ok()
 }
 
+/// What stands for the Hamlet in a file that names none: the RW of a row.
+pub(super) fn rw_word(place: &RawPlace) -> String {
+    said(place.rw.as_deref()).map_or_else(
+        || "Tanpa RW".to_owned(),
+        |text| match region_number(Some(text)) {
+            Some(number) => format!("RW {number:03}"),
+            None => format!("RW {text}"),
+        },
+    )
+}
+
 /// What a row's place comes to. Two rows of a Family with two of them live
 /// apart.
 #[derive(PartialEq, Eq, Hash)]
@@ -126,15 +137,15 @@ impl Region {
     }
 
     pub(super) fn hamlet(&self, place: &RawPlace, choices: &Choices) -> Option<Uuid> {
-        let chosen = |text| {
+        let chosen = |text: &str| {
             choices
                 .value(self, WordList::Hamlet, text)
                 .and_then(|id| id.parse().ok())
         };
         match said(place.hamlet.as_deref()) {
             Some(text) => chosen(text).or_else(|| self.hamlets.find(text)),
-            // A file without Hamlets has one choice for all of it.
-            None if choices.names_no_hamlet => chosen(""),
+            // A file without Hamlets has a choice for each of its RWs.
+            None if choices.names_no_hamlet => chosen(&rw_word(place)),
             None => None,
         }
     }
@@ -146,6 +157,12 @@ impl Region {
             self.hamlet(place, choices) != Some(rt.place.hamlet_id)
                 && self.hamlets.bare(text) != self.hamlets.bare(&rt.place.hamlet)
         })
+    }
+
+    /// What keeps two rows apart though their Hamlet and RT are the same: in a
+    /// file without Hamlets, their RWs, whatever Hamlets are chosen for them.
+    pub(super) fn apart(&self, place: &RawPlace, choices: &Choices) -> Option<String> {
+        (!self.has_rw && choices.names_no_hamlet).then(|| rw_word(place))
     }
 
     pub(super) fn spot(&self, place: &RawPlace, choices: &Choices) -> Spot {
@@ -169,8 +186,7 @@ impl Region {
 /// What the User says that words mean.
 pub(super) struct Choices {
     meanings: HashMap<(WordList, String), String>,
-    /// No row of the file names a Hamlet, so the empty text stands for the one
-    /// that the whole file is about.
+    /// No row of the file names a Hamlet, so its RWs stand for them.
     pub(super) names_no_hamlet: bool,
 }
 
