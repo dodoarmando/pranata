@@ -264,11 +264,22 @@ test.describe("setup wizard", () => {
 			await expect(page.getByRole("option", { name })).toHaveCount(0);
 		}
 
-		// Whoever knows the address is told why there is nothing.
-		await page.goto("/admin/kependudukan/data-awal");
-		await expect(page.getByRole("alert")).toHaveText(
-			"Data penduduk tidak diaktifkan di server ini.",
-		);
+		// Whoever knows the address is told why there is nothing,
+		// and nothing about residents is asked of the API.
+		const asked: string[] = [];
+		page.on("request", (request) => {
+			if (request.url().includes("/population/")) asked.push(request.url());
+		});
+		for (const path of [
+			"/admin/kependudukan/data-awal",
+			"/admin/kependudukan/data-awal/rt/0199f1c0-0000-7000-8000-000000000000",
+		]) {
+			await page.goto(path);
+			await expect(page.getByRole("alert")).toHaveText(
+				"Data penduduk tidak diaktifkan di server ini.",
+			);
+		}
+		expect(asked).toEqual([]);
 	});
 
 	test("a second submit lands on the dashboard", async () => {

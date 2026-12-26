@@ -1,21 +1,31 @@
 import { expect as base, type Page, test } from "@playwright/test";
-import type { FamilyInput, FamilyRow } from "../src/api/generated/model";
+import type {
+	Dashboard,
+	FamilyInput,
+	FamilyRow,
+} from "../src/api/generated/model";
 import {
 	getListRtFamiliesUrl,
 	getRevealFamilyUrl,
 	getUpdateFamilyUrl,
 } from "../src/api/generated/population/population";
+import { getDeactivateRegionUnitUrl } from "../src/api/generated/region/region";
 import { analyzeAxe } from "./axe";
 import {
+	ADMINISTRATORS,
+	ANONYMOUS,
 	type Api,
 	aFamily,
+	aLinkedUser,
 	aNumber,
 	anRt,
 	arrange,
 	freeNumbers,
+	redeem,
 	sessionFile,
 	tag,
 } from "./helpers/arrange";
+import { ORIGIN } from "./stack";
 
 declare global {
 	interface Window {
@@ -201,12 +211,20 @@ test("a number that is recorded already names its Family", async ({ page }) => {
 	);
 	await page.goto(newFamily(rt.id));
 	const where = `Sudah tercatat di keluarga Sutrisno, ${rt.label}`;
+	const family = (await familiesOf(api, rt.id))[0];
 	await page.getByLabel("Nomor KK").fill(card_number);
 	await page.keyboard.press("Tab");
 	await expect(page.getByText(where)).toBeVisible();
 	await page.getByLabel("NIK anggota 1").fill(nik);
 	await page.keyboard.press("Tab");
 	await expect(page.getByText(where)).toHaveCount(2);
+	// The link to it is no stop on the way to the next field, or the next row
+	// would be typed into it. Alt+Enter opens it beside the form.
+	await expect(page.getByLabel("L/P anggota 1")).toBeFocused();
+	const opened = page.context().waitForEvent("page");
+	await page.keyboard.press("Alt+Enter");
+	await expect(await opened).toHaveURL(new RegExp(`/${family?.id}/ubah$`));
+	await expect(page.getByLabel("NIK anggota 1")).toHaveValue(nik);
 	// The NIK also said when they were born, as staff write it.
 	await expect(page.getByLabel("Tanggal lahir anggota 1")).toHaveValue(
 		"12-03-1980",
@@ -292,6 +310,108 @@ test("a half-typed form asks before it is left", async ({ page }) => {
 	await away.click();
 	await ask.getByRole("button", { name: "Tinggalkan" }).click();
 	await expect(page.getByText("Belum ada keluarga di RT ini.")).toBeVisible();
+});
+
+test("signing out asks before a half-typed Family is lost", async ({
+	browser,
+	page,
+}) => {
+	// Users of its own, since it ends their sessions.
+	const api = await arrange(page.request);
+	const { password: admin } = ADMINISTRATORS.village;
+	const rt = await anRt(api);
+	const name = `Sutrisno ${tag()}`;
+	await aFamily(api, rt.id, [{ name, sex: "male", relationship: "head" }]);
+	const context = await browser.newContext({
+		baseURL: ORIGIN,
+		ignoreHTTPSErrors: true,
+		storageState: ANONYMOUS,
+		viewport: { width: 1280, height: 800 },
+	});
+	const clerk = await aLinkedUser(api, admin, ["resident.write"]);
+	const other = await aLinkedUser(api, admin, ["content.write"]);
+	const tab = await context.newPage();
+	async function enter({ username, link }: { username: string; link: string }) {
+		const password = `${username}-password-123`;
+		expect((await redeem(context.request, link, password)).status()).toBe(204);
+		await tab.getByLabel("Nama pengguna").fill(username);
+		await tab.getByLabel("Kata sandi", { exact: true }).fill(password);
+		await tab.getByRole("button", { name: "Masuk", exact: true }).click();
+	}
+	await tab.goto(`/masuk?ke=/admin/kependudukan/data-awal/rt/${rt.id}`);
+	await enter(clerk);
+	await expect(tab.getByRole("link", { name })).toBeVisible();
+	await tab.getByRole("link", { name: "Tambah keluarga" }).click();
+	await tab.getByLabel("Nama anggota 1").fill("Wagiyem");
+
+	const signOut = async () => {
+		await tab.getByRole("button", { name: clerk.displayName }).click();
+		await tab.getByRole("menuitem", { name: "Keluar" }).click();
+	};
+	await signOut();
+	const ask = tab.getByRole("dialog", { name: "Perubahan belum disimpan" });
+	await ask.getByRole("button", { name: "Tetap di sini" }).click();
+	await expect(tab.getByLabel("Nama anggota 1")).toHaveValue("Wagiyem");
+	await signOut();
+	await ask.getByRole("button", { name: "Tinggalkan" }).click();
+	await expect(tab).toHaveURL(/\/masuk$/);
+
+	// The next User of the same tab, which was never loaded again, finds
+	// nothing: not in the menu, and not by going back.
+	await enter(other);
+	await expect(tab).toHaveURL(/\/admin$/);
+	await expect(tab.getByRole("button", { name: "Kependudukan" })).toHaveCount(
+		0,
+	);
+	for (let step = 0; step < 4; step += 1) {
+		await tab.evaluate(() => window.history.back());
+		await tab.waitForTimeout(300);
+		await expect(tab.getByText(name)).toHaveCount(0);
+		if (/data-awal\/rt\/[^/]+$/.test(tab.url())) break;
+	}
+	await expect(tab).toHaveURL(/data-awal\/rt\/[^/]+$/);
+	await expect(tab.getByRole("alert")).toContainText(
+		"Anda tidak memiliki hak akses",
+	);
+	const kept = await tab.evaluate(() => ({
+		...localStorage,
+		...sessionStorage,
+	}));
+	expect(JSON.stringify(kept)).not.toContain(name);
+	await context.close();
+});
+
+test("the late answer of a form that was left disturbs no other one", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	const next = await anRt(api);
+	const family = await aFamily(api, rt.id, [
+		{ name: "Sutrisna", sex: "male", relationship: "head" },
+	]);
+	await page.goto(editFamily(family.id));
+	await page.getByLabel("Nama anggota 1").fill("Sutrisno");
+	let answer = () => {};
+	const held = new Promise<void>((resolve) => {
+		answer = resolve;
+	});
+	await page.route(`**${getUpdateFamilyUrl(family.id)}`, async (route) => {
+		await held;
+		await route.continue();
+	});
+	await page.getByRole("button", { name: "Simpan", exact: true }).click();
+	const trail = page.getByRole("navigation", { name: "Breadcrumb" });
+	await trail.getByRole("link", { name: "Data awal" }).click();
+	await page.getByRole("button", { name: "Tinggalkan" }).click();
+	await page.getByRole("link", { name: next.label }).click();
+	await page.getByRole("link", { name: "Tambah keluarga" }).click();
+	await page.getByLabel("Nama anggota 1").fill("Wagiyem");
+	answer();
+	await expect(page.getByText("Keluarga tersimpan.")).toBeVisible();
+	await expect(page).toHaveURL(new RegExp(`/rt/${next.id}/baru$`));
+	await expect(page.getByLabel("Nama anggota 1")).toHaveValue("Wagiyem");
+	expect((await stored(api, family.id)).members[0]?.name).toBe("Sutrisno");
 });
 
 test("a save while offline keeps every field and works once online", async ({
@@ -416,6 +536,153 @@ test("a Family somebody else changed asks whose version stays", async ({
 	});
 });
 
+// Lets the next `method` to `url` reach the API and loses its answer.
+async function loseAnswer(page: Page, url: string, method: string) {
+	let lost = false;
+	await page.route(url, async (route) => {
+		if (lost || route.request().method() !== method) return route.fallback();
+		lost = true;
+		await route.fetch();
+		await route.abort("connectionreset");
+	});
+}
+
+test("my version stays savable when its answer is lost after another User removed a member", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	const family = await aFamily(api, rt.id, [
+		{ name: "Sutrisna", sex: "male", relationship: "head" },
+		{ name: "Wagiyem", sex: "female", relationship: "wife" },
+	]);
+	await page.goto(editFamily(family.id));
+	await page.getByLabel("Nama anggota 1").fill("Sutrisno");
+	const theirs = await stored(api, family.id);
+	await api.put(getUpdateFamilyUrl(family.id), {
+		...theirs,
+		members: theirs.members.slice(0, 1),
+	});
+	const save = page.getByRole("button", { name: "Simpan", exact: true });
+	await save.click();
+	const mine = page.getByRole("button", { name: "Simpan perubahan saya" });
+	await expect(mine).toBeVisible();
+	await loseAnswer(page, `**${getUpdateFamilyUrl(family.id)}`, "PUT");
+	await mine.click();
+	await expect(page.getByRole("alert")).toContainText("Koneksi terputus");
+	await page.getByLabel("Alamat (jalan atau rumah)").fill("Jl. Melati 7");
+	await save.click();
+	await expect(page.getByRole("link", { name: "Sutrisno" })).toBeVisible();
+	const saved = await stored(api, family.id);
+	expect(saved.address).toBe("Jl. Melati 7");
+	expect(saved.members.map((member) => member.name)).toEqual([
+		"Sutrisno",
+		"Wagiyem",
+	]);
+	expect(saved.members[0]?.id).toBe(theirs.members[0]?.id);
+});
+
+test("my version keeps the people of a first save whose answer was lost", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	await page.goto(newFamily(rt.id));
+	await page.getByLabel("Jumlah anggota").fill("2");
+	await typeHead(page, "Sutrisna");
+	await page.getByLabel("Nama anggota 2").fill("Wagiyem");
+	await page.getByLabel("L/P anggota 2").selectOption("female");
+	await page.getByLabel("Hubungan anggota 2").selectOption("wife");
+	await loseAnswer(page, FAMILIES, "POST");
+	const save = page.getByRole("button", { name: SAVE_NEXT });
+	await save.click();
+	await expect(page.getByRole("alert")).toContainText("Koneksi terputus");
+	const [row] = await familiesOf(api, rt.id);
+	const first = await stored(api, row?.id ?? "");
+	await api.put(getUpdateFamilyUrl(first.id), {
+		...first,
+		address: "Jl. Kenanga 1",
+	});
+
+	await page.getByLabel("Nama anggota 1").fill("Sutrisno");
+	await save.click();
+	await page.getByRole("button", { name: "Simpan perubahan saya" }).click();
+	await expect(page.getByLabel("Nama anggota 1")).toHaveValue("");
+	const saved = await stored(api, first.id);
+	expect(saved).toMatchObject({ address: null });
+	expect(saved.members.map(({ id, name }) => [id, name])).toEqual([
+		[first.members[0]?.id, "Sutrisno"],
+		[first.members[1]?.id, "Wagiyem"],
+	]);
+});
+
+test("a refused own version does not ask about the other one again", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	const family = await aFamily(api, rt.id, [
+		{ name: "Sutrisno", sex: "male", relationship: "head" },
+	]);
+	await page.goto(editFamily(family.id));
+	const address = page.getByLabel("Alamat (jalan atau rumah)");
+	await address.fill("NIK 9999 9912 0380 0001");
+	await api.put(getUpdateFamilyUrl(family.id), {
+		...(await stored(api, family.id)),
+		address: "Jl. Kenanga 1",
+	});
+	const save = page.getByRole("button", { name: "Simpan", exact: true });
+	await save.click();
+	// What stands in a field is checked after whose version it is.
+	await page.getByRole("button", { name: "Simpan perubahan saya" }).click();
+	await expect(page.getByText("Jangan tulis NIK atau nomor KK")).toBeVisible();
+	await address.fill("Jl. Melati 7");
+	await save.click();
+	await expect(page.getByRole("link", { name: "Sutrisno" })).toBeVisible();
+	expect((await stored(api, family.id)).address).toBe("Jl. Melati 7");
+});
+
+test("a list too narrow for its value shows the whole of it", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	await page.goto(newFamily(rt.id));
+	const person = page.getByRole("group", { name: "Anggota 1", exact: true });
+	await page
+		.getByLabel("Pendidikan anggota 1")
+		.selectOption({ label: "Akademi/Diploma III/Sarjana Muda" });
+	await expect(
+		person.locator("span", { hasText: "Akademi/Diploma III/Sarjana Muda" }),
+	).toBeVisible();
+	// Rows that hold something stay, and the form says so.
+	await page.getByLabel("Jumlah anggota").fill("2");
+	await page.getByLabel("Nama anggota 2").fill("Wagiyem");
+	await page.getByLabel("Jumlah anggota").fill("1");
+	await page.keyboard.press("Tab");
+	await expect(page.getByText("Baris yang berisi tidak dihapus")).toBeVisible();
+	await expect(page.getByLabel("Nama anggota 2")).toHaveValue("Wagiyem");
+});
+
+test("an RT closed meanwhile does not take the open form with it", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	await page.goto(newFamily(rt.id));
+	await typeHead(page, "Sutrisno");
+	await api.post(getDeactivateRegionUnitUrl(rt.id));
+	const read = page.waitForResponse("**/api/admin/population/progress");
+	// Coming back to the tab reads the counts again.
+	await page.evaluate(() =>
+		window.dispatchEvent(new Event("visibilitychange")),
+	);
+	await read;
+	await page.getByRole("button", { name: SAVE_NEXT }).click();
+	await expect(page.getByRole("alert")).toHaveText("RT ini nonaktif.");
+	await expect(page.getByLabel("Nama anggota 1")).toHaveValue("Sutrisno");
+});
+
 test("opening a Family's form reveals its numbers once, and no address or title names it", async ({
 	page,
 }) => {
@@ -512,6 +779,24 @@ test("an RT is printed, ticked, and marked once a Family changes", async ({
 	await page.getByRole("button", { name: "Tandai diperiksa lagi" }).click();
 	await expect(changed).toHaveCount(0);
 	await expect(tick).toBeChecked();
+
+	// Taking it back loses the time of the check, so it asks.
+	await tick.click();
+	const ask = page.getByRole("dialog", {
+		name: "Cabut tanda sudah diperiksa?",
+	});
+	await ask.getByRole("button", { name: "Batal" }).click();
+	await expect(tick).toBeChecked();
+	await page
+		.getByRole("navigation", { name: "Breadcrumb" })
+		.getByRole("link", { name: "Data awal" })
+		.click();
+	const row = page.getByRole("row").filter({ hasText: rt.label });
+	await expect(row.getByText(/^Sudah, hari ini \d\d\.\d\d$/)).toBeVisible();
+	await row.getByRole("link", { name: rt.label }).click();
+	await tick.click();
+	await ask.getByRole("button", { name: "Cabut tanda" }).click();
+	await expect(tick).not.toBeChecked();
 });
 
 test("without an RT, Data awal leads to Wilayah", async ({ page }) => {
@@ -529,14 +814,32 @@ test("without an RT, Data awal leads to Wilayah", async ({ page }) => {
 test("the home screen shows the RTs that are not checked yet", async ({
 	page,
 }) => {
-	await anRt(await arrange(page.request));
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	await aFamily(api, rt.id, [
+		{ name: "Sutrisno", sex: "male", relationship: "head" },
+	]);
+	// Nothing is there to check in this one.
+	const empty = await anRt(api);
+	// Only these two, since the card has room for the first few.
+	await page.route("**/api/admin/dashboard", async (route) => {
+		const response = await route.fetch();
+		const json = (await response.json()) as Dashboard;
+		const rts = json.population?.rts.filter(({ place }) =>
+			[rt.id, empty.id].includes(place.rt_id),
+		);
+		await route.fulfill({
+			response,
+			json: { ...json, population: { ...json.population, rts } },
+		});
+	});
 	await page.goto("/admin");
 	const card = page.getByRole("region", { name: "Data awal penduduk" });
-	await card
-		.getByRole("link", { name: /^RT \d{3}/ })
-		.first()
-		.click();
-	await expect(page).toHaveURL(/\/admin\/kependudukan\/data-awal\/rt\//);
+	await expect(card.getByRole("link", { name: /^RT/ })).toHaveText([rt.label]);
+	await card.getByRole("link", { name: rt.label }).click();
+	await expect(page).toHaveURL(
+		new RegExp(`/admin/kependudukan/data-awal/rt/${rt.id}$`),
+	);
 });
 
 for (const width of [1280, 390]) {
