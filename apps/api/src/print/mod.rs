@@ -42,10 +42,33 @@ pub fn parts_of<T: Serialize>(rows: &[T]) -> Vec<Value> {
     rows.chunks(PART_ROWS).map(part).collect()
 }
 
+/// The data of a print made of blocks that stay together, such as a Family
+/// each, as `{"blocks": [...]}`: whole blocks fill a part until the next would
+/// pass [`PART_ROWS`], counting what `rows` says each holds. A block larger
+/// than that has a part to itself. As with [`parts_of`], an empty list is one
+/// part.
+pub fn parts_of_blocks<T: Serialize>(blocks: &[T], rows: impl Fn(&T) -> usize) -> Vec<Value> {
+    let part = |blocks: &[T]| json!({ "blocks": blocks });
+    let mut parts = Vec::new();
+    let (mut start, mut held) = (0, 0);
+    for (index, block) in blocks.iter().enumerate() {
+        let more = rows(block);
+        if index > start && held + more > PART_ROWS {
+            parts.push(part(&blocks[start..index]));
+            (start, held) = (index, 0);
+        }
+        held += more;
+    }
+    parts.push(part(&blocks[start..]));
+    parts
+}
+
 /// Which file under `layouts/` draws the print.
 #[derive(Debug, Clone, Copy)]
 pub enum Layout {
     Sample,
+    /// One RT's Families, for its head to check on paper.
+    CheckList,
     /// Has one page more once the total is known.
     #[cfg(test)]
     Uneven,
@@ -55,6 +78,7 @@ impl Layout {
     fn source(self) -> &'static str {
         match self {
             Self::Sample => include_str!("layouts/sample.typ"),
+            Self::CheckList => include_str!("layouts/check-list.typ"),
             #[cfg(test)]
             Self::Uneven => r#"#if json("/head.json").total_pages > 0 [a #pagebreak() b] else [a]"#,
         }
@@ -62,7 +86,7 @@ impl Layout {
 }
 
 /// The size of the paper; each layout fixes its own orientation.
-#[derive(Debug, Clone, Copy, Default, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Paper {
     #[default]

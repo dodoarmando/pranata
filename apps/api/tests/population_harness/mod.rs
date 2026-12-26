@@ -37,7 +37,9 @@ const PREFIX: &str = "/api/admin/population/";
 pub struct Reply {
     pub status: StatusCode,
     pub headers: HeaderMap,
+    /// `null` when the answer is not JSON.
     pub body: Value,
+    pub bytes: Vec<u8>,
 }
 
 /// A signed-in browser: the session cookie and its CSRF token.
@@ -378,6 +380,7 @@ impl Harness {
             status: parts.status,
             headers: parts.headers,
             body: serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+            bytes: bytes.to_vec(),
         }
     }
 }

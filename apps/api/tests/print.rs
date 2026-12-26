@@ -3,7 +3,9 @@
 mod common;
 
 use common::{assert_golden, pdf_text};
-use pranata::print::{Layout, PART_ROWS, Paper, Print, PrintHead, Printer, head, parts_of};
+use pranata::print::{
+    Layout, PART_ROWS, Paper, Print, PrintHead, Printer, head, parts_of, parts_of_blocks,
+};
 use pranata::region_codes::VillageCode;
 use pranata::village::{self, SetupChoices};
 use sqlx::PgPool;
@@ -119,6 +121,25 @@ fn rows_are_cut_into_parts_a_print_can_afford() {
         .collect();
     assert_eq!(sizes, [PART_ROWS, PART_ROWS, 1]);
     assert_eq!(parts[1]["rows"][0], PART_ROWS);
+}
+
+#[test]
+fn blocks_fill_a_part_without_being_cut() {
+    // Each block is as many rows as its number says.
+    let sizes = |blocks: &[usize]| -> Vec<Vec<usize>> {
+        parts_of_blocks(blocks, |rows| *rows)
+            .iter()
+            .map(|part| serde_json::from_value(part["blocks"].clone()).unwrap())
+            .collect()
+    };
+    assert_eq!(sizes(&[100, 150, 1]), [vec![100, 150], vec![1]]);
+    assert_eq!(sizes(&[100, 151, 99]), [vec![100], vec![151, 99]]);
+    // One that no part holds has its own.
+    assert_eq!(
+        sizes(&[1, PART_ROWS + 1, 1]),
+        [vec![1], vec![PART_ROWS + 1], vec![1]]
+    );
+    assert_eq!(sizes(&[]), [Vec::<usize>::new()]);
 }
 
 #[tokio::test]
