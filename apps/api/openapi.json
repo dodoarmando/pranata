@@ -7978,6 +7978,102 @@
 				]
 			}
 		},
+		"/api/admin/population/import/check": {
+			"post": {
+				"tags": ["population"],
+				"summary": "Say what would happen to each Family of a file. It writes nothing, and the\nfile is not kept.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 409 `population_locked`; 413 `file_too_large`; 422\n`validation_failed`.",
+				"operationId": "checkImport",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"multipart/form-data": {
+							"schema": {
+								"$ref": "#/components/schemas/ImportForm"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "What the file holds, with a line per problem",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ImportReport"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Baseline is locked (code population_locked)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"413": {
+						"description": "Over 10 MB (code file_too_large)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A file that cannot be taken (code validation_failed; codes of field file: required, invalid_multipart, file_unreadable, layout_unknown, columns_missing, number_stored_as_number, too_many_rows; of field choices: invalid)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/population/lists": {
 			"get": {
 				"tags": ["population"],
@@ -16219,6 +16315,108 @@
 					"other"
 				]
 			},
+			"DraftMember": {
+				"type": "object",
+				"properties": {
+					"birth_date": {
+						"type": ["string", "null"],
+						"description": "`YYYY-MM-DD`, or as the file has it when it cannot be read."
+					},
+					"birth_place": {
+						"type": ["string", "null"]
+					},
+					"citizenship": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/Citizenship"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"education": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/Education"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"father_name": {
+						"type": ["string", "null"]
+					},
+					"marital_status": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/MaritalStatus"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"mother_name": {
+						"type": ["string", "null"]
+					},
+					"name": {
+						"type": ["string", "null"]
+					},
+					"nik": {
+						"type": ["string", "null"],
+						"description": "As the file has it, also with too few digits; `null` when the file does\nnot say whose it is."
+					},
+					"notes": {
+						"type": ["string", "null"]
+					},
+					"occupation": {
+						"type": ["integer", "null"],
+						"format": "int32"
+					},
+					"reads": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/Reads"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"relationship": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/Relationship"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"religion": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/Religion"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"sex": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/Sex"
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				}
+			},
 			"Edition": {
 				"type": "object",
 				"description": "An Edition as the admin screen shows it.",
@@ -16546,6 +16744,32 @@
 						"type": "string",
 						"format": "date-time",
 						"description": "Opaque value; send back exactly as received."
+					}
+				}
+			},
+			"FamilyDraft": {
+				"type": "object",
+				"description": "What the file holds of a refused Family, for the family form: a\n[`FamilyInput`](super::families::FamilyInput) of which every field may be\nmissing. Whoever opens it makes up the ids.",
+				"required": ["members"],
+				"properties": {
+					"address": {
+						"type": ["string", "null"]
+					},
+					"card_number": {
+						"type": ["string", "null"],
+						"description": "As the file has it, also with too few digits."
+					},
+					"members": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/DraftMember"
+						},
+						"description": "In the order of the file."
+					},
+					"rt_id": {
+						"type": ["string", "null"],
+						"format": "uuid",
+						"description": "`null` unless it is an RT in use."
 					}
 				}
 			},
@@ -16984,6 +17208,155 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"ImportChoice": {
+				"type": "object",
+				"description": "What a User says that a word means.",
+				"required": ["list", "text", "value"],
+				"properties": {
+					"list": {
+						"$ref": "#/components/schemas/WordList"
+					},
+					"text": {
+						"type": "string",
+						"description": "The `text` of an unknown word."
+					},
+					"value": {
+						"type": "string",
+						"description": "A value of the list; an occupation's number, a Hamlet's id."
+					}
+				},
+				"additionalProperties": false
+			},
+			"ImportCode": {
+				"type": "string",
+				"description": "What an import has to say about a person or a Family.",
+				"enum": [
+					"head_missing",
+					"head_twice",
+					"two_places",
+					"rt_unknown",
+					"rt_inactive",
+					"hamlet_unknown",
+					"name_missing",
+					"sex_unknown",
+					"relationship_unknown",
+					"too_many_members",
+					"nik_recorded",
+					"head_recorded",
+					"nik_digits",
+					"nik_twice",
+					"nik_is_card_number",
+					"card_number_digits",
+					"birth_date_unreadable",
+					"birth_date_future",
+					"number_in_text",
+					"text_too_long",
+					"nik_birth_date",
+					"nik_sex",
+					"hamlet_differs"
+				]
+			},
+			"ImportForm": {
+				"type": "object",
+				"description": "The multipart form of an import.",
+				"required": ["file"],
+				"properties": {
+					"choices": {
+						"type": ["string", "null"],
+						"description": "What the unknown words of an earlier check mean: a JSON list of\n`ImportChoice`."
+					},
+					"file": {
+						"type": "string",
+						"format": "binary",
+						"description": "The list as Prodeskel exports it, at most 10 MB."
+					}
+				}
+			},
+			"ImportLayout": {
+				"type": "string",
+				"description": "Whose list a file is.",
+				"enum": ["prodeskel", "open_sid", "siak"]
+			},
+			"ImportLine": {
+				"type": "object",
+				"required": ["row", "code"],
+				"properties": {
+					"code": {
+						"$ref": "#/components/schemas/ImportCode"
+					},
+					"name": {
+						"type": ["string", "null"],
+						"description": "The person in that row, which for a whole Family is its first."
+					},
+					"row": {
+						"type": "integer",
+						"format": "int32",
+						"description": "As the spreadsheet counts its rows.",
+						"minimum": 0
+					}
+				}
+			},
+			"ImportReport": {
+				"type": "object",
+				"description": "What a file holds and what happens to it.",
+				"required": [
+					"layout",
+					"people",
+					"families",
+					"ready",
+					"already_recorded",
+					"words",
+					"notes",
+					"refused"
+				],
+				"properties": {
+					"already_recorded": {
+						"type": "integer",
+						"format": "int32",
+						"description": "Families that are recorded already and left alone.",
+						"minimum": 0
+					},
+					"families": {
+						"type": "integer",
+						"format": "int32",
+						"minimum": 0
+					},
+					"layout": {
+						"$ref": "#/components/schemas/ImportLayout"
+					},
+					"notes": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/ImportLine"
+						},
+						"description": "About Families that are taken over: something is left empty or worth a\nlook."
+					},
+					"people": {
+						"type": "integer",
+						"format": "int32",
+						"description": "In the file.",
+						"minimum": 0
+					},
+					"ready": {
+						"type": "integer",
+						"format": "int32",
+						"description": "Families that would be taken over; after the take-over, those that were.",
+						"minimum": 0
+					},
+					"refused": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/RefusedFamily"
+						}
+					},
+					"words": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/UnknownWord"
+						}
+					}
+				}
 			},
 			"ImportantContact": {
 				"type": "object",
@@ -20551,6 +20924,36 @@
 					}
 				}
 			},
+			"RefusedFamily": {
+				"type": "object",
+				"description": "A Family that is not taken over, to be typed.",
+				"required": ["row", "place", "problems", "draft"],
+				"properties": {
+					"draft": {
+						"$ref": "#/components/schemas/FamilyDraft"
+					},
+					"head_name": {
+						"type": ["string", "null"]
+					},
+					"place": {
+						"type": "string",
+						"description": "As the file has it."
+					},
+					"problems": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/ImportLine"
+						},
+						"description": "What stops it, then what else is worth a look."
+					},
+					"row": {
+						"type": "integer",
+						"format": "int32",
+						"description": "Its first row.",
+						"minimum": 0
+					}
+				}
+			},
 			"RegionChild": {
 				"type": "object",
 				"description": "The unit a child was added to the tree as.",
@@ -21473,6 +21876,30 @@
 				},
 				"additionalProperties": false
 			},
+			"UnknownWord": {
+				"type": "object",
+				"description": "A word that nobody matched yet, once, however many rows have it.",
+				"required": ["list", "text", "people"],
+				"properties": {
+					"list": {
+						"$ref": "#/components/schemas/WordList"
+					},
+					"people": {
+						"type": "integer",
+						"format": "int32",
+						"description": "How many people have it.",
+						"minimum": 0
+					},
+					"suggested": {
+						"type": ["string", "null"],
+						"description": "The value that is probably meant, for the User to confirm."
+					},
+					"text": {
+						"type": "string",
+						"description": "As the first row with it spells it."
+					}
+				}
+			},
 			"UpdateUserRequest": {
 				"type": "object",
 				"description": "An edit of a User. A missing field stays as it is. The username never\nchanges, so a `username` field is rejected.",
@@ -21931,6 +22358,19 @@
 				"type": "string",
 				"description": "Which side of now an Event lies on.",
 				"enum": ["upcoming", "past"]
+			},
+			"WordList": {
+				"type": "string",
+				"description": "The lists whose words a file may spell its own way.",
+				"enum": [
+					"hamlet",
+					"relationship",
+					"religion",
+					"education",
+					"occupation",
+					"marital_status",
+					"citizenship"
+				]
 			}
 		},
 		"securitySchemes": {

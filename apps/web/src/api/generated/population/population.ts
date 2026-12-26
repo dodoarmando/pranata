@@ -28,6 +28,8 @@ import type {
   FamilyDetail,
   FamilyInput,
   FamilyRow,
+  ImportForm,
+  ImportReport,
   LookupInput,
   LookupResult,
   PaperInput,
@@ -533,6 +535,94 @@ export const useRevealFamily = <TError = ErrorType<Problem>,
         TContext
       > => {
       return useMutation(getRevealFamilyMutationOptions(options), queryClient);
+    }
+    export const getCheckImportUrl = () => {
+
+
+
+
+  return `/api/admin/population/import/check`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 409 `population_locked`; 413 `file_too_large`; 422
+ * `validation_failed`.
+ * @summary Say what would happen to each Family of a file. It writes nothing, and the
+file is not kept.
+ */
+export const checkImport = async (importForm: ImportForm, options?: Parameters<typeof apiFetch>[1]): Promise<ImportReport> => {
+    const formData = new FormData();
+if(importForm.choices !== undefined && importForm.choices !== null) {
+ formData.append(`choices`, importForm.choices);
+ }
+formData.append(`file`, importForm.file);
+
+  return apiFetch<ImportReport>(getCheckImportUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getCheckImportMutationKey = () => ['checkImport'] as const;
+
+export const getCheckImportMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkImport>>, TError,CheckImportMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkImport>>, TError,CheckImportMutationVariables, TContext> => {
+
+const mutationKey = getCheckImportMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkImport>>, CheckImportMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  checkImport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckImportMutationResult = NonNullable<Awaited<ReturnType<typeof checkImport>>>
+    export type CheckImportMutationBody = BodyType<ImportForm>
+    export type CheckImportMutationError = ErrorType<Problem>
+    export type CheckImportMutationVariables = {data: BodyType<ImportForm>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 409 `population_locked`; 413 `file_too_large`; 422
+ * `validation_failed`.
+ * @summary Say what would happen to each Family of a file. It writes nothing, and the
+file is not kept.
+ */
+export const useCheckImport = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkImport>>, TError,CheckImportMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkImport>>,
+        TError,
+        CheckImportMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCheckImportMutationOptions(options), queryClient);
     }
     export const getGetPopulationListsUrl = () => {
 
