@@ -1,10 +1,17 @@
 import { TrashIcon } from "lucide-react";
-import { type ComponentProps, memo, type ReactNode } from "react";
+import {
+	type ComponentProps,
+	memo,
+	type ReactNode,
+	useLayoutEffect,
+	useState,
+} from "react";
 import {
 	type FieldErrors,
 	type MemberDraft,
 	typedNumber,
 } from "@/admin/population/family-draft";
+import { RecordedLink, recordedAt } from "@/admin/population/recorded-family";
 import {
 	type Lookup,
 	nameQuery,
@@ -17,7 +24,6 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { messageFor } from "@/lib/errors";
 import { nikMismatch } from "@/lib/nik";
-import { rtLabel } from "@/lib/region-labels";
 import { parseTypedDate } from "@/lib/typed-date";
 import { cn } from "@/lib/utils";
 
@@ -44,34 +50,43 @@ const LABELS: Record<Field, string> = {
 
 type ListField = Extract<Field, keyof PopulationLists>;
 
-/** The `<option>`s of every list, made once: a long form has hundreds. */
-export type ListOptions = Record<ListField, ReactNode>;
+/**
+ * Every list as its `<option>`s, made once because a long form has hundreds,
+ * and the words of each value.
+ */
+export type ListOptions = Record<
+	ListField,
+	{ options: ReactNode; labels: ReadonlyMap<string, string> }
+>;
 
 export function listOptions(lists: PopulationLists): ListOptions {
-	const options = (choices: { value: string | number; label: string }[]) => [
-		<option key="" value="" />,
-		...choices.map(({ value, label }) => (
-			<option key={value} value={value}>
-				{label}
-			</option>
-		)),
-	];
+	const list = (choices: { value: string | number; label: string }[]) => ({
+		options: [
+			<option key="" value="" />,
+			...choices.map(({ value, label }) => (
+				<option key={value} value={value}>
+					{label}
+				</option>
+			)),
+		],
+		labels: new Map(choices.map(({ value, label }) => [String(value), label])),
+	});
 	return {
 		// "L" and "P", as the card has them: the column is as narrow as there.
-		sex: options([
+		sex: list([
 			{ value: "male", label: "L" },
 			{ value: "female", label: "P" },
 		]),
-		religion: options(lists.religion),
-		education: options(lists.education),
-		occupation: options(lists.occupation),
+		religion: list(lists.religion),
+		education: list(lists.education),
+		occupation: list(lists.occupation),
 		// Only an import sets "Janda/Duda" (D-74); a row that has it adds it.
-		marital_status: options(
+		marital_status: list(
 			lists.marital_status.filter(({ value }) => value !== "ended"),
 		),
-		relationship: options(lists.relationship),
-		citizenship: options(lists.citizenship),
-		reads: options(lists.reads),
+		relationship: list(lists.relationship),
+		citizenship: list(lists.citizenship),
+		reads: list(lists.reads),
 	};
 }
 
@@ -95,14 +110,8 @@ interface Message {
 	text: string;
 	// What the API will refuse, against what only needs a second look.
 	refused: boolean;
-}
-
-/** "Sudah tercatat di keluarga Sutrisno, RT 003 RW 001" */
-export function recordedAt({ family }: LookupMatch, term: string): string {
-	const whose = family.head_name
-		? `keluarga ${family.head_name}`
-		: "keluarga tanpa kepala";
-	return `tercatat di ${whose}, ${rtLabel(family.place, term)}`;
+	// The Family it is about.
+	match?: LookupMatch;
 }
 
 // An id has no spaces.
@@ -131,8 +140,9 @@ function messagesOf(
 	for (const match of taken) {
 		messages.push({
 			field: "nik",
-			text: `NIK: Sudah ${recordedAt(match, term)}`,
+			text: `NIK: Sudah ${recordedAt(match, term)}.`,
 			refused: true,
+			match,
 		});
 	}
 	for (const match of found(nameQuery(member))) {
@@ -142,6 +152,7 @@ function messagesOf(
 			field: "name",
 			text: `Nama dan tanggal lahir yang sama sudah ${recordedAt(match, term)}. Periksa apakah ini orang yang sama.`,
 			refused: false,
+			match,
 		});
 	}
 	const differs = nikMismatch(
@@ -188,7 +199,7 @@ export function GridHead({
 // The two tables of the family card. Below 60rem the columns do not fit, and
 // each row becomes a block with its fields two by two, in the same order.
 export const PERSON_COLUMNS =
-	"@[60rem]:grid @[60rem]:grid-cols-[1.5rem_minmax(8.5rem,1.5fr)_10.25rem_3.5rem_minmax(6rem,1fr)_7rem_minmax(5.5rem,0.8fr)_minmax(7rem,1.1fr)_minmax(7rem,1.1fr)]";
+	"@[60rem]:grid @[60rem]:grid-cols-[1.5rem_minmax(8.25rem,1.4fr)_10.25rem_3.5rem_minmax(5.5rem,0.9fr)_7rem_minmax(5.25rem,0.8fr)_minmax(8rem,1.5fr)_minmax(8.5rem,1.6fr)]";
 export const FAMILY_COLUMNS =
 	"@[60rem]:grid @[60rem]:grid-cols-[1.5rem_minmax(8.5rem,1.5fr)_8.75rem_minmax(9rem,1fr)_8.75rem_minmax(7rem,1.5fr)_minmax(7rem,1.5fr)_2.25rem]";
 export const EXTRA_COLUMNS =
@@ -229,11 +240,14 @@ function Row({
 	children: ReactNode;
 }>) {
 	return (
-		<li className="border-b px-3 py-3 last:border-0 @[60rem]:px-2 @[60rem]:py-1.5">
+		<li
+			data-recorded-scope=""
+			className="border-b px-3 py-3 last:border-0 @[60rem]:px-2 @[60rem]:py-1.5"
+		>
 			<fieldset
 				aria-label={who}
 				className={cn(
-					"grid grid-cols-2 items-end gap-3 @[36rem]:grid-cols-4 @[60rem]:items-center @[60rem]:gap-1",
+					"grid grid-cols-2 items-start gap-3 @[36rem]:grid-cols-4 @[60rem]:gap-1",
 					columns,
 				)}
 			>
@@ -244,13 +258,19 @@ function Row({
 				role="status"
 				className="grid gap-0.5 text-sm not-empty:mt-1.5 @[60rem]:pl-7"
 			>
-				{messages.map(({ field, text, refused }) => (
+				{messages.map(({ field, text, refused, match }) => (
 					<p
 						key={`${field} ${text}`}
 						id={messageId(index, text)}
 						className={refused ? "text-destructive" : "text-warning"}
 					>
 						{text}
+						{match ? (
+							<>
+								{" "}
+								<RecordedLink match={match} />
+							</>
+						) : null}
 					</p>
 				))}
 			</div>
@@ -308,6 +328,56 @@ function Cell({
 // scrolled to.
 const CONTROL = "scroll-mt-16 scroll-mb-24 @[60rem]:px-2";
 
+let canvas: CanvasRenderingContext2D | null = null;
+
+function widthOf(text: string, font: string): number {
+	canvas ??= document.createElement("canvas").getContext("2d");
+	if (!canvas) return 0;
+	canvas.font = font;
+	return canvas.measureText(text).width;
+}
+
+// An input tells how long its text is. A list does not, so its text is
+// measured, a little too wide rather than too narrow.
+function isCut(control: HTMLElement, text: string): boolean {
+	if (control instanceof HTMLInputElement) {
+		return control.scrollWidth > control.clientWidth;
+	}
+	const { font, paddingLeft, paddingRight } = getComputedStyle(control);
+	const room =
+		control.clientWidth -
+		Number.parseFloat(paddingLeft) -
+		Number.parseFloat(paddingRight);
+	return widthOf(text, font) > room;
+}
+
+// The whole of a value whose field is too narrow for it, under the field.
+// "Karyawan BUMN" and "Karyawan BUMD" would look the same, and a wrong choice
+// could not be seen against the card.
+function FullText({ of, text }: Readonly<{ of: string; text: string }>) {
+	const [cut, setCut] = useState(false);
+	useLayoutEffect(() => {
+		const control = document.getElementById(of);
+		if (!control || !text) {
+			setCut(false);
+			return;
+		}
+		const measure = () => setCut(isCut(control, text));
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(control);
+		return () => observer.disconnect();
+	}, [of, text]);
+	return cut ? (
+		<span
+			aria-hidden="true"
+			className="-mt-0.5 text-xs/snug wrap-anywhere text-muted-foreground @[60rem]:px-1"
+		>
+			{text}
+		</span>
+	) : null;
+}
+
 function TextCell({
 	row,
 	field,
@@ -328,6 +398,7 @@ function TextCell({
 				spellCheck={false}
 				{...props}
 			/>
+			<FullText of={`members.${row.index}.${field}`} text={row.member[field]} />
 		</Cell>
 	);
 }
@@ -336,22 +407,28 @@ function ListCell({
 	row,
 	field,
 	messages,
-	children,
 }: Readonly<{
 	row: RowProps;
 	field: ListField;
 	messages: readonly Message[];
-	children?: ReactNode;
 }>) {
+	const { options, labels } = row.options[field];
+	const value = row.member[field];
+	// A value the list does not offer, which a row can only keep.
+	const kept = value === "ended" ? "Janda/Duda" : null;
 	return (
 		<Cell field={field} index={row.index}>
 			<NativeSelect
 				{...control(row, field, messages)}
 				className={cn(CONTROL, "@[60rem]:pr-6")}
 			>
-				{row.options[field]}
-				{children}
+				{options}
+				{kept ? <option value={value}>{kept}</option> : null}
 			</NativeSelect>
+			<FullText
+				of={`members.${row.index}.${field}`}
+				text={kept ?? labels.get(value) ?? ""}
+			/>
 		</Cell>
 	);
 }
@@ -384,7 +461,7 @@ export const PersonRow = memo(function PersonRow(row: RowProps) {
 			messages={messages}
 			index={index}
 		>
-			<span className="col-span-full text-sm font-medium @[60rem]:col-span-1 @[60rem]:text-center @[60rem]:font-normal @[60rem]:text-muted-foreground">
+			<span className="col-span-full text-sm font-medium @[60rem]:col-span-1 @[60rem]:text-center @[60rem]:leading-9 @[60rem]:font-normal @[60rem]:text-muted-foreground">
 				<span className="@[60rem]:hidden">Anggota </span>
 				{index + 1}
 			</span>
@@ -435,12 +512,12 @@ export const FamilyRow = memo(function FamilyRow(row: RowProps) {
 			messages={messages}
 			index={index}
 		>
-			<span className="hidden text-center text-sm text-muted-foreground @[60rem]:block">
+			<span className="hidden text-center text-sm leading-9 text-muted-foreground @[60rem]:block">
 				{index + 1}
 			</span>
 			<span
 				className={cn(
-					"truncate text-sm font-medium @[60rem]:col-span-1 @[60rem]:px-1",
+					"self-center text-sm font-medium wrap-anywhere @[60rem]:col-span-1 @[60rem]:px-1",
 					// Beside its button, or alone on the line.
 					onRemove ? "@[36rem]:col-span-3" : "col-span-full",
 				)}
@@ -464,11 +541,7 @@ export const FamilyRow = memo(function FamilyRow(row: RowProps) {
 					<TrashIcon aria-hidden="true" />
 				</Button>
 			) : null}
-			<ListCell {...cell} field="marital_status">
-				{member.marital_status === "ended" ? (
-					<option value="ended">Janda/Duda</option>
-				) : null}
-			</ListCell>
+			<ListCell {...cell} field="marital_status" />
 			<ListCell {...cell} field="relationship" />
 			<ListCell {...cell} field="citizenship" />
 			<TextCell {...cell} field="father_name" />
@@ -491,10 +564,10 @@ export const ExtraRow = memo(function ExtraRow(row: RowProps) {
 			messages={messages}
 			index={index}
 		>
-			<span className="hidden text-center text-sm text-muted-foreground @[60rem]:block">
+			<span className="hidden text-center text-sm leading-9 text-muted-foreground @[60rem]:block">
 				{index + 1}
 			</span>
-			<span className="col-span-full truncate text-sm font-medium @[60rem]:col-span-1 @[60rem]:px-1">
+			<span className="col-span-full self-center text-sm font-medium wrap-anywhere @[60rem]:col-span-1 @[60rem]:px-1">
 				{nameOf(member, index)}
 			</span>
 			<ListCell {...cell} field="reads" />
