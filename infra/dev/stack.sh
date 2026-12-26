@@ -11,7 +11,8 @@
 #                                        version's images (ghcr.io), on the same database
 #
 # Env: PRANATA_IMAGE_TAG (default local), PRANATA_E2E_PORT (default 8443;
-# 8444 with --no-init).
+# 8444 with --no-init), PRANATA_RESIDENT_DATA (default demo; off with --no-init,
+# as on an Installation that holds no residents, D-65).
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -26,9 +27,11 @@ tag="${PRANATA_IMAGE_TAG:-local}"
 if [ "$variant" = "noinit" ]; then
     pod="pranata-e2e-noinit"
     port="${PRANATA_E2E_NOINIT_PORT:-8444}"
+    resident_data="${PRANATA_RESIDENT_DATA:-off}"
 else
     pod="pranata-e2e"
     port="${PRANATA_E2E_PORT:-8443}"
+    resident_data="${PRANATA_RESIDENT_DATA:-demo}"
 fi
 origin="https://localhost:$port"
 out_dir="$root/target/e2e"
@@ -58,6 +61,7 @@ api_env=(
     -e "PRANATA_PURGE_TOKEN=$purge_token"
     -e "PRANATA_MEDIA_DIR=/media"
     -e "PRANATA_LISTEN=0.0.0.0:8080"
+    -e "PRANATA_RESIDENT_DATA=$resident_data"
 )
 
 owned_pod() {

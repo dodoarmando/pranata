@@ -5,6 +5,7 @@ import {
 } from "@tanstack/react-router";
 import { EyeIcon, EyeOffIcon, KeyRoundIcon } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
+import { forgetPopulation } from "@/admin/population/forget";
 import { errorCode } from "@/api/fetcher";
 import { useLogin } from "@/api/generated/auth/auth";
 import { useGetSignInPhotos } from "@/api/generated/public/public";
@@ -46,6 +47,8 @@ function SignInPage() {
 function SignIn() {
 	useEffect(() => {
 		document.title = "Masuk Pengelola Situs";
+		// However the last User's session ended.
+		forgetPopulation();
 	}, []);
 	const { ke } = Route.useSearch();
 	const router = useRouter();

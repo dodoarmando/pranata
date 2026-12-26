@@ -1,0 +1,66 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useRouteContext } from "@tanstack/react-router";
+import { type ReactNode, useEffect } from "react";
+import { AdminPage, PageError } from "@/admin/page";
+import { rememberClient } from "@/admin/population/forget";
+import { RequirePermission } from "@/admin/require-permission";
+import type { Permission } from "@/api/generated/model";
+import { Badge } from "@/components/ui/badge";
+import { messageFor } from "@/lib/errors";
+
+interface Head {
+	title: ReactNode;
+	description?: ReactNode;
+	actions?: ReactNode;
+	children: ReactNode;
+}
+
+/**
+ * The frame of every screen about residents. What `title`, `description`,
+ * `actions` and `children` read from the API they read themselves, so nothing
+ * is asked for without the Permission.
+ */
+export function PopulationScreen({
+	permission,
+	...head
+}: Readonly<Head & { permission: Permission }>) {
+	return (
+		<RequirePermission permission={permission}>
+			<Frame {...head} />
+		</RequirePermission>
+	);
+}
+
+function Frame({ title, description, actions, children }: Readonly<Head>) {
+	const { session } = useRouteContext({ from: "/admin" });
+	const client = useQueryClient();
+	useEffect(() => rememberClient(client), [client]);
+
+	if (session.resident_data === "off") {
+		return (
+			<AdminPage title={title}>
+				<PageError>{messageFor("resident_data_disabled")}</PageError>
+			</AdminPage>
+		);
+	}
+	return (
+		<AdminPage
+			title={
+				session.resident_data === "demo" ? (
+					<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+						{title}
+						<Badge variant="warning" className="tracking-normal">
+							Data contoh
+						</Badge>
+					</span>
+				) : (
+					title
+				)
+			}
+			description={description}
+			actions={actions}
+		>
+			{children}
+		</AdminPage>
+	);
+}

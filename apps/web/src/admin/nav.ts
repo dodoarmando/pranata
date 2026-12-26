@@ -3,6 +3,7 @@ import {
 	Building2Icon,
 	CalendarDaysIcon,
 	ChartColumnIncreasingIcon,
+	ClipboardListIcon,
 	ContactIcon,
 	FilesIcon,
 	FileTextIcon,
@@ -30,7 +31,7 @@ import {
 	UsersIcon,
 	WalletIcon,
 } from "lucide-react";
-import type { Permission } from "@/api/generated/model";
+import type { Permission, ResidentData } from "@/api/generated/model";
 
 // The routes the menu and the "new" buttons lead to.
 export type AdminPath =
@@ -41,6 +42,7 @@ export type AdminPath =
 	| "/admin/desa/lembaga"
 	| "/admin/desa/indeks-desa"
 	| "/admin/desa/pengaturan"
+	| "/admin/kependudukan/data-awal"
 	| "/admin/situs/hero"
 	| "/admin/situs/sambutan"
 	| "/admin/situs/berita"
@@ -67,6 +69,8 @@ interface Screen {
 	icon: LucideIcon;
 	// The page of the public site this screen feeds, for "Lihat situs".
 	site?: string;
+	// Another address whose screens belong to this item.
+	also?: string;
 }
 
 export interface NavItem extends Screen {
@@ -85,6 +89,8 @@ export interface NavGroup {
 	label: string;
 	icon: LucideIcon;
 	items: (NavItem | PlannedItem)[];
+	// About residents: gone while the Installation holds none (D-65).
+	residents?: true;
 }
 
 const planned = (...labels: string[]): PlannedItem[] =>
@@ -93,7 +99,7 @@ const planned = (...labels: string[]): PlannedItem[] =>
 const CONTENT: Permission[] = ["content.write", "content.publish"];
 
 // What staff open most often comes first: writing for the site, then what the
-// village sets once. Kependudukan and Surat belong to R2/R3. The groups fold,
+// village sets once. The rest of Kependudukan and Surat belong to R2/R3. The groups fold,
 // one open at a time, and minimised the menu shows nothing but their icons, so
 // each has one of its own.
 export const NAV: NavGroup[] = [
@@ -256,14 +262,23 @@ export const NAV: NavGroup[] = [
 	{
 		label: "Kependudukan",
 		icon: ContactIcon,
-		items: planned(
-			"Penduduk",
-			"Keluarga",
-			"Peristiwa",
-			"Rekap bulanan",
-			"Buku induk",
-			"Buku mutasi",
-		),
+		residents: true,
+		items: [
+			{
+				label: "Data awal",
+				icon: ClipboardListIcon,
+				to: "/admin/kependudukan/data-awal",
+				permission: "resident.read",
+			},
+			...planned(
+				"Penduduk",
+				"Keluarga",
+				"Peristiwa",
+				"Penduduk sementara",
+				"Rekap bulanan",
+				"Cetak buku dan daftar",
+			),
+		],
 	},
 	{
 		label: "Surat",
@@ -332,12 +347,15 @@ function allowed(
 }
 
 // Items the User lacks the Permission for are dropped, and so are groups left
-// with no enabled item.
+// with no enabled item. While `residentData` is off, so is every group about
+// residents.
 export function visibleNav(
 	permissions: readonly Permission[],
+	residentData: ResidentData,
 	groups: NavGroup[] = NAV,
 ): VisibleGroup[] {
 	return groups.flatMap((group) => {
+		if (group.residents && residentData === "off") return [];
 		const items = group.items.flatMap((item) => {
 			if (item.to === null || !allowed(item.permission, permissions)) return [];
 			const { permission: _, ...visible } = item;
@@ -356,6 +374,14 @@ export interface Place {
 	inside: boolean;
 }
 
+// Whether an address is an item's own or lies under it.
+export function leadsTo(item: VisibleItem, pathname: string): boolean {
+	return (
+		pathname === item.to ||
+		[item.to, item.also].some((path) => path && pathname.startsWith(`${path}/`))
+	);
+}
+
 // Where an address sits in the menu, or null for the home screen and for one
 // the menu does not lead to.
 export function placeOf(
@@ -364,7 +390,7 @@ export function placeOf(
 ): Place | null {
 	for (const group of groups) {
 		for (const item of group.items) {
-			if (pathname === item.to || pathname.startsWith(`${item.to}/`)) {
+			if (leadsTo(item, pathname)) {
 				return { group: group.label, item, inside: pathname !== item.to };
 			}
 		}

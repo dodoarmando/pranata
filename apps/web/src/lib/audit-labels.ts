@@ -1,4 +1,8 @@
-import type { AuditRow, ShownChange } from "@/api/generated/model";
+import type {
+	AuditRow,
+	ResidentData,
+	ShownChange,
+} from "@/api/generated/model";
 import { versionLabel } from "./apbdes";
 
 // Indonesian names for the `action` and `object_type` strings the API records
@@ -22,6 +26,16 @@ export const ACTION_LABELS: Record<string, string> = {
 	print: "Mencetak",
 	import: "Mengimpor",
 };
+
+// What only ever happens to residents' data.
+const RESIDENT_ACTIONS = ["reveal", "print", "import"];
+
+/** The actions the log can be filtered by: nothing about residents while off. */
+export function actionsToFilter(residentData: ResidentData): string[] {
+	return Object.keys(ACTION_LABELS).filter(
+		(action) => residentData !== "off" || !RESIDENT_ACTIONS.includes(action),
+	);
+}
 
 export const OBJECT_LABELS: Record<string, string> = {
 	user: "Pengguna",

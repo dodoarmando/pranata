@@ -8,6 +8,20 @@ export function hamletLabel(term: string, name: string): string {
 	return `${term} ${name}`;
 }
 
+/**
+ * An RT with what tells it apart from the others: "RT 003 RW 001", or
+ * "RT 003 Dusun Mawar" in a Village without RWs.
+ */
+export function rtLabel(
+	place: { rt: number; rw?: number | null; hamlet: string },
+	term: string,
+): string {
+	const within = place.rw
+		? `RW ${unitNumber(place.rw)}`
+		: hamletLabel(term, place.hamlet);
+	return `RT ${unitNumber(place.rt)} ${within}`;
+}
+
 /** The title of a Hamlet's head, e.g. "Kepala Banjar". */
 export function headTitle(term: string): string {
 	return `Kepala ${term}`;

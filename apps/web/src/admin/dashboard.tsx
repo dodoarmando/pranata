@@ -11,6 +11,7 @@ import type {
 	Dashboard,
 	EndingAnnouncement,
 	IncompleteItem,
+	Progress,
 	VillageCard,
 	WelcomeWarning,
 } from "@/api/generated/model";
@@ -23,7 +24,12 @@ import { formatAuditTime, MONTHS } from "@/lib/audit-time";
 import { KIND_LABELS } from "@/lib/content-labels";
 import { messageFor } from "@/lib/errors";
 import { pickVariant } from "@/lib/media";
-import { headTitle, regencyLabel } from "@/lib/region-labels";
+import {
+	hamletLabel,
+	headTitle,
+	regencyLabel,
+	rtLabel,
+} from "@/lib/region-labels";
 
 const LOGO_WIDTH = 96;
 
@@ -262,6 +268,63 @@ function Todos({
 	);
 }
 
+// The RTs still to be checked, as many as fit beside the rest.
+const RTS_SHOWN = 6;
+
+// How far the first data is (D-84), until the Baseline is locked.
+function InitialData({
+	progress,
+	term,
+}: Readonly<{ progress: Progress; term: string }>) {
+	const { rts } = progress;
+	const open = rts.filter((rt) => !rt.checked_at);
+	const more = open.length - RTS_SHOWN;
+	return (
+		<Panel
+			title="Data awal penduduk"
+			aside={
+				<Link
+					to="/admin/kependudukan/data-awal"
+					className="underline-offset-4 hover:underline"
+				>
+					Lihat semua RT
+				</Link>
+			}
+		>
+			{rts.length === 0 ? (
+				<p className="px-4 py-3 text-muted-foreground">
+					Isi RW dan RT di menu Wilayah dulu
+				</p>
+			) : open.length === 0 ? (
+				<p className="flex items-center gap-3 px-4 py-3 text-muted-foreground">
+					<CircleCheckIcon aria-hidden="true" className="size-4 shrink-0" />
+					Semua RT sudah diperiksa.
+				</p>
+			) : (
+				<ul className="divide-y">
+					{open.slice(0, RTS_SHOWN).map(({ place, families }) => (
+						<Todo
+							key={place.rt_id}
+							screen="/admin/kependudukan/data-awal"
+							link={{
+								to: "/admin/kependudukan/data-awal/rt/$rtId",
+								params: { rtId: place.rt_id },
+							}}
+							title={rtLabel(place, term)}
+							detail={`${hamletLabel(term, place.hamlet)} · ${families} KK terisi, belum diperiksa`}
+						/>
+					))}
+					{more > 0 ? (
+						<li className="px-4 py-3 text-muted-foreground">
+							Dan {more} RT lain yang belum diperiksa.
+						</li>
+					) : null}
+				</ul>
+			)}
+		</Panel>
+	);
+}
+
 function RecentChanges({
 	rows,
 	timeZone,
@@ -428,6 +491,12 @@ export function DashboardScreen({ user }: Readonly<{ user: CurrentUser }>) {
 							data={data}
 							publishes={user.permissions.includes("content.publish")}
 						/>
+						{data.population ? (
+							<InitialData
+								progress={data.population}
+								term={data.village?.hamlet_term ?? "Dusun"}
+							/>
+						) : null}
 						{data.recent_changes ? (
 							<RecentChanges rows={data.recent_changes} timeZone={timeZone} />
 						) : null}

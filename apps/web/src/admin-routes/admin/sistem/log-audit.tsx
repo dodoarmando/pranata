@@ -41,8 +41,8 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import {
-	ACTION_LABELS,
 	actionLabel,
+	actionsToFilter,
 	auditSubject,
 	changeValue,
 } from "@/lib/audit-labels";
@@ -288,9 +288,9 @@ function AuditLogPage() {
 	];
 	const actionItems = [
 		{ value: ALL, label: "Semua tindakan" },
-		...Object.entries(ACTION_LABELS).map(([value, label]) => ({
+		...actionsToFilter(session.resident_data).map((value) => ({
 			value,
-			label,
+			label: actionLabel(value),
 		})),
 	];
 	const timeZone = village.data?.time_zone ?? FALLBACK_TIME_ZONE;

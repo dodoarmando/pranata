@@ -32,7 +32,9 @@ test.use({
 test("every menu item opens its screen without axe violations", async ({
 	page,
 }) => {
-	const items = visibleNav(ALL_PERMISSIONS).flatMap((group) => group.items);
+	const items = visibleNav(ALL_PERMISSIONS, "demo").flatMap(
+		(group) => group.items,
+	);
 	expect(items.length).toBeGreaterThan(0);
 	const errors: string[] = [];
 	page.on("console", (message) => {
@@ -60,7 +62,7 @@ test("every menu item opens its screen without axe violations", async ({
 test("the menu is an accordion: one group open at a time, the current one first", async ({
 	page,
 }) => {
-	const groups = visibleNav(ALL_PERMISSIONS);
+	const groups = visibleNav(ALL_PERMISSIONS, "demo");
 	await page.goto("/admin/desa/peta");
 	const menu = page.getByRole("navigation", { name: "Menu admin" });
 	const group = (name: string) => menu.getByRole("button", { name });
@@ -99,7 +101,7 @@ test("the menu is an accordion: one group open at a time, the current one first"
 test("minimised, the menu is a rail of groups that open beside it, and stays so", async ({
 	page,
 }) => {
-	const groups = visibleNav(ALL_PERMISSIONS);
+	const groups = visibleNav(ALL_PERMISSIONS, "demo");
 	await page.goto("/admin");
 	const menu = page.getByRole("navigation", { name: "Menu admin" });
 	const content = menu.getByRole("button", { name: "Konten situs" });
@@ -188,7 +190,9 @@ test.describe("on a phone", () => {
 	});
 
 	test("no screen scrolls sideways", async ({ page }) => {
-		const items = visibleNav(ALL_PERMISSIONS).flatMap((group) => group.items);
+		const items = visibleNav(ALL_PERMISSIONS, "demo").flatMap(
+			(group) => group.items,
+		);
 		for (const path of ["/admin", ...items.map((item) => item.to)]) {
 			await page.goto(path);
 			await expect(page.getByRole("heading", { level: 1 }), path).toBeVisible();

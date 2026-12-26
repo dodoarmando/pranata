@@ -5,6 +5,7 @@ import { describe, expect, it } from "@rstest/core";
 import {
 	ACTION_LABELS,
 	actionLabel,
+	actionsToFilter,
 	auditSentence,
 	auditSubject,
 	changeValue,
@@ -529,5 +530,17 @@ describe("changeValue", () => {
 		expect(changeValue(change, "before")).toBe("—");
 		expect(changeValue(change, "after")).toBe('["a"]');
 		expect(changeValue({ ...change, after: "teks" }, "after")).toBe("teks");
+	});
+});
+
+describe("actionsToFilter", () => {
+	it("offers what only happens to residents when their data is on", () => {
+		const residents = ["reveal", "print", "import"];
+		const all = Object.keys(ACTION_LABELS);
+		expect(actionsToFilter("demo")).toEqual(all);
+		expect(actionsToFilter("real")).toEqual(all);
+		expect(actionsToFilter("off")).toEqual(
+			all.filter((action) => !residents.includes(action)),
+		);
 	});
 });
