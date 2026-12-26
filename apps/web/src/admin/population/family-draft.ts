@@ -234,28 +234,62 @@ export function sameFamily(stored: FamilyInput, sent: FamilyInput): boolean {
 	);
 }
 
-/**
- * The rows, with the ids their people got from a save whose answer was lost.
- * `keys` are those of the rows it sent, in the order of `stored`.
- */
-export function adoptIds(
-	members: readonly MemberDraft[],
-	keys: readonly string[],
-	stored: readonly MemberInput[],
-): MemberDraft[] {
-	return members.map((member) => {
-		const saved = stored[keys.indexOf(member.key)];
-		return member.id || !saved?.id ? member : { ...member, id: saved.id };
-	});
+/** A save that may have reached the API without its answer reaching us. */
+export interface Attempt {
+	// The rows it sent, in order.
+	keys: readonly string[];
+	input: FamilyInput;
 }
 
-/** The rows, with those as new whom another User removed from the Family. */
-export function knownIds(
+type Identity = Pick<MemberInput, "nik" | "name" | "birth_date">;
+
+// In one Family the same name and birth date is the same person, also while
+// the birth date is not known.
+const SAME: ((one: Identity, other: Identity) => boolean)[] = [
+	(one, other) => Boolean(one.nik) && one.nik === other.nik,
+	(one, other) =>
+		one.name.toLowerCase() === other.name.toLowerCase() &&
+		(one.birth_date ?? null) === (other.birth_date ?? null),
+];
+
+/**
+ * The rows, with the ids their people have in `stored`: someone recorded keeps
+ * their record and its history. A row whose id is not stored any more, or that
+ * never got one, is looked for by NIK and then by name and birth date, as it
+ * stands and as each of `attempts` sent it. Only who is not found is new.
+ */
+export function settleIds(
 	members: readonly MemberDraft[],
+	attempts: readonly Attempt[],
 	stored: readonly MemberInput[],
 ): MemberDraft[] {
-	const ids = new Set(stored.map((member) => member.id));
-	return members.map((member) =>
-		member.id && !ids.has(member.id) ? { ...member, id: null } : member,
-	);
+	const free = new Map(stored.map((member) => [member.id, member]));
+	const ids = members.map(({ id }) => (id && free.delete(id) ? id : null));
+	const identities = members.map((member): Identity[] => [
+		{
+			nik: typedNumber(member.nik) || null,
+			name: member.name.trim(),
+			birth_date: parseTypedDate(member.birth_date),
+		},
+		...attempts.flatMap(({ keys, input }) => {
+			const sent = input.members[keys.indexOf(member.key)];
+			return sent ? [sent] : [];
+		}),
+	]);
+	for (const same of SAME) {
+		members.forEach((_, index) => {
+			if (ids[index]) return;
+			for (const [id, other] of free) {
+				if (id && identities[index]?.some((one) => same(one, other))) {
+					ids[index] = id;
+					free.delete(id);
+					return;
+				}
+			}
+		});
+	}
+	return members.map((member, index) => {
+		const id = ids[index] ?? null;
+		return id === member.id ? member : { ...member, id };
+	});
 }

@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useDocumentTitle } from "@/admin/document-title";
 import { errorMessage } from "@/admin/government/error-message";
 import { PageError, PageLoading } from "@/admin/page";
@@ -23,6 +22,7 @@ function NewFamilyScreen() {
 			title="Tambah keluarga"
 			description={<RtTyped rtId={rtId} />}
 			permission="resident.write"
+			wide
 			actions={
 				<ButtonLink
 					variant="outline"
@@ -46,24 +46,25 @@ function NewFamily({ rtId }: Readonly<{ rtId: string }>) {
 	const { rt, query } = useRt(rtId);
 	// A saved Family makes room for the next one of the same RT.
 	const [draft, setDraft] = useState(() => emptyDraft(rtId));
-	if (!query.data) {
+	// The RT as it was found first: the counts are read again after each save,
+	// and an RT closed meanwhile must not take the open form with it.
+	const [place, setPlace] = useState(rt?.place);
+	if (!place && rt) setPlace(rt.place);
+	if (!place && !query.data) {
 		return query.isError ? (
 			<PageError>{errorMessage(query.error)}</PageError>
 		) : (
 			<PageLoading />
 		);
 	}
-	if (!rt) return <PageError>{messageFor("rt_unknown")}</PageError>;
+	if (!place) return <PageError>{messageFor("rt_unknown")}</PageError>;
 	return (
 		<FamilyForm
 			key={draft.id}
-			rt={rt.place}
+			rt={place}
 			initial={draft}
 			familyId={null}
-			onSaved={() => {
-				toast.success("Keluarga tersimpan.");
-				setDraft(emptyDraft(rtId));
-			}}
+			onSaved={() => setDraft(emptyDraft(rtId))}
 		/>
 	);
 }

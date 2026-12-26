@@ -1,4 +1,3 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronDownIcon, PlusIcon } from "lucide-react";
 import {
 	type FormEvent,
@@ -13,23 +12,18 @@ import { flushSync } from "react-dom";
 import { useTimeZone } from "@/admin/content/use-time-zone";
 import { errorMessage } from "@/admin/government/error-message";
 import { FormBar, PageError, PageLoading, SaveButton } from "@/admin/page";
+import { CardFields } from "@/admin/population/card-fields";
 import {
-	adoptIds,
-	draftFromInput,
 	emptyMember,
 	type FieldErrors,
 	type FormDraft,
 	fillFromNik,
 	inputFromDraft,
 	isNumber,
-	knownIds,
 	MEMBERS_MAX,
 	type MemberDraft,
-	resized,
-	sameFamily,
 	typedNumber,
 } from "@/admin/population/family-draft";
-import { refreshPopulation } from "@/admin/population/forget";
 import {
 	EXTRA_COLUMNS,
 	EXTRA_HEADS,
@@ -44,47 +38,28 @@ import {
 	PERSON_HEADS,
 	PersonRow,
 	type RowProps,
-	recordedAt,
 } from "@/admin/population/member-grid";
-import { PlacePicker, useHamletTerm } from "@/admin/population/place-picker";
+import { useHamletTerm } from "@/admin/population/place-picker";
+import { openRecorded } from "@/admin/population/recorded-family";
+import { RemoveDialog } from "@/admin/population/remove-dialog";
+import {
+	type SavedFamily,
+	useFamilySave,
+} from "@/admin/population/use-family-save";
 import {
 	cardQuery,
 	nameQuery,
 	nikQuery,
 	useLookup,
 } from "@/admin/population/use-lookup";
-import { useStaleWrite } from "@/admin/stale-write";
 import { useUnsavedGuard } from "@/admin/unsaved-guard";
-import { ApiError, errorCode } from "@/api/fetcher";
-import type {
-	FamilyInput,
-	Place,
-	PopulationLists,
-} from "@/api/generated/model";
-import {
-	createFamily,
-	updateFamily,
-	useGetPopulationLists,
-	useRevealFamily,
-} from "@/api/generated/population/population";
+import { ApiError } from "@/api/fetcher";
+import type { Place, PopulationLists } from "@/api/generated/model";
+import { useGetPopulationLists } from "@/api/generated/population/population";
 import { Button } from "@/components/ui/button";
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { messageFor } from "@/lib/errors";
 import { formatTypedDate, parseTypedDate } from "@/lib/typed-date";
 import { toZonedInput } from "@/lib/village-time";
-
-// A line that is up but carries nothing would otherwise keep "Menyimpan…" on
-// screen for minutes.
-const SAVE_TIMEOUT_MS = 30_000;
 
 interface FormProps {
 	// The RT the Family is in.
@@ -94,7 +69,7 @@ interface FormProps {
 	initial: FormDraft;
 	// `null` for a Family that is not saved yet.
 	familyId: string | null;
-	onSaved: (saved: { id: string; rt_id: string }) => void;
+	onSaved: (saved: SavedFamily) => void;
 }
 
 /** One Family as it stands on its family card, typed or corrected (D-76). */
@@ -110,13 +85,6 @@ export function FamilyForm(props: Readonly<FormProps>) {
 	);
 }
 
-// A save that may have reached the API without its answer reaching us.
-interface Attempt {
-	// The rows it sent, in order.
-	keys: string[];
-	input: FamilyInput;
-}
-
 function Form({
 	rt,
 	initial,
@@ -124,7 +92,6 @@ function Form({
 	onSaved,
 	lists,
 }: Readonly<FormProps & { lists: PopulationLists }>) {
-	const client = useQueryClient();
 	const term = useHamletTerm();
 	const today = toZonedInput(new Date().toISOString(), useTimeZone()).date;
 	const extrasId = useId();
@@ -133,13 +100,9 @@ function Form({
 	// Moves on when the form holds what the server does, for the guard.
 	const [version, setVersion] = useState(0);
 	const [errors, setErrors] = useState<FieldErrors>({});
-	// Why the last save failed, when that is no single field's fault.
-	const [failure, setFailure] = useState<string | null>(null);
-	const [pending, setPending] = useState(false);
 	const [extrasOpen, setExtrasOpen] = useState(false);
-	const attempts = useRef<Attempt[]>([]);
-	const latest = useRef<FamilyInput | null>(null);
-	const { look, found } = useLookup(draft.id);
+	const lookup = useLookup(draft.id);
+	const { look, found } = lookup;
 	const options = useMemo(() => listOptions(lists), [lists]);
 	const { members } = draft;
 
@@ -148,93 +111,14 @@ function Form({
 		String(version),
 	);
 
-	const send = useMutation({
-		mutationFn: (input: FamilyInput) => {
-			const signal = AbortSignal.timeout(SAVE_TIMEOUT_MS);
-			return input.updated_at
-				? updateFamily(input.id, input, { signal })
-				: createFamily(input, { signal });
-		},
-		// Offline a save fails at once and says so. By default it would wait,
-		// and be sent later behind the User's back.
-		networkMode: "always",
-		gcTime: 0,
-	});
-	const reveal = useRevealFamily({
-		mutation: { networkMode: "always", gcTime: 0 },
-	});
-
-	async function readLatest(): Promise<FamilyInput & { updated_at: string }> {
-		const stored = await reveal.mutateAsync({ id: draft.id });
-		latest.current = stored;
-		return { ...stored, updated_at: stored.updated_at ?? "" };
-	}
-
-	/**
-	 * Saves `next`. A `stale_write` is settled here when it is the echo of a
-	 * save of ours whose answer was lost: when the API already holds `next` it
-	 * counts as saved, and when it holds what an earlier attempt sent, `next`
-	 * goes on as an edit of that.
-	 */
-	async function store(next: FormDraft): Promise<void> {
-		const { input } = inputFromDraft(next);
-		try {
-			await send.mutateAsync(input);
-		} catch (error) {
-			if (!(error instanceof ApiError) || error.status >= 500) {
-				const keys = next.members.map((member) => member.key);
-				attempts.current.push({ keys, input });
-			}
-			if (errorCode(error) !== "stale_write") throw error;
-			const stored = await readLatest();
-			if (sameFamily(stored, input)) return;
-			const own = attempts.current.find((attempt) =>
-				sameFamily(stored, attempt.input),
-			);
-			if (!own) throw error;
-			// Used up, so a second refusal is somebody else's doing.
-			attempts.current = [];
-			const edit = {
-				...next,
-				updated_at: stored.updated_at,
-				members: adoptIds(next.members, own.keys, stored.members),
-			};
-			setDraft(edit);
-			await store(edit);
-		}
-	}
-
-	async function save(next: FormDraft): Promise<void> {
-		setPending(true);
-		setFailure(null);
-		try {
-			await store(next);
-		} catch (error) {
-			if (errorCode(error) !== "stale_write") report(error);
-			throw error;
-		} finally {
-			setPending(false);
-		}
-		setErrors({});
-		refreshPopulation(client);
-		onSaved({ id: next.id, rt_id: next.rt_id });
-	}
-
-	const stale = useStaleWrite({
-		refetch: readLatest,
-		resend: (token) => {
-			const stored = latest.current?.members ?? [];
-			return save({
-				...draft,
-				updated_at: token,
-				members: knownIds(members, stored),
-			});
-		},
-		discard: (stored) => {
-			setDraft(draftFromInput(stored));
+	const { save, pending, dialog, failure, setFailure } = useFamilySave({
+		draft,
+		setDraft,
+		onSaved,
+		onRefused: report,
+		onLoaded: () => {
 			setVersion((current) => current + 1);
 			setErrors({});
-			setFailure(null);
 		},
 	});
 
@@ -242,7 +126,6 @@ function Form({
 	function show(wrong: FieldErrors, failed: string | null) {
 		const isExtra = (field: string) => /\.(reads|notes)$/.test(field);
 		flushSync(() => {
-			setPending(false);
 			setErrors(wrong);
 			setFailure(failed);
 			if (Object.keys(wrong).some(isExtra)) setExtrasOpen(true);
@@ -294,7 +177,8 @@ function Form({
 			show(wrong, CORRECT_FIRST);
 			return;
 		}
-		save(draft).catch(stale.onError);
+		setErrors({});
+		save();
 	}
 
 	// Enter goes on to the next field, as in a spreadsheet. A browser would
@@ -304,6 +188,11 @@ function Form({
 		if (event.altKey && event.key === "Delete" && target instanceof Element) {
 			const at = /^members\.(\d+)\./.exec(target.getAttribute("name") ?? "");
 			if (at && removable) askToRemove(Number(at[1]));
+			return;
+		}
+		if (event.altKey && event.key === "Enter" && target instanceof Element) {
+			event.preventDefault();
+			openRecorded(target);
 			return;
 		}
 		if (
@@ -384,10 +273,6 @@ function Form({
 		[today, change, setError, look],
 	);
 
-	function setCount(count: number) {
-		setDraft((all) => ({ ...all, members: resized(all.members, count) }));
-	}
-
 	function add() {
 		flushSync(() =>
 			setDraft((all) => ({
@@ -427,16 +312,6 @@ function Form({
 		onRemove: removable ? askToRemove : undefined,
 	});
 
-	const cardMatches = found(cardQuery(draft.card_number));
-	const cardErrors = [
-		...cardMatches.map((match) => `Sudah ${recordedAt(match, term)}`),
-		// The Family that has it says more than that it is taken.
-		...(errors.card_number &&
-		!(errors.card_number === "card_number_taken" && cardMatches.length > 0)
-			? [messageFor(errors.card_number)]
-			: []),
-	];
-
 	return (
 		<form
 			ref={form}
@@ -448,93 +323,14 @@ function Form({
 		>
 			{/* What is typed while it is being saved would be lost. */}
 			<div inert={pending} className="grid gap-5">
-				<div className="flex flex-wrap items-start gap-3">
-					<Field
-						className="w-full @[36rem]:w-52"
-						data-invalid={cardErrors.length > 0 || undefined}
-					>
-						<FieldLabel htmlFor="card_number">Nomor KK</FieldLabel>
-						<Input
-							id="card_number"
-							name="card_number"
-							autoFocus
-							autoComplete="off"
-							inputMode="numeric"
-							className="tabular-nums"
-							value={draft.card_number}
-							aria-invalid={cardErrors.length > 0 || undefined}
-							aria-describedby="card_number-pesan"
-							onChange={(event) => {
-								setDraft({ ...draft, card_number: event.target.value });
-								setError("card_number", null);
-							}}
-							onBlur={() => {
-								const number = typedNumber(draft.card_number);
-								if (number !== draft.card_number) {
-									setDraft({ ...draft, card_number: number });
-								}
-								if (number && !isNumber(number)) {
-									setError("card_number", "card_number_format");
-								}
-								look(cardQuery(number));
-							}}
-						/>
-						<div
-							id="card_number-pesan"
-							role="status"
-							className="text-sm text-destructive empty:hidden"
-						>
-							{cardErrors.join(". ")}
-						</div>
-					</Field>
-					<Field
-						className="w-full flex-1 @[36rem]:min-w-60"
-						data-invalid={errors.address ? true : undefined}
-					>
-						<FieldLabel htmlFor="address">Alamat (jalan atau rumah)</FieldLabel>
-						<Input
-							id="address"
-							name="address"
-							autoComplete="off"
-							spellCheck={false}
-							value={draft.address}
-							aria-invalid={errors.address ? true : undefined}
-							aria-describedby={errors.address ? "address-pesan" : undefined}
-							onChange={(event) => {
-								setDraft({ ...draft, address: event.target.value });
-								setError("address", null);
-							}}
-						/>
-						{errors.address ? (
-							<FieldError id="address-pesan">
-								{messageFor(errors.address)}
-							</FieldError>
-						) : null}
-					</Field>
-					<CountField count={members.length} onChange={setCount} />
-					{familyId ? (
-						<Field
-							className="w-full @[36rem]:w-48"
-							data-invalid={errors.rt_id ? true : undefined}
-						>
-							<FieldLabel htmlFor="rt_id">RT</FieldLabel>
-							<PlacePicker
-								id="rt_id"
-								name="rt_id"
-								current={rt}
-								value={draft.rt_id}
-								aria-invalid={errors.rt_id ? true : undefined}
-								onChange={(rtId) => {
-									setDraft({ ...draft, rt_id: rtId });
-									setError("rt_id", null);
-								}}
-							/>
-							{errors.rt_id ? (
-								<FieldError>{messageFor(errors.rt_id)}</FieldError>
-							) : null}
-						</Field>
-					) : null}
-				</div>
+				<CardFields
+					draft={draft}
+					setDraft={setDraft}
+					rt={familyId ? rt : null}
+					errors={errors}
+					setError={setError}
+					lookup={lookup}
+				/>
 
 				<section aria-label="Anggota keluarga">
 					<div className="rounded-xl border bg-card">
@@ -571,14 +367,18 @@ function Form({
 				<Button
 					type="button"
 					variant="outline"
+					className="max-sm:w-9 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0"
 					disabled={pending || members.length >= MEMBERS_MAX}
 					onClick={add}
 				>
 					<PlusIcon data-icon="inline-start" />
-					Tambah anggota
+					<span className="max-sm:sr-only">Tambah anggota</span>
 				</Button>
 				{failure ? (
-					<p role="alert" className="text-sm/relaxed text-destructive">
+					<p
+						role="alert"
+						className="text-sm/relaxed text-destructive max-sm:order-first max-sm:w-full"
+					>
 						{failure}
 					</p>
 				) : null}
@@ -617,74 +417,9 @@ function Form({
 				onRemove={() => removing !== null && remove(removing)}
 			/>
 			{guard}
-			{stale.dialog}
+			{dialog}
 		</form>
 	);
 }
 
 const CORRECT_FIRST = "Belum tersimpan. Perbaiki dulu isian yang ditandai.";
-
-// Asked for an empty row too: a wrong press must not cost a typed one.
-function RemoveDialog({
-	name,
-	saved,
-	onCancel,
-	onRemove,
-}: Readonly<{
-	name: string | null;
-	// Whether the member is recorded already, and not only typed.
-	saved: boolean;
-	onCancel: () => void;
-	onRemove: () => void;
-}>) {
-	return (
-		<Dialog open={name !== null} onOpenChange={(open) => !open && onCancel()}>
-			<DialogContent>
-				<DialogHeader>
-					<DialogTitle>Hapus {name}?</DialogTitle>
-					<DialogDescription>
-						{saved
-							? "Orang ini dihapus dari data penduduk saat keluarga disimpan."
-							: "Isian di baris ini hilang."}
-					</DialogDescription>
-				</DialogHeader>
-				<DialogFooter>
-					<Button type="button" variant="outline" onClick={onCancel}>
-						Batal
-					</Button>
-					<Button type="button" variant="destructive" onClick={onRemove}>
-						Hapus
-					</Button>
-				</DialogFooter>
-			</DialogContent>
-		</Dialog>
-	);
-}
-
-// "Jumlah anggota" as staff read it off the card. While it is being typed it
-// shows what is typed; after that, how many rows there are.
-function CountField({
-	count,
-	onChange,
-}: Readonly<{ count: number; onChange: (count: number) => void }>) {
-	const [typed, setTyped] = useState<string | null>(null);
-	return (
-		<Field className="w-full @[36rem]:w-36">
-			<FieldLabel htmlFor="member_count">Jumlah anggota</FieldLabel>
-			<Input
-				id="member_count"
-				autoComplete="off"
-				inputMode="numeric"
-				className="@[36rem]:w-20"
-				value={typed ?? String(count)}
-				onClick={(event) => event.currentTarget.select()}
-				onChange={(event) => {
-					const text = event.target.value.replace(/\D/g, "").slice(0, 2);
-					setTyped(text);
-					if (text) onChange(Number(text));
-				}}
-				onBlur={() => setTyped(null)}
-			/>
-		</Field>
-	);
-}
