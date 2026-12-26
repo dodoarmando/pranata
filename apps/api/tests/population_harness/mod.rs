@@ -166,37 +166,56 @@ pub fn import_fixture(name: &str) -> Vec<u8> {
 
 /// A workbook with one sheet, whose rows are given as they stand in it.
 pub fn xlsx(rows: &str) -> Vec<u8> {
+    xlsx_sheets(&[("Worksheet", rows)])
+}
+
+/// A workbook of sheets, each with its name and rows.
+pub fn xlsx_sheets(sheets: &[(&str, &str)]) -> Vec<u8> {
     let main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     let relationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     let package = "http://schemas.openxmlformats.org/package/2006/relationships";
-    let mut file = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-    for (name, xml) in [
+    let each = |line: &dyn Fn(usize, &str) -> String| -> String {
+        (1..)
+            .zip(sheets)
+            .map(|(number, (name, _))| line(number, name))
+            .collect()
+    };
+    let named = each(&|number, name| {
+        format!(r#"<sheet name="{name}" sheetId="{number}" r:id="rId{number}"/>"#)
+    });
+    let linked = each(&|number, _| {
+        format!(
+            r#"<Relationship Id="rId{number}" Type="{relationships}/worksheet"
+            Target="worksheets/sheet{number}.xml"/>"#
+        )
+    });
+    let mut parts = vec![
         (
-            "_rels/.rels",
+            "_rels/.rels".to_owned(),
             format!(
                 r#"<Relationships xmlns="{package}"><Relationship Id="rId1"
                 Type="{relationships}/officeDocument" Target="xl/workbook.xml"/></Relationships>"#
             ),
         ),
         (
-            "xl/workbook.xml",
+            "xl/workbook.xml".to_owned(),
             format!(
-                r#"<workbook xmlns="{main}" xmlns:r="{relationships}"><sheets>
-                <sheet name="Worksheet" sheetId="1" r:id="rId1"/></sheets></workbook>"#
+                r#"<workbook xmlns="{main}" xmlns:r="{relationships}"><sheets>{named}</sheets></workbook>"#
             ),
         ),
         (
-            "xl/_rels/workbook.xml.rels",
-            format!(
-                r#"<Relationships xmlns="{package}"><Relationship Id="rId1"
-                Type="{relationships}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"#
-            ),
+            "xl/_rels/workbook.xml.rels".to_owned(),
+            format!(r#"<Relationships xmlns="{package}">{linked}</Relationships>"#),
         ),
-        (
-            "xl/worksheets/sheet1.xml",
+    ];
+    for (number, (_, rows)) in (1..).zip(sheets) {
+        parts.push((
+            format!("xl/worksheets/sheet{number}.xml"),
             format!(r#"<worksheet xmlns="{main}"><sheetData>{rows}</sheetData></worksheet>"#),
-        ),
-    ] {
+        ));
+    }
+    let mut file = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (name, xml) in parts {
         file.start_file(name, zip::write::SimpleFileOptions::default())
             .unwrap();
         file.write_all(xml.as_bytes()).unwrap();
