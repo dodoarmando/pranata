@@ -199,7 +199,7 @@ The role hands the value to the API as `PRANATA_RESIDENT_DATA`. A database that 
 
 `village.manage` gives none of them. *Check:* a test per endpoint and Permission.
 
-**D-68 Full numbers only on request, and logged.** Lists, pages and search results show the first six digits of a NIK or family card number, which name a region, and hide the rest. The last four are hidden too: with the birth date and the region they would give the whole NIK away. "Tampilkan" on a person or Family reveals the numbers and writes an Audit Entry; so does opening a form that holds them. *Check:* a test that calls every population endpoint and finds the fixture's full number only in a reveal and in the prints of D-88.
+**D-68 Full numbers only on request, and logged.** Lists, pages and search results show the first six digits of a NIK or family card number, which name a region, and hide the rest. The last four are hidden too: with the birth date and the region they would give the whole NIK away. "Tampilkan" on a person or Family reveals the numbers and writes an Audit Entry; so does opening a form that holds them, and so does a search that finds someone by their full number for a User without `resident.sensitive`, since the six digits, the birth date and the sex leave few numbers to try (amended 2026-12-26). *Check:* a test that calls every population endpoint and finds the fixture's full number only in a reveal and in the prints of D-88.
 
 **D-69 Personal data in the Audit Log.** The Audit Log can never be cleaned, so it holds as little as possible.
 - A summary names the kind of record, never the person. An entry that concerns people carries their Resident IDs, also when it is about a Family or a print, so that D-94 can find it.
