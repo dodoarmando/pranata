@@ -13,14 +13,14 @@ export type Education = typeof Education[keyof typeof Education];
 
 
 export const Education = {
-  None: 'None',
-  PrimaryUnfinished: 'PrimaryUnfinished',
-  Primary: 'Primary',
-  Junior: 'Junior',
-  Senior: 'Senior',
-  Diploma2: 'Diploma2',
-  Diploma3: 'Diploma3',
-  Bachelor: 'Bachelor',
-  Master: 'Master',
-  Doctor: 'Doctor',
+  none: 'none',
+  primary_unfinished: 'primary_unfinished',
+  primary: 'primary',
+  junior: 'junior',
+  senior: 'senior',
+  diploma_2: 'diploma_2',
+  diploma_3: 'diploma_3',
+  bachelor: 'bachelor',
+  master: 'master',
+  doctor: 'doctor',
 } as const;

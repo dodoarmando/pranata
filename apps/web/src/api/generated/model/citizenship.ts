@@ -10,6 +10,6 @@ export type Citizenship = typeof Citizenship[keyof typeof Citizenship];
 
 
 export const Citizenship = {
-  Wni: 'Wni',
-  Wna: 'Wna',
+  wni: 'wni',
+  wna: 'wna',
 } as const;

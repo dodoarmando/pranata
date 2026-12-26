@@ -7,12 +7,14 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 /// One list of the card. Each row is the variant, the word stored and sent,
-/// Dukcapil's number and the words on the card.
+/// Dukcapil's number and the words on the card. `$value` is a `tt`: `utoipa`
+/// cannot read a `literal` that a macro hands on, and the contract would then
+/// name the variants instead of the words.
 macro_rules! card_list {
     (
         $(#[$meta:meta])*
         $name:ident: $number:ty {
-            $($variant:ident = $value:literal, $n:expr, $label:literal;)+
+            $($variant:ident = $value:tt, $n:expr, $label:literal;)+
         }
     ) => {
         $(#[$meta])*
@@ -382,6 +384,28 @@ mod tests {
         ] {
             assert_eq!(Occupation::new(code).unwrap().label(), label);
         }
+    }
+
+    #[test]
+    fn the_contract_names_the_words_that_travel() {
+        macro_rules! words {
+            ($($list:ident),+) => {
+                $(
+                    let schema = serde_json::to_value(<$list as utoipa::PartialSchema>::schema());
+                    let words: Vec<_> = $list::ALL.iter().map(|v| v.as_str()).collect();
+                    assert_eq!(schema.unwrap()["enum"], serde_json::json!(words));
+                )+
+            };
+        }
+        words!(
+            Sex,
+            Relationship,
+            MaritalStatus,
+            Religion,
+            Education,
+            Citizenship,
+            Reads
+        );
     }
 
     #[test]
