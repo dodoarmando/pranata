@@ -8502,6 +8502,117 @@
 				]
 			}
 		},
+		"/api/admin/population/residents/print": {
+			"post": {
+				"tags": ["population"],
+				"summary": "The Residents a filter finds, as a PDF with a title. With `with_numbers`\nit holds every NIK and family card number, which needs `resident.sensitive`\nand Sudo Mode. The print is recorded with everyone on it.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch`,\n`permission_denied` or `sudo_required`; 422 `validation_failed`; 503\n`print_busy`.",
+				"operationId": "printResidents",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ResidentListInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The list as a PDF",
+						"content": {
+							"application/pdf": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"type": "integer",
+										"format": "int32",
+										"minimum": 0
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), the Role lacks resident.read, or with numbers resident.sensitive (code permission_denied), or numbers are asked for while Sudo Mode is closed (code sudo_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes invalid, text_too_long, age_range, nobody_matches)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "Another print still runs (code print_busy)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/population/residents/search": {
 			"post": {
 				"tags": ["population"],
@@ -21702,6 +21813,29 @@
 				"type": "string",
 				"format": "uuid",
 				"description": "Identifier of a Resident."
+			},
+			"ResidentListInput": {
+				"type": "object",
+				"description": "How a list of Residents is asked for.",
+				"required": ["filter"],
+				"properties": {
+					"filter": {
+						"$ref": "#/components/schemas/ResidentFilter"
+					},
+					"paper": {
+						"$ref": "#/components/schemas/Paper",
+						"description": "F4 unless said otherwise."
+					},
+					"title": {
+						"type": ["string", "null"],
+						"description": "At most 80 characters; \"Daftar Penduduk\" when left out or empty. It may\nname someone, so it is not recorded."
+					},
+					"with_numbers": {
+						"type": "boolean",
+						"description": "With every NIK and family card number."
+					}
+				},
+				"additionalProperties": false
 			},
 			"ResidentNumbers": {
 				"type": "object",
