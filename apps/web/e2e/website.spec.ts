@@ -886,9 +886,10 @@ test.describe("apbdes", () => {
 		).toBeVisible();
 
 		await admin.getByRole("tab", { name: "Realisasi" }).click();
-		const income = admin.getByLabel("Pendapatan Asli Desa (PAD)", {
-			exact: true,
-		});
+		// The panel left behind stays in the page, inert, for a frame or so.
+		const income = admin
+			.getByRole("tabpanel", { name: "Realisasi" })
+			.getByLabel("Pendapatan Asli Desa (PAD)", { exact: true });
 		await income.fill("150.000.000");
 		await income.blur();
 		await admin.getByRole("button", { name: "Simpan", exact: true }).click();
