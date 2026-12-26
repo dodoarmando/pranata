@@ -184,7 +184,9 @@ pub(super) fn sex(text: &str) -> Option<Sex> {
 /// The Village's Hamlets, by a name without the term in front of it.
 pub(super) struct HamletNames<T> {
     terms: Vec<String>,
-    hamlets: HashMap<String, T>,
+    /// `None` for a name that two Hamlets share but for the term, such as
+    /// "Mawar" and "Dusun Mawar": nobody can tell which one a file means.
+    hamlets: HashMap<String, Option<T>>,
 }
 
 impl<T: Copy> HamletNames<T> {
@@ -198,10 +200,14 @@ impl<T: Copy> HamletNames<T> {
                 .collect(),
             hamlets: HashMap::new(),
         };
-        names.hamlets = hamlets
-            .into_iter()
-            .map(|(name, hamlet)| (names.bare(&name), hamlet))
-            .collect();
+        for (name, hamlet) in hamlets {
+            let name = names.bare(&name);
+            names
+                .hamlets
+                .entry(name)
+                .and_modify(|shared| *shared = None)
+                .or_insert(Some(hamlet));
+        }
         names
     }
 
@@ -218,8 +224,18 @@ impl<T: Copy> HamletNames<T> {
             .map_or_else(|| words.concat(), |length| words[length..].concat())
     }
 
+    /// What two spellings of one Hamlet have in common. A name that two of them
+    /// share keeps its term, so that each spelling can be asked about.
+    pub(super) fn key(&self, name: &str) -> String {
+        let bare = self.bare(name);
+        match self.hamlets.get(&bare) {
+            Some(None) => normalise(name),
+            _ => bare,
+        }
+    }
+
     pub(super) fn find(&self, name: &str) -> Option<T> {
-        self.hamlets.get(&self.bare(name)).copied()
+        self.hamlets.get(&self.bare(name)).copied().flatten()
     }
 
     /// The only Hamlet whose name is nearly this one.
@@ -230,7 +246,7 @@ impl<T: Copy> HamletNames<T> {
             .iter()
             .filter(|(hamlet, _)| strsim::levenshtein(hamlet, &name) <= SUGGESTED_WITHIN)
             .map(|(_, hamlet)| *hamlet);
-        near.next().filter(|_| near.next().is_none())
+        near.next().flatten().filter(|_| near.next().is_none())
     }
 }
 
@@ -434,6 +450,19 @@ mod tests {
         for text in ["", "Dusun", "Mawar Baru", "Dusunan"] {
             assert_eq!(names.find(text), None, "{text}");
         }
+    }
+
+    #[test]
+    fn two_hamlets_with_one_name_are_asked_about() {
+        let names = hamlets("Dusun", &["Mawar", "Dusun Mawar", "Melati"]);
+        for text in ["Mawar", "Dusun Mawar", "Dsn. Mawar"] {
+            assert_eq!(names.find(text), None, "{text}");
+            assert_eq!(names.suggest(text), None, "{text}");
+        }
+        // They are two questions, since they may have two answers.
+        assert_ne!(names.key("MAWAR"), names.key("Dusun Mawar"));
+        assert_eq!(names.key("MELATI"), names.key("Dusun Melati"));
+        assert_eq!(names.find("Dusun Melati"), Some("Melati"));
     }
 
     #[test]

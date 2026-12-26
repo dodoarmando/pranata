@@ -17360,16 +17360,21 @@
 					"too_many_members",
 					"nik_recorded",
 					"head_recorded",
+					"person_twice",
+					"family_twice",
 					"nik_digits",
 					"nik_twice",
 					"nik_is_card_number",
 					"card_number_digits",
 					"birth_date_unreadable",
 					"birth_date_future",
+					"birth_date_missing",
+					"cell_unreadable",
 					"number_in_text",
 					"text_too_long",
 					"nik_birth_date",
 					"nik_sex",
+					"row_repeated",
 					"hamlet_differs"
 				]
 			},
@@ -17451,7 +17456,7 @@
 					"people": {
 						"type": "integer",
 						"format": "int32",
-						"description": "In the file.",
+						"description": "In the file, without the rows that repeat someone.",
 						"minimum": 0
 					},
 					"ready": {

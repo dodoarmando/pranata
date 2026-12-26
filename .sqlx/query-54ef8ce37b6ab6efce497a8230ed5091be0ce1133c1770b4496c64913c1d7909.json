@@ -1,0 +1,96 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT f.id, f.rt_id, f.card_number, r.nik, r.name, r.birth_date,\n                      r.relationship = 'head' AND r.state = 'active' AS \"is_head!\"\n               FROM families f JOIN residents r ON r.family_id = f.id\n               WHERE f.rt_id = ANY($1) OR f.id = ANY($2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "families",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "rt_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "families",
+            "name": "rt_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "card_number",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "families",
+            "name": "card_number"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "nik",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "nik"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "birth_date",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "birth_date"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "is_head!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "54ef8ce37b6ab6efce497a8230ed5091be0ce1133c1770b4496c64913c1d7909"
+}

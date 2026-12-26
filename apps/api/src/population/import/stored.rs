@@ -8,21 +8,33 @@ use time::Date;
 use uuid::Uuid;
 
 use super::{judge::Found, sheet::RawPerson, words::normalise};
-use crate::ApiError;
+use crate::{ApiError, population::numbers::Number16};
 
-/// A head recorded in an RT.
-pub(super) struct StoredHead {
+/// The head of a recorded Family.
+struct StoredHead {
+    nik: Option<String>,
+    name: String,
     birth_date: Option<Date>,
-    pub(super) has_nik: bool,
+}
+
+/// A recorded Family, as far as one in a file is compared with it. Names are
+/// normalised.
+#[derive(Default)]
+struct StoredFamily {
+    card_number: Option<String>,
+    head: Option<StoredHead>,
+    names: Vec<String>,
 }
 
 /// What is recorded already of the people in a file.
 pub(super) struct Stored {
-    pub(super) cards: HashSet<String>,
+    cards: HashSet<String>,
     /// The Family of each NIK.
-    pub(super) niks: HashMap<String, Uuid>,
-    /// By RT and normalised name.
-    heads: HashMap<(Uuid, String), Vec<StoredHead>>,
+    niks: HashMap<String, Uuid>,
+    /// Those that have one of these NIKs or live in one of the file's RTs.
+    families: HashMap<Uuid, StoredFamily>,
+    /// The Families of each RT, by their head's name.
+    heads: HashMap<(Uuid, String), Vec<Uuid>>,
 }
 
 impl Stored {
@@ -44,51 +56,142 @@ impl Stored {
         .await
         .context("looking for the card numbers")?;
         let niks: Vec<String> = people.iter().filter_map(|p| p.nik.clone()).collect();
-        let niks = sqlx::query!(
+        let niks: HashMap<String, Uuid> = sqlx::query!(
             r#"SELECT nik AS "nik!", family_id FROM residents WHERE nik = ANY($1)"#,
             &niks
         )
         .fetch_all(&mut *conn)
         .await
-        .context("looking for the NIKs")?;
+        .context("looking for the NIKs")?
+        .into_iter()
+        .map(|row| (row.nik, row.family_id))
+        .collect();
+        let with_niks: Vec<Uuid> = niks.values().copied().collect();
+        let mut families: HashMap<Uuid, StoredFamily> = HashMap::new();
         let mut heads: HashMap<_, Vec<_>> = HashMap::new();
-        for head in sqlx::query!(
-            r#"SELECT f.rt_id, r.name, r.birth_date, r.nik IS NOT NULL AS "has_nik!"
-               FROM residents r JOIN families f ON f.id = r.family_id
-               WHERE r.relationship = 'head' AND r.state = 'active' AND f.rt_id = ANY($1)"#,
-            rts
+        for row in sqlx::query!(
+            r#"SELECT f.id, f.rt_id, f.card_number, r.nik, r.name, r.birth_date,
+                      r.relationship = 'head' AND r.state = 'active' AS "is_head!"
+               FROM families f JOIN residents r ON r.family_id = f.id
+               WHERE f.rt_id = ANY($1) OR f.id = ANY($2)"#,
+            rts,
+            &with_niks,
         )
         .fetch_all(conn)
         .await
-        .context("reading the heads")?
+        .context("reading the families")?
         {
-            heads
-                .entry((head.rt_id, normalise(&head.name)))
-                .or_default()
-                .push(StoredHead {
-                    birth_date: head.birth_date,
-                    has_nik: head.has_nik,
+            let family = families.entry(row.id).or_default();
+            let name = normalise(&row.name);
+            family.card_number = row.card_number;
+            family.names.push(name.clone());
+            if row.is_head {
+                heads
+                    .entry((row.rt_id, name.clone()))
+                    .or_default()
+                    .push(row.id);
+                family.head = Some(StoredHead {
+                    nik: row.nik,
+                    name,
+                    birth_date: row.birth_date,
                 });
+            }
+        }
+        for family in families.values_mut() {
+            family.names.sort_unstable();
         }
         Ok(Self {
             cards: cards.into_iter().collect(),
-            niks: niks
-                .into_iter()
-                .map(|row| (row.nik, row.family_id))
-                .collect(),
+            niks,
+            families,
             heads,
         })
     }
 
-    /// The heads in `rt` with the name and the birth date of `person`. Two
-    /// unknown birth dates are the same.
-    pub(super) fn namesakes(&self, rt: Uuid, person: &Found) -> impl Iterator<Item = &StoredHead> {
-        let name = normalise(person.draft.name.as_deref().unwrap_or_default());
+    pub(super) fn has_nik(&self, nik: &str) -> bool {
+        self.niks.contains_key(nik)
+    }
+
+    /// Whether a Family of the file is recorded already. Its card number says
+    /// so, or its NIKs when nothing speaks against it. Without any usable
+    /// number its head does.
+    pub(super) fn holds(
+        &self,
+        card: Option<&Number16>,
+        people: &[Found],
+        rt: Option<Uuid>,
+    ) -> bool {
+        if card.is_some_and(|card| self.cards.contains(card.as_str())) {
+            return true;
+        }
+        let mut niks = people.iter().filter_map(|person| person.nik.as_ref());
+        match niks.next() {
+            Some(first) => {
+                let family = |nik: &Number16| self.niks.get(nik.as_str());
+                family(first).is_some_and(|id| {
+                    niks.all(|nik| family(nik) == Some(id))
+                        && self
+                            .families
+                            .get(id)
+                            .is_some_and(|stored| stored.is_that_of(card, people))
+                })
+            }
+            None => card.is_none() && rt.is_some_and(|rt| self.holds_without_numbers(people, rt)),
+        }
+    }
+
+    /// A head with the same name and birth date is the same. When nobody knows
+    /// the birth date, everyone's name has to agree.
+    fn holds_without_numbers(&self, people: &[Found], rt: Uuid) -> bool {
+        let mut names: Vec<String> = people.iter().map(Found::name).collect();
+        names.sort_unstable();
+        people.iter().filter(|person| person.is_head()).any(|head| {
+            self.namesakes(rt, head)
+                .any(|(family, _)| head.birth_date.is_some() || family.names == names)
+        })
+    }
+
+    /// Whether this head may be recorded in `rt`, without a NIK on both sides
+    /// to tell.
+    pub(super) fn may_hold(&self, head: &Found, rt: Uuid) -> bool {
+        self.namesakes(rt, head)
+            .any(|(_, stored)| stored.nik.is_none() || head.nik.is_none())
+    }
+
+    /// The Families in `rt` whose head has the name and the birth date of
+    /// `person`. Two unknown birth dates are the same.
+    fn namesakes(
+        &self,
+        rt: Uuid,
+        person: &Found,
+    ) -> impl Iterator<Item = (&StoredFamily, &StoredHead)> {
         let birth_date = person.birth_date;
         self.heads
-            .get(&(rt, name))
+            .get(&(rt, person.name()))
             .into_iter()
             .flatten()
-            .filter(move |head| head.birth_date == birth_date)
+            .filter_map(|id| self.families.get(id))
+            .filter_map(|family| Some((family, family.head.as_ref()?)))
+            .filter(move |(_, head)| head.birth_date == birth_date)
+    }
+}
+
+impl StoredFamily {
+    /// Whether a Family of the file, whose NIKs are all in this one, is this
+    /// one: it has the same head and no other card number.
+    fn is_that_of(&self, card: Option<&Number16>, people: &[Found]) -> bool {
+        let same_card = match (&self.card_number, card) {
+            (Some(stored), Some(card)) => stored == card.as_str(),
+            _ => true,
+        };
+        let same_head = self.head.as_ref().is_some_and(|stored| {
+            people.iter().filter(|person| person.is_head()).any(|head| {
+                match (&stored.nik, &head.nik) {
+                    (Some(stored), Some(nik)) => stored == nik.as_str(),
+                    _ => stored.name == head.name() && stored.birth_date == head.birth_date,
+                }
+            })
+        });
+        same_card && same_head
     }
 }

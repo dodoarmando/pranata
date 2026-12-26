@@ -28,7 +28,7 @@ export interface ImportReport {
      */
   notes: ImportLine[];
   /**
-     * In the file.
+     * In the file, without the rows that repeat someone.
      * @minimum 0
      */
   people: number;

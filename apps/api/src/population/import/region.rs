@@ -10,7 +10,7 @@ use uuid::Uuid;
 use super::{
     Choice, WordList,
     sheet::{RawPerson, RawPlace},
-    words::{HamletNames, is_value, normalise},
+    words::{HamletNames, is_value, known, normalise},
 };
 use crate::{
     ApiError,
@@ -119,7 +119,7 @@ impl Region {
     /// What two spellings of a word have in common.
     pub(super) fn key(&self, list: WordList, text: &str) -> String {
         if list == WordList::Hamlet {
-            self.hamlets.bare(text)
+            self.hamlets.key(text)
         } else {
             normalise(text)
         }
@@ -131,6 +131,15 @@ impl Region {
             .value(self, WordList::Hamlet, text)
             .and_then(|id| id.parse().ok())
             .or_else(|| self.hamlets.find(text))
+    }
+
+    /// Whether a row names another Hamlet than the one of the RT that its RW
+    /// led to.
+    pub(super) fn contradicts(&self, place: &RawPlace, rt: &Rt, choices: &Choices) -> bool {
+        said(place.hamlet.as_deref()).is_some_and(|text| {
+            self.hamlet(place, choices) != Some(rt.place.hamlet_id)
+                && self.hamlets.bare(text) != self.hamlets.bare(&rt.place.hamlet)
+        })
     }
 
     pub(super) fn spot(&self, place: &RawPlace, choices: &Choices) -> Spot {
@@ -177,10 +186,18 @@ impl Choices {
             .map(Self)
     }
 
-    pub(super) fn value(&self, region: &Region, list: WordList, text: &str) -> Option<&str> {
+    fn value(&self, region: &Region, list: WordList, text: &str) -> Option<&str> {
         self.0
             .get(&(list, region.key(list, text)))
             .map(String::as_str)
+    }
+
+    /// The value of a word, from the User or known. `None` when nobody matched
+    /// it.
+    pub(super) fn meaning(&self, region: &Region, list: WordList, text: &str) -> Option<String> {
+        self.value(region, list, text)
+            .map(str::to_owned)
+            .or_else(|| known(list, text))
     }
 }
 

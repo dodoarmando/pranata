@@ -2,16 +2,17 @@
 //! recorded already, or refused, with a line for everything that is wrong
 //! (D-79). It knows neither the layout nor writes anything.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 
 use time::Date;
 
 use super::{
     DraftMember, FamilyDraft, ImportCode, ImportLine, RefusedFamily, UnknownWord, WordList,
-    region::{Choices, Region, Rt, Spot, place_text, region_number, said},
+    group::{Group, Holders, Numbers, groups, twins},
+    region::{Choices, Region, Rt, Spot, place_text, said},
     sheet::RawPerson,
     stored::Stored,
-    words::{known, sex},
+    words::{normalise, sex},
 };
 use crate::{
     FieldError,
@@ -38,6 +39,8 @@ pub(super) struct NewFamily {
 /// What becomes of the Families of a file.
 #[derive(Default)]
 pub(super) struct Judged {
+    /// In the file, each once.
+    pub(super) people: usize,
     pub(super) ready: Vec<NewFamily>,
     pub(super) already_recorded: usize,
     pub(super) words: Vec<UnknownWord>,
@@ -48,8 +51,8 @@ pub(super) struct Judged {
 /// One person, as far as the file is understood.
 pub(super) struct Found<'a> {
     raw: &'a RawPerson,
-    /// Only one that may be stored.
-    nik: Option<Number16>,
+    /// Only one that is this person's.
+    pub(super) nik: Option<Number16>,
     pub(super) birth_date: Option<Date>,
     pub(super) draft: DraftMember,
     /// What refuses the Family.
@@ -59,21 +62,27 @@ pub(super) struct Found<'a> {
     words: Vec<(WordList, &'a str)>,
 }
 
+/// Something to say about a row.
+fn line(raw: &RawPerson, code: ImportCode) -> ImportLine {
+    ImportLine {
+        row: raw.row,
+        name: said(raw.name.as_deref()).map(str::to_owned),
+        code,
+    }
+}
+
 impl Found<'_> {
-    fn is_head(&self) -> bool {
+    pub(super) fn is_head(&self) -> bool {
         self.draft.relationship == Some(Relationship::Head)
     }
 
-    fn line(&self, code: ImportCode) -> ImportLine {
-        ImportLine {
-            row: self.raw.row,
-            name: self.draft.name.clone(),
-            code,
-        }
+    /// The name as names are compared.
+    pub(super) fn name(&self) -> String {
+        normalise(self.draft.name.as_deref().unwrap_or_default())
     }
 
     fn lines<'a>(&'a self, codes: &'a [ImportCode]) -> impl Iterator<Item = ImportLine> {
-        codes.iter().map(|code| self.line(*code))
+        codes.iter().map(|code| line(self.raw, *code))
     }
 
     /// The person to record. `None` without what every person needs.
@@ -135,62 +144,38 @@ fn or_note<T>(value: Result<Option<T>, ImportCode>, notes: &mut Vec<ImportCode>)
     })
 }
 
-/// The people of each Family, in the order of the file: those with the same
-/// family card number as it is written, or without one, neighbours with the
-/// same head, RW and RT.
-fn families(people: &[RawPerson]) -> Vec<Vec<&RawPerson>> {
-    let mut families: Vec<Vec<&RawPerson>> = Vec::new();
-    let mut by_card: HashMap<&str, usize> = HashMap::new();
-    let mut before: Option<&RawPerson> = None;
-    for person in people {
-        let place = |person: &RawPerson| {
-            [&person.place.rw, &person.place.rt].map(|number| region_number(number.as_deref()))
-        };
-        let family = match (&person.card_number, before) {
-            (Some(card), _) => by_card.get(card.as_str()).copied(),
-            (None, Some(last))
-                if last.card_number.is_none()
-                    && last.head_name == person.head_name
-                    && place(last) == place(person) =>
-            {
-                families.len().checked_sub(1)
-            }
-            _ => None,
-        };
-        let family = family.unwrap_or_else(|| {
-            families.push(Vec::new());
-            families.len() - 1
-        });
-        if let Some(card) = &person.card_number {
-            by_card.insert(card, family);
-        }
-        families[family].push(person);
-        before = Some(person);
-    }
-    families
-}
-
 struct Judge<'a> {
     region: &'a Region,
     choices: &'a Choices,
     stored: &'a Stored,
     today: Date,
-    /// The usable family card numbers in the file.
-    cards: HashSet<&'a str>,
-    /// How often each NIK stands in the file.
-    niks: HashMap<&'a str, usize>,
+    numbers: Numbers<'a>,
 }
 
-/// The place of a Family, and what the file has wrong about it, each with the
-/// index of the row that shows it.
+/// One Family of the file, before anything is decided about it.
+struct Household<'a> {
+    group: Group<'a>,
+    /// Each person of the group.
+    people: Vec<Found<'a>>,
+    home: Home<'a>,
+    card_number: Option<Number16>,
+}
+
+impl Household<'_> {
+    fn head(&self) -> Option<&Found<'_>> {
+        self.people.iter().find(|person| person.is_head())
+    }
+}
+
+/// The place of a Family, and what the file has wrong about it.
 struct Home<'a> {
     /// The RT that all its rows lead to.
     rt: Option<&'a Rt>,
     /// Every place the file names, for a person to read.
     text: String,
-    problem: Option<(usize, ImportCode)>,
+    problem: Option<ImportLine>,
     /// It names another Hamlet than the one its RW lies in.
-    elsewhere: Option<usize>,
+    elsewhere: Option<ImportLine>,
 }
 
 /// Decide about every Family of a file.
@@ -201,29 +186,39 @@ pub(super) fn judge(
     stored: &Stored,
     today: Date,
 ) -> Judged {
-    let numbers = |number: fn(&RawPerson) -> Option<&String>| {
-        people
-            .iter()
-            .filter_map(number)
-            .map(String::as_str)
-            .filter(|number| Number16::parse(number).is_some())
-    };
-    let mut niks = HashMap::new();
-    for nik in numbers(|person| person.nik.as_ref()) {
-        *niks.entry(nik).or_default() += 1;
-    }
+    let groups = groups(people, |person| {
+        let text = person.relationship.as_deref().unwrap_or_default();
+        choices
+            .meaning(region, WordList::Relationship, text)
+            .unwrap_or_else(|| normalise(text))
+    });
     let judge = Judge {
         region,
         choices,
         stored,
         today,
-        cards: numbers(|person| person.card_number.as_ref()).collect(),
-        niks,
+        numbers: Numbers::of(&groups),
     };
+    let households: Vec<Household> = groups
+        .into_iter()
+        .map(|group| judge.household(group))
+        .collect();
+    // Two unknown birth dates say nothing.
+    let twice = twins(households.iter().enumerate().filter_map(|(at, household)| {
+        let head = household.head()?;
+        let key = (
+            household.home.rt?.place.rt_id,
+            head.name(),
+            head.birth_date?,
+        );
+        Some((at, key, head.nik.clone()))
+    }));
+
     let mut judged = Judged::default();
     let mut words = BTreeMap::new();
-    for rows in families(people) {
-        judge.family(&rows, &mut judged, &mut words);
+    for (at, household) in households.into_iter().enumerate() {
+        judged.people += household.people.len();
+        judge.decide(household, twice.contains(&at), &mut judged, &mut words);
     }
     judged.words = words.into_values().collect();
     judged
@@ -238,26 +233,27 @@ impl<'a> Judge<'a> {
         unmatched: &mut Vec<(WordList, &'a str)>,
     ) -> Option<String> {
         let text = said(text)?;
-        let value = self
-            .choices
-            .value(self.region, list, text)
-            .map(str::to_owned)
-            .or_else(|| known(list, text));
+        let value = self.choices.meaning(self.region, list, text);
         if value.is_none() {
             unmatched.push((list, text));
         }
         value
     }
 
-    /// A NIK that may be stored, or why the file's may not.
-    fn nik(&self, raw: &str) -> Result<Number16, ImportCode> {
+    /// A NIK that is this person's, or why the file's is not. One that is
+    /// recorded already says so before anything else does.
+    fn nik(&self, raw: &str, person: &RawPerson) -> Result<Number16, ImportCode> {
         let nik = Number16::parse(raw).ok_or(ImportCode::NikDigits)?;
-        if self.cards.contains(raw) {
-            Err(ImportCode::NikIsCardNumber)
-        } else if self.niks.get(raw).is_some_and(|times| *times > 1) {
-            Err(ImportCode::NikTwice)
-        } else {
-            Ok(nik)
+        if self.stored.has_nik(raw) {
+            return Ok(nik);
+        }
+        if self.numbers.is_card(raw) {
+            return Err(ImportCode::NikIsCardNumber);
+        }
+        match self.numbers.holders(raw, person) {
+            Holders::One => Ok(nik),
+            Holders::SamePerson => Err(ImportCode::PersonTwice),
+            Holders::Others => Err(ImportCode::NikTwice),
         }
     }
 
@@ -290,7 +286,14 @@ impl<'a> Judge<'a> {
             problems.push(ImportCode::RelationshipUnknown);
         }
 
-        let nik = raw.nik.as_deref().map(|nik| self.nik(nik)).transpose();
+        if raw.unreadable {
+            notes.push(ImportCode::CellUnreadable);
+        }
+        let mut nik = raw.nik.as_deref().map(|nik| self.nik(nik, raw)).transpose();
+        if nik == Err(ImportCode::PersonTwice) {
+            problems.push(ImportCode::PersonTwice);
+            nik = Ok(raw.nik.as_deref().and_then(Number16::parse));
+        }
         // Too few digits can be put right. A number that is someone else's, or
         // may be, is better typed again.
         let nik_to_type = match nik {
@@ -298,6 +301,9 @@ impl<'a> Judge<'a> {
             Err(_) => None,
         };
         let nik = or_note(nik, &mut notes);
+        if said(raw.birth_date.as_deref()).is_none() {
+            notes.push(ImportCode::BirthDateMissing);
+        }
         let birth_date = or_note(
             by_rule(
                 |errors| typed_birth_date("", said(raw.birth_date.as_deref()), self.today, errors),
@@ -352,31 +358,16 @@ impl<'a> Judge<'a> {
         }
     }
 
-    /// Whether the Family is recorded: its card number is, or all its usable
-    /// NIKs are, in one Family. Without any usable number its head tells.
-    fn is_recorded(&self, card: Option<&Number16>, people: &[Found], rt: Option<&Rt>) -> bool {
-        if card.is_some_and(|card| self.stored.cards.contains(card.as_str())) {
-            return true;
+    fn household(&self, group: Group<'a>) -> Household<'a> {
+        Household {
+            people: group.people.iter().map(|raw| self.person(raw)).collect(),
+            home: self.home(&group.rows),
+            card_number: group.rows[0]
+                .card_number
+                .as_deref()
+                .and_then(Number16::parse),
+            group,
         }
-        let mut niks = people.iter().filter_map(|person| person.nik.as_ref());
-        let Some(first) = niks.next() else {
-            return card.is_none()
-                && rt.is_some_and(|rt| {
-                    people
-                        .iter()
-                        .filter(|person| person.is_head())
-                        .any(|head| self.stored.namesakes(rt.place.rt_id, head).next().is_some())
-                });
-        };
-        let family = |nik: &Number16| self.stored.niks.get(nik.as_str());
-        family(first).is_some_and(|recorded| niks.all(|nik| family(nik) == Some(recorded)))
-    }
-
-    /// Whether this head may be recorded in `rt` without a NIK to tell.
-    fn may_be_recorded(&self, head: &Found, rt: &Rt) -> bool {
-        self.stored
-            .namesakes(rt.place.rt_id, head)
-            .any(|stored| !stored.has_nik || head.nik.is_none())
     }
 
     /// Where the rows of a Family say that it lives.
@@ -391,19 +382,18 @@ impl<'a> Judge<'a> {
             .then(|| self.region.rts.get(&spot))
             .flatten();
         let problem = match (firsts.get(1), rt) {
-            (Some(&other), _) => Some((other, ImportCode::TwoPlaces)),
-            (None, Some(rt)) => (!rt.active).then_some((0, ImportCode::RtInactive)),
+            (Some(&other), _) => Some(line(rows[other], ImportCode::TwoPlaces)),
+            (None, Some(rt)) => (!rt.active).then(|| line(rows[0], ImportCode::RtInactive)),
             (None, None) if matches!(spot, Spot::Unmatched(..)) => {
-                Some((0, ImportCode::HamletUnknown))
+                Some(line(rows[0], ImportCode::HamletUnknown))
             }
-            (None, None) => Some((0, ImportCode::RtUnknown)),
+            (None, None) => Some(line(rows[0], ImportCode::RtUnknown)),
         };
         // The RW led to the place, so the Hamlet's name is only compared.
         let elsewhere = rt.filter(|_| self.region.has_rw).and_then(|rt| {
-            rows.iter().position(|raw| {
-                said(raw.place.hamlet.as_deref()).is_some()
-                    && self.region.hamlet(&raw.place, self.choices) != Some(rt.place.hamlet_id)
-            })
+            rows.iter()
+                .find(|raw| self.region.contradicts(&raw.place, rt, self.choices))
+                .map(|raw| line(raw, ImportCode::HamletDiffers))
         });
         let places: Vec<String> = firsts
             .iter()
@@ -418,17 +408,26 @@ impl<'a> Judge<'a> {
     }
 
     /// The members to record and what stops or marks them, once the Family is
-    /// known not to be recorded.
+    /// known not to be recorded. `twice` tells that the file has it again.
     fn weigh(
         &self,
-        people: &[Found],
-        home: &Home,
+        household: &mut Household,
+        twice: bool,
     ) -> (Option<Vec<Member>>, Vec<ImportLine>, Vec<ImportLine>) {
-        let first = &people[0];
-        let (mut problems, mut notes) = (Vec::new(), Vec::new());
-        problems.extend(home.problem.map(|(at, code)| people[at].line(code)));
+        let Household {
+            group,
+            people,
+            home,
+            ..
+        } = household;
+        let first = |code| line(group.rows[0], code);
+        let mut problems: Vec<ImportLine> = home.problem.take().into_iter().collect();
+        let mut notes: Vec<ImportLine> = home.elsewhere.take().into_iter().collect();
+        if twice {
+            problems.push(first(ImportCode::FamilyTwice));
+        }
         if people.len() > MEMBERS_MAX {
-            problems.push(first.line(ImportCode::TooManyMembers));
+            problems.push(first(ImportCode::TooManyMembers));
         }
         // Nobody can tell who the head is while a relationship is missing.
         let members: Option<Vec<Member>> = people.iter().map(Found::member).collect();
@@ -443,23 +442,24 @@ impl<'a> Judge<'a> {
                     _ => ImportCode::HeadMissing,
                 },
             );
-            problems.extend(heads.err().map(|code| first.line(code)));
+            problems.extend(heads.err().map(first));
         }
-        notes.extend(
-            home.elsewhere
-                .map(|at| people[at].line(ImportCode::HamletDiffers)),
-        );
-        for person in people {
+        for person in people.iter() {
             problems.extend(person.lines(&person.problems));
             let nik = person.nik.as_ref().map(Number16::as_str);
-            if nik.is_some_and(|nik| self.stored.niks.contains_key(nik)) {
-                problems.push(person.line(ImportCode::NikRecorded));
-            } else if person.is_head() && home.rt.is_some_and(|rt| self.may_be_recorded(person, rt))
+            if nik.is_some_and(|nik| self.stored.has_nik(nik)) {
+                problems.push(line(person.raw, ImportCode::NikRecorded));
+            } else if person.is_head()
+                && home
+                    .rt
+                    .is_some_and(|rt| self.stored.may_hold(person, rt.place.rt_id))
             {
-                problems.push(person.line(ImportCode::HeadRecorded));
+                problems.push(line(person.raw, ImportCode::HeadRecorded));
             }
             notes.extend(person.lines(&person.notes));
         }
+        let repeated = group.repeated.iter();
+        notes.extend(repeated.map(|raw| line(raw, ImportCode::RowRepeated)));
         (members, problems, notes)
     }
 
@@ -489,33 +489,38 @@ impl<'a> Judge<'a> {
         }
     }
 
-    fn family(
+    fn decide(
         &self,
-        rows: &[&'a RawPerson],
+        mut household: Household,
+        twice: bool,
         judged: &mut Judged,
         words: &mut BTreeMap<(WordList, String), UnknownWord>,
     ) {
-        let people: Vec<Found> = rows.iter().map(|raw| self.person(raw)).collect();
-        let home = self.home(rows);
-        let written_card = rows[0].card_number.as_deref();
-        let card_number = written_card.and_then(Number16::parse);
-        if self.is_recorded(card_number.as_ref(), &people, home.rt) {
+        let rt = household.home.rt;
+        let recorded = self.stored.holds(
+            household.card_number.as_ref(),
+            &household.people,
+            rt.map(|rt| rt.place.rt_id),
+        );
+        if recorded {
             judged.already_recorded += 1;
             return;
         }
-        self.count_words(&people, words);
+        self.count_words(&household.people, words);
 
-        let (members, mut problems, mut notes) = self.weigh(&people, &home);
+        let (members, mut problems, mut notes) = self.weigh(&mut household, twice);
+        let rows = &household.group.rows;
+        let written_card = rows[0].card_number.as_deref();
         let mut left_out = Vec::new();
-        if written_card.is_some() && card_number.is_none() {
+        if written_card.is_some() && household.card_number.is_none() {
             left_out.push(ImportCode::CardNumberDigits);
         }
         let address = rows.iter().find_map(|raw| said(raw.address.as_deref()));
         let address = or_note(text(address, ADDRESS_MAX), &mut left_out);
-        notes.splice(0..0, people[0].lines(&left_out));
+        let left_out = left_out.into_iter().map(|code| line(rows[0], code));
+        notes.splice(0..0, left_out);
 
-        let rt_id = home
-            .rt
+        let rt_id = rt
             .filter(|rt| rt.active)
             .map(|rt| RegionUnitId(rt.place.rt_id));
         match (rt_id, members) {
@@ -524,7 +529,7 @@ impl<'a> Judge<'a> {
                 judged.ready.push(NewFamily {
                     card: FamilyFields {
                         rt_id,
-                        card_number,
+                        card_number: household.card_number,
                         address,
                     },
                     members,
@@ -532,19 +537,23 @@ impl<'a> Judge<'a> {
             }
             _ => {
                 problems.append(&mut notes);
-                let head = people.iter().find(|person| person.is_head());
                 judged.refused.push(RefusedFamily {
                     row: rows[0].row,
-                    head_name: head
+                    head_name: household
+                        .head()
                         .and_then(|head| head.draft.name.clone())
                         .or_else(|| said(rows[0].head_name.as_deref()).map(str::to_owned)),
-                    place: home.text,
+                    place: household.home.text,
                     problems,
                     draft: FamilyDraft {
                         rt_id,
                         card_number: written_card.map(str::to_owned),
                         address,
-                        members: people.into_iter().map(|person| person.draft).collect(),
+                        members: household
+                            .people
+                            .into_iter()
+                            .map(|person| person.draft)
+                            .collect(),
                     },
                 });
             }

@@ -590,8 +590,15 @@ async fn the_columns_of_a_file_are_found_by_title(pool: PgPool) {
 async fn a_file_with_too_many_rows_is_refused(pool: PgPool) {
     let h = Harness::new(pool).await;
     let admin = h.admin().await;
-    let row = ["1", "", "", "SITI", "P", "Kepala Keluarga", ""];
-    let mut file = Workbook::new(&vec![row; 30_001]);
+    let names: Vec<String> = (0..30_001).map(|n| format!("SITI {n}")).collect();
+    let rows: Vec<_> = names
+        .iter()
+        .map(|name| ["1", "", "", name, "P", "Kepala Keluarga", ""])
+        .collect();
+    let mut file = Workbook::new(&rows);
+    for row in 0..rows.len() {
+        file.set(row, "Nama Kepala Keluarga", "SITI");
+    }
     let reply = import_file(&h, &admin, IMPORT_CHECK, &file.bytes(), None).await;
     assert_file_error(&reply, "too_many_rows");
     file.0.pop();
@@ -599,10 +606,9 @@ async fn a_file_with_too_many_rows_is_refused(pool: PgPool) {
     assert_ok(&reply);
     assert_eq!(reply.body["people"], 30_000);
     // Neighbours with one head are one Family, of far too many.
-    assert_eq!(
-        refused(&reply.body),
-        [("SITI", vec!["too_many_members", "head_twice"])]
-    );
+    let refused = refused(&reply.body);
+    assert_eq!(refused.len(), 1);
+    assert_eq!(refused[0].1[..2], ["too_many_members", "head_twice"]);
 }
 
 #[sqlx::test]
@@ -752,6 +758,269 @@ async fn a_head_typed_without_a_nik_is_not_recorded_again(pool: PgPool) {
         .unwrap();
     let reply = check(&h, &admin, json!([])).await;
     assert_eq!(counts(&reply.body), [34, 15, 1, 9, 5]);
+}
+
+/// One row of a [`Workbook`] at RT 3.
+fn row<'a>(
+    card: &'a str,
+    nik: &'a str,
+    name: &'a str,
+    role: &'a str,
+    born: &'a str,
+) -> [&'a str; 7] {
+    ["3", card, nik, name, "L", role, born]
+}
+
+const HEAD: &str = "Kepala Keluarga";
+const CHILD: &str = "Anak Kandung";
+/// Card numbers that nobody has yet.
+const NEW_CARD: &str = "9999990101200041";
+const OTHER_CARD: &str = "9999990101200042";
+
+async fn take_rows(h: &Harness, session: &Session, rows: &[[&str; 7]]) -> Value {
+    let reply = import_file(h, session, IMPORT, &workbook(rows), None).await;
+    assert_ok(&reply);
+    reply.body
+}
+
+/// Cases P to T of the second fixture.
+#[sqlx::test]
+async fn who_stands_in_the_file_twice_is_not_recorded_twice(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let file = fixture("prodeskel-repeats.xls");
+    let reply = import_file(&h, &admin, IMPORT, &file, None).await;
+    assert_ok(&reply);
+    let report = &reply.body;
+    assert_eq!(counts(report), [16, 9, 2, 0, 7]);
+    let twice = ["family_twice", "person_twice", "person_twice"];
+    assert_eq!(
+        refused(report),
+        [
+            // P
+            ("HASAN", vec!["person_twice"]),
+            ("YUSUF", vec!["person_twice"]),
+            // Q
+            ("HERMAN", twice.to_vec()),
+            ("HERMAN", twice.to_vec()),
+            // R
+            ("DULLAH", vec!["family_twice"]),
+            ("DULLAH", vec!["family_twice"]),
+            // The line of totals, whose numbers are numbers.
+            (
+                "-",
+                vec![
+                    "rt_unknown",
+                    "name_missing",
+                    "sex_unknown",
+                    "relationship_unknown",
+                    "card_number_digits",
+                    "nik_digits",
+                    "birth_date_missing",
+                ]
+            ),
+        ]
+    );
+    // Staff take him out of one Family and save both.
+    for (family, member) in [(0, 2), (1, 0)] {
+        let yusuf = &report["refused"][family]["draft"]["members"][member];
+        assert_eq!(yusuf["name"], "YUSUF");
+        assert_eq!(yusuf["nik"], "9999990808960103");
+    }
+    assert_eq!(
+        report["notes"],
+        json!([
+            // S
+            {"row": 14, "name": "RAHMAT", "code": "row_repeated"},
+            // T
+            {"row": 17, "name": "NURDIN", "code": "birth_date_missing"},
+            {"row": 18, "name": "ASMAWATI", "code": "cell_unreadable"},
+        ])
+    );
+    let s = form_of(&h, &admin, "SOFYAN").await;
+    assert_eq!(each(&s, "name"), ["SOFYAN", "RAHMAT"]);
+    assert_eq!(s["members"][1]["nik"], "9999991704070109");
+    let t = form_of(&h, &admin, "NURDIN").await;
+    assert_eq!(t["members"][1]["occupation"], Value::Null);
+
+    // The same file again changes nothing.
+    let reply = import_file(&h, &admin, IMPORT, &file, None).await;
+    assert_eq!(counts(&reply.body), [16, 9, 0, 2, 7]);
+}
+
+/// The row that has the NIK is kept, and two NIKs are two people.
+#[sqlx::test]
+async fn repeated_rows_are_one_person_unless_their_niks_differ(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let (one, other) = ("9999990409100003", "9999990409100004");
+    let born = "04/09/2010";
+    let report = take_rows(
+        &h,
+        &admin,
+        &[
+            row(CARD, SUTRISNO, "SUTRISNO", HEAD, "12/03/1980"),
+            row(CARD, "", "BUDI", "Anak", born),
+            row(CARD, one, "Budi", CHILD, born),
+            row(CARD, other, "BUDI", CHILD, born),
+        ],
+    )
+    .await;
+    assert_eq!(counts(&report), [3, 1, 1, 0, 0]);
+    assert_eq!(notes(&report), [("BUDI", "row_repeated")]);
+    let form = form_of(&h, &admin, "SUTRISNO").await;
+    assert_eq!(each(&form, "nik"), [SUTRISNO, one, other]);
+}
+
+/// A NIK alone does not make a Family the recorded one.
+#[sqlx::test]
+async fn a_family_that_shares_a_nik_is_not_the_recorded_one(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    h.save(&admin, &family(&h).await).await;
+    let wagiyem = |role| row(NEW_CARD, WAGIYEM, "WAGIYEM", role, "15/07/1983");
+    for (rows, who) in [
+        // The only usable NIK of three is the son's, recorded elsewhere.
+        (
+            vec![
+                row(NEW_CARD, "_123", "PAIMAN", HEAD, "01/01/1950"),
+                row(NEW_CARD, "_456", "PAINEM", "Istri", "02/02/1952"),
+                row(NEW_CARD, WAGIYEM, "TARJO", CHILD, "15/07/1983"),
+            ],
+            "PAIMAN",
+        ),
+        // She heads a Family of her own now.
+        (
+            vec![wagiyem(HEAD), row(NEW_CARD, "", "ANI", CHILD, "15/07/2013")],
+            "WAGIYEM",
+        ),
+        // Everyone and the head agree, but not the number of the card.
+        (
+            vec![
+                row(NEW_CARD, SUTRISNO, "SUTRISNO", HEAD, "12/03/1980"),
+                wagiyem("Istri"),
+            ],
+            "SUTRISNO",
+        ),
+        // Her NIK is a card number in the file too.
+        (
+            vec![
+                row(NEW_CARD, "", "PAIMAN", HEAD, "01/01/1950"),
+                wagiyem("Istri"),
+                row(WAGIYEM, "", "JOKO", HEAD, "03/03/1960"),
+            ],
+            "PAIMAN",
+        ),
+    ] {
+        let reply = import_file(&h, &admin, IMPORT_CHECK, &workbook(&rows), None).await;
+        let report = reply.body;
+        assert_eq!(report["already_recorded"], 0, "{who}");
+        let refused = refused(&report);
+        assert_eq!(refused.len(), 1, "{who}");
+        assert_eq!(refused[0].0, who);
+        assert!(refused[0].1.contains(&"nik_recorded"), "{refused:?}");
+    }
+}
+
+/// Being recorded comes before standing in the file twice.
+#[sqlx::test]
+async fn a_recorded_person_is_not_recorded_again_from_two_rows(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    h.save(&admin, &family(&h).await).await;
+    for name in ["WAGIYEM", "SOMEONE ELSE"] {
+        let report = take_rows(
+            &h,
+            &admin,
+            &[
+                row(CARD, SUTRISNO, "SUTRISNO", HEAD, "12/03/1980"),
+                row(CARD, WAGIYEM, "WAGIYEM", "Istri", "15/07/1983"),
+                row(NEW_CARD, WAGIYEM, name, HEAD, "15/07/1983"),
+            ],
+        )
+        .await;
+        assert_eq!(counts(&report), [3, 2, 0, 1, 1]);
+        assert_eq!(refused(&report)[0].0, name);
+        assert!(refused(&report)[0].1.contains(&"nik_recorded"));
+    }
+    assert_eq!(count(&h.pool, "residents").await, 2);
+}
+
+/// Namesakes born on one day are two people when their NIKs say so.
+#[sqlx::test]
+async fn heads_whose_niks_differ_are_two_people(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let born = "12/03/1980";
+    let report = take_rows(
+        &h,
+        &admin,
+        &[
+            row(NEW_CARD, SUTRISNO, "SUTRISNO", HEAD, born),
+            row(OTHER_CARD, "9999991203800002", "SUTRISNO", HEAD, born),
+        ],
+    )
+    .await;
+    assert_eq!(counts(&report), [2, 2, 2, 0, 0]);
+}
+
+/// Without a number and a birth date, everyone's name has to agree.
+#[sqlx::test]
+async fn a_name_alone_does_not_tell_a_family(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let family = |child| [row("", "", "SITI", HEAD, ""), row("", "", child, CHILD, "")];
+    let report = take_rows(&h, &admin, &family("ANI")).await;
+    assert_eq!(counts(&report), [2, 1, 1, 0, 0]);
+    let report = take_rows(&h, &admin, &family("Ani")).await;
+    assert_eq!(counts(&report), [2, 1, 0, 1, 0]);
+    let report = take_rows(&h, &admin, &family("JOKO")).await;
+    assert_eq!(counts(&report), [2, 1, 0, 0, 1]);
+    assert_eq!(refused(&report)[0].1[0], "head_recorded");
+}
+
+/// "Mawar" and "Dusun Mawar" can both be Hamlets, and then a file that says
+/// either is asked which one it means.
+#[sqlx::test]
+async fn hamlets_that_differ_by_their_term_are_asked_about(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let other: Uuid = sqlx::query_scalar(
+        "UPDATE region_units SET name = 'Dusun Mawar' WHERE name = 'Melati' RETURNING id",
+    )
+    .fetch_one(&h.pool)
+    .await
+    .unwrap();
+    // With RWs nobody has to be asked, and either spelling fits.
+    let mut file = Workbook::new(&[
+        ["1", NEW_CARD, "", "SITI", "P", HEAD, "01/02/1980"],
+        ["1", OTHER_CARD, "", "ANI", "P", HEAD, "03/04/1981"],
+    ]);
+    file.set(1, "Dusun", "Dusun Mawar");
+    let send = |choices: Value| {
+        let (h, admin, file) = (&h, &admin, file.bytes());
+        async move {
+            import_file(h, admin, IMPORT_CHECK, &file, Some(&choices))
+                .await
+                .body
+        }
+    };
+    let report = send(json!([])).await;
+    assert_eq!(counts(&report), [2, 2, 2, 0, 0]);
+    assert_eq!(notes(&report), []);
+
+    h.drop_rws().await;
+    let report = send(json!([])).await;
+    assert_eq!(counts(&report), [2, 2, 0, 0, 2]);
+    assert_eq!(
+        report["words"],
+        json!([
+            {"list": "hamlet", "text": "Dusun Mawar", "people": 1, "suggested": null},
+            {"list": "hamlet", "text": "MAWAR", "people": 1, "suggested": null},
+        ])
+    );
+    let report = send(json!([{"list": "hamlet", "text": "Dusun Mawar", "value": other}])).await;
+    assert_eq!(counts(&report), [2, 2, 1, 0, 1]);
 }
 
 /// Review Focus 5: the file has RW numbers, the Village has none.

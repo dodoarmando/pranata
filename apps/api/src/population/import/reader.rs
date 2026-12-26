@@ -28,8 +28,8 @@ use super::{
 };
 use crate::ApiError;
 
-/// The memory of the process that reads. A list of 30,000 people needs less
-/// than half of it.
+/// The memory of the process that reads. A list of 30,000 people needs about
+/// half of it.
 const MEMORY_MAX: u64 = 512 * 1024 * 1024;
 /// How long a file may take, and how long the next one waits for its turn.
 const PATIENCE: Duration = Duration::from_secs(60);

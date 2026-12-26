@@ -1,9 +1,11 @@
 //! Taking Families over from a spreadsheet before the Baseline is locked
 //! (D-79). [`sheet`] reads the file, and a layout such as [`prodeskel`] says
 //! where each field stands. [`region`] knows where a row leads and [`stored`]
-//! what is recorded already; with them [`judge`] decides what happens to each
-//! Family, and [`take`] records those that are ready. The file is read and
+//! what is recorded already; [`group`] tells who belongs together. With them
+//! [`judge`] decides what happens to each Family, and [`take`] records those that are ready. The file is read and
 //! forgotten, and nothing it holds goes to a log.
+//!
+//! The first two run in a process of their own, which [`reader`] starts.
 
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
@@ -19,6 +21,7 @@ use super::{
 };
 use crate::{ApiError, ids::RegionUnitId};
 
+mod group;
 mod judge;
 mod prodeskel;
 mod reader;
@@ -31,7 +34,6 @@ mod words;
 use judge::Judged;
 pub use reader::{SheetReader, read_sheet};
 use region::{Choices, Region};
-use sheet::RawPerson;
 use stored::Stored;
 pub use take::take;
 
@@ -115,6 +117,11 @@ pub enum ImportCode {
     /// A head with this name and birth date is recorded in this RT, and no NIK
     /// tells whether it is the same person.
     HeadRecorded,
+    /// The person stands in the file more than once, by NIK and name. Staff
+    /// decide where they belong.
+    PersonTwice,
+    /// The file has a Family with the same head again.
+    FamilyTwice,
     // With these a Family is taken over, and the field they are about is left
     // empty.
     NikDigits,
@@ -123,6 +130,9 @@ pub enum ImportCode {
     CardNumberDigits,
     BirthDateUnreadable,
     BirthDateFuture,
+    BirthDateMissing,
+    /// A cell holds an error, a boolean or a date that no calendar has.
+    CellUnreadable,
     /// This one and the next refuse the Family when it is a name.
     NumberInText,
     TextTooLong,
@@ -131,6 +141,8 @@ pub enum ImportCode {
     NikBirthDate,
     /// The NIK says another sex.
     NikSex,
+    /// This row was left out: its person has another one in the Family.
+    RowRepeated,
     /// The RW does not lie in the Hamlet that the file names.
     HamletDiffers,
 }
@@ -198,7 +210,7 @@ pub struct DraftMember {
 #[derive(Debug, Serialize, ToSchema)]
 pub struct ImportReport {
     pub layout: ImportLayout,
-    /// In the file.
+    /// In the file, without the rows that repeat someone.
     pub people: u32,
     pub families: u32,
     /// Families that would be taken over; after the take-over, those that were.
@@ -224,11 +236,11 @@ async fn check_open(db: &PgPool, mode: Mode) -> Result<(), ApiError> {
     Ok(())
 }
 
-fn report(layout: ImportLayout, people: &[RawPerson], judged: Judged) -> ImportReport {
+fn report(layout: ImportLayout, judged: Judged) -> ImportReport {
     let families = judged.ready.len() + judged.already_recorded + judged.refused.len();
     ImportReport {
         layout,
-        people: count(people.len()),
+        people: count(judged.people),
         families: count(families),
         ready: count(judged.ready.len()),
         already_recorded: count(judged.already_recorded),
@@ -258,5 +270,5 @@ pub async fn check(
     let stored = Stored::read(&mut tx, &people, &region.rts_of(&people, &choices)).await?;
     tx.commit().await.context("ending the check")?;
     let judged = judge::judge(&people, &region, &choices, &stored, today);
-    Ok(report(layout, &people, judged))
+    Ok(report(layout, judged))
 }
