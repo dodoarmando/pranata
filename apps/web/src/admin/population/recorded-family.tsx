@@ -13,7 +13,7 @@ export function recordedAt({ family }: LookupMatch, term: string): string {
 /**
  * Opens a Family that was found, beside the form. It is no stop between two
  * fields, or the next row would be typed into a link: Alt+Enter opens it from
- * the field (`openRecorded`).
+ * every field of the same person (`openRecorded`).
  */
 export function RecordedLink({ match }: Readonly<{ match: LookupMatch }>) {
 	return (
@@ -33,10 +33,16 @@ export function RecordedLink({ match }: Readonly<{ match: LookupMatch }>) {
 	);
 }
 
-/** Opens the Family found for the field `from`, if there is one. */
-export function openRecorded(from: Element): void {
-	from
-		.closest("[data-recorded-scope]")
-		?.querySelector<HTMLAnchorElement>("a[data-recorded]")
+/**
+ * Opens the Family found for the row of the field `name`, or for the card's
+ * number, if there is one. A person's row stands in three tables, and the first
+ * one says what was found.
+ */
+export function openRecorded(form: HTMLFormElement, name: string): void {
+	const row = /^members\.\d+/.exec(name)?.[0] ?? name;
+	form
+		.querySelector<HTMLAnchorElement>(
+			`[data-recorded-scope="${row}"] a[data-recorded]`,
+		)
 		?.click();
 }
