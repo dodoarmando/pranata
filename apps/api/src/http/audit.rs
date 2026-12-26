@@ -184,7 +184,8 @@ pub async fn list_audit_entries(
     // One more than the page, to know whether another page follows.
     filter.limit = limit + 1;
     let offset = village::time_zone(&state.db).await?.utc_offset();
-    let mut entries = audit::list(&state.db, &filter, offset, AuditReader::from(&user)).await?;
+    let reader = AuditReader::of(&state, &user).await?;
+    let mut entries = audit::list(&state.db, &filter, offset, reader).await?;
     let page = usize::try_from(limit).unwrap_or(usize::MAX);
     let next = (entries.len() > page)
         .then(|| {
@@ -283,7 +284,8 @@ pub async fn export_audit_entries(
 
     filter.limit = EXPORT_LIMIT;
     let offset = village::time_zone(&state.db).await?.utc_offset();
-    let rows = audit::list(&state.db, &filter, offset, AuditReader::from(&user)).await?;
+    let reader = AuditReader::of(&state, &user).await?;
+    let rows = audit::list(&state.db, &filter, offset, reader).await?;
     let body = csv_body(&rows, offset)?;
     Ok((
         no_store(),

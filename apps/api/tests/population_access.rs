@@ -3,8 +3,8 @@ mod population_harness;
 
 use axum::http::{Method, StatusCode, header};
 use population_harness::{
-    CARD, Harness, Reply, SUTRISNO, WAGIYEM, add, assert_problem, child, family, import_file,
-    import_fixture, population_operations,
+    CARD, FAMILIES, Harness, Reply, SUTRISNO, WAGIYEM, add, assert_problem, child, family,
+    import_file, import_fixture, population_operations,
 };
 use pranata::{
     access::Permission,
@@ -174,6 +174,78 @@ async fn real_data_is_not_shown_by_a_demo_server(pool: PgPool) {
     let h = Harness::new(pool).await;
     let reply = h.get(STATUS, &h.admin().await).await;
     assert_problem(&reply, StatusCode::FORBIDDEN, "resident_data_mode_mismatch");
+}
+
+/// The three places that show the Audit Log's personal values.
+const AUDITS: [&str; 3] = [
+    "/api/admin/audit",
+    "/api/admin/audit.csv",
+    "/api/admin/dashboard",
+];
+/// What `correct_a_family` leaves in the log.
+const PERSONAL: [&str; 3] = ["Wagiyem", "1983-07-15", "Jl. Melati 7"];
+
+/// Save the example Family and correct it, so that the log holds personal
+/// values, ahead of every sign-in: the dashboard lists five entries.
+async fn correct_a_family(h: &Harness) {
+    let admin = h.admin().await;
+    let saved = h.save(&admin, &family(h).await).await;
+    let mut form = h.form(&admin, &saved["id"]).await;
+    form["address"] = json!("Jl. Kenanga 2");
+    form["members"][1]["name"] = json!("Wagiyah");
+    form["members"][1]["birth_date"] = json!("1984-07-15");
+    let path = format!("{FAMILIES}/{}", saved["id"].as_str().unwrap());
+    let reply = h.put(&path, &admin, form).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    sqlx::query("UPDATE audit_entries SET at = now() + interval '1 day' WHERE action = 'update'")
+        .execute(&h.pool)
+        .await
+        .unwrap();
+}
+
+#[sqlx::test]
+async fn the_audit_log_shows_people_only_where_the_population_screens_do(pool: PgPool) {
+    let h = Harness::new(pool.clone()).await;
+    correct_a_family(&h).await;
+
+    for (mode, shown) in [
+        (ResidentData::Demo, true),
+        (ResidentData::Off, false),
+        // This database holds invented people.
+        (ResidentData::Real, false),
+    ] {
+        let server = Harness::with_mode(pool.clone(), mode).await;
+        let admin = server.admin().await;
+        for path in AUDITS {
+            let reply = server.get(path, &admin).await;
+            assert_eq!(reply.status, StatusCode::OK, "{mode:?} {path}");
+            let text = String::from_utf8(reply.bytes).unwrap();
+            // The entry is there either way; only its values are not.
+            assert!(text.contains("birth_date"), "{mode:?} {path}: {text}");
+            for value in PERSONAL {
+                assert_eq!(text.contains(value), shown, "{mode:?} {path} {value}");
+            }
+        }
+    }
+}
+
+#[sqlx::test]
+async fn the_audit_log_stays_shut_when_the_state_cannot_be_read(pool: PgPool) {
+    let h = Harness::new(pool.clone()).await;
+    correct_a_family(&h).await;
+    let admin = h.admin().await;
+    sqlx::query("ALTER TABLE population_state RENAME TO population_state_away")
+        .execute(&pool)
+        .await
+        .unwrap();
+    for path in AUDITS {
+        let reply = h.get(path, &admin).await;
+        assert_eq!(reply.status, StatusCode::INTERNAL_SERVER_ERROR, "{path}");
+        let text = String::from_utf8(reply.bytes).unwrap();
+        for value in PERSONAL {
+            assert!(!text.contains(value), "{path} {value}");
+        }
+    }
 }
 
 #[sqlx::test]

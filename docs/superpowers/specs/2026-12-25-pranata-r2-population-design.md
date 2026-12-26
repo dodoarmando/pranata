@@ -204,7 +204,7 @@ The role hands the value to the API as `PRANATA_RESIDENT_DATA`. A database that 
 **D-69 Personal data in the Audit Log.** The Audit Log can never be cleaned, so it holds as little as possible.
 - A summary names the kind of record, never the person. An entry that concerns people carries their Resident IDs, also when it is about a Family or a print, so that D-94 can find it.
 - A changed NIK or family card number is recorded as changed, without either value.
-- Other changed fields of a person keep their before and after, marked as sensitive. The Audit Log screen, its export and the dashboard show those values only to Users with `resident.read`.
+- Other changed fields of a person keep their before and after, marked as sensitive. The Audit Log screen, its export and the dashboard show those values only to Users with `resident.read`, and to nobody where the population endpoints refuse everyone: while the switch is `off`, or the database holds the other kind of data (D-65; amended 2026-12-26).
 
 *Check:* tests of an entry, the list and the export for both kinds of reader.
 

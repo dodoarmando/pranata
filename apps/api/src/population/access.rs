@@ -44,6 +44,36 @@ impl Mode {
     }
 }
 
+/// Whether this server may show the residents its database holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Showing {
+    /// It may, and works in this mode.
+    Open(Mode),
+    /// The switch is off.
+    Off,
+    /// The database holds the other kind of data than the switch asks for.
+    Mismatch,
+}
+
+impl Showing {
+    /// The one place that decides it, for the population endpoints and for
+    /// everything else that shows personal data: the Audit Log and the
+    /// dashboard.
+    ///
+    /// # Errors
+    /// Fails when the query fails; nothing personal may be shown then.
+    pub async fn of(app: &AppState) -> Result<Self, sqlx::Error> {
+        let Some(mode) = Mode::of(app.config.resident_data) else {
+            return Ok(Self::Off);
+        };
+        Ok(if state::holds_other(&app.db, mode).await? {
+            Self::Mismatch
+        } else {
+            Self::Open(mode)
+        })
+    }
+}
+
 /// A signed-in User on an Installation that holds population data, as an
 /// extractor. It does not check a Permission: each handler calls
 /// [`Population::require`] before it reads anything else.
@@ -80,11 +110,10 @@ impl FromRequestParts<AppState> for Population {
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
         let session = AuthSession::from_request_parts(parts, state).await?;
-        let mode = Mode::of(state.config.resident_data)
-            .ok_or(ApiError::Forbidden("resident_data_disabled"))?;
-        if state::holds_other(&state.db, mode).await? {
-            return Err(ApiError::Forbidden("resident_data_mode_mismatch"));
+        match Showing::of(state).await? {
+            Showing::Open(mode) => Ok(Self { session, mode }),
+            Showing::Off => Err(ApiError::Forbidden("resident_data_disabled")),
+            Showing::Mismatch => Err(ApiError::Forbidden("resident_data_mode_mismatch")),
         }
-        Ok(Self { session, mode })
     }
 }

@@ -1,6 +1,9 @@
 mod common;
 
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{
+    Arc,
+    atomic::{AtomicU32, Ordering},
+};
 
 use axum::{
     Router,
@@ -9,8 +12,10 @@ use axum::{
 };
 use http_body_util::BodyExt;
 use pranata::{
+    Config,
     audit::{self, AuditAction, FieldChange, NewAuditEntry},
     auth,
+    config::ResidentData,
     ids::{ResidentId, RoleId, UserId},
     region_codes::VillageCode,
     village::{self, SetupChoices},
@@ -46,6 +51,10 @@ struct Session {
 
 impl Harness {
     async fn new(pool: PgPool) -> Self {
+        Self::with_mode(pool, ResidentData::Off).await
+    }
+
+    async fn with_mode(pool: PgPool, mode: ResidentData) -> Self {
         // Riau lies in WIB (+07:00).
         village::init(
             &pool,
@@ -55,7 +64,12 @@ impl Harness {
         )
         .await
         .unwrap();
-        let app = pranata::app(common::test_state(pool.clone()));
+        let mut state = common::test_state(pool.clone());
+        state.config = Arc::new(Config {
+            resident_data: mode,
+            ..(*state.config).clone()
+        });
+        let app = pranata::app(state);
         Self {
             pool,
             app,
@@ -485,7 +499,7 @@ async fn sensitive_values_are_hidden_in_the_list_and_the_export(pool: PgPool) {
 
 #[sqlx::test]
 async fn personal_values_are_shown_only_with_resident_read(pool: PgPool) {
-    let h = Harness::new(pool).await;
+    let h = Harness::with_mode(pool, ResidentData::Demo).await;
     let auditor = h.reader().await;
     let role = h
         .role("Petugas data", &["audit.read", "resident.read"])
