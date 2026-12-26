@@ -366,7 +366,7 @@ column 11, ten spaces in.
 | `pranata_encrypted_home_passphrase` | Required with an encrypted home | Opens the volume: at least 20 characters, no space at either end. Secret. |
 | `pranata_encrypted_home_device` | Optional, default: a file on `/` | An empty second disk for the volume ([A second disk](#before-the-first-provision)). |
 | `pranata_encrypted_home_size` | Optional, default: three quarters of the disk | Size of that file, a whole number of GiB. Not used with a second disk. |
-| `pranata_resident_data`     | Optional, default `off` | Whose residents the Installation may hold: `off` none, `demo` invented ones, `real` the village's own. `demo` and `real` need an encrypted home. Nothing in this release stores residents yet: it prepares the server for the release that does. |
+| `pranata_resident_data`     | Optional, default `off` | Whose residents the Installation may hold: `off` none, `demo` invented ones, `real` the village's own. `demo` and `real` need an encrypted home. A database that holds `demo` residents is refused under `real` ([Before the first real resident](#before-the-first-real-resident)). |
 | `pranata_server_country`    | Required for `real` | Country code of the VPS. `real` needs `ID`.                                     |
 | `pranata_backup_country`    | Required for `real` | Country code of the backup bucket. `real` needs `ID`.                           |
 | `pranata_monitor_ping_urls` | Optional | Ping URLs, see [Monitoring](#monitoring).                                               |
@@ -959,9 +959,12 @@ it only to the Administrator. If it is lost, expired or already used, see
 
 `just seed demo` fills an empty Installation through its admin API, the way an
 Administrator would: it runs the Setup Wizard with an invented village and adds
-pages, news, photos, documents and the rest. Use it on a staging or demo
-Installation, never on a village's production site. It refuses an Installation
-that already has a Village.
+pages, news, photos, documents and the rest. What it does about residents
+follows `pranata_resident_data`: with `demo` it also adds 60 invented Families
+and marks the first RT as checked on paper; with `off` it fills the website
+only, and says so; an Installation with `real` it refuses. Use it on a staging
+or demo Installation, never on a village's production site. It refuses an
+Installation that already has a Village.
 
 The demo village carries the name of a real one, with invented officials, news
 and budget figures. Before you provision, set `pranata_search_indexing: false`
@@ -1004,7 +1007,7 @@ with the same username and password.
 | ----------- | ------- |
 | 0           | The demo content is in. |
 | 3           | The Installation already has a Village. Nothing was written. |
-| 1           | Anything else; the message names the request that failed. If it also says the Installation "now holds part of the demo content", start again on a fresh Installation (a new or rebuilt VPS). |
+| 1           | Anything else, such as an Installation with `real`, where nothing of the demo content is written; if you gave an Access Link, it is used up and the password is set. Otherwise the message names the request that failed. If it also says the Installation "now holds part of the demo content", start again on a fresh Installation (a new or rebuilt VPS). |
 
 ### Choose the map tiles
 
@@ -1782,9 +1785,8 @@ This is only for an encrypted server, when the disk check says that
 
 ## Before the first real resident
 
-Only for an Installation that will hold the village's own residents. Nothing in
-this release stores residents yet; this prepares the server. Complete all of it
-before anyone types the first one:
+Only for an Installation that will hold the village's own residents. Complete
+all of it before anyone types or imports the first one:
 
 - [ ] The VPS and the backup bucket are in Indonesia (PP 71/2019 art. 20), and
   so is any scratch server that receives a restore, with its bucket. A bucket
@@ -1798,9 +1800,77 @@ before anyone types the first one:
 - [ ] The village has named who answers for personal data (UU 27/2022 art. 53).
 - [ ] The office knows how it checks the identity of someone who asks for their
   own data.
+- [ ] The server never held `demo` residents. A village that is on `demo` starts
+  over on an empty Installation, because the two never mix: a new or rebuilt
+  VPS with a new, empty bucket, and nothing restored from the demo's backups.
+- [ ] Each User's Role has no more of the three Permissions than their work
+  needs ([below](#who-may-see-residents)).
 - [ ] Set `pranata_server_country: ID`, `pranata_backup_country: ID` and
   `pranata_resident_data: real` in the inventory, and run
   `just provision <host>`.
+
+### Who may see residents
+
+A Role grants these under Sistem, **Peran**. Each includes the ones above it.
+
+| Permission in the admin    | Allows                                                   | Give it to |
+| -------------------------- | -------------------------------------------------------- | ---------- |
+| **Melihat data penduduk**  | See people and Families, with NIK and family card numbers masked. Print Check Lists and resident lists without those numbers. | Staff who only look people up. |
+| **Melihat NIK dan nomor KK** | Also show full numbers, and print what holds them: a list with numbers, or one resident's data and history. These prints need the password confirmed again. | Staff who write letters, or answer a resident who asks for their own data. |
+| **Mengelola data penduduk** | Also type, import and change residents, and mark an RT as checked. | Staff who keep the data. |
+
+An Administrator has all three. The Audit Log (**Log audit**) records every
+time full numbers are shown and every print about residents, and also a search
+for a complete NIK or family card number that finds somebody, when the one
+searching lacks **Melihat NIK dan nomor KK**.
+
+A User with any of the three is signed out 12 hours after signing in, however
+they signed in; "Ingat saya" does not apply to them. Tell the staff, so that it
+does not surprise them.
+
+## Fill the village from Prodeskel
+
+Prodeskel's list of family members fills most of a village at once. It is old
+and partly wrong, so every RT is still checked on paper afterwards. You need a
+User with **Mengelola data penduduk**, and every Hamlet, RW and RT of the
+village under Desa, **Wilayah**: a Family whose RT is not there is not taken
+over.
+
+1. **Download the XLS of family members** from Prodeskel: menu **DDK**, then
+   **KK dan Anggota Keluarga**, button **XLS**, wait for "File berhasil
+   dibuat", then **Download**.
+2. **Do not open and save it in Excel.** Excel keeps 15 digits of a number, so
+   the last digit of a NIK can be lost for good.
+3. In the admin open Kependudukan, **Data awal**, **Impor dari berkas**, and
+   choose the file. It is checked at once, and nothing is recorded yet. The
+   file may be at most 10 MB, with its people on one sheet.
+4. If the file uses words that Pranata does not know, such as another spelling
+   of a Hamlet, they are listed under **Cocokkan**. Say what each means, then
+   press **Periksa lagi**.
+5. Under **Hasil**, press **Ambil … keluarga** and confirm. A number that is
+   unusable, such as one without 16 digits or one that starts with 0, is left
+   empty and listed; fill it in later from the family card. Read these notes
+   before you close or reload the page, which forgets them.
+6. Type the Families listed under **Perlu diketik**: **Ketik** opens a form
+   filled with what the file holds. Correct it from the family card and press
+   **Simpan**. Someone who stands in the file twice with the same NIK and name,
+   such as a married child still on the parents' card, puts both Families on
+   this list; keep them in the Family they belong to now, and remove their row
+   from the other one.
+7. **Delete the file from the computer**, also from the recycle bin, and every
+   copy of it that was sent by chat or email. It holds the whole village's
+   NIKs.
+
+Choosing the same file again is safe: Families that are recorded already are
+recognised and left alone. An import cannot be undone in one step. The same
+screen also reads OpenSID's resident export and the list that the regency's
+civil registry exports from SIAK.
+
+**Then print a Check List per RT.** In **Data awal** open an RT, press **Cetak
+daftar periksa**, choose F4 or A4, **Siapkan PDF**, **Buka PDF**, and print. It
+holds names and birth dates but no NIK or family card number. The RT head marks
+what is wrong and who is missing. Correct the data, then tick **Sudah diperiksa
+ketua RT**. A Family that changes after the tick is shown at its RT.
 
 ## Monitoring
 
@@ -1970,6 +2040,26 @@ place of `latest`. Keep the passphrase until the old VPS
 is deleted. Steps 6 and 8 of that move apply here too, and to give up as its
 step 3 describes, put the removed lines back and run `just unlock <host>` after
 switching the old VPS on: it comes back locked.
+
+### The population screens say `resident_data_mode_mismatch`
+
+Under Kependudukan the admin says "Jenis data penduduk di basis data tidak sama
+dengan pengaturan server.", and the API logs `PRANATA_RESIDENT_DATA does not
+match the data in the database` when it starts
+([logs](#where-the-logs-are)). The website keeps working.
+
+The database holds residents of the other kind than `pranata_resident_data`
+says: the value changed between `demo` and `real` after residents were stored,
+or a backup from the other kind of Installation was restored here. Nothing was
+changed or deleted.
+
+- The value was changed by mistake: set it back and run `just provision <host>`.
+- A demo server that should now hold the village's residents: start over on an
+  empty Installation ([Before the first real
+  resident](#before-the-first-real-resident)).
+- A village's real residents on a demo or staging server: they must not be
+  there. Rebuild that server, and empty the bucket that it backs up to, which
+  may hold a copy. Never empty the village's own bucket.
 
 ### The boot loader names the wrong disk
 

@@ -172,6 +172,23 @@ expect_nothing_readable() {
     [ "$found" = "$control" ] || fail "readable without the passphrase: $found"
 }
 
+# population_status [curl options...]: what the API says about resident data:
+# the body and, after a space, the status.
+population_status() { from_site /api/admin/population/status -w ' %{http_code}' "$@"; }
+
+# The first Administrator sets a password with the Access Link and signs in;
+# the session cookie goes to $work/cookies.
+sign_in() {
+    local password="infra-vm admin/password+$secret"
+    local json='Content-Type: application/json'
+    from_site /api/auth/access-links/redeem --fail -o /dev/null -H "$json" \
+        --data "{\"token\":\"$access_link\",\"password\":\"$password\"}" ||
+        fail "the Access Link did not set a password"
+    from_site /api/auth/login --fail -o /dev/null -c "$work/cookies" -H "$json" \
+        --data "{\"username\":\"infra-vm\",\"password\":\"$password\"}" ||
+        fail "the first Administrator could not sign in"
+}
+
 # just_unlock <log>: as the operator does it.
 just_unlock() {
     PRANATA_INVENTORY="$work/inventory.yml" just unlock pranata-vm >"$work/$1" 2>&1 ||
@@ -377,6 +394,23 @@ play infra/provision.yml >"$work/provision.log" 2>&1 ||
     { tail -n 40 "$work/provision.log" >&2; fail "provisioning failed"; }
 wait_for_site 60
 
+section "the switch of resident data reaches the API (D-65)"
+# The first Administrator's, which is as good as a password until it is used.
+access_link="$(sed -n 's/.*\/akses#\([A-Za-z0-9_-]*\).*/\1/p' "$work/provision.log" | head -n 1)"
+[ -n "$access_link" ] || fail "provisioning printed no Access Link"
+# Whoever is not signed in learns nothing of the switch.
+answer="$(population_status)"
+[[ "$answer" == *'"code":"unauthenticated"'*' 401' ]] ||
+    fail "population status without a sign-in answered $answer"
+sign_in
+answer="$(population_status -b "$work/cookies")"
+if [ "$kind" = encrypted ]; then
+    [[ "$answer" == *'"mode":"demo"'*' 200' ]] || fail "population status with demo answered $answer"
+else
+    [[ "$answer" == *'"code":"resident_data_disabled"'*' 403' ]] ||
+        fail "population status with the switch off answered $answer"
+fi
+
 if [ "$kind" = plain ]; then
     section "an Installation comes back by itself after a reboot"
     reboot_vm
@@ -418,9 +452,6 @@ if [ "$kind" = encrypted ]; then
         { grep -B 1 '^changed:' "$work/provision-again.log" >&2; fail "provisioning again changed the volume or its mount"; }
 
     section "nothing that opens the data can be read on the disk outside the volume"
-    # The first Administrator's, which is as good as a password until it is used.
-    access_link="$(sed -n 's/.*\/akses#\([A-Za-z0-9_-]*\).*/\1/p' "$work/provision.log" | head -n 1)"
-    [ -n "$access_link" ] || fail "provisioning printed no Access Link"
     control="infra-vm-control-$(openssl rand -hex 8)"
     printf '\n%s\n' "$control" | on_vm sudo tee /root/control >/dev/null
     expect_nothing_readable

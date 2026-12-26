@@ -63,7 +63,8 @@ all:
           # pranata_encrypted_home_size: 40
           # Whose residents this Installation may hold: "off" none (the default),
           # "demo" invented ones on staging, "real" the village's own. "demo" and
-          # "real" need pranata_encrypted_home.
+          # "real" need pranata_encrypted_home. A database that holds demo
+          # residents is refused under "real": start a real village empty.
           # pranata_resident_data: "off"
           # Country codes of the VPS and of the backup bucket. "real" needs ID for
           # both: a village's data stays in Indonesia.
