@@ -38,6 +38,8 @@ pub(super) struct Stored {
     /// Everyone born on a day that the file names, by name and that day:
     /// whether each has a NIK.
     people: HashMap<(String, Date), Vec<bool>>,
+    /// The birth date of every recorded head, by name.
+    all_heads: HashMap<String, Vec<Option<Date>>>,
 }
 
 impl Stored {
@@ -113,7 +115,7 @@ impl Stored {
                FROM residents WHERE birth_date = ANY($1)"#,
             &born
         )
-        .fetch_all(conn)
+        .fetch_all(&mut *conn)
         .await
         .context("looking for the birth dates")?
         {
@@ -122,7 +124,22 @@ impl Stored {
                 .or_default()
                 .push(row.has_nik);
         }
+        let mut all_heads: HashMap<_, Vec<_>> = HashMap::new();
+        for row in sqlx::query!(
+            "SELECT name, birth_date FROM residents
+             WHERE relationship = 'head' AND state = 'active'"
+        )
+        .fetch_all(conn)
+        .await
+        .context("looking for the heads")?
+        {
+            all_heads
+                .entry(normalise(&row.name))
+                .or_default()
+                .push(row.birth_date);
+        }
         Ok(Self {
+            all_heads,
             people,
             cards: cards.into_iter().collect(),
             niks,
@@ -173,6 +190,16 @@ impl Stored {
                 stored.birth_date == head.birth_date
                     && (head.birth_date.is_some() || family.names == names)
             })
+        })
+    }
+
+    /// Whether this head of a Family without numbers may be recorded in any RT:
+    /// the name is the same and no birth date says otherwise.
+    pub(super) fn may_hold_anywhere(&self, head: &Found) -> bool {
+        self.all_heads.get(&head.name()).is_some_and(|others| {
+            others
+                .iter()
+                .any(|born| born.is_none() || head.birth_date.is_none() || *born == head.birth_date)
         })
     }
 

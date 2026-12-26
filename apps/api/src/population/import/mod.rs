@@ -84,6 +84,10 @@ pub struct UnknownWord {
     pub people: u32,
     /// The value that is probably meant, for the User to confirm.
     pub suggested: Option<String>,
+    /// The file names no Hamlet, and `text` is one of its RWs, not a word of
+    /// it: the choice is the Hamlet of everyone in that RW of the file.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub names_rw: bool,
 }
 
 /// What a User says that a word means.
@@ -111,8 +115,8 @@ pub enum ImportCode {
     RtInactive,
     /// In a Village without RWs: nobody said which Hamlet is meant.
     HamletUnknown,
-    /// The same, for a file that names no Hamlet: one is said for all of it,
-    /// as the meaning of an empty word.
+    /// The same, for a file that names no Hamlet: one is said for each of its
+    /// RWs.
     HamletNeeded,
     NameMissing,
     SexUnknown,

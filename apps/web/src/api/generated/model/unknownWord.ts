@@ -13,6 +13,11 @@ import type { WordList } from './wordList';
 export interface UnknownWord {
   list: WordList;
   /**
+     * The file names no Hamlet, and `text` is one of its RWs, not a word of
+     * it: the choice is the Hamlet of everyone in that RW of the file.
+     */
+  names_rw?: boolean;
+  /**
      * How many people have it.
      * @minimum 0
      */
