@@ -46,6 +46,9 @@ const MESSAGES: Record<string, string> = {
 	connection_lost: "Koneksi terputus. Isian tetap ada, coba lagi.",
 	invalid_multipart: "Unggahan tidak dapat dibaca. Coba lagi.",
 	file_unreadable: "Berkas ini bukan berkas Excel yang bisa dibaca.",
+	file_too_complex:
+		"Berkas ini terlalu berat untuk dibaca. Gunakan berkas asli dari aplikasinya, tanpa diubah.",
+	import_busy: "Berkas lain sedang dibaca. Coba lagi sebentar lagi.",
 	layout_unknown:
 		"Susunan berkas ini tidak dikenal. Gunakan berkas asli dari aplikasinya, tanpa diubah.",
 	columns_missing:

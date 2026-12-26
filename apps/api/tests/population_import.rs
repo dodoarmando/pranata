@@ -513,6 +513,28 @@ async fn a_file_that_cannot_be_read_is_refused(pool: PgPool) {
     assert_eq!(count(&h.pool, "families").await, 0);
 }
 
+/// The library copies a shared text into every cell. The file is read in a
+/// process of its own, so that costs the server no memory and nobody a restart.
+#[sqlx::test]
+async fn a_small_file_that_asks_for_much_memory_is_refused(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let file = fixture("prodeskel-shared-text.xls");
+    assert!(file.len() < 1_000_000);
+    let reply = import_file(&h, &admin, IMPORT_CHECK, &file, None).await;
+    assert_file_error(&reply, "file_too_complex");
+    // The most this process ever held, the other tests in it included.
+    let status = std::fs::read_to_string("/proc/self/status").unwrap();
+    let peak = status
+        .lines()
+        .find_map(|line| line.strip_prefix("VmHWM:"))
+        .and_then(|peak| peak.trim().strip_suffix(" kB"))
+        .and_then(|peak| peak.parse::<u64>().ok())
+        .unwrap();
+    assert!(peak < 600_000, "{peak} kB");
+    assert_ok(&check(&h, &admin, json!([])).await);
+}
+
 /// Titles are found wherever they stand and however they are written.
 #[sqlx::test]
 async fn the_columns_of_a_file_are_found_by_title(pool: PgPool) {

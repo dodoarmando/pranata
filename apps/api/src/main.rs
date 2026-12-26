@@ -4,7 +4,7 @@ use pranata::auth::session::{SessionClock, SystemClock};
 use pranata::config::{self, MigrationConfig, ResidentData};
 use pranata::http::client_ip;
 use pranata::media::LocalStorage;
-use pranata::population::{access::Mode, state};
+use pranata::population::{access::Mode, import::SheetReader, state};
 use pranata::region_codes::VillageCode;
 use pranata::village::{self, InitError, SetupChoices};
 use pranata::{AppState, Config, HashLimiter, access, auth, db, jobs, openapi};
@@ -29,6 +29,10 @@ enum Command {
     Healthcheck,
     /// Print the `OpenAPI` document as JSON.
     Openapi,
+    /// Read a spreadsheet from stdin for the import, away from the server's
+    /// memory. The server starts it; it needs no configuration.
+    #[command(hide = true)]
+    ReadSheet,
     /// Manage Users.
     User {
         #[command(subcommand)]
@@ -64,9 +68,18 @@ enum VillageCommand {
     },
 }
 
-#[tokio::main]
-async fn main() -> Result<()> {
+fn main() -> Result<()> {
     match Cli::parse().command {
+        // Before any thread starts: each takes part of the memory it limits.
+        Command::ReadSheet => pranata::population::import::read_sheet(),
+        command => run(command),
+    }
+}
+
+#[tokio::main]
+async fn run(command: Command) -> Result<()> {
+    match command {
+        Command::ReadSheet => anyhow::bail!("read-sheet runs without the server"),
         Command::Openapi => {
             println!("{}", openapi::document().to_pretty_json()?);
             Ok(())
@@ -164,6 +177,7 @@ async fn serve() -> Result<()> {
         purger,
         webauthn: Arc::new(webauthn),
         printer: pranata::print::Printer::new().context("preparing the print engine")?,
+        sheets: SheetReader::new(std::env::current_exe().context("finding this program")?),
     };
     // Exactly one worker; it stops with the server and finishes its current job.
     let shutdown = CancellationToken::new();

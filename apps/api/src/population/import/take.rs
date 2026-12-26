@@ -7,9 +7,8 @@ use time::Date;
 use uuid::Uuid;
 
 use super::{
-    Choice, ImportLayout, ImportReport, check_open, count,
+    Choice, ImportLayout, ImportReport, SheetReader, check_open, count,
     judge::{NewFamily, judge},
-    read,
     region::{Choices, Region},
     report,
     stored::Stored,
@@ -64,17 +63,18 @@ async fn lock(conn: &mut PgConnection, rts: &[Uuid]) -> Result<(), ApiError> {
 ///
 /// # Errors
 /// 409 `population_locked`; 422 `validation_failed`; 403
-/// `resident_data_mode_mismatch`.
+/// `resident_data_mode_mismatch`; 503 `import_busy`.
 pub async fn take(
     db: &PgPool,
+    sheets: &SheetReader,
     mode: Mode,
     actor: UserId,
     today: Date,
-    file: Vec<u8>,
+    file: &[u8],
     choices: Vec<Choice>,
 ) -> Result<ImportReport, ApiError> {
     check_open(db, mode).await?;
-    let (layout, people) = read(file).await?;
+    let (layout, people) = sheets.read(file).await?;
 
     let mut tx = db.begin().await.context("starting transaction")?;
     state::begin_write(&mut tx, mode).await?;

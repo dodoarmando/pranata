@@ -21,6 +21,7 @@ use crate::{ApiError, ids::RegionUnitId};
 
 mod judge;
 mod prodeskel;
+mod reader;
 mod region;
 mod sheet;
 mod stored;
@@ -28,13 +29,14 @@ mod take;
 mod words;
 
 use judge::Judged;
+pub use reader::{SheetReader, read_sheet};
 use region::{Choices, Region};
-use sheet::{FileProblem, RawPerson};
+use sheet::RawPerson;
 use stored::Stored;
 pub use take::take;
 
 /// Whose list a file is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ImportLayout {
     Prodeskel,
@@ -214,14 +216,6 @@ fn count(items: usize) -> u32 {
     u32::try_from(items).unwrap_or(u32::MAX)
 }
 
-/// The people of a file. Reading takes the processor for a moment, so it runs
-/// beside the requests.
-async fn read(file: Vec<u8>) -> Result<(ImportLayout, Vec<RawPerson>), ApiError> {
-    let read = tokio::task::spawn_blocking(move || sheet::read(&file)).await;
-    // A file on which the library gives up altogether is just as unreadable.
-    Ok(read.unwrap_or(Err(FileProblem::Unreadable))?)
-}
-
 /// Whether the Baseline takes a file at all, asked before it is read.
 async fn check_open(db: &PgPool, mode: Mode) -> Result<(), ApiError> {
     if state::status(db, mode).await?.locked {
@@ -247,16 +241,17 @@ fn report(layout: ImportLayout, people: &[RawPerson], judged: Judged) -> ImportR
 /// Say what [`take`] would do with a file. It writes nothing.
 ///
 /// # Errors
-/// 409 `population_locked`; 422 `validation_failed`.
+/// 409 `population_locked`; 422 `validation_failed`; 503 `import_busy`.
 pub async fn check(
     db: &PgPool,
+    sheets: &SheetReader,
     mode: Mode,
     today: Date,
-    file: Vec<u8>,
+    file: &[u8],
     choices: Vec<Choice>,
 ) -> Result<ImportReport, ApiError> {
     check_open(db, mode).await?;
-    let (layout, people) = read(file).await?;
+    let (layout, people) = sheets.read(file).await?;
     let mut tx = snapshot(db).await?;
     let region = Region::read(&mut tx).await?;
     let choices = Choices::new(choices, &region)?;

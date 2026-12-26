@@ -99,7 +99,7 @@ async fn read_form(multipart: Result<Multipart, MultipartRejection>) -> Result<F
 /// # Errors
 /// 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
 /// `permission_denied`; 409 `population_locked`; 413 `file_too_large`; 422
-/// `validation_failed`.
+/// `validation_failed`; 503 `import_busy`.
 #[utoipa::path(
     post,
     path = "/admin/population/import/check",
@@ -114,7 +114,8 @@ async fn read_form(multipart: Result<Multipart, MultipartRejection>) -> Result<F
         (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The Baseline is locked (code population_locked)", body = Problem, content_type = "application/problem+json"),
         (status = 413, description = "Over 10 MB (code file_too_large)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "A file that cannot be taken (code validation_failed; codes of field file: required, invalid_multipart, file_unreadable, layout_unknown, columns_missing, number_stored_as_number, too_many_rows; of field choices: invalid)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "A file that cannot be taken (code validation_failed; codes of field file: required, invalid_multipart, file_unreadable, file_too_complex, layout_unknown, columns_missing, number_stored_as_number, too_many_rows; of field choices: invalid)", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "Another file is being read (code import_busy)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn check_import(
@@ -125,9 +126,16 @@ pub async fn check_import(
     population.require(Permission::ResidentWrite)?;
     let Form { file, choices } = read_form(multipart).await?;
     let today = today(&state).await?;
-    import::check(&state.db, population.mode, today, file, choices)
-        .await
-        .map(Json)
+    import::check(
+        &state.db,
+        &state.sheets,
+        population.mode,
+        today,
+        &file,
+        choices,
+    )
+    .await
+    .map(Json)
 }
 
 /// Record every Family of a file that is ready, in one step, and answer as the
@@ -137,7 +145,7 @@ pub async fn check_import(
 /// # Errors
 /// 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
 /// `permission_denied`; 409 `population_locked`; 413 `file_too_large`; 422
-/// `validation_failed`.
+/// `validation_failed`; 503 `import_busy`.
 #[utoipa::path(
     post,
     path = "/admin/population/import",
@@ -152,7 +160,8 @@ pub async fn check_import(
         (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The Baseline is locked (code population_locked)", body = Problem, content_type = "application/problem+json"),
         (status = 413, description = "Over 10 MB (code file_too_large)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "A file that cannot be taken (code validation_failed; codes of field file: required, invalid_multipart, file_unreadable, layout_unknown, columns_missing, number_stored_as_number, too_many_rows; of field choices: invalid)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "A file that cannot be taken (code validation_failed; codes of field file: required, invalid_multipart, file_unreadable, file_too_complex, layout_unknown, columns_missing, number_stored_as_number, too_many_rows; of field choices: invalid)", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "Another file is being read (code import_busy)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn take_import(
@@ -164,7 +173,7 @@ pub async fn take_import(
     let Form { file, choices } = read_form(multipart).await?;
     let today = today(&state).await?;
     let (mode, actor) = (population.mode, population.user().id);
-    import::take(&state.db, mode, actor, today, file, choices)
+    import::take(&state.db, &state.sheets, mode, actor, today, &file, choices)
         .await
         .map(Json)
 }
