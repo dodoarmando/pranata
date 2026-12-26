@@ -708,3 +708,56 @@ async fn who_is_recorded_as_the_card_changes_has_no_change_of_it(pool: PgPool) {
     let head = text_of(&record_of(&h, &admin, &reply.body["members"][0]["id"]).await);
     assert!(head.contains("Diubah: Alamat"), "{head}");
 }
+
+/// Removed by one User and put back under the same id by another who keeps
+/// their own version: the paper says so between the two recordings.
+#[sqlx::test]
+async fn a_person_who_came_back_reads_that_they_were_removed(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let stored = h.save(&admin, &family(&h).await).await;
+    let path = format!("{FAMILIES}/{}", stored["id"].as_str().unwrap());
+    let mut mine = h.form(&admin, &stored["id"]).await;
+    let mut theirs = h.form(&admin, &stored["id"]).await;
+    theirs["members"].as_array_mut().unwrap().remove(1);
+    let reply = h.put(&path, &admin, theirs).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    mine["updated_at"] = reply.body["updated_at"].clone();
+    let reply = h.put(&path, &admin, mine).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+
+    let text = text_of(&record_of(&h, &admin, &stored["members"][1]["id"]).await);
+    // The words of the history's lines, in their order.
+    let told: Vec<&str> = text
+        .lines()
+        .filter_map(|line| {
+            ["Dicatat", "Dihapus"]
+                .into_iter()
+                .find(|what| line.contains(what))
+        })
+        .collect();
+    assert_eq!(told, ["Dicatat", "Dihapus", "Dicatat"], "{text}");
+}
+
+/// The save that records someone and puts the others in another order moved
+/// nothing of theirs.
+#[sqlx::test]
+async fn who_is_recorded_as_the_card_is_reordered_has_no_change_of_it(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let mut form = family(&h).await;
+    add(&mut form, child("Tono"));
+    let stored = h.save(&admin, &form).await;
+    let mut changed = h.form(&admin, &stored["id"]).await;
+    changed["members"].as_array_mut().unwrap().swap(1, 2);
+    add(&mut changed, child("Budi"));
+    let path = format!("{FAMILIES}/{}", stored["id"].as_str().unwrap());
+    let reply = h.put(&path, &admin, changed).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+
+    let budi = text_of(&record_of(&h, &admin, &reply.body["members"][3]["id"]).await);
+    assert!(budi.contains("Dicatat"), "{budi}");
+    assert!(!budi.contains("urutan"), "{budi}");
+    let head = text_of(&record_of(&h, &admin, &reply.body["members"][0]["id"]).await);
+    assert!(head.contains("Diubah: urutan di Kartu Keluarga"), "{head}");
+}
