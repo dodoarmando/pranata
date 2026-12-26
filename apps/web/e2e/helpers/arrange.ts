@@ -42,24 +42,35 @@ import {
 import type {
 	CreatedUser,
 	Edition,
+	FamilyDetail,
+	FamilyInput,
 	HomeHero,
 	HomeHeroUpdate,
+	LookupResult,
 	MediaAsset,
 	Member,
+	MemberInput,
 	NewPosition,
 	NewsPost,
 	Permission,
 	PositionDetail,
 	Profile,
 	ProfileUpdate,
+	RegionTree,
 	VillageMap,
 	VillageSettings,
 	VillageSettingsUpdate,
 } from "../../src/api/generated/model";
 import { getCreateNewsPostUrl } from "../../src/api/generated/news/news";
 import {
+	getCreateFamilyUrl,
+	getDeleteFamilyUrl,
+	getLookupResidentsUrl,
+} from "../../src/api/generated/population/population";
+import {
 	getCreateHamletUrl,
 	getCreateRegionChildUrl,
+	getGetRegionTreeUrl,
 } from "../../src/api/generated/region/region";
 import { getCreateRoleUrl } from "../../src/api/generated/roles/roles";
 import { getCreateUserUrl } from "../../src/api/generated/users/users";
@@ -437,6 +448,59 @@ export async function aRegionChild(
 	number: number,
 ): Promise<{ id: string }> {
 	return api.post(getCreateRegionChildUrl(parentId), { number });
+}
+
+// An RT of the test's own: RT 003 of an RW nobody else has. `label` is what the
+// screens call it.
+export async function anRt(
+	api: Api,
+): Promise<{ id: string; label: string; hamlet: string }> {
+	const hamlet = await aHamlet(api, `Kenari ${tag()}`);
+	const tree = await api.get<RegionTree>(getGetRegionTreeUrl());
+	const taken = tree.hamlets.flatMap(({ rws }) => rws.map((rw) => rw.number));
+	const number = Math.max(200, ...taken.filter((n) => n > 200)) + 1;
+	const rw = await aRegionChild(api, hamlet.id, number);
+	const { id } = await aRegionChild(api, rw.id, 3);
+	return { id, label: `RT 003 RW ${number}`, hamlet: hamlet.name };
+}
+
+// 16 digits nobody else has. With a birth day ("120380") it is a NIK of that
+// day; every number a test makes up starts with 99, which no province has.
+export function aNumber(day = "010120"): string {
+	const serial = Math.floor(Math.random() * 10_000);
+	const region = Math.floor(Math.random() * 10_000);
+	return `99${String(region).padStart(4, "0")}${day}${String(serial).padStart(4, "0")}`;
+}
+
+// A Family whose members are nothing but what is given.
+export async function aFamily(
+	api: Api,
+	rtId: string,
+	members: (Pick<MemberInput, "name" | "sex" | "relationship"> &
+		Partial<MemberInput>)[],
+	card: Pick<FamilyInput, "address" | "card_number"> = {},
+): Promise<FamilyDetail> {
+	return api.post(getCreateFamilyUrl(), {
+		id: randomUUID(),
+		updated_at: null,
+		rt_id: rtId,
+		members,
+		...card,
+	});
+}
+
+// Deletes the Families that hold one of these numbers, so that a test which
+// types fixed ones can run again.
+export async function freeNumbers(api: Api, numbers: string[]): Promise<void> {
+	for (const number of numbers) {
+		const { matches } = await api.post<LookupResult>(getLookupResidentsUrl(), {
+			card_number: number,
+			nik: number,
+		});
+		for (const { family } of matches) {
+			await api.delete(getDeleteFamilyUrl(family.id));
+		}
+	}
 }
 
 export async function anInstitution(
