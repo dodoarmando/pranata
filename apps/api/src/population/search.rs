@@ -177,6 +177,21 @@ impl Text {
     }
 }
 
+/// What a filter's search text is, for who tells what was asked for.
+pub(super) enum UsedText {
+    Name(String),
+    /// A complete NIK or family card number.
+    Number,
+}
+
+/// `None` when the text asks for nothing.
+pub(super) fn used_text(text: Option<&str>) -> Option<UsedText> {
+    let text = Text::of(text);
+    text.number
+        .map(|_| UsedText::Number)
+        .or_else(|| text.name.map(UsedText::Name))
+}
+
 fn check_text(text: Option<&str>) -> Option<FieldError> {
     text.is_some_and(|text| text.trim().chars().count() > TEXT_MAX)
         .then(|| invalid("text", "text_too_long"))
@@ -284,8 +299,9 @@ pub async fn matching(
 /// digits, the birth date and the sex, so a few tries can find the rest (D-68).
 /// `found` are the Residents or the Families in the answer. Who may see numbers
 /// anyway leaves none. The same search again within [`SAME_SEARCH`] is the
-/// screen reading its data once more.
-async fn record_match(
+/// screen reading its data once more. A list printed from such a text confirms
+/// it just the same.
+pub(super) async fn record_match(
     db: &PgPool,
     reader: &CurrentUser,
     text: Option<&str>,

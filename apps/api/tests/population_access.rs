@@ -37,6 +37,7 @@ const REQUIRED: &[(&str, Permission)] = &[
     ("listRtFamilies", Permission::ResidentRead),
     ("setRtCheck", Permission::ResidentWrite),
     ("printCheckList", Permission::ResidentRead),
+    ("printResidents", Permission::ResidentRead),
     ("checkImport", Permission::ResidentWrite),
     ("takeImport", Permission::ResidentWrite),
 ];
@@ -44,7 +45,7 @@ const REQUIRED: &[(&str, Permission)] = &[
 /// The only operations that may answer with a full NIK or family card number
 /// (D-68). The import repeats those of the file it was sent, never one that is
 /// stored.
-const SHOWS_NUMBERS: &[&str] = &["revealFamily", "revealResident"];
+const SHOWS_NUMBERS: &[&str] = &["revealFamily", "revealResident", "printResidents"];
 
 /// The operations that take a file. The one sent holds the example Family,
 /// which is then found by its numbers.
@@ -116,6 +117,7 @@ fn request(operation: &str, stored: &Stored) -> (Value, Value) {
         "setRtCheck" => (stored.form["rt_id"].clone(), json!({"checked": true})),
         "checkImport" | "takeImport" => (Value::Null, Value::Null),
         "printCheckList" => (stored.form["rt_id"].clone(), json!({"paper": "f4"})),
+        "printResidents" => (Value::Null, json!({"filter": {}, "with_numbers": true})),
         _ => panic!("{operation} has no request here"),
     }
 }

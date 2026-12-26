@@ -11,25 +11,49 @@ use utoipa::ToSchema;
 use super::{
     Place,
     access::Mode,
-    families::snapshot,
-    lists::{Relationship, Sex},
+    families::{ResidentState, snapshot},
+    lists::{Occupation, Relationship, Sex},
+    places,
     progress::{rows_of, rt_place},
+    search::{self, NikState, ResidentFilter},
 };
 use crate::{
     ApiError,
     audit::{self, AuditAction, FieldChange, NewAuditEntry},
+    auth::CurrentUser,
     ids::{RegionUnitId, ResidentId, UserId},
     print::{self, Layout, Paper, Print, Printer},
+    writes::invalid,
 };
 
 /// The empty lines for people a Check List does not have.
 const MISSING_LINES: usize = 12;
+/// The most a list's title may hold.
+const TITLE_MAX: usize = 80;
+const LIST_TITLE: &str = "Daftar Penduduk";
 
 /// How a print of one thing is asked for.
 #[derive(Debug, Default, Deserialize, ToSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct PaperInput {
     /// F4 unless said otherwise.
+    pub paper: Paper,
+}
+
+/// How a list of Residents is asked for.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ResidentListInput {
+    pub filter: ResidentFilter,
+    /// At most 80 characters; "Daftar Penduduk" when left out or empty. It may
+    /// name someone, so it is not recorded.
+    #[serde(default)]
+    pub title: Option<String>,
+    /// With every NIK and family card number.
+    #[serde(default)]
+    pub with_numbers: bool,
+    /// F4 unless said otherwise.
+    #[serde(default)]
     pub paper: Paper,
 }
 
@@ -42,7 +66,7 @@ pub struct Pdf {
 
 /// What the Audit Log keeps of one print.
 pub struct PrintRecord<'a> {
-    /// Which print: `check_list`.
+    /// Which print: `check_list` or `resident_list`.
     pub kind: &'static str,
     /// What was asked for.
     pub filter: Vec<FieldChange>,
@@ -63,6 +87,7 @@ pub async fn record_print(
 ) -> anyhow::Result<()> {
     let summary = match print.kind {
         "check_list" => "Printed a Check List",
+        "resident_list" => "Printed a resident list",
         other => anyhow::bail!("no summary for the print {other}"),
     };
     let mut changes = print.filter;
@@ -85,6 +110,323 @@ pub async fn record_print(
     )
     .await?;
     Ok(())
+}
+
+/// The Residents a filter finds, as a list with a title (D-62). Nothing found
+/// is nothing to print. Whether `user` may ask for the numbers is the caller's
+/// to check.
+///
+/// # Errors
+/// 422 `validation_failed` (the filter's codes, `title`/`text_too_long`,
+/// `filter`/`nobody_matches`); 503 `print_busy`.
+pub async fn resident_list(
+    db: &PgPool,
+    printer: &Printer,
+    mode: Mode,
+    user: &CurrentUser,
+    today: Date,
+    input: &ResidentListInput,
+) -> Result<Pdf, ApiError> {
+    let filter = &input.filter;
+    filter.check()?;
+    let title = input.title.as_deref().unwrap_or_default().trim();
+    if title.chars().count() > TITLE_MAX {
+        return Err(ApiError::Validation(vec![invalid(
+            "title",
+            "text_too_long",
+        )]));
+    }
+    let title = if title.is_empty() { LIST_TITLE } else { title };
+
+    let mut tx = snapshot(db).await?;
+    let residents = search::matching(&mut tx, filter, today).await?;
+    if residents.is_empty() {
+        return Err(ApiError::Validation(vec![invalid(
+            "filter",
+            "nobody_matches",
+        )]));
+    }
+    let hamlet_term = sqlx::query_scalar!("SELECT hamlet_term FROM village WHERE id = 1")
+        .fetch_one(&mut *tx)
+        .await
+        .context("reading the Hamlet term")?;
+    let rows = list_rows(&mut tx, &residents, today, input.with_numbers).await?;
+    let subtitle = filter_words(&mut tx, filter, &hamlet_term).await?;
+    drop(tx);
+    // As soon as it is known that the number is somebody's: a print that then
+    // fails has told it too. The print's own entry does not say a number was
+    // matched.
+    let found: Vec<_> = residents.iter().map(|resident| resident.0).collect();
+    search::record_match(db, user, filter.text.as_deref(), &found).await?;
+
+    let mut headings = vec![
+        "No",
+        "Nama",
+        "L/P",
+        "Tanggal lahir",
+        "Umur",
+        "Hubungan",
+        "Alamat",
+        "RT/RW",
+        &hamlet_term,
+    ];
+    if input.with_numbers {
+        headings.extend(["NIK", "Nomor KK"]);
+    }
+    let head = print::head(
+        db,
+        title.to_owned(),
+        Some(subtitle),
+        mode == Mode::Demo,
+        today,
+    )
+    .await?;
+    let bytes = printer
+        .render(Print {
+            layout: Layout::ResidentList,
+            paper: input.paper,
+            head,
+            parts: table_parts(&headings, &rows),
+        })
+        .await?;
+
+    record(
+        db,
+        user.id,
+        PrintRecord {
+            kind: "resident_list",
+            filter: filter_changes(filter),
+            full_numbers: input.with_numbers,
+            residents: &residents,
+        },
+    )
+    .await?;
+    Ok(Pdf {
+        bytes,
+        file_name: "daftar-penduduk.pdf".to_owned(),
+    })
+}
+
+/// Append the entry once there is a paper to hand out, and before it leaves.
+async fn record(db: &PgPool, user: UserId, print: PrintRecord<'_>) -> anyhow::Result<()> {
+    let mut tx = db.begin().await.context("starting transaction")?;
+    record_print(&mut tx, user, print).await?;
+    tx.commit().await.context("committing the print's entry")?;
+    Ok(())
+}
+
+/// A table's rows in parts, each with its headings, whose row counts towards
+/// [`print::PART_ROWS`].
+fn table_parts(headings: &[&str], rows: &[Vec<String>]) -> Vec<Value> {
+    rows.chunks(print::PART_ROWS - 1)
+        .map(|rows| json!({ "headings": headings, "rows": rows }))
+        .collect()
+}
+
+/// A cell for each heading of [`resident_list`], in the order of `residents`.
+async fn list_rows(
+    conn: &mut PgConnection,
+    residents: &[ResidentId],
+    today: Date,
+    with_numbers: bool,
+) -> anyhow::Result<Vec<Vec<String>>> {
+    let ids: Vec<_> = residents.iter().map(|resident| resident.0).collect();
+    let rows = sqlx::query!(
+        r#"SELECT r.name, r.sex, r.birth_date, r.relationship, r.nik, f.card_number,
+                  f.address, f.rt_id,
+                  date_part('year', age($2::date::timestamp, r.birth_date::timestamp))::smallint
+                      AS age
+           FROM unnest($1::uuid[]) WITH ORDINALITY AS asked(id, place)
+           JOIN residents r ON r.id = asked.id
+           JOIN families f ON f.id = r.family_id
+           ORDER BY asked.place"#,
+        &ids,
+        today,
+    )
+    .fetch_all(&mut *conn)
+    .await
+    .context("reading the residents to print")?;
+    let rts: Vec<_> = rows.iter().map(|row| row.rt_id).collect();
+    let places = places(conn, &rts).await?;
+    rows.into_iter()
+        .zip(1_usize..)
+        .map(|(row, number)| {
+            let place = places.get(&row.rt_id).context("an RT has no place")?;
+            let relationship = Relationship::from_word(&row.relationship)
+                .unwrap_or(Relationship::Other)
+                .label();
+            let mut cells = vec![
+                number.to_string(),
+                row.name,
+                sex_letter(Sex::from_word(&row.sex).context("unknown stored sex")?).to_owned(),
+                row.birth_date.map(written).transpose()?.unwrap_or_default(),
+                row.age.map_or_default(|age| age.to_string()),
+                relationship.to_owned(),
+                row.address.unwrap_or_default(),
+                rt_and_rw(place),
+                place.hamlet.clone(),
+            ];
+            if with_numbers {
+                cells.push(row.nik.unwrap_or_default());
+                cells.push(row.card_number.unwrap_or_default());
+            }
+            Ok(cells)
+        })
+        .collect()
+}
+
+fn sex_letter(sex: Sex) -> &'static str {
+    match sex {
+        Sex::Male => "L",
+        Sex::Female => "P",
+    }
+}
+
+fn written(date: Date) -> anyhow::Result<String> {
+    date.format(format_description!("[day]-[month]-[year]"))
+        .context("writing a date")
+}
+
+/// "003/001", or the RT alone where the Village has no RWs.
+fn rt_and_rw(place: &Place) -> String {
+    match place.rw {
+        Some(rw) => format!("{:03}/{rw:03}", place.rt),
+        None => format!("{:03}", place.rt),
+    }
+}
+
+/// The filter as the line under a list's title. A number is never repeated,
+/// and neither is a text that holds digits, which may be part of one.
+async fn filter_words(
+    conn: &mut PgConnection,
+    filter: &ResidentFilter,
+    hamlet_term: &str,
+) -> anyhow::Result<String> {
+    let ResidentFilter {
+        text,
+        hamlet_id,
+        rw_id,
+        rt_id,
+        sex,
+        age_from,
+        age_to,
+        religion,
+        education,
+        occupation,
+        marital_status,
+        citizenship,
+        relationship,
+        state,
+        nik,
+    } = filter;
+    let mut words = Vec::new();
+    match search::used_text(text.as_deref()) {
+        Some(search::UsedText::Name(name)) if !name.chars().any(|c| c.is_ascii_digit()) => {
+            words.push(format!("pencarian \u{201c}{name}\u{201d}"));
+        }
+        Some(search::UsedText::Name(_)) => words.push("pencarian teks".to_owned()),
+        Some(search::UsedText::Number) => {
+            words.push("pencarian satu nomor lengkap".to_owned());
+        }
+        None => {}
+    }
+    for (term, id) in [(hamlet_term, hamlet_id), ("RW", rw_id), ("RT", rt_id)] {
+        let Some(id) = id else { continue };
+        let unit = sqlx::query!("SELECT name, number FROM region_units WHERE id = $1", id)
+            .fetch_optional(&mut *conn)
+            .await
+            .context("reading a region unit")?;
+        if let Some(unit) = unit {
+            let named = unit
+                .name
+                .or_else(|| unit.number.map(|number| format!("{number:03}")))
+                .unwrap_or_default();
+            words.push(format!("{term} {named}"));
+        }
+    }
+    words.extend(sex.map(|sex| sex.label().to_lowercase()));
+    words.extend(match (age_from, age_to) {
+        (Some(from), Some(to)) => Some(format!("umur {from} sampai {to} tahun")),
+        (Some(from), None) => Some(format!("umur {from} tahun ke atas")),
+        (None, Some(to)) => Some(format!("umur sampai {to} tahun")),
+        (None, None) => None,
+    });
+    words.extend(religion.map(|religion| format!("agama {}", religion.label())));
+    words.extend(education.map(|education| format!("pendidikan {}", education.label())));
+    words.extend(
+        occupation
+            .and_then(Occupation::new)
+            .map(|occupation| format!("pekerjaan {}", occupation.label())),
+    );
+    words.extend(marital_status.map(|status| format!("status {}", status.label())));
+    words.extend(citizenship.map(|citizenship| format!("warga negara {}", citizenship.label())));
+    words.extend(relationship.map(|relationship| format!("hubungan {}", relationship.label())));
+    words.extend(match state {
+        Some(ResidentState::Died) => Some("sudah meninggal".to_owned()),
+        Some(ResidentState::Left) => Some("sudah pindah".to_owned()),
+        Some(ResidentState::Active) | None => None,
+    });
+    words.extend(nik.map(|nik| {
+        match nik {
+            NikState::Missing => "NIK belum ada",
+            NikState::Mismatch => "NIK tidak cocok",
+        }
+        .to_owned()
+    }));
+
+    let words = words.join("; ");
+    let mut letters = words.chars();
+    Ok(match letters.next() {
+        Some(first) => first.to_uppercase().chain(letters).collect(),
+        None => "Semua penduduk".to_owned(),
+    })
+}
+
+/// The filter as the Audit Log keeps it: every choice, but of a search text
+/// only that there was one, and whether it was a number.
+fn filter_changes(filter: &ResidentFilter) -> Vec<FieldChange> {
+    let ResidentFilter {
+        text,
+        hamlet_id,
+        rw_id,
+        rt_id,
+        sex,
+        age_from,
+        age_to,
+        religion,
+        education,
+        occupation,
+        marital_status,
+        citizenship,
+        relationship,
+        state,
+        nik,
+    } = filter;
+    let text = search::used_text(text.as_deref()).map(|text| match text {
+        search::UsedText::Name(_) => "used",
+        search::UsedText::Number => "complete_number",
+    });
+    [
+        ("text", json!(text)),
+        ("hamlet_id", json!(hamlet_id)),
+        ("rw_id", json!(rw_id)),
+        ("rt_id", json!(rt_id)),
+        ("sex", json!(sex)),
+        ("age_from", json!(age_from)),
+        ("age_to", json!(age_to)),
+        ("religion", json!(religion)),
+        ("education", json!(education)),
+        ("occupation", json!(occupation)),
+        ("marital_status", json!(marital_status)),
+        ("citizenship", json!(citizenship)),
+        ("relationship", json!(relationship)),
+        ("state", json!(state)),
+        ("nik", json!(nik)),
+    ]
+    .into_iter()
+    .filter(|(_, value)| !value.is_null())
+    .map(|(field, value)| FieldChange::plain(field, Value::Null, value))
+    .collect()
 }
 
 /// One part of a Check List's body; the layout tells them apart by `kind`.
@@ -166,10 +508,8 @@ pub async fn check_list(
         })
         .await?;
 
-    // Once there is a paper to hand out, and before it leaves.
-    let mut tx = db.begin().await.context("starting transaction")?;
-    record_print(
-        &mut tx,
+    record(
+        db,
         actor,
         PrintRecord {
             kind: "check_list",
@@ -179,7 +519,6 @@ pub async fn check_list(
         },
     )
     .await?;
-    tx.commit().await.context("committing the print's entry")?;
 
     let rw = place.rw.map(|rw| format!("rw-{rw:03}-"));
     Ok(Pdf {
@@ -210,25 +549,22 @@ async fn families_on_paper(
     .context("reading the members")?;
 
     let residents = members.iter().map(|member| ResidentId(member.id)).collect();
-    let date = format_description!("[day]-[month]-[year]");
     let mut blocks = Vec::with_capacity(families.len() + 1);
     for family in families {
         let lines = members
             .iter()
             .filter(|member| member.family_id == family.id.0)
             .map(|member| {
-                let sex = match Sex::from_word(&member.sex).context("unknown stored sex")? {
-                    Sex::Male => "L",
-                    Sex::Female => "P",
-                };
+                let sex = sex_letter(Sex::from_word(&member.sex).context("unknown stored sex")?);
                 Ok(Line {
                     name: member.name.clone(),
                     sex,
                     // Left empty for the RT head to write it in.
-                    birth_date: match member.birth_date {
-                        Some(born) => born.format(date).context("writing a birth date")?,
-                        None => String::new(),
-                    },
+                    birth_date: member
+                        .birth_date
+                        .map(written)
+                        .transpose()?
+                        .unwrap_or_default(),
                     // As a word of a newer release reads everywhere (D-50).
                     relationship: Relationship::from_word(&member.relationship)
                         .unwrap_or(Relationship::Other)
@@ -265,6 +601,16 @@ mod tests {
             address: None,
             members: std::iter::repeat_with(line).take(members).collect(),
         }
+    }
+
+    #[test]
+    fn a_part_of_a_table_counts_its_heading_row() {
+        let rows = vec![vec![String::new()]; 600];
+        let held: Vec<_> = table_parts(&["No"], &rows)
+            .iter()
+            .map(|part| part["rows"].as_array().unwrap().len() + 1)
+            .collect();
+        assert_eq!(held, [250, 250, 103]);
     }
 
     #[test]

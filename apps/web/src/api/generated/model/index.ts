@@ -290,6 +290,7 @@ export * from './residentData';
 export * from './residentDetail';
 export * from './residentFilter';
 export * from './residentId';
+export * from './residentListInput';
 export * from './residentNumbers';
 export * from './residentPage';
 export * from './residentRow';

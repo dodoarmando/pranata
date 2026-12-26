@@ -4,6 +4,7 @@
 use axum::{
     Json,
     extract::{Path, State, rejection::PathRejection},
+    response::Response,
 };
 use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
@@ -20,8 +21,10 @@ use crate::{
         families::{
             self, LookupInput, LookupResult, ResidentDetail, ResidentNumbers, TransferInput,
         },
+        prints::{self, ResidentListInput},
         search::{self, ResidentPage, ResidentSearch},
     },
+    print::pdf_response,
 };
 
 /// A malformed id names no Resident.
@@ -207,6 +210,55 @@ pub async fn lookup_residents(
     families::lookup(&state.db, input).await.map(Json)
 }
 
+/// The Residents a filter finds, as a PDF with a title. With `with_numbers`
+/// it holds every NIK and family card number, which needs `resident.sensitive`
+/// and Sudo Mode. The print is recorded with everyone on it.
+///
+/// # Errors
+/// 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
+/// `permission_denied` or `sudo_required`; 422 `validation_failed`; 503
+/// `print_busy`.
+#[utoipa::path(
+    post,
+    path = "/admin/population/residents/print",
+    operation_id = "printResidents",
+    tag = "population",
+    params(("x-csrf-token" = String, Header, description = "The CSRF token from sign-in")),
+    security(("session" = [])),
+    request_body = ResidentListInput,
+    responses(
+        (status = 200, description = "The list as a PDF", body = Vec<u8>, content_type = "application/pdf"),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), the Role lacks resident.read, or with numbers resident.sensitive (code permission_denied), or numbers are asked for while Sudo Mode is closed (code sudo_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid fields (code validation_failed; field codes invalid, text_too_long, age_range, nobody_matches)", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "Another print still runs (code print_busy)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn print_residents(
+    State(state): State<AppState>,
+    population: Population,
+    body: Result<ApiJson<ResidentListInput>, ApiError>,
+) -> Result<Response, ApiError> {
+    population.require(Permission::ResidentRead)?;
+    let ApiJson(input) = body?;
+    if input.with_numbers {
+        population.require(Permission::ResidentSensitive)?;
+        population.session.require_sudo(state.clock.now())?;
+    }
+    let pdf = prints::resident_list(
+        &state.db,
+        &state.printer,
+        population.mode,
+        population.user(),
+        today(&state).await?,
+        &input,
+    )
+    .await?;
+    Ok(pdf_response(pdf.bytes, &pdf.file_name))
+}
+
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(search_residents))
@@ -214,4 +266,5 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(reveal_resident))
         .routes(routes!(transfer_resident))
         .routes(routes!(lookup_residents))
+        .routes(routes!(print_residents))
 }

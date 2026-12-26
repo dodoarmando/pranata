@@ -41,6 +41,7 @@ import type {
   Problem,
   Progress,
   ResidentDetail,
+  ResidentListInput,
   ResidentNumbers,
   ResidentPage,
   ResidentSearch,
@@ -1131,6 +1132,91 @@ export const useLookupResidents = <TError = ErrorType<Problem>,
         TContext
       > => {
       return useMutation(getLookupResidentsMutationOptions(options), queryClient);
+    }
+    export const getPrintResidentsUrl = () => {
+
+
+
+
+  return `/api/admin/population/residents/print`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
+ * `permission_denied` or `sudo_required`; 422 `validation_failed`; 503
+ * `print_busy`.
+ * @summary The Residents a filter finds, as a PDF with a title. With `with_numbers`
+it holds every NIK and family card number, which needs `resident.sensitive`
+and Sudo Mode. The print is recorded with everyone on it.
+ */
+export const printResidents = async (residentListInput: ResidentListInput, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+
+  return apiFetch<Blob>(getPrintResidentsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(residentListInput)
+  }
+);}
+
+
+
+
+
+export const getPrintResidentsMutationKey = () => ['printResidents'] as const;
+
+export const getPrintResidentsMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof printResidents>>, TError,PrintResidentsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof printResidents>>, TError,PrintResidentsMutationVariables, TContext> => {
+
+const mutationKey = getPrintResidentsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof printResidents>>, PrintResidentsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  printResidents(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PrintResidentsMutationResult = NonNullable<Awaited<ReturnType<typeof printResidents>>>
+    export type PrintResidentsMutationBody = BodyType<ResidentListInput>
+    export type PrintResidentsMutationError = ErrorType<Problem>
+    export type PrintResidentsMutationVariables = {data: BodyType<ResidentListInput>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
+ * `permission_denied` or `sudo_required`; 422 `validation_failed`; 503
+ * `print_busy`.
+ * @summary The Residents a filter finds, as a PDF with a title. With `with_numbers`
+it holds every NIK and family card number, which needs `resident.sensitive`
+and Sudo Mode. The print is recorded with everyone on it.
+ */
+export const usePrintResidents = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof printResidents>>, TError,PrintResidentsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof printResidents>>,
+        TError,
+        PrintResidentsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPrintResidentsMutationOptions(options), queryClient);
     }
     export const getSearchResidentsUrl = () => {
 

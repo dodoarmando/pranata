@@ -69,6 +69,8 @@ pub enum Layout {
     Sample,
     /// One RT's Families, for its head to check on paper.
     CheckList,
+    /// The Residents a filter finds.
+    ResidentList,
     /// Has one page more once the total is known.
     #[cfg(test)]
     Uneven,
@@ -79,6 +81,7 @@ impl Layout {
         match self {
             Self::Sample => include_str!("layouts/sample.typ"),
             Self::CheckList => include_str!("layouts/check-list.typ"),
+            Self::ResidentList => include_str!("layouts/resident-list.typ"),
             #[cfg(test)]
             Self::Uneven => r#"#if json("/head.json").total_pages > 0 [a #pagebreak() b] else [a]"#,
         }

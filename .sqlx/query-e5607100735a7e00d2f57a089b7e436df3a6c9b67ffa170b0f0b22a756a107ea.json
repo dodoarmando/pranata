@@ -1,0 +1,120 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.name, r.sex, r.birth_date, r.relationship, r.nik, f.card_number,\n                  f.address, f.rt_id,\n                  date_part('year', age($2::date::timestamp, r.birth_date::timestamp))::smallint\n                      AS age\n           FROM unnest($1::uuid[]) WITH ORDINALITY AS asked(id, place)\n           JOIN residents r ON r.id = asked.id\n           JOIN families f ON f.id = r.family_id\n           ORDER BY asked.place",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "sex",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "sex"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "birth_date",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "birth_date"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "relationship",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "relationship"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "nik",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "nik"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "card_number",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "families",
+            "name": "card_number"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "address",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "families",
+            "name": "address"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "rt_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "families",
+            "name": "rt_id"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "age",
+        "type_info": "Int2",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Date"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      false,
+      null
+    ]
+  },
+  "hash": "e5607100735a7e00d2f57a089b7e436df3a6c9b67ffa170b0f0b22a756a107ea"
+}
