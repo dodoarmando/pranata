@@ -94,7 +94,7 @@ pub async fn take(
         record(&mut tx, actor, layout, judged.ready.len(), &residents).await?;
         tx.commit().await.context("committing the import")?;
     }
-    Ok(report(layout, &people, judged))
+    Ok(report(layout, judged))
 }
 
 /// One entry for the whole file. It names nobody (D-69).

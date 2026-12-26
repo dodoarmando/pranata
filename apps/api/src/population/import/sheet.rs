@@ -62,6 +62,9 @@ pub enum Cell {
     Text(String),
     Number(f64),
     Date(Date),
+    /// It holds something, but nothing to read: an error, a boolean or a date
+    /// that no calendar has.
+    Unreadable,
 }
 
 impl Cell {
@@ -70,7 +73,7 @@ impl Cell {
     #[must_use]
     pub fn text(&self) -> Option<String> {
         match self {
-            Self::Empty => None,
+            Self::Empty | Self::Unreadable => None,
             Self::Text(text) => {
                 let words: Vec<&str> = text
                     .split(|c: char| c.is_whitespace() || c.is_control())
@@ -92,7 +95,7 @@ impl Cell {
     fn date((year, month, day, ..): (u16, u8, u8, u8, u8, u8, u16)) -> Self {
         Month::try_from(month)
             .and_then(|month| Date::from_calendar_date(year.into(), month, day))
-            .map_or(Self::Empty, Self::Date)
+            .map_or(Self::Unreadable, Self::Date)
     }
 
     fn short_text(text: &str) -> Self {
@@ -108,7 +111,8 @@ impl From<&Data> for Cell {
             Data::Float(number) => Self::Number(*number),
             Data::String(text) | Data::DateTimeIso(text) => Self::short_text(text),
             Data::DateTime(moment) => Self::date(moment.to_ymd_hms_milli()),
-            Data::Bool(_) | Data::DurationIso(_) | Data::Error(_) | Data::Empty => Self::Empty,
+            Data::Bool(_) | Data::DurationIso(_) | Data::Error(_) => Self::Unreadable,
+            Data::Empty => Self::Empty,
         }
     }
 }
@@ -136,6 +140,14 @@ impl Row {
     pub fn text(&self, column: usize) -> Option<String> {
         self.cells.get(column).and_then(Cell::text)
     }
+
+    /// Whether one of these columns holds something that cannot be read.
+    #[must_use]
+    pub fn is_unreadable(&self, columns: &[usize]) -> bool {
+        columns
+            .iter()
+            .any(|&column| self.cells.get(column) == Some(&Cell::Unreadable))
+    }
 }
 
 /// A sheet whose first row with anything in it holds the titles.
@@ -160,14 +172,18 @@ impl Sheet {
     }
 
     /// A column of NIKs or family card numbers, which must be text: with 16
-    /// digits stored as a number the last one is already lost.
+    /// digits stored as a number the last one is already lost. A row without a
+    /// name in the column `name` is nobody's, such as a line of totals, and may
+    /// hold any number.
     ///
     /// # Errors
     /// [`FileProblem::ColumnsMissing`] or
     /// [`FileProblem::NumberStoredAsNumber`].
-    pub fn number_column(&self, title: &str) -> Result<usize, FileProblem> {
+    pub fn number_column(&self, title: &str, name: usize) -> Result<usize, FileProblem> {
         let column = self.column(title)?;
-        let lost = |row: &Row| row.cells.get(column).is_some_and(Cell::is_number);
+        let lost = |row: &Row| {
+            row.text(name).is_some() && row.cells.get(column).is_some_and(Cell::is_number)
+        };
         if self.rows.iter().any(lost) {
             return Err(FileProblem::NumberStoredAsNumber);
         }
@@ -193,7 +209,7 @@ impl Filling {
         let text = cell.text();
         let Some(column) = usize::try_from(column)
             .ok()
-            .filter(|&column| column < COLUMNS_MAX && text.is_some())
+            .filter(|&column| column < COLUMNS_MAX && (text.is_some() || cell == Cell::Unreadable))
         else {
             return Ok(());
         };
@@ -256,6 +272,9 @@ pub struct RawPerson {
     pub father_name: Option<String>,
     pub mother_name: Option<String>,
     pub notes: Option<String>,
+    /// One of the cells above holds something that cannot be read, and is
+    /// empty here.
+    pub unreadable: bool,
 }
 
 /// Where a row says that its person lives.
@@ -425,6 +444,7 @@ mod tests {
             (Cell::Number(3.0), Some("3")),
             (Cell::date((1980, 3, 12, 0, 0, 0, 0)), Some("1980-03-12")),
             (Cell::Empty, None),
+            (Cell::date((1980, 2, 31, 0, 0, 0, 0)), None),
         ] {
             assert_eq!(cell.text().as_deref(), text);
         }
