@@ -682,7 +682,29 @@ async fn the_history_follows_a_person_into_another_family(pool: PgPool) {
     for expected in ["Sistem", "Operator Desa", "Dipindahkan ke keluarga lain"] {
         assert!(text.contains(expected), "{expected} is missing: {text}");
     }
-    for absent in ["Sutrisno", "Wagiyem", "Dihapus"] {
+    // Deleting the Family they left is no line of theirs.
+    for absent in ["Sutrisno", "Wagiyem", "Tindakan lain"] {
         assert!(!text.contains(absent), "{absent} is there: {text}");
     }
+}
+
+/// Someone recorded by the save that also changed the Family's card never had
+/// what was there before, so their history tells of no change.
+#[sqlx::test]
+async fn who_is_recorded_as_the_card_changes_has_no_change_of_it(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let stored = h.save(&admin, &family(&h).await).await;
+    let mut changed = h.form(&admin, &stored["id"]).await;
+    changed["address"] = "Jl. Melati 9".into();
+    add(&mut changed, child("Budi"));
+    let path = format!("{FAMILIES}/{}", stored["id"].as_str().unwrap());
+    let reply = h.put(&path, &admin, changed).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+
+    let budi = text_of(&record_of(&h, &admin, &reply.body["members"][2]["id"]).await);
+    assert!(budi.contains("Dicatat"), "{budi}");
+    assert!(!budi.contains("Diubah"), "{budi}");
+    let head = text_of(&record_of(&h, &admin, &reply.body["members"][0]["id"]).await);
+    assert!(head.contains("Diubah: Alamat"), "{head}");
 }
