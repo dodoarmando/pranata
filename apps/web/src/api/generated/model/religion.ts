@@ -10,11 +10,11 @@ export type Religion = typeof Religion[keyof typeof Religion];
 
 
 export const Religion = {
-  Islam: 'Islam',
-  Protestant: 'Protestant',
-  Catholic: 'Catholic',
-  Hindu: 'Hindu',
-  Buddhist: 'Buddhist',
-  Confucian: 'Confucian',
-  Belief: 'Belief',
+  islam: 'islam',
+  protestant: 'protestant',
+  catholic: 'catholic',
+  hindu: 'hindu',
+  buddhist: 'buddhist',
+  confucian: 'confucian',
+  belief: 'belief',
 } as const;

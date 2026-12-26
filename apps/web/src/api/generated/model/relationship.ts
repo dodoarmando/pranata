@@ -13,15 +13,15 @@ export type Relationship = typeof Relationship[keyof typeof Relationship];
 
 
 export const Relationship = {
-  Head: 'Head',
-  Husband: 'Husband',
-  Wife: 'Wife',
-  Child: 'Child',
-  ChildInLaw: 'ChildInLaw',
-  Grandchild: 'Grandchild',
-  Parent: 'Parent',
-  ParentInLaw: 'ParentInLaw',
-  Relative: 'Relative',
-  Helper: 'Helper',
-  Other: 'Other',
+  head: 'head',
+  husband: 'husband',
+  wife: 'wife',
+  child: 'child',
+  child_in_law: 'child_in_law',
+  grandchild: 'grandchild',
+  parent: 'parent',
+  parent_in_law: 'parent_in_law',
+  relative: 'relative',
+  helper: 'helper',
+  other: 'other',
 } as const;

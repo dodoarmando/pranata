@@ -15705,7 +15705,7 @@
 			},
 			"Citizenship": {
 				"type": "string",
-				"enum": ["Wni", "Wna"]
+				"enum": ["wni", "wna"]
 			},
 			"ContactCategory": {
 				"type": "object",
@@ -16323,16 +16323,16 @@
 				"type": "string",
 				"description": "The last level finished.",
 				"enum": [
-					"None",
-					"PrimaryUnfinished",
-					"Primary",
-					"Junior",
-					"Senior",
-					"Diploma2",
-					"Diploma3",
-					"Bachelor",
-					"Master",
-					"Doctor"
+					"none",
+					"primary_unfinished",
+					"primary",
+					"junior",
+					"senior",
+					"diploma_2",
+					"diploma_3",
+					"bachelor",
+					"master",
+					"doctor"
 				]
 			},
 			"Effect": {
@@ -17551,7 +17551,7 @@
 			"MaritalStatus": {
 				"type": "string",
 				"description": "`Ended` is Pranata's own (D-74): Prodeskel does not say whether a\nmarriage ended by divorce or by death, so it has no number.",
-				"enum": ["Single", "Married", "Divorced", "Widowed", "Ended"]
+				"enum": ["single", "married", "divorced", "widowed", "ended"]
 			},
 			"MatchKind": {
 				"type": "string",
@@ -20527,7 +20527,7 @@
 			"Reads": {
 				"type": "string",
 				"description": "Scripts a person can read, for column 10 of B.1.",
-				"enum": ["L", "D", "A", "Al", "Ad", "Ald"]
+				"enum": ["l", "d", "a", "al", "ad", "ald"]
 			},
 			"Ready": {
 				"type": "object",
@@ -20669,29 +20669,29 @@
 				"type": "string",
 				"description": "Relationship to the head of the Family.",
 				"enum": [
-					"Head",
-					"Husband",
-					"Wife",
-					"Child",
-					"ChildInLaw",
-					"Grandchild",
-					"Parent",
-					"ParentInLaw",
-					"Relative",
-					"Helper",
-					"Other"
+					"head",
+					"husband",
+					"wife",
+					"child",
+					"child_in_law",
+					"grandchild",
+					"parent",
+					"parent_in_law",
+					"relative",
+					"helper",
+					"other"
 				]
 			},
 			"Religion": {
 				"type": "string",
 				"enum": [
-					"Islam",
-					"Protestant",
-					"Catholic",
-					"Hindu",
-					"Buddhist",
-					"Confucian",
-					"Belief"
+					"islam",
+					"protestant",
+					"catholic",
+					"hindu",
+					"buddhist",
+					"confucian",
+					"belief"
 				]
 			},
 			"ResidentData": {
@@ -21014,7 +21014,7 @@
 			},
 			"Sex": {
 				"type": "string",
-				"enum": ["Male", "Female"]
+				"enum": ["male", "female"]
 			},
 			"ShownChange": {
 				"type": "object",
