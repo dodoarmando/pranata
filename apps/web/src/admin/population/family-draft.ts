@@ -10,10 +10,11 @@ type MemberField = Exclude<keyof MemberInput, "id">;
 // One row of the form: the API's fields as the texts that stand in it, dates
 // day first. "" is not filled in.
 export type MemberDraft = Record<MemberField, string> & {
-	// Tells the rows apart while the User adds and removes them.
-	key: string;
-	// `null` for someone who is not recorded yet.
-	id: string | null;
+	// Made up once per person, as the Family's is, and always sent: no save has
+	// to guess who is who.
+	id: string;
+	// Whether they were recorded when the form was read.
+	recorded: boolean;
 	// What the NIK filled in, which a corrected NIK may replace.
 	from_nik: { birth_date?: string; sex?: string };
 };
@@ -58,8 +59,8 @@ export function emptyMember(relationship: "" | "head" = ""): MemberDraft {
 	return {
 		...EMPTY,
 		relationship,
-		key: crypto.randomUUID(),
-		id: null,
+		id: crypto.randomUUID(),
+		recorded: false,
 		from_nik: {},
 	};
 }
@@ -83,7 +84,11 @@ export function draftFromInput(input: FamilyInput): FormDraft {
 		card_number: input.card_number ?? "",
 		address: input.address ?? "",
 		members: input.members.map((member) => {
-			const draft = { ...emptyMember(), id: member.id ?? null };
+			const draft = emptyMember();
+			if (member.id) {
+				draft.id = member.id;
+				draft.recorded = true;
+			}
 			for (const field of FIELDS) draft[field] = String(member[field] ?? "");
 			draft.birth_date = member.birth_date
 				? formatTypedDate(member.birth_date)
@@ -194,7 +199,7 @@ export function fillFromNik(member: MemberDraft, today: string): MemberDraft {
 
 function isBlank(member: MemberDraft): boolean {
 	return (
-		member.id === null &&
+		!member.recorded &&
 		FIELDS.every((field) => !member[field].trim() || field === "citizenship")
 	);
 }
@@ -214,7 +219,7 @@ export function resized(
 	return next;
 }
 
-/** Whether `stored` is what was sent as `sent`, whose new members have no id. */
+/** Whether `stored` is what was sent as `sent`. */
 export function sameFamily(stored: FamilyInput, sent: FamilyInput): boolean {
 	return (
 		stored.rt_id === sent.rt_id &&
@@ -225,71 +230,11 @@ export function sameFamily(stored: FamilyInput, sent: FamilyInput): boolean {
 			const other = stored.members[index];
 			return (
 				other !== undefined &&
-				(!member.id || member.id === other.id) &&
+				member.id === other.id &&
 				FIELDS.every(
 					(field) => (member[field] ?? null) === (other[field] ?? null),
 				)
 			);
 		})
 	);
-}
-
-/** A save that may have reached the API without its answer reaching us. */
-export interface Attempt {
-	// The rows it sent, in order.
-	keys: readonly string[];
-	input: FamilyInput;
-}
-
-type Identity = Pick<MemberInput, "nik" | "name" | "birth_date">;
-
-// In one Family the same name and birth date is the same person, also while
-// the birth date is not known.
-const SAME: ((one: Identity, other: Identity) => boolean)[] = [
-	(one, other) => Boolean(one.nik) && one.nik === other.nik,
-	(one, other) =>
-		one.name.toLowerCase() === other.name.toLowerCase() &&
-		(one.birth_date ?? null) === (other.birth_date ?? null),
-];
-
-/**
- * The rows, with the ids their people have in `stored`: someone recorded keeps
- * their record and its history. A row whose id is not stored any more, or that
- * never got one, is looked for by NIK and then by name and birth date, as it
- * stands and as each of `attempts` sent it. Only who is not found is new.
- */
-export function settleIds(
-	members: readonly MemberDraft[],
-	attempts: readonly Attempt[],
-	stored: readonly MemberInput[],
-): MemberDraft[] {
-	const free = new Map(stored.map((member) => [member.id, member]));
-	const ids = members.map(({ id }) => (id && free.delete(id) ? id : null));
-	const identities = members.map((member): Identity[] => [
-		{
-			nik: typedNumber(member.nik) || null,
-			name: member.name.trim(),
-			birth_date: parseTypedDate(member.birth_date),
-		},
-		...attempts.flatMap(({ keys, input }) => {
-			const sent = input.members[keys.indexOf(member.key)];
-			return sent ? [sent] : [];
-		}),
-	]);
-	for (const same of SAME) {
-		members.forEach((_, index) => {
-			if (ids[index]) return;
-			for (const [id, other] of free) {
-				if (id && identities[index]?.some((one) => same(one, other))) {
-					ids[index] = id;
-					free.delete(id);
-					return;
-				}
-			}
-		});
-	}
-	return members.map((member, index) => {
-		const id = ids[index] ?? null;
-		return id === member.id ? member : { ...member, id };
-	});
 }
