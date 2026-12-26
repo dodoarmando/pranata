@@ -426,6 +426,37 @@ pub async fn reveal(db: &PgPool, actor: UserId, id: FamilyId) -> Result<FamilyIn
     Ok(family.into_input())
 }
 
+/// One Resident with everything recorded about them, full numbers included,
+/// for the print they ask for (D-94). The caller records it.
+pub(in crate::population) struct Whole {
+    pub(in crate::population) card: FamilyFields,
+    pub(in crate::population) person: Person,
+    pub(in crate::population) state: ResidentState,
+    /// The fields that hold a word of a newer release.
+    pub(in crate::population) unknown_fields: Vec<&'static str>,
+}
+
+/// # Errors
+/// 404 `resident_not_found`.
+pub(in crate::population) async fn whole(
+    conn: &mut PgConnection,
+    id: ResidentId,
+) -> Result<Whole, ApiError> {
+    let family = family_of(conn, id).await?;
+    let family = read(conn, family).await?.ok_or_else(resident_not_found)?;
+    let member = family
+        .members
+        .into_iter()
+        .find(|member| member.id == id)
+        .ok_or_else(resident_not_found)?;
+    Ok(Whole {
+        card: family.card,
+        person: member.person,
+        state: member.state,
+        unknown_fields: member.unknown_fields,
+    })
+}
+
 /// The Family a Resident belongs to.
 async fn family_of(conn: &mut PgConnection, id: ResidentId) -> Result<FamilyId, ApiError> {
     let family = sqlx::query_scalar!("SELECT family_id FROM residents WHERE id = $1", id.0)

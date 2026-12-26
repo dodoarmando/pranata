@@ -71,6 +71,8 @@ pub enum Layout {
     CheckList,
     /// The Residents a filter finds.
     ResidentList,
+    /// One Resident's data and what was done with it.
+    ResidentRecord,
     /// Has one page more once the total is known.
     #[cfg(test)]
     Uneven,
@@ -82,6 +84,7 @@ impl Layout {
             Self::Sample => include_str!("layouts/sample.typ"),
             Self::CheckList => include_str!("layouts/check-list.typ"),
             Self::ResidentList => include_str!("layouts/resident-list.typ"),
+            Self::ResidentRecord => include_str!("layouts/resident-record.typ"),
             #[cfg(test)]
             Self::Uneven => r#"#if json("/head.json").total_pages > 0 [a #pagebreak() b] else [a]"#,
         }

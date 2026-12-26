@@ -6,7 +6,7 @@ mod population_harness;
 use axum::http::{StatusCode, header};
 use common::{assert_golden, pdf_text};
 use population_harness::{
-    CARD, Harness, Reply, SUTRISNO, Session, WAGIYEM, add, assert_problem, child, family,
+    CARD, FAMILIES, Harness, Reply, SUTRISNO, Session, WAGIYEM, add, assert_problem, child, family,
 };
 use pranata::access::Permission;
 use serde_json::{Value, json};
@@ -216,6 +216,14 @@ const RESIDENTS_PRINT: &str = "/api/admin/population/residents/print";
 
 async fn list(h: &Harness, session: &Session, body: Value) -> Reply {
     h.post(RESIDENTS_PRINT, session, body).await
+}
+
+async fn record_of(h: &Harness, session: &Session, id: &Value) -> Reply {
+    let path = format!(
+        "/api/admin/population/residents/{}/print",
+        id.as_str().unwrap()
+    );
+    h.post(&path, session, json!({"paper": "f4"})).await
 }
 
 async fn hamlet(h: &Harness, name: &str) -> Uuid {
@@ -467,4 +475,214 @@ async fn an_empty_result_is_not_printed(pool: PgPool) {
         json!([{"field": "filter", "code": "nobody_matches"}])
     );
     assert_eq!(prints(&h).await, []);
+}
+
+/// Give every entry about people a moment of its own, which a golden text can
+/// hold: a day apart from 1 November 2026, 09:30 in the Village.
+async fn date_the_log(h: &Harness) {
+    sqlx::query(
+        "UPDATE audit_entries SET at = timestamptz '2026-11-01 02:30:00Z'
+             + make_interval(days => n::int - 1)
+         FROM (SELECT id, row_number() OVER (ORDER BY at, id) AS n FROM audit_entries
+               WHERE resident_ids <> '{}') numbered
+         WHERE audit_entries.id = numbered.id",
+    )
+    .execute(&h.pool)
+    .await
+    .unwrap();
+}
+
+async fn role_of(h: &Harness, session: &Session, name: &str) {
+    let renamed = sqlx::query(
+        "UPDATE roles SET name = $2 WHERE id =
+             (SELECT u.role_id FROM users u JOIN sessions s ON s.user_id = u.id
+              WHERE s.csrf_token = $1)",
+    )
+    .bind(&session.csrf)
+    .bind(name)
+    .execute(&h.pool)
+    .await
+    .unwrap();
+    assert_eq!(renamed.rows_affected(), 1);
+}
+
+#[sqlx::test]
+async fn one_person_gets_their_own_data(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    invented_village(&h).await;
+    let admin = h.admin().await;
+    role_of(&h, &admin, "Operator Desa").await;
+    let mut form = family(&h).await;
+    form["members"][1] = json!({
+        "nik": WAGIYEM, "name": "Wagiyem", "sex": "female", "relationship": "wife",
+        "birth_date": "1983-07-15", "birth_place": "Desa Contoh", "citizenship": "wni",
+        "religion": "islam", "education": "senior", "occupation": 9,
+        "marital_status": "married", "reads": "l", "father_name": "Kromo",
+        "mother_name": "Ngatinem", "notes": "Pindahan dari desa lain",
+    });
+    add(&mut form, born("Budi Santoso", "male", "2023-05-02"));
+    let stored = h.save(&admin, &form).await;
+    date_the_log(&h).await;
+    let wagiyem = &stored["members"][1]["id"];
+
+    let reply = record_of(&h, &admin, wagiyem).await;
+    assert_eq!(
+        reply.headers[header::CONTENT_DISPOSITION],
+        "inline; filename=\"data-warga.pdf\""
+    );
+    let text = text_of(&reply);
+    for expected in [
+        "Data dan Riwayat Warga",
+        "Wagiyem",
+        WAGIYEM,
+        CARD,
+        "Perempuan",
+        "15-07-1983",
+        "Desa Contoh",
+        "WNI",
+        "Islam",
+        "Kromo",
+        "Ngatinem",
+        "Pindahan dari desa lain",
+        "Jl. Melati 7",
+        "003/001",
+        "Mawar",
+        "Istri",
+        "01-11-2026 09:30",
+        "Dicatat",
+        "Operator Desa",
+    ] {
+        assert!(text.contains(expected), "{expected} is missing: {text}");
+    }
+    // Nothing of anyone else in the Family.
+    for absent in ["Sutrisno", "Budi", SUTRISNO] {
+        assert!(!text.contains(absent), "{absent} is there: {text}");
+    }
+    assert_golden("resident-record", &reply.bytes);
+
+    // The print is recorded after it is made, so it does not list itself; the
+    // next one tells of it.
+    assert!(!text.contains("Dicetak: "), "{text}");
+    let entries = prints(&h).await;
+    let id = Uuid::parse_str(wagiyem.as_str().unwrap()).unwrap();
+    assert_eq!(
+        entries,
+        [(
+            "resident_record".to_owned(),
+            "Printed a resident's data".to_owned(),
+            json!([{"field": "full_numbers", "before": null, "after": true}]),
+            vec![id],
+        )]
+    );
+    let text = text_of(&record_of(&h, &admin, wagiyem).await);
+    assert!(text.contains("Dicetak: Data dan riwayat warga"), "{text}");
+
+    h.clock.advance(Duration::minutes(11));
+    let reply = record_of(&h, &admin, wagiyem).await;
+    assert_problem(&reply, StatusCode::FORBIDDEN, "sudo_required");
+    let unknown = record_of(&h, &h.admin().await, &json!(Uuid::nil())).await;
+    assert_problem(&unknown, StatusCode::NOT_FOUND, "resident_not_found");
+}
+
+#[sqlx::test]
+async fn three_users_all_appear(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let stored = h.save(&admin, &family(&h).await).await;
+    let id = stored["members"][0]["id"].clone();
+
+    let writer = h.session(&[Permission::ResidentWrite]).await;
+    let viewer = h.session(&[Permission::ResidentSensitive]).await;
+    let printer = h.session(&[Permission::ResidentRead]).await;
+    role_of(&h, &writer, "Kaur Contoh").await;
+    role_of(&h, &viewer, "Kasi Contoh").await;
+    role_of(&h, &printer, "Staf Contoh").await;
+
+    let mut changed = h.form(&writer, &stored["id"]).await;
+    changed["address"] = "Jl. Melati 9".into();
+    changed["members"][0]["name"] = "Sutrisno Hadi".into();
+    changed["members"][0]["birth_place"] = "Desa Contoh".into();
+    let path = format!("{FAMILIES}/{}", stored["id"].as_str().unwrap());
+    assert_eq!(h.put(&path, &writer, changed).await.status, StatusCode::OK);
+    let reveal = format!(
+        "/api/admin/population/residents/{}/reveal",
+        id.as_str().unwrap()
+    );
+    assert_eq!(
+        h.post(&reveal, &viewer, json!({})).await.status,
+        StatusCode::OK
+    );
+    let rt_list = json!({"filter": {"text": "sutrisno"}});
+    assert_eq!(list(&h, &printer, rt_list).await.status, StatusCode::OK);
+    date_the_log(&h).await;
+
+    let text = text_of(&record_of(&h, &admin, &id).await);
+    let lines: Vec<&str> = text
+        .lines()
+        .filter(|line| line.contains("-11-2026"))
+        .collect();
+    let line = |role: &str, what: &str| {
+        lines
+            .iter()
+            .any(|line| line.contains(role) && line.contains(what))
+    };
+    // The writer opened the form, then saved it.
+    assert!(line("Kaur Contoh", "Nomor ditampilkan"), "{text}");
+    assert!(line("Kaur Contoh", "Diubah: Alamat"), "{text}");
+    assert!(line("Kaur Contoh", "Diubah: Nama, Tempat lahir"), "{text}");
+    assert!(line("Kasi Contoh", "Nomor ditampilkan"), "{text}");
+    assert!(line("Staf Contoh", "Dicetak: Daftar penduduk"), "{text}");
+    // The Role, never the User's name; and no value of the change.
+    let names: Vec<String> = sqlx::query_scalar("SELECT display_name FROM users")
+        .fetch_all(&h.pool)
+        .await
+        .unwrap();
+    assert!(
+        names.iter().all(|name| !text.contains(name.as_str())),
+        "{text}"
+    );
+    assert!(!text.contains("Melati 7"), "{text}");
+}
+
+/// Who held a Role once still has one; an entry of nobody is the system's. A
+/// move tells nothing of either Family, and the one left empty is no deletion
+/// of this person.
+#[sqlx::test]
+async fn the_history_follows_a_person_into_another_family(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    role_of(&h, &admin, "Operator Desa").await;
+    let joined = h.save(&admin, &family(&h).await).await;
+    let alone = json!({
+        "id": Uuid::new_v4(), "rt_id": h.rt(1, 1).await,
+        "members": [{"name": "Kartini", "sex": "female", "relationship": "head"}],
+    });
+    let alone = h.save(&admin, &alone).await;
+    let id = alone["members"][0]["id"].clone();
+    let path = format!(
+        "/api/admin/population/residents/{}/transfer",
+        id.as_str().unwrap()
+    );
+    let body = json!({
+        "family_id": joined["id"], "relationship": "relative",
+        "updated_at": alone["updated_at"],
+    });
+    assert_eq!(h.post(&path, &admin, body).await.status, StatusCode::OK);
+    sqlx::query("UPDATE users SET is_active = false")
+        .execute(&h.pool)
+        .await
+        .unwrap();
+    let other = h.admin().await;
+    sqlx::query("UPDATE audit_entries SET actor = NULL WHERE summary = 'Created family'")
+        .execute(&h.pool)
+        .await
+        .unwrap();
+
+    let text = text_of(&record_of(&h, &other, &id).await);
+    for expected in ["Sistem", "Operator Desa", "Dipindahkan ke keluarga lain"] {
+        assert!(text.contains(expected), "{expected} is missing: {text}");
+    }
+    for absent in ["Sutrisno", "Wagiyem", "Dihapus"] {
+        assert!(!text.contains(absent), "{absent} is there: {text}");
+    }
 }

@@ -21,7 +21,7 @@ use crate::{
         families::{
             self, LookupInput, LookupResult, ResidentDetail, ResidentNumbers, TransferInput,
         },
-        prints::{self, ResidentListInput},
+        prints::{self, PaperInput, ResidentListInput},
         search::{self, ResidentPage, ResidentSearch},
     },
     print::pdf_response,
@@ -259,6 +259,56 @@ pub async fn print_residents(
     Ok(pdf_response(pdf.bytes, &pdf.file_name))
 }
 
+/// Everything recorded about one Resident, full numbers included, and what was
+/// done with it, as a PDF for that Resident. Needs Sudo Mode, and is recorded.
+///
+/// # Errors
+/// 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
+/// `permission_denied` or `sudo_required`; 404 `resident_not_found`; 503
+/// `print_busy`.
+#[utoipa::path(
+    post,
+    path = "/admin/population/residents/{id}/print",
+    operation_id = "printResidentRecord",
+    tag = "population",
+    params(
+        ("id" = Uuid, Path, description = "Resident id"),
+        ("x-csrf-token" = String, Header, description = "The CSRF token from sign-in"),
+    ),
+    security(("session" = [])),
+    request_body = PaperInput,
+    responses(
+        (status = 200, description = "The Resident's data and history as a PDF", body = Vec<u8>, content_type = "application/pdf"),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), the Role lacks resident.sensitive (code permission_denied), or Sudo Mode is closed (code sudo_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Resident (code resident_not_found)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "Another print still runs (code print_busy)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn print_resident_record(
+    State(state): State<AppState>,
+    population: Population,
+    id: Result<Path<Uuid>, PathRejection>,
+    body: Result<ApiJson<PaperInput>, ApiError>,
+) -> Result<Response, ApiError> {
+    population.require(Permission::ResidentSensitive)?;
+    population.session.require_sudo(state.clock.now())?;
+    let ApiJson(input) = body?;
+    let pdf = prints::resident_record(
+        &state.db,
+        &state.printer,
+        population.mode,
+        population.user().id,
+        today(&state).await?,
+        resident_id(id)?,
+        input.paper,
+    )
+    .await?;
+    Ok(pdf_response(pdf.bytes, &pdf.file_name))
+}
+
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(search_residents))
@@ -267,4 +317,5 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(transfer_resident))
         .routes(routes!(lookup_residents))
         .routes(routes!(print_residents))
+        .routes(routes!(print_resident_record))
 }

@@ -101,6 +101,16 @@ impl TimeZone {
         }
     }
 
+    /// What people call the zone.
+    #[must_use]
+    pub const fn abbreviation(self) -> &'static str {
+        match self {
+            Self::Wib => "WIB",
+            Self::Wita => "WITA",
+            Self::Wit => "WIT",
+        }
+    }
+
     /// The fixed offset from UTC. Indonesia has no daylight saving.
     #[must_use]
     pub const fn utc_offset(self) -> UtcOffset {
