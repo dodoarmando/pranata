@@ -1007,7 +1007,7 @@ with the same username and password.
 | ----------- | ------- |
 | 0           | The demo content is in. |
 | 3           | The Installation already has a Village. Nothing was written. |
-| 1           | Anything else, such as an Installation with `real`, where nothing of the demo content is written; if you gave an Access Link, it is used up and the password is set. Otherwise the message names the request that failed. If it also says the Installation "now holds part of the demo content", start again on a fresh Installation (a new or rebuilt VPS). |
+| 1           | Anything else; the message says what failed. An Installation with `real` is refused before any demo content is written, but if you gave an Access Link, it is used up by then and the password is set. If the message says the Installation "now holds part of the demo content", start again on a fresh Installation (a new or rebuilt VPS). |
 
 ### Choose the map tiles
 
@@ -1803,11 +1803,18 @@ all of it before anyone types or imports the first one:
 - [ ] The server never held `demo` residents. A village that is on `demo` starts
   over on an empty Installation, because the two never mix: a new or rebuilt
   VPS with a new, empty bucket, and nothing restored from the demo's backups.
-- [ ] Each User's Role has no more of the three Permissions than their work
-  needs ([below](#who-may-see-residents)).
+  Website content entered on the `demo` server, such as news, photos and
+  documents, is lost with it.
 - [ ] Set `pranata_server_country: ID`, `pranata_backup_country: ID` and
   `pranata_resident_data: real` in the inventory, and run
   `just provision <host>`.
+
+After that, and before the first resident is typed or imported, set the Roles
+under Sistem, **Peran**. The three Permissions for residents appear there only
+once the switch is on.
+
+- [ ] Each User's Role has no more of them than their work needs
+  ([below](#who-may-see-residents)).
 
 ### Who may see residents
 
@@ -1832,9 +1839,10 @@ does not surprise them.
 
 Prodeskel's list of family members fills most of a village at once. It is old
 and partly wrong, so every RT is still checked on paper afterwards. You need a
-User with **Mengelola data penduduk**, and every Hamlet, RW and RT of the
-village under Desa, **Wilayah**: a Family whose RT is not there is not taken
-over.
+User with **Mengelola data penduduk**. First, every Hamlet, RW and RT of the
+village must be under Desa, **Wilayah**: a Family whose RT is not there is not
+taken over. Adding them needs **Mengelola data desa**, so ask a User who has it,
+such as an Administrator.
 
 1. **Download the XLS of family members** from Prodeskel: menu **DDK**, then
    **KK dan Anggota Keluarga**, button **XLS**, wait for "File berhasil
@@ -1850,7 +1858,10 @@ over.
 5. Under **Hasil**, press **Ambil … keluarga** and confirm. A number that is
    unusable, such as one without 16 digits or one that starts with 0, is left
    empty and listed; fill it in later from the family card. Read these notes
-   before you close or reload the page, which forgets them.
+   before you close or reload the page, which forgets them. Afterwards, find who
+   has no NIK under **Penduduk**, **Saring**, **NIK**, **Belum diisi**, and the
+   Families without a card number under **Keluarga**, **Saring**, **Nomor KK
+   belum diisi**.
 6. Type the Families listed under **Perlu diketik**: **Ketik** opens a form
    filled with what the file holds. Correct it from the family card and press
    **Simpan**. Someone who stands in the file twice with the same NIK and name,

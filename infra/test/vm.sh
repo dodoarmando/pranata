@@ -181,11 +181,12 @@ population_status() { from_site /api/admin/population/status -w ' %{http_code}' 
 sign_in() {
     local password="infra-vm admin/password+$secret"
     local json='Content-Type: application/json'
-    from_site /api/auth/access-links/redeem --fail -o /dev/null -H "$json" \
-        --data "{\"token\":\"$access_link\",\"password\":\"$password\"}" ||
+    # The bodies go in on stdin: a command line can be read by other processes.
+    printf '{"token":"%s","password":"%s"}' "$access_link" "$password" |
+        from_site /api/auth/access-links/redeem --fail -o /dev/null -H "$json" --data @- ||
         fail "the Access Link did not set a password"
-    from_site /api/auth/login --fail -o /dev/null -c "$work/cookies" -H "$json" \
-        --data "{\"username\":\"infra-vm\",\"password\":\"$password\"}" ||
+    printf '{"username":"infra-vm","password":"%s"}' "$password" |
+        from_site /api/auth/login --fail -o /dev/null -c "$work/cookies" -H "$json" --data @- ||
         fail "the first Administrator could not sign in"
 }
 
