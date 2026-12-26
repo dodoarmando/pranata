@@ -57,6 +57,29 @@ impl From<FileProblem> for ApiError {
     }
 }
 
+/// The format characters of Unicode, such as a zero-width space or a mark of
+/// direction. They come with a copy from a page or a message, and make a number
+/// that looks right wrong.
+fn is_invisible(c: char) -> bool {
+    matches!(
+        c,
+        '\u{ad}'
+            | '\u{600}'..='\u{605}'
+            | '\u{61c}'
+            | '\u{6dd}'
+            | '\u{70f}'
+            | '\u{180e}'
+            | '\u{200b}'..='\u{200f}'
+            | '\u{202a}'..='\u{202e}'
+            | '\u{2060}'..='\u{2064}'
+            | '\u{2066}'..='\u{206f}'
+            | '\u{feff}'
+            | '\u{fff9}'..='\u{fffb}'
+            | '\u{e0001}'
+            | '\u{e0020}'..='\u{e007f}'
+    )
+}
+
 /// What Pranata reads of a cell.
 #[derive(Clone, PartialEq)]
 pub enum Cell {
@@ -77,7 +100,11 @@ impl Cell {
         match self {
             Self::Empty | Self::Unreadable => None,
             Self::Text(text) => {
-                let words: Vec<&str> = text
+                let words = text
+                    .chars()
+                    .filter(|&c| !is_invisible(c))
+                    .collect::<String>();
+                let words: Vec<&str> = words
                     .split(|c: char| c.is_whitespace() || c.is_control())
                     .filter(|word| !word.is_empty())
                     .collect();
@@ -509,6 +536,13 @@ mod tests {
         ] {
             assert_eq!(cell.text().as_deref(), text);
         }
+    }
+
+    #[test]
+    fn what_cannot_be_seen_is_no_part_of_a_cell() {
+        let text = Cell::Text("\u{feff}99\u{200b}01\u{ad}\u{2060}23\u{200e}".to_owned());
+        assert_eq!(text.text().as_deref(), Some("990123"));
+        assert_eq!(Cell::Text("\u{200b}".to_owned()).text(), None);
     }
 
     #[test]
