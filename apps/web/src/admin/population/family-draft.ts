@@ -1,4 +1,9 @@
-import type { FamilyInput, MemberInput } from "@/api/generated/model";
+import type {
+	DraftMember,
+	FamilyDraft,
+	FamilyInput,
+	MemberInput,
+} from "@/api/generated/model";
 import { readNik } from "@/lib/nik";
 import { formatTypedDate, parseTypedDate } from "@/lib/typed-date";
 
@@ -76,6 +81,16 @@ export function emptyDraft(rtId: string): FormDraft {
 	};
 }
 
+// A row with what somebody's fields hold. A date that is none stays as it is.
+function filledMember(from: MemberInput | DraftMember): MemberDraft {
+	const draft = emptyMember();
+	for (const field of FIELDS) draft[field] = String(from[field] ?? "");
+	if (/^\d{4}-\d{2}-\d{2}$/.test(draft.birth_date)) {
+		draft.birth_date = formatTypedDate(draft.birth_date);
+	}
+	return draft;
+}
+
 export function draftFromInput(input: FamilyInput): FormDraft {
 	return {
 		id: input.id,
@@ -84,17 +99,25 @@ export function draftFromInput(input: FamilyInput): FormDraft {
 		card_number: input.card_number ?? "",
 		address: input.address ?? "",
 		members: input.members.map((member) => {
-			const draft = emptyMember();
+			const draft = filledMember(member);
 			if (member.id) {
 				draft.id = member.id;
 				draft.recorded = true;
 			}
-			for (const field of FIELDS) draft[field] = String(member[field] ?? "");
-			draft.birth_date = member.birth_date
-				? formatTypedDate(member.birth_date)
-				: "";
 			return draft;
 		}),
+	};
+}
+
+/** A Family that an import could not take over, with what the file holds. */
+export function draftFromImport(draft: FamilyDraft): FormDraft {
+	return {
+		id: crypto.randomUUID(),
+		updated_at: null,
+		rt_id: draft.rt_id ?? "",
+		card_number: draft.card_number ?? "",
+		address: draft.address ?? "",
+		members: draft.members.map(filledMember),
 	};
 }
 

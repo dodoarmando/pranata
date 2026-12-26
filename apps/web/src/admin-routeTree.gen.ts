@@ -33,6 +33,7 @@ import { Route as AdminSitusMitraRouteImport } from './admin-routes/admin/situs/
 import { Route as AdminSitusSambutanRouteImport } from './admin-routes/admin/situs/sambutan'
 import { Route as AdminSitusTautanCepatRouteImport } from './admin-routes/admin/situs/tautan-cepat'
 import { Route as AdminKependudukanDataAwalIndexRouteImport } from './admin-routes/admin/kependudukan/data-awal/index'
+import { Route as AdminKependudukanDataAwalImporRouteImport } from './admin-routes/admin/kependudukan/data-awal/impor'
 import { Route as AdminSitusAgendaIndexRouteImport } from './admin-routes/admin/situs/agenda/index'
 import { Route as AdminSitusAgendaIdRouteImport } from './admin-routes/admin/situs/agenda/$id'
 import { Route as AdminSitusAgendaBaruRouteImport } from './admin-routes/admin/situs/agenda/baru'
@@ -173,6 +174,12 @@ const AdminKependudukanDataAwalIndexRoute =
     path: '/kependudukan/data-awal/',
     getParentRoute: () => AdminRouteRoute,
   } as any)
+const AdminKependudukanDataAwalImporRoute =
+  AdminKependudukanDataAwalImporRouteImport.update({
+    id: '/kependudukan/data-awal/impor',
+    path: '/kependudukan/data-awal/impor',
+    getParentRoute: () => AdminRouteRoute,
+  } as any)
 const AdminSitusAgendaIndexRoute = AdminSitusAgendaIndexRouteImport.update({
   id: '/situs/agenda/',
   path: '/situs/agenda/',
@@ -293,6 +300,7 @@ export interface FileRoutesByFullPath {
   '/admin/situs/mitra': typeof AdminSitusMitraRoute
   '/admin/situs/sambutan': typeof AdminSitusSambutanRoute
   '/admin/situs/tautan-cepat': typeof AdminSitusTautanCepatRoute
+  '/admin/kependudukan/data-awal/impor': typeof AdminKependudukanDataAwalImporRoute
   '/admin/situs/agenda/$id': typeof AdminSitusAgendaIdRoute
   '/admin/situs/agenda/baru': typeof AdminSitusAgendaBaruRoute
   '/admin/situs/berita/$id': typeof AdminSitusBeritaIdRoute
@@ -336,6 +344,7 @@ export interface FileRoutesByTo {
   '/admin/situs/mitra': typeof AdminSitusMitraRoute
   '/admin/situs/sambutan': typeof AdminSitusSambutanRoute
   '/admin/situs/tautan-cepat': typeof AdminSitusTautanCepatRoute
+  '/admin/kependudukan/data-awal/impor': typeof AdminKependudukanDataAwalImporRoute
   '/admin/situs/agenda/$id': typeof AdminSitusAgendaIdRoute
   '/admin/situs/agenda/baru': typeof AdminSitusAgendaBaruRoute
   '/admin/situs/berita/$id': typeof AdminSitusBeritaIdRoute
@@ -381,6 +390,7 @@ export interface FileRoutesById {
   '/admin/situs/mitra': typeof AdminSitusMitraRoute
   '/admin/situs/sambutan': typeof AdminSitusSambutanRoute
   '/admin/situs/tautan-cepat': typeof AdminSitusTautanCepatRoute
+  '/admin/kependudukan/data-awal/impor': typeof AdminKependudukanDataAwalImporRoute
   '/admin/situs/agenda/$id': typeof AdminSitusAgendaIdRoute
   '/admin/situs/agenda/baru': typeof AdminSitusAgendaBaruRoute
   '/admin/situs/berita/$id': typeof AdminSitusBeritaIdRoute
@@ -427,6 +437,7 @@ export interface FileRouteTypes {
     | '/admin/situs/mitra'
     | '/admin/situs/sambutan'
     | '/admin/situs/tautan-cepat'
+    | '/admin/kependudukan/data-awal/impor'
     | '/admin/situs/agenda/$id'
     | '/admin/situs/agenda/baru'
     | '/admin/situs/berita/$id'
@@ -470,6 +481,7 @@ export interface FileRouteTypes {
     | '/admin/situs/mitra'
     | '/admin/situs/sambutan'
     | '/admin/situs/tautan-cepat'
+    | '/admin/kependudukan/data-awal/impor'
     | '/admin/situs/agenda/$id'
     | '/admin/situs/agenda/baru'
     | '/admin/situs/berita/$id'
@@ -514,6 +526,7 @@ export interface FileRouteTypes {
     | '/admin/situs/mitra'
     | '/admin/situs/sambutan'
     | '/admin/situs/tautan-cepat'
+    | '/admin/kependudukan/data-awal/impor'
     | '/admin/situs/agenda/$id'
     | '/admin/situs/agenda/baru'
     | '/admin/situs/berita/$id'
@@ -711,6 +724,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminKependudukanDataAwalIndexRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/kependudukan/data-awal/impor': {
+      id: '/admin/kependudukan/data-awal/impor'
+      path: '/kependudukan/data-awal/impor'
+      fullPath: '/admin/kependudukan/data-awal/impor'
+      preLoaderRoute: typeof AdminKependudukanDataAwalImporRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/admin/situs/agenda/': {
       id: '/admin/situs/agenda/'
       path: '/situs/agenda'
@@ -861,6 +881,7 @@ interface AdminRouteRouteChildren {
   AdminSitusMitraRoute: typeof AdminSitusMitraRoute
   AdminSitusSambutanRoute: typeof AdminSitusSambutanRoute
   AdminSitusTautanCepatRoute: typeof AdminSitusTautanCepatRoute
+  AdminKependudukanDataAwalImporRoute: typeof AdminKependudukanDataAwalImporRoute
   AdminSitusAgendaIdRoute: typeof AdminSitusAgendaIdRoute
   AdminSitusAgendaBaruRoute: typeof AdminSitusAgendaBaruRoute
   AdminSitusBeritaIdRoute: typeof AdminSitusBeritaIdRoute
@@ -903,6 +924,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminSitusMitraRoute: AdminSitusMitraRoute,
   AdminSitusSambutanRoute: AdminSitusSambutanRoute,
   AdminSitusTautanCepatRoute: AdminSitusTautanCepatRoute,
+  AdminKependudukanDataAwalImporRoute: AdminKependudukanDataAwalImporRoute,
   AdminSitusAgendaIdRoute: AdminSitusAgendaIdRoute,
   AdminSitusAgendaBaruRoute: AdminSitusAgendaBaruRoute,
   AdminSitusBeritaIdRoute: AdminSitusBeritaIdRoute,

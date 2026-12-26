@@ -3,6 +3,7 @@ import {
 	type FormEvent,
 	type KeyboardEvent,
 	useCallback,
+	useEffect,
 	useId,
 	useMemo,
 	useRef,
@@ -41,7 +42,10 @@ import {
 } from "@/admin/population/member-grid";
 import { useHamletTerm } from "@/admin/population/place-picker";
 import { openRecorded } from "@/admin/population/recorded-family";
-import { RemoveDialog } from "@/admin/population/remove-dialog";
+import {
+	RemoveDialog,
+	type RemoveEffect,
+} from "@/admin/population/remove-dialog";
 import {
 	type SavedFamily,
 	useFamilySave,
@@ -69,6 +73,9 @@ interface FormProps {
 	initial: FormDraft;
 	// `null` for a Family that is not saved yet.
 	familyId: string | null;
+	// `initial` comes from a file and nobody has looked at it: the form says from
+	// the start what is wrong with it and who is recorded already.
+	unread?: boolean;
 	onSaved: (saved: SavedFamily) => void;
 }
 
@@ -89,6 +96,7 @@ function Form({
 	rt,
 	initial,
 	familyId,
+	unread = false,
 	onSaved,
 	lists,
 }: Readonly<FormProps & { lists: PopulationLists }>) {
@@ -102,12 +110,22 @@ function Form({
 	current.current = draft;
 	// Moves on when the form holds what the server does, for the guard.
 	const [version, setVersion] = useState(0);
-	const [errors, setErrors] = useState<FieldErrors>({});
+	const [errors, setErrors] = useState<FieldErrors>(() =>
+		unread ? inputFromDraft(initial).errors : {},
+	);
 	const [extrasOpen, setExtrasOpen] = useState(false);
 	const lookup = useLookup(draft.id);
 	const { look, found } = lookup;
 	const options = useMemo(() => listOptions(lists), [lists]);
 	const { members } = draft;
+	useEffect(() => {
+		if (!unread) return;
+		look(cardQuery(initial.card_number));
+		for (const member of initial.members) {
+			look(nikQuery(member));
+			look(nameQuery(member));
+		}
+	}, [unread, initial, look]);
 
 	const guard = useUnsavedGuard(
 		{ ...draft, updated_at: null },
@@ -310,6 +328,13 @@ function Form({
 		);
 	}
 
+	function effectOf(index: number): RemoveEffect {
+		if (errors[`members.${index}.id`]) return "elsewhere";
+		const member = members[index];
+		if (member?.recorded) return "recorded";
+		return member && found(nikQuery(member)).length > 0 ? "elsewhere" : "typed";
+	}
+
 	const row = (member: MemberDraft, index: number): RowProps => ({
 		member,
 		index,
@@ -378,7 +403,7 @@ function Form({
 				onMouseDown={(event) => event.preventDefault()}
 			>
 				<SaveButton pending={pending}>
-					{familyId ? "Simpan" : "Simpan, lanjut KK berikutnya"}
+					{familyId || unread ? "Simpan" : "Simpan, lanjut KK berikutnya"}
 				</SaveButton>
 				<Button
 					type="button"
@@ -428,13 +453,7 @@ function Form({
 
 			<RemoveDialog
 				name={removing === null ? null : nameOf(members[removing], removing)}
-				effect={
-					errors[`members.${removing}.id`]
-						? "elsewhere"
-						: removing !== null && members[removing]?.recorded
-							? "recorded"
-							: "typed"
-				}
+				effect={removing === null ? "typed" : effectOf(removing)}
 				onCancel={() => setRemoving(null)}
 				onRemove={() => removing !== null && remove(removing)}
 			/>

@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
+import { FileUpIcon } from "lucide-react";
 import { useDocumentTitle } from "@/admin/document-title";
 import { errorMessage } from "@/admin/government/error-message";
 import { RefreshFailed } from "@/admin/government/shared";
@@ -12,11 +13,23 @@ import { can } from "@/lib/permissions";
 export const Route = createFileRoute("/admin/kependudukan/data-awal/")({
 	component: () => {
 		useDocumentTitle("Data awal");
+		const { session } = useRouteContext({ from: "/admin" });
 		return (
 			<PopulationScreen
 				title="Data awal"
 				description="Catat setiap keluarga dari kartu keluarganya, satu RT demi satu RT. Lalu cetak daftar periksa dan minta ketua RT memeriksanya."
 				permission="resident.read"
+				actions={
+					can(session, "resident.write") ? (
+						<ButtonLink
+							variant="outline"
+							render={<Link to="/admin/kependudukan/data-awal/impor" />}
+						>
+							<FileUpIcon data-icon="inline-start" />
+							Impor dari berkas
+						</ButtonLink>
+					) : null
+				}
 			>
 				<ProgressPage />
 			</PopulationScreen>

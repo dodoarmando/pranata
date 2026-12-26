@@ -112,7 +112,7 @@ interface Message {
 	refused: boolean;
 	// The Family it is about.
 	match?: LookupMatch;
-	// Only without this row can the Family be saved.
+	// The person belongs in the other Family, so this row may have to go.
 	remove?: () => void;
 }
 
@@ -140,12 +140,13 @@ function messagesOf(
 	}
 	if (!shown.includes("nik")) return messages;
 	const elsewhere = errors[`members.${index}.id`];
+	const remove = onRemove && (() => onRemove(index));
 	if (elsewhere) {
 		messages.push({
 			field: "name",
 			text: messageFor(elsewhere),
 			refused: true,
-			remove: onRemove && (() => onRemove(index)),
+			remove,
 		});
 	}
 	for (const match of taken) {
@@ -154,6 +155,7 @@ function messagesOf(
 			text: `NIK: Sudah ${recordedAt(match, term)}.`,
 			refused: true,
 			match,
+			remove,
 		});
 	}
 	for (const match of found(nameQuery(member))) {
