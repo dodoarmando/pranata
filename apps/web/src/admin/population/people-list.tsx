@@ -35,7 +35,10 @@ import { can } from "@/lib/permissions";
 export function PeoplePrint() {
 	const { session } = useRouteContext({ from: "/admin" });
 	const sudo = useSudo();
-	const [title, setTitle] = useState("");
+	const { asked } = useSearch(peopleSearch);
+	// A title is written for one list: under another filter it would mislead.
+	const [typed, setTyped] = useState({ text: "", filter: asked.filter });
+	const title = typed.filter === asked.filter ? typed.text : "";
 	const [numbers, setNumbers] = useState(false);
 	return (
 		<PrintButton
@@ -65,7 +68,7 @@ export function PeoplePrint() {
 							placeholder="Daftar Penduduk"
 							disabled={busy}
 							onChange={(event) => {
-								setTitle(event.target.value);
+								setTyped({ text: event.target.value, filter: asked.filter });
 								changed();
 							}}
 						/>
