@@ -17895,6 +17895,7 @@
 					"rt_unknown",
 					"rt_inactive",
 					"hamlet_unknown",
+					"hamlet_needed",
 					"name_missing",
 					"sex_unknown",
 					"relationship_unknown",
@@ -17917,7 +17918,9 @@
 					"nik_sex",
 					"same_person_maybe",
 					"row_repeated",
-					"hamlet_differs"
+					"hamlet_differs",
+					"not_living_here",
+					"citizenship_assumed"
 				]
 			},
 			"ImportForm": {
@@ -17955,7 +17958,7 @@
 					"row": {
 						"type": "integer",
 						"format": "int32",
-						"description": "As the spreadsheet counts its rows.",
+						"description": "As the spreadsheet counts its rows; 0 when it is about the whole file.",
 						"minimum": 0
 					}
 				}
@@ -17993,7 +17996,7 @@
 						"items": {
 							"$ref": "#/components/schemas/ImportLine"
 						},
-						"description": "About Families that are taken over: something is left empty or worth a\nlook."
+						"description": "About Families that are taken over, where something is left empty or\nworth a look. Before them what concerns the file itself: the rows that\nare not read as people, and what is assumed of everyone."
 					},
 					"people": {
 						"type": "integer",

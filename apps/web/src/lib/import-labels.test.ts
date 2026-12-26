@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@rstest/core";
 import { ImportCode } from "@/api/generated/model";
-import { importLabels } from "./import-labels";
+import { ABOUT_THE_FILE, importLabels } from "./import-labels";
 
 const labels = importLabels("Banjar");
 
@@ -13,6 +13,7 @@ const REFUSING: ImportCode[] = [
 	"rt_unknown",
 	"rt_inactive",
 	"hamlet_unknown",
+	"hamlet_needed",
 	"name_missing",
 	"sex_unknown",
 	"relationship_unknown",
@@ -51,14 +52,25 @@ describe("importLabels", () => {
 	});
 
 	it("says in the family form what to do about each of them", () => {
-		for (const [code, { refused, inForm }] of Object.entries(labels)) {
+		for (const code of Object.values(ImportCode)) {
+			// No form is about a row that was not read, or about the whole file.
+			if (ABOUT_THE_FILE.has(code)) continue;
+			const { refused, inForm } = labels[code];
 			expect(inForm ?? refused, code).toBeTruthy();
 			// That is where the User is.
 			if (inForm) expect(inForm).not.toContain("tekan Ketik");
 		}
 	});
 
+	it("tells which lines are about the file and not about a Family", () => {
+		expect([...ABOUT_THE_FILE].sort()).toEqual([
+			"citizenship_assumed",
+			"not_living_here",
+		]);
+	});
+
 	it("calls a Hamlet what the Village does", () => {
+		expect(labels.hamlet_needed.title).toBe("Berkas ini tidak menyebut banjar");
 		expect(labels.hamlet_unknown.title).toBe("Nama banjar tidak dikenal");
 		expect(JSON.stringify(labels)).not.toContain("dusun");
 	});

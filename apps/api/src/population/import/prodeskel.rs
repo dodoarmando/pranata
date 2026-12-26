@@ -4,9 +4,8 @@
 
 use time::{Date, format_description::well_known::Iso8601, macros::format_description};
 
-use super::{
-    sheet::{FileProblem, RawPerson, RawPlace, Row, Sheet, SheetLayout, written_number},
-    words::normalise,
+use super::sheet::{
+    FileProblem, Listing, RawPerson, RawPlace, Row, Sheet, SheetLayout, has_title, written_number,
 };
 
 /// Titles that no other layout has.
@@ -25,11 +24,10 @@ fn birth_date(text: String) -> String {
 
 impl SheetLayout for Prodeskel {
     fn recognises(titles: &[String], _sheet: &str) -> bool {
-        let own = ITS_OWN.map(normalise);
-        titles.iter().any(|title| own.contains(&normalise(title)))
+        has_title(titles, &ITS_OWN)
     }
 
-    fn people(sheet: &Sheet) -> Result<Vec<RawPerson>, FileProblem> {
+    fn people(sheet: &Sheet) -> Result<Listing, FileProblem> {
         let name = sheet.column("Nama Anggota Keluarga")?;
         let nik = sheet.number_column("NIK", name)?;
         let card_number = sheet.number_column("Kode Keluarga", name)?;
@@ -92,7 +90,10 @@ impl SheetLayout for Prodeskel {
             unreadable: row.is_unreadable(&read),
             ..RawPerson::default()
         };
-        Ok(sheet.rows.iter().map(person).collect())
+        Ok(Listing {
+            people: sheet.rows.iter().map(person).collect(),
+            notes: Vec::new(),
+        })
     }
 }
 

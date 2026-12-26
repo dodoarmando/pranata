@@ -24,7 +24,7 @@ use tokio::{
 
 use super::{
     ImportLayout,
-    sheet::{self, FileProblem, Found, RawPerson},
+    sheet::{self, FileProblem, Found, Listing},
 };
 use crate::ApiError;
 
@@ -83,10 +83,7 @@ impl SheetReader {
     /// # Errors
     /// `Unavailable` (`import_busy`) when the turn does not come within 60
     /// seconds; 422 `validation_failed` for any [`FileProblem`].
-    pub(super) async fn read(
-        &self,
-        file: &[u8],
-    ) -> Result<(ImportLayout, Vec<RawPerson>), ApiError> {
+    pub(super) async fn read(&self, file: &[u8]) -> Result<(ImportLayout, Listing), ApiError> {
         let _turn = timeout(self.patience, self.turn.acquire())
             .await
             .map_err(|_| ApiError::Unavailable("import_busy"))?

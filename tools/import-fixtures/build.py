@@ -4,8 +4,13 @@ every NIK and family card number starts with 99, which no province has.
 See README.md for how to run it.
 """
 
+import io
+import re
+import zipfile
+from datetime import date
 from pathlib import Path
 
+import openpyxl
 import xlwt
 
 FIXTURES = (
@@ -368,6 +373,233 @@ def prodeskel(name, rows, nik_as_number=False):
     book.save(str(FIXTURES / name))
 
 
+# The keys of OpenSID's sheet that are read, and two that are not, in another
+# order than OpenSID writes them.
+KEYS = [
+    "nama",
+    "no_kk",
+    "nik",
+    "status_dasar",
+    "kk_level",
+    "sex",
+    "tempatlahir",
+    "tanggallahir",
+    "dusun",
+    "rw",
+    "rt",
+    "alamat",
+    "agama_id",
+    "pendidikan_kk_id",
+    "pekerjaan_id",
+    "status_kawin",
+    "warganegara_id",
+    "nama_ayah",
+    "nama_ibu",
+    "ket",
+    "golongan_darah_id",
+    "suku",
+]
+
+
+def resident(name, born, serial, female=False, **codes):
+    """One row of OpenSID's sheet, without its place and card."""
+    written = born.strftime("%d/%m/%Y")
+    return {
+        "nama": name,
+        "nik": nik(written, FEMALE if female else MALE, serial),
+        "tempatlahir": "PEKANBARU",
+        "tanggallahir": born,
+        "golongan_darah_id": "13",
+        "suku": "MELAYU",
+    } | codes
+
+
+# The codes of one person as numbers, and as the labels OpenSID writes.
+def numbers(sex, relationship, education, occupation, marital_status):
+    return {
+        "status_dasar": 1,
+        "sex": sex,
+        "kk_level": relationship,
+        "agama_id": 1,
+        "pendidikan_kk_id": education,
+        "pekerjaan_id": occupation,
+        "status_kawin": marital_status,
+        "warganegara_id": 1,
+    }
+
+
+def labels(sex, relationship, education, occupation, marital_status):
+    return {
+        "status_dasar": "HIDUP",
+        "sex": sex,
+        "kk_level": relationship,
+        "agama_id": "ISLAM",
+        "pendidikan_kk_id": education,
+        "pekerjaan_id": occupation,
+        "status_kawin": marital_status,
+        "warganegara_id": "WNI",
+    }
+
+
+def household(rw, rt, hamlet, number, *people):
+    place = {
+        "no_kk": number,
+        "rw": rw,
+        "rt": rt,
+        "dusun": hamlet,
+        "alamat": "JL. KENANGA 2",
+    }
+    return [place | member for member in people]
+
+
+OPENSID = [
+    # Coded columns as numbers, birth dates as the spreadsheet's own.
+    *household(
+        "1",
+        "1",
+        "Mawar",
+        card(41),
+        resident(
+            "SUGENG",
+            date(1979, 2, 14),
+            201,
+            **numbers(1, 1, 5, 9, 2),
+            nama_ayah="KARTO",
+            nama_ibu="SARMI",
+            ket="Ketua kelompok tani",
+        ),
+        resident("MARYATI", date(1982, 6, 3), 202, female=True, **numbers(2, 3, 4, 2, 2)),
+        resident(
+            "DIMAS",
+            date(2011, 10, 9),
+            203,
+            **numbers(1, 4, 2, 3, 1),
+            nama_ayah="SUGENG",
+            nama_ibu="MARYATI",
+        ),
+        resident("MBAH WIRYO", date(1940, 1, 5), 204, **numbers(1, 7, 1, 1, 4))
+        | {"status_dasar": 2},
+    ),
+    # Labels, and birth dates as text written both ways.
+    *household(
+        "002",
+        "001",
+        "Dusun Melati",
+        card(42),
+        resident("ROSIDA", date(1975, 11, 30), 205, female=True)
+        | {"tanggallahir": "1975-11-30"}
+        | labels(
+            "PEREMPUAN",
+            "KEPALA KELUARGA",
+            "AKADEMI/DIPLOMA III/S. MUDA",
+            "LAINNYA",
+            "CERAI MATI",
+        ),
+        resident("FAJAR", date(2004, 3, 21), 206)
+        | {"tanggallahir": "21-03-2004"}
+        | labels("LAKI-LAKI", "ANAK", "SLTA / SEDERAJAT", "PELAJAR/MAHASISWA", "BELUM KAWIN"),
+        resident("SUROTO", date(1972, 8, 1), 207)
+        | labels("LAKI-LAKI", "FAMILI LAIN", "STRATA II", "WIRASWASTA", "KAWIN")
+        | {"status_dasar": "MATI"},
+    ),
+    # Where OpenSID stops reading. What stands below is nobody.
+    {"no_kk": "###"},
+    {"nama": "Isi kolom sesuai petunjuk", "nik": 16},
+]
+
+
+def opensid(name, rows):
+    """The way OpenSID writes its residents, and the empty sheet of its import
+    with a row of `###` below the last person."""
+    book = openpyxl.Workbook()
+    sheet = book.active
+    sheet.title = "Data Penduduk"
+    sheet.append(KEYS)
+    for row in rows:
+        sheet.append([row.get(key) for key in KEYS])
+    saved = io.BytesIO()
+    book.save(saved)
+    # The library writes the time into the file, so the same rows would not give
+    # the same bytes.
+    with zipfile.ZipFile(saved) as packed, zipfile.ZipFile(FIXTURES / name, "w") as out:
+        for part in packed.namelist():
+            content = packed.read(part)
+            if part == "docProps/core.xml":
+                content = re.sub(
+                    rb"(<dcterms:(?:created|modified)[^>]*>)[^<]*",
+                    rb"\g<1>2026-01-01T00:00:00Z",
+                    content,
+                )
+            entry = zipfile.ZipInfo(part)
+            entry.compress_type = zipfile.ZIP_DEFLATED
+            out.writestr(entry, content)
+
+
+# The titles of SIAK's export, those about officers and dates of change included.
+SIAK_COLUMNS = [
+    "Nomor KK", "NIK", "Nama Penduduk", "Status", "Tempat Lahir", "Tanggal Lahir",
+    "Kelamin", "NIK Ayah", "Ayah", "NIK Ibu", "Ibu", "Status Kawin", "SHDK", "Agama",
+    "Kecamatan", "Desa/Kel", "Alamat", "RW", "RT", "Pendidikan", "Pekerjaan",
+    "Deskripsi Pekerjaan", "Gol. Darah", "Cacat", "Cetak KTP", "Ganti KTP",
+    "KTP Berakhir", "Nomor Paspor", "Nomor Akta Lahir", "Nomor Akta Kawin",
+    "Tanggal Kwn", "Nomor Akta Cerai", "Tgl Cerai", "Petugas Registrasi", "Tgl Ubah",
+    "Petugas Entri", "Tgl Entri",
+]
+
+
+def civil(number, rt, name, sex, relationship, born, serial, **other):
+    """One row of SIAK's list, in RW 1."""
+    day, month, year = born.split("-")
+    child = relationship == "Anak"
+    return {
+        "Nomor KK": number,
+        "NIK": nik(f"{day}/{month}/{year}", sex, serial),
+        "Nama Penduduk": name,
+        "Status": "Hidup",
+        "Tempat Lahir": "PEKANBARU",
+        "Tanggal Lahir": born,
+        "Kelamin": sex.capitalize(),
+        "Ayah": "",
+        "Ibu": "",
+        "Status Kawin": "Belum Kawin" if child else "Kawin",
+        "SHDK": relationship,
+        "Agama": "Islam",
+        "Alamat": "JL. CEMPAKA 4",
+        "RW": 1,
+        "RT": rt,
+        "Pendidikan": "Belum Tamat SD/Sederajat" if child else "SLTA/Sederajat",
+        "Pekerjaan": "Pelajar/Mahasiswa" if child else "Wiraswasta",
+        "Gol. Darah": "O",
+        "Petugas Registrasi": "PETUGAS REGISTRASI CONTOH",
+        "Tgl Ubah": "17-08-2024",
+        "Petugas Entri": "operator-contoh",
+        "Tgl Entri": "02-05-2019",
+    } | other
+
+
+SIAK = [
+    civil(card(61), 3, "BASUKI", MALE, "Kepala Keluarga", "04-04-1977", 301),
+    civil(card(61), 3, "SUPARTI", FEMALE, "Istri", "12-12-1980", 302),
+    civil(card(61), 3, "NANDA", FEMALE, "Anak", "23-07-2012", 303, Ayah="BASUKI", Ibu="SUPARTI"),
+    civil(card(61), 3, "KASNO", MALE, "Orang Tua", "01-01-1945", 304, Status="Mati"),
+    civil(card(62), 2, "JOKO SUSILO", MALE, "Kepala Keluarga", "19-09-1986", 305),
+]
+
+
+def siak(name, rows):
+    """The way SIAK writes its list of residents."""
+    book = xlwt.Workbook(encoding="utf-8")
+    sheet = book.add_sheet("Sheet1")
+    for column, title in enumerate(SIAK_COLUMNS):
+        sheet.write(0, column, title)
+    for line, row in enumerate(rows, 1):
+        for column, title in enumerate(SIAK_COLUMNS):
+            value = row.get(title, "")
+            if value != "":
+                sheet.write(line, column, value)
+    book.save(str(FIXTURES / name))
+
+
 def shared_text(name):
     """A small file whose cells all share one long text. It asks for 670 MB when
     every cell gets a copy of its own."""
@@ -385,3 +617,5 @@ if __name__ == "__main__":
     prodeskel("prodeskel-numbers.xls", CASE_A, nik_as_number=True)
     prodeskel("prodeskel-repeats.xls", REPEATS)
     shared_text("prodeskel-shared-text.xls")
+    opensid("opensid.xlsx", OPENSID)
+    siak("siak.xls", SIAK)

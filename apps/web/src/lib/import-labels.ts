@@ -26,6 +26,14 @@ const AS_IN_FILE =
 
 export type ImportLabels = Readonly<Record<ImportCode, ImportLabel>>;
 
+// The lines that are about no Family: a row that was not read as a person, and
+// what is assumed of everyone in the file. Every report of the file has them,
+// whatever has been taken over.
+export const ABOUT_THE_FILE: ReadonlySet<ImportCode> = new Set<ImportCode>([
+	"citizenship_assumed",
+	"not_living_here",
+]);
+
 /**
  * What an import says about a person or a Family, in words for the office
  * staff. `term` is what the Village calls its Hamlets.
@@ -66,6 +74,12 @@ export function importLabels(term: string): ImportLabels {
 		hamlet_unknown: {
 			title: `Nama ${hamlet} tidak dikenal`,
 			refused: `Pilih ${hamlet} yang dimaksud di Cocokkan, lalu tekan Periksa lagi. Kalau berkas tidak menyebutnya, tekan Ketik dan pilih RT-nya.`,
+			family: true,
+		},
+		hamlet_needed: {
+			title: `Berkas ini tidak menyebut ${hamlet}`,
+			refused: `Pilih ${hamlet}nya di Cocokkan, lalu tekan Periksa lagi. Atau tekan Ketik dan pilih RT-nya.`,
+			inForm: `Pilih RT tempat keluarga ini tinggal.`,
 			family: true,
 		},
 		name_missing: {
@@ -194,6 +208,16 @@ export function importLabels(term: string): ImportLabels {
 				"Dicatat di RT dan RW yang tertulis di berkas. Periksa apakah RW-nya benar.",
 			family: true,
 			inForm: "Periksa di kartu keluarganya apakah RT dan RW ini benar.",
+		},
+		not_living_here: {
+			title: "Menurut berkas sudah tidak tinggal di desa",
+			noted:
+				"Statusnya di berkas bukan Hidup, misalnya sudah meninggal atau pindah, jadi tidak diambil. Kalau orangnya masih tinggal di desa, tambahkan di keluarganya.",
+		},
+		citizenship_assumed: {
+			title: "Semua orang dianggap WNI",
+			noted:
+				"Berkas ini tidak memuat kewarganegaraan, jadi semua orang dicatat sebagai WNI. Kalau ada warga negara asing, ubah di data keluarganya.",
 		},
 	};
 }
