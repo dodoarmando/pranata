@@ -101,9 +101,10 @@ enum Block {
 }
 
 impl Block {
-    /// Its table rows, the heading included.
+    /// Its table rows: the title and the column names, then one per person
+    /// or empty line.
     fn rows(&self) -> usize {
-        1 + match self {
+        2 + match self {
             Self::Family { members, .. } => members.len(),
             Self::Missing { lines } => *lines,
         }
@@ -245,4 +246,35 @@ async fn families_on_paper(
         lines: MISSING_LINES,
     });
     Ok((blocks, residents))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A Family of `members`, drawn as its title, its column names and them.
+    fn family_of(members: usize) -> Block {
+        let line = || Line {
+            name: String::new(),
+            sex: "L",
+            birth_date: String::new(),
+            relationship: "Anak",
+        };
+        Block::Family {
+            head: None,
+            address: None,
+            members: std::iter::repeat_with(line).take(members).collect(),
+        }
+    }
+
+    #[test]
+    fn a_part_counts_both_heading_rows_of_each_block() {
+        assert_eq!(family_of(3).rows(), 5);
+        assert_eq!(Block::Missing { lines: 12 }.rows(), 14);
+
+        // 125 rows each, so two fill a part to the limit, and no third row fits.
+        let parts = |blocks: &[Block]| print::parts_of_blocks(blocks, Block::rows).len();
+        assert_eq!(parts(&[family_of(123), family_of(123)]), 1);
+        assert_eq!(parts(&[family_of(123), family_of(124)]), 2);
+    }
 }

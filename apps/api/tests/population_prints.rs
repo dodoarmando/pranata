@@ -99,6 +99,17 @@ async fn a_print_is_recorded(pool: PgPool) {
     let h = Harness::new(pool).await;
     let admin = h.admin().await;
     let rt = two_families(&h, &admin).await;
+    // Neither of these is on the paper: a Family of another RT, and a member
+    // who died.
+    let mut elsewhere = family(&h).await;
+    elsewhere["rt_id"] = json!(h.rt(2, 1).await);
+    elsewhere["card_number"] = Value::Null;
+    elsewhere["members"] = json!([{"name": "Joko", "sex": "male", "relationship": "head"}]);
+    h.save(&admin, &elsewhere).await;
+    sqlx::query("UPDATE residents SET state = 'died' WHERE name = 'Budi Santoso'")
+        .execute(&h.pool)
+        .await
+        .unwrap();
     print(&h, &admin, &rt, "a4").await;
 
     let entries: Vec<(String, String, String, Value, Vec<Uuid>)> = sqlx::query_as(
@@ -124,12 +135,16 @@ async fn a_print_is_recorded(pool: PgPool) {
     );
     let mut printed = residents.clone();
     printed.sort();
-    let mut all: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM residents")
-        .fetch_all(&h.pool)
-        .await
-        .unwrap();
-    all.sort();
-    assert_eq!(printed, all);
+    let mut on_paper: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT id FROM residents
+         WHERE name IN ('Sutrisno', 'Wagiyem', 'Kartini')",
+    )
+    .fetch_all(&h.pool)
+    .await
+    .unwrap();
+    on_paper.sort();
+    assert_eq!(on_paper.len(), 3);
+    assert_eq!(printed, on_paper);
 }
 
 #[sqlx::test]
