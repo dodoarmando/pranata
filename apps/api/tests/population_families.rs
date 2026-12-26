@@ -9,7 +9,7 @@ use population_harness::{
 };
 use pranata::config::ResidentData;
 use serde_json::{Value, json};
-use sqlx::PgPool;
+use sqlx::{PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
 const RESIDENTS: &str = "/api/admin/population/residents";
@@ -457,7 +457,6 @@ async fn each_wrong_field_is_named(pool: PgPool) {
         ("/members/0/birth_date", json!("1981-02-29"), "invalid"),
         ("/members/0/birth_date", json!("0198-03-12"), "invalid"),
         ("/members/0/occupation", json!(100), "invalid"),
-        ("/members/0/id", json!(Uuid::new_v4()), "invalid"),
         ("/rt_id", json!(Uuid::new_v4()), "rt_unknown"),
         ("/rt_id", json!(hamlet), "rt_unknown"),
         ("/rt_id", json!(h.rt(1, 1).await), "rt_inactive"),
@@ -741,16 +740,9 @@ async fn two_transfers_that_cross_do_not_deadlock(pool: PgPool) {
     );
 }
 
-/// Two Users type the same two people, whose NIKs nobody has yet, in opposite
-/// order. Each would hold the NIK the other asks for next.
-#[sqlx::test]
-async fn the_same_people_in_another_order_do_not_deadlock(pool: PgPool) {
-    let h = Harness::new(pool).await;
-    let admin = h.admin().await;
-    // The very first write holds back every other one by itself.
-    h.save(&admin, &neighbours(&h).await).await;
-    // Every save stops before its second member until this test lets go, so
-    // that both have written their first if nothing holds one of them back.
+/// Every save stops before its second member until the answer is committed, so
+/// that two have both written their first if nothing holds one of them back.
+async fn stop_before_the_second(h: &Harness) -> Transaction<'static, Postgres> {
     for statement in [
         "CREATE FUNCTION stop_before_the_second() RETURNS trigger LANGUAGE plpgsql AS $$
          BEGIN PERFORM pg_advisory_xact_lock_shared(1); RETURN NEW; END $$",
@@ -764,6 +756,18 @@ async fn the_same_people_in_another_order_do_not_deadlock(pool: PgPool) {
         .execute(&mut *gate)
         .await
         .unwrap();
+    gate
+}
+
+/// Two Users type the same two people, whose NIKs nobody has yet, in opposite
+/// order. Each would hold the NIK the other asks for next.
+#[sqlx::test]
+async fn the_same_people_in_another_order_do_not_deadlock(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    // The very first write holds back every other one by itself.
+    h.save(&admin, &neighbours(&h).await).await;
+    let gate = stop_before_the_second(&h).await;
 
     let mut one = family(&h).await;
     one["card_number"] = Value::Null;
@@ -1264,4 +1268,363 @@ async fn free_text_holds_no_number(pool: PgPool) {
     form["members"][0]["notes"] = SUTRISNO.into();
     let reply = h.put(&path(&saved), &admin, form).await;
     assert_error(&reply, "members.0.notes", "number_in_text");
+}
+
+/// `member` under the id its form made up for it.
+fn known(id: Uuid, mut member: Value) -> Value {
+    member["id"] = json!(id);
+    member
+}
+
+/// Every recorded person of a Family, in order: id, name and NIK.
+async fn people(h: &Harness, admin: &Session, id: &Value) -> Vec<(Uuid, String, Option<String>)> {
+    h.form(admin, id).await["members"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|member| {
+            (
+                uuid(member),
+                member["name"].as_str().unwrap().to_owned(),
+                member["nik"].as_str().map(str::to_owned),
+            )
+        })
+        .collect()
+}
+
+fn person(id: Uuid, name: &str, nik: Option<&str>) -> (Uuid, String, Option<String>) {
+    (id, name.to_owned(), nik.map(str::to_owned))
+}
+
+/// A save by another User, who starts from what is stored.
+async fn change(h: &Harness, admin: &Session, id: &Value, edit: impl FnOnce(&mut Value)) {
+    let mut form = h.form(admin, id).await;
+    edit(&mut form);
+    let reply = h.put(&path(&form), admin, form.clone()).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+}
+
+/// Send `form` over whatever is stored now: "Simpan perubahan saya".
+async fn keep_mine(h: &Harness, admin: &Session, mut form: Value) -> Reply {
+    form["updated_at"] = h.form(admin, &form["id"]).await["updated_at"].clone();
+    h.put(&path(&form), admin, form.clone()).await
+}
+
+/// The form makes up who is who, so that no save has to guess it.
+#[sqlx::test]
+async fn a_new_person_is_recorded_under_the_id_of_the_form(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let [a, b, c] = [Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4()];
+    let mut input = family(&h).await;
+    input["members"][0]["id"] = json!(a);
+    input["members"][1]["id"] = json!(b);
+    let saved = h.save(&admin, &input).await;
+    assert_eq!(
+        people(&h, &admin, &input["id"]).await,
+        [
+            person(a, "Sutrisno", Some(SUTRISNO)),
+            person(b, "Wagiyem", Some(WAGIYEM))
+        ]
+    );
+
+    // The same content is the same save only with the same people.
+    let again = h.post(FAMILIES, &admin, input.clone()).await;
+    assert_eq!(again.status, StatusCode::OK, "{}", again.body);
+    assert_eq!(again.body, saved);
+    let mut other = input.clone();
+    other["members"][1]["id"] = json!(c);
+    let reply = h.post(FAMILIES, &admin, other).await;
+    assert_problem(&reply, StatusCode::CONFLICT, "stale_write");
+
+    // In an update too.
+    let mut form = h.form(&admin, &input["id"]).await;
+    add(&mut form, known(c, child("Budi")));
+    let seen = entries(&h.pool).await.len();
+    let reply = h.put(&path(&form), &admin, form).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(uuid(&reply.body["members"][2]), c);
+    assert_eq!(
+        trail(&h.pool, seen).await,
+        [line("create", "resident", &[], &[c])]
+    );
+
+    // Nobody stands twice in one form.
+    let mut twice = h.form(&admin, &input["id"]).await;
+    add(&mut twice, known(c, child("Rini")));
+    let reply = h.put(&path(&twice), &admin, twice).await;
+    assert_error(&reply, "members.3.id", "invalid");
+}
+
+#[sqlx::test]
+async fn a_person_removed_meanwhile_comes_back_as_themselves(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let saved = h.save(&admin, &family(&h).await).await;
+    let wagiyem = uuid(&saved["members"][1]);
+    let mine = h.form(&admin, &saved["id"]).await;
+    change(&h, &admin, &saved["id"], |form| {
+        form["members"].as_array_mut().unwrap().remove(1);
+    })
+    .await;
+    let seen = entries(&h.pool).await.len();
+    let reply = keep_mine(&h, &admin, mine).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.body["members"], saved["members"]);
+    let trail = trail(&h.pool, seen).await;
+    assert_eq!(
+        trail.last(),
+        Some(&line("create", "resident", &[], &[wagiyem]))
+    );
+}
+
+#[sqlx::test]
+async fn a_person_of_another_family_is_refused(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let first = h.save(&admin, &family(&h).await).await;
+    let taken = uuid(&first["members"][1]);
+    let mut input = neighbours(&h).await;
+    add(&mut input, known(taken, child("Budi")));
+    let last = input["members"].as_array().unwrap().len() - 1;
+    let field = format!("members.{last}.id");
+    let reply = h.post(FAMILIES, &admin, input.clone()).await;
+    assert_error(&reply, &field, "resident_elsewhere");
+
+    input["members"][last]["id"] = Value::Null;
+    h.save(&admin, &input).await;
+    let mut form = h.form(&admin, &input["id"]).await;
+    form["members"][last]["id"] = json!(taken);
+    let reply = h.put(&path(&form), &admin, form).await;
+    assert_error(&reply, &field, "resident_elsewhere");
+    assert_eq!(h.get(&path(&first), &admin).await.body, first);
+}
+
+/// Two Families typed at once with the same two new people, in opposite order
+/// and without a number: one is saved, the other gets an answer it can read.
+#[sqlx::test]
+async fn the_same_new_people_at_once_are_recorded_once(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    // The very first write holds back every other one by itself.
+    h.save(&admin, &neighbours(&h).await).await;
+    let [a, b] = [Uuid::new_v4(), Uuid::new_v4()];
+    let mut one = family(&h).await;
+    one["card_number"] = Value::Null;
+    for (index, id) in [a, b].into_iter().enumerate() {
+        one["members"][index]["id"] = json!(id);
+        one["members"][index]["nik"] = Value::Null;
+    }
+    let mut two = one.clone();
+    two["id"] = json!(Uuid::new_v4());
+    two["members"].as_array_mut().unwrap().reverse();
+    let gate = stop_before_the_second(&h).await;
+    let (x, y, ()) = tokio::join!(
+        h.post(FAMILIES, &admin, one),
+        h.post(FAMILIES, &admin, two),
+        async {
+            common::wait_for_lock_waits(&h.pool, 2).await;
+            gate.commit().await.unwrap();
+        },
+    );
+    let (saved, refused) = if x.status == StatusCode::CREATED {
+        (x, y)
+    } else {
+        (y, x)
+    };
+    assert_eq!(saved.status, StatusCode::CREATED, "{}", saved.body);
+    assert_eq!(
+        errors(&refused),
+        ["members.0.id", "members.1.id"]
+            .map(|field| (field.to_owned(), "resident_elsewhere".to_owned()))
+    );
+    // With the one of the first write.
+    assert_eq!(count(&h.pool, "SELECT count(*) FROM residents").await, 3);
+}
+
+/// The checks cannot see a person whose transaction still runs. The insert
+/// then meets their id, and must not write over them.
+#[sqlx::test]
+async fn a_person_saved_meanwhile_is_not_written_over(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let elsewhere = h.save(&admin, &neighbours(&h).await).await;
+    let id = Uuid::new_v4();
+    let mut running = h.pool.begin().await.unwrap();
+    sqlx::query(
+        "INSERT INTO residents (id, family_id, position, name, sex, relationship)
+         VALUES ($1, $2, 9, 'Budi', 'male', 'child')",
+    )
+    .bind(id)
+    .bind(uuid(&elsewhere))
+    .execute(&mut *running)
+    .await
+    .unwrap();
+    let mut input = family(&h).await;
+    input["members"][1]["id"] = json!(id);
+    let (reply, ()) = tokio::join!(h.post(FAMILIES, &admin, input), async {
+        common::wait_for_a_lock_wait(&h.pool).await;
+        running.commit().await.unwrap();
+    });
+    assert_error(&reply, "members.1.id", "resident_elsewhere");
+    let name: String = sqlx::query_scalar("SELECT name FROM residents WHERE id = $1")
+        .bind(id)
+        .fetch_one(&h.pool)
+        .await
+        .unwrap();
+    assert_eq!(name, "Budi");
+}
+
+/// A first save whose answer was lost had Sutrisno's NIK in Wagiyem's row.
+#[sqlx::test]
+async fn a_nik_typed_in_the_wrong_row_moves_nobody(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let [a, b] = [Uuid::new_v4(), Uuid::new_v4()];
+    let mut input = family(&h).await;
+    input["members"][0] = known(a, input["members"][0].clone());
+    input["members"][1] = known(b, input["members"][1].clone());
+    let right = input.clone();
+    input["members"][0]["nik"] = Value::Null;
+    input["members"][1]["nik"] = SUTRISNO.into();
+    h.save(&admin, &input).await;
+
+    let seen = entries(&h.pool).await.len();
+    let reply = h.post(FAMILIES, &admin, right.clone()).await;
+    assert_problem(&reply, StatusCode::CONFLICT, "stale_write");
+    let reply = keep_mine(&h, &admin, right).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(
+        people(&h, &admin, &input["id"]).await,
+        [
+            person(a, "Sutrisno", Some(SUTRISNO)),
+            person(b, "Wagiyem", Some(WAGIYEM))
+        ]
+    );
+    let trail = trail(&h.pool, seen).await;
+    for id in [a, b] {
+        assert!(
+            trail.contains(&line("update", "resident", &["nik"], &[id])),
+            "{trail:?}"
+        );
+    }
+    assert!(!trail.iter().any(|entry| entry.0 == "delete"), "{trail:?}");
+}
+
+#[sqlx::test]
+async fn of_two_namesakes_the_one_left_out_goes(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let [first, second] = [Uuid::new_v4(), Uuid::new_v4()];
+    let mut input = family(&h).await;
+    add(&mut input, known(first, child("Siti")));
+    add(&mut input, known(second, child("Siti")));
+    h.save(&admin, &input).await;
+
+    let mut mine = h.form(&admin, &input["id"]).await;
+    mine["members"].as_array_mut().unwrap().remove(2);
+    let seen = entries(&h.pool).await.len();
+    let reply = h.put(&path(&mine), &admin, mine).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(uuid(&reply.body["members"][2]), second);
+    assert_eq!(
+        trail(&h.pool, seen).await,
+        [line("delete", "resident", &[], &[first])]
+    );
+}
+
+#[sqlx::test]
+async fn swapped_niks_exchange_no_records(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let mut input = family(&h).await;
+    input["members"][0]["nik"] = WAGIYEM.into();
+    input["members"][1]["nik"] = SUTRISNO.into();
+    let saved = h.save(&admin, &input).await;
+    let ids = [0, 1].map(|n| uuid(&saved["members"][n]));
+    let mine = h.form(&admin, &input["id"]).await;
+    change(&h, &admin, &input["id"], |form| {
+        form["members"][0]["nik"] = SUTRISNO.into();
+        form["members"][1]["nik"] = WAGIYEM.into();
+    })
+    .await;
+    let seen = entries(&h.pool).await.len();
+    let reply = keep_mine(&h, &admin, mine).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(
+        people(&h, &admin, &input["id"]).await,
+        [
+            person(ids[0], "Sutrisno", Some(WAGIYEM)),
+            person(ids[1], "Wagiyem", Some(SUTRISNO))
+        ]
+    );
+    // Only the numbers changed, never whose record it is.
+    let trail: Vec<_> = trail(&h.pool, seen)
+        .await
+        .into_iter()
+        .filter(|entry| entry.0 != "reveal")
+        .collect();
+    assert_eq!(
+        trail,
+        ids.map(|id| line("update", "resident", &["nik"], &[id]))
+    );
+}
+
+#[sqlx::test]
+async fn a_new_namesake_inherits_no_record(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let [old, new] = [Uuid::new_v4(), Uuid::new_v4()];
+    let mut input = family(&h).await;
+    add(&mut input, known(old, child("Siti")));
+    h.save(&admin, &input).await;
+    let mut mine = h.form(&admin, &input["id"]).await;
+    mine["members"][2] = known(new, child("Siti"));
+    change(&h, &admin, &input["id"], |form| {
+        form["address"] = "Jl. Kenanga 1".into();
+    })
+    .await;
+    let seen = entries(&h.pool).await.len();
+    let reply = keep_mine(&h, &admin, mine).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(uuid(&reply.body["members"][2]), new);
+    let trail = trail(&h.pool, seen).await;
+    for entry in [
+        line("delete", "resident", &[], &[old]),
+        line("create", "resident", &[], &[new]),
+    ] {
+        assert!(trail.contains(&entry), "{trail:?}");
+    }
+}
+
+#[sqlx::test]
+async fn a_nik_passed_on_takes_no_record_with_it(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let saved = h.save(&admin, &family(&h).await).await;
+    let ids = [0, 1].map(|n| uuid(&saved["members"][n]));
+    let budi = Uuid::new_v4();
+    let mut form = h.form(&admin, &saved["id"]).await;
+    form["members"][1]["nik"] = Value::Null;
+    let mut new = known(budi, child("Budi"));
+    new["nik"] = WAGIYEM.into();
+    add(&mut form, new);
+    let seen = entries(&h.pool).await.len();
+    let reply = h.put(&path(&form), &admin, form).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(
+        trail(&h.pool, seen).await,
+        [
+            line("update", "resident", &["nik"], &[ids[1]]),
+            line("create", "resident", &[], &[budi]),
+        ]
+    );
+    assert_eq!(
+        people(&h, &admin, &saved["id"]).await,
+        [
+            person(ids[0], "Sutrisno", Some(SUTRISNO)),
+            person(ids[1], "Wagiyem", None),
+            person(budi, "Budi", Some(WAGIYEM)),
+        ]
+    );
 }

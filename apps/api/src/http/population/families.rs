@@ -50,7 +50,7 @@ fn family_id(path: Result<Path<Uuid>, PathRejection>) -> Result<FamilyId, ApiErr
         (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The Baseline is locked (code population_locked), or the id was saved with other content (code stale_write)", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Invalid fields (code validation_failed; field codes required, invalid, text_too_long, too_many_items, card_number_format, card_number_taken, number_in_text, nik_format, nik_twice, nik_is_card_number, nik_taken, birth_date_future, head_missing, head_twice, rt_unknown, rt_inactive)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid fields (code validation_failed; field codes required, invalid, text_too_long, too_many_items, card_number_format, card_number_taken, number_in_text, nik_format, nik_twice, nik_is_card_number, nik_taken, resident_elsewhere, birth_date_future, head_missing, head_twice, rt_unknown, rt_inactive)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn create_family(

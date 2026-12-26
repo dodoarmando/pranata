@@ -62,6 +62,7 @@ const MESSAGES: Record<string, string> = {
 	rt_without_families:
 		"Belum ada keluarga di RT ini, jadi belum bisa ditandai sudah diperiksa.",
 	resident_not_found: "Penduduk tidak ditemukan.",
+	resident_elsewhere: "Orang ini sudah tercatat di keluarga lain.",
 	card_number_format: "Nomor KK terdiri dari 16 angka.",
 	card_number_taken: "Nomor KK ini sudah tercatat di keluarga lain.",
 	nik_format: "NIK terdiri dari 16 angka.",
