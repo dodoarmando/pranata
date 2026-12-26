@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { leadsTo, placeOf, type VisibleGroup } from "@/admin/nav";
 import { forgetPopulation } from "@/admin/population/forget";
 import { initials } from "@/admin/session";
+import { leaveForm } from "@/admin/unsaved-guard";
 import { useVillage, VillageMark } from "@/admin/village-mark";
 import { useLogout } from "@/api/generated/auth/auth";
 import type { CurrentUser } from "@/api/generated/model";
@@ -114,7 +115,7 @@ function UserMenu({
 				</DropdownMenuItem>
 				<DropdownMenuItem
 					disabled={logout.isPending}
-					onClick={() => logout.mutate()}
+					onClick={() => leaveForm(() => logout.mutate())}
 				>
 					<LogOutIcon />
 					Keluar
