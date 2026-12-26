@@ -242,6 +242,18 @@ const EXAMPLES: Record<
 			"Penduduk, pindah keluarga",
 		],
 	],
+	"Matched the number of a {} in a search": [
+		[
+			"resident",
+			"Matched the number of a resident in a search",
+			"Penduduk, nomor cocok saat mencari",
+		],
+		[
+			"family",
+			"Matched the number of a family in a search",
+			"Keluarga, nomor cocok saat mencari",
+		],
+	],
 	"Printed a Check List": [
 		["population_print", "Printed a Check List", "Daftar periksa RT"],
 	],

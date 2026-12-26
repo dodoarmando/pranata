@@ -27,7 +27,7 @@ mod save;
 mod store;
 
 pub use lookup::{LookupInput, LookupMatch, LookupResult, MatchKind, lookup, refs};
-pub use save::{Creation, TransferInput, create, delete, transfer, update};
+pub use save::{Creation, DeleteInput, TransferInput, create, delete, transfer, update};
 pub(in crate::population) use store::snapshot;
 use store::{read, record_family, record_resident};
 
@@ -157,6 +157,9 @@ pub struct MemberDetail {
     pub father_name: Option<String>,
     pub mother_name: Option<String>,
     pub notes: Option<String>,
+    /// The fields that read as `null` here though they hold a value, which a
+    /// newer release wrote.
+    pub unknown_fields: Vec<&'static str>,
 }
 
 /// One Resident and the Family they belong to.
@@ -217,6 +220,8 @@ pub(in crate::population) struct StoredMember {
     position: i16,
     state: ResidentState,
     nik_mismatch: bool,
+    /// The fields of `person` whose stored value this release does not know.
+    unknown_fields: Vec<&'static str>,
     person: Person,
 }
 
@@ -297,6 +302,7 @@ impl StoredMember {
             father_name: person.father_name,
             mother_name: person.mother_name,
             notes: person.notes,
+            unknown_fields: self.unknown_fields,
         }
     }
 

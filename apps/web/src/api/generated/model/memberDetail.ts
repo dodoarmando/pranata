@@ -45,4 +45,9 @@ export interface MemberDetail {
   religion?: Religion | null;
   sex: Sex;
   state: ResidentState;
+  /**
+     * The fields that read as `null` here though they hold a value, which a
+     * newer release wrote.
+     */
+  unknown_fields: string[];
 }

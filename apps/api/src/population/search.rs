@@ -18,6 +18,9 @@ use super::{
 };
 use crate::{
     ApiError, FieldError,
+    access::Permission,
+    audit::{self, AuditAction, NewAuditEntry},
+    auth::CurrentUser,
     content::iso_date_opt,
     ids::{FamilyId, ResidentId},
     writes::invalid,
@@ -32,6 +35,8 @@ const AGE_MAX: i16 = 150;
 /// The least word similarity that counts as a typo of a name, as in the
 /// public search.
 const SIMILARITY_MIN: f32 = 0.5;
+/// For how many minutes a search for the same number is the same one.
+const SAME_SEARCH: i32 = 10;
 
 /// What a Resident's NIK is asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -144,27 +149,26 @@ pub struct FamilyPage {
 /// What the search box holds. A number is compared with numbers only, and
 /// never in part, so that a masked one cannot be guessed digit by digit.
 #[derive(Default)]
-struct Text<'a> {
-    name: Option<&'a str>,
+struct Text {
+    name: Option<String>,
     number: Option<Number16>,
 }
 
-impl<'a> Text<'a> {
-    fn of(text: Option<&'a str>) -> Self {
-        let Some(text) = text.map(str::trim).filter(|text| !text.is_empty()) else {
-            return Self::default();
-        };
-        // As on a card, where the digits may stand in groups.
-        let joined: String = text.split_whitespace().collect();
-        match Number16::parse(&joined) {
-            Some(number) => Self {
-                name: None,
-                number: Some(number),
-            },
-            None => Self {
-                name: Some(text),
-                number: None,
-            },
+impl Text {
+    fn of(text: Option<&str>) -> Self {
+        // PostgreSQL has no NUL in a text.
+        let text = text.unwrap_or_default().replace('\0', " ");
+        let text = text.trim();
+        // The digits may stand in groups, as on some cards. The web strips the
+        // same signs.
+        let joined: String = text
+            .chars()
+            .filter(|sign| !(sign.is_whitespace() || matches!(sign, '.' | '-')))
+            .collect();
+        let number = Number16::parse(&joined);
+        Self {
+            name: (number.is_none() && !text.is_empty()).then(|| text.to_owned()),
+            number,
         }
     }
 
@@ -252,7 +256,7 @@ pub async fn matching(
     let found = sqlx::query_file_scalar!(
         "src/population/search_residents.sql",
         filter.state.unwrap_or(ResidentState::Active).as_str(),
-        text.name,
+        text.name.as_deref(),
         text.number(),
         filter.hamlet_id,
         filter.rw_id,
@@ -276,12 +280,93 @@ pub async fn matching(
     Ok(found.into_iter().map(ResidentId).collect())
 }
 
-/// One page of the Residents who match, numbers masked.
+/// Leave a trace of a number that a search confirmed. A reader sees six of its
+/// digits, the birth date and the sex, so a few tries can find the rest (D-68).
+/// `found` are the Residents or the Families in the answer. Who may see numbers
+/// anyway leaves none. The same search again within [`SAME_SEARCH`] is the
+/// screen reading its data once more.
+async fn record_match(
+    db: &PgPool,
+    reader: &CurrentUser,
+    text: Option<&str>,
+    found: &[Uuid],
+) -> Result<(), ApiError> {
+    let Some(number) = Text::of(text).number else {
+        return Ok(());
+    };
+    if found.is_empty() || reader.permissions.contains(&Permission::ResidentSensitive) {
+        return Ok(());
+    }
+    let mut tx = db.begin().await.context("starting transaction")?;
+    let matched = sqlx::query!(
+        r#"SELECT r.id, r.family_id, r.nik IS NOT DISTINCT FROM $1 AS "own!"
+           FROM residents r JOIN families f ON f.id = r.family_id
+           WHERE (r.nik = $1 OR f.card_number = $1)
+             AND (r.id = ANY($2) OR r.family_id = ANY($2))
+           ORDER BY r.position, r.id"#,
+        number.as_str(),
+        found,
+    )
+    .fetch_all(&mut *tx)
+    .await
+    .context("reading whose number it is")?;
+    // The number is one person's, or a Family's.
+    let (object_type, object_id, residents) = match matched.iter().find(|row| row.own) {
+        Some(owner) => ("resident", owner.id, vec![ResidentId(owner.id)]),
+        None => match matched.first() {
+            Some(member) => (
+                "family",
+                member.family_id,
+                matched.iter().map(|row| ResidentId(row.id)).collect(),
+            ),
+            // Changed since it was found.
+            None => return Ok(()),
+        },
+    };
+    let object_id = object_id.to_string();
+    let summary = format!("Matched the number of a {object_type} in a search");
+    let known = sqlx::query_scalar!(
+        r#"SELECT EXISTS (
+               SELECT 1 FROM audit_entries
+               WHERE object_type = $1 AND object_id = $2 AND actor = $3 AND summary = $4
+                 AND at > now() - make_interval(mins => $5)) AS "known!""#,
+        object_type,
+        object_id,
+        reader.id.0,
+        summary,
+        SAME_SEARCH,
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .context("looking for the same search")?;
+    if known {
+        return Ok(());
+    }
+    audit::record(
+        &mut tx,
+        NewAuditEntry {
+            actor: Some(reader.id),
+            action: AuditAction::Reveal,
+            object_type,
+            object_id,
+            summary,
+            changes: Vec::new(),
+            residents: &residents,
+        },
+    )
+    .await?;
+    tx.commit().await.context("committing the trace")?;
+    Ok(())
+}
+
+/// One page of the Residents who match, numbers masked. A number that this
+/// confirms to `reader` leaves an Audit Entry.
 ///
 /// # Errors
 /// 422 `validation_failed`.
 pub async fn residents(
     db: &PgPool,
+    reader: &CurrentUser,
     today: Date,
     input: &ResidentSearch,
 ) -> Result<ResidentPage, ApiError> {
@@ -289,10 +374,14 @@ pub async fn residents(
     let mut tx = snapshot(db).await?;
     let found = matching(&mut tx, &input.filter, today).await?;
     let shown = on_page(&found, input.page)?;
-    Ok(ResidentPage {
+    let page = ResidentPage {
         total: found.len().try_into().context("counting residents")?,
         residents: resident_rows(&mut tx, shown, today).await?,
-    })
+    };
+    drop(tx);
+    let found: Vec<Uuid> = found.iter().map(|resident| resident.0).collect();
+    record_match(db, reader, input.filter.text.as_deref(), &found).await?;
+    Ok(page)
 }
 
 /// `residents` as lists show them, in the order given.
@@ -342,19 +431,29 @@ async fn resident_rows(
         .collect()
 }
 
-/// One page of the Families that match, numbers masked.
+/// A Family that a search found.
+#[derive(Debug)]
+pub struct FamilyMatch {
+    pub id: Uuid,
+    /// Who matched the name best, unless that is the head.
+    pub matched_member: Option<String>,
+}
+
+/// As [`matching`], for Families: best match first, then as one walks through
+/// the Village.
 ///
 /// # Errors
-/// 422 `validation_failed`.
-pub async fn families(db: &PgPool, input: &FamilySearch) -> Result<FamilyPage, ApiError> {
-    let filter = &input.filter;
-    refused(check_text(filter.text.as_deref()).into_iter().collect())?;
+/// Fails when a query fails.
+pub async fn matching_families(
+    conn: &mut PgConnection,
+    filter: &FamilyFilter,
+) -> anyhow::Result<Vec<FamilyMatch>> {
+    prepare(conn).await?;
     let text = Text::of(filter.text.as_deref());
-    let mut tx = snapshot(db).await?;
-    prepare(&mut tx).await?;
-    let found = sqlx::query_file_scalar!(
+    sqlx::query_file_as!(
+        FamilyMatch,
         "src/population/search_families.sql",
-        text.name,
+        text.name.as_deref(),
         text.number(),
         filter.hamlet_id,
         filter.rw_id,
@@ -362,12 +461,35 @@ pub async fn families(db: &PgPool, input: &FamilySearch) -> Result<FamilyPage, A
         filter.card_number_missing,
         filter.changed_since_check,
     )
-    .fetch_all(&mut *tx)
+    .fetch_all(conn)
     .await
-    .context("searching families")?;
-    let shown = on_page(&found, input.page)?;
+    .context("searching families")
+}
+
+/// One page of the Families that match, numbers masked. A number that this
+/// confirms to `reader` leaves an Audit Entry.
+///
+/// # Errors
+/// 422 `validation_failed`.
+pub async fn families(
+    db: &PgPool,
+    reader: &CurrentUser,
+    input: &FamilySearch,
+) -> Result<FamilyPage, ApiError> {
+    let filter = &input.filter;
+    refused(check_text(filter.text.as_deref()).into_iter().collect())?;
+    let mut tx = snapshot(db).await?;
+    let found = matching_families(&mut tx, filter).await?;
+    let ids: Vec<Uuid> = found.iter().map(|family| family.id).collect();
+    let mut families = family_rows(&mut tx, on_page(&ids, input.page)?).await?;
+    drop(tx);
+    // In the same order: a Family that is found has somebody living in it.
+    for (row, family) in families.iter_mut().zip(on_page(&found, input.page)?) {
+        row.matched_member.clone_from(&family.matched_member);
+    }
+    record_match(db, reader, filter.text.as_deref(), &ids).await?;
     Ok(FamilyPage {
         total: found.len().try_into().context("counting families")?,
-        families: family_rows(&mut tx, shown).await?,
+        families,
     })
 }

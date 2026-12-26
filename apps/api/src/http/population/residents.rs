@@ -31,7 +31,8 @@ fn resident_id(path: Result<Path<Uuid>, PathRejection>) -> Result<ResidentId, Ap
 }
 
 /// Find Residents, numbers masked. The search is in the body, so that
-/// no address holds a name.
+/// no address holds a name. Someone found by a full number leaves an Audit
+/// Entry, unless the User may see the number anyway.
 ///
 /// # Errors
 /// 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
@@ -60,7 +61,7 @@ pub async fn search_residents(
 ) -> Result<Json<ResidentPage>, ApiError> {
     population.require(Permission::ResidentRead)?;
     let ApiJson(input) = body?;
-    search::residents(&state.db, today(&state).await?, &input)
+    search::residents(&state.db, population.user(), today(&state).await?, &input)
         .await
         .map(Json)
 }

@@ -5,9 +5,12 @@ use axum::http::StatusCode;
 use population_harness::{
     CARD, Harness, Reply, SUTRISNO, Session, WAGIYEM, add, assert_problem, child, family,
 };
-use pranata::access::Permission;
+use pranata::{
+    access::Permission,
+    population::search::{FamilyFilter, ResidentFilter, matching, matching_families},
+};
 use serde_json::{Value, json};
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use time::Duration;
 use uuid::Uuid;
 
@@ -140,11 +143,18 @@ async fn a_number_matches_only_when_it_is_complete(pool: PgPool) {
         ["Sutrisno"]
     );
     assert_eq!(people(&h, &admin, json!({"text": CARD})).await, whole);
-    // As it is printed on some cards.
-    assert_eq!(
-        people(&h, &admin, json!({"text": " 9999 9912 0380 0001 "})).await,
-        ["Sutrisno"]
-    );
+    // However its digits stand in groups.
+    for text in [
+        " 9999 9912 0380 0001 ",
+        "9999.9912.0380.0001",
+        "999999-120380-0001",
+    ] {
+        assert_eq!(
+            people(&h, &admin, json!({"text": text})).await,
+            ["Sutrisno"],
+            "{text}"
+        );
+    }
     for number in [SUTRISNO, CARD] {
         assert_eq!(
             heads(&h, &admin, json!({"text": number})).await,
@@ -301,7 +311,7 @@ async fn a_row_names_the_family_and_hides_the_number(pool: PgPool) {
         json!({"total": 1, "families": [{
             "id": example["id"], "head_name": "Sutrisno", "place": example["place"],
             "address": "Jl. Melati 7", "card_number_masked": "999999••••••••••",
-            "members": 3, "changed_since_check": false,
+            "members": 3, "changed_since_check": false, "matched_member": null,
         }]})
     );
 }
@@ -459,7 +469,9 @@ async fn many(h: &Harness, count: i32) {
 }
 
 /// Asks how PostgreSQL runs the very search of the API, without which every
-/// name of the Village would be compared one by one.
+/// name of the Village would be compared one by one. The settings are the
+/// search's own: a transaction that began with a plan made for any filter
+/// has to end up with one for this filter.
 #[sqlx::test]
 async fn a_name_search_uses_its_index(pool: PgPool) {
     let h = Harness::new(pool).await;
@@ -468,7 +480,6 @@ async fn a_name_search_uses_its_index(pool: PgPool) {
         .execute(&h.pool)
         .await
         .unwrap();
-    let mut tx = h.pool.begin().await.unwrap();
     for (search, parameters) in [
         (
             include_str!("../src/population/search_residents.sql"),
@@ -480,16 +491,27 @@ async fn a_name_search_uses_its_index(pool: PgPool) {
             "'sutrsno', NULL, NULL, NULL, NULL, false, false",
         ),
     ] {
-        // Prepared, as the API sends it.
-        for statement in [
-            "SET LOCAL plan_cache_mode = force_custom_plan".to_owned(),
-            format!("PREPARE search AS {search}"),
-        ] {
-            sqlx::raw_sql(sqlx::AssertSqlSafe(statement))
-                .execute(&mut *tx)
+        let mut tx = h.pool.begin().await.unwrap();
+        run(&mut tx, "SET LOCAL plan_cache_mode = force_generic_plan").await;
+        if parameters.starts_with("'active'") {
+            let today = h.clock.now_for_test().date();
+            matching(&mut tx, &ResidentFilter::default(), today)
+                .await
+                .unwrap();
+        } else {
+            matching_families(&mut tx, &FamilyFilter::default())
                 .await
                 .unwrap();
         }
+        // `auto` would plan the first few searches of a connection like this
+        // too, and then go over to one plan for any filter.
+        let mode: String = sqlx::query_scalar("SHOW plan_cache_mode")
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap();
+        assert_eq!(mode, "force_custom_plan");
+        // Prepared, as the API sends it.
+        run(&mut tx, &format!("PREPARE search AS {search}")).await;
         let plan: Value = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "EXPLAIN (FORMAT JSON) EXECUTE search ({parameters})"
         )))
@@ -498,9 +520,183 @@ async fn a_name_search_uses_its_index(pool: PgPool) {
         .unwrap();
         let plan = plan.to_string();
         assert!(plan.contains("residents_name_trgm"), "{plan}");
-        sqlx::raw_sql("DEALLOCATE search")
-            .execute(&mut *tx)
-            .await
-            .unwrap();
+        // A plan for any filter keeps the parameters open.
+        assert!(!plan.contains("$1"), "{plan}");
+        run(&mut tx, "DEALLOCATE search").await;
     }
+}
+
+async fn run(conn: &mut PgConnection, statement: &str) {
+    sqlx::raw_sql(sqlx::AssertSqlSafe(statement.to_owned()))
+        .execute(conn)
+        .await
+        .unwrap();
+}
+
+/// Everything else about them is the same, so only their ids tell where one
+/// page ends and the next begins.
+#[sqlx::test]
+async fn namesakes_keep_their_order_from_page_to_page(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    // Ids in another order than the rows were written.
+    sqlx::query(
+        "WITH made AS (INSERT INTO families (id, rt_id)
+                       SELECT gen_random_uuid(), $1 FROM generate_series(1, 60) RETURNING id)
+         INSERT INTO residents (id, family_id, position, name, sex, relationship)
+         SELECT gen_random_uuid(), id, 1, 'Sutrisno', 'male', 'head' FROM made",
+    )
+    .bind(h.rt(1, 1).await)
+    .execute(&h.pool)
+    .await
+    .unwrap();
+    for (path, list) in [(RESIDENTS, "residents"), (FAMILIES, "families")] {
+        for text in [Value::Null, "sutrisno".into()] {
+            let mut ids = Vec::new();
+            for page in [1, 2] {
+                let body = json!({"filter": {"text": text}, "page": page});
+                let body = search(&h, &admin, path, body).await;
+                let rows = body[list].as_array().unwrap();
+                ids.extend(rows.iter().map(|row| row["id"].to_string()));
+            }
+            assert_eq!(ids.len(), 60, "{path} {text}");
+            assert!(ids.is_sorted(), "{path} {text}");
+        }
+    }
+}
+
+#[sqlx::test]
+async fn a_nul_in_the_text_is_a_space(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    village(&h, &admin).await;
+    let filter = json!({"text": "Budi\u{0}Utomo\u{0}"});
+    assert_eq!(people(&h, &admin, filter.clone()).await, ["Budi Utomo"]);
+    assert_eq!(heads(&h, &admin, filter).await, ["Sutrisno"]);
+}
+
+#[sqlx::test]
+async fn a_family_says_which_member_matched(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    village(&h, &admin).await;
+    for (text, member) in [
+        (json!("budi"), json!("Budi Utomo")),
+        // The better match of the two.
+        (json!("wagiyam"), json!("Wagiyem")),
+        // The head, a number, nothing.
+        (json!("sutrisno"), Value::Null),
+        (json!(WAGIYEM), Value::Null),
+        (Value::Null, Value::Null),
+    ] {
+        let body = json!({"filter": {"text": text, "rt_id": h.rt(1, 3).await}});
+        let found = search(&h, &admin, FAMILIES, body).await;
+        assert_eq!(found["families"][0]["matched_member"], member, "{text}");
+        assert_eq!(found["total"], 1, "{text}");
+    }
+
+    // The head has the family name too, and yet it is Tigor who was looked for.
+    let mut input = family(&h).await;
+    input["card_number"] = Value::Null;
+    input["members"] =
+        json!([{"name": "Maruli Simanjuntak", "sex": "male", "relationship": "head"}]);
+    add(&mut input, child("Tigor Simanjuntak"));
+    h.save(&admin, &input).await;
+    for (text, member) in [
+        ("tigor simanjuntak", json!("Tigor Simanjuntak")),
+        ("simanjuntak", Value::Null),
+    ] {
+        let found = search(&h, &admin, FAMILIES, json!({"filter": {"text": text}})).await;
+        assert_eq!(found["families"][0]["matched_member"], member, "{text}");
+    }
+}
+
+/// What the log holds of numbers that a search confirmed: the object's type
+/// and id, the summary, and whom it concerns.
+async fn confirmed(h: &Harness) -> Vec<(String, String, String, Vec<Uuid>)> {
+    let found: Vec<(String, String, String, Value, Vec<Uuid>)> = sqlx::query_as(
+        "SELECT object_type, object_id, summary, changes, resident_ids FROM audit_entries
+         WHERE action = 'reveal' ORDER BY id",
+    )
+    .fetch_all(&h.pool)
+    .await
+    .unwrap();
+    found
+        .into_iter()
+        .map(|(kind, id, summary, changes, residents)| {
+            assert_eq!(changes, json!([]));
+            (kind, id, summary, residents)
+        })
+        .collect()
+}
+
+/// Six digits, the birth date and the sex leave few numbers to try, and one
+/// that is found is known (D-68).
+#[sqlx::test]
+async fn a_number_confirmed_by_a_search_leaves_a_trace(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let (example, _) = village(&h, &admin).await;
+    let reader = h.session(&[Permission::ResidentRead]).await;
+    let id = |value: &Value| value.as_str().unwrap().to_owned();
+    let member = |at: usize| Uuid::parse_str(&id(&example["members"][at]["id"])).unwrap();
+    let ask = async |session: &Session, path: &str, text: &str| {
+        let body = json!({"filter": {"text": text}});
+        search(&h, session, path, body).await["total"].clone()
+    };
+    let of_resident = (
+        "resident".to_owned(),
+        member(0).to_string(),
+        "Matched the number of a resident in a search".to_owned(),
+        vec![member(0)],
+    );
+    let of_family = (
+        "family".to_owned(),
+        id(&example["id"]),
+        "Matched the number of a family in a search".to_owned(),
+        vec![member(0), member(1), member(2)],
+    );
+
+    // Who may see numbers leaves none, nor does a name or a wrong number.
+    for path in [RESIDENTS, FAMILIES] {
+        assert_ne!(ask(&admin, path, SUTRISNO).await, 0);
+        assert_ne!(ask(&reader, path, "sutrisno").await, 0);
+        assert_eq!(ask(&reader, path, "9999991203800002").await, 0);
+        let body = json!({"filter": {"text": SUTRISNO, "rt_id": h.rt(1, 1).await}});
+        assert_eq!(search(&h, &reader, path, body).await["total"], 0);
+    }
+    assert_eq!(confirmed(&h).await, []);
+
+    // The answer stays, and the same search again soon after adds nothing.
+    for path in [RESIDENTS, FAMILIES] {
+        assert_eq!(ask(&reader, path, SUTRISNO).await, 1);
+    }
+    assert_eq!(confirmed(&h).await, std::slice::from_ref(&of_resident));
+    for (path, count) in [(FAMILIES, 1), (RESIDENTS, 3)] {
+        assert_eq!(ask(&reader, path, CARD).await, count);
+    }
+    assert_eq!(
+        confirmed(&h).await,
+        [of_resident.clone(), of_family.clone()]
+    );
+
+    // Another User's search is another trace, and so is one an hour later.
+    let other = h.session(&[Permission::ResidentRead]).await;
+    ask(&other, RESIDENTS, SUTRISNO).await;
+    sqlx::query("UPDATE audit_entries SET at = at - interval '1 hour'")
+        .execute(&h.pool)
+        .await
+        .unwrap();
+    // It works on a locked Baseline.
+    h.lock_baseline().await;
+    ask(&reader, RESIDENTS, SUTRISNO).await;
+    assert_eq!(
+        confirmed(&h).await,
+        [
+            of_resident.clone(),
+            of_family,
+            of_resident.clone(),
+            of_resident
+        ]
+    );
 }

@@ -170,6 +170,10 @@ const WORDINGS: [
 	// The log never says whose data it was, so these name only the kind.
 	[/^Revealed the numbers of a (?:family|resident)$/, (kind) => only(kind)],
 	[
+		/^Matched the number of a (?:family|resident) in a search$/,
+		(kind) => only(`${kind}, nomor cocok saat mencari`),
+	],
+	[
 		/^Moved a resident to another family$/,
 		(kind) => only(`${kind}, pindah keluarga`),
 	],

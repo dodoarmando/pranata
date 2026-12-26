@@ -67,6 +67,9 @@ pub struct FamilyRow {
     pub members: i64,
     /// Changed after its RT was ticked.
     pub changed_since_check: bool,
+    /// Whose name matched a search best, unless it is the head's; `null` in
+    /// other lists.
+    pub matched_member: Option<String>,
 }
 
 /// How far every active RT is.
@@ -217,6 +220,7 @@ pub(super) async fn family_rows(
                     .map(|number| number.masked()),
                 members: row.members,
                 changed_since_check: row.changed,
+                matched_member: None,
             })
         })
         .collect()
