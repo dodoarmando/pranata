@@ -60,7 +60,8 @@ export function ImportWords({
 }: Readonly<{ now: ImportState; onCheck: () => void }>) {
 	const term = useHamletTerm();
 	const { options, error, retry } = useOptions();
-	const { words, pending } = now;
+	const { pending } = now;
+	const words = now.words.filter(({ hidden }) => !hidden);
 	const changed = hasNewChoices(now);
 	// The API may suggest a Hamlet that no Family can be recorded in.
 	useEffect(() => {

@@ -28,6 +28,9 @@ export interface Word extends Pick<UnknownWord, "list" | "text"> {
 	people: number | null;
 	// A value of its list; "" while nobody has said.
 	value: string;
+	// Nobody who is left has it. It is still sent: a Family without a usable
+	// number is recognised as recorded only through what was chosen for it.
+	hidden?: boolean;
 }
 
 export interface ImportFailure {
@@ -202,11 +205,17 @@ function mergeWords(
 	const kept = before.flatMap((word): Word[] => {
 		const now = asked.get(word.key);
 		asked.delete(word.key);
-		if (now) return [{ ...word, text: now.text, people: now.people }];
+		if (now) {
+			return [
+				{ ...word, text: now.text, people: now.people, hidden: undefined },
+			];
+		}
 		// Nobody asks about it any more: it is matched, or concerns nobody.
 		if (!word.value) return [];
 		if (!someTaken) return [word];
-		return mayBeLeft(word, report) ? [{ ...word, people: null }] : [];
+		return mayBeLeft(word, report)
+			? [{ ...word, people: null, hidden: undefined }]
+			: [{ ...word, people: null, hidden: true }];
 	});
 	const added = [...asked].map(([key, { list, text, people, suggested }]) => ({
 		key,

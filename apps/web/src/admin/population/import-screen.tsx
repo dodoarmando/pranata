@@ -146,7 +146,8 @@ function useImportRequests() {
 export function ImportSteps() {
 	const now = useImportState();
 	const { choose, check, take } = useImportRequests();
-	const { file, report, words, taken, pending, failure } = now;
+	const { file, report, taken, pending, failure } = now;
+	const words = now.words.filter(({ hidden }) => !hidden);
 	return (
 		<>
 			<Step number={1} title="Pilih berkas">
