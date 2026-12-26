@@ -30,14 +30,14 @@ impl SheetLayout for Prodeskel {
     }
 
     fn people(sheet: &Sheet) -> Result<Vec<RawPerson>, FileProblem> {
-        let nik = sheet.number_column("NIK")?;
-        let card_number = sheet.number_column("Kode Keluarga")?;
+        let name = sheet.column("Nama Anggota Keluarga")?;
+        let nik = sheet.number_column("NIK", name)?;
+        let card_number = sheet.number_column("Kode Keluarga", name)?;
         let rw = sheet.column("RW")?;
         let rt = sheet.column("RT")?;
         let hamlet = sheet.column("Dusun")?;
         let address = sheet.column("Alamat")?;
         let head_name = sheet.column("Nama Kepala Keluarga")?;
-        let name = sheet.column("Nama Anggota Keluarga")?;
         let sex = sheet.column("Jenis Kelamin")?;
         let relationship = sheet.column("Hubungan")?;
         let birth_place = sheet.column("Tempat Lahir")?;
@@ -47,6 +47,26 @@ impl SheetLayout for Prodeskel {
         let citizenship = sheet.column("Kewarganegaraan")?;
         let education = sheet.column("Pendidikan")?;
         let occupation = sheet.column("Pekerjaan")?;
+
+        let read = [
+            rw,
+            rt,
+            hamlet,
+            address,
+            card_number,
+            head_name,
+            nik,
+            name,
+            sex,
+            relationship,
+            birth_place,
+            born,
+            marital_status,
+            religion,
+            citizenship,
+            education,
+            occupation,
+        ];
 
         let person = |row: &Row| RawPerson {
             row: row.number,
@@ -69,6 +89,7 @@ impl SheetLayout for Prodeskel {
             citizenship: row.text(citizenship),
             education: row.text(education),
             occupation: row.text(occupation),
+            unreadable: row.is_unreadable(&read),
             ..RawPerson::default()
         };
         Ok(sheet.rows.iter().map(person).collect())
