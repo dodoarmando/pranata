@@ -1,8 +1,9 @@
 //! Taking Families over from a spreadsheet before the Baseline is locked
-//! (D-79). [`sheet`] reads the file, a layout such as [`prodeskel`] says where
-//! each field stands, [`judge`] decides what happens to each Family and
-//! [`take`] records those that are ready. The file is read and forgotten, and
-//! nothing it holds goes to a log.
+//! (D-79). [`sheet`] reads the file, and a layout such as [`prodeskel`] says
+//! where each field stands. [`region`] knows where a row leads and [`stored`]
+//! what is recorded already; with them [`judge`] decides what happens to each
+//! Family, and [`take`] records those that are ready. The file is read and
+//! forgotten, and nothing it holds goes to a log.
 
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
@@ -20,12 +21,16 @@ use crate::{ApiError, ids::RegionUnitId};
 
 mod judge;
 mod prodeskel;
+mod region;
 mod sheet;
+mod stored;
 mod take;
 mod words;
 
-use judge::{Choices, Judged, Region, Stored};
+use judge::Judged;
+use region::{Choices, Region};
 use sheet::{FileProblem, RawPerson};
+use stored::Stored;
 pub use take::take;
 
 /// Whose list a file is.
