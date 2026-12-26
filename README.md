@@ -58,7 +58,7 @@ cargo install sqlx-cli --locked --no-default-features --features rustls,postgres
    just dev-create-admin admin "Admin Desa"
    ```
 
-   To skip steps 4 to 6 and look at a filled site, let the demo seed set the password, run the Setup Wizard for a demo village from the bundled dataset and add synthetic content through the API. Announcements, Events, the budget and the plans are dated from the day it runs. It only works on an empty database (no Village yet) and reads its credentials from the environment, never from the command line:
+   To skip steps 4 to 6 and look at a filled site, let the demo seed set the password, run the Setup Wizard for a demo village from the bundled dataset and add synthetic content through the API. Announcements, Events, the budget and the plans are dated from the day it runs. It also adds 60 invented Families, because `infra/dev/env.sh` sets `PRANATA_RESIDENT_DATA` to `demo`. It only works on an empty database (no Village yet) and reads its credentials from the environment, never from the command line:
 
    ```sh
    export PRANATA_SEED_USERNAME=admin
@@ -85,6 +85,8 @@ cargo install sqlx-cli --locked --no-default-features --features rustls,postgres
 
 8. Try the access screens under **Sistem**: **Pengguna** (Users, with Access Links for new Users and the Official each User is linked to), **Peran** (Roles built from the Permission catalogue) and **Log audit** (Audit Log). Sensitive actions ask for your password again when you have not confirmed it in the last 10 minutes. Add a passkey under **Keamanan akun** in the account menu; browsers allow passkeys on `http://localhost`.
 
+9. Try **Kependudukan**: **Data awal** (every RT, how far it is, and its Check List), **Penduduk** (search, filters, prints) and **Keluarga**. The screens are labelled "Data contoh", because `infra/dev/env.sh` sets `PRANATA_RESIDENT_DATA` to `demo`; start `PRANATA_RESIDENT_DATA=off just dev` to see an Installation without them. To try the import, open **Data awal**, **Impor dari berkas** and choose [`apps/api/tests/fixtures/import/prodeskel.xls`](apps/api/tests/fixtures/import/prodeskel.xls), a synthetic file of Prodeskel's layout. In the demo seed's village, first add RT 3 under RW 1 and RT 1 under RW 2 (**Desa**, **Wilayah**), which the file names; then 10 of its 15 Families are ready to take and the others show what an import leaves for typing.
+
 To start over with an empty database, remove the container with its volume and the uploaded files, then repeat from step 1. Do the same if `just db-migrate` reports that an applied migration changed:
 
 ```sh
@@ -92,7 +94,7 @@ podman rm -fv pranata-db
 rm -rf target/dev-media
 ```
 
-`just` lists the other recipes. `just test` runs the tests and needs the database from step 1. `just e2e` runs the end-to-end tests against the production images behind Caddy. It fills the site with synthetic content through the API first (`load/seed.sh`), and `just perf` and `just load` use the same content. `just compat` checks that the previous release still runs on the new database schema, which is what makes a rollback safe (see [docs/release.md](docs/release.md)), and `just seed-check` runs the demo seed on a fresh installation. `just infra-vm-test plain` and `just infra-vm-test encrypted` install Pranata on a Debian 13 virtual machine and reboot it; they need Linux with KVM and QEMU. These recipes build container images; afterwards, `podman image prune -f` removes the untagged layers they leave behind.
+`just` lists the other recipes. `just test` runs the tests and needs the database from step 1. `just e2e` runs the end-to-end tests against the production images behind Caddy. It fills the site with synthetic content through the API first (`load/seed.sh`), and `just perf` and `just load` use the same content; `just perf` also loads 6,000 invented residents and measures search and prints. `just compat` checks that the previous release still runs on the new database schema, which is what makes a rollback safe (see [docs/release.md](docs/release.md)), and `just seed-check` runs the demo seed on a fresh installation. `just infra-vm-test plain` and `just infra-vm-test encrypted` install Pranata on a Debian 13 virtual machine and reboot it; they need Linux with KVM and QEMU. These recipes build container images; afterwards, `podman image prune -f` removes the untagged layers they leave behind.
 
 ## Installing for a village
 
