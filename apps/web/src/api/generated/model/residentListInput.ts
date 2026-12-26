@@ -16,8 +16,9 @@ export interface ResidentListInput {
   /** F4 unless said otherwise. */
   paper?: Paper;
   /**
-     * At most 80 characters; "Daftar Penduduk" when left out or empty. It may
-     * name someone, so it is not recorded.
+     * At most 80 characters and no NIK or family card number; "Daftar
+     * Penduduk" when left out or empty. It may name someone, so it is not
+     * recorded.
      * @nullable
      */
   title?: string | null;
