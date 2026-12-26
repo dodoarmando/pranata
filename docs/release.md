@@ -231,6 +231,41 @@ request.
 8. **Sidomukti's production server is provisioned with an encrypted home from
    the start.**
 
+## R2-B checklist
+
+R2-B is the release that stores residents: import, the family screen, search
+and prints. Work through the items in order and record each result in its
+release pull request.
+
+1. **The items of the R2-A checklist are done.**
+2. **CI is green, and its numbers are in the pull request.** The `perf` job
+   measures search and prints with 6,000 invented residents; copy its lines that
+   start with `load:` into the pull request. The `compat` job signs in a User
+   with `resident.write` on the previous release, 0.10.0, and both `infra-vm`
+   jobs check that `pranata_resident_data` reaches the API.
+3. **Staging runs with `pranata_resident_data: demo` and was filled**, once by
+   the import of the synthetic
+   [`prodeskel.xls`](../apps/api/tests/fixtures/import/prodeskel.xls) and once
+   by typing five Families from invented family cards. Write down the minutes
+   per Family. Every NIK and family card number typed starts with `99`. Under
+   Wilayah, staging needs the file's places first: after the demo seed, add RT 3
+   under RW 1 and RT 1 under RW 2.
+4. **Deploy and rollback work on staging.** Back up first. Then `just deploy
+   staging <new release>` and `just rollback staging`; a User with
+   `resident.write` can sign in after the rollback. Deploy the new release again
+   afterwards.
+5. **One RT's Check List was printed on F4 paper and is readable.**
+6. **The Prodeskel steps are compared with the real application.** The import
+   screen and [the guide](../infra/README.md#fill-the-village-from-prodeskel)
+   take them from a handbook found online, not from Prodeskel itself. Correct
+   both if the menu or the buttons differ.
+7. **The guide's list [Before the first real
+   resident](../infra/README.md#before-the-first-real-resident) is complete for
+   the first village** before its `real` switch is turned on.
+8. **The maintainer imports the real file there, and only there.** Not on
+   staging or on a developer's computer, and nothing of it, not even a count,
+   enters this repository or a pull request.
+
 ## The first release was pinned to 0.1.0
 
 The first release used `"release-as": "0.1.0"` on the package entry, because the
