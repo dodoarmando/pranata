@@ -155,7 +155,10 @@ function DeleteForm({
 					Data keluarga ini baru saja diubah orang lain. Periksa lagi siapa yang
 					ikut dihapus.
 				</p>
-			) : remove.isError ? (
+			) : null}
+			{/* A later press can fail for another reason, which the warning above
+			    does not tell. */}
+			{remove.isError && errorCode(remove.error) !== "stale_write" ? (
 				<p role="alert" className="text-sm/relaxed text-destructive">
 					{actionMessage(remove.error)}
 				</p>
