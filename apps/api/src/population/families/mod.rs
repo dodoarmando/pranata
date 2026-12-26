@@ -28,7 +28,8 @@ mod store;
 
 pub use lookup::{LookupInput, LookupMatch, LookupResult, MatchKind, lookup, refs};
 pub use save::{Creation, TransferInput, create, delete, transfer, update};
-use store::{read, record_family, record_resident, snapshot};
+pub(in crate::population) use store::snapshot;
+use store::{read, record_family, record_resident};
 
 /// A Family as the form sends it, and as a reveal answers it.
 #[derive(Debug, Serialize, Deserialize, ToSchema)]

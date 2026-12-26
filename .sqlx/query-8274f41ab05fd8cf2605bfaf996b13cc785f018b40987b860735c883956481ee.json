@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n                   SELECT 1 FROM families f\n                   JOIN residents r ON r.family_id = f.id AND r.state = 'active'\n                   WHERE f.rt_id = $1) AS \"lived_in!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "lived_in!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "8274f41ab05fd8cf2605bfaf996b13cc785f018b40987b860735c883956481ee"
+}
