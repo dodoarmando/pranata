@@ -1212,3 +1212,56 @@ async fn an_rt_closed_meanwhile_is_refused(pool: PgPool) {
     });
     assert_error(&reply, "rt_id", "rt_inactive");
 }
+
+/// A NIK or family card number typed into free text would be shown and printed
+/// unmasked (D-68, D-77).
+#[sqlx::test]
+async fn free_text_holds_no_number(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+
+    for text in [
+        CARD,
+        "KK 9999990101200001 lama",
+        "9999 9901 0120 0001",
+        "999999.010120.0001",
+        "999999-010120-0001",
+        "99999901 - 01200001",
+    ] {
+        let mut input = family(&h).await;
+        input["address"] = text.into();
+        for field in ["name", "birth_place", "father_name", "mother_name", "notes"] {
+            input["members"][1][field] = text.into();
+        }
+        let reply = h.post(FAMILIES, &admin, input).await;
+        let expected: Vec<(String, String)> = [
+            "address",
+            "members.1.name",
+            "members.1.birth_place",
+            "members.1.father_name",
+            "members.1.mother_name",
+            "members.1.notes",
+        ]
+        .iter()
+        .map(|field| ((*field).to_owned(), "number_in_text".to_owned()))
+        .collect();
+        let mut found = errors(&reply);
+        found.sort();
+        let mut expected = expected;
+        expected.sort();
+        assert_eq!(found, expected, "{text}");
+        assert!(!reply.body.to_string().contains(text), "{}", reply.body);
+    }
+
+    // A telephone number, a house with its RT and RW, and 15 digits.
+    let mut input = family(&h).await;
+    input["address"] = "Jl. Melati 7 RT 003 RW 001".into();
+    input["members"][0]["notes"] = "Telepon 0812-9999-0001, 999999010120000".into();
+    input["members"][1]["notes"] = "99999901 dan 01200001".into();
+    let saved = h.save(&admin, &input).await;
+
+    let mut form = h.form(&admin, &saved["id"]).await;
+    form["members"][0]["notes"] = SUTRISNO.into();
+    let reply = h.put(&path(&saved), &admin, form).await;
+    assert_error(&reply, "members.0.notes", "number_in_text");
+}

@@ -7617,7 +7617,7 @@
 						}
 					},
 					"422": {
-						"description": "Invalid fields (code validation_failed; field codes required, invalid, text_too_long, too_many_items, card_number_format, card_number_taken, nik_format, nik_twice, nik_is_card_number, nik_taken, birth_date_future, head_missing, head_twice, rt_unknown, rt_inactive)",
+						"description": "Invalid fields (code validation_failed; field codes required, invalid, text_too_long, too_many_items, card_number_format, card_number_taken, number_in_text, nik_format, nik_twice, nik_is_card_number, nik_taken, birth_date_future, head_missing, head_twice, rt_unknown, rt_inactive)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
