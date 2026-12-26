@@ -50,6 +50,14 @@ describe("importLabels", () => {
 		}
 	});
 
+	it("says in the family form what to do about each of them", () => {
+		for (const [code, { refused, inForm }] of Object.entries(labels)) {
+			expect(inForm ?? refused, code).toBeTruthy();
+			// That is where the User is.
+			if (inForm) expect(inForm).not.toContain("tekan Ketik");
+		}
+	});
+
 	it("calls a Hamlet what the Village does", () => {
 		expect(labels.hamlet_unknown.title).toBe("Nama banjar tidak dikenal");
 		expect(JSON.stringify(labels)).not.toContain("dusun");
