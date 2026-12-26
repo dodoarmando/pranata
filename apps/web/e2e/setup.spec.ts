@@ -240,6 +240,37 @@ test.describe("setup wizard", () => {
 		expect(await home.text()).toContain(VILLAGE_HEADING);
 	});
 
+	// This pod runs with PRANATA_RESIDENT_DATA=off (D-65).
+	test("nothing about residents shows while the switch is off", async () => {
+		await page.goto("/admin");
+		await page.getByRole("button", { name: "Buka atau tutup menu" }).click();
+		const menu = page.getByRole("dialog");
+		await expect(menu.getByRole("button", { name: "Sistem" })).toBeVisible();
+		await expect(
+			menu.getByRole("button", { name: "Kependudukan" }),
+		).toHaveCount(0);
+
+		await page.goto("/admin/sistem/peran");
+		await page.getByRole("button", { name: "Tambah peran" }).click();
+		await expect(page.getByRole("group", { name: "Sistem" })).toBeVisible();
+		await expect(page.getByRole("group", { name: "Kependudukan" })).toHaveCount(
+			0,
+		);
+
+		await page.goto("/admin/sistem/log-audit");
+		await page.getByRole("combobox", { name: "Tindakan" }).click();
+		await expect(page.getByRole("option", { name: "Menghapus" })).toBeVisible();
+		for (const name of ["Melihat nomor", "Mencetak", "Mengimpor"]) {
+			await expect(page.getByRole("option", { name })).toHaveCount(0);
+		}
+
+		// Whoever knows the address is told why there is nothing.
+		await page.goto("/admin/kependudukan/data-awal");
+		await expect(page.getByRole("alert")).toHaveText(
+			"Data penduduk tidak diaktifkan di server ini.",
+		);
+	});
+
 	test("a second submit lands on the dashboard", async () => {
 		await checkCode(secondTab, FIXTURE_CODE);
 		await secondTab.getByRole("button", { name: "Lanjut" }).click();

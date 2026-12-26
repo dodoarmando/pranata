@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@rstest/core";
 import { FileTextIcon } from "lucide-react";
-import type { Permission } from "@/api/generated/model";
+import type { Permission, ResidentData } from "@/api/generated/model";
 import { NAV, type NavGroup, placeOf, visibleNav } from "./nav";
 
 const ALL: Permission[] = [
@@ -8,13 +8,20 @@ const ALL: Permission[] = [
 	"content.write",
 	"content.publish",
 	"budget.manage",
+	"resident.read",
+	"resident.sensitive",
+	"resident.write",
 	"audit.read",
 	"user.manage",
 	"role.manage",
 ];
 
-const menuOf = (permissions: Permission[], groups?: NavGroup[]) =>
-	visibleNav(permissions, groups).map((group) => [
+const menuOf = (
+	permissions: Permission[],
+	groups?: NavGroup[],
+	residentData: ResidentData = "demo",
+) =>
+	visibleNav(permissions, residentData, groups).map((group) => [
 		group.label,
 		group.items.map((item) => item.label),
 	]);
@@ -37,12 +44,12 @@ describe("NAV", () => {
 	});
 
 	it("gives every item an icon of its own", () => {
-		const items = visibleNav(ALL).flatMap((group) => group.items);
+		const items = visibleNav(ALL, "demo").flatMap((group) => group.items);
 		expect(new Set(items.map((item) => item.icon)).size).toBe(items.length);
 	});
 
 	it("keeps every group short enough to scan", () => {
-		for (const group of visibleNav(ALL)) {
+		for (const group of visibleNav(ALL, "demo")) {
 			expect(group.items.length, group.label).toBeLessThanOrEqual(7);
 		}
 	});
@@ -72,8 +79,18 @@ describe("visibleNav", () => {
 					"Pengaturan desa",
 				],
 			],
+			["Kependudukan", ["Data awal"]],
 			["Sistem", ["Pengguna", "Peran", "Log audit"]],
 		]);
+	});
+
+	it("shows nothing about residents while the switch is off", () => {
+		const groups = (residentData: ResidentData) =>
+			menuOf(ALL, undefined, residentData).map(([label]) => label);
+		expect(groups("off")).not.toContain("Kependudukan");
+		expect(groups("off")).toHaveLength(groups("demo").length - 1);
+		expect(groups("demo")).toContain("Kependudukan");
+		expect(groups("real")).toContain("Kependudukan");
 	});
 
 	it("hides items whose permission the user lacks", () => {
@@ -113,7 +130,7 @@ describe("visibleNav", () => {
 });
 
 describe("placeOf", () => {
-	const groups = visibleNav(ALL);
+	const groups = visibleNav(ALL, "demo");
 
 	it("names the group and the item of a screen", () => {
 		const place = placeOf(groups, "/admin/situs/berita");

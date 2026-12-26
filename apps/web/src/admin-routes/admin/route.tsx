@@ -50,7 +50,7 @@ function AdminShell() {
 			{isSetupPath(pathname) ? (
 				<Outlet />
 			) : (
-				<AdminLayout user={session.user}>
+				<AdminLayout user={session.user} residentData={session.resident_data}>
 					<Outlet />
 				</AdminLayout>
 			)}
