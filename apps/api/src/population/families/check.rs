@@ -14,7 +14,7 @@ use super::{
 use crate::{
     ApiError, FieldError,
     content::optional_text,
-    ids::{FamilyId, RegionUnitId},
+    ids::{FamilyId, RegionUnitId, ResidentId},
     population::{
         lists::{Occupation, Relationship},
         numbers::Number16,
@@ -239,14 +239,49 @@ pub(in crate::population) fn check_head(
     }
 }
 
-/// Each id names a member of the Family, once.
-pub(super) fn check_ids(members: &[Member], stored: &[StoredMember], errors: &mut Vec<FieldError>) {
-    let mut free: HashSet<Uuid> = stored.iter().map(|member| member.id.0).collect();
+/// Nobody stands twice in the form.
+pub(super) fn check_ids(members: &[Member], errors: &mut Vec<FieldError>) {
+    let mut seen = HashSet::new();
     for (index, member) in members.iter().enumerate() {
-        if member.id.is_some_and(|id| !free.remove(&id.0)) {
+        if member.id.is_some_and(|id| !seen.insert(id.0)) {
             errors.push(invalid(&at(index, "id"), "invalid"));
         }
     }
+}
+
+/// The refusal of a member whose id is a person of another Family.
+pub(super) fn elsewhere(index: usize) -> FieldError {
+    invalid(&at(index, "id"), "resident_elsewhere")
+}
+
+/// Nobody in the form is recorded in another Family: only a transfer moves a
+/// person. An id that nobody has is a new person's.
+pub(super) async fn check_elsewhere(
+    conn: &mut PgConnection,
+    family: FamilyId,
+    members: &[Member],
+    errors: &mut Vec<FieldError>,
+) -> Result<(), ApiError> {
+    let ids: Vec<Uuid> = members
+        .iter()
+        .filter_map(|member| member.id.map(|id| id.0))
+        .collect();
+    let others: HashSet<Uuid> = sqlx::query_scalar!(
+        "SELECT id FROM residents WHERE id = ANY($1) AND family_id <> $2",
+        &ids,
+        family.0,
+    )
+    .fetch_all(conn)
+    .await
+    .context("looking for the members in other families")?
+    .into_iter()
+    .collect();
+    for (index, member) in members.iter().enumerate() {
+        if member.id.is_some_and(|id| others.contains(&id.0)) {
+            errors.push(elsewhere(index));
+        }
+    }
+    Ok(())
 }
 
 /// The RT must exist and be active. Held `FOR SHARE`, which holds off its
@@ -275,23 +310,31 @@ pub(in crate::population) async fn check_rt(
 /// "NIKS" in the high half, as the other keys are told apart.
 const NUMBERS_LOCK_KEY: i64 = 0x4e49_4b53_0000_0000;
 
-/// Let one save at a time write numbers, when this one holds any. Two that
-/// insert the same new NIKs in opposite order would otherwise each wait for
-/// the other's row. Take it before [`check_numbers`].
+/// Let one save at a time write numbers and people under an id of the form's
+/// making, when this one holds any. Two that insert the same new NIKs or ids
+/// in opposite order would otherwise each wait for the other's row. `stored`
+/// are the members the Family has already, who are not inserted. Take it before
+/// [`check_numbers`] and [`check_elsewhere`].
 ///
 /// It cannot close a circle with the row locks. Whoever waits here holds only
 /// rows it has locked but not yet written: the Baseline's and an RT's, shared,
 /// and its own Family's. Whoever got it takes no lock on another Family's row
 /// after it, and waits at a unique index only for a write that needs no more
-/// of anyone: every number another save has written is committed by then, so
-/// `check_numbers` sees it, and one that is being given up still counts as
+/// of anyone: every number and new id another save has written is committed by
+/// then, so the checks see it, and one that is being given up still counts as
 /// taken.
 pub(in crate::population) async fn lock_numbers(
     conn: &mut PgConnection,
     card: &FamilyFields,
     members: &[Member],
+    stored: &[StoredMember],
 ) -> Result<(), ApiError> {
-    if card.card_number.is_none() && members.iter().all(|member| member.person.nik.is_none()) {
+    let is_new = |id: ResidentId| stored.iter().all(|member| member.id != id);
+    let holds_any = card.card_number.is_some()
+        || members
+            .iter()
+            .any(|member| member.person.nik.is_some() || member.id.is_some_and(is_new));
+    if !holds_any {
         return Ok(());
     }
     sqlx::query_scalar!(

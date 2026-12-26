@@ -58,7 +58,9 @@ pub struct FamilyInput {
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MemberInput {
-    /// `null` for a member who is not recorded yet.
+    /// The client makes it up once per person, as it does for the Family, so
+    /// that no save has to guess who is who: an id that nobody has is a new
+    /// person's. `null` lets the server make one.
     pub id: Option<ResidentId>,
     /// 16 digits, or `null` while it is not known.
     pub nik: Option<String>,
@@ -318,14 +320,14 @@ impl StoredFamily {
         self.members.iter().map(|member| member.id).collect()
     }
 
-    /// Whether a save would store exactly this.
+    /// Whether a save would store exactly this, the people included. A member
+    /// without an id can be anyone with the same fields.
     fn is_same(&self, card: &FamilyFields, members: &[Member]) -> bool {
         self.card == *card
-            && self
-                .members
-                .iter()
-                .map(|member| &member.person)
-                .eq(members.iter().map(|member| &member.person))
+            && self.members.len() == members.len()
+            && self.members.iter().zip(members).all(|(stored, member)| {
+                member.id.is_none_or(|id| id == stored.id) && stored.person == member.person
+            })
     }
 
     async fn into_detail(self, conn: &mut PgConnection) -> Result<FamilyDetail, ApiError> {

@@ -7617,7 +7617,7 @@
 						}
 					},
 					"422": {
-						"description": "Invalid fields (code validation_failed; field codes required, invalid, text_too_long, too_many_items, card_number_format, card_number_taken, number_in_text, nik_format, nik_twice, nik_is_card_number, nik_taken, birth_date_future, head_missing, head_twice, rt_unknown, rt_inactive)",
+						"description": "Invalid fields (code validation_failed; field codes required, invalid, text_too_long, too_many_items, card_number_format, card_number_taken, number_in_text, nik_format, nik_twice, nik_is_card_number, nik_taken, resident_elsewhere, birth_date_future, head_missing, head_twice, rt_unknown, rt_inactive)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -17792,7 +17792,7 @@
 						"oneOf": [
 							{
 								"$ref": "#/components/schemas/ResidentId",
-								"description": "`null` for a member who is not recorded yet."
+								"description": "The client makes it up once per person, as it does for the Family, so\nthat no save has to guess who is who: an id that nobody has is a new\nperson's. `null` lets the server make one."
 							},
 							{
 								"type": "null"
