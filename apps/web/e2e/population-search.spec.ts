@@ -13,6 +13,7 @@ import {
 	getPrintResidentRecordUrl,
 	getPrintResidentsUrl,
 	getRevealFamilyUrl,
+	getSearchResidentsUrl,
 	getTransferResidentUrl,
 	getUpdateFamilyUrl,
 } from "../src/api/generated/population/population";
@@ -717,6 +718,22 @@ test("the list that was filtered is printed under a title", async ({
 	// Another title is another print.
 	await ask.getByLabel("Judul").fill("Balita");
 	await expect(link).toHaveCount(0);
+
+	// It stays for this list, and not for another one.
+	const close = () =>
+		ask.getByRole("button", { name: "Tutup" }).first().click();
+	const open = () => page.getByRole("button", { name: "Cetak daftar" }).click();
+	await close();
+	await open();
+	await expect(ask.getByLabel("Judul")).toHaveValue("Balita");
+	await close();
+	const asked = page.waitForResponse((response) =>
+		response.url().endsWith(getSearchResidentsUrl()),
+	);
+	await box(page).fill(`Sutrisno ${name}`);
+	await asked;
+	await open();
+	await expect(ask.getByLabel("Judul")).toHaveValue("");
 });
 
 test("a list with numbers asks for the password, on a phone too", async ({
