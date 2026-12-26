@@ -4,7 +4,7 @@
 - Status: Approved on 2026-12-25. Amended the same day in plan R2-B, once Prodeskel's export had been looked at: import moves forward (sections 1, 2, 4.4 and 5, D-74, D-75, D-79, sections 7, 8, 10 and 11, Appendix B).
 - Scope: R2: residents and families, population events, the monthly recap, printed books and lists, public figures, and what protects all of it. Letters (R3) come after and read from these records.
 - Inputs: section 7 of `2026-11-24-pranata-r1-cms-design.md`, ADR 0005, the archived attempt (`pranata-archive`: `CONTEXT.md`, ADRs 0003 and 0004, `docs/research/`), and the brainstorming conversation of 2026-12-25.
-- Amends in `2026-11-24-pranata-r1-cms-design.md`: D-04, D-21, D-33, D-35, D-53, D-56, D-58 and the R2 row of section 7. Each is edited there by the PR that makes the change. Every other R1 decision (UI components, audit, tests, CI, budgets) applies to R2 as it stands.
+- Amends in `2026-11-24-pranata-r1-cms-design.md`: D-04, D-21, D-30, D-33, D-35, D-53, D-56, D-58 and the R2 row of section 7. Each is edited there by the PR that makes the change. Every other R1 decision (UI components, audit, tests, CI, budgets) applies to R2 as it stands.
 - Companion document: `CONTEXT.md`, whose section "Population" defines the terms used here.
 
 ## 1. Intent
@@ -230,7 +230,7 @@ The role hands the value to the API as `PRANATA_RESIDENT_DATA`. A database that 
 - A NIK is 16 digits or not known yet, and unique over everyone ever recorded, including those who died or left. The same holds for family card numbers.
 - A NIK contains the birth date and the sex (for women the day is 40 higher). The form fills both in; when they differ from what is typed it warns and does not block, because some NIKs were issued with mistakes.
 - Before the lock, people and Families can be corrected and deleted freely. After it they are never deleted (D-92).
-- An RT where active Families live cannot be deactivated, and one that any Family ever used cannot be deleted (adds to D-21).
+- An RT where active Families live can be neither deactivated nor deleted (adds to D-21). Before the lock nothing else keeps it, because a Family that is deleted or corrected to another RT leaves no trace there. After the lock an RT that any Family ever used is never deleted; R2-C adds that with the lock (amended 2026-12-26).
 
 *Check:* a test per rule; database constraints for unique numbers and the single head.
 

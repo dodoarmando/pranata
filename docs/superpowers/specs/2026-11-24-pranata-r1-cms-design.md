@@ -164,7 +164,7 @@ Every decision has an ID. The implementation plan must reference each ID from at
 
 ### 6.3 Domain rules
 
-**D-21 Records in use are deactivated, never deleted.** This covers Region Units, Users, Tenures, Positions and Officials. *Check:* tests per aggregate.
+**D-21 Records in use are deactivated, never deleted.** This covers Region Units, Users, Tenures, Positions and Officials. An RT where Families live can be neither deactivated nor deleted, and neither can the RW and the Hamlet above it (amended 2026-12-26 in plan R2-B: D-72 of the R2 spec). *Check:* tests per aggregate.
 
 **D-22 One active Tenure per Position.** A Position has at most one active Tenure at a time, whatever its kind (definitive, Pj., Plt.). *Check:* test plus database constraint.
 
@@ -202,7 +202,7 @@ Every decision has an ID. The implementation plan must reference each ID from at
 
 **D-30 Authentication.**
 - Password hashed with argon2id, or passkey through webauthn-rs.
-- Sessions stored server-side in PostgreSQL, in an HttpOnly, Secure, SameSite cookie.
+- Sessions stored server-side in PostgreSQL, in an HttpOnly, Secure, SameSite cookie. Where the resident data switch is on, a User with any population Permission is signed out 12 hours after signing in, and "Ingat saya" does not apply to them (amended 2026-12-26 in plan R2-B: D-70 of the R2 spec).
 - CSRF protection on state-changing requests.
 
 *Check:* integration tests.
@@ -211,7 +211,7 @@ Every decision has an ID. The implementation plan must reference each ID from at
 
 **D-32 No email; Access Links.** New Users and password resets go through single-use, short-lived Access Links that an Administrator creates and hands over (for example via WhatsApp). The first Administrator's link is created with a server CLI during installation. A registered passkey is a second way back in. *Check:* tests; install guide. See ADR 0007.
 
-**D-33 Permissions and Roles.** Pranata defines a fixed Permission catalogue; each village defines its own Roles from it. The R1 catalogue is the prototype's R1 entries (`village.manage`, `content.write`, `content.publish`, `audit.read`, `user.manage`, `role.manage`) plus `budget.manage` (D-27). The built-in Administrator Role holds every Permission and cannot be edited. There is always at least one active Administrator. Each User has exactly one Role. Usernames are never reused. *Check:* tests.
+**D-33 Permissions and Roles.** Pranata defines a fixed Permission catalogue; each village defines its own Roles from it. The R1 catalogue is the prototype's R1 entries (`village.manage`, `content.write`, `content.publish`, `audit.read`, `user.manage`, `role.manage`) plus `budget.manage` (D-27). R2 adds `resident.read`, `resident.sensitive` and `resident.write`, of which each includes the ones before it; no R1 Permission gives any of them (amended 2026-12-26 in plan R2-B: D-67 of the R2 spec). The built-in Administrator Role holds every Permission and cannot be edited. There is always at least one active Administrator. Each User has exactly one Role. Usernames are never reused. *Check:* tests.
 
 **D-34 Login throttling.** Failed logins are rate-limited per account and per IP. *Check:* test.
 
@@ -294,7 +294,7 @@ Every decision has an ID. The implementation plan must reference each ID from at
 
 *Check:* R0 exit checklist in the plan, ticked in the PR that closes R0.
 
-**D-56 Demo seed.** `just seed demo` fills an empty Installation with synthetic content for Desa Sidomukti (real village identity from the region dataset; invented people, news and figures). The seed is never run automatically in production. *Check:* test that the seed runs on an empty database and refuses a non-empty one.
+**D-56 Demo seed.** `just seed demo` fills an empty Installation with synthetic content for Desa Sidomukti (real village identity from the region dataset; invented people, news and figures). Where the resident data switch is `demo` it also adds invented residents, and an Installation with `real` it refuses (amended 2026-12-26 in plan R2-B: D-65 and D-90 of the R2 spec). The seed is never run automatically in production. *Check:* test that the seed runs on an empty database and refuses a non-empty one.
 
 **D-57 Village map on OpenStreetMap.**
 - The region page and the home page region section show an interactive Leaflet map with the village office pin, the Village's Landmarks, and the village boundary when a boundary is available (GeoJSON uploaded by an Administrator or taken from an open boundary dataset).
