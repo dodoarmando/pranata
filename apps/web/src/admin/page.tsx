@@ -11,16 +11,24 @@ export function AdminPage({
 	title,
 	description,
 	actions,
+	wide = false,
 	children,
 }: Readonly<{
 	title: ReactNode;
 	description?: ReactNode;
 	// Buttons beside the heading, the main one last.
 	actions?: ReactNode;
+	// For a form as wide as the paper it is typed from: it takes the screen.
+	wide?: boolean;
 	children: ReactNode;
 }>) {
 	return (
-		<div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5">
+		<div
+			className={cn(
+				"mx-auto flex w-full flex-1 flex-col gap-5",
+				wide ? "max-w-[100rem]" : "max-w-6xl",
+			)}
+		>
 			<div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
 				<div className="grid min-w-0 gap-1">
 					<h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">

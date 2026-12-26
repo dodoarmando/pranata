@@ -32,15 +32,19 @@ function ProgressPage() {
 	if (!progress.data) return <PageLoading />;
 	const { rts, families, residents } = progress.data;
 	if (rts.length === 0) return <NoRts />;
-	const checked = rts.filter((rt) => rt.checked_at).length;
+	// Only an RT with Families is checked (D-78).
+	const filled = rts.filter((rt) => rt.families > 0);
+	const checked = filled.filter((rt) => rt.checked_at).length;
 	return (
 		<>
 			{progress.isRefetchError ? (
 				<RefreshFailed onRetry={() => void progress.refetch()} />
 			) : null}
 			<p className="text-sm/relaxed">
-				Seluruh desa: {families} KK, {residents} jiwa. {checked} dari{" "}
-				{rts.length} RT sudah diperiksa.
+				Seluruh desa: {families} KK, {residents} jiwa.
+				{filled.length > 0
+					? ` ${checked} dari ${filled.length} RT yang berisi sudah diperiksa.`
+					: null}
 			</p>
 			<ProgressTable rts={rts} />
 		</>
