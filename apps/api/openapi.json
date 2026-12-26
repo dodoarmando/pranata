@@ -8542,6 +8542,127 @@
 				]
 			}
 		},
+		"/api/admin/population/rts/{id}/check-list": {
+			"post": {
+				"tags": ["population"],
+				"summary": "The Check List of one RT, to be marked by its head. It holds no NIK or\nfamily card number. It leaves an Audit Entry.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `region_unit_not_found`; 503 `print_busy`.",
+				"operationId": "printCheckList",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "RT id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/PaperInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The PDF",
+						"content": {
+							"application/pdf": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"type": "integer",
+										"format": "int32",
+										"minimum": 0
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such RT (code region_unit_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "Another print is being made (code print_busy)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/population/rts/{id}/families": {
 			"get": {
 				"tags": ["population"],
@@ -18635,6 +18756,23 @@
 						"type": "string",
 						"format": "date-time",
 						"description": "Opaque value; send back exactly as received."
+					}
+				},
+				"additionalProperties": false
+			},
+			"Paper": {
+				"type": "string",
+				"description": "The size of the paper; each layout fixes its own orientation.",
+				"enum": ["f4", "a4"]
+			},
+			"PaperInput": {
+				"type": "object",
+				"description": "How a print of one thing is asked for.",
+				"properties": {
+					"paper": {
+						"$ref": "#/components/schemas/Paper",
+						"description": "F4 unless said otherwise.",
+						"default": "f4"
 					}
 				},
 				"additionalProperties": false

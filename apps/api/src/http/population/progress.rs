@@ -1,16 +1,18 @@
-//! Progress per RT and the tick. The rules live in
-//! [`crate::population::progress`].
+//! Progress per RT, the tick and the Check List. The rules live in
+//! [`crate::population::progress`] and [`crate::population::prints`].
 
 use axum::{
     Json,
     extract::{Path, State, rejection::PathRejection},
     http::StatusCode,
+    response::Response,
 };
 use serde::Deserialize;
 use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
 
+use super::today;
 use crate::{
     ApiError, AppState,
     access::Permission,
@@ -19,8 +21,10 @@ use crate::{
     ids::RegionUnitId,
     population::{
         access::Population,
+        prints::{self, PaperInput},
         progress::{self, FamilyRow, Progress},
     },
+    print::pdf_response,
 };
 
 /// Whether an RT was checked on paper.
@@ -132,9 +136,60 @@ pub async fn set_rt_check(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// The Check List of one RT, to be marked by its head. It holds no NIK or
+/// family card number. It leaves an Audit Entry.
+///
+/// # Errors
+/// 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+/// `permission_denied`; 404 `region_unit_not_found`; 503 `print_busy`.
+#[utoipa::path(
+    post,
+    path = "/admin/population/rts/{id}/check-list",
+    operation_id = "printCheckList",
+    tag = "population",
+    params(
+        ("id" = Uuid, Path, description = "RT id"),
+        ("x-csrf-token" = String, Header, description = "The CSRF token from sign-in"),
+    ),
+    security(("session" = [])),
+    request_body = PaperInput,
+    responses(
+        (status = 200, description = "The PDF", content_type = "application/pdf", body = Vec<u8>),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such RT (code region_unit_not_found)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "Another print is being made (code print_busy)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn print_check_list(
+    State(state): State<AppState>,
+    population: Population,
+    id: Result<Path<Uuid>, PathRejection>,
+    body: Result<ApiJson<PaperInput>, ApiError>,
+) -> Result<Response, ApiError> {
+    population.require(Permission::ResidentRead)?;
+    let ApiJson(input) = body?;
+    let id = rt_id(id)?;
+    let today = today(&state).await?;
+    let pdf = prints::check_list(
+        &state.db,
+        &state.printer,
+        population.mode,
+        population.user().id,
+        today,
+        id,
+        input.paper,
+    )
+    .await?;
+    Ok(pdf_response(pdf.bytes, &pdf.file_name))
+}
+
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(get_population_progress))
         .routes(routes!(list_rt_families))
         .routes(routes!(set_rt_check))
+        .routes(routes!(print_check_list))
 }

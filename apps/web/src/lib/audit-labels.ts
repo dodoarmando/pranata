@@ -165,6 +165,7 @@ const WORDINGS: [
 	],
 	[/^Checked an RT on paper$/, (kind) => only(`${kind}, sudah diperiksa`)],
 	[/^Cleared the check of an RT$/, (kind) => only(`${kind}, tanda dicabut`)],
+	[/^Printed a Check List$/, () => only("Daftar periksa RT")],
 	[/^Tenure ended$/, (kind) => only(`${kind}, diakhiri`)],
 	[/^\w+ tenure of (.+)$/, (kind, name = "") => ({ kind, name })],
 	[
