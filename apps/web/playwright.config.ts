@@ -12,8 +12,8 @@ import { NOINIT_ORIGIN, ORIGIN } from "./e2e/stack";
 //   admin-profile  alone, with nothing else running on the pod: it writes the
 //                  profile, as village.spec.ts does, and its cache test expects
 //                  x-cache HIT then MISS, which any other purge would break;
-//   admin          access, village, content, website, admin-menu and
-//                  population.
+//   admin          access, village, content, website, admin-menu,
+//                  population and population-import.
 // fresh-site.spec.ts reads the Village setup.spec.ts creates, so it follows
 // chromium. To run admin specs again on a used pod, skip the earlier projects,
 // whose assertions the admin specs have since changed:
@@ -25,7 +25,7 @@ import { NOINIT_ORIGIN, ORIGIN } from "./e2e/stack";
 // `--project demo-seed`, against the --no-init pod `just seed-check` filled with
 // the demo seed.
 const ADMIN_SPECS =
-	/\/(access|village|content|website|admin-menu|population)\.spec\.ts/;
+	/\/(access|village|content|website|admin-menu|population|population-import)\.spec\.ts/;
 export default defineConfig({
 	testDir: "./e2e",
 	workers: 1,

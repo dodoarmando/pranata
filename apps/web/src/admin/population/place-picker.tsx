@@ -41,18 +41,24 @@ export function useRt(rtId: string): {
 /**
  * Chooses one of the Village's active RTs. `value` is its id, and `current` the
  * RT it stood for at first, which is offered while the others are on their way.
+ * `placeholder` stands for "", when nobody has chosen yet.
  */
 export function PlacePicker({
 	value,
 	current,
+	placeholder,
 	onChange,
 	...props
 }: Readonly<{
 	value: string;
 	current?: Place;
+	placeholder?: string;
 	onChange: (rtId: string) => void;
 }> &
-	Omit<ComponentProps<typeof NativeSelect>, "value" | "onChange">) {
+	Omit<
+		ComponentProps<typeof NativeSelect>,
+		"value" | "onChange" | "placeholder"
+	>) {
 	const progress = useGetPopulationProgress();
 	const term = useHamletTerm();
 	const rts = progress.data?.rts ?? [];
@@ -64,6 +70,7 @@ export function PlacePicker({
 			onChange={(event) => onChange(event.target.value)}
 			{...props}
 		>
+			{placeholder ? <option value="">{placeholder}</option> : null}
 			{missing ? (
 				<option value={current.rt_id}>{rtLabel(current, term)}</option>
 			) : null}

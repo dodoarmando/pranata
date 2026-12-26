@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@rstest/core";
-import type { FamilyInput } from "@/api/generated/model";
+import type { FamilyDraft, FamilyInput } from "@/api/generated/model";
 import {
+	draftFromImport,
 	draftFromInput,
 	emptyDraft,
 	emptyMember,
@@ -271,5 +272,61 @@ describe("after a lost answer", () => {
 		expect(
 			sameFamily(stored, { ...input, members: input.members.slice(1) }),
 		).toBe(false);
+	});
+});
+
+describe("draftFromImport", () => {
+	const imported: FamilyDraft = {
+		rt_id: RT,
+		card_number: "999999010120001",
+		address: "JL. MELATI 7",
+		members: [
+			{
+				nik: "999999511178",
+				name: "SUMINAH",
+				sex: "female",
+				relationship: "wife",
+				birth_date: "1978-11-11",
+				citizenship: "wni",
+				occupation: 9,
+			},
+			{ name: "AGUS", birth_date: "31/02/1980" },
+		],
+	};
+
+	it("fills the form with what the file holds", () => {
+		const draft = draftFromImport(imported);
+		expect(draft).toMatchObject({
+			updated_at: null,
+			rt_id: RT,
+			// Too few digits, to be put right.
+			card_number: "999999010120001",
+			address: "JL. MELATI 7",
+		});
+		expect(draft.members[0]).toMatchObject({
+			nik: "999999511178",
+			name: "SUMINAH",
+			birth_date: "11-11-1978",
+			occupation: "9",
+			recorded: false,
+		});
+	});
+
+	it("leaves empty what the file does not say, and a wrong date as it is", () => {
+		const { members } = draftFromImport(imported);
+		expect(members[1]).toMatchObject({
+			name: "AGUS",
+			sex: "",
+			relationship: "",
+			citizenship: "",
+			nik: "",
+			birth_date: "31/02/1980",
+		});
+	});
+
+	it("makes up an id for the Family and each person", () => {
+		const { id, members } = draftFromImport({ members: imported.members });
+		expect(new Set([id, ...members.map((one) => one.id)]).size).toBe(3);
+		expect(draftFromImport({ members: [] }).rt_id).toBe("");
 	});
 });
