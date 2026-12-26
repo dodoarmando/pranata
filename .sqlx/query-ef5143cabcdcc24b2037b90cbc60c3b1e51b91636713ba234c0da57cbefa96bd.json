@@ -1,0 +1,45 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO residents\n             (family_id, position, nik, nik_mismatch, name, sex, relationship, birth_date,\n              birth_place, citizenship, religion, education, occupation, marital_status, reads,\n              father_name, mother_name, notes)\n         SELECT * FROM unnest(\n             $1::uuid[], $2::smallint[], $3::text[], $4::boolean[], $5::text[], $6::text[],\n             $7::text[], $8::date[], $9::text[], $10::text[], $11::text[], $12::text[],\n             $13::smallint[], $14::text[], $15::text[], $16::text[], $17::text[], $18::text[])\n         RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Int2Array",
+        "TextArray",
+        "BoolArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "DateArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Int2Array",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ef5143cabcdcc24b2037b90cbc60c3b1e51b91636713ba234c0da57cbefa96bd"
+}

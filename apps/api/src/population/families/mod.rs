@@ -219,7 +219,7 @@ struct StoredFamily {
 }
 
 impl Person {
-    fn nik_mismatch(&self) -> bool {
+    pub(in crate::population) fn nik_mismatch(&self) -> bool {
         self.nik.as_ref().is_some_and(|nik| {
             let differs = numbers::mismatch(nik, self.birth_date, self.sex);
             differs.birth_date || differs.sex

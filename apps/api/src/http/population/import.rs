@@ -1,4 +1,4 @@
-//! Import route. The rules live in [`crate::population::import`]. A file is
+//! Import routes. The rules live in [`crate::population::import`]. A file is
 //! read into memory, answered and forgotten.
 
 use axum::{
@@ -130,9 +130,49 @@ pub async fn check_import(
         .map(Json)
 }
 
-/// It takes a file, so only it accepts a large body.
+/// Record every Family of a file that is ready, in one step, and answer as the
+/// check does. Families that are recorded already are left alone, so sending
+/// the file again is safe. It leaves one Audit Entry, and the file is not kept.
+///
+/// # Errors
+/// 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+/// `permission_denied`; 409 `population_locked`; 413 `file_too_large`; 422
+/// `validation_failed`.
+#[utoipa::path(
+    post,
+    path = "/admin/population/import",
+    operation_id = "takeImport",
+    tag = "population",
+    params(("x-csrf-token" = String, Header, description = "The CSRF token from sign-in")),
+    security(("session" = [])),
+    request_body(content = ImportForm, content_type = "multipart/form-data"),
+    responses(
+        (status = 200, description = "What was taken over and what was not", body = ImportReport),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The Baseline is locked (code population_locked)", body = Problem, content_type = "application/problem+json"),
+        (status = 413, description = "Over 10 MB (code file_too_large)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "A file that cannot be taken (code validation_failed; codes of field file: required, invalid_multipart, file_unreadable, layout_unknown, columns_missing, number_stored_as_number, too_many_rows; of field choices: invalid)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn take_import(
+    State(state): State<AppState>,
+    population: Population,
+    multipart: Result<Multipart, MultipartRejection>,
+) -> Result<Json<ImportReport>, ApiError> {
+    population.require(Permission::ResidentWrite)?;
+    let Form { file, choices } = read_form(multipart).await?;
+    let today = today(&state).await?;
+    let (mode, actor) = (population.mode, population.user().id);
+    import::take(&state.db, mode, actor, today, file, choices)
+        .await
+        .map(Json)
+}
+
+/// Both take a file, so only they accept a large body.
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(check_import))
+        .routes(routes!(take_import))
         .layer(DefaultBodyLimit::max(FILE_BYTES_MAX + FORM_OVERHEAD))
 }

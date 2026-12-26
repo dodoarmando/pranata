@@ -225,6 +225,13 @@ const EXAMPLES: Record<
 		["village", "Head's welcome updated", "Sambutan Kepala Desa"],
 	],
 	"Home hero updated": [["village", "Home hero updated", "Foto pembuka"]],
+	"Imported residents from a file": [
+		[
+			"resident_import",
+			"Imported residents from a file",
+			"Penduduk dari berkas",
+		],
+	],
 	"Issued an Access Link for {}": [
 		["user", "Issued an Access Link for budi", "Pengguna budi"],
 	],
