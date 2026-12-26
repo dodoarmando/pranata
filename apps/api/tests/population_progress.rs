@@ -119,12 +119,12 @@ async fn the_families_of_an_rt_are_named_by_address_and_head(pool: PgPool) {
             json!({
                 "id": example["id"], "head_name": "Sutrisno", "place": example["place"],
                 "address": "Jl. Melati 7", "card_number_masked": example["card_number_masked"],
-                "members": 2, "changed_since_check": false,
+                "members": 2, "changed_since_check": false, "matched_member": null,
             }),
             json!({
                 "id": bare["id"], "head_name": "Kartini", "place": bare["place"],
                 "address": null, "card_number_masked": null,
-                "members": 1, "changed_since_check": false,
+                "members": 1, "changed_since_check": false, "matched_member": null,
             }),
         ]
     );
@@ -191,8 +191,7 @@ async fn a_change_after_the_tick_shows(pool: PgPool) {
 
     // Deleted: no Family is left to mark, but the RT says so.
     set_check(&h, &admin, &rt, true).await;
-    let path = format!("{FAMILIES}/{}", third["id"].as_str().unwrap());
-    let reply = h.delete(&path, &admin, json!({})).await;
+    let reply = h.remove(&admin, &third).await;
     assert_eq!(reply.status, StatusCode::NO_CONTENT, "{}", reply.body);
     assert_eq!(changed(&h, &admin, &rt).await, (true, Vec::new()));
 

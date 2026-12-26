@@ -48,6 +48,16 @@ pub struct TransferInput {
     pub updated_at: OffsetDateTime,
 }
 
+/// Which version of a Family is deleted.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DeleteInput {
+    /// `updated_at` of the Family, exactly as received.
+    #[serde(with = "time::serde::rfc3339")]
+    #[schema(value_type = String, format = DateTime)]
+    pub updated_at: OffsetDateTime,
+}
+
 /// How [`create`] ended.
 #[derive(Debug)]
 pub enum Creation {
@@ -347,10 +357,19 @@ async fn save_members(
 /// # Errors
 /// 404 `family_not_found`; 409 `population_locked`; 403
 /// `resident_data_mode_mismatch`.
-pub async fn delete(db: &PgPool, mode: Mode, actor: UserId, id: FamilyId) -> Result<(), ApiError> {
+pub async fn delete(
+    db: &PgPool,
+    mode: Mode,
+    actor: UserId,
+    id: FamilyId,
+    input: &DeleteInput,
+) -> Result<(), ApiError> {
     let mut tx = db.begin().await.context("starting transaction")?;
     state::begin_write(&mut tx, mode).await?;
     let family = lock(&mut tx, id).await?;
+    if family.updated_at != input.updated_at {
+        return Err(ApiError::Conflict("stale_write"));
+    }
     sqlx::query!("DELETE FROM residents WHERE family_id = $1", id.0)
         .execute(&mut *tx)
         .await

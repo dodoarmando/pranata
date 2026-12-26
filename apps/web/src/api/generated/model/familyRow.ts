@@ -24,6 +24,12 @@ export interface FamilyRow {
      */
   head_name?: string | null;
   id: FamilyId;
+  /**
+     * Whose name matched a search best, unless it is the head's; `null` in
+     * other lists.
+     * @nullable
+     */
+  matched_member?: string | null;
   /** How many living in the Village. */
   members: number;
   place: Place;

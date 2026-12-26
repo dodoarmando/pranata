@@ -419,6 +419,13 @@ impl Harness {
         reply.body
     }
 
+    /// Delete a Family as `family` has it, its token included.
+    pub async fn remove(&self, session: &Session, family: &Value) -> Reply {
+        let path = format!("{FAMILIES}/{}", family["id"].as_str().unwrap());
+        let body = json!({"updated_at": family["updated_at"]});
+        self.delete(&path, session, body).await
+    }
+
     /// The Family as its form gets it, full numbers included.
     pub async fn form(&self, session: &Session, id: &Value) -> Value {
         let path = format!("{FAMILIES}/{}/reveal", id.as_str().unwrap());

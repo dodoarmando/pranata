@@ -7637,7 +7637,7 @@
 		"/api/admin/population/families/search": {
 			"post": {
 				"tags": ["population"],
-				"summary": "Find Families, numbers masked. The search is in the body, so that\nno address holds a name.",
+				"summary": "Find Families, numbers masked. The search is in the body, so that\nno address holds a name. Someone found by a full number leaves an Audit\nEntry, unless the User may see the number anyway.",
 				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 422 `validation_failed`.",
 				"operationId": "searchFamilies",
 				"parameters": [
@@ -7922,8 +7922,8 @@
 			},
 			"delete": {
 				"tags": ["population"],
-				"summary": "Delete a Family with its members, which only works before the Baseline is\nlocked.",
-				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `family_not_found`; 409 `population_locked`.",
+				"summary": "Delete a Family with its members, as it was last read. It only works before\nthe Baseline is locked.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `family_not_found`; 409 `population_locked` or\n`stale_write`.",
 				"operationId": "deleteFamily",
 				"parameters": [
 					{
@@ -7946,9 +7946,29 @@
 						}
 					}
 				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/DeleteInput"
+							}
+						}
+					},
+					"required": true
+				},
 				"responses": {
 					"204": {
 						"description": "The Family and its members are deleted"
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
 					},
 					"401": {
 						"description": "Not signed in (code unauthenticated)",
@@ -7981,7 +8001,17 @@
 						}
 					},
 					"409": {
-						"description": "The Baseline is locked (code population_locked)",
+						"description": "The Baseline is locked (code population_locked), or the Family changed since it was read (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -8475,7 +8505,7 @@
 		"/api/admin/population/residents/search": {
 			"post": {
 				"tags": ["population"],
-				"summary": "Find Residents, numbers masked. The search is in the body, so that\nno address holds a name.",
+				"summary": "Find Residents, numbers masked. The search is in the body, so that\nno address holds a name. Someone found by a full number leaves an Audit\nEntry, unless the User may see the number anyway.",
 				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 422 `validation_failed`.",
 				"operationId": "searchResidents",
 				"parameters": [
@@ -16539,6 +16569,19 @@
 					}
 				}
 			},
+			"DeleteInput": {
+				"type": "object",
+				"description": "Which version of a Family is deleted.",
+				"required": ["updated_at"],
+				"properties": {
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "`updated_at` of the Family, exactly as received."
+					}
+				},
+				"additionalProperties": false
+			},
 			"Dimension": {
 				"type": "string",
 				"description": "A dimension the ministry scores separately.",
@@ -17215,6 +17258,10 @@
 					},
 					"id": {
 						"$ref": "#/components/schemas/FamilyId"
+					},
+					"matched_member": {
+						"type": ["string", "null"],
+						"description": "Whose name matched a search best, unless it is the head's; `null` in\nother lists."
 					},
 					"members": {
 						"type": "integer",
@@ -18410,7 +18457,8 @@
 					"state",
 					"name",
 					"sex",
-					"relationship"
+					"relationship",
+					"unknown_fields"
 				],
 				"properties": {
 					"birth_date": {
@@ -18504,6 +18552,13 @@
 					},
 					"state": {
 						"$ref": "#/components/schemas/ResidentState"
+					},
+					"unknown_fields": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "The fields that read as `null` here though they hold a value, which a\nnewer release wrote."
 					}
 				}
 			},
