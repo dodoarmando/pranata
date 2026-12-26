@@ -32,6 +32,8 @@ export const ImportCode = {
   nik_twice: 'nik_twice',
   nik_is_card_number: 'nik_is_card_number',
   card_number_digits: 'card_number_digits',
+  nik_temporary: 'nik_temporary',
+  card_number_temporary: 'card_number_temporary',
   birth_date_unreadable: 'birth_date_unreadable',
   birth_date_future: 'birth_date_future',
   birth_date_missing: 'birth_date_missing',

@@ -147,6 +147,17 @@ export function importLabels(term: string): ImportLabels {
 			inForm:
 				"Betulkan nomor KK-nya dari kartu keluarga, atau kosongkan kalau belum tahu.",
 		},
+		nik_temporary: {
+			title: "NIK sementara (berawalan 0)",
+			noted: NIK_EMPTY,
+			inForm: NIK_EMPTY,
+		},
+		card_number_temporary: {
+			title: "Nomor KK sementara (berawalan 0)",
+			noted: "Nomor KK-nya dikosongkan. Isi dari kartu keluarganya.",
+			inForm: "Nomor KK-nya dikosongkan. Isi dari kartu keluarganya.",
+			family: true,
+		},
 		birth_date_unreadable: {
 			title: "Tanggal lahir tidak ada di kalender",
 			noted: DATE_EMPTY,
