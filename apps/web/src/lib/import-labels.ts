@@ -7,10 +7,16 @@ export interface ImportLabel {
 	refused?: string;
 	// What became of it, for a code with which the Family is taken over.
 	noted?: string;
+	// What to do in the form of a refused Family, where `refused` does not say.
+	inForm?: string;
 	// About the Family and not about the person its line names.
 	family?: true;
 }
 
+const CORRECT_NIK =
+	"Betulkan NIK-nya dari kartu keluarga, atau kosongkan kalau belum tahu.";
+const CORRECT_DATE = "Betulkan tanggal lahirnya dari kartu keluarga.";
+const COMPARE = "Cocokkan dengan kartu keluarganya.";
 const LEFT_EMPTY = "Isian itu dikosongkan. Isi dari kartu keluarganya.";
 const NIK_EMPTY = "NIK-nya dikosongkan. Isi dari kartu keluarganya.";
 const DATE_EMPTY =
@@ -65,7 +71,7 @@ export function importLabels(term: string): ImportLabels {
 		name_missing: {
 			title: "Ada orang tanpa nama",
 			refused:
-				"Isi namanya dari kartu keluarga. Kalau ini bukan keluarga, misalnya baris jumlah, biarkan saja.",
+				"Isi namanya dari kartu keluarga. Kalau ini bukan keluarga, misalnya baris jumlah, lewati saja.",
 		},
 		sex_unknown: {
 			title: "Jenis kelamin kosong atau tidak dikenal",
@@ -90,7 +96,7 @@ export function importLabels(term: string): ImportLabels {
 		head_recorded: {
 			title: "Mungkin keluarga ini sudah tercatat",
 			refused:
-				"Di RT ini sudah ada Kepala Keluarga dengan nama yang sama. Kalau orangnya sama, biarkan saja. Kalau orangnya lain, lengkapi lalu simpan.",
+				"Di RT ini sudah ada Kepala Keluarga dengan nama yang sama. Kalau orangnya sama, lewati saja. Kalau orangnya lain, lengkapi lalu simpan.",
 		},
 		person_twice: {
 			title: "Satu orang ada di dua kartu keluarga",
@@ -100,40 +106,53 @@ export function importLabels(term: string): ImportLabels {
 		family_twice: {
 			title: "Keluarga yang sama ada dua kali di berkas",
 			refused:
-				"Ketik dan simpan satu saja, yang kartu keluarganya masih berlaku. Biarkan yang lain.",
+				"Ketik dan simpan satu saja, yang kartu keluarganya masih berlaku. Lewati yang lain.",
 			family: true,
 		},
-		nik_digits: { title: "NIK bukan 16 angka", noted: NIK_EMPTY },
+		nik_digits: {
+			title: "NIK bukan 16 angka",
+			noted: NIK_EMPTY,
+			inForm: CORRECT_NIK,
+		},
 		nik_twice: {
 			title: "NIK dipakai dua orang yang berbeda",
 			noted:
 				"NIK keduanya dikosongkan, karena berkas tidak menunjukkan itu NIK siapa. Isi dari kartu keluarganya.",
+			inForm:
+				"NIK-nya dikosongkan, karena berkas tidak menunjukkan itu NIK siapa. Isi dari kartu keluarganya.",
 		},
 		nik_is_card_number: {
 			title: "NIK berisi nomor KK",
 			noted: NIK_EMPTY,
+			inForm: NIK_EMPTY,
 		},
 		card_number_digits: {
 			title: "Nomor KK bukan 16 angka",
 			noted: "Nomor KK-nya dikosongkan. Isi dari kartu keluarganya.",
 			family: true,
+			inForm:
+				"Betulkan nomor KK-nya dari kartu keluarga, atau kosongkan kalau belum tahu.",
 		},
 		birth_date_unreadable: {
 			title: "Tanggal lahir tidak ada di kalender",
 			noted: DATE_EMPTY,
+			inForm: CORRECT_DATE,
 		},
 		birth_date_future: {
 			title: "Tanggal lahir melewati hari ini",
 			noted: DATE_EMPTY,
+			inForm: CORRECT_DATE,
 		},
 		birth_date_missing: {
 			title: "Tanggal lahir kosong di berkas",
 			noted:
 				"Isi dari kartu keluarganya, karena harus ada sebelum data awal dikunci.",
+			inForm: "Isi tanggal lahirnya dari kartu keluarga.",
 		},
 		cell_unreadable: {
 			title: "Ada isian yang rusak di berkas",
 			noted: LEFT_EMPTY,
+			inForm: LEFT_EMPTY,
 		},
 		number_in_text: {
 			title: "NIK atau nomor KK tertulis di isian lain",
@@ -150,25 +169,31 @@ export function importLabels(term: string): ImportLabels {
 		nik_birth_date: {
 			title: "Tanggal lahir tidak cocok dengan NIK",
 			noted: AS_IN_FILE,
+			inForm: COMPARE,
 		},
 		nik_sex: {
 			title: "Jenis kelamin tidak cocok dengan NIK",
 			noted: AS_IN_FILE,
+			inForm: COMPARE,
 		},
 		same_person_maybe: {
 			title: "Mungkin orang ini tercatat dua kali",
 			noted:
 				"Ada orang lain dengan nama dan tanggal lahir yang sama, dan salah satunya tidak punya NIK. Kalau orangnya sama, hapus dari salah satu keluarga.",
+			inForm:
+				"Ada orang lain dengan nama dan tanggal lahir yang sama, dan salah satunya tidak punya NIK. Kalau orangnya sama, hapus dari keluarga yang bukan tempatnya.",
 		},
 		row_repeated: {
 			title: "Orang yang sama tertulis dua kali di satu keluarga",
 			noted: "Dicatat satu kali saja.",
+			inForm: "Di sini orangnya hanya ada satu kali.",
 		},
 		hamlet_differs: {
 			title: `Nama ${hamlet} tidak cocok dengan RW-nya`,
 			noted:
 				"Dicatat di RT dan RW yang tertulis di berkas. Periksa apakah RW-nya benar.",
 			family: true,
+			inForm: "Periksa di kartu keluarganya apakah RT dan RW ini benar.",
 		},
 	};
 }
