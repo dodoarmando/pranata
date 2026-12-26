@@ -79,7 +79,7 @@ describe("visibleNav", () => {
 					"Pengaturan desa",
 				],
 			],
-			["Kependudukan", ["Data awal"]],
+			["Kependudukan", ["Data awal", "Penduduk", "Keluarga"]],
 			["Sistem", ["Pengguna", "Peran", "Log audit"]],
 		]);
 	});
@@ -148,9 +148,9 @@ describe("placeOf", () => {
 		}
 	});
 
-	it("puts a Family's form under Data awal", () => {
+	it("puts a Family's form under Keluarga", () => {
 		const place = placeOf(groups, "/admin/kependudukan/keluarga/1/ubah");
-		expect(place?.item.label).toBe("Data awal");
+		expect(place?.item.label).toBe("Keluarga");
 		expect(place?.inside).toBe(true);
 	});
 

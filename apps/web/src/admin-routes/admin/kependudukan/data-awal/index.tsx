@@ -6,6 +6,7 @@ import { RefreshFailed } from "@/admin/government/shared";
 import { PageError, PageLoading } from "@/admin/page";
 import { checkCounts, ProgressTable } from "@/admin/population/progress-table";
 import { PopulationScreen } from "@/admin/population/screen";
+import { useCanChange } from "@/admin/population/use-can-change";
 import { useGetPopulationProgress } from "@/api/generated/population/population";
 import { ButtonLink } from "@/components/ui/button";
 import { can } from "@/lib/permissions";
@@ -13,14 +14,14 @@ import { can } from "@/lib/permissions";
 export const Route = createFileRoute("/admin/kependudukan/data-awal/")({
 	component: () => {
 		useDocumentTitle("Data awal");
-		const { session } = useRouteContext({ from: "/admin" });
+		const canChange = useCanChange();
 		return (
 			<PopulationScreen
 				title="Data awal"
 				description="Catat setiap keluarga dari kartu keluarganya, satu RT demi satu RT. Lalu cetak daftar periksa dan minta ketua RT memeriksanya."
 				permission="resident.read"
 				actions={
-					can(session, "resident.write") ? (
+					canChange ? (
 						<ButtonLink
 							variant="outline"
 							render={<Link to="/admin/kependudukan/data-awal/impor" />}

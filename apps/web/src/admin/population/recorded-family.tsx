@@ -18,7 +18,7 @@ export function recordedAt({ family }: LookupMatch, term: string): string {
 export function RecordedLink({ match }: Readonly<{ match: LookupMatch }>) {
 	return (
 		<Link
-			to="/admin/kependudukan/keluarga/$id/ubah"
+			to="/admin/kependudukan/keluarga/$id"
 			params={{ id: match.family.id }}
 			target="_blank"
 			rel="noopener"

@@ -1,26 +1,26 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useTimeZone } from "@/admin/content/use-time-zone";
-import { type DataColumn, DataTable } from "@/admin/data-table";
 import { useDocumentTitle } from "@/admin/document-title";
 import { errorMessage } from "@/admin/government/error-message";
 import { Empty, RefreshFailed } from "@/admin/government/shared";
 import { PageError, PageLoading } from "@/admin/page";
+import { FamilyTable } from "@/admin/population/family-list";
 import { refreshPopulation } from "@/admin/population/forget";
 import { RtName, RtSummary, useRt } from "@/admin/population/place-picker";
 import { PrintButton } from "@/admin/population/print-dialog";
 import { missingText } from "@/admin/population/progress-table";
 import { PopulationScreen } from "@/admin/population/screen";
-import type { FamilyRow, RtProgress } from "@/api/generated/model";
+import { useCanChange } from "@/admin/population/use-can-change";
+import type { RtProgress } from "@/api/generated/model";
 import {
 	printCheckList,
 	useListRtFamilies,
 	useSetRtCheck,
 } from "@/api/generated/population/population";
-import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -33,7 +33,6 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { formatAuditTime } from "@/lib/audit-time";
-import { can } from "@/lib/permissions";
 
 export const Route = createFileRoute("/admin/kependudukan/data-awal/rt/$rtId/")(
 	{ component: RtScreen },
@@ -42,7 +41,7 @@ export const Route = createFileRoute("/admin/kependudukan/data-awal/rt/$rtId/")(
 function RtScreen() {
 	useDocumentTitle("Keluarga per RT");
 	const { rtId } = Route.useParams();
-	const { session } = useRouteContext({ from: "/admin" });
+	const canChange = useCanChange();
 	return (
 		<PopulationScreen
 			title={<RtName rtId={rtId} />}
@@ -54,7 +53,7 @@ function RtScreen() {
 						label="Cetak daftar periksa"
 						print={(paper) => printCheckList(rtId, { paper })}
 					/>
-					{can(session, "resident.write") ? (
+					{canChange ? (
 						<ButtonLink
 							render={
 								<Link
@@ -70,11 +69,7 @@ function RtScreen() {
 				</>
 			}
 		>
-			<Families
-				key={rtId}
-				rtId={rtId}
-				canWrite={can(session, "resident.write")}
-			/>
+			<Families key={rtId} rtId={rtId} canWrite={canChange} />
 		</PopulationScreen>
 	);
 }
@@ -94,64 +89,13 @@ function Families({
 		return <Empty>Belum ada keluarga di RT ini.</Empty>;
 	}
 
-	const columns: DataColumn<FamilyRow>[] = [
-		{
-			header: "Kepala keluarga",
-			cell: (family) => {
-				const name = family.head_name ?? "Belum ada kepala keluarga";
-				return canWrite ? (
-					<Link
-						to="/admin/kependudukan/keluarga/$id/ubah"
-						params={{ id: family.id }}
-						className="font-medium whitespace-normal underline-offset-4 wrap-anywhere hover:underline"
-					>
-						{name}
-					</Link>
-				) : (
-					<span className="font-medium whitespace-normal wrap-anywhere">
-						{name}
-					</span>
-				);
-			},
-		},
-		{
-			header: "Alamat",
-			cell: (family) =>
-				family.address ? (
-					<span className="whitespace-normal wrap-anywhere">
-						{family.address}
-					</span>
-				) : null,
-		},
-		{
-			header: "Nomor KK",
-			labelled: true,
-			cell: (family) =>
-				family.card_number_masked ? (
-					<span className="tabular-nums">{family.card_number_masked}</span>
-				) : null,
-		},
-		{ header: "Jiwa", labelled: true, cell: (family) => family.members },
-		{
-			header: "Pemeriksaan",
-			cell: (family) =>
-				family.changed_since_check ? (
-					<Badge variant="warning">Berubah sejak diperiksa</Badge>
-				) : null,
-		},
-	];
-
 	return (
 		<>
 			{families.isRefetchError ? (
 				<RefreshFailed onRetry={() => void families.refetch()} />
 			) : null}
 			{rt ? <CheckTick rt={rt} canWrite={canWrite} /> : null}
-			<DataTable
-				rows={families.data}
-				rowKey={(family) => family.id}
-				columns={columns}
-			/>
+			<FamilyTable rows={families.data} />
 		</>
 	);
 }
