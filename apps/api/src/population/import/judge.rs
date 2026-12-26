@@ -9,7 +9,7 @@ use time::Date;
 use super::{
     DraftMember, FamilyDraft, ImportCode, ImportLine, RefusedFamily, UnknownWord, WordList,
     group::{Group, Holders, Numbers, card_of, groups, is_temporary, twins},
-    region::{Choices, Region, Rt, Spot, place_text, said},
+    region::{Choices, Region, Rt, Spot, place_text, rw_word, said},
     sheet::RawPerson,
     stored::Stored,
     words::{normalise, sex},
@@ -398,7 +398,11 @@ impl<'a> Judge<'a> {
         let mut spots = HashSet::new();
         // The first row of each place.
         let firsts: Vec<usize> = (0..rows.len())
-            .filter(|&at| spots.insert(self.region.spot(&rows[at].place, self.choices)))
+            .filter(|&at| {
+                let place = &rows[at].place;
+                let spot = self.region.spot(place, self.choices);
+                spots.insert((spot, self.region.apart(place, self.choices)))
+            })
             .collect();
         let spot = self.region.spot(&rows[0].place, self.choices);
         let rt = (firsts.len() == 1)
@@ -445,10 +449,13 @@ impl<'a> Judge<'a> {
             group,
             people,
             home,
+            card_number,
             twice,
-            ..
         } = household;
         let first = |code| line(group.rows[0], code);
+        // Only its head tells such a Family, and a Hamlet chosen otherwise, or
+        // a move, has it in another RT than the recorded one.
+        let unnumbered = card_number.is_none() && people.iter().all(|person| person.nik.is_none());
         let mut problems: Vec<ImportLine> = home.problem.take().into_iter().collect();
         let mut notes: Vec<ImportLine> = home.elsewhere.take().into_iter().collect();
         if *twice {
@@ -481,9 +488,10 @@ impl<'a> Judge<'a> {
             if nik.is_some_and(|nik| self.stored.has_nik(nik)) {
                 problems.push(line(person.raw, ImportCode::NikRecorded));
             } else if person.is_head()
-                && home
+                && (home
                     .rt
                     .is_some_and(|rt| self.stored.may_hold(person, rt.place.rt_id))
+                    || (unnumbered && self.stored.may_hold_anywhere(person)))
             {
                 problems.push(line(person.raw, ImportCode::HeadRecorded));
                 suspected = true;
@@ -506,24 +514,31 @@ impl<'a> Judge<'a> {
     fn count_words(&self, people: &[Found], words: &mut BTreeMap<(WordList, String), UnknownWord>) {
         for person in people {
             let place = &person.raw.place;
-            // An empty word asks which Hamlet a file without them is about.
-            let hamlet = said(place.hamlet.as_deref())
-                .or_else(|| self.choices.names_no_hamlet.then_some(""))
-                .filter(|_| !self.region.has_rw)
-                .filter(|_| self.region.hamlet(place, self.choices).is_none())
-                .map(|text| (WordList::Hamlet, text));
-            for (list, text) in person.words.iter().copied().chain(hamlet) {
+            // A file without Hamlets is asked which one each of its RWs is in.
+            let hamlet = (!self.region.has_rw && self.region.hamlet(place, self.choices).is_none())
+                .then(|| match said(place.hamlet.as_deref()) {
+                    Some(text) => Some((text.to_owned(), false)),
+                    None => self.choices.names_no_hamlet.then(|| (rw_word(place), true)),
+                })
+                .flatten()
+                .map(|(text, names_rw)| (WordList::Hamlet, text, names_rw));
+            let own = person
+                .words
+                .iter()
+                .map(|&(list, text)| (list, text.to_owned(), false));
+            for (list, text, names_rw) in own.chain(hamlet) {
                 let suggested = || match list {
-                    WordList::Hamlet if !text.is_empty() => self.region.hamlets.suggest(text),
+                    WordList::Hamlet if !names_rw => self.region.hamlets.suggest(&text),
                     _ => None,
                 };
                 words
-                    .entry((list, self.region.key(list, text)))
+                    .entry((list, self.region.key(list, &text)))
                     .or_insert_with(|| UnknownWord {
                         list,
-                        text: text.to_owned(),
-                        people: 0,
                         suggested: suggested().map(|hamlet| hamlet.to_string()),
+                        text: text.clone(),
+                        people: 0,
+                        names_rw,
                     })
                     .people += 1;
             }

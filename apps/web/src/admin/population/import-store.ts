@@ -20,7 +20,7 @@ import { ABOUT_THE_FILE } from "@/lib/import-labels";
 // browser's storage (D-70).
 
 /** A word the file spells its own way, and what the User says it means. */
-export interface Word extends Pick<UnknownWord, "list" | "text"> {
+export interface Word extends Pick<UnknownWord, "list" | "text" | "names_rw"> {
 	// Also its field's id, so without spaces.
 	key: string;
 	// How many have it; `null` when only some of them are left and nobody says
@@ -217,11 +217,9 @@ function mergeWords(
 			? [{ ...word, people: null, hidden: undefined }]
 			: [{ ...word, people: null, hidden: true }];
 	});
-	const added = [...asked].map(([key, { list, text, people, suggested }]) => ({
+	const added = [...asked].map(([key, { suggested, ...word }]) => ({
+		...word,
 		key,
-		list,
-		text,
-		people,
 		value: suggested ?? "",
 	}));
 	return [...kept, ...added];
