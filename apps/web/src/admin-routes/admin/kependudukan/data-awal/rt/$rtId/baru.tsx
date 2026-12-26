@@ -5,7 +5,7 @@ import { errorMessage } from "@/admin/government/error-message";
 import { PageError, PageLoading } from "@/admin/page";
 import { emptyDraft, type FormDraft } from "@/admin/population/family-draft";
 import { FamilyForm } from "@/admin/population/family-form";
-import { FileProblems } from "@/admin/population/import-report";
+import { FileProblems } from "@/admin/population/file-problems";
 import {
 	familySaved,
 	importState,
