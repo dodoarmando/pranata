@@ -18,13 +18,13 @@ const DATE_EMPTY =
 const AS_IN_FILE =
 	"Dicatat seperti di berkas. Cocokkan dengan kartu keluarganya.";
 
+export type ImportLabels = Readonly<Record<ImportCode, ImportLabel>>;
+
 /**
  * What an import says about a person or a Family, in words for the office
  * staff. `term` is what the Village calls its Hamlets.
  */
-export function importLabels(
-	term: string,
-): Readonly<Record<ImportCode, ImportLabel>> {
+export function importLabels(term: string): ImportLabels {
 	const hamlet = term.toLowerCase();
 	return {
 		head_missing: {
