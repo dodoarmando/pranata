@@ -1819,3 +1819,60 @@ async fn an_empty_hamlet_among_named_ones_is_not_chosen_for(pool: PgPool) {
     assert_eq!(refused(&report), [("AMINAH", vec!["hamlet_unknown"])]);
     assert_eq!(report["words"], json!([]));
 }
+
+/// No province's code starts with 0, so such a number stands for one that is
+/// not known, as `OpenSID` makes up.
+#[sqlx::test]
+async fn a_number_that_starts_with_zero_is_not_a_number(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let card = "0199999999000001";
+    let mut file = Workbook::new(&[
+        row(
+            card,
+            "0199999999000002",
+            "SITI",
+            "Kepala Keluarga",
+            "1980-01-01",
+        ),
+        row(card, "0199999999000002", "AMINAH", "Anak", "2010-01-01"),
+        // No head, so the Family is refused and comes as a draft.
+        row(
+            "0199999999000003",
+            "0199999999000004",
+            "WATI",
+            "Istri",
+            "1985-01-01",
+        ),
+    ]);
+    file.set(2, "Nama Kepala Keluarga", "WATI");
+    let file = file.bytes();
+    let reply = import_file(&h, &admin, IMPORT, &file, None).await;
+    assert_ok(&reply);
+    assert_eq!(counts(&reply.body), [3, 2, 1, 0, 1], "{}", reply.body);
+    assert_eq!(
+        notes(&reply.body),
+        [
+            ("SITI", "card_number_temporary"),
+            ("SITI", "nik_temporary"),
+            ("AMINAH", "nik_temporary"),
+        ]
+    );
+    assert_eq!(
+        refused(&reply.body),
+        [(
+            "WATI",
+            vec!["head_missing", "card_number_temporary", "nik_temporary"]
+        )]
+    );
+    let draft = &reply.body["refused"][0]["draft"];
+    assert_eq!(draft["card_number"], Value::Null);
+    assert_eq!(draft["members"][0]["nik"], Value::Null);
+    let form = form_of(&h, &admin, "SITI").await;
+    assert_eq!(form["card_number"], Value::Null);
+    assert_eq!(each(&form, "nik"), [&Value::Null, &Value::Null]);
+
+    // And it is recognised as a Family without numbers.
+    let reply = import_file(&h, &admin, IMPORT_CHECK, &file, None).await;
+    assert_eq!(counts(&reply.body), [3, 2, 0, 1, 1], "{}", reply.body);
+}

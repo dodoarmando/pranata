@@ -134,6 +134,9 @@ pub enum ImportCode {
     NikTwice,
     NikIsCardNumber,
     CardNumberDigits,
+    /// It starts with 0, which no province's code does, so it is a stand-in.
+    NikTemporary,
+    CardNumberTemporary,
     BirthDateUnreadable,
     BirthDateFuture,
     BirthDateMissing,

@@ -23,12 +23,18 @@ pub(super) struct Group<'a> {
     pub(super) repeated: Vec<&'a RawPerson>,
 }
 
-/// A NIK with 16 digits.
+/// Whether a NIK or family card number only stands in for one that is not
+/// known, such as those `OpenSID` makes up: no province's code starts with 0.
+pub(super) fn is_temporary(number: &str) -> bool {
+    number.starts_with('0')
+}
+
+/// A NIK with 16 digits that may be someone's.
 fn whole_nik(person: &RawPerson) -> Option<&str> {
     person
         .nik
         .as_deref()
-        .filter(|nik| Number16::parse(nik).is_some())
+        .filter(|nik| !is_temporary(nik) && Number16::parse(nik).is_some())
 }
 
 /// The name as names are compared; empty when the row has none.
@@ -37,8 +43,8 @@ fn name_of(person: &RawPerson) -> String {
 }
 
 /// The people of each Family, in the order of the file: those with the same
-/// family card number as it is written, or without one, neighbours with the
-/// same head, RW and RT. `relationship` says what a row's relationship means.
+/// family card number as it is written, also a temporary one, or without one,
+/// neighbours with the same head, RW and RT. `relationship` says what a row's relationship means.
 pub(super) fn groups(
     people: &[RawPerson],
     relationship: impl Fn(&RawPerson) -> String,
