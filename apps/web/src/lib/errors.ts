@@ -42,6 +42,9 @@ const MESSAGES: Record<string, string> = {
 	range_invalid: "Tanggal selesai harus sesudah tanggal mulai.",
 	database_unavailable: "Layanan sedang terganggu. Coba lagi sebentar lagi.",
 	print_busy: "Cetakan lain sedang disiapkan. Coba lagi sebentar lagi.",
+	// Web-only: no answer came, so nothing says whether the save went through.
+	connection_lost:
+		"Koneksi terputus. Isian Anda masih ada di sini. Coba simpan lagi.",
 	invalid_multipart: "Unggahan tidak dapat dibaca. Coba lagi.",
 	media_not_found: "Foto tidak ditemukan.",
 	stale_write: "Data sudah diubah orang lain. Muat ulang halaman.",
@@ -66,6 +69,9 @@ const MESSAGES: Record<string, string> = {
 	nik_taken: "NIK ini sudah tercatat di keluarga lain.",
 	nik_twice: "NIK ini sudah dipakai anggota lain di keluarga ini.",
 	nik_is_card_number: "Ini nomor KK, bukan NIK.",
+	// Web-only: the form finds this one before it sends anything.
+	birth_date_unreadable:
+		"Tanggal lahir ditulis hari-bulan-tahun, mis. 12-03-1980, dan harus ada di kalender.",
 	birth_date_future: "Tanggal lahir tidak boleh melewati hari ini.",
 	head_missing: "Keluarga harus punya satu Kepala Keluarga.",
 	head_twice: "Keluarga hanya boleh punya satu Kepala Keluarga.",
