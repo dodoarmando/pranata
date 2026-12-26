@@ -27,6 +27,7 @@ import {
 	getCreateApbdesVersionUrl,
 	getPutApbdesRealisationUrl,
 } from "../../src/api/generated/apbdes/apbdes";
+import { getConfirmSudoUrl } from "../../src/api/generated/auth/auth";
 import {
 	getCreateCategoryUrl,
 	getCreateContactCategoryUrl,
@@ -58,6 +59,8 @@ import {
 	getCreateHamletUrl,
 	getCreateRegionChildUrl,
 } from "../../src/api/generated/region/region";
+import { getCreateRoleUrl } from "../../src/api/generated/roles/roles";
+import { getCreateUserUrl } from "../../src/api/generated/users/users";
 import {
 	getGetVillageProfileUrl,
 	getGetVillageSettingsUrl,
@@ -78,6 +81,7 @@ import {
 } from "../../src/api/generated/website/website";
 import { getListPublicNewsUrl } from "../../src/api/public/client";
 import {
+	RESIDENT_USER,
 	SEED_ADMIN_PASSWORD,
 	SEED_ADMIN_USERNAME,
 	type SiteSeedFile,
@@ -288,7 +292,7 @@ async function seed(
 	const hamlets: Item[] = [];
 	for (const name of SEED.map.hamlets)
 		hamlets.push(await create(getCreateHamletUrl(), { name }));
-	await seedResidents(api, (hamlets[0] as Item).id);
+	const residentUserLink = await seedResidents(api, (hamlets[0] as Item).id);
 
 	// Map: Landmarks, the office point and facts, then the boundary.
 	for (const landmark of SEED.map.landmarks)
@@ -498,13 +502,19 @@ async function seed(
 		pageSlugs: { history: slugOf(history), information: slugOf(information) },
 		albumSlug: slugOf(publishedAlbum),
 		categoryId: category.id,
+		residentUserLink,
 	};
 	mkdirSync(dirname(SEED_FILE), { recursive: true });
 	writeFileSync(SEED_FILE, `${JSON.stringify(file, null, "\t")}\n`);
 }
 
-// The Families (D-90).
-async function seedResidents(api: SeedClient, hamletId: string): Promise<void> {
+// The Families (D-90) and a User who works on them. Answers with that User's
+// Access Link, unused: redeeming it here would take two requests out of the
+// burst of sign-ins that the specs need right after the seed.
+async function seedResidents(
+	api: SeedClient,
+	hamletId: string,
+): Promise<string> {
 	const rw = await api.post<Item>(getCreateRegionChildUrl(hamletId), {
 		number: SEED.map.rw.number,
 	});
@@ -516,6 +526,21 @@ async function seedResidents(api: SeedClient, hamletId: string): Promise<void> {
 	for (const family of demoFamilies(rts, SEED.families)) {
 		await api.post(getCreateFamilyUrl(), family);
 	}
+
+	// Creating a Role and a User needs Sudo Mode.
+	await api.post(getConfirmSudoUrl(), { password: SEED_ADMIN_PASSWORD });
+	const role = await api.post<Item>(getCreateRoleUrl(), {
+		name: RESIDENT_USER.role,
+		permissions: RESIDENT_USER.permissions,
+	});
+	const { access_link: link } = await api.post<{
+		access_link: { url: string };
+	}>(getCreateUserUrl(), {
+		username: RESIDENT_USER.username,
+		display_name: RESIDENT_USER.role,
+		role_id: role.id,
+	});
+	return link.url;
 }
 
 await main();
