@@ -27,7 +27,7 @@
     table.header(
       strong[Waktu (#part.zone)],
       strong[Yang dilakukan],
-      strong[Jabatan petugas],
+      strong[Peran petugas],
     ),
     ..part.history.flatten(),
   )
