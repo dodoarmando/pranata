@@ -28,6 +28,10 @@ import {
 	getPutApbdesRealisationUrl,
 } from "../../src/api/generated/apbdes/apbdes";
 import {
+	getConfirmSudoUrl,
+	getLogoutUrl,
+} from "../../src/api/generated/auth/auth";
+import {
 	getCreateCategoryUrl,
 	getCreateContactCategoryUrl,
 } from "../../src/api/generated/categories/categories";
@@ -58,6 +62,8 @@ import {
 	getCreateHamletUrl,
 	getCreateRegionChildUrl,
 } from "../../src/api/generated/region/region";
+import { getCreateRoleUrl } from "../../src/api/generated/roles/roles";
+import { getCreateUserUrl } from "../../src/api/generated/users/users";
 import {
 	getGetVillageProfileUrl,
 	getGetVillageSettingsUrl,
@@ -78,6 +84,7 @@ import {
 } from "../../src/api/generated/website/website";
 import { getListPublicNewsUrl } from "../../src/api/public/client";
 import {
+	RESIDENT_USER,
 	SEED_ADMIN_PASSWORD,
 	SEED_ADMIN_USERNAME,
 	type SiteSeedFile,
@@ -503,7 +510,7 @@ async function seed(
 	writeFileSync(SEED_FILE, `${JSON.stringify(file, null, "\t")}\n`);
 }
 
-// The Families (D-90).
+// The Families (D-90) and a User who works on them.
 async function seedResidents(api: SeedClient, hamletId: string): Promise<void> {
 	const rw = await api.post<Item>(getCreateRegionChildUrl(hamletId), {
 		number: SEED.map.rw.number,
@@ -516,6 +523,29 @@ async function seedResidents(api: SeedClient, hamletId: string): Promise<void> {
 	for (const family of demoFamilies(rts, SEED.families)) {
 		await api.post(getCreateFamilyUrl(), family);
 	}
+
+	// Creating a Role and a User needs Sudo Mode.
+	await api.post(getConfirmSudoUrl(), { password: SEED_ADMIN_PASSWORD });
+	const role = await api.post<Item>(getCreateRoleUrl(), {
+		name: RESIDENT_USER.role,
+		permissions: RESIDENT_USER.permissions,
+	});
+	const { access_link: link } = await api.post<{
+		access_link: { url: string };
+	}>(getCreateUserUrl(), {
+		username: RESIDENT_USER.username,
+		display_name: RESIDENT_USER.role,
+		role_id: role.id,
+	});
+	// Redeems the link, so that the User has a password.
+	const user = await SeedClient.signIn({
+		origin: ORIGIN,
+		username: RESIDENT_USER.username,
+		password: RESIDENT_USER.password,
+		accessLink: link.url,
+		insecureTls: true,
+	});
+	await user.post(getLogoutUrl());
 }
 
 await main();

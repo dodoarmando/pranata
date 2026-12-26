@@ -95,6 +95,15 @@ export function seedAdminAccessLink(): string {
 	).trim();
 }
 
+// A User of population data that e2e/seed/run.ts creates, for compat.spec.ts:
+// the previous release knows none of this Role's Permissions.
+export const RESIDENT_USER = {
+	username: "pendataan",
+	password: "pendataan-password-123",
+	role: "Petugas Penduduk",
+	permissions: ["resident.read", "resident.write"],
+} as const;
+
 // What e2e/seed/run.ts records for the specs: the slugs of the content it made.
 export type SiteSeedFile = {
 	newsSlug: string;

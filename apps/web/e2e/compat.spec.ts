@@ -1,8 +1,14 @@
 import { expect, test } from "@playwright/test";
+import { getGetMeUrl, getLoginUrl } from "../src/api/generated/auth/auth";
 import { getPublishContentUrl } from "../src/api/generated/content/content";
 import { getCreateNewsPostUrl } from "../src/api/generated/news/news";
 import { doc, SEED } from "./seed/site-seed";
-import { SEED_ADMIN_PASSWORD, SEED_ADMIN_USERNAME, siteSeed } from "./stack";
+import {
+	RESIDENT_USER,
+	SEED_ADMIN_PASSWORD,
+	SEED_ADMIN_USERNAME,
+	siteSeed,
+} from "./stack";
 
 // Rollback one release (D-50). `just compat` starts the pod with this change's
 // images, which migrate and seed it, then swaps the api and web for the
@@ -63,4 +69,20 @@ test("previous release runs on the new schema", async ({ page, request }) => {
 	await page.goto(`/berita/${slug}`);
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText(POST.title);
 	await expect(page.getByText(POST.paragraph)).toBeVisible();
+});
+
+// D-71: this change's Permissions are unknown to the previous release, which
+// has to ignore them instead of locking the whole Role out.
+test("a Role with population Permissions survives a rollback", async ({
+	request,
+}) => {
+	const login = await request.post(getLoginUrl(), {
+		data: {
+			username: RESIDENT_USER.username,
+			password: RESIDENT_USER.password,
+		},
+	});
+	expect(login.status(), await login.text()).toBe(200);
+	const me = await request.get(getGetMeUrl());
+	expect(me.status(), await me.text()).toBe(200);
 });
