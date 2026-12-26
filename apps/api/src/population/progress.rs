@@ -76,8 +76,8 @@ pub struct FamilyRow {
 pub async fn progress(db: &PgPool) -> anyhow::Result<Progress> {
     // One statement, so the counts and the ticks are of one moment.
     let rows = sqlx::query!(
-        r#"SELECT rt.id AS rt_id, rt.number AS "rt!", rw.number AS "rw?",
-                  h.id AS hamlet_id, h.name AS "hamlet!",
+        r#"SELECT rt.id AS rt_id, rt.number AS "rt!", rw.id AS "rw_id?",
+                  rw.number AS "rw?", h.id AS hamlet_id, h.name AS "hamlet!",
                   count(DISTINCT f.id) AS "families!", count(r.id) AS "residents!",
                   count(r.id) FILTER (WHERE r.birth_date IS NULL) AS "no_birth_date!",
                   count(r.id) FILTER (WHERE r.citizenship IS NULL) AS "no_citizenship!",
@@ -95,7 +95,7 @@ pub async fn progress(db: &PgPool) -> anyhow::Result<Progress> {
                ON f.rt_id = rt.id
            LEFT JOIN rt_checks c ON c.rt_id = rt.id
            WHERE rt.level = 'rt' AND rt.is_active
-           GROUP BY rt.id, rw.number, h.id, c.rt_id
+           GROUP BY rt.id, rw.id, h.id, c.rt_id
            ORDER BY h.position, h.id, rw.number, rt.number"#
     )
     .fetch_all(db)
@@ -107,6 +107,7 @@ pub async fn progress(db: &PgPool) -> anyhow::Result<Progress> {
             place: Place {
                 rt_id: row.rt_id,
                 rt: row.rt,
+                rw_id: row.rw_id,
                 rw: row.rw,
                 hamlet_id: row.hamlet_id,
                 hamlet: row.hamlet,
@@ -158,39 +159,67 @@ pub(super) async fn rows_of(
     conn: &mut PgConnection,
     place: &Place,
 ) -> Result<Vec<FamilyRow>, ApiError> {
+    let families = sqlx::query_scalar!(
+        "SELECT f.id FROM families f
+         LEFT JOIN residents head
+             ON head.family_id = f.id AND head.relationship = 'head' AND head.state = 'active'
+         WHERE f.rt_id = $1
+         ORDER BY lower(f.address) COLLATE natural_order, lower(head.name), f.id",
+        place.rt_id
+    )
+    .fetch_all(&mut *conn)
+    .await
+    .context("listing the families of an RT")?;
+    Ok(family_rows(conn, &families).await?)
+}
+
+/// `families` as lists show them, in the order given. One where nobody lives
+/// is left out.
+///
+/// # Errors
+/// Fails when a query fails.
+pub(super) async fn family_rows(
+    conn: &mut PgConnection,
+    families: &[Uuid],
+) -> anyhow::Result<Vec<FamilyRow>> {
     let rows = sqlx::query!(
-        r#"SELECT f.id, f.address, f.card_number,
+        r#"SELECT f.id, f.rt_id, f.address, f.card_number,
                   max(r.name) FILTER (WHERE r.relationship = 'head') AS head_name,
                   count(*) AS "members!",
                   COALESCE(f.updated_at > c.checked_at, false) AS "changed!"
            FROM families f
            JOIN residents r ON r.family_id = f.id AND r.state = 'active'
            LEFT JOIN rt_checks c ON c.rt_id = f.rt_id
-           WHERE f.rt_id = $1
+           WHERE f.id = ANY($1)
            GROUP BY f.id, c.checked_at
-           ORDER BY lower(f.address) COLLATE natural_order,
-                    lower(max(r.name) FILTER (WHERE r.relationship = 'head')), f.id"#,
-        place.rt_id
+           ORDER BY array_position($1, f.id)"#,
+        families
     )
-    .fetch_all(conn)
+    .fetch_all(&mut *conn)
     .await
-    .context("listing the families of an RT")?;
-    Ok(rows
-        .into_iter()
-        .map(|row| FamilyRow {
-            id: FamilyId(row.id),
-            head_name: row.head_name,
-            place: place.clone(),
-            address: row.address,
-            card_number_masked: row
-                .card_number
-                .as_deref()
-                .and_then(Number16::parse)
-                .map(|number| number.masked()),
-            members: row.members,
-            changed_since_check: row.changed,
+    .context("reading the families of a list")?;
+    let rts: Vec<Uuid> = rows.iter().map(|row| row.rt_id).collect();
+    let places = places(conn, &rts).await?;
+    rows.into_iter()
+        .map(|row| {
+            Ok(FamilyRow {
+                id: FamilyId(row.id),
+                head_name: row.head_name,
+                place: places
+                    .get(&row.rt_id)
+                    .cloned()
+                    .context("a Family's RT has no place")?,
+                address: row.address,
+                card_number_masked: row
+                    .card_number
+                    .as_deref()
+                    .and_then(Number16::parse)
+                    .map(|number| number.masked()),
+                members: row.members,
+                changed_since_check: row.changed,
+            })
         })
-        .collect())
+        .collect()
 }
 
 /// Tick the RT as checked on paper, which also forgets what changed before,

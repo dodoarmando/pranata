@@ -15,8 +15,13 @@ export interface Place {
   rt: number;
   rt_id: string;
   /**
-     * `null` when the Village has no RW level.
+     * As `rw_id`.
      * @nullable
      */
   rw?: number | null;
+  /**
+     * `null` when the Village has no RW level.
+     * @nullable
+     */
+  rw_id?: string | null;
 }

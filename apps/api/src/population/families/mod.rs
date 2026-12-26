@@ -98,7 +98,17 @@ pub enum ResidentState {
 }
 
 impl ResidentState {
-    fn from_db(value: &str) -> anyhow::Result<Self> {
+    /// The word stored in the database.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Active => "active",
+            Self::Died => "died",
+            Self::Left => "left",
+        }
+    }
+
+    pub(in crate::population) fn from_db(value: &str) -> anyhow::Result<Self> {
         match value {
             "active" => Ok(Self::Active),
             "died" => Ok(Self::Died),

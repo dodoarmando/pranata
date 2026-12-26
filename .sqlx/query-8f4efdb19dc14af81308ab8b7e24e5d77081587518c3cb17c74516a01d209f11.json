@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT rt.id AS rt_id, rt.number AS \"rt!\", rw.number AS \"rw?\",\n                  h.id AS hamlet_id, h.name AS \"hamlet!\",\n                  count(DISTINCT f.id) AS \"families!\", count(r.id) AS \"residents!\",\n                  count(r.id) FILTER (WHERE r.birth_date IS NULL) AS \"no_birth_date!\",\n                  count(r.id) FILTER (WHERE r.citizenship IS NULL) AS \"no_citizenship!\",\n                  count(r.id) FILTER (WHERE r.nik IS NULL) AS \"no_nik!\",\n                  count(DISTINCT f.id) FILTER (WHERE f.card_number IS NULL)\n                      AS \"no_card_number!\",\n                  count(r.id) FILTER (WHERE r.marital_status IS NULL) AS \"no_marital_status!\",\n                  c.checked_at AS \"checked_at?\",\n                  c.changed_at IS NOT NULL AS \"changed!\"\n           FROM region_units rt\n           LEFT JOIN region_units rw ON rw.id = rt.parent_id AND rw.level = 'rw'\n           JOIN region_units h ON h.id = COALESCE(rw.parent_id, rt.parent_id)\n           LEFT JOIN (families f\n                      JOIN residents r ON r.family_id = f.id AND r.state = 'active')\n               ON f.rt_id = rt.id\n           LEFT JOIN rt_checks c ON c.rt_id = rt.id\n           WHERE rt.level = 'rt' AND rt.is_active\n           GROUP BY rt.id, rw.number, h.id, c.rt_id\n           ORDER BY h.position, h.id, rw.number, rt.number",
+  "query": "SELECT rt.id AS rt_id, rt.number AS \"rt!\", rw.id AS \"rw_id?\",\n                  rw.number AS \"rw?\", h.id AS hamlet_id, h.name AS \"hamlet!\",\n                  count(DISTINCT f.id) AS \"families!\", count(r.id) AS \"residents!\",\n                  count(r.id) FILTER (WHERE r.birth_date IS NULL) AS \"no_birth_date!\",\n                  count(r.id) FILTER (WHERE r.citizenship IS NULL) AS \"no_citizenship!\",\n                  count(r.id) FILTER (WHERE r.nik IS NULL) AS \"no_nik!\",\n                  count(DISTINCT f.id) FILTER (WHERE f.card_number IS NULL)\n                      AS \"no_card_number!\",\n                  count(r.id) FILTER (WHERE r.marital_status IS NULL) AS \"no_marital_status!\",\n                  c.checked_at AS \"checked_at?\",\n                  c.changed_at IS NOT NULL AS \"changed!\"\n           FROM region_units rt\n           LEFT JOIN region_units rw ON rw.id = rt.parent_id AND rw.level = 'rw'\n           JOIN region_units h ON h.id = COALESCE(rw.parent_id, rt.parent_id)\n           LEFT JOIN (families f\n                      JOIN residents r ON r.family_id = f.id AND r.state = 'active')\n               ON f.rt_id = rt.id\n           LEFT JOIN rt_checks c ON c.rt_id = rt.id\n           WHERE rt.level = 'rt' AND rt.is_active\n           GROUP BY rt.id, rw.id, h.id, c.rt_id\n           ORDER BY h.position, h.id, rw.number, rt.number",
   "describe": {
     "columns": [
       {
@@ -27,6 +27,17 @@
       },
       {
         "ordinal": 2,
+        "name": "rw_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "region_units",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
         "name": "rw?",
         "type_info": "Int2",
         "origin": {
@@ -37,7 +48,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "hamlet_id",
         "type_info": "Uuid",
         "origin": {
@@ -48,7 +59,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "hamlet!",
         "type_info": "Text",
         "origin": {
@@ -59,49 +70,49 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "families!",
         "type_info": "Int8",
         "origin": "Expression"
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "residents!",
         "type_info": "Int8",
         "origin": "Expression"
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "no_birth_date!",
         "type_info": "Int8",
         "origin": "Expression"
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "no_citizenship!",
         "type_info": "Int8",
         "origin": "Expression"
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "no_nik!",
         "type_info": "Int8",
         "origin": "Expression"
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "no_card_number!",
         "type_info": "Int8",
         "origin": "Expression"
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "no_marital_status!",
         "type_info": "Int8",
         "origin": "Expression"
       },
       {
-        "ordinal": 12,
+        "ordinal": 13,
         "name": "checked_at?",
         "type_info": "Timestamptz",
         "origin": {
@@ -112,7 +123,7 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
         "name": "changed!",
         "type_info": "Bool",
         "origin": "Expression"
@@ -124,6 +135,7 @@
     "nullable": [
       false,
       true,
+      false,
       true,
       false,
       true,
@@ -138,5 +150,5 @@
       null
     ]
   },
-  "hash": "82faf0ffdc0a4c4951eb957abdfcb45ea508c242bdcd7cecb9c8e8dd1deaaa22"
+  "hash": "8f4efdb19dc14af81308ab8b7e24e5d77081587518c3cb17c74516a01d209f11"
 }
