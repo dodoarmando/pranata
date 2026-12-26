@@ -110,7 +110,7 @@ export function importLabels(term: string): ImportLabels {
 		head_recorded: {
 			title: "Mungkin keluarga ini sudah tercatat",
 			refused:
-				"Di RT ini sudah ada Kepala Keluarga dengan nama yang sama. Kalau orangnya sama, lewati saja. Kalau orangnya lain, lengkapi lalu simpan.",
+				"Sudah ada Kepala Keluarga dengan nama yang sama di desa ini, mungkin di RT lain. Cari dulu namanya di menu Keluarga atau Penduduk. Kalau orangnya sama, lewati saja. Kalau orangnya lain, lengkapi lalu simpan.",
 		},
 		person_twice: {
 			title: "Satu orang ada di dua kartu keluarga",

@@ -124,8 +124,9 @@ pub enum ImportCode {
     TooManyMembers,
     /// The NIK is recorded in another Family.
     NikRecorded,
-    /// A head with this name is recorded in this RT, and neither the birth
-    /// dates nor the NIKs say that it is someone else.
+    /// A head with this name is recorded, and neither the birth dates nor the
+    /// NIKs say that it is someone else: in this RT, or in any RT for a Family
+    /// without a usable number.
     HeadRecorded,
     /// The person stands in the file more than once, by NIK and name. Staff
     /// decide where they belong.
