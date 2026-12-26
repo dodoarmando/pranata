@@ -10,12 +10,10 @@ import {
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import {
-	type Attempt,
 	draftFromInput,
 	type FormDraft,
 	inputFromDraft,
 	sameFamily,
-	settleIds,
 } from "@/admin/population/family-draft";
 import { refreshPopulation } from "@/admin/population/forget";
 import { useStaleWrite } from "@/admin/stale-write";
@@ -57,7 +55,7 @@ export function useFamilySave({
 	// "Muat versi terbaru": the draft now holds what the API does.
 	onLoaded: () => void;
 }>): {
-	save: () => void;
+	save: (draft: FormDraft) => void;
 	pending: boolean;
 	dialog: ReactNode;
 	// Why the form is not saved, when a field alone does not say it.
@@ -67,8 +65,8 @@ export function useFamilySave({
 	const client = useQueryClient();
 	const [pending, setPending] = useState(false);
 	const [failure, setFailure] = useState<string | null>(null);
-	const attempts = useRef<Attempt[]>([]);
-	const latest = useRef<FamilyInput | null>(null);
+	// What was sent and may have arrived, though no answer came back.
+	const attempts = useRef<FamilyInput[]>([]);
 	const mounted = useRef(true);
 	useEffect(() => {
 		mounted.current = true;
@@ -98,22 +96,13 @@ export function useFamilySave({
 
 	async function readLatest(): Promise<FamilyInput & { updated_at: string }> {
 		const stored = await reveal.mutateAsync(draft.id);
-		latest.current = stored;
 		return { ...stored, updated_at: stored.updated_at ?? "" };
 	}
 
-	// `draft` as an edit of what was read last, with the ids its people have
-	// there. The form goes on with it, whatever becomes of the save.
-	function rebase(next: FormDraft, token: string) {
-		const edit = {
-			...next,
-			updated_at: token,
-			members: settleIds(
-				next.members,
-				attempts.current,
-				latest.current?.members ?? [],
-			),
-		};
+	// `next` as an edit of what is stored under `token`. The form goes on with
+	// it, whatever becomes of the save.
+	function rebase(next: FormDraft, token: string): FormDraft {
+		const edit = { ...next, updated_at: token };
 		setDraft(edit);
 		return edit;
 	}
@@ -126,19 +115,17 @@ export function useFamilySave({
 			await send.mutateAsync(input);
 		} catch (error) {
 			if (!(error instanceof ApiError) || error.status >= 500) {
-				const keys = next.members.map((member) => member.key);
-				attempts.current.push({ keys, input });
+				attempts.current.push(input);
 			}
 			if (errorCode(error) !== "stale_write") throw error;
 			const stored = await readLatest();
 			if (sameFamily(stored, input)) return;
-			if (!attempts.current.some((sent) => sameFamily(stored, sent.input))) {
+			if (!attempts.current.some((sent) => sameFamily(stored, sent))) {
 				throw error;
 			}
-			const edit = rebase(next, stored.updated_at);
 			// Used up, so a second refusal is somebody else's doing.
 			attempts.current = [];
-			await store(edit);
+			await store(rebase(next, stored.updated_at));
 		}
 	}
 
@@ -173,8 +160,8 @@ export function useFamilySave({
 	});
 
 	return {
-		save: () => {
-			if (!pending) run(draft).catch(stale.onError);
+		save: (next) => {
+			if (!pending) run(next).catch(stale.onError);
 		},
 		pending,
 		dialog: stale.dialog,

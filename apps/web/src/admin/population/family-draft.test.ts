@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@rstest/core";
-import type { FamilyInput, MemberInput } from "@/api/generated/model";
+import type { FamilyInput } from "@/api/generated/model";
 import {
 	draftFromInput,
 	emptyDraft,
@@ -9,7 +9,6 @@ import {
 	inputFromDraft,
 	resized,
 	sameFamily,
-	settleIds,
 } from "./family-draft";
 
 const TODAY = "2026-11-25";
@@ -69,6 +68,21 @@ describe("emptyDraft", () => {
 	it("makes up another id for every form", () => {
 		expect(emptyDraft(RT).id).not.toBe(emptyDraft(RT).id);
 	});
+
+	it("makes up an id for every person, which every save sends", () => {
+		const draft = { ...typed(), members: resized(typed().members, 4) };
+		const ids = draft.members.map((member) => member.id);
+		expect(new Set(ids).size).toBe(4);
+		const renamed = {
+			...draft,
+			members: draft.members.map((member) => ({ ...member, name: "Siti" })),
+		};
+		for (const form of [draft, renamed]) {
+			expect(inputFromDraft(form).input.members.map(({ id }) => id)).toEqual(
+				ids,
+			);
+		}
+	});
 });
 
 describe("inputFromDraft", () => {
@@ -84,7 +98,7 @@ describe("inputFromDraft", () => {
 			address: "Jl. Melati 7",
 			members: [
 				{
-					id: null,
+					id: draft.members[0]?.id,
 					nik: "9999991203800001",
 					name: "Sutrisno",
 					sex: "male",
@@ -102,7 +116,7 @@ describe("inputFromDraft", () => {
 					notes: "Pindah rumah",
 				},
 				{
-					id: null,
+					id: draft.members[1]?.id,
 					nik: null,
 					name: "Wagiyem",
 					sex: "female",
@@ -243,119 +257,19 @@ describe("resized", () => {
 });
 
 describe("after a lost answer", () => {
-	const stored = (input: FamilyInput): FamilyInput => ({
-		...input,
-		updated_at: "2026-11-25T01:02:03Z",
-		members: input.members.map(
-			(member, index): MemberInput => ({
-				...member,
-				id: member.id ?? `00000000-0000-4000-8000-00000000000${index}`,
-			}),
-		),
-	});
-
-	it("knows its own Family by its content", () => {
+	it("knows its own Family by its content and its people", () => {
 		const { input } = inputFromDraft(typed());
-		expect(sameFamily(stored(input), input)).toBe(true);
-		const renamed = {
+		const stored = { ...input, updated_at: "2026-11-25T01:02:03Z" };
+		const change = (fields: object) => ({
 			...input,
-			members: input.members.map((m) => ({ ...m, name: `${m.name}a` })),
-		};
-		expect(sameFamily(stored(input), renamed)).toBe(false);
-		expect(sameFamily(stored(input), { ...input, address: null })).toBe(false);
+			members: input.members.map((member) => ({ ...member, ...fields })),
+		});
+		expect(sameFamily(stored, input)).toBe(true);
+		expect(sameFamily(stored, change({ name: "Siti" }))).toBe(false);
+		expect(sameFamily(stored, change({ id: RT }))).toBe(false);
+		expect(sameFamily(stored, { ...input, address: null })).toBe(false);
 		expect(
-			sameFamily(stored(input), { ...input, members: input.members.slice(1) }),
+			sameFamily(stored, { ...input, members: input.members.slice(1) }),
 		).toBe(false);
-	});
-});
-
-describe("settleIds", () => {
-	const person = (
-		id: string,
-		name: string,
-		change: object = {},
-	): MemberInput => ({
-		id,
-		name,
-		sex: "male",
-		relationship: "child",
-		nik: null,
-		birth_date: null,
-		...change,
-	});
-	const row = (name: string, change: object = {}) => ({
-		...emptyMember(),
-		name,
-		...change,
-	});
-	const ids = (members: { id: string | null }[]) => members.map((m) => m.id);
-
-	it("leaves the rows alone whose ids are stored", () => {
-		const rows = [row("Budi", { id: "b" }), row("Rini", { id: "r" })];
-		const settled = settleIds(rows, [], [person("r", "X"), person("b", "Y")]);
-		expect(settled).toEqual(rows);
-		expect(settled[0]).toBe(rows[0]);
-	});
-
-	it("records someone again whom another User removed", () => {
-		const rows = [row("Budi", { id: "b" }), row("Rini", { id: "gone" })];
-		expect(ids(settleIds(rows, [], [person("b", "Budi")]))).toEqual([
-			"b",
-			null,
-		]);
-	});
-
-	it("replaces an id that is gone by the one the person has now", () => {
-		const rows = [row("Budi", { id: "b" }), row("Rini", { id: "gone" })];
-		const stored = [person("b", "Budi"), person("new", "Rini")];
-		expect(ids(settleIds(rows, [], stored))).toEqual(["b", "new"]);
-	});
-
-	it("finds people by NIK before name and birth date", () => {
-		const nik = "9999991203800001";
-		const rows = [
-			row("Budi", { birth_date: "01-02-2010" }),
-			row("Sutrisno", { nik: "9999 9912 0380 0001" }),
-			row("RINI", { birth_date: "05062015" }),
-		];
-		const stored = [
-			person("s", "Sutrisna", { nik }),
-			person("r", "Rini", { birth_date: "2015-06-05" }),
-			// Another day: somebody else.
-			person("b", "Budi", { birth_date: "2010-02-02" }),
-		];
-		expect(ids(settleIds(rows, [], stored))).toEqual([null, "s", "r"]);
-	});
-
-	it("knows a corrected row by what an earlier attempt sent", () => {
-		const rows = [row("Rini"), row("Sutrisno")];
-		const [rini, corrected] = rows;
-		const attempt = {
-			keys: [corrected?.key ?? "", rini?.key ?? ""],
-			input: {
-				id: "f",
-				rt_id: RT,
-				members: [person("", "Sutrisna"), person("", "Rini")],
-			},
-		};
-		const stored = [person("s", "Sutrisna"), person("r", "Rini")];
-		expect(ids(settleIds(rows, [attempt], stored))).toEqual(["r", "s"]);
-	});
-
-	it("gives nobody's record to two rows", () => {
-		const rows = [row("Budi"), row("Budi")];
-		expect(ids(settleIds(rows, [], [person("b", "Budi")]))).toEqual([
-			"b",
-			null,
-		]);
-		expect(
-			ids(
-				settleIds(
-					[row("Budi"), row("Budi", { id: "b" })],
-					[],
-					[person("b", "Budi")],
-				),
-			),
-		).toEqual([null, "b"]);
 	});
 });

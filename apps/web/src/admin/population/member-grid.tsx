@@ -27,7 +27,7 @@ import { nikMismatch } from "@/lib/nik";
 import { parseTypedDate } from "@/lib/typed-date";
 import { cn } from "@/lib/utils";
 
-type Field = Exclude<keyof MemberDraft, "id" | "key" | "from_nik">;
+type Field = Exclude<keyof MemberDraft, "id" | "recorded" | "from_nik">;
 
 // As the family card names them.
 const LABELS: Record<Field, string> = {
@@ -112,6 +112,8 @@ interface Message {
 	refused: boolean;
 	// The Family it is about.
 	match?: LookupMatch;
+	// Only without this row can the Family be saved.
+	remove?: () => void;
 }
 
 // An id has no spaces.
@@ -120,7 +122,7 @@ const messageId = (index: number, text: string) =>
 
 // What is to be said about the fields `shown`, the refusals first.
 function messagesOf(
-	{ member, index, errors, found, term }: RowProps,
+	{ member, index, errors, found, term, onRemove }: RowProps,
 	shown: readonly Field[],
 ): Message[] {
 	const messages: Message[] = [];
@@ -137,6 +139,15 @@ function messagesOf(
 		});
 	}
 	if (!shown.includes("nik")) return messages;
+	const elsewhere = errors[`members.${index}.id`];
+	if (elsewhere) {
+		messages.push({
+			field: "name",
+			text: messageFor(elsewhere),
+			refused: true,
+			remove: onRemove && (() => onRemove(index)),
+		});
+	}
 	for (const match of taken) {
 		messages.push({
 			field: "nik",
@@ -241,7 +252,7 @@ function Row({
 }>) {
 	return (
 		<li
-			data-recorded-scope=""
+			data-recorded-scope={`members.${index}`}
 			className="border-b px-3 py-3 last:border-0 @[60rem]:px-2 @[60rem]:py-1.5"
 		>
 			<fieldset
@@ -258,7 +269,7 @@ function Row({
 				role="status"
 				className="grid gap-0.5 text-sm not-empty:mt-1.5 @[60rem]:pl-7"
 			>
-				{messages.map(({ field, text, refused, match }) => (
+				{messages.map(({ field, text, refused, match, remove }) => (
 					<p
 						key={`${field} ${text}`}
 						id={messageId(index, text)}
@@ -269,6 +280,22 @@ function Row({
 							<>
 								{" "}
 								<RecordedLink match={match} />
+							</>
+						) : null}
+						{remove ? (
+							<>
+								{" "}
+								<Button
+									type="button"
+									variant="link"
+									tabIndex={-1}
+									aria-keyshortcuts="Alt+Delete"
+									title="Hapus baris (Alt+Delete)"
+									className="h-auto p-0 text-destructive underline"
+									onClick={remove}
+								>
+									Hapus baris ini
+								</Button>
 							</>
 						) : null}
 					</p>

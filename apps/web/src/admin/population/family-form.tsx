@@ -97,6 +97,9 @@ function Form({
 	const extrasId = useId();
 	const form = useRef<HTMLFormElement>(null);
 	const [draft, setDraft] = useState(initial);
+	// What stands in the form now, for `submit`.
+	const current = useRef(draft);
+	current.current = draft;
 	// Moves on when the form holds what the server does, for the guard.
 	const [version, setVersion] = useState(0);
 	const [errors, setErrors] = useState<FieldErrors>({});
@@ -131,9 +134,11 @@ function Form({
 			if (Object.keys(wrong).some(isExtra)) setExtrasOpen(true);
 		});
 		const controls = [...(form.current?.elements ?? [])];
-		const first = controls.find(
-			(control) => (control.getAttribute("name") ?? "") in wrong,
-		);
+		// A person of another Family is told apart by their name.
+		const first = controls.find((control) => {
+			const name = control.getAttribute("name") ?? "";
+			return name in wrong || name.replace(/\.name$/, ".id") in wrong;
+		});
 		// Who is the head is asked in every row; the first one will do.
 		const target =
 			first ??
@@ -164,6 +169,7 @@ function Form({
 		const named = Object.keys(wrong).some(
 			(field) =>
 				field === "members" ||
+				/^members\.\d+\.id$/.test(field) ||
 				form.current?.elements.namedItem(field) instanceof Element,
 		);
 		show(wrong, named ? CORRECT_FIRST : errorMessage(error));
@@ -172,13 +178,17 @@ function Form({
 	function submit(event: FormEvent) {
 		event.preventDefault();
 		if (pending) return;
-		const { errors: wrong } = inputFromDraft(draft);
+		// The press did not take the focus (see the bar below), so the last
+		// field is left only now, and what it says is read before the save.
+		const { submitter } = event.nativeEvent as SubmitEvent;
+		flushSync(() => submitter?.focus());
+		const { errors: wrong } = inputFromDraft(current.current);
 		if (Object.keys(wrong).length > 0) {
 			show(wrong, CORRECT_FIRST);
 			return;
 		}
 		setErrors({});
-		save();
+		save(current.current);
 	}
 
 	// Enter goes on to the next field, as in a spreadsheet. A browser would
@@ -192,7 +202,7 @@ function Form({
 		}
 		if (event.altKey && event.key === "Enter" && target instanceof Element) {
 			event.preventDefault();
-			openRecorded(target);
+			openRecorded(event.currentTarget, target.getAttribute("name") ?? "");
 			return;
 		}
 		if (
@@ -337,7 +347,7 @@ function Form({
 						<GridHead className={PERSON_COLUMNS} columns={PERSON_HEADS} />
 						<ol>
 							{members.map((member, index) => (
-								<PersonRow key={member.key} {...row(member, index)} />
+								<PersonRow key={member.id} {...row(member, index)} />
 							))}
 						</ol>
 					</div>
@@ -353,14 +363,20 @@ function Form({
 						<GridHead className={FAMILY_COLUMNS} columns={FAMILY_HEADS} />
 						<ol>
 							{members.map((member, index) => (
-								<FamilyRow key={member.key} {...row(member, index)} />
+								<FamilyRow key={member.id} {...row(member, index)} />
 							))}
 						</ol>
 					</div>
 				</section>
 			</div>
 
-			<FormBar className="mt-0 mb-0 md:mb-0">
+			<FormBar
+				className="mt-0 mb-0 md:mb-0"
+				// Leaving a field can put a line under it or take one away. With
+				// that the bar would move under the mouse between press and
+				// release, and the click would be lost.
+				onMouseDown={(event) => event.preventDefault()}
+			>
 				<SaveButton pending={pending}>
 					{familyId ? "Simpan" : "Simpan, lanjut KK berikutnya"}
 				</SaveButton>
@@ -404,7 +420,7 @@ function Form({
 					<GridHead className={EXTRA_COLUMNS} columns={EXTRA_HEADS} />
 					<ol aria-labelledby={extrasId}>
 						{members.map((member, index) => (
-							<ExtraRow key={member.key} {...row(member, index)} />
+							<ExtraRow key={member.id} {...row(member, index)} />
 						))}
 					</ol>
 				</div>
@@ -412,7 +428,13 @@ function Form({
 
 			<RemoveDialog
 				name={removing === null ? null : nameOf(members[removing], removing)}
-				saved={removing !== null && Boolean(members[removing]?.id)}
+				effect={
+					errors[`members.${removing}.id`]
+						? "elsewhere"
+						: removing !== null && members[removing]?.recorded
+							? "recorded"
+							: "typed"
+				}
 				onCancel={() => setRemoving(null)}
 				onRemove={() => removing !== null && remove(removing)}
 			/>

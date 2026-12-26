@@ -122,13 +122,15 @@ export function SaveButton({
 export function FormBar({
 	className,
 	children,
-}: Readonly<{ className?: string; children: ReactNode }>) {
+	...props
+}: ComponentProps<"div">) {
 	return (
 		<div
 			className={cn(
 				"sticky bottom-0 z-10 -mx-4 mt-auto -mb-4 flex flex-wrap items-center gap-2 border-t bg-background px-4 py-3 md:-mx-6 md:-mb-6 md:px-6",
 				className,
 			)}
+			{...props}
 		>
 			{children}
 		</div>

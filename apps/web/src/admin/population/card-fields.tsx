@@ -51,7 +51,7 @@ export function CardFields({
 			<Field
 				className="w-full @[36rem]:w-52"
 				data-invalid={wrong}
-				data-recorded-scope=""
+				data-recorded-scope="card_number"
 			>
 				<FieldLabel htmlFor="card_number">Nomor KK</FieldLabel>
 				<Input
