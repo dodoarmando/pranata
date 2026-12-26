@@ -90,6 +90,8 @@ function useImportRequests() {
 			return;
 		}
 		try {
+			// The API would only say that a file is required.
+			if (file.size === 0) throw new Error("empty file");
 			// A copy: the browser refuses to send a file that was saved again since
 			// it was chosen, and staff open it in Excel to find a row.
 			chooseFile(new File([await file.arrayBuffer()], file.name));
