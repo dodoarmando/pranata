@@ -4,21 +4,19 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use anyhow::Context;
-use sqlx::PgConnection;
 use time::Date;
-use uuid::Uuid;
 
 use super::{
-    Choice, DraftMember, FamilyDraft, ImportCode, ImportLine, RefusedFamily, UnknownWord, WordList,
-    sheet::{RawPerson, RawPlace},
-    words::{HamletNames, is_value, known, normalise, sex},
+    DraftMember, FamilyDraft, ImportCode, ImportLine, RefusedFamily, UnknownWord, WordList,
+    region::{Choices, Region, Rt, Spot, place_text, region_number, said},
+    sheet::RawPerson,
+    stored::Stored,
+    words::{known, sex},
 };
 use crate::{
-    ApiError, FieldError,
+    FieldError,
     ids::RegionUnitId,
     population::{
-        Place,
         families::{
             FamilyFields, Member, Person,
             check::{
@@ -28,259 +26,8 @@ use crate::{
         },
         lists::{Citizenship, Education, MaritalStatus, Relationship, Religion},
         numbers::{Number16, mismatch},
-        places,
     },
-    writes::invalid,
 };
-
-/// What a text says. A dash or a dot in its place says nothing.
-fn said(text: Option<&str>) -> Option<&str> {
-    text.filter(|text| text.contains(char::is_alphanumeric))
-}
-
-/// The number of an RT or RW, however it is written: "3", "003" or "RT 003".
-fn region_number(text: Option<&str>) -> Option<i16> {
-    text?
-        .trim_start_matches(|c: char| !c.is_ascii_digit())
-        .parse()
-        .ok()
-}
-
-/// What a row's place comes to. Two rows of a Family with two of them live
-/// apart.
-#[derive(PartialEq, Eq, Hash)]
-enum Spot {
-    /// The RW and the RT, in a Village with RWs.
-    Rw(Option<i16>, Option<i16>),
-    /// The Hamlet and the RT, in one without.
-    Hamlet(Uuid, Option<i16>),
-    /// A Hamlet that nobody matched yet.
-    Unmatched(String, Option<i16>),
-}
-
-struct Rt {
-    place: Place,
-    active: bool,
-}
-
-/// The region tree, found by what a file says of it.
-pub(super) struct Region {
-    has_rw: bool,
-    hamlets: HamletNames<Uuid>,
-    hamlet_ids: HashSet<Uuid>,
-    rts: HashMap<Spot, Rt>,
-}
-
-impl Region {
-    pub(super) async fn read(conn: &mut PgConnection) -> Result<Self, ApiError> {
-        let village = sqlx::query!("SELECT hamlet_term, region_has_rw FROM village WHERE id = 1")
-            .fetch_optional(&mut *conn)
-            .await
-            .context("reading the village")?
-            .ok_or(ApiError::NotFound("village_not_initialized"))?;
-        let hamlets = sqlx::query!(
-            r#"SELECT id, name AS "name!" FROM region_units WHERE level = 'hamlet' ORDER BY id"#
-        )
-        .fetch_all(&mut *conn)
-        .await
-        .context("reading the hamlets")?;
-        let active: HashMap<Uuid, bool> =
-            sqlx::query!("SELECT id, is_active FROM region_units WHERE level = 'rt'")
-                .fetch_all(&mut *conn)
-                .await
-                .context("reading the RTs")?
-                .into_iter()
-                .map(|row| (row.id, row.is_active))
-                .collect();
-        let ids: Vec<Uuid> = active.keys().copied().collect();
-        let rts = places(conn, &ids).await?.into_values().map(|place| {
-            let spot = if village.region_has_rw {
-                Spot::Rw(place.rw, Some(place.rt))
-            } else {
-                Spot::Hamlet(place.hamlet_id, Some(place.rt))
-            };
-            let active = active.get(&place.rt_id).copied().unwrap_or_default();
-            (spot, Rt { place, active })
-        });
-        Ok(Self {
-            has_rw: village.region_has_rw,
-            hamlet_ids: hamlets.iter().map(|hamlet| hamlet.id).collect(),
-            rts: rts.collect(),
-            hamlets: HamletNames::new(
-                &village.hamlet_term,
-                hamlets.into_iter().map(|hamlet| (hamlet.name, hamlet.id)),
-            ),
-        })
-    }
-
-    /// Without the RTs that are not in `rts`.
-    pub(super) fn only(mut self, rts: &[Uuid]) -> Self {
-        self.rts.retain(|_, rt| rts.contains(&rt.place.rt_id));
-        self
-    }
-
-    /// The RTs that the rows name, in the order of their ids.
-    pub(super) fn rts_of(&self, people: &[RawPerson], choices: &Choices) -> Vec<Uuid> {
-        let mut rts: Vec<Uuid> = people
-            .iter()
-            .filter_map(|person| self.rts.get(&self.spot(&person.place, choices)))
-            .map(|rt| rt.place.rt_id)
-            .collect();
-        rts.sort_unstable();
-        rts.dedup();
-        rts
-    }
-
-    /// What two spellings of a word have in common.
-    fn key(&self, list: WordList, text: &str) -> String {
-        if list == WordList::Hamlet {
-            self.hamlets.bare(text)
-        } else {
-            normalise(text)
-        }
-    }
-
-    fn hamlet(&self, place: &RawPlace, choices: &Choices) -> Option<Uuid> {
-        let text = said(place.hamlet.as_deref())?;
-        choices
-            .value(self, WordList::Hamlet, text)
-            .and_then(|id| id.parse().ok())
-            .or_else(|| self.hamlets.find(text))
-    }
-
-    fn spot(&self, place: &RawPlace, choices: &Choices) -> Spot {
-        let rt = region_number(place.rt.as_deref());
-        if self.has_rw {
-            return Spot::Rw(region_number(place.rw.as_deref()), rt);
-        }
-        match self.hamlet(place, choices) {
-            Some(hamlet) => Spot::Hamlet(hamlet, rt),
-            None => Spot::Unmatched(
-                self.key(
-                    WordList::Hamlet,
-                    place.hamlet.as_deref().unwrap_or_default(),
-                ),
-                rt,
-            ),
-        }
-    }
-}
-
-/// What the User says that words mean.
-pub(super) struct Choices(HashMap<(WordList, String), String>);
-
-impl Choices {
-    /// # Errors
-    /// 422 `validation_failed` when a value is not of its list.
-    pub(super) fn new(choices: Vec<Choice>, region: &Region) -> Result<Self, ApiError> {
-        choices
-            .into_iter()
-            .map(|Choice { list, text, value }| {
-                let is_hamlet = || {
-                    list == WordList::Hamlet
-                        && value
-                            .parse()
-                            .is_ok_and(|id| region.hamlet_ids.contains(&id))
-                };
-                if is_value(list, &value) || is_hamlet() {
-                    Ok(((list, region.key(list, &text)), value))
-                } else {
-                    Err(ApiError::Validation(vec![invalid("choices", "invalid")]))
-                }
-            })
-            .collect::<Result<_, _>>()
-            .map(Self)
-    }
-
-    fn value(&self, region: &Region, list: WordList, text: &str) -> Option<&str> {
-        self.0
-            .get(&(list, region.key(list, text)))
-            .map(String::as_str)
-    }
-}
-
-/// A head recorded in an RT.
-struct StoredHead {
-    birth_date: Option<Date>,
-    has_nik: bool,
-}
-
-/// What is recorded already of the people in a file.
-pub(super) struct Stored {
-    cards: HashSet<String>,
-    /// The Family of each NIK.
-    niks: HashMap<String, Uuid>,
-    /// By RT and normalised name.
-    heads: HashMap<(Uuid, String), Vec<StoredHead>>,
-}
-
-impl Stored {
-    /// `rts` are those where the file has Families.
-    pub(super) async fn read(
-        conn: &mut PgConnection,
-        people: &[RawPerson],
-        rts: &[Uuid],
-    ) -> Result<Self, ApiError> {
-        let cards: Vec<String> = people
-            .iter()
-            .filter_map(|p| p.card_number.clone())
-            .collect();
-        let cards = sqlx::query_scalar!(
-            r#"SELECT card_number AS "card_number!" FROM families WHERE card_number = ANY($1)"#,
-            &cards
-        )
-        .fetch_all(&mut *conn)
-        .await
-        .context("looking for the card numbers")?;
-        let niks: Vec<String> = people.iter().filter_map(|p| p.nik.clone()).collect();
-        let niks = sqlx::query!(
-            r#"SELECT nik AS "nik!", family_id FROM residents WHERE nik = ANY($1)"#,
-            &niks
-        )
-        .fetch_all(&mut *conn)
-        .await
-        .context("looking for the NIKs")?;
-        let mut heads: HashMap<_, Vec<_>> = HashMap::new();
-        for head in sqlx::query!(
-            r#"SELECT f.rt_id, r.name, r.birth_date, r.nik IS NOT NULL AS "has_nik!"
-               FROM residents r JOIN families f ON f.id = r.family_id
-               WHERE r.relationship = 'head' AND r.state = 'active' AND f.rt_id = ANY($1)"#,
-            rts
-        )
-        .fetch_all(conn)
-        .await
-        .context("reading the heads")?
-        {
-            heads
-                .entry((head.rt_id, normalise(&head.name)))
-                .or_default()
-                .push(StoredHead {
-                    birth_date: head.birth_date,
-                    has_nik: head.has_nik,
-                });
-        }
-        Ok(Self {
-            cards: cards.into_iter().collect(),
-            niks: niks
-                .into_iter()
-                .map(|row| (row.nik, row.family_id))
-                .collect(),
-            heads,
-        })
-    }
-
-    /// The heads in `rt` with the name and the birth date of `person`. Two
-    /// unknown birth dates are the same.
-    fn namesakes(&self, rt: Uuid, person: &Found) -> impl Iterator<Item = &StoredHead> {
-        let name = normalise(person.draft.name.as_deref().unwrap_or_default());
-        let birth_date = person.birth_date;
-        self.heads
-            .get(&(rt, name))
-            .into_iter()
-            .flatten()
-            .filter(move |head| head.birth_date == birth_date)
-    }
-}
 
 /// A Family that is ready to be recorded.
 pub(super) struct NewFamily {
@@ -299,12 +46,12 @@ pub(super) struct Judged {
 }
 
 /// One person, as far as the file is understood.
-struct Found<'a> {
+pub(super) struct Found<'a> {
     raw: &'a RawPerson,
     /// Only one that may be stored.
     nik: Option<Number16>,
-    birth_date: Option<Date>,
-    draft: DraftMember,
+    pub(super) birth_date: Option<Date>,
+    pub(super) draft: DraftMember,
     /// What refuses the Family.
     problems: Vec<ImportCode>,
     notes: Vec<ImportCode>,
@@ -421,26 +168,6 @@ fn families(people: &[RawPerson]) -> Vec<Vec<&RawPerson>> {
         before = Some(person);
     }
     families
-}
-
-/// A place as a person reads it: "RT 003 RW 001 MAWAR".
-fn place_text(place: &RawPlace) -> String {
-    let number = |level: &str, text: Option<&str>| {
-        let text = said(text)?;
-        Some(match region_number(Some(text)) {
-            Some(number) => format!("{level} {number:03}"),
-            None => format!("{level} {text}"),
-        })
-    };
-    [
-        number("RT", place.rt.as_deref()),
-        number("RW", place.rw.as_deref()),
-        said(place.hamlet.as_deref()).map(str::to_owned),
-    ]
-    .into_iter()
-    .flatten()
-    .collect::<Vec<_>>()
-    .join(" ")
 }
 
 struct Judge<'a> {
