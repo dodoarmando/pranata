@@ -3,7 +3,7 @@ import { useDocumentTitle } from "@/admin/document-title";
 import { errorMessage } from "@/admin/government/error-message";
 import { RefreshFailed } from "@/admin/government/shared";
 import { PageError, PageLoading } from "@/admin/page";
-import { ProgressTable } from "@/admin/population/progress-table";
+import { checkCounts, ProgressTable } from "@/admin/population/progress-table";
 import { PopulationScreen } from "@/admin/population/screen";
 import { useGetPopulationProgress } from "@/api/generated/population/population";
 import { ButtonLink } from "@/components/ui/button";
@@ -32,9 +32,7 @@ function ProgressPage() {
 	if (!progress.data) return <PageLoading />;
 	const { rts, families, residents } = progress.data;
 	if (rts.length === 0) return <NoRts />;
-	// Only an RT with Families is checked (D-78).
-	const filled = rts.filter((rt) => rt.families > 0);
-	const checked = filled.filter((rt) => rt.checked_at).length;
+	const { filled, checked, changed } = checkCounts(rts);
 	return (
 		<>
 			{progress.isRefetchError ? (
@@ -42,8 +40,8 @@ function ProgressPage() {
 			) : null}
 			<p className="text-sm/relaxed">
 				Seluruh desa: {families} KK, {residents} jiwa.
-				{filled.length > 0
-					? ` ${checked} dari ${filled.length} RT yang berisi sudah diperiksa.`
+				{filled > 0
+					? ` ${checked} dari ${filled} RT yang berisi sudah diperiksa${changed > 0 ? `, ${changed} berubah sejak diperiksa` : ""}.`
 					: null}
 			</p>
 			<ProgressTable rts={rts} />
