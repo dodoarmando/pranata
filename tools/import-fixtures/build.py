@@ -41,6 +41,9 @@ COLUMNS = [
     "Pekerjaan",
 ]
 
+# A cell in which a formula failed.
+ERROR = object()
+
 MALE = "Laki-Laki"
 FEMALE = "Perempuan"
 
@@ -275,23 +278,110 @@ CASES = [
 ]
 
 
+# What prodeskel.xls does not have: people who stand in the file twice, and
+# rows that are not as they should be.
+YUSUF = nik("08/08/1996", MALE, 103)
+TWICE = [
+    person("HERMAN", MALE, "Kepala Keluarga", "06/01/1972", 105),
+    person("ERNAWATI", FEMALE, "Istri", "13/05/1975", 106),
+]
+DULLAH = person("DULLAH", MALE, "Kepala Keluarga", "30/11/1958", 107, NIK="")
+KEPT = person("RAHMAT", MALE, "Anak Kandung", "17/04/2007", 109)
+REPEATS = [
+    # P: a son who heads a Family of his own is still on his parents' card.
+    *family(
+        1,
+        1,
+        "MAWAR",
+        card(21),
+        person("HASAN", MALE, "Kepala Keluarga", "02/02/1968", 101),
+        person("ROHANI", FEMALE, "Istri", "03/06/1970", 102),
+        person("YUSUF", MALE, "Anak Kandung", "08/08/1996", 103, NIK=YUSUF),
+    ),
+    *family(
+        1,
+        2,
+        "MAWAR",
+        card(22),
+        person("YUSUF", MALE, "Kepala Keluarga", "08/08/1996", 103, NIK=YUSUF),
+        person("LINDA", FEMALE, "Istri", "19/03/1998", 104),
+    ),
+    # Q: one Family under two card numbers.
+    *family(1, 3, "MAWAR", card(23), *TWICE),
+    *family(1, 3, "MAWAR", card(24), *TWICE),
+    # R: one Family twice without any number, once before S and once after it.
+    *family(2, 1, "MELATI", "", DULLAH),
+    # S: the child's row stands there twice.
+    *family(
+        1,
+        1,
+        "MAWAR",
+        card(25),
+        person("SOFYAN", MALE, "Kepala Keluarga", "11/09/1974", 108),
+        KEPT,
+        KEPT,
+    ),
+    *family(2, 1, "MELATI", "", DULLAH),
+    # T: no birth date, and a cell that holds an error.
+    None,
+    *family(
+        1,
+        2,
+        "MAWAR",
+        card(26),
+        person(
+            "NURDIN",
+            MALE,
+            "Kepala Keluarga",
+            "05/05/1966",
+            110,
+            **{"Tanggal Lahir": ""},
+        ),
+        person("ASMAWATI", FEMALE, "Istri", "09/10/1969", 111, Pekerjaan=ERROR),
+    ),
+    None,
+    None,
+    # Someone added the rows up.
+    {"RW": "JUMLAH", "Kode Keluarga": 8, "NIK": 17},
+]
+
+
 def prodeskel(name, rows, nik_as_number=False):
-    """The way Prodeskel writes its list of family members."""
+    """The way Prodeskel writes its list of family members. `None` is a row
+    without anything in it."""
     book = xlwt.Workbook(encoding="utf-8")
     sheet = book.add_sheet("Worksheet")
     for column, title in enumerate(COLUMNS):
         sheet.write(0, column, title)
     for line, row in enumerate(rows, 1):
         for column, title in enumerate(COLUMNS):
-            value = row[title]
+            value = (row or {}).get(title, "")
+            if value is ERROR:
+                sheet.row(line).set_cell_error(column, "#DIV/0!")
+                continue
             if title == "NIK" and nik_as_number:
                 value = int(value)
-            elif title in ("NIK", "Kode Keluarga"):
-                value = f"_{value}"
-            sheet.write(line, column, value)
+            elif title in ("NIK", "Kode Keluarga") and isinstance(value, str):
+                value = value and f"_{value}"
+            if value != "":
+                sheet.write(line, column, value)
+    book.save(str(FIXTURES / name))
+
+
+def shared_text(name):
+    """A small file whose cells all share one long text. It asks for 670 MB when
+    every cell gets a copy of its own."""
+    book = xlwt.Workbook(encoding="utf-8")
+    sheet = book.add_sheet("Worksheet")
+    for column, title in enumerate(COLUMNS):
+        sheet.write(0, column, title)
+        for line in range(1, 1001):
+            sheet.write(line, column, "A" * 32_000)
     book.save(str(FIXTURES / name))
 
 
 if __name__ == "__main__":
     prodeskel("prodeskel.xls", CASES)
     prodeskel("prodeskel-numbers.xls", CASE_A, nik_as_number=True)
+    prodeskel("prodeskel-repeats.xls", REPEATS)
+    shared_text("prodeskel-shared-text.xls")
