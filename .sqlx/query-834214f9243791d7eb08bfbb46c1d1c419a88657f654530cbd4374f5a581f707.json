@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO families (id, card_number, rt_id, address)\n         SELECT * FROM unnest($1::uuid[], $2::text[], $3::uuid[], $4::text[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray",
+        "UuidArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "834214f9243791d7eb08bfbb46c1d1c419a88657f654530cbd4374f5a581f707"
+}

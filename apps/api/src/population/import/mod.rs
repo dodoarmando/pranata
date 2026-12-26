@@ -1,7 +1,8 @@
 //! Taking Families over from a spreadsheet before the Baseline is locked
 //! (D-79). [`sheet`] reads the file, a layout such as [`prodeskel`] says where
-//! each field stands and [`judge`] decides what happens to each Family. The file
-//! is read and forgotten, and nothing it holds goes to a log.
+//! each field stands, [`judge`] decides what happens to each Family and
+//! [`take`] records those that are ready. The file is read and forgotten, and
+//! nothing it holds goes to a log.
 
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
@@ -20,10 +21,12 @@ use crate::{ApiError, ids::RegionUnitId};
 mod judge;
 mod prodeskel;
 mod sheet;
+mod take;
 mod words;
 
 use judge::{Choices, Judged, Region, Stored};
 use sheet::{FileProblem, RawPerson};
+pub use take::take;
 
 /// Whose list a file is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
@@ -32,6 +35,16 @@ pub enum ImportLayout {
     Prodeskel,
     OpenSid,
     Siak,
+}
+
+impl ImportLayout {
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Prodeskel => "prodeskel",
+            Self::OpenSid => "open_sid",
+            Self::Siak => "siak",
+        }
+    }
 }
 
 /// The lists whose words a file may spell its own way.
@@ -226,7 +239,7 @@ fn report(layout: ImportLayout, people: &[RawPerson], judged: Judged) -> ImportR
     }
 }
 
-/// Say what would happen to each Family of a file. It writes nothing.
+/// Say what [`take`] would do with a file. It writes nothing.
 ///
 /// # Errors
 /// 409 `population_locked`; 422 `validation_failed`.
