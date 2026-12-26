@@ -548,7 +548,7 @@ export const useRevealFamily = <TError = ErrorType<Problem>,
  * # Errors
  * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
  * `permission_denied`; 409 `population_locked`; 413 `file_too_large`; 422
- * `validation_failed`.
+ * `validation_failed`; 503 `import_busy`.
  * @summary Record every Family of a file that is ready, in one step, and answer as the
 check does. Families that are recorded already are left alone, so sending
 the file again is safe. It leaves one Audit Entry, and the file is not kept.
@@ -611,7 +611,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * # Errors
  * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
  * `permission_denied`; 409 `population_locked`; 413 `file_too_large`; 422
- * `validation_failed`.
+ * `validation_failed`; 503 `import_busy`.
  * @summary Record every Family of a file that is ready, in one step, and answer as the
 check does. Families that are recorded already are left alone, so sending
 the file again is safe. It leaves one Audit Entry, and the file is not kept.
@@ -638,7 +638,7 @@ export const useTakeImport = <TError = ErrorType<Problem>,
  * # Errors
  * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
  * `permission_denied`; 409 `population_locked`; 413 `file_too_large`; 422
- * `validation_failed`.
+ * `validation_failed`; 503 `import_busy`.
  * @summary Say what would happen to each Family of a file. It writes nothing, and the
 file is not kept.
  */
@@ -700,7 +700,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * # Errors
  * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
  * `permission_denied`; 409 `population_locked`; 413 `file_too_large`; 422
- * `validation_failed`.
+ * `validation_failed`; 503 `import_busy`.
  * @summary Say what would happen to each Family of a file. It writes nothing, and the
 file is not kept.
  */
