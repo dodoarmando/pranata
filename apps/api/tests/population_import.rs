@@ -1960,6 +1960,38 @@ async fn prodeskels_rows_without_a_card_number_stay_together_by_their_head(pool:
     }
 }
 
+#[sqlx::test]
+async fn people_on_a_second_sheet_are_not_dropped(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let head = opensid_head();
+    let data = row_of(&OPENSID_KEYS) + &row_of(&head);
+    // The template's sheet of codes has keys of the data sheet as its titles.
+    let codes = row_of(&["kk_level", "sex"]) + &row_of(&["1", "1"]);
+    let empty = row_of(&OPENSID_KEYS);
+    let nik = &head[2];
+    let numbered = data.replace(
+        &[CELL.0, nik, CELL.1].concat(),
+        &["<c><v>", nik, "</v></c>"].concat(),
+    );
+    for second in [&data, &numbered] {
+        let file = population_harness::xlsx_sheets(&[("Data Penduduk", &data), ("Dua", second)]);
+        let reply = check_file(&h, &admin, &file, json!([])).await;
+        assert_file_error(&reply, "several_sheets");
+    }
+    for sheets in [
+        [("Data Penduduk", &data), ("Kode Data", &codes)],
+        [("Kode Data", &codes), ("Data Penduduk", &data)],
+        [("Data Penduduk", &data), ("Kosong", &empty)],
+    ] {
+        let sheets = sheets.map(|(name, rows)| (name, rows.as_str()));
+        let file = population_harness::xlsx_sheets(&sheets);
+        let reply = check_file(&h, &admin, &file, json!([])).await;
+        assert_ok(&reply);
+        assert_eq!(counts(&reply.body), [1, 1, 1, 0, 0], "{}", reply.body);
+    }
+}
+
 /// A card number without a digit, such as "BELUM ADA", says nothing and joins
 /// nobody.
 #[sqlx::test]

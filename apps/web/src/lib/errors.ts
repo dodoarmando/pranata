@@ -55,6 +55,8 @@ const MESSAGES: Record<string, string> = {
 		"Ada kolom yang hilang di berkas ini. Unduh ulang berkasnya, jangan diubah.",
 	number_stored_as_number:
 		"NIK atau nomor KK di berkas ini tersimpan sebagai angka, jadi digit terakhirnya sudah hilang. Unduh ulang berkasnya dan jangan simpan ulang di Excel.",
+	several_sheets:
+		"Berkas ini berisi beberapa lembar data. Minta satu berkas untuk tiap lembar.",
 	too_many_rows:
 		"Isi berkas ini terlalu banyak. Satu berkas paling banyak 30.000 baris.",
 	media_not_found: "Foto tidak ditemukan.",

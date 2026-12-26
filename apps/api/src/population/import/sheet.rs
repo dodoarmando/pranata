@@ -42,6 +42,8 @@ pub enum FileProblem {
     TooManyRows,
     /// Reading it took more memory or time than any list of people does.
     TooComplex,
+    /// A second sheet has people too, who would be left out without a word.
+    SeveralSheets,
 }
 
 impl From<FileProblem> for ApiError {
@@ -53,6 +55,7 @@ impl From<FileProblem> for ApiError {
             FileProblem::NumberStoredAsNumber => invalid("file", "number_stored_as_number"),
             FileProblem::TooManyRows => invalid("file", "too_many_rows"),
             FileProblem::TooComplex => invalid("file", "file_too_complex"),
+            FileProblem::SeveralSheets => invalid("file", "several_sheets"),
         }])
     }
 }
@@ -403,13 +406,56 @@ pub(super) fn read(file: &[u8]) -> Found {
 /// The answer once the layout is known: its people, or what is wrong.
 pub(super) type Found = Result<(ImportLayout, Listing), FileProblem>;
 
+/// What the sheets looked at so far come to. The first that a layout reads is
+/// the file's list; a second one of the same layout with people in it refuses
+/// the file. A sheet that lacks columns, such as the codes beside `OpenSID`'s
+/// template, is no list.
+#[derive(Default)]
+struct Sheets {
+    list: Option<(ImportLayout, Listing)>,
+    /// Why a sheet that was recognised could not be read.
+    problem: Option<FileProblem>,
+}
+
+impl Sheets {
+    /// # Errors
+    /// Whatever refuses the file at once.
+    fn add(&mut self, layout: ImportLayout, read: SheetRead) -> Result<(), FileProblem> {
+        match (&self.list, read) {
+            (_, Err(FileProblem::ColumnsMissing)) => {
+                self.problem = Some(FileProblem::ColumnsMissing);
+            }
+            (None, Ok(listing)) => self.list = Some((layout, listing)),
+            (None, Err(problem)) => return Err(problem),
+            (Some((first, _)), read) if *first == layout => match read {
+                Ok(listing) if listing.people.is_empty() => {}
+                // Its numbers are lost, but its people are there.
+                Ok(_) | Err(FileProblem::NumberStoredAsNumber) => {
+                    return Err(FileProblem::SeveralSheets);
+                }
+                Err(problem) => return Err(problem),
+            },
+            (Some(_), _) => {}
+        }
+        Ok(())
+    }
+
+    fn found(self) -> Found {
+        self.list
+            .ok_or_else(|| self.problem.unwrap_or(FileProblem::LayoutUnknown))
+    }
+}
+
+/// What a layout makes of one of its sheets.
+type SheetRead = Result<Listing, FileProblem>;
+
 /// Fill a sheet from its cells, with the row and column of each from 0, and
 /// read its people when a layout recognises it. A limit it breaks is told only
 /// then: a sheet that nobody reads may be of any size.
 fn people_of(
     name: &str,
     cells: impl Iterator<Item = Result<(u32, u32, Cell), FileProblem>>,
-) -> Option<Found> {
+) -> Option<(ImportLayout, SheetRead)> {
     let mut filling = Filling::default();
     let mut filled = Ok(());
     for cell in cells {
@@ -430,13 +476,15 @@ fn read_as<L: SheetLayout>(
     sheet: &mut Sheet,
     name: &str,
     filled: Result<(), FileProblem>,
-) -> Option<Found> {
+) -> Option<(ImportLayout, SheetRead)> {
     L::recognises(&sheet.titles, name).then(|| {
-        filled?;
-        if let Some(end) = sheet.rows.iter().position(L::ends_at) {
-            sheet.rows.truncate(end);
-        }
-        Ok((layout, L::people(sheet)?))
+        let read = filled.and_then(|()| {
+            if let Some(end) = sheet.rows.iter().position(L::ends_at) {
+                sheet.rows.truncate(end);
+            }
+            L::people(sheet)
+        });
+        (layout, read)
     })
 }
 
@@ -449,6 +497,7 @@ fn read_xls(file: &[u8]) -> Found {
             XlsError::CellLimitExceeded { .. } => FileProblem::TooManyRows,
             _ => FileProblem::Unreadable,
         })?;
+    let mut sheets = Sheets::default();
     for name in workbook.sheet_names() {
         let range = workbook
             .worksheet_range(&name)
@@ -462,16 +511,17 @@ fn read_xls(file: &[u8]) -> Found {
             };
             Ok((from(top, row)?, from(left, column)?, data.into()))
         });
-        if let Some(found) = people_of(&name, cells) {
-            return found;
+        if let Some((layout, read)) = people_of(&name, cells) {
+            sheets.add(layout, read)?;
         }
     }
-    Err(FileProblem::LayoutUnknown)
+    sheets.found()
 }
 
 fn read_xlsx(file: &[u8]) -> Found {
     check_unpacked(file, UNPACKED_MAX)?;
     let mut workbook = Xlsx::new(Cursor::new(file)).map_err(|_| FileProblem::Unreadable)?;
+    let mut sheets = Sheets::default();
     for name in workbook.sheet_names() {
         let mut reader = match workbook.worksheet_cells_reader(&name) {
             Ok(reader) => reader,
@@ -487,11 +537,11 @@ fn read_xlsx(file: &[u8]) -> Found {
                 .transpose()
         })
         .map(|cell| cell.map(|((row, column), cell)| (row, column, cell)));
-        if let Some(found) = people_of(&name, cells) {
-            return found;
+        if let Some((layout, read)) = people_of(&name, cells) {
+            sheets.add(layout, read)?;
         }
     }
-    Err(FileProblem::LayoutUnknown)
+    sheets.found()
 }
 
 /// The library unpacks some parts of the archive as a whole, so what they add

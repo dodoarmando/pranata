@@ -114,7 +114,7 @@ async fn read_form(multipart: Result<Multipart, MultipartRejection>) -> Result<F
         (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The Baseline is locked (code population_locked)", body = Problem, content_type = "application/problem+json"),
         (status = 413, description = "Over 10 MB (code file_too_large)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "A file that cannot be taken (code validation_failed; codes of field file: required, invalid_multipart, file_unreadable, file_too_complex, layout_unknown, columns_missing, number_stored_as_number, too_many_rows; of field choices: invalid)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "A file that cannot be taken (code validation_failed; codes of field file: required, invalid_multipart, file_unreadable, file_too_complex, layout_unknown, columns_missing, number_stored_as_number, too_many_rows, several_sheets; of field choices: invalid)", body = Problem, content_type = "application/problem+json"),
         (status = 503, description = "Another file is being read (code import_busy)", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -160,7 +160,7 @@ pub async fn check_import(
         (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The Baseline is locked (code population_locked)", body = Problem, content_type = "application/problem+json"),
         (status = 413, description = "Over 10 MB (code file_too_large)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "A file that cannot be taken (code validation_failed; codes of field file: required, invalid_multipart, file_unreadable, file_too_complex, layout_unknown, columns_missing, number_stored_as_number, too_many_rows; of field choices: invalid)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "A file that cannot be taken (code validation_failed; codes of field file: required, invalid_multipart, file_unreadable, file_too_complex, layout_unknown, columns_missing, number_stored_as_number, too_many_rows, several_sheets; of field choices: invalid)", body = Problem, content_type = "application/problem+json"),
         (status = 503, description = "Another file is being read (code import_busy)", body = Problem, content_type = "application/problem+json"),
     )
 )]
