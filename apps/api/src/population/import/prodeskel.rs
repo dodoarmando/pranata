@@ -75,7 +75,7 @@ impl SheetLayout for Prodeskel {
             },
             address: row.text(address),
             card_number: written_number(row.text(card_number)),
-            head_name: row.text(head_name),
+            head_name: Some(row.text(head_name).unwrap_or_default()),
             nik: written_number(row.text(nik)),
             name: row.text(name),
             sex: row.text(sex),
