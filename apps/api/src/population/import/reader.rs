@@ -215,6 +215,43 @@ mod tests {
         assert_eq!(code(&talking).await, "file_too_complex");
     }
 
+    /// Whether a process with this argument runs.
+    fn runs(argument: &str) -> bool {
+        std::fs::read_dir("/proc")
+            .unwrap()
+            .filter_map(|entry| std::fs::read(entry.ok()?.path().join("cmdline")).ok())
+            .any(|line| {
+                line.split(|byte| *byte == 0)
+                    .any(|a| a == argument.as_bytes())
+            })
+    }
+
+    async fn until(condition: impl Fn() -> bool) {
+        for _ in 0..500 {
+            if condition() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("it never came to that");
+    }
+
+    #[tokio::test]
+    async fn a_request_that_goes_away_ends_its_reader() {
+        // A time that no other process sleeps.
+        let reader = script(&["-c", "exec sleep 61734"], LONG);
+        let request = tokio::spawn({
+            let reader = reader.clone();
+            async move { code(&reader).await }
+        });
+        until(|| runs("61734")).await;
+        assert_eq!(reader.turn.available_permits(), 0);
+        request.abort();
+        assert!(request.await.unwrap_err().is_cancelled());
+        assert_eq!(reader.turn.available_permits(), 1);
+        until(|| !runs("61734")).await;
+    }
+
     #[tokio::test]
     async fn files_are_read_one_at_a_time() {
         let reader = script(&["-c", "exit 1"], Duration::from_millis(100));

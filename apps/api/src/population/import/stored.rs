@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use anyhow::Context;
 use sqlx::PgConnection;
-use time::Date;
+use time::{Date, format_description::well_known::Iso8601};
 use uuid::Uuid;
 
 use super::{judge::Found, sheet::RawPerson, words::normalise};
@@ -35,6 +35,9 @@ pub(super) struct Stored {
     families: HashMap<Uuid, StoredFamily>,
     /// The Families of each RT, by their head's name.
     heads: HashMap<(Uuid, String), Vec<Uuid>>,
+    /// Everyone born on a day that the file names, by name and that day:
+    /// whether each has a NIK.
+    people: HashMap<(String, Date), Vec<bool>>,
 }
 
 impl Stored {
@@ -77,7 +80,7 @@ impl Stored {
             rts,
             &with_niks,
         )
-        .fetch_all(conn)
+        .fetch_all(&mut *conn)
         .await
         .context("reading the families")?
         {
@@ -100,7 +103,27 @@ impl Stored {
         for family in families.values_mut() {
             family.names.sort_unstable();
         }
+        let born: Vec<Date> = people
+            .iter()
+            .filter_map(|p| Date::parse(p.birth_date.as_deref()?, &Iso8601::DATE).ok())
+            .collect();
+        let mut people: HashMap<_, Vec<_>> = HashMap::new();
+        for row in sqlx::query!(
+            r#"SELECT name, birth_date AS "birth_date!", nik IS NOT NULL AS "has_nik!"
+               FROM residents WHERE birth_date = ANY($1)"#,
+            &born
+        )
+        .fetch_all(conn)
+        .await
+        .context("looking for the birth dates")?
+        {
+            people
+                .entry((normalise(&row.name), row.birth_date))
+                .or_default()
+                .push(row.has_nik);
+        }
         Ok(Self {
+            people,
             cards: cards.into_iter().collect(),
             niks,
             families,
@@ -146,33 +169,50 @@ impl Stored {
         let mut names: Vec<String> = people.iter().map(Found::name).collect();
         names.sort_unstable();
         people.iter().filter(|person| person.is_head()).any(|head| {
-            self.namesakes(rt, head)
-                .any(|(family, _)| head.birth_date.is_some() || family.names == names)
+            self.namesakes(rt, head).any(|(family, stored)| {
+                stored.birth_date == head.birth_date
+                    && (head.birth_date.is_some() || family.names == names)
+            })
         })
     }
 
-    /// Whether this head may be recorded in `rt`, without a NIK on both sides
-    /// to tell.
+    /// Whether this head may be recorded in `rt`: the name is the same, no
+    /// birth date says otherwise, and one of the two has no NIK to tell.
     pub(super) fn may_hold(&self, head: &Found, rt: Uuid) -> bool {
-        self.namesakes(rt, head)
-            .any(|(_, stored)| stored.nik.is_none() || head.nik.is_none())
+        self.namesakes(rt, head).any(|(_, stored)| {
+            let same_day = match (stored.birth_date, head.birth_date) {
+                (Some(stored), Some(born)) => stored == born,
+                _ => true,
+            };
+            same_day && (stored.nik.is_none() || head.nik.is_none())
+        })
     }
 
-    /// The Families in `rt` whose head has the name and the birth date of
-    /// `person`. Two unknown birth dates are the same.
+    /// Whether someone with this name and birth date is recorded anywhere,
+    /// without a NIK on both sides to tell.
+    pub(super) fn may_have(&self, person: &Found) -> bool {
+        person
+            .birth_date
+            .and_then(|born| self.people.get(&(person.name(), born)))
+            .is_some_and(|others| {
+                others
+                    .iter()
+                    .any(|has_nik| !has_nik || person.nik.is_none())
+            })
+    }
+
+    /// The Families in `rt` whose head has the name of `person`.
     fn namesakes(
         &self,
         rt: Uuid,
         person: &Found,
     ) -> impl Iterator<Item = (&StoredFamily, &StoredHead)> {
-        let birth_date = person.birth_date;
         self.heads
             .get(&(rt, person.name()))
             .into_iter()
             .flatten()
             .filter_map(|id| self.families.get(id))
             .filter_map(|family| Some((family, family.head.as_ref()?)))
-            .filter(move |(_, head)| head.birth_date == birth_date)
     }
 }
 
