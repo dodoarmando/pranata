@@ -8,7 +8,7 @@ use time::Date;
 
 use super::{
     DraftMember, FamilyDraft, ImportCode, ImportLine, RefusedFamily, UnknownWord, WordList,
-    group::{Group, Holders, Numbers, groups, twins},
+    group::{Group, Holders, Numbers, groups, is_temporary, twins},
     region::{Choices, Region, Rt, Spot, place_text, said},
     sheet::RawPerson,
     stored::Stored,
@@ -262,6 +262,9 @@ impl<'a> Judge<'a> {
     /// A NIK that is this person's, or why the file's is not. One that is
     /// recorded already says so before anything else does.
     fn nik(&self, raw: &str, person: &RawPerson) -> Result<Number16, ImportCode> {
+        if is_temporary(raw) {
+            return Err(ImportCode::NikTemporary);
+        }
         let nik = Number16::parse(raw).ok_or(ImportCode::NikDigits)?;
         if self.stored.has_nik(raw) {
             return Ok(nik);
@@ -385,6 +388,7 @@ impl<'a> Judge<'a> {
             card_number: group.rows[0]
                 .card_number
                 .as_deref()
+                .filter(|card| !is_temporary(card))
                 .and_then(Number16::parse),
             group,
             twice: false,
@@ -550,7 +554,9 @@ impl<'a> Judge<'a> {
         let rows = &household.group.rows;
         let written_card = rows[0].card_number.as_deref();
         let mut left_out = Vec::new();
-        if written_card.is_some() && household.card_number.is_none() {
+        if written_card.is_some_and(is_temporary) {
+            left_out.push(ImportCode::CardNumberTemporary);
+        } else if written_card.is_some() && household.card_number.is_none() {
             left_out.push(ImportCode::CardNumberDigits);
         }
         let address = rows.iter().find_map(|raw| said(raw.address.as_deref()));
@@ -585,7 +591,9 @@ impl<'a> Judge<'a> {
                     problems,
                     draft: FamilyDraft {
                         rt_id,
-                        card_number: written_card.map(str::to_owned),
+                        card_number: written_card
+                            .filter(|card| !is_temporary(card))
+                            .map(str::to_owned),
                         address,
                         members: household
                             .people
