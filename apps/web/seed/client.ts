@@ -123,6 +123,25 @@ export class SeedClient {
 		return this.send<T>("PATCH", path, body);
 	}
 
+	// Posts `body` and answers with the file that comes back, such as a print.
+	async download(path: string, body: unknown): Promise<ArrayBuffer> {
+		const res = await rawFetch(this.origin, this.insecureTls, path, {
+			method: "POST",
+			headers: {
+				cookie: this.cookie,
+				"x-csrf-token": this.csrf,
+				"content-type": "application/json",
+			},
+			body: JSON.stringify(body),
+		});
+		if (!res.ok) {
+			throw new Error(
+				`seed: POST ${path} -> ${res.status} ${await res.text()}`,
+			);
+		}
+		return res.arrayBuffer();
+	}
+
 	// Uploads a file as a media asset and answers with the asset (not ready yet).
 	async upload(
 		path: string,

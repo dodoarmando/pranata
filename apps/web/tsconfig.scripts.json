@@ -3,6 +3,6 @@
 	// own projects stay without the Bun globals.
 	"extends": "./tsconfig.json",
 	"compilerOptions": { "types": ["bun-types"], "moduleDetection": "force" },
-	"include": ["scripts"],
+	"include": ["scripts", "../../load/residents.ts"],
 	"exclude": []
 }

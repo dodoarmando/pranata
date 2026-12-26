@@ -361,7 +361,7 @@ compat:
     bunx playwright install chromium
     PRANATA_COMPAT_VERSION="$previous" bunx playwright test --project compat
 
-# Run Lighthouse CI (mobile: home, a news post, an album) and the bundle size limit against the images.
+# Run Lighthouse CI and the bundle size limit, then time search and prints with 6,000 residents (D-75, D-87).
 perf: images
     #!/usr/bin/env bash
     set -euo pipefail
@@ -378,6 +378,7 @@ perf: images
     for report in "$root"/target/lighthouse/*.report.json; do
         jq -r '"lighthouse: performance \(.categories.performance.score) accessibility \(.categories.accessibility.score) lcp \(.audits["largest-contentful-paint"].displayValue) tbt \(.audits["total-blocking-time"].displayValue)"' "$report"
     done
+    "$root/load/residents.sh"
 
 # Run the k6 load test (300 visitors) against the images, with k6 from its official image.
 load: images
