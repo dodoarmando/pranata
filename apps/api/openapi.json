@@ -8183,7 +8183,7 @@
 						}
 					},
 					"422": {
-						"description": "A file that cannot be taken (code validation_failed; codes of field file: required, invalid_multipart, file_unreadable, file_too_complex, layout_unknown, columns_missing, number_stored_as_number, too_many_rows; of field choices: invalid)",
+						"description": "A file that cannot be taken (code validation_failed; codes of field file: required, invalid_multipart, file_unreadable, file_too_complex, layout_unknown, columns_missing, number_stored_as_number, too_many_rows, several_sheets; of field choices: invalid)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -8289,7 +8289,7 @@
 						}
 					},
 					"422": {
-						"description": "A file that cannot be taken (code validation_failed; codes of field file: required, invalid_multipart, file_unreadable, file_too_complex, layout_unknown, columns_missing, number_stored_as_number, too_many_rows; of field choices: invalid)",
+						"description": "A file that cannot be taken (code validation_failed; codes of field file: required, invalid_multipart, file_unreadable, file_too_complex, layout_unknown, columns_missing, number_stored_as_number, too_many_rows, several_sheets; of field choices: invalid)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
