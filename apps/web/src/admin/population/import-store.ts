@@ -296,7 +296,11 @@ export function beginImport(kind: "check" | "take"): {
 				taken,
 				// It may still be on its way as long as nothing of it is seen.
 				lost: kind === "take" || unseen > 0 ? null : lost,
-				words,
+				// The answer of a take-over still counts who it took, so nothing
+				// is said of the counts until a check.
+				words: justNow
+					? words.map((word) => ({ ...word, people: null }))
+					: words,
 				// As a check of the same file would say now.
 				report: justNow
 					? {
