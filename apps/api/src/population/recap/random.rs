@@ -253,7 +253,8 @@ fn pick_some<T: Copy + Ord>(from: &[T], indexes: &[Index]) -> BTreeSet<T> {
 #[derive(Debug, Clone)]
 struct Resident {
     now: Newcomer,
-    corrected_on: Option<Date>,
+    sex_corrected_on: Option<Date>,
+    citizenship_corrected_on: Option<Date>,
     /// By its place in [`World::families`]; `None` is not in the Village.
     family: Option<usize>,
 }
@@ -349,7 +350,8 @@ impl World {
     fn enter(&mut self, newcomer: Newcomer) -> usize {
         self.residents.push(Resident {
             now: newcomer,
-            corrected_on: None,
+            sex_corrected_on: None,
+            citizenship_corrected_on: None,
             family: None,
         });
         self.residents.len() - 1
@@ -461,6 +463,37 @@ impl World {
         });
     }
 
+    /// The open month that counts `change` or its void, when the first open one
+    /// is `first_open`; `true` for the void.
+    fn counts_in(change: &Change, first_open: Month) -> Option<(Month, bool)> {
+        match (change.counted_in, change.void) {
+            (None, None) => Some((Month::of(change.happened_on).max(first_open), false)),
+            (Some(_), Some(void)) if void.counted_in.is_none() => Some((first_open, true)),
+            _ => None,
+        }
+    }
+
+    /// Everyone who enters the Village in an open month, with that month.
+    fn entries(&self, first_open: Month) -> HashSet<(Month, ResidentId)> {
+        let mut entries = HashSet::new();
+        for change in self.log.iter().map(|recorded| &recorded.change) {
+            let Some((month, void)) = Self::counts_in(change, first_open) else {
+                continue;
+            };
+            for (who, before, after) in &change.people {
+                let (from, to) = if void {
+                    (after, before)
+                } else {
+                    (before, after)
+                };
+                if from.is_none() && to.is_some() {
+                    entries.insert((month, *who));
+                }
+            }
+        }
+        entries
+    }
+
     /// Take back a change on which no later one that stands builds.
     fn void(&mut self, change: Index) {
         let free: Vec<usize> = (0..self.log.len())
@@ -566,17 +599,19 @@ impl World {
                     }
                 }
             }
-            Step::CorrectSex { who } => self.correct(*who, |now| {
-                now.sex = match now.sex {
+            Step::CorrectSex { who } => self.correct(*who, |resident, today| {
+                resident.now.sex = match resident.now.sex {
                     Sex::Male => Sex::Female,
                     Sex::Female => Sex::Male,
                 };
+                resident.sex_corrected_on = Some(today);
             }),
-            Step::CorrectCitizenship { who } => self.correct(*who, |now| {
-                now.citizenship = match now.citizenship {
+            Step::CorrectCitizenship { who } => self.correct(*who, |resident, today| {
+                resident.now.citizenship = match resident.now.citizenship {
                     Citizenship::Wni => Citizenship::Wna,
                     Citizenship::Wna => Citizenship::Wni,
                 };
+                resident.citizenship_corrected_on = Some(today);
             }),
             Step::Void { change } => self.void(*change),
             Step::Close | Step::Reopen | Step::Send => {}
@@ -679,12 +714,10 @@ impl World {
     }
 
     /// Anyone's record can be corrected, also that of someone who left.
-    fn correct(&mut self, who: Index, change: impl Fn(&mut Newcomer)) {
+    fn correct(&mut self, who: Index, change: impl Fn(&mut Resident, Date)) {
         let everyone: Vec<usize> = (0..self.residents.len()).collect();
         if let Some(who) = pick(&everyone, who) {
-            let resident = &mut self.residents[who];
-            change(&mut resident.now);
-            resident.corrected_on = Some(self.today);
+            change(&mut self.residents[who], self.today);
         }
     }
 }
@@ -725,7 +758,8 @@ impl Office {
                     let person = Person {
                         sex: resident.now.sex,
                         citizenship: resident.now.citizenship,
-                        corrected_on: resident.corrected_on,
+                        sex_corrected_on: resident.sex_corrected_on,
+                        citizenship_corrected_on: resident.citizenship_corrected_on,
                     };
                     (World::resident_id(who), person)
                 })
@@ -789,9 +823,50 @@ impl Office {
         }
     }
 
+    /// In each open month everyone is counted under the values of the book, or
+    /// under those of today from the month of the correction on, each value by
+    /// itself. Who entered in an open month has those of today.
+    fn check_values(&self, world: &World, open: &[MonthRecap]) {
+        let Facts {
+            first_open,
+            book,
+            people,
+            ..
+        } = self.facts(world);
+        let entries = world.entries(first_open);
+        for month in open {
+            for (who, counted) in &month.people {
+                let now = &people[who];
+                let mut entered = entries.iter().filter(|(_, id)| id == who);
+                let entered = entered.any(|(at, _)| *at <= month.month);
+                let is_now = |corrected_on: Option<Date>| {
+                    entered || corrected_on.is_some_and(|on| Month::of(on) <= month.month)
+                };
+                let sex = if is_now(now.sex_corrected_on) {
+                    now.sex
+                } else {
+                    book[who].sex
+                };
+                let citizenship = if is_now(now.citizenship_corrected_on) {
+                    now.citizenship
+                } else {
+                    book[who].citizenship
+                };
+                assert_eq!(
+                    (counted.sex, counted.citizenship),
+                    (sex, citizenship),
+                    "{who:?} in {:?}",
+                    month.month
+                );
+            }
+            assert_eq!(balances(month, |row| row.closing), count(&month.people));
+        }
+    }
+
     /// Everything that must hold after every step.
     fn check(&self, world: &World) {
         let open = self.open(world);
+        self.check_values(world, &open);
         let stored = self.stored.iter().map(|month| &month.recap);
         let months: Vec<MonthRecap> = stored.chain(&open).cloned().collect();
         adds_up(&months);

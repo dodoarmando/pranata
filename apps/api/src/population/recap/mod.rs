@@ -2,7 +2,7 @@
 //! over the people of the last stored month. This is the only place that knows
 //! how a change is counted.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 use time::{Date, Duration};
@@ -90,8 +90,10 @@ pub struct Void {
 pub struct Person {
     pub sex: Sex,
     pub citizenship: Citizenship,
-    /// When either was last corrected.
-    pub corrected_on: Option<Date>,
+    /// When each was last corrected. One date for both would move the earlier
+    /// correction into the month of the later one.
+    pub sex_corrected_on: Option<Date>,
+    pub citizenship_corrected_on: Option<Date>,
 }
 
 /// Everything the open months are computed from.
@@ -192,7 +194,7 @@ pub fn recap(facts: &Facts, until: Month) -> Result<Vec<MonthRecap>, Inconsisten
             }
         }
         for resident in corrections.get(&month).into_iter().flatten() {
-            if let Some((before, after)) = replay.correct(*resident)? {
+            if let Some((before, after)) = replay.correct(*resident, month)? {
                 tally.count_correction(before, after);
             }
         }
@@ -296,15 +298,24 @@ fn steps(facts: &Facts) -> BTreeMap<Month, Vec<Step<'_>>> {
 }
 
 /// Those whom the book counts under a sex or citizenship that was corrected
-/// since, by the month in which that counts.
-fn corrections(facts: &Facts) -> Result<BTreeMap<Month, Vec<ResidentId>>, Inconsistent> {
-    let mut corrections: BTreeMap<Month, Vec<ResidentId>> = BTreeMap::new();
+/// since, by the month in which that counts. Someone is in two months when the
+/// two were corrected in different ones.
+fn corrections(facts: &Facts) -> Result<BTreeMap<Month, BTreeSet<ResidentId>>, Inconsistent> {
+    let mut corrections: BTreeMap<Month, BTreeSet<ResidentId>> = BTreeMap::new();
     for (id, counted) in &facts.book {
         let now = facts.people.get(id).ok_or(Inconsistent::Unknown(*id))?;
-        if (counted.sex, counted.citizenship) != (now.sex, now.citizenship) {
-            let on = now.corrected_on.ok_or(Inconsistent::Undated(*id))?;
-            let month = Month::of(on).max(facts.first_open);
-            corrections.entry(month).or_default().push(*id);
+        for (differs, on) in [
+            (counted.sex != now.sex, now.sex_corrected_on),
+            (
+                counted.citizenship != now.citizenship,
+                now.citizenship_corrected_on,
+            ),
+        ] {
+            if differs {
+                let on = on.ok_or(Inconsistent::Undated(*id))?;
+                let month = Month::of(on).max(facts.first_open);
+                corrections.entry(month).or_default().insert(*id);
+            }
         }
     }
     Ok(corrections)
@@ -407,16 +418,26 @@ impl Replay<'_> {
         })
     }
 
-    /// Count someone as they are recorded today. Returns them before and
-    /// after, unless they are gone or came back under what is recorded today.
-    fn correct(&mut self, id: ResidentId) -> Result<Option<(Counted, Counted)>, Inconsistent> {
+    /// Count someone under what was corrected up to `month`. Returns them before
+    /// and after, unless they are gone or came back under what is recorded
+    /// today.
+    fn correct(
+        &mut self,
+        id: ResidentId,
+        month: Month,
+    ) -> Result<Option<(Counted, Counted)>, Inconsistent> {
         let now = self.now.get(&id).ok_or(Inconsistent::Unknown(id))?;
         let Some(person) = self.people.get_mut(&id) else {
             return Ok(None);
         };
         let before = *person;
-        person.sex = now.sex;
-        person.citizenship = now.citizenship;
+        let corrected = |on: Option<Date>| on.is_some_and(|on| Month::of(on) <= month);
+        if corrected(now.sex_corrected_on) {
+            person.sex = now.sex;
+        }
+        if corrected(now.citizenship_corrected_on) {
+            person.citizenship = now.citizenship;
+        }
         Ok((before != *person).then_some((before, *person)))
     }
 }
