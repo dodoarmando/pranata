@@ -69,26 +69,34 @@ fn village() -> Facts {
         };
         facts.book.insert(id, person);
         facts.family_hamlets.insert(family, hamlet);
-        facts.recorded(id, sex, citizenship, None);
+        facts.recorded(id, sex, citizenship);
     }
-    facts.recorded(OTHER, Sex::Female, Citizenship::Wni, None);
+    facts.recorded(OTHER, Sex::Female, Citizenship::Wni);
     facts
 }
 
 impl Facts {
-    fn recorded(
-        &mut self,
-        id: ResidentId,
-        sex: Sex,
-        citizenship: Citizenship,
-        corrected_on: Option<Date>,
-    ) {
+    /// What is recorded about someone, never corrected.
+    fn recorded(&mut self, id: ResidentId, sex: Sex, citizenship: Citizenship) {
         let person = Person {
             sex,
             citizenship,
-            corrected_on,
+            sex_corrected_on: None,
+            citizenship_corrected_on: None,
         };
         self.people.insert(id, person);
+    }
+
+    fn correct_sex(&mut self, id: ResidentId, sex: Sex, on: Date) {
+        let person = self.people.get_mut(&id).unwrap();
+        person.sex = sex;
+        person.sex_corrected_on = Some(on);
+    }
+
+    fn correct_citizenship(&mut self, id: ResidentId, citizenship: Citizenship, on: Date) {
+        let person = self.people.get_mut(&id).unwrap();
+        person.citizenship = citizenship;
+        person.citizenship_corrected_on = Some(on);
     }
 
     fn next_seq(&self) -> i64 {
@@ -343,8 +351,7 @@ fn a_corrected_newborn_is_one_girl() {
         date!(2027 - 04 - 05),
         &[(OTHER, None, Some(COUPLE))],
     );
-    let corrected_on = Some(date!(2027 - 04 - 07));
-    facts.recorded(OTHER, Sex::Female, Citizenship::Wni, corrected_on);
+    facts.correct_sex(OTHER, Sex::Female, date!(2027 - 04 - 07));
     let recap = facts.april();
     let one_girl = Row {
         born: ONE_WOMAN,
@@ -357,8 +364,7 @@ fn a_corrected_newborn_is_one_girl() {
 #[test]
 fn a_corrected_sex_of_a_counted_person() {
     let mut facts = village();
-    let corrected_on = Some(date!(2027 - 04 - 07));
-    facts.recorded(HUSBAND, Sex::Female, Citizenship::Wni, corrected_on);
+    facts.correct_sex(HUSBAND, Sex::Female, date!(2027 - 04 - 07));
     let recap = facts.april();
     let expected = Row {
         left: ONE_MAN,
@@ -373,8 +379,7 @@ fn a_corrected_sex_of_a_counted_person() {
 #[test]
 fn a_corrected_citizenship_of_a_counted_person() {
     let mut facts = village();
-    let corrected_on = Some(date!(2027 - 05 - 07));
-    facts.recorded(FOREIGNER, Sex::Male, Citizenship::Wni, corrected_on);
+    facts.correct_citizenship(FOREIGNER, Citizenship::Wni, date!(2027 - 05 - 07));
     // The month of the correction, although an earlier one is open.
     let months = recap(&facts, april()).unwrap();
     adds_up(&months);
@@ -393,10 +398,50 @@ fn a_corrected_citizenship_of_a_counted_person() {
 }
 
 #[test]
+fn corrections_in_two_open_months_count_each_in_its_own() {
+    let mut facts = village();
+    facts.correct_sex(FOREIGNER, Sex::Female, date!(2027 - 04 - 07));
+    facts.correct_citizenship(FOREIGNER, Citizenship::Wni, date!(2027 - 05 - 09));
+    let months = recap(&facts, april()).unwrap();
+    adds_up(&months);
+    assert_eq!(months.len(), 2);
+    let a_foreign_woman = Four { wna_p: 1, ..NOBODY };
+    let in_april = Row {
+        left: ONE_FOREIGNER,
+        arrived: a_foreign_woman,
+        ..Row::default()
+    };
+    let in_may = Row {
+        left: a_foreign_woman,
+        arrived: ONE_WOMAN,
+        ..Row::default()
+    };
+    assert_eq!(months[0].moved(MAWAR), in_april);
+    assert_eq!(months[1].moved(MAWAR), in_may);
+    assert_eq!(months[0].notes(MAWAR), ["Pembetulan jenis kelamin 1 orang"]);
+    assert_eq!(
+        months[1].notes(MAWAR),
+        ["Pembetulan kewarganegaraan 1 orang"]
+    );
+}
+
+#[test]
+fn a_value_that_is_put_back_moves_no_other_correction() {
+    let mut facts = village();
+    facts.correct_sex(HUSBAND, Sex::Female, date!(2027 - 04 - 07));
+    // Corrected by mistake, and put back in May.
+    facts.correct_citizenship(HUSBAND, Citizenship::Wni, date!(2027 - 05 - 09));
+    let recap = facts.april();
+    assert_eq!(recap.moved(MAWAR).left, ONE_MAN);
+    assert_eq!(recap.moved(MAWAR).arrived, ONE_WOMAN);
+    assert_eq!(recap.notes(MAWAR), ["Pembetulan jenis kelamin 1 orang"]);
+}
+
+#[test]
 fn an_old_correction_counts_in_the_first_open_month() {
     let mut facts = village();
-    let corrected_on = Some(date!(2027 - 03 - 30));
-    facts.recorded(FOREIGNER, Sex::Female, Citizenship::Wni, corrected_on);
+    facts.correct_sex(FOREIGNER, Sex::Female, date!(2027 - 03 - 30));
+    facts.correct_citizenship(FOREIGNER, Citizenship::Wni, date!(2027 - 03 - 30));
     let recap = facts.april();
     assert_eq!(recap.moved(MAWAR).left, ONE_FOREIGNER);
     assert_eq!(recap.moved(MAWAR).arrived, ONE_WOMAN);
@@ -409,8 +454,7 @@ fn an_old_correction_counts_in_the_first_open_month() {
 #[test]
 fn corrected_and_then_left_in_one_month() {
     let mut facts = village();
-    let corrected_on = Some(date!(2027 - 04 - 07));
-    facts.recorded(HUSBAND, Sex::Female, Citizenship::Wni, corrected_on);
+    facts.correct_sex(HUSBAND, Sex::Female, date!(2027 - 04 - 07));
     facts.change(
         ChangeKind::Departure,
         date!(2027 - 04 - 09),
@@ -428,8 +472,7 @@ fn corrected_and_then_left_in_one_month() {
 #[test]
 fn who_comes_back_enters_as_recorded_now() {
     let mut facts = village();
-    let corrected_on = Some(date!(2027 - 04 - 07));
-    facts.recorded(HUSBAND, Sex::Female, Citizenship::Wni, corrected_on);
+    facts.correct_sex(HUSBAND, Sex::Female, date!(2027 - 04 - 07));
     let on = date!(2027 - 04 - 09);
     facts.change(ChangeKind::Departure, on, &[(HUSBAND, Some(COUPLE), None)]);
     facts.change(ChangeKind::Arrival, on, &[(HUSBAND, None, Some(COUPLE))]);
@@ -763,6 +806,6 @@ fn facts_that_contradict_each_other_are_refused() {
     assert_eq!(refused(&unknown), Inconsistent::Unknown(WIFE));
 
     let mut undated = village();
-    undated.recorded(WIFE, Sex::Male, Citizenship::Wni, None);
+    undated.recorded(WIFE, Sex::Male, Citizenship::Wni);
     assert_eq!(refused(&undated), Inconsistent::Undated(WIFE));
 }
