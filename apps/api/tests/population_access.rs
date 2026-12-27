@@ -41,6 +41,9 @@ const REQUIRED: &[(&str, Permission)] = &[
     ("printResidentRecord", Permission::ResidentSensitive),
     ("checkImport", Permission::ResidentWrite),
     ("takeImport", Permission::ResidentWrite),
+    ("getLockCheck", Permission::ResidentRead),
+    ("lockBaseline", Permission::ResidentWrite),
+    ("undoLock", Permission::ResidentWrite),
 ];
 
 /// The only operations that may answer with a full NIK or family card number
@@ -78,13 +81,21 @@ fn answer_of(reply: &Reply) -> String {
 }
 
 /// The id in the path and the body with which `operation` finds the example
-/// Family. An operation without a line fails
-/// `full_numbers_come_only_from_a_reveal`.
-fn request(operation: &str, stored: &Stored) -> (Value, Value) {
+/// Family, once the database is as the operation needs it. An operation
+/// without a line fails `full_numbers_come_only_from_a_reveal`.
+async fn request(h: &Harness, operation: &str, stored: &Stored) -> (Value, Value) {
     let family = stored.form["id"].clone();
     let sutrisno = stored.form["members"][0]["id"].clone();
     match operation {
-        "getPopulationStatus" | "getPopulationLists" | "getPopulationProgress" => {
+        "getPopulationStatus" | "getPopulationLists" | "getPopulationProgress" | "getLockCheck" => {
+            (Value::Null, json!({}))
+        }
+        "lockBaseline" => {
+            h.ready_to_lock().await;
+            (Value::Null, json!({"first_month": "2026-11-01"}))
+        }
+        "undoLock" => {
+            h.lock_baseline().await;
             (Value::Null, json!({}))
         }
         // The same save again, which answers with the Family.
@@ -256,43 +267,24 @@ async fn status_says_what_is_held_and_whether_it_is_locked(pool: PgPool) {
     // Before the first write there is no row, and nothing is locked.
     let reply = h.get(STATUS, &reader).await;
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
-    assert_eq!(reply.body, json!({"mode": "demo", "locked": false}));
+    assert_eq!(
+        reply.body,
+        json!({"mode": "demo", "locked": false, "first_month": null, "can_undo": false})
+    );
     assert_eq!(reply.headers[header::CACHE_CONTROL], "no-store");
 
     h.lock_baseline().await;
     let reply = h.get(STATUS, &reader).await;
-    assert_eq!(reply.body, json!({"mode": "demo", "locked": true}));
+    assert_eq!(
+        reply.body,
+        json!({"mode": "demo", "locked": true, "first_month": "2026-11-01", "can_undo": true})
+    );
 
     let refused = begin_write(&mut pool.acquire().await.unwrap(), Mode::Demo).await;
     assert_eq!(
         refused.unwrap_err().to_string(),
         "conflict: population_locked"
     );
-}
-
-/// R2-C locks the Baseline with an `UPDATE`; no write may still be running
-/// when it lands.
-#[sqlx::test]
-async fn locking_the_baseline_waits_for_a_running_write(pool: PgPool) {
-    begin_write(&mut pool.acquire().await.unwrap(), Mode::Demo)
-        .await
-        .unwrap();
-    let mut write = pool.begin().await.unwrap();
-    begin_write(&mut write, Mode::Demo).await.unwrap();
-
-    let locker = pool.clone();
-    let lock = tokio::spawn(async move {
-        sqlx::query("UPDATE population_state SET locked_at = now()")
-            .execute(&locker)
-            .await
-            .unwrap()
-            .rows_affected()
-    });
-    common::wait_for_a_lock_wait(&pool).await;
-    assert!(!lock.is_finished());
-
-    write.commit().await.unwrap();
-    assert_eq!(lock.await.unwrap(), 1);
 }
 
 /// The row is the only record of demo or real and of the lock.
@@ -321,7 +313,7 @@ async fn the_app_cannot_delete_what_the_database_holds(pool: PgPool) {
         .await
         .unwrap();
     begin_write(&mut tx, Mode::Demo).await.unwrap();
-    sqlx::query("UPDATE population_state SET locked_at = now()")
+    sqlx::query("UPDATE population_state SET locked_at = now(), first_month = '2026-11-01'")
         .execute(&mut *tx)
         .await
         .unwrap();
@@ -401,9 +393,16 @@ async fn full_numbers_come_only_from_a_reveal(pool: PgPool) {
     let admin = h.admin().await;
     let operations = population_operations();
     for (method, path, id) in &operations {
-        // Fresh for each, since some of them change it.
-        for table in ["DELETE FROM residents", "DELETE FROM families"] {
-            sqlx::query(table).execute(&h.pool).await.unwrap();
+        // Fresh for each, since some of them change it. Nothing can be deleted
+        // while the Baseline is locked.
+        for statement in [
+            "UPDATE population_state SET locked_at = NULL, first_month = NULL",
+            "DELETE FROM recap_people",
+            "DELETE FROM recap_months",
+            "DELETE FROM residents",
+            "DELETE FROM families",
+        ] {
+            sqlx::query(statement).execute(&h.pool).await.unwrap();
         }
         let input = family(&h).await;
         h.save(&admin, &input).await;
@@ -416,7 +415,7 @@ async fn full_numbers_come_only_from_a_reveal(pool: PgPool) {
             other: h.save(&admin, &other).await,
         };
 
-        let (target, body) = request(id, &stored);
+        let (target, body) = request(&h, id, &stored).await;
         let path = match target.as_str() {
             Some(target) => path.replace(&Uuid::nil().to_string(), target),
             None => path.clone(),

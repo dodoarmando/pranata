@@ -33,6 +33,8 @@ import type {
   FamilySearch,
   ImportForm,
   ImportReport,
+  LockCheck,
+  LockInput,
   LookupInput,
   LookupResult,
   PaperInput,
@@ -92,7 +94,294 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getCreateFamilyUrl = () => {
+export const getLockBaselineUrl = () => {
+
+
+
+
+  return `/api/admin/population/baseline`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
+ * `permission_denied` or `sudo_required`; 409 `baseline_not_ready` or
+ * `population_locked`; 422 `first_month_invalid`.
+ * @summary Lock the data as the Baseline. From then on people and Families are never
+deleted. Needs Sudo Mode.
+ */
+export const lockBaseline = async (lockInput: LockInput, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getLockBaselineUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(lockInput)
+  }
+);}
+
+
+
+
+
+export const getLockBaselineMutationKey = () => ['lockBaseline'] as const;
+
+export const getLockBaselineMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof lockBaseline>>, TError,LockBaselineMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof lockBaseline>>, TError,LockBaselineMutationVariables, TContext> => {
+
+const mutationKey = getLockBaselineMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof lockBaseline>>, LockBaselineMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  lockBaseline(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LockBaselineMutationResult = NonNullable<Awaited<ReturnType<typeof lockBaseline>>>
+    export type LockBaselineMutationBody = BodyType<LockInput>
+    export type LockBaselineMutationError = ErrorType<Problem>
+    export type LockBaselineMutationVariables = {data: BodyType<LockInput>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
+ * `permission_denied` or `sudo_required`; 409 `baseline_not_ready` or
+ * `population_locked`; 422 `first_month_invalid`.
+ * @summary Lock the data as the Baseline. From then on people and Families are never
+deleted. Needs Sudo Mode.
+ */
+export const useLockBaseline = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof lockBaseline>>, TError,LockBaselineMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof lockBaseline>>,
+        TError,
+        LockBaselineMutationVariables,
+        TContext
+      > => {
+      return useMutation(getLockBaselineMutationOptions(options), queryClient);
+    }
+    export const getGetLockCheckUrl = () => {
+
+
+
+
+  return `/api/admin/population/baseline/check`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary What still stands in the way of the lock, and what is worth a look.
+ */
+export const getLockCheck = async ( options?: Parameters<typeof apiFetch>[1]): Promise<LockCheck> => {
+
+  return apiFetch<LockCheck>(getGetLockCheckUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLockCheckQueryKey = () => {
+    return [
+    `/api/admin/population/baseline/check`
+    ] as const;
+    }
+
+
+export const getGetLockCheckQueryOptions = <TData = Awaited<ReturnType<typeof getLockCheck>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLockCheck>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLockCheckQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLockCheck>>> = ({ signal }) => getLockCheck({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLockCheck>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLockCheckQueryResult = NonNullable<Awaited<ReturnType<typeof getLockCheck>>>
+export type GetLockCheckQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary What still stands in the way of the lock, and what is worth a look.
+ */
+export function useGetLockCheck<TData = Awaited<ReturnType<typeof getLockCheck>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLockCheck>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLockCheck>>,
+          TError,
+          Awaited<ReturnType<typeof getLockCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary What still stands in the way of the lock, and what is worth a look.
+ */
+export function useGetLockCheck<TData = Awaited<ReturnType<typeof getLockCheck>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLockCheck>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLockCheck>>,
+          TError,
+          Awaited<ReturnType<typeof getLockCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary What still stands in the way of the lock, and what is worth a look.
+ */
+export function useGetLockCheck<TData = Awaited<ReturnType<typeof getLockCheck>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLockCheck>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary What still stands in the way of the lock, and what is worth a look.
+ */
+export function useGetLockCheck<TData = Awaited<ReturnType<typeof getLockCheck>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLockCheck>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLockCheckQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUndoLockUrl = () => {
+
+
+
+
+  return `/api/admin/population/baseline/undo`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
+ * `permission_denied` or `sudo_required`; 409 `population_not_locked` or
+ * `baseline_in_use`.
+ * @summary Undo the lock, until the first change after it. Needs Sudo Mode.
+ */
+export const undoLock = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getUndoLockUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getUndoLockMutationKey = () => ['undoLock'] as const;
+
+export const getUndoLockMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoLock>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof undoLock>>, TError,void, TContext> => {
+
+const mutationKey = getUndoLockMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof undoLock>>, void> = () => {
+
+
+          return  undoLock(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UndoLockMutationResult = NonNullable<Awaited<ReturnType<typeof undoLock>>>
+
+    export type UndoLockMutationError = ErrorType<Problem>
+
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
+ * `permission_denied` or `sudo_required`; 409 `population_not_locked` or
+ * `baseline_in_use`.
+ * @summary Undo the lock, until the first change after it. Needs Sudo Mode.
+ */
+export const useUndoLock = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoLock>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof undoLock>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getUndoLockMutationOptions(options), queryClient);
+    }
+    export const getCreateFamilyUrl = () => {
 
 
 

@@ -1,0 +1,121 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT rt.id AS rt_id, rt.number AS \"rt!\", rw.id AS \"rw_id?\",\n                  rw.number AS \"rw?\", h.id AS hamlet_id, h.name AS \"hamlet!\",\n                  count(*) AS \"people!\", count(DISTINCT f.id) AS \"families!\",\n                  count(DISTINCT f.id) FILTER (WHERE f.updated_at > c.checked_at)\n                      AS \"changed_families!\",\n                  c.rt_id IS NOT NULL AS \"checked!\", c.changed_at IS NOT NULL AS \"changed!\"\n           FROM families f\n           JOIN residents r ON r.family_id = f.id AND r.state = 'active'\n           JOIN region_units rt ON rt.id = f.rt_id\n           LEFT JOIN region_units rw ON rw.id = rt.parent_id AND rw.level = 'rw'\n           JOIN region_units h ON h.id = COALESCE(rw.parent_id, rt.parent_id)\n           LEFT JOIN rt_checks c ON c.rt_id = rt.id\n           GROUP BY rt.id, rw.id, h.id, c.rt_id\n           ORDER BY h.position, h.id, rw.number, rt.number",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rt_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "region_units",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "rt!",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "region_units",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "rw_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "region_units",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "rw?",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "region_units",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "hamlet_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "region_units",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "hamlet!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "region_units",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "people!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "families!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "changed_families!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "checked!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "changed!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "a3965d07dd96d37d8a7a19471693fe19be5d98dad8d0d70209c06838eb131029"
+}

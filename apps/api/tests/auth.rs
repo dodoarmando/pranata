@@ -934,6 +934,7 @@ fn debug_output_redacts_secrets() {
         sudo_until: None,
         setup_required: false,
         resident_data: ResidentData::Off,
+        population_locked: false,
     };
 
     let dump = format!("{login:?} {redeem:?} {new_session:?} {new_user:?} {info:?}");

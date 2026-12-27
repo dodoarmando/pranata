@@ -235,6 +235,9 @@ const EXAMPLES: Record<
 	"Issued an Access Link for {}": [
 		["user", "Issued an Access Link for budi", "Pengguna budi"],
 	],
+	"Locked the Baseline": [
+		["baseline", "Locked the Baseline", "Data awal penduduk, dikunci"],
+	],
 	"Moved a resident to another family": [
 		[
 			"resident",
@@ -308,6 +311,13 @@ const EXAMPLES: Record<
 		],
 	],
 	"Tenure ended": [["tenure", "Tenure ended", "Masa jabatan, diakhiri"]],
+	"Unlocked the Baseline": [
+		[
+			"baseline",
+			"Unlocked the Baseline",
+			"Data awal penduduk, penguncian dibatalkan",
+		],
+	],
 	"Updated APBDes {} version {}": [
 		["apbdes_version", "Updated APBDes 2025 version 1", "APBDes 2025"],
 	],

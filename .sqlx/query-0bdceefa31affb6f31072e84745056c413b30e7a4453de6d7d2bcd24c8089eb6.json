@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM recap_months",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "0bdceefa31affb6f31072e84745056c413b30e7a4453de6d7d2bcd24c8089eb6"
+}

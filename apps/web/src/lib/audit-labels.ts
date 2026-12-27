@@ -67,6 +67,7 @@ export const OBJECT_LABELS: Record<string, string> = {
 	family: "Keluarga",
 	rt_check: "Pemeriksaan RT",
 	resident_import: "Impor penduduk",
+	baseline: "Data awal penduduk",
 	population_print: "Cetakan kependudukan",
 };
 
@@ -183,6 +184,8 @@ const WORDINGS: [
 	],
 	[/^Checked an RT on paper$/, (kind) => only(`${kind}, sudah diperiksa`)],
 	[/^Cleared the check of an RT$/, (kind) => only(`${kind}, tanda dicabut`)],
+	[/^Locked the Baseline$/, (kind) => only(`${kind}, dikunci`)],
+	[/^Unlocked the Baseline$/, (kind) => only(`${kind}, penguncian dibatalkan`)],
 	[/^Imported residents from a file$/, () => only("Penduduk dari berkas")],
 	[/^Printed a Check List$/, () => only("Daftar periksa RT")],
 	[/^Printed a resident list$/, () => only("Daftar penduduk")],

@@ -18,8 +18,8 @@ use super::{
     FamilyDetail, FamilyFields, FamilyInput, Member, Person, ResidentDetail, ResidentState,
     StoredFamily, StoredMember,
     check::{
-        MEMBERS_MAX, check_elsewhere, check_head, check_ids, check_numbers, check_rt, checked,
-        lock_numbers, taken, valid,
+        MEMBERS_MAX, check_elsewhere, check_head, check_ids, check_numbers, check_rt, check_rt_of,
+        checked, lock_numbers, taken, valid,
     },
     family_of, resident_in,
     store::{
@@ -411,8 +411,9 @@ async fn delete_family(
 /// 404 `resident_not_found`; 409 `head_must_stay` for the head of others who
 /// stay, `stale_write` when `updated_at` is not that of the Family they leave,
 /// or `population_locked`; 422 `validation_failed` (field `family_id`, codes
-/// `family_not_found`, `invalid`, `too_many_items`; field `relationship`,
-/// codes `head_twice`, `head_missing`); 403 `resident_data_mode_mismatch`.
+/// `family_not_found`, `invalid`, `too_many_items`; field `rt_id`, code
+/// `rt_inactive`; field `relationship`, codes `head_twice`, `head_missing`);
+/// 403 `resident_data_mode_mismatch`.
 pub async fn transfer(
     db: &PgPool,
     mode: Mode,
@@ -428,6 +429,8 @@ pub async fn transfer(
     if from == to {
         return Err(one("family_id", "invalid"));
     }
+    let mut errors = Vec::new();
+    let rt = check_rt_of(&mut tx, to, &mut errors).await?;
     // Both at once and by id, so two transfers cannot wait for each other.
     sqlx::query_scalar!(
         "SELECT id FROM families WHERE id = ANY($1) ORDER BY id FOR UPDATE",
@@ -447,6 +450,11 @@ pub async fn transfer(
     let Some(joined) = read(&mut tx, to).await? else {
         return Err(one("family_id", "family_not_found"));
     };
+    // It moved after its RT was looked at.
+    if rt != Some(joined.card.rt_id) {
+        return Err(ApiError::Conflict("stale_write"));
+    }
+    valid(errors)?;
     let others_stay = left
         .members
         .iter()

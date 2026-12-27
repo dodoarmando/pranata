@@ -1,0 +1,48 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT date_part('year', age($2::date::timestamp, birth_date::timestamp))::int AS age,\n                education, occupation\n         FROM residents WHERE id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "age",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "education",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "education"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "occupation",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "occupation"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Date"
+      ]
+    },
+    "nullable": [
+      null,
+      true,
+      true
+    ]
+  },
+  "hash": "cc604675402985f61d41ec55c8e2372bf90cb36a4a2e7603f2734bf78c5cc4bf"
+}

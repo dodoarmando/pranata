@@ -157,9 +157,9 @@ pub async fn reveal_resident(
         (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Resident (code resident_not_found)", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The Baseline is locked (code population_locked), the Family they leave changed since it was read (code stale_write), or they are the head of others who stay (code head_must_stay)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The Baseline is locked (code population_locked), one of the two Families changed since it was read (code stale_write), or they are the head of others who stay (code head_must_stay)", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Invalid fields (code validation_failed; field family_id, codes family_not_found, invalid, too_many_items; field relationship, codes head_twice, head_missing)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid fields (code validation_failed; field family_id, codes family_not_found, invalid, too_many_items; field rt_id, code rt_inactive; field relationship, codes head_twice, head_missing)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn transfer_resident(

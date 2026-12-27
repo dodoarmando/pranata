@@ -21,7 +21,7 @@ use crate::{
     http::{
         json::ApiJson,
         passkeys,
-        session_cookie::{SessionInfo, SignedIn, begin_session, no_store},
+        session_cookie::{SessionInfo, SignedIn, begin_session, no_store, population_locked},
     },
     ids::UserId,
     village,
@@ -234,7 +234,10 @@ pub async fn get_me(
     session: AuthSession,
 ) -> Result<impl IntoResponse, ApiError> {
     let sudo_until = session.sudo_until(state.clock.now());
-    let setup_required = village::setup_required(&mut *state.db.acquire().await?).await?;
+    let mut conn = state.db.acquire().await?;
+    let setup_required = village::setup_required(&mut conn).await?;
+    let resident_data = state.config.resident_data;
+    let population_locked = population_locked(&mut conn, resident_data).await?;
     Ok((
         no_store(),
         Json(SessionInfo {
@@ -242,7 +245,8 @@ pub async fn get_me(
             csrf_token: session.csrf_token,
             sudo_until,
             setup_required,
-            resident_data: state.config.resident_data,
+            resident_data,
+            population_locked,
         }),
     ))
 }

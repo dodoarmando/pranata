@@ -306,6 +306,25 @@ pub(in crate::population) async fn check_rt(
     Ok(())
 }
 
+/// As [`check_rt`], for the RT of a Family that someone joins. The answer is
+/// that RT, or `None` when there is no such Family. Call it before the Family
+/// is locked, and see under that lock that the Family is still there.
+pub(in crate::population) async fn check_rt_of(
+    conn: &mut PgConnection,
+    family: FamilyId,
+    errors: &mut Vec<FieldError>,
+) -> Result<Option<RegionUnitId>, ApiError> {
+    let rt = sqlx::query_scalar!("SELECT rt_id FROM families WHERE id = $1", family.0)
+        .fetch_optional(&mut *conn)
+        .await
+        .context("reading the RT of the family")?
+        .map(RegionUnitId);
+    if let Some(rt) = rt {
+        check_rt(conn, rt, errors).await?;
+    }
+    Ok(rt)
+}
+
 /// Key of the advisory lock that serialises the saves that hold a number:
 /// "NIKS" in the high half, as the other keys are told apart.
 const NUMBERS_LOCK_KEY: i64 = 0x4e49_4b53_0000_0000;

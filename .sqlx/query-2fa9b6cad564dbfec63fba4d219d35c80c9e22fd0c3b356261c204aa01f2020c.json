@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE population_state SET locked_at = NULL, locked_by = NULL, first_month = NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "2fa9b6cad564dbfec63fba4d219d35c80c9e22fd0c3b356261c204aa01f2020c"
+}

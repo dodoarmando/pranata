@@ -1260,6 +1260,53 @@ async fn an_rt_closed_meanwhile_is_refused(pool: PgPool) {
     assert_error(&reply, "rt_id", "rt_inactive");
 }
 
+/// Nobody joins a Family whose RT is closed, which only a direct write can
+/// leave behind.
+#[sqlx::test]
+async fn a_transfer_into_a_closed_rt_is_refused(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let from = h.save(&admin, &family(&h).await).await;
+    let to = h.save(&admin, &neighbours(&h).await).await;
+    sqlx::query("UPDATE region_units SET is_active = false WHERE id = $1")
+        .bind(uuid(&json!({"id": to["place"]["rt_id"]})))
+        .execute(&h.pool)
+        .await
+        .unwrap();
+    let reply = transfer(&h, &admin, &from["members"][1], &from, &to, "relative").await;
+    assert_error(&reply, "rt_id", "rt_inactive");
+    let reply = h.get(&path(&from), &admin).await;
+    assert_eq!(reply.body, from);
+}
+
+/// The RT is looked at before the Families are held, so a transfer waits for
+/// one that is being closed and holds neither Family meanwhile.
+#[sqlx::test]
+async fn a_transfer_waits_for_an_rt_that_is_being_closed(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let from = h.save(&admin, &family(&h).await).await;
+    let to = h.save(&admin, &neighbours(&h).await).await;
+    let mut closing = h.pool.begin().await.unwrap();
+    sqlx::query("UPDATE region_units SET is_active = false WHERE id = $1")
+        .bind(uuid(&json!({"id": to["place"]["rt_id"]})))
+        .execute(&mut *closing)
+        .await
+        .unwrap();
+    let (reply, ()) = tokio::join!(
+        transfer(&h, &admin, &from["members"][1], &from, &to, "relative"),
+        async {
+            common::wait_for_a_lock_wait(&h.pool).await;
+            sqlx::query("SELECT id FROM families FOR UPDATE NOWAIT")
+                .execute(&mut *closing)
+                .await
+                .expect("the transfer holds no Family yet");
+            closing.commit().await.unwrap();
+        }
+    );
+    assert_error(&reply, "rt_id", "rt_inactive");
+}
+
 /// A NIK or family card number typed into free text would be shown and printed
 /// unmasked (D-68, D-77).
 #[sqlx::test]
