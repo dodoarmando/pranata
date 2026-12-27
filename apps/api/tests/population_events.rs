@@ -13,7 +13,7 @@ use population_harness::{
 };
 use pranata::{
     ids::ResidentId,
-    population::recap::{Month, facts::facts, recap},
+    population::recap::{Four, Month, MonthRecap, facts::facts, recap},
 };
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -145,12 +145,48 @@ impl Village {
         })
     }
 
+    /// Every open month until today.
+    async fn months(&self) -> Vec<MonthRecap> {
+        let mut conn = self.h.pool.acquire().await.unwrap();
+        let facts = facts(&mut conn).await.unwrap();
+        recap(&facts, Month::of(self.today())).unwrap()
+    }
+
+    /// What each open month counts in each Hamlet, as [`row`] writes it.
+    async fn rows(&self) -> Vec<(String, [i64; 6])> {
+        let hamlets: Vec<(Uuid, String)> = sqlx::query_as(
+            "SELECT id, name FROM region_units WHERE level = 'hamlet' ORDER BY name",
+        )
+        .fetch_all(&self.h.pool)
+        .await
+        .unwrap();
+        let sum = |four: &Four| four.wna_l + four.wna_p + four.wni_l + four.wni_p;
+        let mut rows = Vec::new();
+        for month in self.months().await {
+            let last = month.month.last_day();
+            for (hamlet, name) in &hamlets {
+                let Some(row) = month.rows.get(hamlet) else {
+                    continue;
+                };
+                let counts = [
+                    &row.opening.people,
+                    &row.born,
+                    &row.arrived,
+                    &row.died,
+                    &row.left,
+                    &row.closing.people,
+                ];
+                let name = format!("{}-{:02} {name}", last.year(), u8::from(last.month()));
+                rows.push((name, counts.map(sum)));
+            }
+        }
+        rows
+    }
+
     /// The newest open month closes with everyone who lives here now, in the
     /// Hamlet of their Family.
     async fn agrees(&self) {
-        let mut conn = self.h.pool.acquire().await.unwrap();
-        let facts = facts(&mut conn).await.unwrap();
-        let months = recap(&facts, Month::of(self.today())).unwrap();
+        let months = self.months().await;
         let closing = months.last().unwrap();
         let counted: BTreeMap<Uuid, (Uuid, Uuid, String, String)> = closing
             .people
@@ -169,7 +205,7 @@ impl Village {
              JOIN region_units rw ON rw.id = rt.parent_id
              WHERE r.state = 'active'",
         )
-        .fetch_all(&mut *conn)
+        .fetch_all(&self.h.pool)
         .await
         .unwrap();
         let there: BTreeMap<_, _> = rows
@@ -179,9 +215,7 @@ impl Village {
         assert_eq!(counted, there);
         for month in &months {
             for row in month.rows.values() {
-                let four = |four: &pranata::population::recap::Four| {
-                    [four.wna_l, four.wna_p, four.wni_l, four.wni_p]
-                };
+                let four = |four: &Four| [four.wna_l, four.wna_p, four.wni_l, four.wni_p];
                 for column in 0..4 {
                     assert_eq!(
                         four(&row.opening.people)[column]
@@ -252,6 +286,12 @@ fn person(name: &str, relationship: &str) -> Value {
 
 fn line(name: &str, state: &str, relationship: &str) -> (String, String, String) {
     (name.to_owned(), state.to_owned(), relationship.to_owned())
+}
+
+/// One Hamlet in one month: how many people there are when it opens, are born,
+/// arrive, die, leave, and are there when it closes.
+fn row(name: &str, people: [i64; 6]) -> (String, [i64; 6]) {
+    (name.to_owned(), people)
 }
 
 #[track_caller]
@@ -349,7 +389,8 @@ async fn a_birth_adds_one_child(pool: PgPool) {
 #[sqlx::test]
 async fn a_repeated_save_is_one_event(pool: PgPool) {
     let v = Village::new(pool).await;
-    repeats(&v, "births", &v.birth("2026-11-20").await, 5).await;
+    let birth = v.birth("2026-11-20").await;
+    repeats(&v, "births", &birth, 5).await;
     let joining = v
         .joining("2026-11-20", json!([person("Tini", "relative")]))
         .await;
@@ -359,6 +400,15 @@ async fn a_repeated_save_is_one_event(pool: PgPool) {
     let mut departure = v.departure(&v.couple, "2026-11-20").await;
     departure["residents"] = json!([v.couple["members"][2]["id"]]);
     repeats(&v, "departures", &departure, 4).await;
+
+    // The Family changed since, so these forms are out of date; they are still
+    // the saves that made their change.
+    for (kind, body) in [("births", &birth), ("arrivals", &joining)] {
+        let reply = v.send(kind, body).await;
+        assert_eq!(reply.status, StatusCode::OK, "{kind}: {}", reply.body);
+        assert_eq!(reply.body["id"], body["header"]["id"], "{kind}");
+    }
+    assert_eq!(v.count("SELECT count(*) FROM population_changes").await, 4);
 }
 
 /// Send `body` twice at once and once more; then with other content.
@@ -848,6 +898,15 @@ async fn dates_have_an_order(pool: PgPool) {
     v.record("departures", &gone).await;
     let death = v.death(&v.couple, 2, "2026-11-15").await;
     v.record("deaths", &death).await;
+    // The birth of October is late, and 30 November and 1 December are apart.
+    assert_eq!(
+        v.rows().await,
+        [
+            row("2026-11 Mawar", [3, 1, 1, 1, 0, 4]),
+            row("2026-11 Melati", [1, 0, 0, 0, 1, 0]),
+            row("2026-12 Mawar", [4, 1, 1, 0, 2, 4]),
+        ]
+    );
 }
 
 /// An arrival that brings an emptied Family to another RT: `recap` cannot tell
@@ -894,10 +953,97 @@ async fn an_emptied_family_moves_after_it_was_emptied(pool: PgPool) {
     .await;
     assert_too_early(&v.send("arrivals", &form).await, &moved);
 
-    // Where it is, it moves nobody, so its people's dates do not matter.
-    let form = used_again(melati, "2026-11-05").await;
+    // Where it is now, it is not moved again. Before it came there, an Arrival
+    // would still count where it was then.
+    let form = used_again(melati, "2026-12-09").await;
+    assert_too_early(&v.send("arrivals", &form).await, &moved);
+    let form = used_again(melati, "2026-12-10").await;
     let again = v.record("arrivals", &form).await;
     assert_eq!(again["families"][0]["created"], false);
+    assert_eq!(
+        v.rows().await,
+        [
+            row("2026-11 Mawar", [3, 0, 0, 0, 1, 2]),
+            row("2026-11 Melati", [1, 0, 0, 0, 0, 1]),
+            row("2026-12 Mawar", [2, 0, 0, 0, 2, 0]),
+            row("2026-12 Melati", [1, 0, 2, 0, 1, 2]),
+            row("2027-01 Melati", [2, 0, 0, 0, 0, 2]),
+        ]
+    );
+}
+
+/// A Family that never moved is used again where it always was: also before the
+/// last one left it, the recap counts everyone in the right Hamlet.
+#[sqlx::test]
+async fn an_emptied_family_that_stays_is_used_at_any_date(pool: PgPool) {
+    let mut v = Village::new(pool).await;
+    v.later(datetime!(2027-01-20 03:00 UTC)).await;
+    let all = v.departure(&v.couple, "2026-12-10").await;
+    v.record("departures", &all).await;
+    let mut form = v.arrival(3, "2026-11-05").await;
+    form["family"]["new"]["card_number"] = CARD.into();
+    let again = v.record("arrivals", &form).await;
+    assert_eq!(again["families"][0]["family"]["id"], v.couple["id"]);
+    assert_eq!(again["families"][0]["place_after"], Value::Null);
+    assert_eq!(
+        v.rows().await,
+        [
+            row("2026-11 Mawar", [3, 0, 1, 0, 0, 4]),
+            row("2026-11 Melati", [1, 0, 0, 0, 0, 1]),
+            row("2026-12 Mawar", [4, 0, 0, 0, 3, 1]),
+            row("2026-12 Melati", [1, 0, 0, 0, 0, 1]),
+            row("2027-01 Mawar", [1, 0, 0, 0, 0, 1]),
+            row("2027-01 Melati", [1, 0, 0, 0, 0, 1]),
+        ]
+    );
+}
+
+/// An Arrival used an emptied Family again in another Hamlet. Who enters it with
+/// an earlier date would count where the Family of others once was.
+#[sqlx::test]
+async fn nobody_enters_a_family_before_it_was_used_again_elsewhere(pool: PgPool) {
+    let mut v = Village::new(pool).await;
+    v.later(datetime!(2027-01-20 03:00 UTC)).await;
+    let all = v.departure(&v.couple, "2026-11-10").await;
+    v.record("departures", &all).await;
+    let mut form = v.arrival(1, "2026-12-20").await;
+    form["family"]["new"]["card_number"] = CARD.into();
+    form["family"]["new"]["rt_id"] = json!(v.h.rt(2, 1).await);
+    let moved = v.record("arrivals", &form).await;
+
+    let entering = async |on: &str| {
+        let members = json!([person("Tuti", "relative")]);
+        [
+            ("births", v.birth(on).await),
+            ("arrivals", v.joining(on, members).await),
+        ]
+    };
+    for on in ["2026-11-28", "2026-12-19"] {
+        for (kind, body) in entering(on).await {
+            assert_too_early(&v.send(kind, &body).await, &moved);
+        }
+    }
+    let [(_, birth), _] = entering("2026-12-20").await;
+    v.record("births", &birth).await;
+    let [_, (_, joining)] = entering("2026-12-20").await;
+    v.record("arrivals", &joining).await;
+    assert_eq!(
+        v.rows().await,
+        [
+            row("2026-11 Mawar", [3, 0, 0, 0, 3, 0]),
+            row("2026-11 Melati", [1, 0, 0, 0, 0, 1]),
+            row("2026-12 Melati", [1, 1, 2, 0, 0, 4]),
+            row("2027-01 Melati", [4, 0, 0, 0, 0, 4]),
+        ]
+    );
+
+    // A Family that moves takes its people along, so an Internal Move binds
+    // nobody: they were where it was.
+    v.run("UPDATE population_changes SET kind = 'move' WHERE happened_on = '2026-12-20' AND kind = 'arrival'")
+        .await;
+    let [(_, birth), _] = entering("2026-11-28").await;
+    v.record("births", &birth).await;
+    assert_eq!(v.rows().await[0], row("2026-11 Mawar", [3, 1, 0, 0, 3, 1]));
 }
 
 /// The Family came into being with the change that made it, wherever it went
@@ -913,6 +1059,13 @@ async fn a_family_is_not_used_before_it_came_into_being(pool: PgPool) {
     let mut form = v.arrival(2, "2026-11-19").await;
     form["family"]["new"]["card_number"] = "9999990101200002".into();
     assert_too_early(&v.send("arrivals", &form).await, &founded);
+    assert_eq!(
+        v.rows().await,
+        [
+            row("2026-11 Mawar", [3, 0, 1, 0, 1, 3]),
+            row("2026-11 Melati", [1, 0, 0, 0, 0, 1]),
+        ]
+    );
 }
 
 #[sqlx::test]

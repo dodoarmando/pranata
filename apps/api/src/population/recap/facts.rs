@@ -148,7 +148,8 @@ async fn moved_people(
 }
 
 /// The Families that each of `changes` brought to another RT. One that is only
-/// used again where it was moves nobody, whatever its date.
+/// used again where it is now is not among them, so whoever arrives in it counts
+/// where it was on that date.
 async fn moved_families(
     conn: &mut PgConnection,
     changes: &[Uuid],
