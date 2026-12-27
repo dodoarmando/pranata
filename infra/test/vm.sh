@@ -373,8 +373,10 @@ YAML
 
     section "a run that stops before it formats the volume can be repeated"
     # In place of cryptsetup, so that the role itself has made the volume's file.
+    # It reads the passphrase first: Ansible sees a broken pipe (32) otherwise.
     on_vm sudo tee /usr/local/sbin/cryptsetup >/dev/null <<'SH'
 #!/bin/sh
+cat >/dev/null
 echo "vm.sh lets the run stop here" >&2
 exit 1
 SH
