@@ -1,7 +1,8 @@
 mod common;
 
 use pranata::audit::{AuditAction, FieldChange, NewAuditEntry, diff, record};
-use pranata::ids::UserId;
+use pranata::ids::{ResidentId, UserId};
+use pranata::population::history;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
@@ -70,6 +71,69 @@ async fn record_with_actor_stores_it(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(stored, Some(actor.0));
+}
+
+/// A resident reads which Role handled their data then (D-94), not the one the
+/// User holds now. An entry of before this was stored tells today's.
+#[sqlx::test]
+async fn an_entry_keeps_the_role_of_its_time(pool: PgPool) {
+    let role = async |name: &str| {
+        sqlx::query_scalar!("INSERT INTO roles (name) VALUES ($1) RETURNING id", name)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+    };
+    let (operator, treasurer) = (role("Operator").await, role("Bendahara").await);
+    let actor = sqlx::query_scalar!(
+        r#"INSERT INTO users (username, display_name, role_id) VALUES ('petugas', 'Petugas', $1)
+           RETURNING id AS "id: UserId""#,
+        operator
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let resident = ResidentId(uuid::Uuid::new_v4());
+    let mut conn = pool.acquire().await.unwrap();
+    for actor in [Some(actor), None] {
+        let entry = NewAuditEntry {
+            actor,
+            residents: &[resident],
+            ..entry()
+        };
+        record(&mut conn, entry).await.unwrap();
+    }
+    sqlx::query!(
+        "UPDATE users SET role_id = $2 WHERE id = $1",
+        actor.0,
+        treasurer
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query!(
+        "UPDATE roles SET name = 'Operator lama' WHERE id = $1",
+        operator
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let stored = sqlx::query_scalar!("SELECT actor_role FROM audit_entries ORDER BY id")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(stored, [Some("Operator".to_owned()), None]);
+    let told = async |conn: &mut sqlx::PgConnection| -> Vec<Option<String>> {
+        let lines = history::of(conn, resident).await.unwrap();
+        lines.into_iter().map(|line| line.role).collect()
+    };
+    assert_eq!(told(&mut conn).await, [Some("Operator".to_owned()), None]);
+
+    sqlx::query!("UPDATE audit_entries SET actor_role = NULL")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(told(&mut conn).await, [Some("Bendahara".to_owned()), None]);
 }
 
 #[sqlx::test]

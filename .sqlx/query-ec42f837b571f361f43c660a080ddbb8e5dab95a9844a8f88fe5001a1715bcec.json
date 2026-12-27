@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE audit_entries SET actor_role = NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "ec42f837b571f361f43c660a080ddbb8e5dab95a9844a8f88fe5001a1715bcec"
+}

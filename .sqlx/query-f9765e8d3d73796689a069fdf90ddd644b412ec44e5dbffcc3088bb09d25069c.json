@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT e.at, e.summary, e.changes, r.name AS \"role?\"\n           FROM audit_entries e\n           LEFT JOIN users u ON u.id = e.actor\n           LEFT JOIN roles r ON r.id = u.role_id\n           WHERE e.resident_ids @> ARRAY[$1::uuid]\n           ORDER BY e.at, e.id",
+  "query": "SELECT e.at, e.summary, e.changes, COALESCE(e.actor_role, r.name) AS role\n           FROM audit_entries e\n           LEFT JOIN users u ON u.id = e.actor\n           LEFT JOIN roles r ON r.id = u.role_id\n           WHERE e.resident_ids @> ARRAY[$1::uuid]\n           ORDER BY e.at, e.id",
   "describe": {
     "columns": [
       {
@@ -38,14 +38,9 @@
       },
       {
         "ordinal": 3,
-        "name": "role?",
+        "name": "role",
         "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "roles",
-            "name": "name"
-          }
-        }
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -57,8 +52,8 @@
       false,
       false,
       false,
-      false
+      null
     ]
   },
-  "hash": "d170ca0fedb09ad705438dbbd1806bfc6b8ced02faeb2b6f369c53c3ed0213bd"
+  "hash": "f9765e8d3d73796689a069fdf90ddd644b412ec44e5dbffcc3088bb09d25069c"
 }

@@ -680,10 +680,13 @@ async fn the_history_follows_a_person_into_another_family(pool: PgPool) {
         .await
         .unwrap();
     let other = h.admin().await;
-    sqlx::query("UPDATE audit_entries SET actor = NULL WHERE summary = 'Created family'")
-        .execute(&h.pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "UPDATE audit_entries SET actor = NULL, actor_role = NULL
+         WHERE summary = 'Created family'",
+    )
+    .execute(&h.pool)
+    .await
+    .unwrap();
 
     let text = text_of(&record_of(&h, &other, &id).await);
     for expected in ["Sistem", "Operator Desa", "Dipindahkan ke keluarga lain"] {

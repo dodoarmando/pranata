@@ -1,8 +1,9 @@
 //! What was done with one Resident's data (D-94), read from the Audit Log and
 //! put into words for them. An entry about a Family or a print names many
 //! people, so the words say only what is true of each of them and nothing
-//! about the others. A User appears as the Role they hold today, never by
-//! name; the log has the name.
+//! about the others. A User appears as the Role they held then, never by name;
+//! the log has the name. Entries of release 0.11.0 and before did not keep the
+//! Role, so they tell the one held today.
 
 use anyhow::Context;
 use serde_json::Value;
@@ -27,7 +28,7 @@ pub struct HistoryLine {
 /// Fails when the query fails.
 pub async fn of(db: &mut PgConnection, resident: ResidentId) -> anyhow::Result<Vec<HistoryLine>> {
     let entries = sqlx::query!(
-        r#"SELECT e.at, e.summary, e.changes, r.name AS "role?"
+        r#"SELECT e.at, e.summary, e.changes, COALESCE(e.actor_role, r.name) AS role
            FROM audit_entries e
            LEFT JOIN users u ON u.id = e.actor
            LEFT JOIN roles r ON r.id = u.role_id
