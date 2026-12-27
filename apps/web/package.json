@@ -42,7 +42,7 @@
 		"@playwright/test": "^1.65.1",
 		"@rsbuild/core": "^2.3.3",
 		"@rsbuild/plugin-react": "^2.1.1",
-		"@rstest/core": "^0.12.6",
+		"@rstest/core": "^1.0.0",
 		"@size-limit/file": "^14.3.0",
 		"@tailwindcss/postcss": "^4.3.5",
 		"@tanstack/router-plugin": "^1.170.0",
