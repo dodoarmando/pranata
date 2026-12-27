@@ -168,6 +168,12 @@ impl MonthRecap {
         }
     }
 
+    /// Which changes it counted; `true` for a void.
+    fn counted(&self) -> Vec<(ChangeId, bool)> {
+        let changes = self.changes.iter();
+        changes.map(|change| (change.id, change.void)).collect()
+    }
+
     fn notes(&self, hamlet: Uuid) -> Vec<String> {
         let name = |id| {
             if id == MAWAR {
@@ -284,7 +290,7 @@ fn each_event_has_a_column_of_its_own() {
         assert_eq!(recap.moved(MAWAR), expected, "{kind:?}");
         assert_eq!(recap.moved(MELATI), Row::default(), "{kind:?}");
         assert_eq!(recap.notes(MAWAR), [""; 0], "{kind:?}");
-        assert_eq!(recap.changes, [(facts.changes[0].id, false)]);
+        assert_eq!(recap.counted(), [(facts.changes[0].id, false)]);
     }
 }
 
@@ -307,6 +313,20 @@ fn a_move_between_hamlets_is_in_both_rows() {
     assert_eq!(recap.notes(MELATI), ["2 orang pindah dari Dusun Mawar"]);
     assert_eq!(recap.families(MAWAR), (2, 1));
     assert_eq!(recap.families(MELATI), (1, 2));
+    // Both went along with their Family.
+    let movements = [HUSBAND, WIFE].map(|resident| {
+        let before = facts.book[&resident];
+        let after = Counted {
+            hamlet: MELATI,
+            ..before
+        };
+        Movement {
+            resident,
+            before: Some(before),
+            after: Some(after),
+        }
+    });
+    assert_eq!(recap.changes[0].movements, movements);
 }
 
 #[test]
@@ -470,6 +490,36 @@ fn corrected_and_then_left_in_one_month() {
 }
 
 #[test]
+fn a_movement_tells_how_someone_was_counted() {
+    let mut facts = village();
+    facts.correct_sex(HUSBAND, Sex::Female, date!(2027 - 04 - 07));
+    facts.correct_citizenship(HUSBAND, Citizenship::Wna, date!(2027 - 04 - 07));
+    facts.change(
+        ChangeKind::Death,
+        date!(2027 - 04 - 20),
+        &[(HUSBAND, Some(COUPLE), None)],
+    );
+    let recap = facts.april();
+    // As the book has them, like the column of the recap.
+    let death = CountedChange {
+        id: facts.changes[0].id,
+        void: false,
+        movements: vec![Movement {
+            resident: HUSBAND,
+            before: Some(Counted {
+                family: COUPLE,
+                hamlet: MAWAR,
+                sex: Sex::Male,
+                citizenship: Citizenship::Wni,
+            }),
+            after: None,
+        }],
+    };
+    assert_eq!(recap.changes, [death]);
+    assert_eq!(recap.moved(MAWAR).died, ONE_MAN);
+}
+
+#[test]
 fn who_comes_back_enters_as_recorded_now() {
     let mut facts = village();
     facts.correct_sex(HUSBAND, Sex::Female, date!(2027 - 04 - 07));
@@ -521,7 +571,13 @@ fn a_counted_death_that_is_voided() {
         recap.notes(MAWAR),
         ["Pembatalan 1 kematian tanggal 05-03-2027"]
     );
-    assert_eq!(recap.changes, [(facts.changes[0].id, true)]);
+    assert_eq!(recap.counted(), [(facts.changes[0].id, true)]);
+    let back = Movement {
+        resident: HUSBAND,
+        before: None,
+        after: Some(village().book[&HUSBAND]),
+    };
+    assert_eq!(recap.changes[0].movements, [back]);
 }
 
 #[test]
@@ -700,6 +756,21 @@ fn an_emptied_family_is_used_again_elsewhere() {
     assert_eq!(recap.moved(MAWAR).arrived, ONE_WOMAN);
     // Nobody lived there and nothing happened there.
     assert!(!recap.rows.contains_key(&MELATI));
+}
+
+#[test]
+fn who_turns_out_not_to_have_left_goes_along_with_their_family() {
+    let mut facts = village();
+    let on = date!(2027 - 04 - 05);
+    facts.change(ChangeKind::Departure, on, &[(ALONE, Some(SINGLE), None)]);
+    facts.void();
+    // Recorded while nobody was left in that Family.
+    let change = facts.change(ChangeKind::Arrival, on, &[(OTHER, None, Some(SINGLE))]);
+    change.families.push((SINGLE, MELATI, MAWAR));
+    facts.family_hamlets.insert(SINGLE, MAWAR);
+    let recap = facts.april();
+    assert_eq!(recap.moved(MELATI).left, ONE_WOMAN);
+    assert_eq!(recap.notes(MAWAR), ["1 orang pindah dari Dusun Melati"]);
 }
 
 #[test]

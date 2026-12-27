@@ -286,6 +286,13 @@ impl Recorded {
         self.families.iter().any(|(id, ..)| *id == family)
     }
 
+    /// It took someone out of that Family.
+    fn takes_from(&self, family: usize) -> bool {
+        self.people
+            .iter()
+            .any(|(_, before, after)| *before == Some(family) && before != after)
+    }
+
     /// Someone enters, leaves or stays in that Family with it.
     fn touches(&self, family: usize) -> bool {
         let it = Some(family);
@@ -395,7 +402,8 @@ impl World {
 
     /// Record a change `back` days ago, or on the first day the rules of D-80
     /// allow: not before the newest change of anyone it concerns, not before a
-    /// Family it needs came into being or was last moved.
+    /// Family it needs came into being or was last moved. An Arrival that brings
+    /// an emptied Family to another RT is not before the last one left it.
     fn record(
         &mut self,
         kind: ChangeKind,
@@ -417,7 +425,9 @@ impl World {
                     .created
                     .is_some_and(|family| entered.contains(&family))
                     || families.iter().any(|(family, ..)| {
-                        recorded.moves(*family) || recorded.created == Some(*family)
+                        recorded.moves(*family)
+                            || recorded.created == Some(*family)
+                            || kind == ChangeKind::Arrival && recorded.takes_from(*family)
                     })
             })
             .map(|recorded| recorded.change.happened_on);
@@ -786,11 +796,12 @@ impl Office {
         let recap = before[0].clone();
         for recorded in &mut world.log {
             let change = &mut recorded.change;
-            if recap.changes.contains(&(change.id, false)) {
-                change.counted_in = Some(recap.month);
-            }
-            if recap.changes.contains(&(change.id, true)) {
-                change.void.as_mut().unwrap().counted_in = Some(recap.month);
+            for counted in recap.changes.iter().filter(|one| one.id == change.id) {
+                if counted.void {
+                    change.void.as_mut().unwrap().counted_in = Some(recap.month);
+                } else {
+                    change.counted_in = Some(recap.month);
+                }
             }
         }
         self.stored.push(Stored {
@@ -863,10 +874,64 @@ impl Office {
         }
     }
 
+    /// The movements of a month lead from the people it opened with to those it
+    /// closed with; only sex and citizenship also change by a correction.
+    fn check_movements(&self, open: &[MonthRecap]) {
+        let last = self.stored.last();
+        let mut opening = last.map_or(&self.baseline, |month| &month.recap.people);
+        for month in open {
+            let mut there = opening.clone();
+            for movement in month.changes.iter().flat_map(|change| &change.movements) {
+                let before = match movement.after {
+                    Some(after) => there.insert(movement.resident, after),
+                    None => there.remove(&movement.resident),
+                };
+                assert_eq!(before, movement.before, "{movement:?}");
+            }
+            let place =
+                |(who, person): (&ResidentId, &Counted)| (*who, person.family, person.hamlet);
+            assert!(there.iter().map(place).eq(month.people.iter().map(place)));
+            opening = &month.people;
+        }
+    }
+
+    /// An Arrival that brings an emptied Family to another RT takes along nobody
+    /// who had left it by then: their leaving counts in no later month.
+    fn check_arrivals(world: &World, open: &[MonthRecap]) {
+        for month in open {
+            for counted in &month.changes {
+                let mut log = world.log.iter();
+                let at = log.position(|recorded| recorded.change.id == counted.id);
+                let (earlier, arrival) = (&world.log[..at.unwrap()], &world.log[at.unwrap()]);
+                if counted.void || arrival.change.kind != ChangeKind::Arrival {
+                    continue;
+                }
+                for movement in &counted.movements {
+                    let Some(before) = movement.before else {
+                        continue;
+                    };
+                    let leaves_later = |recorded: &Recorded| {
+                        let mut people = recorded.change.people.iter();
+                        people.any(|(who, from, to)| {
+                            *who == movement.resident && from != to && *from == Some(before.family)
+                        }) && World::counts_in(&recorded.change, open[0].month)
+                            .is_some_and(|(at, _)| at > month.month)
+                    };
+                    assert!(
+                        !earlier.iter().any(leaves_later),
+                        "{movement:?} with {arrival:?}"
+                    );
+                }
+            }
+        }
+    }
+
     /// Everything that must hold after every step.
     fn check(&self, world: &World) {
         let open = self.open(world);
         self.check_values(world, &open);
+        self.check_movements(&open);
+        Self::check_arrivals(world, &open);
         let stored = self.stored.iter().map(|month| &month.recap);
         let months: Vec<MonthRecap> = stored.chain(&open).cloned().collect();
         adds_up(&months);
@@ -891,7 +956,10 @@ impl Office {
         // did, and otherwise neither does.
         let mut counted = HashSet::new();
         for change in months.iter().flat_map(|month| &month.changes) {
-            assert!(counted.insert(*change), "{change:?} counts twice");
+            assert!(
+                counted.insert((change.id, change.void)),
+                "{change:?} counts twice"
+            );
         }
         let expected = world.log.iter().flat_map(|recorded| {
             let change = &recorded.change;
