@@ -1,7 +1,11 @@
 ---
+# From GitHub, not from galaxy.ansible.com: when Galaxy is down, nobody can
+# provision, deploy or test. Tags are the released versions.
 collections:
-  - name: ansible.posix
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
     version: 2.2.2
   # Connection plugin for the infra test container.
-  - name: containers.podman
+  - name: https://github.com/containers/ansible-podman-collections.git
+    type: git
     version: 1.21.2
