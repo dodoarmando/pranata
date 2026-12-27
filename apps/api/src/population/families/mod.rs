@@ -215,6 +215,7 @@ pub(in crate::population) struct Member {
 }
 
 /// A member as stored.
+#[derive(Clone)]
 pub(in crate::population) struct StoredMember {
     pub(in crate::population) id: ResidentId,
     pub(in crate::population) position: i16,
@@ -222,6 +223,9 @@ pub(in crate::population) struct StoredMember {
     nik_mismatch: bool,
     /// The fields of `person` whose stored value this release does not know.
     unknown_fields: Vec<&'static str>,
+    /// When each was last corrected after the lock.
+    pub(in crate::population) sex_corrected_on: Option<Date>,
+    pub(in crate::population) citizenship_corrected_on: Option<Date>,
     pub(in crate::population) person: Person,
 }
 

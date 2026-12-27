@@ -48,7 +48,9 @@ CREATE TABLE population_change_residents (
     relationship_before text,
     relationship_after text NOT NULL,
     position_before smallint,
-    -- The fields that a return wrote over, as they were.
+    -- The fields that a return wrote over, as they were. With a sex or
+    -- citizenship goes its date in residents.*_corrected_on, null when it had
+    -- none.
     overwritten jsonb,
     PRIMARY KEY (change_id, resident_id),
     CONSTRAINT population_change_residents_before_is_whole

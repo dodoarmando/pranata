@@ -696,6 +696,12 @@ async fn an_arrival_joins_or_founds_a_family(pool: PgPool) {
 async fn someone_who_left_comes_back(pool: PgPool) {
     let v = Village::new(pool).await;
     let wagiyem = &v.couple["members"][1]["id"];
+    // Corrected once since the lock.
+    v.run(
+        "UPDATE residents SET citizenship = 'wna', citizenship_corrected_on = '2026-11-05'
+         WHERE name = 'Wagiyem'",
+    )
+    .await;
     let mut departure = v.departure(&v.couple, "2026-11-10").await;
     departure["residents"] = json!([wagiyem]);
     v.record("departures", &departure).await;
@@ -703,7 +709,7 @@ async fn someone_who_left_comes_back(pool: PgPool) {
     let mut form = v.arrival(2, "2026-11-20").await;
     form["family"]["new"]["members"][0] = json!({
         "id": Uuid::new_v4(), "nik": WAGIYEM, "name": "Wagiyem Lestari", "sex": "female",
-        "relationship": "head", "birth_date": "1983-07-15", "citizenship": "wna",
+        "relationship": "head", "birth_date": "1983-07-15", "citizenship": "wni",
     });
     let reply = v.h.post(LOOKUP, &v.admin, json!({"nik": WAGIYEM})).await;
     assert_eq!(
@@ -741,36 +747,53 @@ async fn someone_who_left_comes_back(pool: PgPool) {
         v.members(&form["family"]["new"]["id"]).await,
         [line("Wagiyem Lestari", "active", "head")]
     );
-    let (overwritten, corrected): (Value, Option<String>) = sqlx::query_as(
-        "SELECT c.overwritten, r.citizenship_corrected_on::text
-         FROM population_change_residents c JOIN residents r ON r.id = c.resident_id
-         WHERE c.overwritten IS NOT NULL",
-    )
-    .fetch_one(&v.h.pool)
-    .await
-    .unwrap();
-    assert_eq!(
-        overwritten,
-        json!({"name": "Wagiyem", "citizenship": "wni"})
-    );
-    assert_eq!(corrected.as_deref(), Some("2026-11-25"));
+    // What a void puts back, with the date of the correction before; and when each
+    // was corrected now.
+    let stored = async |change: &Value| -> (Value, Option<String>, Option<String>) {
+        sqlx::query_as(
+            "SELECT c.overwritten, r.sex_corrected_on::text, r.citizenship_corrected_on::text
+             FROM population_change_residents c JOIN residents r ON r.id = c.resident_id
+             WHERE c.change_id = $1::text::uuid",
+        )
+        .bind(change["id"].as_str())
+        .fetch_one(&v.h.pool)
+        .await
+        .unwrap()
+    };
+    let today = Some("2026-11-25".to_owned());
+    let overwritten = json!({
+        "name": "Wagiyem", "citizenship": "wna", "citizenship_corrected_on": "2026-11-05",
+    });
+    assert_eq!(stored(&change).await, (overwritten, None, today.clone()));
 
     // She leaves her new Family and joins the old one, where she stands last.
     let leaving = v.departure(&form["family"]["new"], "2026-11-21").await;
     v.record("departures", &leaving).await;
-    let mut member = person("Wagiyem", "wife");
-    member["nik"] = WAGIYEM.into();
+    let mut member = form["family"]["new"]["members"][0].clone();
+    for (field, value) in [
+        ("sex", "male"),
+        ("relationship", "relative"),
+        ("citizenship", "wna"),
+    ] {
+        member[field] = value.into();
+    }
     let mut joining = v.joining("2026-11-22", json!([member])).await;
     joining["returning"] = json!([wagiyem]);
-    v.record("arrivals", &joining).await;
+    let change = v.record("arrivals", &joining).await;
     assert_eq!(
         v.members(&v.couple["id"]).await,
         [
             line("Sutrisno", "active", "head"),
             line("Budi", "active", "child"),
-            line("Wagiyem", "active", "wife"),
+            line("Wagiyem Lestari", "active", "relative"),
         ]
     );
+    // Her sex was never corrected before.
+    let overwritten = json!({
+        "sex": "female", "sex_corrected_on": null,
+        "citizenship": "wni", "citizenship_corrected_on": "2026-11-25",
+    });
+    assert_eq!(stored(&change).await, (overwritten, today.clone(), today));
 }
 
 #[sqlx::test]
