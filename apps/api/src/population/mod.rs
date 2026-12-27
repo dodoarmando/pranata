@@ -23,6 +23,7 @@ pub mod lists;
 pub mod numbers;
 pub mod prints;
 pub mod progress;
+pub mod recap;
 pub mod search;
 pub mod state;
 
