@@ -33,6 +33,8 @@ use uuid::Uuid;
 
 use crate::common::{self, FixedClock, test_state_with_clock};
 
+pub mod locked;
+
 const PASSWORD: &str = "correct horse battery";
 
 /// Where every population endpoint lies.

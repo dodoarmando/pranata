@@ -235,6 +235,19 @@ pub(in crate::population) fn check_known(members: &[MemberInput], errors: &mut V
     }
 }
 
+/// Nobody enters the Village before they were born.
+pub(in crate::population) fn check_born(
+    members: &[Member],
+    entered_on: Date,
+    errors: &mut Vec<FieldError>,
+) {
+    for (index, member) in members.iter().enumerate() {
+        if member.person.birth_date > Some(entered_on) {
+            errors.push(invalid(&at(index, "birth_date"), "invalid"));
+        }
+    }
+}
+
 /// People enter a Family: with them it fits on the form and has one head.
 pub(in crate::population) fn check_entry(
     stored: &[StoredMember],
