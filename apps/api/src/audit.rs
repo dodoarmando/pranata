@@ -214,7 +214,8 @@ pub struct NewAuditEntry<'a> {
     pub residents: &'a [ResidentId],
 }
 
-/// Append an entry. Call it with the transaction that carries the change.
+/// Append an entry, with the Role its actor holds now. Call it with the
+/// transaction that carries the change.
 ///
 /// # Errors
 /// Fails when the insert fails.
@@ -223,8 +224,11 @@ pub async fn record(conn: &mut PgConnection, entry: NewAuditEntry<'_>) -> Result
     let residents: Vec<Uuid> = entry.residents.iter().map(|resident| resident.0).collect();
     sqlx::query_scalar!(
         r#"INSERT INTO audit_entries
-               (actor, action, object_type, object_id, summary, changes, resident_ids)
-           VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id AS "id: AuditEntryId""#,
+               (actor, action, object_type, object_id, summary, changes, resident_ids,
+                actor_role)
+           VALUES ($1, $2, $3, $4, $5, $6, $7,
+                   (SELECT r.name FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = $1))
+           RETURNING id AS "id: AuditEntryId""#,
         entry.actor.map(|user| user.0),
         entry.action.as_str(),
         entry.object_type,
