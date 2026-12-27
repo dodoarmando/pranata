@@ -99,7 +99,7 @@ pub async fn record_birth(
         (status = 404, description = "No such Resident (code resident_not_found)", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The Baseline is not locked (code population_not_locked), the Family changed since it was read or the id was saved with other content (code stale_write), or they already died or left (code resident_not_active)", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The date is after today (code event_date_future) or before the last change of where they live (code event_date_too_early, about that change), they are the head of others who stay (code new_head_needed), or invalid fields (code validation_failed; field place, codes text_too_long, number_in_text; fields new_head.…, codes invalid, required, head_twice)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The date is after today (code event_date_future) or before the last change of where they live (code event_date_too_early, about that change), they are the head of others who stay (code new_head_needed), or invalid fields (code validation_failed; field header.happened_on, code invalid, for a date before their birth; field place, codes text_too_long, number_in_text; fields new_head.…, codes invalid, required, head_twice)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn record_death(
@@ -181,7 +181,7 @@ pub async fn record_arrival(
         (status = 404, description = "No such Family (code family_not_found)", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The Baseline is not locked (code population_not_locked), or the Family changed since it was read or the id was saved with other content (code stale_write)", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The date is after today (code event_date_future) or before the last change of where one of them lives (code event_date_too_early, about that change), the head goes while others stay (code new_head_needed), or invalid fields (code validation_failed; field residents, codes required, invalid; field to, codes text_too_long, number_in_text; fields new_head.…, codes invalid, required, head_twice)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The date is after today (code event_date_future) or before the last change of where one of them lives (code event_date_too_early, about that change), the head goes while others stay (code new_head_needed), or invalid fields (code validation_failed; field header.happened_on, code invalid, for a date before the birth of one of them; field residents, codes required, invalid; field to, codes text_too_long, number_in_text; fields new_head.…, codes invalid, required, head_twice)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn record_departure(

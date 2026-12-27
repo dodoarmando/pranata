@@ -8082,7 +8082,7 @@
 						}
 					},
 					"422": {
-						"description": "The date is after today (code event_date_future) or before the last change of where they live (code event_date_too_early, about that change), they are the head of others who stay (code new_head_needed), or invalid fields (code validation_failed; field place, codes text_too_long, number_in_text; fields new_head.…, codes invalid, required, head_twice)",
+						"description": "The date is after today (code event_date_future) or before the last change of where they live (code event_date_too_early, about that change), they are the head of others who stay (code new_head_needed), or invalid fields (code validation_failed; field header.happened_on, code invalid, for a date before their birth; field place, codes text_too_long, number_in_text; fields new_head.…, codes invalid, required, head_twice)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -8208,7 +8208,7 @@
 						}
 					},
 					"422": {
-						"description": "The date is after today (code event_date_future) or before the last change of where one of them lives (code event_date_too_early, about that change), the head goes while others stay (code new_head_needed), or invalid fields (code validation_failed; field residents, codes required, invalid; field to, codes text_too_long, number_in_text; fields new_head.…, codes invalid, required, head_twice)",
+						"description": "The date is after today (code event_date_future) or before the last change of where one of them lives (code event_date_too_early, about that change), the head goes while others stay (code new_head_needed), or invalid fields (code validation_failed; field header.happened_on, code invalid, for a date before the birth of one of them; field residents, codes required, invalid; field to, codes text_too_long, number_in_text; fields new_head.…, codes invalid, required, head_twice)",
 						"content": {
 							"application/problem+json": {
 								"schema": {

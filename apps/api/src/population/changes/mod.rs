@@ -23,7 +23,7 @@ use super::{
     day,
     families::{
         FamilyFields, Member, ResidentState, StoredFamily, StoredMember,
-        check::{ADDRESS_MAX, taken},
+        check::{ADDRESS_MAX, check_born_by, taken},
         store::{date_corrections, lock, record_resident, save_member, touch},
     },
     lists::Relationship,
@@ -617,8 +617,8 @@ async fn lock_as_read(
     }
 }
 
-/// Take active members out of the Village, into `state`. When the head goes
-/// and others stay, `new_head` says who follows.
+/// Take active members out of the Village on a date, into `state`. When the head
+/// goes and others stay, `new_head` says who follows.
 ///
 /// # Errors
 /// 422 `new_head_needed`; 409 `stale_write` when the new head was chosen in an
@@ -626,7 +626,7 @@ async fn lock_as_read(
 fn leave(
     family: &StoredFamily,
     leaving: &[ResidentId],
-    state: ResidentState,
+    (state, happened_on): (ResidentState, Date),
     new_head: Option<&NewHead>,
     errors: &mut Vec<FieldError>,
 ) -> Result<Vec<Step>, ApiError> {
@@ -635,6 +635,7 @@ fn leave(
         .iter()
         .filter(|member| member.is_active())
         .partition(|member| leaving.contains(&member.id));
+    check_born_by(&going, happened_on, errors);
     let mut steps: Vec<Step> = going
         .iter()
         .map(|member| {
