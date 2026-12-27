@@ -9,7 +9,7 @@ use utoipa::ToSchema;
 
 use crate::{
     content::iso_date_opt,
-    ids::{ChangeId, ResidentId},
+    ids::{ChangeId, FamilyId, ResidentId},
 };
 
 /// One invalid field in a validation failure.
@@ -35,6 +35,9 @@ pub struct ProblemAbout {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[schema(required = false)]
     pub resident_ids: Vec<ResidentId>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    pub family_ids: Vec<FamilyId>,
 }
 
 /// `RFC 9457` problem document returned for every error.

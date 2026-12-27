@@ -44,11 +44,13 @@ import type {
   LockInput,
   LookupInput,
   LookupResult,
+  MoveInput,
   PaperInput,
   PopulationLists,
   PopulationStatus,
   Problem,
   Progress,
+  RegroupInput,
   ResidentDetail,
   ResidentListInput,
   ResidentNumbers,
@@ -729,6 +731,176 @@ export const useRecordDeparture = <TError = ErrorType<Problem>,
         TContext
       > => {
       return useMutation(getRecordDepartureMutationOptions(options), queryClient);
+    }
+    export const getMoveFamiliesUrl = () => {
+
+
+
+
+  return `/api/admin/population/changes/moves`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `family_not_found`; 409 `population_not_locked` or
+ * `stale_write`; 422 `event_date_future`, `event_date_too_early`, `same_rt` or
+ * `validation_failed`.
+ * @summary Move Families to another RT, all of them or none. A repeated save is answered
+as for `recordBirth`.
+ */
+export const moveFamilies = async (moveInput: MoveInput, options?: Parameters<typeof apiFetch>[1]): Promise<ChangeDetail> => {
+
+  return apiFetch<ChangeDetail>(getMoveFamiliesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(moveInput)
+  }
+);}
+
+
+
+
+
+export const getMoveFamiliesMutationKey = () => ['moveFamilies'] as const;
+
+export const getMoveFamiliesMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveFamilies>>, TError,MoveFamiliesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof moveFamilies>>, TError,MoveFamiliesMutationVariables, TContext> => {
+
+const mutationKey = getMoveFamiliesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof moveFamilies>>, MoveFamiliesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  moveFamilies(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MoveFamiliesMutationResult = NonNullable<Awaited<ReturnType<typeof moveFamilies>>>
+    export type MoveFamiliesMutationBody = BodyType<MoveInput>
+    export type MoveFamiliesMutationError = ErrorType<Problem>
+    export type MoveFamiliesMutationVariables = {data: BodyType<MoveInput>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `family_not_found`; 409 `population_not_locked` or
+ * `stale_write`; 422 `event_date_future`, `event_date_too_early`, `same_rt` or
+ * `validation_failed`.
+ * @summary Move Families to another RT, all of them or none. A repeated save is answered
+as for `recordBirth`.
+ */
+export const useMoveFamilies = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveFamilies>>, TError,MoveFamiliesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof moveFamilies>>,
+        TError,
+        MoveFamiliesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMoveFamiliesMutationOptions(options), queryClient);
+    }
+    export const getRegroupFamiliesUrl = () => {
+
+
+
+
+  return `/api/admin/population/changes/regroups`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `family_not_found`; 409 `population_not_locked` or
+ * `stale_write`; 422 `event_date_future`, `event_date_too_early`,
+ * `new_head_needed` or `validation_failed`.
+ * @summary Let members of one or more Families form a new one, or join another. A
+repeated save is answered as for `recordBirth`.
+ */
+export const regroupFamilies = async (regroupInput: RegroupInput, options?: Parameters<typeof apiFetch>[1]): Promise<ChangeDetail> => {
+
+  return apiFetch<ChangeDetail>(getRegroupFamiliesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(regroupInput)
+  }
+);}
+
+
+
+
+
+export const getRegroupFamiliesMutationKey = () => ['regroupFamilies'] as const;
+
+export const getRegroupFamiliesMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof regroupFamilies>>, TError,RegroupFamiliesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof regroupFamilies>>, TError,RegroupFamiliesMutationVariables, TContext> => {
+
+const mutationKey = getRegroupFamiliesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof regroupFamilies>>, RegroupFamiliesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  regroupFamilies(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RegroupFamiliesMutationResult = NonNullable<Awaited<ReturnType<typeof regroupFamilies>>>
+    export type RegroupFamiliesMutationBody = BodyType<RegroupInput>
+    export type RegroupFamiliesMutationError = ErrorType<Problem>
+    export type RegroupFamiliesMutationVariables = {data: BodyType<RegroupInput>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `family_not_found`; 409 `population_not_locked` or
+ * `stale_write`; 422 `event_date_future`, `event_date_too_early`,
+ * `new_head_needed` or `validation_failed`.
+ * @summary Let members of one or more Families form a new one, or join another. A
+repeated save is answered as for `recordBirth`.
+ */
+export const useRegroupFamilies = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof regroupFamilies>>, TError,RegroupFamiliesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof regroupFamilies>>,
+        TError,
+        RegroupFamiliesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRegroupFamiliesMutationOptions(options), queryClient);
     }
     export const getListChangesUrl = () => {
 

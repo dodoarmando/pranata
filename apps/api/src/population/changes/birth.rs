@@ -5,7 +5,7 @@ use sqlx::{PgConnection, PgPool};
 use time::{Date, OffsetDateTime, format_description::well_known::Iso8601};
 use utoipa::ToSchema;
 
-use super::{ChangeHeader, Dated, Now, Plan, Recorded, enter, lock_as_read, record};
+use super::{ChangeHeader, Dated, Now, Plan, Recorded, enter, lock_as_read, record, used_again};
 use crate::{
     ApiError,
     ids::{FamilyId, UserId},
@@ -111,7 +111,7 @@ impl Dated for BirthInput {
         Ok(Plan {
             place: None,
             people: enter(family.id, &family.members, children, &[].into()),
-            families: Vec::new(),
+            families: used_again(&family).into_iter().collect(),
         })
     }
 }

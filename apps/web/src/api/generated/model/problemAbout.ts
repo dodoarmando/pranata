@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1
  */
 import type { ChangeId } from './changeId';
+import type { FamilyId } from './familyId';
 import type { ResidentId } from './residentId';
 
 /**
@@ -18,5 +19,6 @@ export interface ProblemAbout {
      * @nullable
      */
   date?: string | null;
+  family_ids?: FamilyId[];
   resident_ids?: ResidentId[];
 }

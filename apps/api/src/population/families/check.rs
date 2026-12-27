@@ -172,6 +172,24 @@ pub(in crate::population) fn checked_member(
     }
 }
 
+/// Check the Family's own fields.
+pub(in crate::population) fn checked_card(
+    rt_id: RegionUnitId,
+    card_number: Option<&str>,
+    address: Option<String>,
+    errors: &mut Vec<FieldError>,
+) -> FamilyFields {
+    FamilyFields {
+        rt_id,
+        card_number: typed_number(
+            card_number,
+            invalid("card_number", "card_number_format"),
+            errors,
+        ),
+        address: free_text("address", address, ADDRESS_MAX, errors),
+    }
+}
+
 /// Check what needs no other row. What is wrong goes to `errors`, so that the
 /// form can show every mistake at once.
 pub(in crate::population) fn checked(
@@ -179,15 +197,12 @@ pub(in crate::population) fn checked(
     today: Date,
     errors: &mut Vec<FieldError>,
 ) -> (FamilyFields, Vec<Member>) {
-    let card = FamilyFields {
-        rt_id: input.rt_id,
-        card_number: typed_number(
-            input.card_number.as_deref(),
-            invalid("card_number", "card_number_format"),
-            errors,
-        ),
-        address: free_text("address", input.address, ADDRESS_MAX, errors),
-    };
+    let card = checked_card(
+        input.rt_id,
+        input.card_number.as_deref(),
+        input.address,
+        errors,
+    );
     if input.members.len() > MEMBERS_MAX {
         errors.push(invalid("members", "too_many_items"));
     }

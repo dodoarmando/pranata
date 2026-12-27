@@ -20,7 +20,10 @@ export interface ChangeDetail {
   happened_on: string;
   id: ChangeId;
   kind: ChangeKind;
-  /** Also those who stayed and only got another relationship. */
+  /**
+     * Also those who stayed and only got another relationship, and in a move
+     * everyone who lived in the Families when it was recorded.
+     */
   people: ChangedPerson[];
   /**
      * Where someone died, came from or went to.

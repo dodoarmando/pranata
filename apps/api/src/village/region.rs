@@ -650,7 +650,8 @@ async fn set_active(
     })
 }
 
-/// Delete a unit nothing uses.
+/// Delete a unit nothing uses. An RT that a Family ever used after the lock is
+/// kept, because the changes tell where the Family was (D-72).
 ///
 /// # Errors
 /// 404 `region_unit_not_found`; 409 `region_unit_in_use`.
@@ -664,6 +665,8 @@ pub async fn delete(db: &PgPool, actor: UserId, id: RegionUnitId) -> Result<i64,
                SELECT 1 FROM positions WHERE hamlet_id = $1
            ) OR EXISTS (
                SELECT 1 FROM families WHERE rt_id = $1
+           ) OR EXISTS (
+               SELECT 1 FROM population_change_families WHERE $1 IN (rt_before, rt_after)
            ) AS "used!""#,
         id.0
     )

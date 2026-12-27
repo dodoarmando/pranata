@@ -765,14 +765,6 @@ async fn nobody_enters_a_family_before_it_was_used_again_elsewhere(pool: PgPool)
             row("2027-01 Melati", [4, 0, 0, 0, 0, 4]),
         ]
     );
-
-    // A Family that moves takes its people along, so an Internal Move binds
-    // nobody: they were where it was.
-    v.run("UPDATE population_changes SET kind = 'move' WHERE happened_on = '2026-12-20' AND kind = 'arrival'")
-        .await;
-    let [(_, birth), _] = entering("2026-11-28").await;
-    v.record("births", &birth).await;
-    assert_eq!(v.rows().await[0], row("2026-11 Mawar", [3, 1, 0, 0, 3, 1]));
 }
 
 /// The Family came into being with the change that made it, wherever it went

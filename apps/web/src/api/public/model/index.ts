@@ -17,6 +17,7 @@ export * from './dimension';
 export * from './dimensionScore';
 export * from './documentType';
 export * from './editionStatus';
+export * from './familyId';
 export * from './fieldError';
 export * from './financing';
 export * from './getPublicApbdesParams';

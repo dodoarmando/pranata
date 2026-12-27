@@ -10,7 +10,9 @@ use sqlx::{PgConnection, PgPool};
 use time::{Date, OffsetDateTime};
 use utoipa::ToSchema;
 
-use super::{ChangeHeader, Dated, FamilyStep, Now, PLACE_MAX, Plan, Recorded, enter, record};
+use super::{
+    ChangeHeader, Dated, FamilyStep, Now, PLACE_MAX, Plan, Recorded, enter, record, used_again,
+};
 use crate::{
     ApiError, FieldError,
     error::ProblemAbout,
@@ -216,7 +218,8 @@ fn arrive_in(
                 return Err(ApiError::Conflict("stale_write"));
             }
             check_niks(stored.card.card_number.as_ref(), members, errors);
-            Ok((stored.members, None))
+            let again = used_again(&stored);
+            Ok((stored.members, again))
         }
     }
 }
@@ -283,6 +286,7 @@ async fn refuse_known(
             change_id: death.as_ref().map(|death| ChangeId(death.id)),
             date: death.map(|death| death.happened_on),
             resident_ids: vec![dead.resident],
+            ..ProblemAbout::default()
         }));
     }
     let left: Vec<ResidentId> = holders

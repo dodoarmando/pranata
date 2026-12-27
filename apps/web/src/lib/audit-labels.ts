@@ -191,6 +191,11 @@ const WORDINGS: [
 	[/^Recorded a death$/, () => only("Catatan kematian")],
 	[/^Recorded an arrival$/, () => only("Catatan kedatangan")],
 	[/^Recorded a departure$/, () => only("Catatan kepindahan")],
+	[/^Recorded an internal move$/, () => only("Catatan pindah RT")],
+	[
+		/^Recorded a split or join$/,
+		() => only("Catatan pisah atau gabung keluarga"),
+	],
 	[/^Imported residents from a file$/, () => only("Penduduk dari berkas")],
 	[/^Printed a Check List$/, () => only("Daftar periksa RT")],
 	[/^Printed a resident list$/, () => only("Daftar penduduk")],

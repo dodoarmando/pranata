@@ -8225,6 +8225,258 @@
 				]
 			}
 		},
+		"/api/admin/population/changes/moves": {
+			"post": {
+				"tags": ["population"],
+				"summary": "Move Families to another RT, all of them or none. A repeated save is answered\nas for `recordBirth`.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `family_not_found`; 409 `population_not_locked` or\n`stale_write`; 422 `event_date_future`, `event_date_too_early`, `same_rt` or\n`validation_failed`.",
+				"operationId": "moveFamilies",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/MoveInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The same save arrived before; the change it made",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ChangeDetail"
+								}
+							}
+						}
+					},
+					"201": {
+						"description": "The new change",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ChangeDetail"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Family (code family_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Baseline is not locked (code population_not_locked), a Family changed since it was read (code stale_write, about those that did) or the id was saved with other content (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The date is after today (code event_date_future) or before one of them came into being, last moved or was last used again (code event_date_too_early, about that change), some are at that RT already (code same_rt, about them), or invalid fields (code validation_failed; field families, codes required, too_many_items, and invalid for one that stands twice or that nobody lives in; field rt_id, codes rt_unknown, rt_inactive; field address, codes text_too_long, number_in_text, and invalid for several Families)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/changes/regroups": {
+			"post": {
+				"tags": ["population"],
+				"summary": "Let members of one or more Families form a new one, or join another. A\nrepeated save is answered as for `recordBirth`.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `family_not_found`; 409 `population_not_locked` or\n`stale_write`; 422 `event_date_future`, `event_date_too_early`,\n`new_head_needed` or `validation_failed`.",
+				"operationId": "regroupFamilies",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/RegroupInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The same save arrived before; the change it made",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ChangeDetail"
+								}
+							}
+						}
+					},
+					"201": {
+						"description": "The new change",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ChangeDetail"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Family (code family_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Baseline is not locked (code population_not_locked), a Family changed since it was read (code stale_write, about those that did) or an id was saved with other content (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The date is after today (code event_date_future) or before what has to come first (code event_date_too_early, about that change), a head goes while others stay (code new_head_needed, about that Family), or invalid fields (code validation_failed; field header.happened_on, code invalid, for a date before the birth of one of them; field movers, codes required, head_missing, head_twice, too_many_items; fields movers.N.resident, code invalid, and movers.N.nik, code nik_is_card_number; field sources, codes required, too_many_items, and invalid for one that stands twice, that nobody leaves or that they go to; fields new_heads.N…, as new_head for recordDeath; fields card_number, codes card_number_format, card_number_taken; field address, codes text_too_long, number_in_text; field rt_id, codes rt_unknown, rt_inactive)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/population/changes/search": {
 			"post": {
 				"tags": ["population"],
@@ -17353,7 +17605,7 @@
 						"items": {
 							"$ref": "#/components/schemas/ChangedPerson"
 						},
-						"description": "Also those who stayed and only got another relationship."
+						"description": "Also those who stayed and only got another relationship, and in a move\neveryone who lived in the Families when it was recorded."
 					},
 					"place": {
 						"type": ["string", "null"],
@@ -18555,6 +18807,22 @@
 						"type": "string",
 						"format": "date-time",
 						"description": "Opaque value; send back exactly as received."
+					}
+				},
+				"additionalProperties": false
+			},
+			"FamilyAsRead": {
+				"type": "object",
+				"description": "A Family that a change concerns, as the form last read it.",
+				"required": ["family", "updated_at"],
+				"properties": {
+					"family": {
+						"$ref": "#/components/schemas/FamilyId"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "`updated_at` of that Family, exactly as received."
 					}
 				},
 				"additionalProperties": false
@@ -20348,6 +20616,49 @@
 				"description": "Whose residents a database holds. The two never mix.",
 				"enum": ["demo", "real"]
 			},
+			"MoveInput": {
+				"type": "object",
+				"required": ["header", "families", "rt_id"],
+				"properties": {
+					"address": {
+						"type": ["string", "null"],
+						"description": "Their new address, at most 200 characters; only for one Family. `null`\nkeeps what is recorded."
+					},
+					"families": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/FamilyAsRead"
+						},
+						"description": "All of them move, or none. Someone has to live in each.",
+						"maxItems": 100,
+						"minItems": 1
+					},
+					"header": {
+						"$ref": "#/components/schemas/ChangeHeader"
+					},
+					"rt_id": {
+						"type": "string",
+						"format": "uuid",
+						"description": "The RT they go to; none of them may be there already."
+					}
+				},
+				"additionalProperties": false
+			},
+			"Mover": {
+				"type": "object",
+				"description": "Someone who goes to the other Family.",
+				"required": ["resident", "relationship"],
+				"properties": {
+					"relationship": {
+						"$ref": "#/components/schemas/Relationship",
+						"description": "To the head of the Family they go to."
+					},
+					"resident": {
+						"$ref": "#/components/schemas/ResidentId"
+					}
+				},
+				"additionalProperties": false
+			},
 			"MyContent": {
 				"type": "object",
 				"description": "The signed-in User's own items.",
@@ -21721,6 +22032,12 @@
 						"type": ["string", "null"],
 						"format": "date",
 						"description": "When that happened."
+					},
+					"family_ids": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/FamilyId"
+						}
 					},
 					"resident_ids": {
 						"type": "array",
@@ -23237,6 +23554,90 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"RegroupInput": {
+				"type": "object",
+				"required": ["header", "target", "movers", "sources"],
+				"properties": {
+					"header": {
+						"$ref": "#/components/schemas/ChangeHeader"
+					},
+					"movers": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/Mover"
+						},
+						"description": "In the order of the card, after those who are on it already.",
+						"maxItems": 40,
+						"minItems": 1
+					},
+					"new_heads": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/NewHead"
+						},
+						"description": "One for each Family whose head goes while others stay."
+					},
+					"sources": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/FamilyAsRead"
+						},
+						"description": "Every Family that one of them leaves.",
+						"maxItems": 40,
+						"minItems": 1
+					},
+					"target": {
+						"$ref": "#/components/schemas/RegroupTarget"
+					}
+				},
+				"additionalProperties": false
+			},
+			"RegroupTarget": {
+				"oneOf": [
+					{
+						"type": "object",
+						"description": "A new one, which comes into being on the date of the change.",
+						"required": ["new"],
+						"properties": {
+							"new": {
+								"type": "object",
+								"description": "A new one, which comes into being on the date of the change.",
+								"required": ["id", "rt_id"],
+								"properties": {
+									"address": {
+										"type": ["string", "null"],
+										"description": "At most 200 characters."
+									},
+									"card_number": {
+										"type": ["string", "null"],
+										"description": "16 digits, or `null` while it is not known. No other Family has it,\nalso none that nobody lives in any more: that one is `existing`."
+									},
+									"id": {
+										"$ref": "#/components/schemas/FamilyId",
+										"description": "The client makes it up once per form."
+									},
+									"rt_id": {
+										"type": "string",
+										"format": "uuid"
+									}
+								}
+							}
+						}
+					},
+					{
+						"type": "object",
+						"description": "One that is there, also when nobody lives in it any more.",
+						"required": ["existing"],
+						"properties": {
+							"existing": {
+								"$ref": "#/components/schemas/FamilyAsRead",
+								"description": "One that is there, also when nobody lives in it any more."
+							}
+						}
+					}
+				],
+				"description": "The Family that people go to."
 			},
 			"Relationship": {
 				"type": "string",

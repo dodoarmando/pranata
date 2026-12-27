@@ -277,8 +277,18 @@ const EXAMPLES: Record<
 	"Recorded a departure": [
 		["population_change", "Recorded a departure", "Catatan kepindahan"],
 	],
+	"Recorded a split or join": [
+		[
+			"population_change",
+			"Recorded a split or join",
+			"Catatan pisah atau gabung keluarga",
+		],
+	],
 	"Recorded an arrival": [
 		["population_change", "Recorded an arrival", "Catatan kedatangan"],
+	],
+	"Recorded an internal move": [
+		["population_change", "Recorded an internal move", "Catatan pindah RT"],
 	],
 	"Registered passkey {}": [
 		["passkey", "Registered passkey HP kantor", "Passkey HP kantor"],

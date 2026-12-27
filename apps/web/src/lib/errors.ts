@@ -81,6 +81,8 @@ const MESSAGES: Record<string, string> = {
 		"Tanggal ini lebih awal dari perubahan yang sudah dicatat. Periksa kembali tanggalnya.",
 	new_head_needed:
 		"Kepala Keluarga pergi dan masih ada anggota lain. Pilih kepala yang baru.",
+	same_rt:
+		"Ada keluarga yang sudah berada di RT tujuan. Pilih RT lain atau lepaskan keluarga itu.",
 	nik_left:
 		"NIK ini milik warga yang pernah pindah keluar. Pastikan dulu bahwa orangnya sama.",
 	nik_of_dead:
