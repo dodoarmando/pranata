@@ -481,6 +481,8 @@ impl Replay<'_> {
 struct Tally {
     rows: BTreeMap<Uuid, Row>,
     notes: BTreeMap<(Uuid, What), i64>,
+    /// Who left in this month, as they were counted then.
+    gone: HashMap<ResidentId, Counted>,
 }
 
 impl Tally {
@@ -508,6 +510,10 @@ impl Tally {
                 };
                 column.add(&person);
                 self.note_event(step, person.hamlet, step.event(true));
+                // They come back as recorded now, which may show a correction.
+                if let Some(before) = self.gone.remove(&movement.resident) {
+                    self.note_correction(before, person);
+                }
             }
             (Some(person), None) => {
                 let row = self.row(person.hamlet);
@@ -517,6 +523,7 @@ impl Tally {
                 };
                 column.add(&person);
                 self.note_event(step, person.hamlet, step.event(false));
+                self.gone.insert(movement.resident, person);
             }
             (None, None) => {}
         }
@@ -569,14 +576,22 @@ impl Tally {
         let row = self.row(before.hamlet);
         row.left.add(&before);
         row.arrived.add(&after);
-        let correction = if before.citizenship == after.citizenship {
-            Correction::Sex
-        } else if before.sex == after.sex {
-            Correction::Citizenship
-        } else {
-            Correction::Both
+        self.note_correction(before, after);
+    }
+
+    /// Tell what was corrected, if anything, in the row that counts someone
+    /// under it from now on.
+    fn note_correction(&mut self, before: Counted, after: Counted) {
+        let correction = match (
+            before.sex != after.sex,
+            before.citizenship != after.citizenship,
+        ) {
+            (true, true) => Correction::Both,
+            (true, false) => Correction::Sex,
+            (false, true) => Correction::Citizenship,
+            (false, false) => return,
         };
-        self.note(before.hamlet, What::Corrected(correction));
+        self.note(after.hamlet, What::Corrected(correction));
     }
 
     fn into_rows(mut self) -> BTreeMap<Uuid, Row> {

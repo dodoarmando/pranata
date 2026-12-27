@@ -9,7 +9,9 @@ use time::{Date, Duration, macros::date};
 use uuid::Uuid;
 
 use super::{
-    Balance, Change, ChangeKind, Facts, Four, Month, MonthRecap, Person, Row, Void, recap,
+    Balance, Change, ChangeKind, Facts, Four, Month, MonthRecap, Person, Row, Void,
+    notes::{Correction, What},
+    recap,
 };
 use crate::{
     ids::{ChangeId, FamilyId, ResidentId},
@@ -736,8 +738,6 @@ impl World {
 #[derive(Debug, Clone)]
 struct Stored {
     recap: MonthRecap,
-    /// Written down when it was closed.
-    printed: String,
     sent: bool,
 }
 
@@ -804,11 +804,7 @@ impl Office {
                 }
             }
         }
-        self.stored.push(Stored {
-            printed: format!("{recap:?}"),
-            recap,
-            sent: false,
-        });
+        self.stored.push(Stored { recap, sent: false });
 
         assert_eq!(self.open(world), before[1..], "closing changed a month");
         let (mut reopened, mut unstamped) = (self.clone(), world.clone());
@@ -837,7 +833,7 @@ impl Office {
     /// In each open month everyone is counted under the values of the book, or
     /// under those of today from the month of the correction on, each value by
     /// itself. Who entered in an open month has those of today.
-    fn check_values(&self, world: &World, open: &[MonthRecap]) {
+    fn check_corrections(&self, world: &World, open: &[MonthRecap]) {
         let Facts {
             first_open,
             book,
@@ -845,6 +841,7 @@ impl Office {
             ..
         } = self.facts(world);
         let entries = world.entries(first_open);
+        let mut opening = &book;
         for month in open {
             for (who, counted) in &month.people {
                 let now = &people[who];
@@ -871,6 +868,34 @@ impl Office {
                 );
             }
             assert_eq!(balances(month, |row| row.closing), count(&month.people));
+
+            // The notes tell of everyone who was there when the month opened
+            // and was counted under another value later in it.
+            let mut expected = BTreeMap::new();
+            for (who, before) in opening {
+                let after = if entries.contains(&(month.month, *who)) {
+                    (people[who].sex, people[who].citizenship)
+                } else if let Some(counted) = month.people.get(who) {
+                    (counted.sex, counted.citizenship)
+                } else {
+                    continue;
+                };
+                let correction = match (before.sex != after.0, before.citizenship != after.1) {
+                    (true, true) => Correction::Both,
+                    (true, false) => Correction::Sex,
+                    (false, true) => Correction::Citizenship,
+                    (false, false) => continue,
+                };
+                *expected.entry(correction).or_default() += 1;
+            }
+            let mut told: BTreeMap<Correction, i64> = BTreeMap::new();
+            for note in month.rows.values().flat_map(|row| &row.notes) {
+                if let What::Corrected(correction) = note.what {
+                    *told.entry(correction).or_default() += note.people;
+                }
+            }
+            assert_eq!(told, expected, "in {:?}", month.month);
+            opening = &month.people;
         }
     }
 
@@ -926,12 +951,38 @@ impl Office {
         }
     }
 
+    /// Each open month has as many born and died in the whole Village as the
+    /// world recorded for it. A stored month was the first open one before it
+    /// was closed.
+    fn check_totals(world: &World, open: &[MonthRecap]) {
+        for month in open {
+            let recorded = |kind| -> i64 {
+                let changes = world.log.iter().map(|recorded| &recorded.change);
+                let counted = changes.filter(|change| {
+                    change.kind == kind
+                        && World::counts_in(change, open[0].month) == Some((month.month, false))
+                });
+                counted
+                    .map(|change| i64::try_from(change.people.len()).unwrap())
+                    .sum()
+            };
+            let total = |column: fn(&Row) -> Four| -> i64 {
+                let rows = month.rows.values();
+                rows.flat_map(|row| columns(column(row))).sum()
+            };
+            let at = month.month;
+            assert_eq!(total(|row| row.born), recorded(ChangeKind::Birth), "{at:?}");
+            assert_eq!(total(|row| row.died), recorded(ChangeKind::Death), "{at:?}");
+        }
+    }
+
     /// Everything that must hold after every step.
     fn check(&self, world: &World) {
         let open = self.open(world);
-        self.check_values(world, &open);
+        self.check_corrections(world, &open);
         self.check_movements(&open);
         Self::check_arrivals(world, &open);
+        Self::check_totals(world, &open);
         let stored = self.stored.iter().map(|month| &month.recap);
         let months: Vec<MonthRecap> = stored.chain(&open).cloned().collect();
         adds_up(&months);
@@ -948,9 +999,8 @@ impl Office {
         let closing = last.map_or(baseline, |month| balances(month, |row| row.closing));
         assert_eq!(closing, count(&there));
 
-        for month in &self.stored {
-            assert_eq!(format!("{:?}", month.recap), month.printed);
-        }
+        // That a stored month stays as it is can only be seen where it is
+        // stored: Task 7 of the plan of R2-C tests it through the database.
 
         // Each change counts once. A void counts too, but only when the change
         // did, and otherwise neither does.
