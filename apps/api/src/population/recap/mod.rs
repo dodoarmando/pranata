@@ -71,7 +71,13 @@ pub struct Change {
     /// Family before and after; `None` is not in the Village. Someone whose
     /// Family stays the same may be left out.
     pub people: Vec<(ResidentId, Option<FamilyId>, Option<FamilyId>)>,
-    /// Hamlet before and after, of a Family that changed its RT.
+    /// Hamlet before and after, of a Family that changed its RT. Whoever is in
+    /// it at that point of the replay goes along. So an Arrival that brings an
+    /// emptied Family to another RT must not be dated before the last standing
+    /// change that took someone out of that Family: in an earlier open month
+    /// they would still be there and be counted as moved. The replay cannot
+    /// refuse that, because someone whose leaving is voided later does go along;
+    /// it is refused when the Arrival is recorded.
     pub families: Vec<(FamilyId, Uuid, Uuid)>,
     /// The stored month that counted it.
     pub counted_in: Option<Month>,
@@ -144,10 +150,33 @@ pub struct MonthRecap {
     pub month: Month,
     /// By Hamlet. One where nobody lives and nothing happened has no row.
     pub rows: BTreeMap<Uuid, Row>,
-    /// What the month counted, in its order; `true` for the void of the change.
-    pub changes: Vec<(ChangeId, bool)>,
+    /// What the month counted, in its order.
+    pub changes: Vec<CountedChange>,
     /// Everyone at the end of the month.
     pub people: BTreeMap<ResidentId, Counted>,
+}
+
+/// A change that a month counted, or the void of one. Closing stamps the change
+/// or its void with the month, and the Mutation Register (B.2) lists the
+/// movements, so that it agrees with the recap.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CountedChange {
+    pub id: ChangeId,
+    /// The month counted the void of the change, not the change.
+    pub void: bool,
+    /// Everyone it moved, by Resident id: also who went along with their
+    /// Family, and who changed Family inside one Hamlet, which no column shows.
+    pub movements: Vec<Movement>,
+}
+
+/// Someone before and after a change, as they were counted at that point.
+/// `None` is not in the Village. Their sex and citizenship can differ from what
+/// is recorded today, see [`Person`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Movement {
+    pub resident: ResidentId,
+    pub before: Option<Counted>,
+    pub after: Option<Counted>,
 }
 
 /// The facts contradict each other, so no recap can be computed from them.
@@ -188,10 +217,17 @@ pub fn recap(facts: &Facts, until: Month) -> Result<Vec<MonthRecap>, Inconsisten
             tally.row(hamlet).opening = opening;
         }
         let steps = steps.get(&month).map_or(&[][..], Vec::as_slice);
+        let mut changes = Vec::new();
         for step in steps {
-            for (before, after) in replay.apply(step)? {
-                tally.count(step, before, after);
+            let movements = replay.apply(step)?;
+            for movement in &movements {
+                tally.count(step, movement);
             }
+            changes.push(CountedChange {
+                id: step.change.id,
+                void: step.void,
+                movements,
+            });
         }
         for resident in corrections.get(&month).into_iter().flatten() {
             if let Some((before, after)) = replay.correct(*resident, month)? {
@@ -204,10 +240,7 @@ pub fn recap(facts: &Facts, until: Month) -> Result<Vec<MonthRecap>, Inconsisten
         months.push(MonthRecap {
             month,
             rows: tally.into_rows(),
-            changes: steps
-                .iter()
-                .map(|step| (step.change.id, step.void))
-                .collect(),
+            changes,
             people: replay.people.clone(),
         });
         month = month.next();
@@ -335,9 +368,6 @@ fn opening_hamlets(
     hamlets
 }
 
-/// Someone before and after a step; `None` is not in the Village.
-type Movement = (Option<Counted>, Option<Counted>);
-
 /// The Village at one point of the replay.
 struct Replay<'a> {
     people: BTreeMap<ResidentId, Counted>,
@@ -388,7 +418,11 @@ impl Replay<'_> {
             if let Some(after) = after {
                 self.people.insert(id, after);
             }
-            movements.push((before, after));
+            movements.push(Movement {
+                resident: id,
+                before,
+                after,
+            });
         }
         Ok(movements)
     }
@@ -459,8 +493,8 @@ impl Tally {
     }
 
     /// Count what a step did to one person.
-    fn count(&mut self, step: &Step<'_>, before: Option<Counted>, after: Option<Counted>) {
-        match (before, after) {
+    fn count(&mut self, step: &Step<'_>, movement: &Movement) {
+        match (movement.before, movement.after) {
             (Some(before), Some(after)) => {
                 if before.hamlet != after.hamlet {
                     self.count_move(step, before, after);
