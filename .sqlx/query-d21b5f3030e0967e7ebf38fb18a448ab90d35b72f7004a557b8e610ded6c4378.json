@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE residents SET relationship = 'other'\n         WHERE id = ANY($1) AND relationship = 'head'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d21b5f3030e0967e7ebf38fb18a448ab90d35b72f7004a557b8e610ded6c4378"
+}

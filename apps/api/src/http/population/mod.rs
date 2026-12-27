@@ -16,6 +16,7 @@ use crate::{
     error::Problem,
     population::{
         access::Population,
+        changes::Now,
         lists::PopulationLists,
         state::{self, PopulationStatus},
     },
@@ -23,15 +24,23 @@ use crate::{
 };
 
 mod baseline;
+mod changes;
 mod families;
 mod import;
 mod progress;
 mod residents;
 
+/// Now, and today's date in the Village's time zone.
+async fn now(state: &AppState) -> Result<Now, ApiError> {
+    let offset = village::time_zone(&state.db).await?.utc_offset();
+    let at = state.clock.now();
+    let today = at.to_offset(offset).date();
+    Ok(Now { at, today })
+}
+
 /// Today's date in the Village's time zone.
 async fn today(state: &AppState) -> Result<Date, ApiError> {
-    let offset = village::time_zone(&state.db).await?.utc_offset();
-    Ok(state.clock.now().to_offset(offset).date())
+    Ok(now(state).await?.today)
 }
 
 /// Whose residents this Installation holds and whether the Baseline is locked.
@@ -97,6 +106,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(get_population_status))
         .routes(routes!(get_population_lists))
         .merge(baseline::router())
+        .merge(changes::router())
         .merge(families::router())
         .merge(import::router())
         .merge(progress::router())

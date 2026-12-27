@@ -76,6 +76,17 @@ const MESSAGES: Record<string, string> = {
 	baseline_in_use:
 		"Penguncian tidak dapat dibatalkan lagi karena sudah ada perubahan yang dicatat sesudahnya.",
 	first_month_invalid: "Bulan pertama harus bulan ini atau bulan depan.",
+	event_date_future: "Tanggal kejadian tidak boleh melewati hari ini.",
+	event_date_too_early:
+		"Tanggal ini lebih awal dari perubahan yang sudah dicatat. Periksa kembali tanggalnya.",
+	new_head_needed:
+		"Kepala Keluarga pergi dan masih ada anggota lain. Pilih kepala yang baru.",
+	nik_left:
+		"NIK ini milik warga yang pernah pindah keluar. Pastikan dulu bahwa orangnya sama.",
+	nik_of_dead:
+		"NIK ini milik warga yang tercatat meninggal. Batalkan dulu catatan kematiannya jika itu keliru.",
+	resident_not_active: "Orang ini sudah tercatat meninggal atau pindah.",
+	change_not_found: "Catatan perubahan tidak ditemukan.",
 	family_not_found: "Keluarga tidak ditemukan.",
 	number_in_text:
 		"Jangan tulis NIK atau nomor KK di sini. Isi di kolomnya sendiri.",

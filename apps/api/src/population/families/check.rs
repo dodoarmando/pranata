@@ -198,18 +198,71 @@ pub(in crate::population) fn checked(
         .map(|(index, member)| checked_member(index, member, today, errors))
         .collect();
 
+    check_niks(card.card_number.as_ref(), &members, errors);
+    (card, members)
+}
+
+/// No NIK stands twice in the form or is the number of the card itself.
+pub(in crate::population) fn check_niks(
+    card_number: Option<&Number16>,
+    members: &[Member],
+    errors: &mut Vec<FieldError>,
+) {
     let mut seen = HashSet::new();
     for (index, member) in members.iter().enumerate() {
         let Some(nik) = &member.person.nik else {
             continue;
         };
-        if card.card_number.as_ref() == Some(nik) {
+        if card_number == Some(nik) {
             errors.push(invalid(&at(index, "nik"), "nik_is_card_number"));
         } else if !seen.insert(nik.as_str()) {
             errors.push(invalid(&at(index, "nik"), "nik_twice"));
         }
     }
-    (card, members)
+}
+
+/// What nobody may lack who enters after the lock, because every recap counts
+/// it (D-63): the birth date and the citizenship. One that cannot be read is
+/// refused already.
+pub(in crate::population) fn check_known(members: &[MemberInput], errors: &mut Vec<FieldError>) {
+    for (index, member) in members.iter().enumerate() {
+        if present(member.birth_date.as_deref()).is_none() {
+            errors.push(invalid(&at(index, "birth_date"), "required"));
+        }
+        if member.citizenship.is_none() {
+            errors.push(invalid(&at(index, "citizenship"), "required"));
+        }
+    }
+}
+
+/// People enter a Family: with them it fits on the form and has one head.
+pub(in crate::population) fn check_entry(
+    stored: &[StoredMember],
+    entering: &[Member],
+    errors: &mut Vec<FieldError>,
+) {
+    if entering.is_empty() {
+        errors.push(invalid("members", "required"));
+        return;
+    }
+    check_ids(entering, errors);
+    let returning = stored
+        .iter()
+        .filter(|member| entering.iter().any(|one| one.id == Some(member.id)))
+        .count();
+    if stored.len() - returning + entering.len() > MEMBERS_MAX {
+        errors.push(invalid("members", "too_many_items"));
+    }
+    let heads = stored.iter().filter(|m| m.is_active_head()).count()
+        + entering
+            .iter()
+            .filter(|member| member.person.relationship == Relationship::Head)
+            .count();
+    match heads {
+        0 => errors.push(invalid("members", "head_missing")),
+        1 => {}
+        _ => errors.push(invalid("members", "head_twice")),
+    }
 }
 
 /// Exactly one of the active members is the head (D-72). `stored` tells who
@@ -255,10 +308,11 @@ pub(super) fn elsewhere(index: usize) -> FieldError {
 }
 
 /// Nobody in the form is recorded in another Family: only a transfer moves a
-/// person. An id that nobody has is a new person's.
-pub(super) async fn check_elsewhere(
+/// person. An id that nobody has is a new person's. Without a `family` they are
+/// all new, so none may be recorded anywhere.
+pub(in crate::population) async fn check_elsewhere(
     conn: &mut PgConnection,
-    family: FamilyId,
+    family: Option<FamilyId>,
     members: &[Member],
     errors: &mut Vec<FieldError>,
 ) -> Result<(), ApiError> {
@@ -267,9 +321,9 @@ pub(super) async fn check_elsewhere(
         .filter_map(|member| member.id.map(|id| id.0))
         .collect();
     let others: HashSet<Uuid> = sqlx::query_scalar!(
-        "SELECT id FROM residents WHERE id = ANY($1) AND family_id <> $2",
+        "SELECT id FROM residents WHERE id = ANY($1) AND family_id IS DISTINCT FROM $2",
         &ids,
-        family.0,
+        family.map(|family| family.0),
     )
     .fetch_all(conn)
     .await
@@ -366,6 +420,70 @@ pub(in crate::population) async fn lock_numbers(
     Ok(())
 }
 
+/// The Family that has a card number, whether anyone still lives in it or not.
+pub(in crate::population) async fn card_holder(
+    conn: &mut PgConnection,
+    number: &Number16,
+) -> Result<Option<FamilyId>, ApiError> {
+    Ok(sqlx::query_scalar!(
+        "SELECT id FROM families WHERE card_number = $1",
+        number.as_str()
+    )
+    .fetch_optional(conn)
+    .await
+    .context("looking for the card number")?
+    .map(FamilyId))
+}
+
+/// Someone recorded who has a NIK of the form.
+#[derive(Debug, Clone, Copy)]
+pub(in crate::population) struct NikHolder {
+    /// The place in the form of the member with that NIK.
+    pub(in crate::population) index: usize,
+    pub(in crate::population) resident: ResidentId,
+    pub(in crate::population) family: FamilyId,
+    pub(in crate::population) state: ResidentState,
+}
+
+impl NikHolder {
+    /// The refusal of the NIK they have.
+    pub(in crate::population) fn refused(&self) -> FieldError {
+        invalid(&at(self.index, "nik"), "nik_taken")
+    }
+}
+
+/// Everyone recorded who has a NIK of the form, in its order, whether they
+/// still live here or not.
+pub(in crate::population) async fn nik_holders(
+    conn: &mut PgConnection,
+    members: &[Member],
+) -> Result<Vec<NikHolder>, ApiError> {
+    let niks: Vec<String> = members
+        .iter()
+        .filter_map(|member| member.person.nik.as_ref().map(full))
+        .collect();
+    let found = sqlx::query!(
+        r#"SELECT id, family_id, state, nik AS "nik!" FROM residents WHERE nik = ANY($1)"#,
+        &niks,
+    )
+    .fetch_all(conn)
+    .await
+    .context("looking for the NIKs")?;
+    let mut holders = Vec::with_capacity(found.len());
+    for (index, member) in members.iter().enumerate() {
+        let nik = member.person.nik.as_ref().map(Number16::as_str);
+        if let Some(row) = found.iter().find(|row| Some(row.nik.as_str()) == nik) {
+            holders.push(NikHolder {
+                index,
+                resident: ResidentId(row.id),
+                family: FamilyId(row.family_id),
+                state: ResidentState::from_db(&row.state)?,
+            });
+        }
+    }
+    Ok(holders)
+}
+
 /// No other Family has one of these numbers, whether its people still live
 /// here or not (D-72).
 pub(in crate::population) async fn check_numbers(
@@ -376,41 +494,18 @@ pub(in crate::population) async fn check_numbers(
     errors: &mut Vec<FieldError>,
 ) -> Result<(), ApiError> {
     if let Some(number) = &card.card_number {
-        let taken = sqlx::query_scalar!(
-            r#"SELECT EXISTS (
-                   SELECT 1 FROM families WHERE card_number = $1 AND id <> $2
-               ) AS "taken!""#,
-            number.as_str(),
-            family.0,
-        )
-        .fetch_one(&mut *conn)
-        .await
-        .context("looking for the card number")?;
-        if taken {
+        let holder = card_holder(conn, number).await?;
+        if holder.is_some_and(|holder| holder != family) {
             errors.push(invalid("card_number", "card_number_taken"));
         }
     }
-    let niks: Vec<String> = members
-        .iter()
-        .filter_map(|member| member.person.nik.as_ref().map(full))
-        .collect();
-    let taken: HashSet<String> = sqlx::query_scalar!(
-        r#"SELECT nik AS "nik!" FROM residents WHERE nik = ANY($1) AND family_id <> $2"#,
-        &niks,
-        family.0,
-    )
-    .fetch_all(conn)
-    .await
-    .context("looking for the NIKs")?
-    .into_iter()
-    .collect();
-    for (index, member) in members.iter().enumerate() {
-        if let Some(nik) = &member.person.nik
-            && taken.contains(nik.as_str())
-        {
-            errors.push(invalid(&at(index, "nik"), "nik_taken"));
-        }
-    }
+    let holders = nik_holders(conn, members).await?;
+    errors.extend(
+        holders
+            .iter()
+            .filter(|holder| holder.family != family)
+            .map(NikHolder::refused),
+    );
     Ok(())
 }
 

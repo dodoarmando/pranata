@@ -1,6 +1,6 @@
 //! The Monthly Recap (D-81) as a pure function: it replays the dated changes
 //! over the people of the last stored month. This is the only place that knows
-//! how a change is counted.
+//! how a change is counted. [`facts`] reads what it needs.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -15,6 +15,7 @@ use super::{
 };
 use crate::ids::{ChangeId, FamilyId, ResidentId};
 
+pub mod facts;
 pub mod notes;
 #[cfg(test)]
 mod random;
@@ -46,7 +47,8 @@ impl Month {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum ChangeKind {
     Birth,
     Death,
@@ -56,6 +58,33 @@ pub enum ChangeKind {
     Move,
     /// A split or a join.
     Regroup,
+}
+
+impl ChangeKind {
+    /// The word stored in the database.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Birth => "birth",
+            Self::Death => "death",
+            Self::Arrival => "arrival",
+            Self::Departure => "departure",
+            Self::Move => "move",
+            Self::Regroup => "regroup",
+        }
+    }
+
+    pub(in crate::population) fn from_db(value: &str) -> anyhow::Result<Self> {
+        match value {
+            "birth" => Ok(Self::Birth),
+            "death" => Ok(Self::Death),
+            "arrival" => Ok(Self::Arrival),
+            "departure" => Ok(Self::Departure),
+            "move" => Ok(Self::Move),
+            "regroup" => Ok(Self::Regroup),
+            other => anyhow::bail!("unknown stored kind of change {other}"),
+        }
+    }
 }
 
 /// One dated change, with what it changed.

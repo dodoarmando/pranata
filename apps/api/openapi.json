@@ -7721,6 +7721,673 @@
 				]
 			}
 		},
+		"/api/admin/population/changes/arrivals": {
+			"post": {
+				"tags": ["population"],
+				"summary": "Record that people moved into the Village, as a new Family or into one that\nis there. A repeated save is answered as for `recordBirth`.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `family_not_found`; 409 `population_not_locked`,\n`stale_write`, `nik_left` or `nik_of_dead`; 422 `event_date_future`,\n`event_date_too_early` or `validation_failed`.",
+				"operationId": "recordArrival",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ArrivalInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The same save arrived before; the change it made",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ChangeDetail"
+								}
+							}
+						}
+					},
+					"201": {
+						"description": "The new change",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ChangeDetail"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Family to join (code family_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Baseline is not locked (code population_not_locked); the Family changed since it was read, or an id was saved with other content (code stale_write); a NIK is that of someone who left and is not in returning (code nik_left, about them) or who died (code nik_of_dead, about them and their Death)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The date is after today (code event_date_future) or before what has to come first (code event_date_too_early, about that change), or invalid fields (code validation_failed; field codes as for createFamily; field returning, code invalid)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/changes/births": {
+			"post": {
+				"tags": ["population"],
+				"summary": "Record that a child was born into a Family. The client chooses the id, so\nsending the same save again answers with the change instead of making a\nsecond.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `family_not_found`; 409 `population_not_locked` or\n`stale_write`; 422 `event_date_future`, `event_date_too_early` or\n`validation_failed`.",
+				"operationId": "recordBirth",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/BirthInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The same save arrived before; the change it made",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ChangeDetail"
+								}
+							}
+						}
+					},
+					"201": {
+						"description": "The new change",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ChangeDetail"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Family (code family_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Baseline is not locked (code population_not_locked), or the Family changed since it was read or the id was saved with other content (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The date is after today (code event_date_future) or before the Family came into being (code event_date_too_early, about that change), or invalid fields (code validation_failed; fields child.…, codes as for createFamily and required; field members, codes head_missing, head_twice, too_many_items; field rt_id, code rt_inactive)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/changes/deaths": {
+			"post": {
+				"tags": ["population"],
+				"summary": "Record that a Resident died. A repeated save is answered as for\n`recordBirth`.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `resident_not_found`; 409 `population_not_locked`,\n`stale_write` or `resident_not_active`; 422 `event_date_future`,\n`event_date_too_early`, `new_head_needed` or `validation_failed`.",
+				"operationId": "recordDeath",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/DeathInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The same save arrived before; the change it made",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ChangeDetail"
+								}
+							}
+						}
+					},
+					"201": {
+						"description": "The new change",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ChangeDetail"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Resident (code resident_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Baseline is not locked (code population_not_locked), the Family changed since it was read or the id was saved with other content (code stale_write), or they already died or left (code resident_not_active)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The date is after today (code event_date_future) or before the last change of where they live (code event_date_too_early, about that change), they are the head of others who stay (code new_head_needed), or invalid fields (code validation_failed; field place, codes text_too_long, number_in_text; fields new_head.…, codes invalid, required, head_twice)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/changes/departures": {
+			"post": {
+				"tags": ["population"],
+				"summary": "Record that a Family, or some of its members, moved out of the Village. A\nrepeated save is answered as for `recordBirth`.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `family_not_found`; 409 `population_not_locked` or\n`stale_write`; 422 `event_date_future`, `event_date_too_early`,\n`new_head_needed` or `validation_failed`.",
+				"operationId": "recordDeparture",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/DepartureInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The same save arrived before; the change it made",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ChangeDetail"
+								}
+							}
+						}
+					},
+					"201": {
+						"description": "The new change",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ChangeDetail"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Family (code family_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Baseline is not locked (code population_not_locked), or the Family changed since it was read or the id was saved with other content (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The date is after today (code event_date_future) or before the last change of where one of them lives (code event_date_too_early, about that change), the head goes while others stay (code new_head_needed), or invalid fields (code validation_failed; field residents, codes required, invalid; field to, codes text_too_long, number_in_text; fields new_head.…, codes invalid, required, head_twice)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/changes/search": {
+			"post": {
+				"tags": ["population"],
+				"summary": "Find dated changes, the latest date first. The filter is in the body, as in\nevery search for people.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 422 `validation_failed`.",
+				"operationId": "listChanges",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ChangeSearch"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "One page of those found, and how many there are",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ChangePage"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; fields month, page, code invalid)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/changes/{id}": {
+			"get": {
+				"tags": ["population"],
+				"summary": "One dated change with everyone and every Family it concerns.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `change_not_found`.",
+				"operationId": "getChange",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Change id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The change",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ChangeDetail"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such change (code change_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/population/families": {
 			"post": {
 				"tags": ["population"],
@@ -16408,6 +17075,76 @@
 					}
 				}
 			},
+			"ArrivalFamily": {
+				"oneOf": [
+					{
+						"type": "object",
+						"description": "A new one. When its card number is that of a Family nobody lives in any\nmore, that one is used again, with this RT and address.",
+						"required": ["new"],
+						"properties": {
+							"new": {
+								"$ref": "#/components/schemas/FamilyInput",
+								"description": "A new one. When its card number is that of a Family nobody lives in any\nmore, that one is used again, with this RT and address."
+							}
+						}
+					},
+					{
+						"type": "object",
+						"description": "One that is there.",
+						"required": ["join"],
+						"properties": {
+							"join": {
+								"type": "object",
+								"description": "One that is there.",
+								"required": ["family", "updated_at", "members"],
+								"properties": {
+									"family": {
+										"$ref": "#/components/schemas/FamilyId"
+									},
+									"members": {
+										"type": "array",
+										"items": {
+											"$ref": "#/components/schemas/MemberInput"
+										},
+										"description": "Only those who arrive."
+									},
+									"updated_at": {
+										"type": "string",
+										"format": "date-time",
+										"description": "`updated_at` of the Family, exactly as received."
+									}
+								}
+							}
+						}
+					}
+				],
+				"description": "The Family that people arrive in."
+			},
+			"ArrivalInput": {
+				"type": "object",
+				"required": ["header", "family"],
+				"properties": {
+					"family": {
+						"$ref": "#/components/schemas/ArrivalFamily",
+						"description": "The birth date and citizenship of everyone who arrives have to be known."
+					},
+					"from": {
+						"type": ["string", "null"],
+						"description": "Where they came from, at most 200 characters."
+					},
+					"header": {
+						"$ref": "#/components/schemas/ChangeHeader"
+					},
+					"returning": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/ResidentId"
+						},
+						"description": "Those the form found by their NIK as someone who once left. Their record\nis used again, with what the form says about them."
+					}
+				},
+				"additionalProperties": false
+			},
 			"AuditPage": {
 				"type": "object",
 				"description": "One page of the log.",
@@ -16476,6 +17213,28 @@
 						"type": "string"
 					}
 				}
+			},
+			"BirthInput": {
+				"type": "object",
+				"required": ["header", "family", "updated_at", "child"],
+				"properties": {
+					"child": {
+						"$ref": "#/components/schemas/MemberInput",
+						"description": "Without a name they are recorded as \"Belum bernama\". The birth date is\nthe date of the event, so it is `null` or the same. The citizenship has\nto be known."
+					},
+					"family": {
+						"$ref": "#/components/schemas/FamilyId"
+					},
+					"header": {
+						"$ref": "#/components/schemas/ChangeHeader"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "`updated_at` of the Family, exactly as received."
+					}
+				},
+				"additionalProperties": false
 			},
 			"Borders": {
 				"type": "object",
@@ -16558,6 +17317,230 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"ChangeDetail": {
+				"type": "object",
+				"description": "A dated change with everyone and every Family it concerns. No number is in\nit.",
+				"required": [
+					"id",
+					"kind",
+					"happened_on",
+					"record_correction",
+					"recorded_at",
+					"people",
+					"families"
+				],
+				"properties": {
+					"families": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/ChangedFamily"
+						},
+						"description": "Every Family someone was in before or after it."
+					},
+					"happened_on": {
+						"type": "string",
+						"format": "date"
+					},
+					"id": {
+						"$ref": "#/components/schemas/ChangeId"
+					},
+					"kind": {
+						"$ref": "#/components/schemas/ChangeKind"
+					},
+					"people": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/ChangedPerson"
+						},
+						"description": "Also those who stayed and only got another relationship."
+					},
+					"place": {
+						"type": ["string", "null"],
+						"description": "Where someone died, came from or went to."
+					},
+					"record_correction": {
+						"type": "boolean"
+					},
+					"recorded_at": {
+						"type": "string",
+						"format": "date-time"
+					}
+				}
+			},
+			"ChangeFilter": {
+				"type": "object",
+				"description": "Which changes to find. What is left out asks for nothing, and everything\nelse has to be true at once.",
+				"properties": {
+					"family_id": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/FamilyId",
+								"description": "Someone was in it before or after, or it moved."
+							},
+							{
+								"type": "null"
+							}
+						],
+						"default": null
+					},
+					"kind": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/ChangeKind"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"default": null
+					},
+					"month": {
+						"type": ["string", "null"],
+						"format": "date",
+						"description": "The month it happened in, by its first day, whichever month counts it.",
+						"default": null
+					},
+					"resident_id": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/ResidentId",
+								"description": "It did something to them."
+							},
+							{
+								"type": "null"
+							}
+						],
+						"default": null
+					}
+				},
+				"additionalProperties": false
+			},
+			"ChangeHeader": {
+				"type": "object",
+				"description": "What every dated change says.",
+				"required": ["id", "happened_on"],
+				"properties": {
+					"happened_on": {
+						"type": "string",
+						"format": "date",
+						"description": "`YYYY-MM-DD`, not after today in the Village's time zone."
+					},
+					"id": {
+						"$ref": "#/components/schemas/ChangeId",
+						"description": "The client makes it up once per form, so that a repeated save makes one\nchange: the same id with the same content answers with what is there,\nwith other content 409 `stale_write`."
+					},
+					"record_correction": {
+						"type": "boolean",
+						"description": "Someone was missing in the records, or should never have been there."
+					}
+				},
+				"additionalProperties": false
+			},
+			"ChangeId": {
+				"type": "string",
+				"format": "uuid",
+				"description": "Identifier of a dated change of the population (a Population Event, an\nInternal Move, a split or a join)."
+			},
+			"ChangeKind": {
+				"type": "string",
+				"enum": ["birth", "death", "arrival", "departure", "move", "regroup"]
+			},
+			"ChangePage": {
+				"type": "object",
+				"description": "50 changes a page, the latest date first.",
+				"required": ["total", "changes"],
+				"properties": {
+					"changes": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/ChangeDetail"
+						}
+					},
+					"total": {
+						"type": "integer",
+						"description": "On all pages.",
+						"minimum": 0
+					}
+				}
+			},
+			"ChangeSearch": {
+				"type": "object",
+				"description": "A filter and the page of its answer, from 1.",
+				"required": ["filter"],
+				"properties": {
+					"filter": {
+						"$ref": "#/components/schemas/ChangeFilter"
+					},
+					"page": {
+						"type": ["integer", "null"],
+						"minimum": 1
+					}
+				},
+				"additionalProperties": false
+			},
+			"ChangedFamily": {
+				"type": "object",
+				"required": ["family", "created"],
+				"properties": {
+					"created": {
+						"type": "boolean",
+						"description": "It came into being with this change."
+					},
+					"family": {
+						"$ref": "#/components/schemas/FamilyRef",
+						"description": "As it is now."
+					},
+					"place_after": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/Place",
+								"description": "Where it came; `null` when it stayed where it is."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"place_before": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/Place",
+								"description": "Where it was; `null` when it was created or stayed where it is."
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				}
+			},
+			"ChangedPerson": {
+				"type": "object",
+				"required": ["id", "name", "after"],
+				"properties": {
+					"after": {
+						"$ref": "#/components/schemas/Standing"
+					},
+					"before": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/Standing",
+								"description": "`null` for someone who was never recorded before."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"id": {
+						"$ref": "#/components/schemas/ResidentId"
+					},
+					"name": {
+						"type": "string",
+						"description": "As it is recorded now."
+					}
+				}
 			},
 			"Choice": {
 				"type": "object",
@@ -17004,11 +17987,85 @@
 					}
 				}
 			},
+			"DeathInput": {
+				"type": "object",
+				"required": ["header", "resident", "updated_at"],
+				"properties": {
+					"header": {
+						"$ref": "#/components/schemas/ChangeHeader"
+					},
+					"new_head": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/NewHead",
+								"description": "Only when they are the head of others who stay."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"place": {
+						"type": ["string", "null"],
+						"description": "Where they died, at most 200 characters."
+					},
+					"resident": {
+						"$ref": "#/components/schemas/ResidentId"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "`updated_at` of their Family, exactly as received."
+					}
+				},
+				"additionalProperties": false
+			},
 			"DeleteInput": {
 				"type": "object",
 				"description": "Which version of a Family is deleted.",
 				"required": ["updated_at"],
 				"properties": {
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "`updated_at` of the Family, exactly as received."
+					}
+				},
+				"additionalProperties": false
+			},
+			"DepartureInput": {
+				"type": "object",
+				"required": ["header", "family", "updated_at", "residents"],
+				"properties": {
+					"family": {
+						"$ref": "#/components/schemas/FamilyId"
+					},
+					"header": {
+						"$ref": "#/components/schemas/ChangeHeader"
+					},
+					"new_head": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/NewHead",
+								"description": "Only when the head goes and others stay."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"residents": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/ResidentId"
+						},
+						"description": "Those of its active members who go, all or some.",
+						"minItems": 1
+					},
+					"to": {
+						"type": ["string", "null"],
+						"description": "Where they went, at most 200 characters."
+					},
 					"updated_at": {
 						"type": "string",
 						"format": "date-time",
@@ -17819,6 +18876,22 @@
 					"credential": {
 						"type": "object",
 						"description": "The `PublicKeyCredential` from `navigator.credentials.get()`, as JSON\nwith binary fields in base64url."
+					}
+				}
+			},
+			"FoundResident": {
+				"type": "object",
+				"description": "Someone who was found. The state tells an Arrival whether they can come\nback.",
+				"required": ["id", "name", "state"],
+				"properties": {
+					"id": {
+						"$ref": "#/components/schemas/ResidentId"
+					},
+					"name": {
+						"type": "string"
+					},
+					"state": {
+						"$ref": "#/components/schemas/ResidentState"
 					}
 				}
 			},
@@ -18860,6 +19933,17 @@
 					},
 					"kind": {
 						"$ref": "#/components/schemas/MatchKind"
+					},
+					"resident": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/FoundResident",
+								"description": "Who was found, unless it was by the card number."
+							},
+							{
+								"type": "null"
+							}
+						]
 					}
 				}
 			},
@@ -19465,6 +20549,32 @@
 				},
 				"additionalProperties": false
 			},
+			"NewHead": {
+				"type": "object",
+				"description": "Who heads a Family whose head goes while others stay, and what the others\nare to them.",
+				"required": ["family", "updated_at", "head", "relationships"],
+				"properties": {
+					"family": {
+						"$ref": "#/components/schemas/FamilyId"
+					},
+					"head": {
+						"$ref": "#/components/schemas/ResidentId"
+					},
+					"relationships": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/NewRelationship"
+						},
+						"description": "Everyone else who stays, each once."
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "`updated_at` of that Family, exactly as received."
+					}
+				},
+				"additionalProperties": false
+			},
 			"NewImportantContact": {
 				"type": "object",
 				"description": "A new Important Contact, saved as a Draft by its author.",
@@ -19668,6 +20778,20 @@
 						"type": "integer",
 						"format": "int32",
 						"description": "1 to 999. An RW's number is unique across the Village, an RT's within\nits parent."
+					}
+				},
+				"additionalProperties": false
+			},
+			"NewRelationship": {
+				"type": "object",
+				"description": "What a member is to the head of their Family from now on.",
+				"required": ["resident", "relationship"],
+				"properties": {
+					"relationship": {
+						"$ref": "#/components/schemas/Relationship"
+					},
+					"resident": {
+						"$ref": "#/components/schemas/ResidentId"
 					}
 				},
 				"additionalProperties": false
@@ -20545,6 +21669,16 @@
 				"description": "`RFC 9457` problem document returned for every error.",
 				"required": ["type", "title", "status", "code"],
 				"properties": {
+					"about": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/ProblemAbout"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
 					"code": {
 						"type": "string",
 						"description": "Stable machine-readable code (snake case)."
@@ -20565,6 +21699,34 @@
 					},
 					"type": {
 						"type": "string"
+					}
+				}
+			},
+			"ProblemAbout": {
+				"type": "object",
+				"description": "What a refusal is about, for the screen to lead there. It names nobody.",
+				"properties": {
+					"change_id": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/ChangeId",
+								"description": "The dated change of the population that stands in the way."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"date": {
+						"type": ["string", "null"],
+						"format": "date",
+						"description": "When that happened."
+					},
+					"resident_ids": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/ResidentId"
+						}
 					}
 				}
 			},
@@ -22828,6 +23990,22 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"Standing": {
+				"type": "object",
+				"description": "Where someone stands. Who died or left stays with their last Family.",
+				"required": ["family", "state", "relationship"],
+				"properties": {
+					"family": {
+						"$ref": "#/components/schemas/FamilyId"
+					},
+					"relationship": {
+						"$ref": "#/components/schemas/Relationship"
+					},
+					"state": {
+						"$ref": "#/components/schemas/ResidentState"
+					}
+				}
 			},
 			"StatusCounts": {
 				"type": "object",

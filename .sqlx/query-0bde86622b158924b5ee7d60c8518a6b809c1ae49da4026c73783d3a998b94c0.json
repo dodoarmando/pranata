@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO families (id, card_number, rt_id, address) VALUES ($1, $2, $3, $4)\n             ON CONFLICT (id) DO UPDATE SET rt_id = excluded.rt_id, address = excluded.address",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0bde86622b158924b5ee7d60c8518a6b809c1ae49da4026c73783d3a998b94c0"
+}

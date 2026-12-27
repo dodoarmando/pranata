@@ -1,29 +1,29 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT nik AS \"nik!\" FROM residents WHERE nik = ANY($1) AND family_id <> $2",
+  "query": "SELECT id FROM residents WHERE id = ANY($1) AND family_id IS DISTINCT FROM $2",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "nik!",
-        "type_info": "Text",
+        "name": "id",
+        "type_info": "Uuid",
         "origin": {
           "Table": {
             "table": "residents",
-            "name": "nik"
+            "name": "id"
           }
         }
       }
     ],
     "parameters": {
       "Left": [
-        "TextArray",
+        "UuidArray",
         "Uuid"
       ]
     },
     "nullable": [
-      true
+      false
     ]
   },
-  "hash": "3e22c7625c411e25c7feb9a54994aea503f324867e0c1045769ceb39d5a80453"
+  "hash": "0f0b4f878d50195fcb68ad433f39fdcc2cd46d471cd141a310460fa784355574"
 }

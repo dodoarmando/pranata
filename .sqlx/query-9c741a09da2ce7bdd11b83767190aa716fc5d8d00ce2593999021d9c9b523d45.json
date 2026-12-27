@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id FROM residents WHERE id = ANY($1) AND family_id <> $2",
+  "query": "SELECT id FROM families WHERE card_number = $1",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "residents",
+            "table": "families",
             "name": "id"
           }
         }
@@ -17,13 +17,12 @@
     ],
     "parameters": {
       "Left": [
-        "UuidArray",
-        "Uuid"
+        "Text"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "e57827a9436e212ad76a39e6bd0b8a100a158c0d3028794ce4e548661e3fc538"
+  "hash": "9c741a09da2ce7bdd11b83767190aa716fc5d8d00ce2593999021d9c9b523d45"
 }

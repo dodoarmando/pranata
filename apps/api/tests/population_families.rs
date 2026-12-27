@@ -1135,12 +1135,21 @@ async fn a_lookup_names_the_family_that_has_it(pool: PgPool) {
         assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
         reply.body["matches"].clone()
     };
-    let by = |kind: &str| json!([{"kind": kind, "family": found}]);
+    let by = |kind: &str, resident: Value| json!([{"kind": kind, "family": found, "resident": resident}]);
+    let wagiyem = json!({
+        "id": saved["members"][1]["id"], "name": "Wagiyem", "state": "active",
+    });
 
-    assert_eq!(ask(json!({"card_number": CARD})).await, by("card_number"));
-    assert_eq!(ask(json!({"nik": WAGIYEM})).await, by("nik"));
+    assert_eq!(
+        ask(json!({"card_number": CARD})).await,
+        by("card_number", Value::Null)
+    );
+    assert_eq!(
+        ask(json!({"nik": WAGIYEM})).await,
+        by("nik", wagiyem.clone())
+    );
     let name = json!({"name": " wagiyem ", "birth_date": "1983-07-15"});
-    assert_eq!(ask(name).await, by("name_and_birth_date"));
+    assert_eq!(ask(name).await, by("name_and_birth_date", wagiyem));
     let all = json!({
         "card_number": CARD, "nik": WAGIYEM, "name": "Wagiyem", "birth_date": "1983-07-15",
     });

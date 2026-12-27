@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE residents\n                 SET family_id = $2, state = $3, relationship = $4, position = $5\n                 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Int2"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "61877b65a13456e5a684982752450be88f7aec8393de7609db75a767dedf0e7b"
+}

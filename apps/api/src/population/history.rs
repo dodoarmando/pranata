@@ -84,6 +84,10 @@ fn words(summary: &str, changes: &Value) -> String {
         "Updated resident" | UPDATED_FAMILY => return changed(changes),
         REORDERED => "Diubah: urutan di Kartu Keluarga",
         MOVED => "Dipindahkan ke keluarga lain",
+        "Recorded a birth" => "Dicatat: Kelahiran",
+        "Recorded a death" => "Dicatat: Kematian",
+        "Recorded an arrival" => "Dicatat: Kedatangan",
+        "Recorded a departure" => "Dicatat: Kepindahan",
         "Revealed the numbers of a resident" | "Revealed the numbers of a family" => {
             "Nomor ditampilkan"
         }
@@ -173,6 +177,18 @@ mod tests {
             words("Updated resident", &changes),
             "Diubah: Nama, NIK, data lain"
         );
+    }
+
+    #[test]
+    fn an_event_is_told_by_its_kind() {
+        for (summary, told) in [
+            ("Recorded a birth", "Dicatat: Kelahiran"),
+            ("Recorded a death", "Dicatat: Kematian"),
+            ("Recorded an arrival", "Dicatat: Kedatangan"),
+            ("Recorded a departure", "Dicatat: Kepindahan"),
+        ] {
+            assert_eq!(words(summary, &json!([])), told);
+        }
     }
 
     #[test]

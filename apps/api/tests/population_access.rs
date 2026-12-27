@@ -44,6 +44,12 @@ const REQUIRED: &[(&str, Permission)] = &[
     ("getLockCheck", Permission::ResidentRead),
     ("lockBaseline", Permission::ResidentWrite),
     ("undoLock", Permission::ResidentWrite),
+    ("recordBirth", Permission::ResidentWrite),
+    ("recordDeath", Permission::ResidentWrite),
+    ("recordArrival", Permission::ResidentWrite),
+    ("recordDeparture", Permission::ResidentWrite),
+    ("listChanges", Permission::ResidentRead),
+    ("getChange", Permission::ResidentRead),
 ];
 
 /// The only operations that may answer with a full NIK or family card number
@@ -78,6 +84,39 @@ fn answer_of(reply: &Reply) -> String {
     } else {
         reply.body.to_string()
     }
+}
+
+/// The header of a dated change of today.
+fn event() -> Value {
+    json!({"id": Uuid::new_v4(), "happened_on": "2026-11-25"})
+}
+
+/// The example Family gets a child.
+fn birth(stored: &Stored) -> Value {
+    let mut sari = child("Sari");
+    sari["citizenship"] = "wni".into();
+    json!({
+        "header": event(), "family": stored.form["id"],
+        "updated_at": stored.form["updated_at"], "child": sari,
+    })
+}
+
+/// The example Family leaves.
+fn departure(stored: &Stored) -> Value {
+    let residents = [0, 1].map(|n| stored.form["members"][n]["id"].clone());
+    json!({
+        "header": event(), "family": stored.form["id"],
+        "updated_at": stored.form["updated_at"],
+        "residents": residents,
+    })
+}
+
+/// Record a dated change, and answer with its id.
+async fn record(h: &Harness, kind: &str, body: Value) -> Value {
+    let path = format!("/api/admin/population/changes/{kind}");
+    let reply = h.post(&path, &h.admin().await, body).await;
+    assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
+    reply.body["id"].clone()
 }
 
 /// The id in the path and the body with which `operation` finds the example
@@ -133,6 +172,45 @@ async fn request(h: &Harness, operation: &str, stored: &Stored) -> (Value, Value
         "listRtFamilies" => (stored.form["rt_id"].clone(), json!({})),
         "setRtCheck" => (stored.form["rt_id"].clone(), json!({"checked": true})),
         "checkImport" | "takeImport" => (Value::Null, Value::Null),
+        "recordBirth" => {
+            h.lock_baseline().await;
+            (Value::Null, birth(stored))
+        }
+        "recordDeath" => {
+            h.lock_baseline().await;
+            let body = json!({
+                "header": event(), "resident": stored.form["members"][1]["id"],
+                "updated_at": stored.form["updated_at"],
+            });
+            (Value::Null, body)
+        }
+        // The whole Family comes back to its card.
+        "recordArrival" => {
+            h.lock_baseline().await;
+            record(h, "departures", departure(stored)).await;
+            let mut new = stored.form.clone();
+            for member in new["members"].as_array_mut().unwrap() {
+                member["citizenship"] = "wni".into();
+            }
+            let returning = [0, 1].map(|n| stored.form["members"][n]["id"].clone());
+            let body = json!({
+                "header": event(), "family": {"new": new}, "returning": returning,
+            });
+            (Value::Null, body)
+        }
+        "recordDeparture" => {
+            h.lock_baseline().await;
+            (Value::Null, departure(stored))
+        }
+        "listChanges" => {
+            h.lock_baseline().await;
+            record(h, "births", birth(stored)).await;
+            (Value::Null, json!({"filter": {"family_id": family}}))
+        }
+        "getChange" => {
+            h.lock_baseline().await;
+            (record(h, "births", birth(stored)).await, json!({}))
+        }
         "printCheckList" => (stored.form["rt_id"].clone(), json!({"paper": "f4"})),
         "printResidents" => (Value::Null, json!({"filter": {}, "with_numbers": true})),
         "printResidentRecord" => (sutrisno, json!({"paper": "f4"})),
@@ -396,7 +474,11 @@ async fn full_numbers_come_only_from_a_reveal(pool: PgPool) {
         // Fresh for each, since some of them change it. Nothing can be deleted
         // while the Baseline is locked.
         for statement in [
-            "UPDATE population_state SET locked_at = NULL, first_month = NULL",
+            "DELETE FROM population_change_residents",
+            "DELETE FROM population_change_families",
+            "DELETE FROM population_changes",
+            "UPDATE population_state
+             SET locked_at = NULL, first_month = NULL, first_change_at = NULL",
             "DELETE FROM recap_people",
             "DELETE FROM recap_months",
             "DELETE FROM residents",

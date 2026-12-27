@@ -25,7 +25,14 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ArrivalInput,
+  BirthInput,
+  ChangeDetail,
+  ChangePage,
+  ChangeSearch,
+  DeathInput,
   DeleteInput,
+  DepartureInput,
   FamilyDetail,
   FamilyInput,
   FamilyPage,
@@ -381,7 +388,553 @@ export const useUndoLock = <TError = ErrorType<Problem>,
       > => {
       return useMutation(getUndoLockMutationOptions(options), queryClient);
     }
-    export const getCreateFamilyUrl = () => {
+    export const getRecordArrivalUrl = () => {
+
+
+
+
+  return `/api/admin/population/changes/arrivals`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `family_not_found`; 409 `population_not_locked`,
+ * `stale_write`, `nik_left` or `nik_of_dead`; 422 `event_date_future`,
+ * `event_date_too_early` or `validation_failed`.
+ * @summary Record that people moved into the Village, as a new Family or into one that
+is there. A repeated save is answered as for `recordBirth`.
+ */
+export const recordArrival = async (arrivalInput: ArrivalInput, options?: Parameters<typeof apiFetch>[1]): Promise<ChangeDetail> => {
+
+  return apiFetch<ChangeDetail>(getRecordArrivalUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(arrivalInput)
+  }
+);}
+
+
+
+
+
+export const getRecordArrivalMutationKey = () => ['recordArrival'] as const;
+
+export const getRecordArrivalMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordArrival>>, TError,RecordArrivalMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recordArrival>>, TError,RecordArrivalMutationVariables, TContext> => {
+
+const mutationKey = getRecordArrivalMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordArrival>>, RecordArrivalMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  recordArrival(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordArrivalMutationResult = NonNullable<Awaited<ReturnType<typeof recordArrival>>>
+    export type RecordArrivalMutationBody = BodyType<ArrivalInput>
+    export type RecordArrivalMutationError = ErrorType<Problem>
+    export type RecordArrivalMutationVariables = {data: BodyType<ArrivalInput>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `family_not_found`; 409 `population_not_locked`,
+ * `stale_write`, `nik_left` or `nik_of_dead`; 422 `event_date_future`,
+ * `event_date_too_early` or `validation_failed`.
+ * @summary Record that people moved into the Village, as a new Family or into one that
+is there. A repeated save is answered as for `recordBirth`.
+ */
+export const useRecordArrival = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordArrival>>, TError,RecordArrivalMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof recordArrival>>,
+        TError,
+        RecordArrivalMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRecordArrivalMutationOptions(options), queryClient);
+    }
+    export const getRecordBirthUrl = () => {
+
+
+
+
+  return `/api/admin/population/changes/births`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `family_not_found`; 409 `population_not_locked` or
+ * `stale_write`; 422 `event_date_future`, `event_date_too_early` or
+ * `validation_failed`.
+ * @summary Record that a child was born into a Family. The client chooses the id, so
+sending the same save again answers with the change instead of making a
+second.
+ */
+export const recordBirth = async (birthInput: BirthInput, options?: Parameters<typeof apiFetch>[1]): Promise<ChangeDetail> => {
+
+  return apiFetch<ChangeDetail>(getRecordBirthUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(birthInput)
+  }
+);}
+
+
+
+
+
+export const getRecordBirthMutationKey = () => ['recordBirth'] as const;
+
+export const getRecordBirthMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordBirth>>, TError,RecordBirthMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recordBirth>>, TError,RecordBirthMutationVariables, TContext> => {
+
+const mutationKey = getRecordBirthMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordBirth>>, RecordBirthMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  recordBirth(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordBirthMutationResult = NonNullable<Awaited<ReturnType<typeof recordBirth>>>
+    export type RecordBirthMutationBody = BodyType<BirthInput>
+    export type RecordBirthMutationError = ErrorType<Problem>
+    export type RecordBirthMutationVariables = {data: BodyType<BirthInput>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `family_not_found`; 409 `population_not_locked` or
+ * `stale_write`; 422 `event_date_future`, `event_date_too_early` or
+ * `validation_failed`.
+ * @summary Record that a child was born into a Family. The client chooses the id, so
+sending the same save again answers with the change instead of making a
+second.
+ */
+export const useRecordBirth = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordBirth>>, TError,RecordBirthMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof recordBirth>>,
+        TError,
+        RecordBirthMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRecordBirthMutationOptions(options), queryClient);
+    }
+    export const getRecordDeathUrl = () => {
+
+
+
+
+  return `/api/admin/population/changes/deaths`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `resident_not_found`; 409 `population_not_locked`,
+ * `stale_write` or `resident_not_active`; 422 `event_date_future`,
+ * `event_date_too_early`, `new_head_needed` or `validation_failed`.
+ * @summary Record that a Resident died. A repeated save is answered as for
+`recordBirth`.
+ */
+export const recordDeath = async (deathInput: DeathInput, options?: Parameters<typeof apiFetch>[1]): Promise<ChangeDetail> => {
+
+  return apiFetch<ChangeDetail>(getRecordDeathUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(deathInput)
+  }
+);}
+
+
+
+
+
+export const getRecordDeathMutationKey = () => ['recordDeath'] as const;
+
+export const getRecordDeathMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordDeath>>, TError,RecordDeathMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recordDeath>>, TError,RecordDeathMutationVariables, TContext> => {
+
+const mutationKey = getRecordDeathMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordDeath>>, RecordDeathMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  recordDeath(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordDeathMutationResult = NonNullable<Awaited<ReturnType<typeof recordDeath>>>
+    export type RecordDeathMutationBody = BodyType<DeathInput>
+    export type RecordDeathMutationError = ErrorType<Problem>
+    export type RecordDeathMutationVariables = {data: BodyType<DeathInput>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `resident_not_found`; 409 `population_not_locked`,
+ * `stale_write` or `resident_not_active`; 422 `event_date_future`,
+ * `event_date_too_early`, `new_head_needed` or `validation_failed`.
+ * @summary Record that a Resident died. A repeated save is answered as for
+`recordBirth`.
+ */
+export const useRecordDeath = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordDeath>>, TError,RecordDeathMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof recordDeath>>,
+        TError,
+        RecordDeathMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRecordDeathMutationOptions(options), queryClient);
+    }
+    export const getRecordDepartureUrl = () => {
+
+
+
+
+  return `/api/admin/population/changes/departures`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `family_not_found`; 409 `population_not_locked` or
+ * `stale_write`; 422 `event_date_future`, `event_date_too_early`,
+ * `new_head_needed` or `validation_failed`.
+ * @summary Record that a Family, or some of its members, moved out of the Village. A
+repeated save is answered as for `recordBirth`.
+ */
+export const recordDeparture = async (departureInput: DepartureInput, options?: Parameters<typeof apiFetch>[1]): Promise<ChangeDetail> => {
+
+  return apiFetch<ChangeDetail>(getRecordDepartureUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(departureInput)
+  }
+);}
+
+
+
+
+
+export const getRecordDepartureMutationKey = () => ['recordDeparture'] as const;
+
+export const getRecordDepartureMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordDeparture>>, TError,RecordDepartureMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recordDeparture>>, TError,RecordDepartureMutationVariables, TContext> => {
+
+const mutationKey = getRecordDepartureMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordDeparture>>, RecordDepartureMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  recordDeparture(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordDepartureMutationResult = NonNullable<Awaited<ReturnType<typeof recordDeparture>>>
+    export type RecordDepartureMutationBody = BodyType<DepartureInput>
+    export type RecordDepartureMutationError = ErrorType<Problem>
+    export type RecordDepartureMutationVariables = {data: BodyType<DepartureInput>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `family_not_found`; 409 `population_not_locked` or
+ * `stale_write`; 422 `event_date_future`, `event_date_too_early`,
+ * `new_head_needed` or `validation_failed`.
+ * @summary Record that a Family, or some of its members, moved out of the Village. A
+repeated save is answered as for `recordBirth`.
+ */
+export const useRecordDeparture = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordDeparture>>, TError,RecordDepartureMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof recordDeparture>>,
+        TError,
+        RecordDepartureMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRecordDepartureMutationOptions(options), queryClient);
+    }
+    export const getListChangesUrl = () => {
+
+
+
+
+  return `/api/admin/population/changes/search`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 422 `validation_failed`.
+ * @summary Find dated changes, the latest date first. The filter is in the body, as in
+every search for people.
+ */
+export const listChanges = async (changeSearch: ChangeSearch, options?: Parameters<typeof apiFetch>[1]): Promise<ChangePage> => {
+
+  return apiFetch<ChangePage>(getListChangesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(changeSearch)
+  }
+);}
+
+
+
+
+
+export const getListChangesMutationKey = () => ['listChanges'] as const;
+
+export const getListChangesMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof listChanges>>, TError,ListChangesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof listChanges>>, TError,ListChangesMutationVariables, TContext> => {
+
+const mutationKey = getListChangesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof listChanges>>, ListChangesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  listChanges(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ListChangesMutationResult = NonNullable<Awaited<ReturnType<typeof listChanges>>>
+    export type ListChangesMutationBody = BodyType<ChangeSearch>
+    export type ListChangesMutationError = ErrorType<Problem>
+    export type ListChangesMutationVariables = {data: BodyType<ChangeSearch>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 422 `validation_failed`.
+ * @summary Find dated changes, the latest date first. The filter is in the body, as in
+every search for people.
+ */
+export const useListChanges = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof listChanges>>, TError,ListChangesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof listChanges>>,
+        TError,
+        ListChangesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getListChangesMutationOptions(options), queryClient);
+    }
+    export const getGetChangeUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/population/changes/${id}`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `change_not_found`.
+ * @summary One dated change with everyone and every Family it concerns.
+ */
+export const getChange = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<ChangeDetail> => {
+
+  return apiFetch<ChangeDetail>(getGetChangeUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetChangeQueryKey = (id: string,) => {
+    return [
+    `/api/admin/population/changes/${id}`
+    ] as const;
+    }
+
+
+export const getGetChangeQueryOptions = <TData = Awaited<ReturnType<typeof getChange>>, TError = ErrorType<Problem>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChange>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetChangeQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getChange>>> = ({ signal }) => getChange(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getChange>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetChangeQueryResult = NonNullable<Awaited<ReturnType<typeof getChange>>>
+export type GetChangeQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `change_not_found`.
+ * @summary One dated change with everyone and every Family it concerns.
+ */
+export function useGetChange<TData = Awaited<ReturnType<typeof getChange>>, TError = ErrorType<Problem>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChange>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getChange>>,
+          TError,
+          Awaited<ReturnType<typeof getChange>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `change_not_found`.
+ * @summary One dated change with everyone and every Family it concerns.
+ */
+export function useGetChange<TData = Awaited<ReturnType<typeof getChange>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChange>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getChange>>,
+          TError,
+          Awaited<ReturnType<typeof getChange>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `change_not_found`.
+ * @summary One dated change with everyone and every Family it concerns.
+ */
+export function useGetChange<TData = Awaited<ReturnType<typeof getChange>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChange>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `change_not_found`.
+ * @summary One dated change with everyone and every Family it concerns.
+ */
+export function useGetChange<TData = Awaited<ReturnType<typeof getChange>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChange>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetChangeQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getCreateFamilyUrl = () => {
 
 
 

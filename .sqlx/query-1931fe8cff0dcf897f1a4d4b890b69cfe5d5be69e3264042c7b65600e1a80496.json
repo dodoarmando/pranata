@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT f.id, COALESCE(rw.parent_id, rt.parent_id) AS \"hamlet_id!\"\n           FROM families f\n           JOIN region_units rt ON rt.id = f.rt_id\n           LEFT JOIN region_units rw ON rw.id = rt.parent_id AND rw.level = 'rw'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "families",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "hamlet_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "1931fe8cff0dcf897f1a4d4b890b69cfe5d5be69e3264042c7b65600e1a80496"
+}

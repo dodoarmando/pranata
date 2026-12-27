@@ -24,9 +24,9 @@ use crate::{
 pub(in crate::population) mod check;
 mod lookup;
 mod save;
-mod store;
+pub(in crate::population) mod store;
 
-pub use lookup::{LookupInput, LookupMatch, LookupResult, MatchKind, lookup, refs};
+pub use lookup::{FoundResident, LookupInput, LookupMatch, LookupResult, MatchKind, lookup, refs};
 pub use save::{Creation, DeleteInput, TransferInput, create, delete, transfer, update};
 pub(in crate::population) use store::snapshot;
 use store::{read, record_family, record_resident};
@@ -216,21 +216,21 @@ pub(in crate::population) struct Member {
 
 /// A member as stored.
 pub(in crate::population) struct StoredMember {
-    id: ResidentId,
-    position: i16,
-    state: ResidentState,
+    pub(in crate::population) id: ResidentId,
+    pub(in crate::population) position: i16,
+    pub(in crate::population) state: ResidentState,
     nik_mismatch: bool,
     /// The fields of `person` whose stored value this release does not know.
     unknown_fields: Vec<&'static str>,
-    person: Person,
+    pub(in crate::population) person: Person,
 }
 
 /// A Family as stored.
-struct StoredFamily {
-    id: FamilyId,
-    updated_at: OffsetDateTime,
-    card: FamilyFields,
-    members: Vec<StoredMember>,
+pub(in crate::population) struct StoredFamily {
+    pub(in crate::population) id: FamilyId,
+    pub(in crate::population) updated_at: OffsetDateTime,
+    pub(in crate::population) card: FamilyFields,
+    pub(in crate::population) members: Vec<StoredMember>,
 }
 
 impl Person {
@@ -242,7 +242,7 @@ impl Person {
     }
 
     /// What changed, for the Audit Log.
-    fn changes(&self, after: &Self) -> Vec<FieldChange> {
+    pub(in crate::population) fn changes(&self, after: &Self) -> Vec<FieldChange> {
         let nik = (self.nik != after.nik).then(|| FieldChange::number("nik"));
         let rest = audit::diff(self, after)
             .into_iter()
@@ -277,8 +277,12 @@ impl FamilyFields {
 }
 
 impl StoredMember {
-    fn is_active_head(&self) -> bool {
-        self.state == ResidentState::Active && self.person.relationship == Relationship::Head
+    pub(in crate::population) fn is_active(&self) -> bool {
+        self.state == ResidentState::Active
+    }
+
+    pub(in crate::population) fn is_active_head(&self) -> bool {
+        self.is_active() && self.person.relationship == Relationship::Head
     }
 
     fn into_detail(self) -> MemberDetail {
@@ -386,7 +390,7 @@ fn full(number: &Number16) -> String {
     number.as_str().to_owned()
 }
 
-fn family_not_found() -> ApiError {
+pub(in crate::population) fn family_not_found() -> ApiError {
     ApiError::NotFound("family_not_found")
 }
 
@@ -458,7 +462,10 @@ pub(in crate::population) async fn whole(
 }
 
 /// The Family a Resident belongs to.
-async fn family_of(conn: &mut PgConnection, id: ResidentId) -> Result<FamilyId, ApiError> {
+pub(in crate::population) async fn family_of(
+    conn: &mut PgConnection,
+    id: ResidentId,
+) -> Result<FamilyId, ApiError> {
     let family = sqlx::query_scalar!("SELECT family_id FROM residents WHERE id = $1", id.0)
         .fetch_optional(conn)
         .await

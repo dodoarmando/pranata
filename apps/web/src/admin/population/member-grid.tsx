@@ -158,9 +158,11 @@ function messagesOf(
 			remove,
 		});
 	}
+	// A Family found by the NIK as well, or for two of its people, is named once.
+	const named = new Set(taken.map(({ family }) => family.id));
 	for (const match of found(nameQuery(member))) {
-		// Found by the NIK as well: it is one person, named once.
-		if (taken.some(({ family }) => family.id === match.family.id)) continue;
+		if (named.has(match.family.id)) continue;
+		named.add(match.family.id);
 		messages.push({
 			field: "name",
 			text: `Nama dan tanggal lahir yang sama sudah ${recordedAt(match, term)}. Periksa apakah ini orang yang sama.`,
