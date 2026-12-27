@@ -22,15 +22,17 @@ use crate::{
 /// - a Family goes to another RT not before it came into being, last came to
 ///   another RT, or was last used again;
 /// - one that nobody lives in any more is used again not before it last came to
-///   another RT, and goes to another RT with that not before the last one left
-///   it: the recap would still have the one who left in it and count them as
-///   moved.
+///   another RT;
+/// - one that is used again goes to another RT, with that or later, not before
+///   the last of those who had it before left it: the recap would still have
+///   them in it and count them as moved.
 ///
 /// Whoever enters a Family that was used again is bound as the one who did that:
 /// at an RT it had left by then it was the Family of others.
 ///
-/// Otherwise an Internal Move does not bind who comes and goes, nor do they bind
-/// it: the Family's people go along, so before its date they were where it was.
+/// Otherwise an Internal Move does not bind who comes and goes, nor do those of
+/// the household that has the Family now bind it: the Family's people go along,
+/// so before its date they were where it was.
 ///
 /// # Errors
 /// 422 `event_date_too_early`, about the latest change that has to be before.
@@ -77,7 +79,12 @@ pub(super) async fn check_order(
                    AND (r.family_before, r.state_before)
                        IS DISTINCT FROM (r.family_after, r.state_after)
                    AND (r.resident_id = ANY($2)
-                        OR (r.family_before = ANY($3) AND r.state_before = $4))
+                        OR (r.family_before = ANY($3) AND r.state_before = $4)
+                        OR (r.family_before = ANY($5) AND r.state_before = $4 AND EXISTS (
+                            SELECT 1 FROM population_change_families again
+                            JOIN population_changes a ON a.id = again.change_id
+                            WHERE again.family_id = r.family_before AND NOT again.created
+                              AND a.kind <> $8 AND a.voided_at IS NULL AND a.seq > c.seq)))
              ) OR EXISTS (
                  SELECT 1 FROM population_change_families f
                  WHERE f.change_id = c.id
