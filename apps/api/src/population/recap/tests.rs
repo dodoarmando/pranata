@@ -533,7 +533,26 @@ fn who_comes_back_enters_as_recorded_now() {
         ..Row::default()
     };
     assert_eq!(recap.moved(MAWAR), expected);
-    assert_eq!(recap.notes(MAWAR), [""; 0]);
+    assert_eq!(recap.notes(MAWAR), ["Pembetulan jenis kelamin 1 orang"]);
+}
+
+#[test]
+fn a_return_to_another_hamlet_is_explained_where_it_arrives() {
+    let mut facts = village();
+    let on = date!(2027 - 04 - 09);
+    facts.change(ChangeKind::Departure, on, &[(HUSBAND, Some(COUPLE), None)]);
+    facts.change(ChangeKind::Arrival, on, &[(HUSBAND, None, Some(SINGLE))]);
+    // Who enters does so as recorded now, so May has nothing left to correct.
+    facts.correct_citizenship(HUSBAND, Citizenship::Wna, date!(2027 - 05 - 07));
+    let months = recap(&facts, april()).unwrap();
+    adds_up(&months);
+    assert_eq!(months[0].moved(MELATI).arrived, ONE_FOREIGNER);
+    assert_eq!(months[0].notes(MAWAR), [""; 0]);
+    assert_eq!(
+        months[0].notes(MELATI),
+        ["Pembetulan kewarganegaraan 1 orang"]
+    );
+    assert_eq!(months[1].notes(MELATI), [""; 0]);
 }
 
 #[test]
