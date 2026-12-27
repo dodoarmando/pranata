@@ -1894,6 +1894,61 @@ async fn a_correction_moves_nobody(pool: PgPool) {
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
 }
 
+/// Nobody came, changed Family, died or left before they were born, whichever of
+/// the two is typed last.
+#[sqlx::test]
+async fn a_corrected_birth_date_is_before_what_happened(pool: PgPool) {
+    let v = Village::new(pool).await;
+    let (couple, alone) = (&v.couple["id"], &v.alone["id"]);
+    let born = async |family: &Value, member: usize, on: &str| {
+        correct(&v, family, |form| {
+            form["members"][member]["birth_date"] = on.into();
+        })
+        .await
+    };
+    let arrived = v
+        .record("arrivals", &v.arrival(2, "2026-11-10").await)
+        .await;
+    let tini = &arrived["families"][0]["family"]["id"];
+    let death = v.death(&v.couple, 1, "2026-11-10").await;
+    v.record("deaths", &death).await;
+    // Budi joins Kartini and dies later; the first of the two counts.
+    let read = async |family: &Value| {
+        let now = v.family(family).await;
+        json!({"family": now["id"], "updated_at": now["updated_at"]})
+    };
+    let regroup = json!({
+        "header": header("2026-11-10"),
+        "target": {"existing": read(alone).await},
+        "movers": [{"resident": v.couple["members"][2]["id"], "relationship": "relative"}],
+        "sources": [read(couple).await],
+    });
+    v.record("regroups", &regroup).await;
+    let death = v.death(&v.alone, 1, "2026-11-15").await;
+    v.record("deaths", &death).await;
+
+    // Tini, Wagiyem and Budi.
+    for (family, member) in [(tini, 0), (couple, 1), (alone, 1)] {
+        let reply = born(family, member, "2026-11-11").await;
+        let field = format!("members.{member}.birth_date");
+        assert_error(&reply, &field, "invalid");
+        let reply = born(family, member, "2026-11-10").await;
+        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    }
+    // Nothing happened to Kartini, whose Family Budi joined.
+    let reply = born(alone, 0, "2026-11-11").await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    // Nor to anyone in a change that was voided.
+    v.run(
+        "UPDATE population_changes SET voided_at = now(), voided_by = recorded_by,
+             void_reason = 'Salah ketik', void_seq = nextval('population_change_seq')
+         WHERE kind = 'arrival'",
+    )
+    .await;
+    let reply = born(tini, 0, "2026-11-11").await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+}
+
 #[sqlx::test]
 async fn a_corrected_sex_or_citizenship_counts_from_that_day(pool: PgPool) {
     let mut v = Village::new(pool).await;

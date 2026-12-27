@@ -9026,7 +9026,7 @@
 						}
 					},
 					"422": {
-						"description": "Invalid fields (code validation_failed; field codes as for createFamily; after the lock a birth date or citizenship that is not known has the code required)",
+						"description": "Invalid fields (code validation_failed; field codes as for createFamily; after the lock a birth date or citizenship that is not known has the code required, and a birth date changed to one after the person first came, changed Family, died or left has the code invalid)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
