@@ -179,6 +179,58 @@ async fn one_family_moves_with_its_address(pool: PgPool) {
     assert_eq!(v.family(couple).await["address"], "Jl. Kenanga 2");
 }
 
+/// A void puts an address back only while it is still what the change wrote, so
+/// each change says whether it wrote one, and which.
+#[sqlx::test]
+async fn a_change_keeps_the_address_it_wrote(pool: PgPool) {
+    let v = Village::new(pool).await;
+    let couple = &v.couple["id"];
+    let mut form = moving(&v, &[couple], v.h.rt(1, 1).await, "2026-11-10").await;
+    form["address"] = "Jl. Kenanga 2".into();
+    v.record("moves", &form).await;
+    let form = moving(&v, &[couple], v.h.rt(1, 2).await, "2026-11-10").await;
+    v.record("moves", &form).await;
+    let budi = [(&v.couple["members"][2]["id"], "head")];
+    let form = founding(&v, &[couple], &budi, v.h.rt(1, 1).await, "2026-11-10").await;
+    v.record("regroups", &form).await;
+    // Used again where it is, and then by a form that knows no address.
+    let all = v.departure(&v.couple, "2026-11-10").await;
+    v.record("departures", &all).await;
+    let head = json!([person("Tini", "head")]);
+    v.record("arrivals", &v.joining("2026-11-10", head).await)
+        .await;
+    let all = v.departure(&v.couple, "2026-11-10").await;
+    v.record("departures", &all).await;
+    let mut form = v.arrival(2, "2026-11-10").await;
+    form["family"]["new"]["card_number"] = CARD.into();
+    v.record("arrivals", &form).await;
+    assert_eq!(v.family(couple).await["address"], Value::Null);
+
+    let stored: Vec<(String, Option<String>, bool, Option<String>)> = sqlx::query_as(
+        "SELECT c.kind, f.address_before, f.address_written, f.address_after
+         FROM population_changes c JOIN population_change_families f ON f.change_id = c.id
+         ORDER BY c.seq",
+    )
+    .fetch_all(&v.h.pool)
+    .await
+    .unwrap();
+    let wrote = |kind: &str, before: Option<&str>, written: bool, after: Option<&str>| {
+        let [before, after] = [before, after].map(|address| address.map(str::to_owned));
+        (kind.to_owned(), before, written, after)
+    };
+    let kenanga = Some("Jl. Kenanga 2");
+    assert_eq!(
+        stored,
+        [
+            wrote("move", Some("Jl. Melati 7"), true, kenanga),
+            wrote("move", kenanga, false, None),
+            wrote("regroup", None, true, None),
+            wrote("arrival", kenanga, false, None),
+            wrote("arrival", kenanga, true, None),
+        ]
+    );
+}
+
 #[sqlx::test]
 async fn a_move_that_cannot_be(pool: PgPool) {
     let v = Village::new(pool).await;

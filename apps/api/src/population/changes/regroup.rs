@@ -269,6 +269,7 @@ impl Target {
                 id,
                 before: None,
                 after: card,
+                writes_address: true,
             }),
         })
     }
