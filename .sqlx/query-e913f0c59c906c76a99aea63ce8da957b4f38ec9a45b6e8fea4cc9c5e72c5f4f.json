@@ -1,0 +1,69 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, r.family_id, r.sex, r.citizenship,\n                  COALESCE(rw.parent_id, rt.parent_id) AS \"hamlet_id!\"\n           FROM residents r\n           JOIN families f ON f.id = r.family_id\n           JOIN region_units rt ON rt.id = f.rt_id\n           LEFT JOIN region_units rw ON rw.id = rt.parent_id AND rw.level = 'rw'\n           WHERE r.state = 'active'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "family_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "family_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "sex",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "sex"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "citizenship",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "citizenship"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "hamlet_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "e913f0c59c906c76a99aea63ce8da957b4f38ec9a45b6e8fea4cc9c5e72c5f4f"
+}

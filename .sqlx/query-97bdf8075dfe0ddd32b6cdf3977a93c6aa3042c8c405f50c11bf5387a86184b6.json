@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE population_state SET first_change_at = $1\n         WHERE locked_at IS NOT NULL AND first_change_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "97bdf8075dfe0ddd32b6cdf3977a93c6aa3042c8c405f50c11bf5387a86184b6"
+}

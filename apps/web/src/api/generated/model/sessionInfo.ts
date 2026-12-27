@@ -14,6 +14,11 @@ import type { ResidentData } from './residentData';
 export interface SessionInfo {
   csrf_token: string;
   /**
+     * Whether the Baseline is locked, which changes what the menu offers;
+     * false while population data is off.
+     */
+  population_locked: boolean;
+  /**
      * Whose residents this Installation holds; "off" hides everything about
      * population data.
      */

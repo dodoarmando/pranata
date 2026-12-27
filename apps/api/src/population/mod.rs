@@ -1,6 +1,7 @@
 //! Population data: the Residents and Families of the Village. It is switched
 //! on per Installation (D-65); every endpoint stands behind
-//! [`access::Population`], and every write starts with [`state::begin_write`].
+//! [`access::Population`], and every write starts with one of the `begin`
+//! functions of [`state`].
 
 use std::collections::HashMap;
 
@@ -13,7 +14,9 @@ use uuid::Uuid;
 use crate::ids::FamilyId;
 
 pub mod access;
+pub mod baseline;
 pub mod families;
+pub mod figures;
 pub mod history;
 pub mod import;
 pub mod lists;
@@ -22,6 +25,8 @@ pub mod prints;
 pub mod progress;
 pub mod search;
 pub mod state;
+
+use lists::{Citizenship, Sex};
 
 /// An RT and what it lies in.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
@@ -44,6 +49,17 @@ pub struct FamilyRef {
     /// `null` when nobody active is recorded as its head.
     pub head_name: Option<String>,
     pub place: Place,
+}
+
+/// One person as a stored month counts them, and as the next one opens with
+/// them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Counted {
+    pub family: FamilyId,
+    /// Where that Family is.
+    pub hamlet: Uuid,
+    pub sex: Sex,
+    pub citizenship: Citizenship,
 }
 
 /// The places of `rts`, by RT id. An id that is no RT is left out.

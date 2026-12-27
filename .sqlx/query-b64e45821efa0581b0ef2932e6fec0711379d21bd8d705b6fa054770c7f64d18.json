@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT mode, first_month, first_change_at FROM population_state FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "mode",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "population_state",
+            "name": "mode"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "first_month",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "population_state",
+            "name": "first_month"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "first_change_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "population_state",
+            "name": "first_change_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "b64e45821efa0581b0ef2932e6fec0711379d21bd8d705b6fa054770c7f64d18"
+}

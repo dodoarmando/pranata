@@ -22,6 +22,7 @@ use crate::{
     village,
 };
 
+mod baseline;
 mod families;
 mod import;
 mod progress;
@@ -95,6 +96,7 @@ pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(get_population_status))
         .routes(routes!(get_population_lists))
+        .merge(baseline::router())
         .merge(families::router())
         .merge(import::router())
         .merge(progress::router())

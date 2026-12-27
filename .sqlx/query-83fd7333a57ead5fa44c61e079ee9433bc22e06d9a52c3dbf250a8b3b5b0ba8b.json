@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT first_month,\n                  first_change_at IS NULL AND NOT EXISTS (\n                      SELECT 1 FROM recap_months WHERE state <> 'baseline'\n                  ) AS \"can_undo!\"\n           FROM population_state WHERE locked_at IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "first_month",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "population_state",
+            "name": "first_month"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "can_undo!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      null
+    ]
+  },
+  "hash": "83fd7333a57ead5fa44c61e079ee9433bc22e06d9a52c3dbf250a8b3b5b0ba8b"
+}

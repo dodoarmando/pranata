@@ -7518,6 +7518,209 @@
 				]
 			}
 		},
+		"/api/admin/population/baseline": {
+			"post": {
+				"tags": ["population"],
+				"summary": "Lock the data as the Baseline. From then on people and Families are never\ndeleted. Needs Sudo Mode.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch`,\n`permission_denied` or `sudo_required`; 409 `baseline_not_ready` or\n`population_locked`; 422 `first_month_invalid`.",
+				"operationId": "lockBaseline",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/LockInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"204": {
+						"description": "The Baseline is locked"
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), the Role lacks resident.write (code permission_denied), or Sudo Mode is closed (code sudo_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Something that getLockCheck lists still blocks (code baseline_not_ready), or the Baseline is locked already (code population_locked)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The first month is neither this one nor the next (code first_month_invalid)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/baseline/check": {
+			"get": {
+				"tags": ["population"],
+				"summary": "What still stands in the way of the lock, and what is worth a look.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`.",
+				"operationId": "getLockCheck",
+				"responses": {
+					"200": {
+						"description": "What blocks the lock and what only warns",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/LockCheck"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/baseline/undo": {
+			"post": {
+				"tags": ["population"],
+				"summary": "Undo the lock, until the first change after it. Needs Sudo Mode.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch`,\n`permission_denied` or `sudo_required`; 409 `population_not_locked` or\n`baseline_in_use`.",
+				"operationId": "undoLock",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "The data can be changed freely again"
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), the Role lacks resident.write (code permission_denied), or Sudo Mode is closed (code sudo_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Baseline is not locked (code population_not_locked), or something was recorded or a month stored since (code baseline_in_use)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/population/families": {
 			"post": {
 				"tags": ["population"],
@@ -9062,7 +9265,7 @@
 						}
 					},
 					"409": {
-						"description": "The Baseline is locked (code population_locked), the Family they leave changed since it was read (code stale_write), or they are the head of others who stay (code head_must_stay)",
+						"description": "The Baseline is locked (code population_locked), one of the two Families changed since it was read (code stale_write), or they are the head of others who stay (code head_must_stay)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -9082,7 +9285,7 @@
 						}
 					},
 					"422": {
-						"description": "Invalid fields (code validation_failed; field family_id, codes family_not_found, invalid, too_many_items; field relationship, codes head_twice, head_missing)",
+						"description": "Invalid fields (code validation_failed; field family_id, codes family_not_found, invalid, too_many_items; field rt_id, code rt_inactive; field relationship, codes head_twice, head_missing)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -18484,6 +18687,116 @@
 					}
 				}
 			},
+			"LockCheck": {
+				"type": "object",
+				"description": "Whether the data can be locked.",
+				"required": [
+					"blocking",
+					"warnings",
+					"people",
+					"families",
+					"first_months"
+				],
+				"properties": {
+					"blocking": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/LockProblem"
+						},
+						"description": "The lock is refused while there is one. By place."
+					},
+					"families": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Those with someone living in the Village."
+					},
+					"first_months": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"format": "date"
+						},
+						"description": "What the first recapped month can be: this one or the next, each by its\nfirst day.",
+						"maxItems": 2,
+						"minItems": 2
+					},
+					"people": {
+						"type": "integer",
+						"format": "int64",
+						"description": "How many live in the Village."
+					},
+					"warnings": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/LockProblem"
+						},
+						"description": "Worth a look, but no obstacle. By place."
+					}
+				}
+			},
+			"LockInput": {
+				"type": "object",
+				"description": "What the User chooses.",
+				"required": ["first_month"],
+				"properties": {
+					"first_month": {
+						"type": "string",
+						"format": "date",
+						"description": "One of the `first_months` of the check."
+					}
+				},
+				"additionalProperties": false
+			},
+			"LockProblem": {
+				"type": "object",
+				"description": "One line of what is wrong.",
+				"required": ["kind", "count"],
+				"properties": {
+					"count": {
+						"type": "integer",
+						"format": "int64",
+						"description": "How many it concerns: Families for `rt_not_checked` and `no_head`;\nFamilies that are still there for `changed_since_check`, so 0 when one\nwas only removed; otherwise people."
+					},
+					"family": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/FamilyRef",
+								"description": "`null` for `nobody_recorded`, `rt_not_checked` and\n`changed_since_check`, which are about no single Family."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"kind": {
+						"$ref": "#/components/schemas/LockProblemKind"
+					},
+					"place": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/Place",
+								"description": "`null` for `nobody_recorded`, which is about no place."
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				}
+			},
+			"LockProblemKind": {
+				"type": "string",
+				"description": "What is wrong with the data. The first five block the lock.",
+				"enum": [
+					"nobody_recorded",
+					"rt_not_checked",
+					"no_head",
+					"birth_date_missing",
+					"citizenship_missing",
+					"changed_since_check",
+					"nik_missing"
+				]
+			},
 			"LoginRequest": {
 				"type": "object",
 				"required": ["username", "password"],
@@ -20108,8 +20421,17 @@
 			"PopulationStatus": {
 				"type": "object",
 				"description": "What the population screens need to know before they show anything.",
-				"required": ["mode", "locked"],
+				"required": ["mode", "locked", "can_undo"],
 				"properties": {
+					"can_undo": {
+						"type": "boolean",
+						"description": "Whether the lock can still be undone."
+					},
+					"first_month": {
+						"type": ["string", "null"],
+						"format": "date",
+						"description": "The first month that is recapped, by its first day; `null` before the\nlock."
+					},
 					"locked": {
 						"type": "boolean",
 						"description": "Whether the Baseline is locked."
@@ -22297,10 +22619,20 @@
 			"SessionInfo": {
 				"type": "object",
 				"description": "The signed-in User and the CSRF token to send as `x-csrf-token`.",
-				"required": ["user", "csrf_token", "setup_required", "resident_data"],
+				"required": [
+					"user",
+					"csrf_token",
+					"setup_required",
+					"resident_data",
+					"population_locked"
+				],
 				"properties": {
 					"csrf_token": {
 						"type": "string"
+					},
+					"population_locked": {
+						"type": "boolean",
+						"description": "Whether the Baseline is locked, which changes what the menu offers;\nfalse while population data is off."
 					},
 					"resident_data": {
 						"$ref": "#/components/schemas/ResidentData",

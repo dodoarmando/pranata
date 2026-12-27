@@ -11,6 +11,14 @@ import type { Mode } from './mode';
  * What the population screens need to know before they show anything.
  */
 export interface PopulationStatus {
+  /** Whether the lock can still be undone. */
+  can_undo: boolean;
+  /**
+     * The first month that is recapped, by its first day; `null` before the
+     * lock.
+     * @nullable
+     */
+  first_month?: string | null;
   /** Whether the Baseline is locked. */
   locked: boolean;
   mode: Mode;

@@ -303,7 +303,7 @@ pub struct ContentSummary {
 
 // serde's `serialize_with` hands over a reference.
 #[allow(clippy::trivially_copy_pass_by_ref)]
-fn iso_date<S: Serializer>(date: &Date, serializer: S) -> Result<S::Ok, S::Error> {
+pub(crate) fn iso_date<S: Serializer>(date: &Date, serializer: S) -> Result<S::Ok, S::Error> {
     serializer.serialize_str(
         &date
             .format(&Iso8601::DATE)

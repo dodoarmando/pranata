@@ -70,6 +70,12 @@ const MESSAGES: Record<string, string> = {
 	resident_data_mode_mismatch:
 		"Jenis data penduduk di basis data tidak sama dengan pengaturan server. Hubungi pengelola server.",
 	population_locked: "Data awal sudah dikunci dan belum dapat diubah.",
+	population_not_locked: "Data awal belum dikunci.",
+	baseline_not_ready:
+		"Data awal belum dapat dikunci. Lengkapi dulu yang masih kurang.",
+	baseline_in_use:
+		"Penguncian tidak dapat dibatalkan lagi karena sudah ada perubahan yang dicatat sesudahnya.",
+	first_month_invalid: "Bulan pertama harus bulan ini atau bulan depan.",
 	family_not_found: "Keluarga tidak ditemukan.",
 	number_in_text:
 		"Jangan tulis NIK atau nomor KK di sini. Isi di kolomnya sendiri.",

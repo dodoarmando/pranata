@@ -113,6 +113,9 @@ pub fn population_operations() -> Vec<(Method, String, String)> {
     operations
 }
 
+/// Where the Baseline is locked.
+pub const BASELINE: &str = "/api/admin/population/baseline";
+
 /// Where Families are kept.
 pub const FAMILIES: &str = "/api/admin/population/families";
 /// The numbers of [`family`]: its card, Sutrisno's NIK and Wagiyem's.
@@ -349,7 +352,21 @@ impl Harness {
         }
     }
 
-    /// Lock the Baseline, which only R2-C can do through the API.
+    /// Fill in what the lock asks for and tick every RT where Families are.
+    pub async fn ready_to_lock(&self) {
+        for statement in [
+            "UPDATE residents SET birth_date = COALESCE(birth_date, '1990-01-02'),
+                                  citizenship = COALESCE(citizenship, 'wni')",
+            "INSERT INTO rt_checks (rt_id, checked_at, checked_by)
+             SELECT DISTINCT f.rt_id, clock_timestamp(), (SELECT id FROM users LIMIT 1)
+             FROM families f ON CONFLICT DO NOTHING",
+        ] {
+            sqlx::query(statement).execute(&self.pool).await.unwrap();
+        }
+    }
+
+    /// Only the state of the lock, whatever is recorded and with nothing
+    /// stored: for what looks no further. This month is the first.
     pub async fn lock_baseline(&self) {
         let mode = if self.mode == ResidentData::Real {
             "real"
@@ -357,8 +374,10 @@ impl Harness {
             "demo"
         };
         sqlx::query(
-            "INSERT INTO population_state (mode, locked_at) VALUES ($1, $2)
-             ON CONFLICT (id) DO UPDATE SET locked_at = excluded.locked_at",
+            "INSERT INTO population_state (mode, locked_at, first_month)
+             VALUES ($1, $2, date_trunc('month', $2 AT TIME ZONE 'Asia/Jakarta')::date)
+             ON CONFLICT (id) DO UPDATE
+             SET locked_at = excluded.locked_at, first_month = excluded.first_month",
         )
         .bind(mode)
         .bind(self.clock.now_for_test())

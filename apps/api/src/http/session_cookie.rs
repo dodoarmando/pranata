@@ -17,6 +17,7 @@ use crate::{
     audit::{self, AuditAction, NewAuditEntry},
     auth::{self, CurrentUser, Identified, session, sudo::SUDO_WINDOW},
     config::ResidentData,
+    population::state,
     village,
 };
 
@@ -36,6 +37,9 @@ pub struct SessionInfo {
     /// Whose residents this Installation holds; "off" hides everything about
     /// population data.
     pub resident_data: ResidentData,
+    /// Whether the Baseline is locked, which changes what the menu offers;
+    /// false while population data is off.
+    pub population_locked: bool,
 }
 
 impl std::fmt::Debug for SessionInfo {
@@ -46,8 +50,17 @@ impl std::fmt::Debug for SessionInfo {
             .field("sudo_until", &self.sudo_until)
             .field("setup_required", &self.setup_required)
             .field("resident_data", &self.resident_data)
+            .field("population_locked", &self.population_locked)
             .finish()
     }
+}
+
+/// [`SessionInfo::population_locked`].
+pub(crate) async fn population_locked(
+    conn: &mut PgConnection,
+    switch: ResidentData,
+) -> Result<bool, ApiError> {
+    Ok(switch != ResidentData::Off && state::is_locked(conn).await?)
 }
 
 pub(crate) fn no_store() -> AppendHeaders<[(header::HeaderName, HeaderValue); 1]> {
@@ -119,6 +132,7 @@ pub(crate) async fn begin_session(
         sudo_until: Some(now + SUDO_WINDOW),
         setup_required: village::setup_required(conn).await?,
         resident_data,
+        population_locked: population_locked(conn, resident_data).await?,
     };
     Ok(SignedIn {
         token: new.token,
