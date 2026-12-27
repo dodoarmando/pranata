@@ -155,3 +155,12 @@ pub struct ResidentId(pub Uuid);
 #[serde(transparent)]
 #[sqlx(transparent)]
 pub struct FamilyId(pub Uuid);
+
+/// Identifier of a dated change of the population (a Population Event, an
+/// Internal Move, a split or a join).
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type, utoipa::ToSchema,
+)]
+#[serde(transparent)]
+#[sqlx(transparent)]
+pub struct ChangeId(pub Uuid);
