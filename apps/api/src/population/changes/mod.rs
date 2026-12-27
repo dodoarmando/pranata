@@ -307,16 +307,21 @@ fn digest(kind: ChangeKind, input: &impl Serialize) -> anyhow::Result<Vec<u8>> {
 }
 
 /// The dates of what happened to one person, or to one Family, follow the order
-/// in which it was recorded, because the recap replays them by it:
+/// in which it was recorded, because the recap replays them by it, and counts
+/// whoever is in a Family where that was then:
 ///
 /// - nobody's place changes before it last changed;
-/// - nobody enters a Family before it came into being;
-/// - a Family goes to another RT neither before it last did, nor before the
-///   last one left it. Nobody lives in one that an Arrival uses again; the
-///   recap would still have the one who left in it and count them as moved.
+/// - nobody enters a Family before it came into being, or before an Arrival
+///   used it again in another RT: until then it was the Family of those who
+///   left it there;
+/// - a Family that was there goes to an RT, or is used again where it is now,
+///   not before it last came to another RT;
+/// - it goes to another RT not before the last one left it. Nobody lives in one
+///   that an Arrival uses again; the recap would still have the one who left in
+///   it and count them as moved.
 ///
-/// The date a Family moved does not bind who comes and goes: the recap puts them
-/// where it was then.
+/// An Internal Move does not bind who comes and goes: the Family's people went
+/// along, so before its date they were where it was.
 ///
 /// # Errors
 /// 422 `event_date_too_early`, about the latest change that has to be before.
@@ -336,8 +341,12 @@ async fn check_order(
         .iter()
         .filter_map(|step| step.enters().map(|family| family.0))
         .collect();
-    let brought: Vec<Uuid> = plan
+    let used: Vec<&FamilyStep> = plan
         .families
+        .iter()
+        .filter(|step| step.before.is_some())
+        .collect();
+    let brought: Vec<Uuid> = used
         .iter()
         .filter(|step| {
             let before = step.before.as_ref();
@@ -345,6 +354,7 @@ async fn check_order(
         })
         .map(|step| step.id.0)
         .collect();
+    let used: Vec<Uuid> = used.iter().map(|step| step.id.0).collect();
     let later = sqlx::query!(
         "SELECT c.id, c.happened_on
          FROM population_changes c
@@ -360,7 +370,9 @@ async fn check_order(
                  SELECT 1 FROM population_change_families f
                  WHERE f.change_id = c.id
                    AND ((f.created AND f.family_id = ANY($3))
-                        OR (f.rt_before <> f.rt_after AND f.family_id = ANY($4)))
+                        OR (f.rt_before <> f.rt_after
+                            AND (f.family_id = ANY($6)
+                                 OR (c.kind = $7 AND f.family_id = ANY($3)))))
              ))
          ORDER BY c.happened_on DESC, c.seq DESC
          LIMIT 1",
@@ -369,6 +381,8 @@ async fn check_order(
         &entered,
         &brought,
         ResidentState::Active.as_str(),
+        &used,
+        ChangeKind::Arrival.as_str(),
     )
     .fetch_optional(conn)
     .await
