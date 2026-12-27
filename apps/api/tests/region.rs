@@ -528,6 +528,45 @@ async fn an_rt_that_families_live_in_is_kept(pool: PgPool) {
     assert_eq!(refused.code(), "region_unit_in_use");
 }
 
+/// After the lock the changes keep where a Family was.
+#[sqlx::test]
+async fn an_rt_that_a_family_moved_away_from_is_kept(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let hamlet = h.hamlet("Makmur").await;
+    let rw = h.child(&hamlet, 1).await;
+    let [left, passed, now] = [
+        h.child(&rw, 1).await,
+        h.child(&rw, 2).await,
+        h.child(&rw, 3).await,
+    ];
+    let family = family_at(&h.pool, &now, "active").await;
+    for (before, after) in [(&left, &passed), (&passed, &now)] {
+        sqlx::query(
+            "WITH moved AS (
+                 INSERT INTO population_changes
+                     (id, kind, happened_on, record_correction, digest, recorded_at, recorded_by)
+                 SELECT gen_random_uuid(), 'move', '2026-11-20', false, '', now(), id
+                 FROM users LIMIT 1 RETURNING id)
+             INSERT INTO population_change_families
+                 (change_id, family_id, rt_before, rt_after, created)
+             SELECT id, $1, $2, $3, false FROM moved",
+        )
+        .bind(family)
+        .bind(before.parse::<Uuid>().unwrap())
+        .bind(after.parse::<Uuid>().unwrap())
+        .execute(&h.pool)
+        .await
+        .unwrap();
+    }
+    for rt in [&left, &passed] {
+        let refused = h.action(Method::DELETE, rt, "").await;
+        assert_eq!(refused.status, StatusCode::CONFLICT, "{}", refused.body);
+        assert_eq!(refused.code(), "region_unit_in_use");
+        let closed = h.action(Method::POST, rt, "deactivate").await;
+        assert_eq!(closed.status, StatusCode::OK, "{}", closed.body);
+    }
+}
+
 /// A Family being saved holds its RT, so the deactivation waits and then
 /// sees it.
 #[sqlx::test]

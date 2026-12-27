@@ -48,6 +48,8 @@ const REQUIRED: &[(&str, Permission)] = &[
     ("recordDeath", Permission::ResidentWrite),
     ("recordArrival", Permission::ResidentWrite),
     ("recordDeparture", Permission::ResidentWrite),
+    ("moveFamilies", Permission::ResidentWrite),
+    ("regroupFamilies", Permission::ResidentWrite),
     ("listChanges", Permission::ResidentRead),
     ("getChange", Permission::ResidentRead),
 ];
@@ -101,6 +103,14 @@ fn birth(stored: &Stored) -> Value {
     })
 }
 
+/// Wagiyem dies.
+fn death(stored: &Stored) -> Value {
+    json!({
+        "header": event(), "resident": stored.form["members"][1]["id"],
+        "updated_at": stored.form["updated_at"],
+    })
+}
+
 /// The example Family leaves.
 fn departure(stored: &Stored) -> Value {
     let residents = [0, 1].map(|n| stored.form["members"][n]["id"].clone());
@@ -108,6 +118,25 @@ fn departure(stored: &Stored) -> Value {
         "header": event(), "family": stored.form["id"],
         "updated_at": stored.form["updated_at"],
         "residents": residents,
+    })
+}
+
+/// The example Family goes to another RT.
+fn moving(stored: &Stored, rt: Uuid) -> Value {
+    json!({
+        "header": event(), "rt_id": rt,
+        "families": [{"family": stored.form["id"], "updated_at": stored.form["updated_at"]}],
+    })
+}
+
+/// Wagiyem gets a card of her own.
+fn split(stored: &Stored, rt: Uuid) -> Value {
+    let wagiyem = &stored.form["members"][1]["id"];
+    json!({
+        "header": event(),
+        "target": {"new": {"id": Uuid::new_v4(), "rt_id": rt}},
+        "movers": [{"resident": wagiyem, "relationship": "head"}],
+        "sources": [{"family": stored.form["id"], "updated_at": stored.form["updated_at"]}],
     })
 }
 
@@ -178,11 +207,7 @@ async fn request(h: &Harness, operation: &str, stored: &Stored) -> (Value, Value
         }
         "recordDeath" => {
             h.lock_baseline().await;
-            let body = json!({
-                "header": event(), "resident": stored.form["members"][1]["id"],
-                "updated_at": stored.form["updated_at"],
-            });
-            (Value::Null, body)
+            (Value::Null, death(stored))
         }
         // The whole Family comes back to its card.
         "recordArrival" => {
@@ -201,6 +226,14 @@ async fn request(h: &Harness, operation: &str, stored: &Stored) -> (Value, Value
         "recordDeparture" => {
             h.lock_baseline().await;
             (Value::Null, departure(stored))
+        }
+        "moveFamilies" => {
+            h.lock_baseline().await;
+            (Value::Null, moving(stored, h.rt(1, 1).await))
+        }
+        "regroupFamilies" => {
+            h.lock_baseline().await;
+            (Value::Null, split(stored, h.rt(1, 1).await))
         }
         "listChanges" => {
             h.lock_baseline().await;

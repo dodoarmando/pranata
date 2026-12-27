@@ -19,7 +19,7 @@ use crate::{
         access::Population,
         changes::{
             self, ArrivalInput, BirthInput, ChangeDetail, ChangePage, ChangeSearch, DeathInput,
-            DepartureInput, Recorded,
+            DepartureInput, MoveInput, Recorded, RegroupInput,
         },
     },
 };
@@ -197,6 +197,88 @@ pub async fn record_departure(
         .map(answer)
 }
 
+/// Move Families to another RT, all of them or none. A repeated save is answered
+/// as for `recordBirth`.
+///
+/// # Errors
+/// 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+/// `permission_denied`; 404 `family_not_found`; 409 `population_not_locked` or
+/// `stale_write`; 422 `event_date_future`, `event_date_too_early`, `same_rt` or
+/// `validation_failed`.
+#[utoipa::path(
+    post,
+    path = "/admin/population/changes/moves",
+    operation_id = "moveFamilies",
+    tag = "population",
+    params(("x-csrf-token" = String, Header, description = "The CSRF token from sign-in")),
+    security(("session" = [])),
+    request_body = MoveInput,
+    responses(
+        (status = 200, description = "The same save arrived before; the change it made", body = ChangeDetail),
+        (status = 201, description = "The new change", body = ChangeDetail),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Family (code family_not_found)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The Baseline is not locked (code population_not_locked), a Family changed since it was read (code stale_write, about those that did) or the id was saved with other content (code stale_write)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The date is after today (code event_date_future) or before one of them came into being, last moved or was last used again (code event_date_too_early, about that change), some are at that RT already (code same_rt, about them), or invalid fields (code validation_failed; field families, codes required, too_many_items, and invalid for one that stands twice or that nobody lives in; field rt_id, codes rt_unknown, rt_inactive; field address, codes text_too_long, number_in_text, and invalid for several Families)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn move_families(
+    State(state): State<AppState>,
+    population: Population,
+    body: Result<ApiJson<MoveInput>, ApiError>,
+) -> Result<(StatusCode, Json<ChangeDetail>), ApiError> {
+    population.require(Permission::ResidentWrite)?;
+    let ApiJson(input) = body?;
+    let (actor, mode) = (population.user().id, population.mode);
+    changes::record_move(&state.db, actor, mode, input, now(&state).await?)
+        .await
+        .map(answer)
+}
+
+/// Let members of one or more Families form a new one, or join another. A
+/// repeated save is answered as for `recordBirth`.
+///
+/// # Errors
+/// 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+/// `permission_denied`; 404 `family_not_found`; 409 `population_not_locked` or
+/// `stale_write`; 422 `event_date_future`, `event_date_too_early`,
+/// `new_head_needed` or `validation_failed`.
+#[utoipa::path(
+    post,
+    path = "/admin/population/changes/regroups",
+    operation_id = "regroupFamilies",
+    tag = "population",
+    params(("x-csrf-token" = String, Header, description = "The CSRF token from sign-in")),
+    security(("session" = [])),
+    request_body = RegroupInput,
+    responses(
+        (status = 200, description = "The same save arrived before; the change it made", body = ChangeDetail),
+        (status = 201, description = "The new change", body = ChangeDetail),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Family (code family_not_found)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The Baseline is not locked (code population_not_locked), a Family changed since it was read (code stale_write, about those that did) or an id was saved with other content (code stale_write)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The date is after today (code event_date_future) or before what has to come first (code event_date_too_early, about that change), a head goes while others stay (code new_head_needed, about that Family), or invalid fields (code validation_failed; field header.happened_on, code invalid, for a date before the birth of one of them; field movers, codes required, head_missing, head_twice, too_many_items; fields movers.N.resident, code invalid, and movers.N.nik, code nik_is_card_number; field sources, codes required, too_many_items, and invalid for one that stands twice, that nobody leaves or that they go to; fields new_heads.N…, as new_head for recordDeath; fields card_number, codes card_number_format, card_number_taken; field address, codes text_too_long, number_in_text; field rt_id, codes rt_unknown, rt_inactive)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn regroup_families(
+    State(state): State<AppState>,
+    population: Population,
+    body: Result<ApiJson<RegroupInput>, ApiError>,
+) -> Result<(StatusCode, Json<ChangeDetail>), ApiError> {
+    population.require(Permission::ResidentWrite)?;
+    let ApiJson(input) = body?;
+    let (actor, mode) = (population.user().id, population.mode);
+    changes::record_regroup(&state.db, actor, mode, input, now(&state).await?)
+        .await
+        .map(answer)
+}
+
 /// Find dated changes, the latest date first. The filter is in the body, as in
 /// every search for people.
 ///
@@ -265,6 +347,8 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(record_death))
         .routes(routes!(record_arrival))
         .routes(routes!(record_departure))
+        .routes(routes!(move_families))
+        .routes(routes!(regroup_families))
         .routes(routes!(list_changes))
         .routes(routes!(get_change))
 }

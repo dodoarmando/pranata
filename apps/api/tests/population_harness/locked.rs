@@ -242,6 +242,8 @@ impl Village {
         let places: Vec<(Date, Uuid, Uuid, bool)> = sqlx::query_as(
             "SELECT c.happened_on, r.resident_id, r.family_after, r.state_after = 'active'
              FROM population_changes c JOIN population_change_residents r ON r.change_id = c.id
+             WHERE (r.family_before, r.state_before)
+                   IS DISTINCT FROM (r.family_after, r.state_after)
              ORDER BY c.seq",
         )
         .fetch_all(pool)

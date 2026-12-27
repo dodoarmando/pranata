@@ -24,7 +24,8 @@ use super::{
     families::{
         FamilyFields, Member, ResidentState, StoredFamily, StoredMember,
         check::{ADDRESS_MAX, check_born_by, taken},
-        store::{date_corrections, lock, record_resident, save_member, touch},
+        family_not_found,
+        store::{date_corrections, lock_all, read, record_resident, save_member, touch},
     },
     lists::Relationship,
     numbers::Number16,
@@ -44,16 +45,20 @@ mod arrival;
 mod birth;
 mod death;
 mod departure;
+mod moves;
 mod read;
+mod regroup;
 
 pub use arrival::{ArrivalFamily, ArrivalInput, record_arrival};
 pub use birth::{BirthInput, record_birth};
 pub use death::{DeathInput, record_death};
 pub use departure::{DepartureInput, record_departure};
+pub use moves::{MoveInput, record_move};
 use read::detail;
 pub use read::{
     ChangeDetail, ChangeFilter, ChangePage, ChangeSearch, ChangedFamily, ChangedPerson, get, search,
 };
+pub use regroup::{Mover, RegroupInput, RegroupTarget, record_regroup};
 
 /// Where someone died, came from or went to.
 const PLACE_MAX: usize = ADDRESS_MAX;
@@ -81,6 +86,17 @@ pub struct ChangeHeader {
     /// Someone was missing in the records, or should never have been there.
     #[serde(default)]
     pub record_correction: bool,
+}
+
+/// A Family that a change concerns, as the form last read it.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FamilyAsRead {
+    pub family: FamilyId,
+    /// `updated_at` of that Family, exactly as received.
+    #[serde(with = "time::serde::rfc3339")]
+    #[schema(value_type = String, format = DateTime)]
+    pub updated_at: OffsetDateTime,
 }
 
 /// What a member is to the head of their Family from now on.
@@ -139,7 +155,7 @@ trait Dated: Serialize {
 struct Plan {
     place: Option<String>,
     people: Vec<Step>,
-    /// Those that are new, or go to another RT or address.
+    /// Those that are new, go to another RT or address, or are used again.
     families: Vec<FamilyStep>,
 }
 
@@ -202,6 +218,11 @@ impl Step {
     fn moves(&self) -> bool {
         self.before
             .is_none_or(|(before, _)| before.is_elsewhere(self.after))
+    }
+
+    /// Their Family moves with them in it, and nothing changes for them.
+    fn goes_along(&self) -> bool {
+        self.before == Some((self.after, self.position))
     }
 
     /// The Family they are new in.
@@ -305,6 +326,7 @@ async fn record<C: Dated>(
         .flat_map(|step| [step.before.map(|(before, _)| before), Some(step.after)])
         .flatten()
         .map(|standing| standing.family.0)
+        .chain(plan.families.iter().map(|step| step.id.0))
         .collect();
     let families: Vec<FamilyId> = families.into_iter().map(FamilyId).collect();
     touch(&mut tx, &families).await?;
@@ -326,17 +348,19 @@ fn digest(kind: ChangeKind, input: &impl Serialize) -> anyhow::Result<Vec<u8>> {
 /// whoever is in a Family where that was then:
 ///
 /// - nobody's place changes before it last changed;
-/// - nobody enters a Family before it came into being, or before an Arrival
-///   used it again in another RT: until then it was the Family of those who
-///   left it there;
-/// - a Family that was there goes to an RT, or is used again where it is now,
-///   not before it last came to another RT;
-/// - it goes to another RT not before the last one left it. Nobody lives in one
-///   that an Arrival uses again; the recap would still have the one who left in
-///   it and count them as moved.
+/// - nobody enters a Family before it came into being;
+/// - a Family goes to another RT not before it came into being, last came to
+///   another RT, or was last used again;
+/// - one that nobody lives in any more is used again not before it last came to
+///   another RT, and goes to another RT with that not before the last one left
+///   it: the recap would still have the one who left in it and count them as
+///   moved.
 ///
-/// An Internal Move does not bind who comes and goes: the Family's people went
-/// along, so before its date they were where it was.
+/// Whoever enters a Family that was used again is bound as the one who did that:
+/// at an RT it had left by then it was the Family of others.
+///
+/// Otherwise an Internal Move does not bind who comes and goes, nor do they bind
+/// it: the Family's people go along, so before its date they were where it was.
 ///
 /// # Errors
 /// 422 `event_date_too_early`, about the latest change that has to be before.
@@ -345,7 +369,7 @@ async fn check_order(
     happened_on: Date,
     plan: &Plan,
 ) -> Result<(), ApiError> {
-    let moving: Vec<Uuid> = plan
+    let changing: Vec<Uuid> = plan
         .people
         .iter()
         .filter(|step| step.moves())
@@ -356,20 +380,23 @@ async fn check_order(
         .iter()
         .filter_map(|step| step.enters().map(|family| family.0))
         .collect();
-    let used: Vec<&FamilyStep> = plan
-        .families
+    let (mut relocated, mut used_again) = (Vec::new(), Vec::new());
+    for step in &plan.families {
+        let Some(before) = &step.before else { continue };
+        if before.rt_id != step.after.rt_id {
+            relocated.push(step.id.0);
+        }
+        if entered.contains(&step.id.0) {
+            used_again.push(step.id.0);
+        }
+    }
+    let brought: Vec<Uuid> = used_again
         .iter()
-        .filter(|step| step.before.is_some())
+        .copied()
+        .filter(|family| relocated.contains(family))
         .collect();
-    let brought: Vec<Uuid> = used
-        .iter()
-        .filter(|step| {
-            let before = step.before.as_ref();
-            before.is_some_and(|before| before.rt_id != step.after.rt_id)
-        })
-        .map(|step| step.id.0)
-        .collect();
-    let used: Vec<Uuid> = used.iter().map(|step| step.id.0).collect();
+    // A row about a Family that was there and did not move by itself says that
+    // it was used again.
     let later = sqlx::query!(
         "SELECT c.id, c.happened_on
          FROM population_changes c
@@ -380,24 +407,31 @@ async fn check_order(
                    AND (r.family_before, r.state_before)
                        IS DISTINCT FROM (r.family_after, r.state_after)
                    AND (r.resident_id = ANY($2)
-                        OR (r.family_before = ANY($4) AND r.state_before = $5))
+                        OR (r.family_before = ANY($3) AND r.state_before = $4))
              ) OR EXISTS (
                  SELECT 1 FROM population_change_families f
                  WHERE f.change_id = c.id
-                   AND ((f.created AND f.family_id = ANY($3))
+                   AND (f.family_id = ANY($5)
+                        OR (f.created AND f.family_id = ANY($6))
                         OR (f.rt_before <> f.rt_after
-                            AND (f.family_id = ANY($6)
-                                 OR (c.kind = $7 AND f.family_id = ANY($3)))))
+                            AND (f.family_id = ANY($7)
+                                 OR (f.family_id = ANY($6) AND EXISTS (
+                                     SELECT 1 FROM population_change_families again
+                                     JOIN population_changes a ON a.id = again.change_id
+                                     WHERE again.family_id = f.family_id AND NOT again.created
+                                       AND a.kind <> $8 AND a.voided_at IS NULL
+                                       AND a.seq >= c.seq)))))
              ))
          ORDER BY c.happened_on DESC, c.seq DESC
          LIMIT 1",
         happened_on,
-        &moving,
-        &entered,
+        &changing,
         &brought,
         ResidentState::Active.as_str(),
-        &used,
-        ChangeKind::Arrival.as_str(),
+        &relocated,
+        &entered,
+        &used_again,
+        ChangeKind::Move.as_str(),
     )
     .fetch_optional(conn)
     .await
@@ -439,6 +473,7 @@ async fn write_people(
 ) -> Result<(), ApiError> {
     // The index on the head is checked row by row, so every head lets go of the
     // place before anyone takes it.
+    let steps: Vec<&Step> = steps.iter().filter(|step| !step.goes_along()).collect();
     let known: Vec<Uuid> = steps
         .iter()
         .filter(|step| step.before.is_some())
@@ -566,7 +601,7 @@ async fn write_audit(
 ) -> Result<(), ApiError> {
     let moved: Vec<ResidentId> = steps
         .iter()
-        .filter(|step| step.moves())
+        .filter(|step| step.moves() || step.goes_along())
         .map(|step| step.resident)
         .collect();
     audit::record(
@@ -603,26 +638,67 @@ async fn write_audit(
 /// A Family as the form last read it, locked.
 ///
 /// # Errors
-/// 404 `family_not_found`; 409 `stale_write` when it changed since.
+/// As [`lock_all_as_read`].
 async fn lock_as_read(
     conn: &mut PgConnection,
-    id: FamilyId,
+    family: FamilyId,
     updated_at: OffsetDateTime,
 ) -> Result<StoredFamily, ApiError> {
-    let family = lock(conn, id).await?;
-    if family.updated_at == updated_at {
-        Ok(family)
-    } else {
-        Err(ApiError::Conflict("stale_write"))
+    let one = [FamilyAsRead { family, updated_at }];
+    let family = lock_all_as_read(conn, &one).await?.pop();
+    family.ok_or_else(family_not_found)
+}
+
+/// Families as the form last read them, locked, in the order given.
+///
+/// # Errors
+/// 404 `family_not_found`; 409 `stale_write`, about those that changed since.
+async fn lock_all_as_read(
+    conn: &mut PgConnection,
+    families: &[FamilyAsRead],
+) -> Result<Vec<StoredFamily>, ApiError> {
+    let ids: Vec<FamilyId> = families.iter().map(|one| one.family).collect();
+    lock_all(conn, &ids).await?;
+    let mut stored = Vec::with_capacity(families.len());
+    for id in ids {
+        stored.push(read(conn, id).await?.ok_or_else(family_not_found)?);
     }
+    let changed: Vec<FamilyId> = stored
+        .iter()
+        .zip(families)
+        .filter(|(stored, one)| stored.updated_at != one.updated_at)
+        .map(|(stored, _)| stored.id)
+        .collect();
+    if changed.is_empty() {
+        Ok(stored)
+    } else {
+        Err(about_families(ApiError::Conflict("stale_write"), changed))
+    }
+}
+
+fn about_families(refusal: ApiError, family_ids: Vec<FamilyId>) -> ApiError {
+    refusal.about(ProblemAbout {
+        family_ids,
+        ..ProblemAbout::default()
+    })
+}
+
+/// What becomes of a Family that people enter. One that nobody lives in any more
+/// is used again where it is, which [`check_order`] has to know of later.
+fn used_again(family: &StoredFamily) -> Option<FamilyStep> {
+    let empty = !family.members.iter().any(StoredMember::is_active);
+    empty.then(|| FamilyStep {
+        id: family.id,
+        before: Some(family.card.clone()),
+        after: family.card.clone(),
+    })
 }
 
 /// Take active members out of the Village on a date, into `state`. When the head
 /// goes and others stay, `new_head` says who follows.
 ///
 /// # Errors
-/// 422 `new_head_needed`; 409 `stale_write` when the new head was chosen in an
-/// older copy of the Family. What is wrong in the form goes to `errors`.
+/// As [`stay`].
 fn leave(
     family: &StoredFamily,
     leaving: &[ResidentId],
@@ -630,11 +706,11 @@ fn leave(
     new_head: Option<&NewHead>,
     errors: &mut Vec<FieldError>,
 ) -> Result<Vec<Step>, ApiError> {
-    let (going, staying): (Vec<&StoredMember>, Vec<&StoredMember>) = family
+    let going: Vec<&StoredMember> = family
         .members
         .iter()
-        .filter(|member| member.is_active())
-        .partition(|member| leaving.contains(&member.id));
+        .filter(|member| member.is_active() && leaving.contains(&member.id))
+        .collect();
     check_born_by(&going, happened_on, errors);
     let mut steps: Vec<Step> = going
         .iter()
@@ -644,55 +720,88 @@ fn leave(
             step
         })
         .collect();
+    let new_head = new_head.map(|new_head| ("new_head".to_owned(), new_head));
+    steps.extend(stay(family, leaving, new_head, errors)?);
+    Ok(steps)
+}
+
+/// What changes for those who stay in a Family that `leaving` go from. When its
+/// head is among these, the new head says who follows; it comes with the field
+/// of the form it is in.
+///
+/// # Errors
+/// 422 `new_head_needed`, about the Family; 409 `stale_write` when the new head
+/// was chosen in an older copy of it. What is wrong in the form goes to
+/// `errors`.
+fn stay(
+    family: &StoredFamily,
+    leaving: &[ResidentId],
+    new_head: Option<(String, &NewHead)>,
+    errors: &mut Vec<FieldError>,
+) -> Result<Vec<Step>, ApiError> {
+    let (going, staying): (Vec<&StoredMember>, Vec<&StoredMember>) = family
+        .members
+        .iter()
+        .filter(|member| member.is_active())
+        .partition(|member| leaving.contains(&member.id));
     let head_goes = going.iter().any(|member| member.is_active_head());
     match (head_goes && !staying.is_empty(), new_head) {
-        (true, None) => return Err(ApiError::Unprocessable("new_head_needed")),
-        (true, Some(new_head)) => steps.extend(follow(family, &staying, new_head, errors)?),
-        (false, Some(_)) => errors.push(invalid("new_head", "invalid")),
-        (false, None) => {}
+        (true, None) => {
+            let refusal = ApiError::Unprocessable("new_head_needed");
+            Err(about_families(refusal, vec![family.id]))
+        }
+        (true, Some((field, new_head))) => follow(family, &staying, &field, new_head, errors),
+        (false, Some((field, _))) => {
+            errors.push(invalid(&field, "invalid"));
+            Ok(Vec::new())
+        }
+        (false, None) => Ok(Vec::new()),
     }
-    Ok(steps)
 }
 
 /// Give those who stay their new head, and what they are to them. Whoever
 /// keeps their relationship is left out.
 ///
 /// # Errors
-/// As [`leave`].
+/// As [`stay`].
 fn follow(
     family: &StoredFamily,
     staying: &[&StoredMember],
+    field: &str,
     new_head: &NewHead,
     errors: &mut Vec<FieldError>,
 ) -> Result<Vec<Step>, ApiError> {
+    let mut wrong = |part: &str, code: &str| {
+        errors.push(invalid(&format!("{field}.{part}"), code));
+    };
     if new_head.family != family.id {
-        errors.push(invalid("new_head.family", "invalid"));
+        wrong("family", "invalid");
         return Ok(Vec::new());
     }
     if new_head.updated_at != family.updated_at {
         return Err(ApiError::Conflict("stale_write"));
     }
     if staying.iter().all(|member| member.id != new_head.head) {
-        errors.push(invalid("new_head.head", "invalid"));
+        wrong("head", "invalid");
         return Ok(Vec::new());
     }
     let mut relationships = HashMap::new();
     for one in &new_head.relationships {
         let stays = staying.iter().any(|member| member.id == one.resident);
         if one.relationship == Relationship::Head {
-            errors.push(invalid("new_head.relationships", "head_twice"));
+            wrong("relationships", "head_twice");
         } else if !stays
             || one.resident == new_head.head
             || relationships
                 .insert(one.resident, one.relationship)
                 .is_some()
         {
-            errors.push(invalid("new_head.relationships", "invalid"));
+            wrong("relationships", "invalid");
         }
     }
     relationships.insert(new_head.head, Relationship::Head);
     if relationships.len() < staying.len() {
-        errors.push(invalid("new_head.relationships", "required"));
+        wrong("relationships", "required");
     }
     Ok(staying
         .iter()

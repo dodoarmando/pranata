@@ -40,7 +40,8 @@ pub struct ChangeDetail {
     #[serde(with = "time::serde::rfc3339")]
     #[schema(value_type = String, format = DateTime)]
     pub recorded_at: OffsetDateTime,
-    /// Also those who stayed and only got another relationship.
+    /// Also those who stayed and only got another relationship, and in a move
+    /// everyone who lived in the Families when it was recorded.
     pub people: Vec<ChangedPerson>,
     /// Every Family someone was in before or after it.
     pub families: Vec<ChangedFamily>,

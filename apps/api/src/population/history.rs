@@ -88,6 +88,8 @@ fn words(summary: &str, changes: &Value) -> String {
         "Recorded a death" => "Dicatat: Kematian",
         "Recorded an arrival" => "Dicatat: Kedatangan",
         "Recorded a departure" => "Dicatat: Kepindahan",
+        "Recorded an internal move" => "Dicatat: Pindah RT",
+        "Recorded a split or join" => "Dicatat: Pindah keluarga",
         "Revealed the numbers of a resident" | "Revealed the numbers of a family" => {
             "Nomor ditampilkan"
         }
@@ -186,6 +188,8 @@ mod tests {
             ("Recorded a death", "Dicatat: Kematian"),
             ("Recorded an arrival", "Dicatat: Kedatangan"),
             ("Recorded a departure", "Dicatat: Kepindahan"),
+            ("Recorded an internal move", "Dicatat: Pindah RT"),
+            ("Recorded a split or join", "Dicatat: Pindah keluarga"),
         ] {
             assert_eq!(words(summary, &json!([])), told);
         }
