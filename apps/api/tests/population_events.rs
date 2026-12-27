@@ -604,7 +604,7 @@ async fn dates_have_an_order(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn nobody_arrives_or_dies_before_they_were_born(pool: PgPool) {
+async fn nothing_happens_to_someone_before_they_were_born(pool: PgPool) {
     let v = Village::new(pool).await;
     let mut baby = person("Tono", "child");
     baby["birth_date"] = "2026-11-10".into();
@@ -621,11 +621,20 @@ async fn nobody_arrives_or_dies_before_they_were_born(pool: PgPool) {
     let death = v.death(&v.couple, 2, "2026-11-09").await;
     let reply = v.send("deaths", &death).await;
     assert_error(&reply, "header.happened_on", "invalid");
+    // Budi is the last of the three who would leave.
+    let departure = v.departure(&v.couple, "2026-11-09").await;
+    let reply = v.send("departures", &departure).await;
+    assert_error(&reply, "header.happened_on", "invalid");
 
-    // On the day itself both can be.
+    // On the day itself all of it can be.
     founding["header"] = header("2026-11-10");
     v.record("arrivals", &founding).await;
-    let death = v.death(&v.couple, 2, "2026-11-10").await;
+    let mut departure = v.departure(&v.couple, "2026-11-10").await;
+    departure["residents"] = json!([v.couple["members"][2]["id"]]);
+    v.record("departures", &departure).await;
+    v.run("UPDATE residents SET birth_date = '2026-11-10' WHERE name = 'Wagiyem'")
+        .await;
+    let death = v.death(&v.couple, 1, "2026-11-10").await;
     v.record("deaths", &death).await;
 }
 

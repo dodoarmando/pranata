@@ -248,6 +248,21 @@ pub(in crate::population) fn check_born(
     }
 }
 
+/// Nor does anything happen to them before that. The forms do not show the birth
+/// dates of people who are recorded, so the error is at the date of the change.
+pub(in crate::population) fn check_born_by(
+    people: &[&StoredMember],
+    happened_on: Date,
+    errors: &mut Vec<FieldError>,
+) {
+    if people
+        .iter()
+        .any(|member| member.person.birth_date > Some(happened_on))
+    {
+        errors.push(invalid("header.happened_on", "invalid"));
+    }
+}
+
 /// People enter a Family: with them it fits on the form and has one head.
 pub(in crate::population) fn check_entry(
     stored: &[StoredMember],

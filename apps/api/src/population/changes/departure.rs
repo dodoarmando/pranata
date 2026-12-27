@@ -87,7 +87,7 @@ impl Dated for DepartureInput {
         let people = leave(
             &family,
             &self.residents,
-            ResidentState::Left,
+            (ResidentState::Left, self.header.happened_on),
             self.new_head.as_ref(),
             &mut errors,
         )?;
