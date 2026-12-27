@@ -21,8 +21,9 @@ use crate::{
             FamilyFields, FamilyInput, Member, MemberInput, ResidentState, StoredFamily,
             StoredMember,
             check::{
-                NikHolder, card_holder, check_elsewhere, check_entry, check_known, check_niks,
-                check_rt, check_rt_of, checked, checked_member, free_text, nik_holders, valid,
+                NikHolder, card_holder, check_born, check_elsewhere, check_entry, check_known,
+                check_niks, check_rt, check_rt_of, checked, checked_member, free_text, nik_holders,
+                valid,
             },
             family_not_found,
             store::{lock_all, read},
@@ -95,6 +96,7 @@ impl Dated for ArrivalInput {
         let mut errors = Vec::new();
         let place = free_text("from", self.from, PLACE_MAX, &mut errors);
         let (target, mut members) = read_form(self.family, today, &mut errors);
+        check_born(&members, self.header.happened_on, &mut errors);
         let id = match &target {
             Target::New(id, card) => {
                 check_rt(conn, card.rt_id, &mut errors).await?;

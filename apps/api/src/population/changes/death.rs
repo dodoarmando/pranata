@@ -20,6 +20,7 @@ use crate::{
         },
         recap::ChangeKind,
     },
+    writes::invalid,
 };
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -67,12 +68,13 @@ impl Dated for DeathInput {
         let place = free_text("place", self.place, PLACE_MAX, &mut errors);
         let family = family_of(conn, self.resident).await?;
         let family = lock_as_read(conn, family, self.updated_at).await?;
-        let lives_here = family
+        let member = family
             .members
             .iter()
-            .any(|member| member.id == self.resident && member.is_active());
-        if !lives_here {
-            return Err(ApiError::Conflict("resident_not_active"));
+            .find(|member| member.id == self.resident && member.is_active())
+            .ok_or(ApiError::Conflict("resident_not_active"))?;
+        if member.person.birth_date > Some(self.header.happened_on) {
+            errors.push(invalid("header.happened_on", "invalid"));
         }
         let people = leave(
             &family,
