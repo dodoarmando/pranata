@@ -548,8 +548,8 @@ async fn an_rt_that_a_family_moved_away_from_is_kept(pool: PgPool) {
                  SELECT gen_random_uuid(), 'move', '2026-11-20', false, '', now(), id
                  FROM users LIMIT 1 RETURNING id)
              INSERT INTO population_change_families
-                 (change_id, family_id, rt_before, rt_after, created)
-             SELECT id, $1, $2, $3, false FROM moved",
+                 (change_id, family_id, rt_before, rt_after, address_written, created)
+             SELECT id, $1, $2, $3, false, false FROM moved",
         )
         .bind(family)
         .bind(before.parse::<Uuid>().unwrap())

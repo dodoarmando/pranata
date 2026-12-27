@@ -185,6 +185,8 @@ struct FamilyStep {
     /// `None` for one that is new.
     before: Option<FamilyFields>,
     after: FamilyFields,
+    /// The address is what the form says; otherwise it only stayed.
+    writes_address: bool,
 }
 
 impl Standing {
@@ -469,13 +471,19 @@ async fn write_change(
         let before = step.before.as_ref();
         sqlx::query!(
             "INSERT INTO population_change_families
-                 (change_id, family_id, rt_before, rt_after, address_before, created)
-             VALUES ($1, $2, $3, $4, $5, $6)",
+                 (change_id, family_id, rt_before, rt_after, address_before, address_written,
+                  address_after, created)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
             header.id.0,
             step.id.0,
             before.map(|before| before.rt_id.0),
             step.after.rt_id.0,
             before.and_then(|before| before.address.as_deref()),
+            step.writes_address,
+            step.after
+                .address
+                .as_deref()
+                .filter(|_| step.writes_address),
             before.is_none(),
         )
         .execute(&mut *conn)
@@ -587,6 +595,7 @@ fn used_again(family: &StoredFamily) -> Option<FamilyStep> {
         id: family.id,
         before: Some(family.card.clone()),
         after: family.card.clone(),
+        writes_address: false,
     })
 }
 

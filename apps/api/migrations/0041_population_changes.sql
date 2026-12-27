@@ -61,17 +61,23 @@ CREATE INDEX population_change_residents_resident_idx ON population_change_resid
 CREATE INDEX population_change_residents_before_idx ON population_change_residents (family_before);
 CREATE INDEX population_change_residents_after_idx ON population_change_residents (family_after);
 
--- The Families a change created, or gave another RT and address.
+-- The Families a change created, gave another RT or address, or used again.
 CREATE TABLE population_change_families (
     change_id uuid NOT NULL REFERENCES population_changes (id),
     family_id uuid NOT NULL REFERENCES families (id),
     rt_before uuid REFERENCES region_units (id),
     rt_after uuid NOT NULL REFERENCES region_units (id),
     address_before text,
+    -- Whether the change wrote the address, and what: also NULL, when the form
+    -- of a Family that is used again has none.
+    address_written boolean NOT NULL,
+    address_after text,
     created boolean NOT NULL,
     PRIMARY KEY (change_id, family_id),
     CONSTRAINT population_change_families_created_from_nothing
-        CHECK (created = (rt_before IS NULL))
+        CHECK (created = (rt_before IS NULL)),
+    CONSTRAINT population_change_families_address_after_is_written
+        CHECK (address_written OR address_after IS NULL)
 );
 CREATE INDEX population_change_families_family_idx ON population_change_families (family_id);
 

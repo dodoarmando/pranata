@@ -194,8 +194,13 @@ fn arrive_in(
 ) -> Result<(Vec<StoredMember>, Option<FamilyStep>), ApiError> {
     match (target, stored) {
         (Target::New(id, after), None) => {
-            let before = None;
-            Ok((Vec::new(), Some(FamilyStep { id, before, after })))
+            let new = FamilyStep {
+                id,
+                before: None,
+                after,
+                writes_address: true,
+            };
+            Ok((Vec::new(), Some(new)))
         }
         (Target::New(_, card), Some(stored)) => {
             if card.card_number.is_none() || card.card_number != stored.card.card_number {
@@ -209,6 +214,7 @@ fn arrive_in(
                 id: stored.id,
                 before: Some(stored.card),
                 after: card,
+                writes_address: true,
             };
             Ok((stored.members, Some(again)))
         }

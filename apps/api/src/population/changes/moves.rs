@@ -119,6 +119,7 @@ impl Dated for MoveInput {
                     address: address.clone().or_else(|| family.card.address.clone()),
                 },
                 before: Some(family.card),
+                writes_address: address.is_some(),
             })
             .collect();
         Ok(Plan {
