@@ -437,7 +437,7 @@ async fn the_undo_leaves_nothing(pool: PgPool) {
     let path = format!("{FAMILIES}/{}", saved["id"].as_str().unwrap());
     let mut form = h.form(&admin, &saved["id"]).await;
     form["address"] = "Jl. Melati 9".into();
-    let reply = h.put(&path, &admin, form.clone()).await;
+    let reply = h.remove(&admin, &saved).await;
     assert_problem(&reply, StatusCode::CONFLICT, "population_locked");
 
     let reply = h.post(UNDO, &admin, json!({})).await;
