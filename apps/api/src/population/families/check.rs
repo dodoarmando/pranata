@@ -65,7 +65,7 @@ pub(in crate::population) fn free_text(
 }
 
 /// How a field error names a field of one member.
-fn at(index: usize, field: &str) -> String {
+pub(super) fn at(index: usize, field: &str) -> String {
     format!("members.{index}.{field}")
 }
 

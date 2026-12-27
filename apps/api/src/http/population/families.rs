@@ -199,7 +199,7 @@ pub async fn reveal_family(
         (status = 404, description = "No such Family (code family_not_found)", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The Family changed since it was read (code stale_write). After the lock also: the members are others than those recorded (code members_fixed), the RT is another (code use_a_move), or the birth date of someone whose Birth is recorded is another (code birth_date_of_event, about that Birth and them)", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Invalid fields (code validation_failed; field codes as for createFamily; after the lock a birth date or citizenship that is not known has the code required)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid fields (code validation_failed; field codes as for createFamily; after the lock a birth date or citizenship that is not known has the code required, and a birth date changed to one after the person first came, changed Family, died or left has the code invalid)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn update_family(
