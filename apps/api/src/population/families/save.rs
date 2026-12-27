@@ -1,11 +1,12 @@
-//! Every change of a Family and its members (D-72, D-73).
+//! Every change of a Family and its members before the lock, and after it their
+//! corrections (D-72, D-73).
 //!
-//! Writers lock in this order: the row of [`state::begin_write`], the RT, the
+//! Writers lock in this order: the row of `population_state`, the RT, the
 //! Families (by id), the numbers ([`lock_numbers`]), then what they write.
 //! Whoever changes a member holds the member's Family. Each write also marks
 //! the RTs it touched ([`touch_rt`]).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use anyhow::Context;
 use serde::Deserialize;
@@ -18,20 +19,24 @@ use super::{
     FamilyDetail, FamilyFields, FamilyInput, Member, Person, ResidentDetail, ResidentState,
     StoredFamily, StoredMember,
     check::{
-        MEMBERS_MAX, check_elsewhere, check_head, check_ids, check_numbers, check_rt, check_rt_of,
-        checked, lock_numbers, taken, valid,
+        MEMBERS_MAX, check_elsewhere, check_head, check_ids, check_known, check_numbers, check_rt,
+        check_rt_of, checked, lock_numbers, taken, valid,
     },
     family_of, resident_in,
     store::{
-        lock, lock_all, move_member, numbered, read, record_family, record_resident, save_member,
-        touch,
+        date_corrections, lock, lock_all, move_member, numbered, read, record_family,
+        record_resident, save_member, touch,
     },
 };
 use crate::{
     ApiError,
     audit::{AuditAction, FieldChange},
-    ids::{FamilyId, ResidentId, UserId},
-    population::{access::Mode, lists::Relationship, numbers::Number16, progress::touch_rt, state},
+    error::ProblemAbout,
+    ids::{ChangeId, FamilyId, ResidentId, UserId},
+    population::{
+        access::Mode, changes::Now, lists::Relationship, numbers::Number16, progress::touch_rt,
+        recap::ChangeKind, state,
+    },
     writes::invalid,
 };
 
@@ -163,37 +168,52 @@ pub async fn create(
 /// removed that person meanwhile.
 /// A form that changes nothing leaves no trace.
 ///
+/// After the lock it only corrects: who is in the Family and at which RT it is
+/// change on a date, through [`crate::population::changes`].
+///
 /// # Errors
 /// 404 `family_not_found`; 409 `stale_write` when `updated_at` is not the
-/// stored one, or `population_locked`; 422 `validation_failed`; 403
-/// `resident_data_mode_mismatch`.
+/// stored one; 422 `validation_failed`; 403 `resident_data_mode_mismatch`.
+/// After the lock also 409 `members_fixed`, `use_a_move` or
+/// `birth_date_of_event`, about that Birth.
 pub async fn update(
     db: &PgPool,
     mode: Mode,
     actor: UserId,
-    today: Date,
+    clock: Now,
     id: FamilyId,
     input: FamilyInput,
 ) -> Result<FamilyDetail, ApiError> {
     let updated_at = input.updated_at;
     let mut errors = Vec::new();
+    let mut unknown = Vec::new();
+    check_known(&input.members, &mut unknown);
     if input.id != id {
         errors.push(invalid("id", "invalid"));
     }
     if updated_at.is_none() {
         errors.push(invalid("updated_at", "required"));
     }
-    let (card, members) = checked(input, today, &mut errors);
+    let (card, members) = checked(input, clock.today, &mut errors);
 
     let mut tx = db.begin().await.context("starting transaction")?;
-    state::begin_write(&mut tx, mode).await?;
-    check_rt(&mut tx, card.rt_id, &mut errors).await?;
+    let locked = state::begin_any(&mut tx, mode).await?.is_some();
+    if !locked {
+        check_rt(&mut tx, card.rt_id, &mut errors).await?;
+    }
     let before = lock(&mut tx, id).await?;
     if updated_at.is_some_and(|updated_at| updated_at != before.updated_at) {
         return Err(ApiError::Conflict("stale_write"));
     }
+    if locked {
+        check_correction(&mut tx, &before, &card, &members).await?;
+        errors.append(&mut unknown);
+    }
     check_ids(&members, &mut errors);
-    check_head(&members, &before.members, &mut errors);
+    // After the lock everyone may have gone to other Families.
+    if !(locked && before.members.is_empty()) {
+        check_head(&members, &before.members, &mut errors);
+    }
     lock_numbers(&mut tx, &card, &members, &before.members).await?;
     check_elsewhere(&mut tx, Some(id), &members, &mut errors).await?;
     check_numbers(&mut tx, id, &card, &members, &mut errors).await?;
@@ -215,6 +235,9 @@ pub async fn update(
     let written = save_members(&mut tx, actor, &before, &members).await?;
     if card_changes.is_empty() && !written.any {
         return before.into_detail(&mut tx).await;
+    }
+    if locked {
+        date_members(&mut tx, &before, &members, clock).await?;
     }
     if !card_changes.is_empty() {
         record_family(
@@ -244,6 +267,84 @@ pub async fn update(
     let saved = lock(&mut tx, id).await?.into_detail(&mut tx).await?;
     tx.commit().await.context("committing the family")?;
     Ok(saved)
+}
+
+/// What a save may not do after the lock: only a dated change says who is in a
+/// Family and where it is, and a recorded Birth is what dates the child.
+///
+/// # Errors
+/// 409 `members_fixed`, `use_a_move` or `birth_date_of_event`, about that Birth.
+async fn check_correction(
+    conn: &mut PgConnection,
+    before: &StoredFamily,
+    card: &FamilyFields,
+    members: &[Member],
+) -> Result<(), ApiError> {
+    let there: HashSet<ResidentId> = before.resident_ids().into_iter().collect();
+    let sent: HashSet<ResidentId> = members.iter().filter_map(|member| member.id).collect();
+    if sent != there || members.len() != there.len() {
+        return Err(ApiError::Conflict("members_fixed"));
+    }
+    if card.rt_id != before.card.rt_id {
+        return Err(ApiError::Conflict("use_a_move"));
+    }
+    let redated: Vec<Uuid> = with_stored(before, members)
+        .filter(|(stored, member)| stored.person.birth_date != member.person.birth_date)
+        .map(|(stored, _)| stored.id.0)
+        .collect();
+    let birth = sqlx::query!(
+        "SELECT c.id, c.happened_on, r.resident_id
+         FROM population_changes c
+         JOIN population_change_residents r ON r.change_id = c.id
+         WHERE r.resident_id = ANY($1) AND c.kind = $2 AND c.voided_at IS NULL
+         ORDER BY c.seq LIMIT 1",
+        &redated,
+        ChangeKind::Birth.as_str(),
+    )
+    .fetch_optional(conn)
+    .await
+    .context("looking for the births")?;
+    match birth {
+        None => Ok(()),
+        Some(birth) => Err(
+            ApiError::Conflict("birth_date_of_event").about(ProblemAbout {
+                change_id: Some(ChangeId(birth.id)),
+                date: Some(birth.happened_on),
+                resident_ids: vec![ResidentId(birth.resident_id)],
+                ..ProblemAbout::default()
+            }),
+        ),
+    }
+}
+
+/// Each member of the form who was recorded before, with what was recorded.
+fn with_stored<'a>(
+    before: &'a StoredFamily,
+    members: &'a [Member],
+) -> impl Iterator<Item = (&'a StoredMember, &'a Member)> {
+    members.iter().filter_map(|member| {
+        let mut stored = before.members.iter();
+        let stored = stored.find(|stored| Some(stored.id) == member.id)?;
+        Some((stored, member))
+    })
+}
+
+/// The recap counts a corrected sex or citizenship from today on, which ends the
+/// undo of the lock (D-78, D-81).
+async fn date_members(
+    conn: &mut PgConnection,
+    before: &StoredFamily,
+    members: &[Member],
+    clock: Now,
+) -> Result<(), ApiError> {
+    for (stored, member) in with_stored(before, members) {
+        let (was, is) = (&stored.person, &member.person);
+        if (was.sex, was.citizenship) != (is.sex, is.citizenship) {
+            date_corrections(conn, stored.id, was, is, clock.today).await?;
+            state::mark_changed(conn, clock.at).await?;
+        }
+    }
+    Ok(())
 }
 
 /// What [`save_members`] did.

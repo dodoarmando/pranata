@@ -87,6 +87,12 @@ const MESSAGES: Record<string, string> = {
 		"NIK ini milik warga yang pernah pindah keluar. Pastikan dulu bahwa orangnya sama.",
 	nik_of_dead:
 		"NIK ini milik warga yang tercatat meninggal. Batalkan dulu catatan kematiannya jika itu keliru.",
+	members_fixed:
+		"Data awal sudah dikunci. Anggota keluarga hanya bertambah atau berkurang lewat pencatatan peristiwa.",
+	use_a_move:
+		"Data awal sudah dikunci. RT keluarga hanya dapat diganti dengan mencatat pindah RT.",
+	birth_date_of_event:
+		"Tanggal lahir ini berasal dari catatan kelahiran. Batalkan dulu catatan itu jika tanggalnya keliru.",
 	resident_not_active: "Orang ini sudah tercatat meninggal atau pindah.",
 	change_not_found: "Catatan perubahan tidak ditemukan.",
 	family_not_found: "Keluarga tidak ditemukan.",

@@ -317,8 +317,9 @@ pub async fn set_check(
 }
 
 /// Say that Families of these RTs changed. Every write of a Family before the
-/// lock calls it, in its transaction, once it holds what it writes. After it
-/// the ticks have done their work.
+/// lock calls it, in its transaction, once it holds what it writes. After it a
+/// correction still does, because the lock may be undone; the first dated change
+/// ends that, and then the ticks have done their work.
 ///
 /// # Errors
 /// Fails when a query fails.

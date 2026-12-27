@@ -8,7 +8,7 @@ use axum::{
 use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
 
-use super::today;
+use super::{now, today};
 use crate::{
     ApiError, AppState,
     access::Permission,
@@ -172,11 +172,14 @@ pub async fn reveal_family(
 }
 
 /// Replace a Family with what the form holds; a member left out is deleted.
+/// After the lock it only corrects: it holds everyone recorded in the Family and
+/// nobody else, and the same RT.
 ///
 /// # Errors
 /// 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
-/// `permission_denied`; 404 `family_not_found`; 409 `population_locked` or
-/// `stale_write`; 422 `validation_failed`.
+/// `permission_denied`; 404 `family_not_found`; 409 `stale_write`,
+/// `members_fixed`, `use_a_move` or `birth_date_of_event`; 422
+/// `validation_failed`.
 #[utoipa::path(
     put,
     path = "/admin/population/families/{id}",
@@ -194,9 +197,9 @@ pub async fn reveal_family(
         (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Family (code family_not_found)", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The Baseline is locked (code population_locked), or the Family changed since it was read (code stale_write)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The Family changed since it was read (code stale_write). After the lock also: the members are others than those recorded (code members_fixed), the RT is another (code use_a_move), or the birth date of someone whose Birth is recorded is another (code birth_date_of_event, about that Birth and them)", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Invalid fields (code validation_failed; field codes as for createFamily)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid fields (code validation_failed; field codes as for createFamily; after the lock a birth date or citizenship that is not known has the code required)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn update_family(
@@ -208,9 +211,9 @@ pub async fn update_family(
     population.require(Permission::ResidentWrite)?;
     let ApiJson(input) = body?;
     let id = family_id(id)?;
-    let today = today(&state).await?;
+    let clock = now(&state).await?;
     let (mode, actor) = (population.mode, population.user().id);
-    families::update(&state.db, mode, actor, today, id, input)
+    families::update(&state.db, mode, actor, clock, id, input)
         .await
         .map(Json)
 }

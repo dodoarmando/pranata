@@ -1406,9 +1406,12 @@ export const getUpdateFamilyUrl = (id: string,) => {
 /**
  * # Errors
  * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
- * `permission_denied`; 404 `family_not_found`; 409 `population_locked` or
- * `stale_write`; 422 `validation_failed`.
+ * `permission_denied`; 404 `family_not_found`; 409 `stale_write`,
+ * `members_fixed`, `use_a_move` or `birth_date_of_event`; 422
+ * `validation_failed`.
  * @summary Replace a Family with what the form holds; a member left out is deleted.
+After the lock it only corrects: it holds everyone recorded in the Family and
+nobody else, and the same RT.
  */
 export const updateFamily = async (id: string,
     familyInput: FamilyInput, options?: Parameters<typeof apiFetch>[1]): Promise<FamilyDetail> => {
@@ -1463,9 +1466,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     /**
  * # Errors
  * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
- * `permission_denied`; 404 `family_not_found`; 409 `population_locked` or
- * `stale_write`; 422 `validation_failed`.
+ * `permission_denied`; 404 `family_not_found`; 409 `stale_write`,
+ * `members_fixed`, `use_a_move` or `birth_date_of_event`; 422
+ * `validation_failed`.
  * @summary Replace a Family with what the form holds; a member left out is deleted.
+After the lock it only corrects: it holds everyone recorded in the Family and
+nobody else, and the same RT.
  */
 export const useUpdateFamily = <TError = ErrorType<Problem>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFamily>>, TError,UpdateFamilyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}

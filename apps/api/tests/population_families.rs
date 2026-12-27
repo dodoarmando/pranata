@@ -6,10 +6,12 @@ use std::collections::BTreeSet;
 use axum::http::{Method, StatusCode};
 use population_harness::{
     CARD, FAMILIES, Harness, Reply, SUTRISNO, Session, WAGIYEM, add, assert_problem, child, family,
+    locked::{self, Village, header, row},
 };
 use pranata::config::ResidentData;
 use serde_json::{Value, json};
 use sqlx::{PgPool, Postgres, Transaction};
+use time::macros::datetime;
 use uuid::Uuid;
 
 const RESIDENTS: &str = "/api/admin/population/residents";
@@ -956,21 +958,18 @@ async fn a_family_that_changed_since_it_was_read_is_not_deleted(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn a_locked_baseline_refuses_every_change(pool: PgPool) {
+async fn a_locked_baseline_adds_and_removes_nobody(pool: PgPool) {
     let h = Harness::new(pool).await;
     let admin = h.admin().await;
     let saved = h.save(&admin, &family(&h).await).await;
     let mut other = neighbours(&h).await;
     let to = h.save(&admin, &other).await;
-    let mut form = h.form(&admin, &saved["id"]).await;
-    form["address"] = "Jl. Melati 9".into();
     h.lock_baseline().await;
 
     other["id"] = json!(Uuid::new_v4());
     let wagiyem = &saved["members"][1];
     for reply in [
         h.post(FAMILIES, &admin, other).await,
-        h.put(&path(&saved), &admin, form).await,
         h.remove(&admin, &saved).await,
         transfer(&h, &admin, wagiyem, &saved, &to, "relative").await,
     ] {
@@ -1726,4 +1725,300 @@ async fn a_nik_passed_on_takes_no_record_with_it(pool: PgPool) {
             person(budi, "Budi", Some(WAGIYEM)),
         ]
     );
+}
+
+/// Save `family` over what is stored, with its form changed.
+async fn correct(v: &Village, family: &Value, edit: impl FnOnce(&mut Value)) -> Reply {
+    let mut form = v.h.form(&v.admin, family).await;
+    edit(&mut form);
+    v.h.put(&path(&form), &v.admin, form.clone()).await
+}
+
+/// As [`correct`], which must succeed, and the recap agrees with it.
+async fn corrected(v: &Village, family: &Value, edit: impl FnOnce(&mut Value)) -> Value {
+    let reply = correct(v, family, edit).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    v.agrees().await;
+    reply.body
+}
+
+/// When the sex and the citizenship of the member at `position` of the couple
+/// were corrected, and whether the lock can still be undone.
+async fn dates(v: &Village, position: i16) -> (Option<String>, Option<String>, bool) {
+    let (sex, citizenship) = sqlx::query_as(
+        "SELECT sex_corrected_on::text, citizenship_corrected_on::text FROM residents
+         WHERE family_id::text = $1 AND position = $2",
+    )
+    .bind(v.couple["id"].as_str())
+    .bind(position)
+    .fetch_one(&v.h.pool)
+    .await
+    .unwrap();
+    let status = "/api/admin/population/status";
+    let status = v.h.get(status, &v.admin).await.body;
+    (sex, citizenship, status["can_undo"].as_bool().unwrap())
+}
+
+/// What no recap counts can be corrected without a trace in it.
+#[sqlx::test]
+async fn a_family_is_corrected_after_the_lock(pool: PgPool) {
+    let v = Village::new(pool).await;
+    let skip = entries(&v.h.pool).await.len();
+    let saved = corrected(&v, &v.couple["id"], |form| {
+        form["address"] = "Jl. Melati 9".into();
+        form["card_number"] = "9999990101200009".into();
+        form["members"][2]["name"] = "Budiman".into();
+        form["members"][2]["birth_date"] = "2010-05-04".into();
+        form["members"].as_array_mut().unwrap().swap(1, 2);
+    })
+    .await;
+    assert_eq!(saved["address"], "Jl. Melati 9");
+    assert_eq!(saved["members"][1]["name"], "Budiman");
+    assert_eq!(saved["members"][1]["birth_date"], "2010-05-04");
+    assert_ne!(saved["updated_at"], v.couple["updated_at"]);
+    let told: Vec<String> = entries(&v.h.pool).await[skip..]
+        .iter()
+        .map(|entry| entry.summary.clone())
+        .collect();
+    let revealed = "Revealed the numbers of a family";
+    assert_eq!(told, [revealed, "Updated resident", "Updated family"]);
+    assert_eq!(dates(&v, 2).await, (None, None, true));
+    // The lock may still be undone, and then its RT has to be checked again.
+    let changed = "SELECT count(*) FROM rt_checks WHERE changed_at > checked_at";
+    assert_eq!(v.count(changed).await, 1);
+}
+
+/// Who heads a Family can change though nobody leaves it.
+#[sqlx::test]
+async fn a_family_gets_a_new_head_after_the_lock(pool: PgPool) {
+    let v = Village::new(pool).await;
+    let relationships = |head: &'static str, wife: &'static str| {
+        move |form: &mut Value| {
+            form["members"][0]["relationship"] = head.into();
+            form["members"][1]["relationship"] = wife.into();
+        }
+    };
+    for (head, wife, code) in [
+        ("husband", "wife", "head_missing"),
+        ("head", "head", "head_twice"),
+    ] {
+        let reply = correct(&v, &v.couple["id"], relationships(head, wife)).await;
+        assert_error(&reply, "members", code);
+    }
+    corrected(&v, &v.couple["id"], relationships("husband", "head")).await;
+    assert_eq!(
+        v.members(&v.couple["id"]).await,
+        [
+            locked::line("Sutrisno", "active", "husband"),
+            locked::line("Wagiyem", "active", "head"),
+            locked::line("Budi", "active", "child"),
+        ]
+    );
+    assert_eq!(dates(&v, 1).await, (None, None, true));
+}
+
+#[sqlx::test]
+async fn a_correction_moves_nobody(pool: PgPool) {
+    let v = Village::new(pool).await;
+    let birth = v.record("births", &v.birth("2026-11-20").await).await;
+    let couple = &v.couple["id"];
+    let before = v.family(couple).await;
+    let refused = async |edit: &dyn Fn(&mut Value), code: &str| {
+        let reply = correct(&v, couple, edit).await;
+        assert_problem(&reply, StatusCode::CONFLICT, code);
+        reply
+    };
+    let members = |form: &mut Value, change: &dyn Fn(&mut Vec<Value>)| {
+        change(form["members"].as_array_mut().unwrap());
+    };
+    // Someone is left out, added with and without an id, or another person.
+    let fixed = "members_fixed";
+    refused(&|form| members(form, &|all| drop(all.pop())), fixed).await;
+    refused(&|form| members(form, &|all| all.push(child("Tono"))), fixed).await;
+    refused(&|form| form["members"][2]["id"] = Value::Null, fixed).await;
+    refused(
+        &|form| form["members"][2]["id"] = json!(Uuid::new_v4()),
+        fixed,
+    )
+    .await;
+    let kartini = &v.alone["members"][0]["id"];
+    refused(&|form| form["members"][2]["id"] = kartini.clone(), fixed).await;
+    let sutrisno = &v.couple["members"][0]["id"];
+    refused(&|form| form["members"][2]["id"] = sutrisno.clone(), fixed).await;
+    let rt = v.h.rt(1, 1).await;
+    refused(&|form| form["rt_id"] = json!(rt), "use_a_move").await;
+    // Sari's comes from her Birth; the others' is typed.
+    let reply = refused(
+        &|form| form["members"][3]["birth_date"] = "2026-11-19".into(),
+        "birth_date_of_event",
+    )
+    .await;
+    assert_eq!(
+        reply.body["about"],
+        json!({
+            "change_id": birth["id"], "date": "2026-11-20",
+            "resident_ids": [before["members"][3]["id"]],
+        })
+    );
+    // The recap needs both of everyone.
+    for field in ["birth_date", "citizenship"] {
+        let reply = correct(&v, couple, |form| form["members"][1][field] = Value::Null).await;
+        assert_error(&reply, &format!("members.1.{field}"), "required");
+    }
+    // An older copy is told first, whatever is in it.
+    let reply = correct(&v, couple, |form| {
+        form["updated_at"] = v.couple["updated_at"].clone();
+        form["rt_id"] = json!(rt);
+    })
+    .await;
+    assert_problem(&reply, StatusCode::CONFLICT, "stale_write");
+    assert_eq!(v.family(couple).await, before);
+
+    // Everything else about Sari can be corrected, and she gets her name.
+    let saved = corrected(&v, couple, |form| {
+        form["members"][3]["name"] = "Sari Dewi".into();
+        form["members"][3]["sex"] = "male".into();
+    })
+    .await;
+    assert_eq!(saved["members"][3]["name"], "Sari Dewi");
+    // A Birth that was voided dates nothing any more.
+    v.run(
+        "UPDATE population_changes SET voided_at = now(), voided_by = recorded_by,
+             void_reason = 'Salah ketik', void_seq = nextval('population_change_seq')",
+    )
+    .await;
+    let reply = correct(&v, couple, |form| {
+        form["members"][3]["birth_date"] = "2026-11-19".into();
+    })
+    .await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+}
+
+#[sqlx::test]
+async fn a_corrected_sex_or_citizenship_counts_from_that_day(pool: PgPool) {
+    let mut v = Village::new(pool).await;
+    let couple = v.couple["id"].clone();
+    let sex = |sex: &'static str| move |form: &mut Value| form["members"][1]["sex"] = sex.into();
+    let quiet = [
+        row("2026-11 Mawar", [3, 0, 0, 0, 0, 3]),
+        row("2026-11 Melati", [1, 0, 0, 0, 0, 1]),
+    ];
+    assert_eq!(dates(&v, 2).await, (None, None, true));
+    corrected(&v, &couple, sex("male")).await;
+    let on = |date: &str| Some(date.to_owned());
+    assert_eq!(dates(&v, 2).await, (on("2026-11-25"), None, false));
+    // Out under the old value, in under the new one.
+    assert_eq!(v.rows().await[0], row("2026-11 Mawar", [3, 0, 1, 0, 1, 3]));
+    // Back to what the Baseline has: as if nothing was.
+    corrected(&v, &couple, sex("female")).await;
+    assert_eq!(v.rows().await, quiet);
+    assert!(
+        v.months().await[0]
+            .rows
+            .values()
+            .all(|row| row.notes.is_empty())
+    );
+
+    // 1 December, 00:30 in the Village.
+    v.later(datetime!(2026-11-30 17:30 UTC)).await;
+    corrected(&v, &couple, |form| {
+        form["members"][1]["citizenship"] = "wna".into();
+    })
+    .await;
+    assert_eq!(
+        dates(&v, 2).await,
+        (on("2026-11-25"), on("2026-12-01"), false)
+    );
+    let rows = v.rows().await;
+    assert_eq!(rows[..2], quiet);
+    assert_eq!(rows[2], row("2026-12 Mawar", [3, 0, 1, 0, 1, 3]));
+    // Another correction leaves both dates alone.
+    v.later(datetime!(2026-12-02 03:00 UTC)).await;
+    corrected(&v, &couple, |form| {
+        form["members"][1]["name"] = "Wagiyah".into();
+    })
+    .await;
+    assert_eq!(
+        dates(&v, 2).await,
+        (on("2026-11-25"), on("2026-12-01"), false)
+    );
+}
+
+/// Before the lock every form can say anything, and no recap follows it.
+#[sqlx::test]
+async fn a_correction_before_the_lock_is_not_dated(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let saved = h.save(&admin, &family(&h).await).await;
+    change(&h, &admin, &saved["id"], |form| {
+        form["members"][1]["sex"] = "male".into();
+        form["members"][1]["citizenship"] = "wna".into();
+        form["members"][1]["birth_date"] = Value::Null;
+    })
+    .await;
+    let dated = "SELECT count(*) FROM residents
+                 WHERE num_nonnulls(sex_corrected_on, citizenship_corrected_on) > 0";
+    assert_eq!(count(&h.pool, dated).await, 0);
+    let changed = "SELECT count(*) FROM population_state WHERE first_change_at IS NOT NULL";
+    assert_eq!(count(&h.pool, changed).await, 0);
+}
+
+/// A NIK found later lets someone who left come back as themselves, and a
+/// mistyped card number keeps nobody else from theirs.
+#[sqlx::test]
+async fn a_family_that_nobody_lives_in_is_corrected(pool: PgPool) {
+    let v = Village::new(pool).await;
+    v.record("departures", &v.departure(&v.alone, "2026-11-20").await)
+        .await;
+    v.run("UPDATE region_units SET is_active = false WHERE level = 'rt' AND number = 1")
+        .await;
+    let saved = corrected(&v, &v.alone["id"], |form| {
+        form["members"][0]["nik"] = "9999991708900003".into();
+    })
+    .await;
+    assert!(saved["members"][0]["nik_masked"].is_string());
+    assert_eq!(saved["members"][0]["state"], "left");
+
+    // Everyone of the couple's goes to a new card, so theirs holds nobody.
+    let now = v.family(&v.couple["id"]).await;
+    let movers: Vec<Value> = now["members"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| json!({"resident": one["id"], "relationship": one["relationship"]}))
+        .collect();
+    let new = json!({"id": Uuid::new_v4(), "rt_id": v.h.rt(1, 2).await});
+    let form = json!({
+        "header": header("2026-11-20"), "target": {"new": new}, "movers": movers,
+        "sources": [{"family": now["id"], "updated_at": now["updated_at"]}],
+    });
+    v.record("regroups", &form).await;
+    let saved = corrected(&v, &v.couple["id"], |form| {
+        form["card_number"] = Value::Null;
+    })
+    .await;
+    assert_eq!(saved["members"], json!([]));
+    assert_eq!(saved["card_number_masked"], Value::Null);
+}
+
+/// Of two Users with the same Family open, one is told to load it again.
+#[sqlx::test]
+async fn a_correction_and_a_death_at_once(pool: PgPool) {
+    let v = Village::new(pool).await;
+    let death = v.death(&v.couple, 2, "2026-11-20").await;
+    let mut form = v.h.form(&v.admin, &v.couple["id"]).await;
+    form["members"][2]["sex"] = "female".into();
+    let path = path(&form);
+    let (death, correction) = tokio::join!(
+        v.send("deaths", &death),
+        v.h.put(&path, &v.admin, form.clone())
+    );
+    let (saved, told) = if death.status == StatusCode::CREATED {
+        ((death, StatusCode::CREATED), correction)
+    } else {
+        ((correction, StatusCode::OK), death)
+    };
+    assert_eq!(saved.0.status, saved.1, "{}", saved.0.body);
+    assert_problem(&told, StatusCode::CONFLICT, "stale_write");
+    v.agrees().await;
 }
