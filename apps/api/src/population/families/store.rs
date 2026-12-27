@@ -66,7 +66,7 @@ pub(in crate::population) async fn read(
     let members = sqlx::query!(
         "SELECT id, position, state, nik, nik_mismatch, name, sex, relationship, birth_date,
                 birth_place, citizenship, religion, education, occupation, marital_status, reads,
-                father_name, mother_name, notes
+                father_name, mother_name, notes, sex_corrected_on, citizenship_corrected_on
          FROM residents WHERE family_id = $1 ORDER BY position, id",
         id.0
     )
@@ -119,6 +119,8 @@ pub(in crate::population) async fn read(
             state: ResidentState::from_db(&row.state)?,
             nik_mismatch: row.nik_mismatch,
             unknown_fields,
+            sex_corrected_on: row.sex_corrected_on,
+            citizenship_corrected_on: row.citizenship_corrected_on,
             person,
         })
     })

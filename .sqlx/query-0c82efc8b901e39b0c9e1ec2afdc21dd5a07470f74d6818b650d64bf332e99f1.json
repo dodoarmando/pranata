@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, position, state, nik, nik_mismatch, name, sex, relationship, birth_date,\n                birth_place, citizenship, religion, education, occupation, marital_status, reads,\n                father_name, mother_name, notes\n         FROM residents WHERE family_id = $1 ORDER BY position, id",
+  "query": "SELECT id, position, state, nik, nik_mismatch, name, sex, relationship, birth_date,\n                birth_place, citizenship, religion, education, occupation, marital_status, reads,\n                father_name, mother_name, notes, sex_corrected_on, citizenship_corrected_on\n         FROM residents WHERE family_id = $1 ORDER BY position, id",
   "describe": {
     "columns": [
       {
@@ -211,6 +211,28 @@
             "name": "notes"
           }
         }
+      },
+      {
+        "ordinal": 19,
+        "name": "sex_corrected_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "sex_corrected_on"
+          }
+        }
+      },
+      {
+        "ordinal": 20,
+        "name": "citizenship_corrected_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "citizenship_corrected_on"
+          }
+        }
       }
     ],
     "parameters": {
@@ -237,8 +259,10 @@
       true,
       true,
       true,
+      true,
+      true,
       true
     ]
   },
-  "hash": "dd30745389392641b8f7b05bb43d49d28daa7166e217e9f2c41cde989313a716"
+  "hash": "0c82efc8b901e39b0c9e1ec2afdc21dd5a07470f74d6818b650d64bf332e99f1"
 }

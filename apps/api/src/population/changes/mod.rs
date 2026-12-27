@@ -22,7 +22,7 @@ use super::{
     access::Mode,
     day,
     families::{
-        FamilyFields, Member, Person, ResidentState, StoredFamily, StoredMember,
+        FamilyFields, Member, ResidentState, StoredFamily, StoredMember,
         check::{ADDRESS_MAX, taken},
         store::{date_corrections, lock, record_resident, save_member, touch},
     },
@@ -159,7 +159,7 @@ struct Entry {
     index: usize,
     member: Member,
     /// What was recorded about someone who returns.
-    before: Option<Person>,
+    before: Option<StoredMember>,
 }
 
 struct FamilyStep {
@@ -209,17 +209,32 @@ impl Step {
         (self.moves() && self.after.state == ResidentState::Active).then_some(self.after.family)
     }
 
-    /// The fields that the form of a return wrote over, as they were. The
-    /// relationship has a column of its own, and the NIK is the same: by it
+    /// The fields that the form of a return wrote over, as they were. With a sex
+    /// or citizenship goes the date of its correction before, which may be none.
+    /// The relationship has a column of its own, and the NIK is the same: by it
     /// they were found.
     fn overwritten(&self) -> Option<Value> {
         let entry = self.entry.as_ref()?;
-        let fields: serde_json::Map<String, Value> =
-            audit::diff(entry.before.as_ref()?, &entry.member.person)
+        let before = entry.before.as_ref()?;
+        let mut fields: serde_json::Map<String, Value> =
+            audit::diff(&before.person, &entry.member.person)
                 .into_iter()
                 .filter(|change| change.field != "relationship")
                 .map(|change| (change.field, change.before))
                 .collect();
+        for (field, corrected_on, date) in [
+            ("sex", "sex_corrected_on", before.sex_corrected_on),
+            (
+                "citizenship",
+                "citizenship_corrected_on",
+                before.citizenship_corrected_on,
+            ),
+        ] {
+            if fields.contains_key(field) {
+                let date = date.map(|date| date.to_string());
+                fields.insert(corrected_on.to_owned(), date.into());
+            }
+        }
         (!fields.is_empty()).then_some(Value::Object(fields))
     }
 
@@ -232,7 +247,7 @@ impl Step {
         if let Some(entry) = &self.entry
             && let Some(before) = &entry.before
         {
-            return before.changes(&entry.member.person);
+            return before.person.changes(&entry.member.person);
         }
         if before.relationship == self.after.relationship {
             return Vec::new();
@@ -457,7 +472,14 @@ async fn write_people(
             let family = step.after.family;
             save_member(conn, family, entry.index, step.position, &entry.member).await?;
             if let Some(before) = &entry.before {
-                date_corrections(conn, step.resident, before, &entry.member.person, today).await?;
+                date_corrections(
+                    conn,
+                    step.resident,
+                    &before.person,
+                    &entry.member.person,
+                    today,
+                )
+                .await?;
             }
         }
     }
@@ -712,7 +734,7 @@ fn enter(
                 position,
                 entry: Some(Entry {
                     index,
-                    before: before.map(|(_, stored)| stored.person.clone()),
+                    before: before.map(|(_, stored)| stored.clone()),
                     member,
                 }),
             }
