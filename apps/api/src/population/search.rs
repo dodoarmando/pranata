@@ -229,7 +229,7 @@ fn refused(errors: Vec<FieldError>) -> Result<(), ApiError> {
 }
 
 /// The part of `found` on `page`.
-fn on_page<T>(found: &[T], page: Option<usize>) -> Result<&[T], ApiError> {
+pub(super) fn on_page<T>(found: &[T], page: Option<usize>) -> Result<&[T], ApiError> {
     let page = page.unwrap_or(1);
     if !(1..=PAGE_MAX).contains(&page) {
         return Err(ApiError::Validation(vec![invalid("page", "invalid")]));

@@ -1,0 +1,110 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, seq, kind, happened_on, record_correction, counted_in, void_seq,\n                void_counted_in\n         FROM population_changes\n         WHERE (counted_in IS NULL) = (voided_at IS NULL) AND void_counted_in IS NULL\n         ORDER BY seq",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "seq",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "seq"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "happened_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "happened_on"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "record_correction",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "record_correction"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "counted_in",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "counted_in"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "void_seq",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "void_seq"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "void_counted_in",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "void_counted_in"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "e970eb0dc95468721f2a266b6a1027ba42fae75859a9bbc1c90fdf7aea9c0169"
+}

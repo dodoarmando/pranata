@@ -6,11 +6,13 @@
  * OpenAPI spec version: 1
  */
 import type { FieldError } from './fieldError';
+import type { ProblemAbout } from './problemAbout';
 
 /**
  * `RFC 9457` problem document returned for every error.
  */
 export interface Problem {
+  about?: ProblemAbout | null;
   /** Stable machine-readable code (snake case). */
   code: string;
   /** @nullable */

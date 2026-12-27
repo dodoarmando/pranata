@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, c.happened_on\n         FROM population_changes c\n         WHERE c.voided_at IS NULL AND c.happened_on > $1 AND (\n             EXISTS (\n                 SELECT 1 FROM population_change_residents r\n                 WHERE r.change_id = c.id\n                   AND (r.family_before, r.state_before)\n                       IS DISTINCT FROM (r.family_after, r.state_after)\n                   AND (r.resident_id = ANY($2)\n                        OR (r.family_before = ANY($4) AND r.state_before = $5))\n             ) OR EXISTS (\n                 SELECT 1 FROM population_change_families f\n                 WHERE f.change_id = c.id\n                   AND ((f.created AND f.family_id = ANY($3))\n                        OR (f.rt_before <> f.rt_after AND f.family_id = ANY($4)))\n             ))\n         ORDER BY c.happened_on DESC, c.seq DESC\n         LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "happened_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "happened_on"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date",
+        "UuidArray",
+        "UuidArray",
+        "UuidArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "d8f44c73269842b3697011d179be59a5e83f515e65e1e74ffb96d2389c3754f4"
+}

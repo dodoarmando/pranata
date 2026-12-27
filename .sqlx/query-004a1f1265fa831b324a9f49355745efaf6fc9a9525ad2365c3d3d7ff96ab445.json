@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id FROM population_changes c\n         WHERE ($1::text IS NULL OR c.kind = $1)\n           AND ($2::date IS NULL OR c.happened_on BETWEEN $2 AND $3)\n           AND ($4::uuid IS NULL OR EXISTS (\n               SELECT 1 FROM population_change_residents r\n               WHERE r.change_id = c.id AND r.resident_id = $4))\n           AND ($5::uuid IS NULL OR EXISTS (\n               SELECT 1 FROM population_change_residents r\n               WHERE r.change_id = c.id AND $5 IN (r.family_before, r.family_after)\n           ) OR EXISTS (\n               SELECT 1 FROM population_change_families f\n               WHERE f.change_id = c.id AND f.family_id = $5))\n         ORDER BY c.happened_on DESC, c.seq DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Date",
+        "Date",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "004a1f1265fa831b324a9f49355745efaf6fc9a9525ad2365c3d3d7ff96ab445"
+}

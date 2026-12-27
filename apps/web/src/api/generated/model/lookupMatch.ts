@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1
  */
 import type { FamilyRef } from './familyRef';
+import type { FoundResident } from './foundResident';
 import type { MatchKind } from './matchKind';
 
 /**
@@ -15,4 +16,5 @@ import type { MatchKind } from './matchKind';
 export interface LookupMatch {
   family: FamilyRef;
   kind: MatchKind;
+  resident?: FoundResident | null;
 }

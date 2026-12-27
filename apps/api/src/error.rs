@@ -4,13 +4,37 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde::Serialize;
+use time::Date;
 use utoipa::ToSchema;
+
+use crate::{
+    content::iso_date_opt,
+    ids::{ChangeId, ResidentId},
+};
 
 /// One invalid field in a validation failure.
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct FieldError {
     pub field: String,
     pub code: String,
+}
+
+/// What a refusal is about, for the screen to lead there. It names nobody.
+#[derive(Debug, Clone, Default, Serialize, ToSchema)]
+pub struct ProblemAbout {
+    /// The dated change of the population that stands in the way.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub change_id: Option<ChangeId>,
+    /// When that happened.
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "iso_date_opt"
+    )]
+    #[schema(value_type = Option<String>, format = Date)]
+    pub date: Option<Date>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    pub resident_ids: Vec<ResidentId>,
 }
 
 /// `RFC 9457` problem document returned for every error.
@@ -24,6 +48,8 @@ pub struct Problem {
     pub code: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub errors: Option<Vec<FieldError>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub about: Option<ProblemAbout>,
 }
 
 /// Every error an endpoint can return. The `&'static str` payloads are the
@@ -58,11 +84,20 @@ pub enum ApiError {
     },
     #[error("validation failed")]
     Validation(Vec<FieldError>),
+    /// Another refusal, with what it is about.
+    #[error("{0}")]
+    About(Box<Self>, Box<ProblemAbout>),
     #[error(transparent)]
     Internal(#[from] anyhow::Error),
 }
 
 impl ApiError {
+    /// Say what the refusal is about.
+    #[must_use]
+    pub fn about(self, about: ProblemAbout) -> Self {
+        Self::About(Box::new(self), Box::new(about))
+    }
+
     fn parts(&self) -> (StatusCode, &'static str, &'static str) {
         match self {
             Self::BadRequest(code) => (StatusCode::BAD_REQUEST, "Bad Request", code),
@@ -93,6 +128,7 @@ impl ApiError {
                 "Unprocessable Entity",
                 "validation_failed",
             ),
+            Self::About(refusal, _) => refusal.parts(),
             Self::Internal(_) => (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "Internal Server Error",
@@ -110,15 +146,19 @@ impl From<sqlx::Error> for ApiError {
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        let (status, title, code) = self.parts();
-        if let Self::Internal(error) = &self {
+        let (refusal, about) = match self {
+            Self::About(refusal, about) => (*refusal, Some(*about)),
+            refusal => (refusal, None),
+        };
+        let (status, title, code) = refusal.parts();
+        if let Self::Internal(error) = &refusal {
             tracing::error!(error = ?error, "internal error");
         }
-        let retry_after = match &self {
+        let retry_after = match &refusal {
             Self::TooManyRequests { retry_after, .. } => Some(*retry_after),
             _ => None,
         };
-        let errors = match self {
+        let errors = match refusal {
             Self::Validation(errors) => Some(errors),
             _ => None,
         };
@@ -128,6 +168,7 @@ impl IntoResponse for ApiError {
             status: status.as_u16(),
             code: code.to_owned(),
             errors,
+            about,
         };
         let mut response = (status, Json(problem)).into_response();
         response.headers_mut().insert(
@@ -179,6 +220,22 @@ mod tests {
         assert_eq!(body["code"], "internal_error");
         assert!(!body.to_string().contains("password"));
         assert!(body.get("errors").is_none());
+    }
+
+    #[tokio::test]
+    async fn a_refusal_can_say_what_it_is_about() {
+        let resident = ResidentId(uuid::Uuid::new_v4());
+        let refusal = ApiError::Conflict("nik_left").about(ProblemAbout {
+            resident_ids: vec![resident],
+            ..ProblemAbout::default()
+        });
+        assert_eq!(refusal.to_string(), "conflict: nik_left");
+        let (status, body) = render(refusal).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(body["code"], "nik_left");
+        assert_eq!(body["about"], json!({"resident_ids": [resident]}));
+        let (_, body) = render(ApiError::Conflict("stale_write")).await;
+        assert!(body.get("about").is_none());
     }
 
     #[test]

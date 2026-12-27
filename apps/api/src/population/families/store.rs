@@ -2,6 +2,7 @@
 
 use anyhow::Context;
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
+use time::Date;
 use uuid::Uuid;
 
 use super::{
@@ -48,7 +49,7 @@ fn known<S, T>(
 
 /// A Family and everyone recorded in it. The Family is read first, so a
 /// change in between shows as an older `updated_at`, which no save accepts.
-pub(super) async fn read(
+pub(in crate::population) async fn read(
     conn: &mut PgConnection,
     id: FamilyId,
 ) -> Result<Option<StoredFamily>, ApiError> {
@@ -135,7 +136,10 @@ pub(super) async fn read(
 }
 
 /// A Family, locked with its members until the transaction ends.
-pub(super) async fn lock(conn: &mut PgConnection, id: FamilyId) -> Result<StoredFamily, ApiError> {
+pub(in crate::population) async fn lock(
+    conn: &mut PgConnection,
+    id: FamilyId,
+) -> Result<StoredFamily, ApiError> {
     sqlx::query_scalar!("SELECT id FROM families WHERE id = $1 FOR UPDATE", id.0)
         .fetch_optional(&mut *conn)
         .await
@@ -144,10 +148,27 @@ pub(super) async fn lock(conn: &mut PgConnection, id: FamilyId) -> Result<Stored
     read(conn, id).await?.ok_or_else(family_not_found)
 }
 
+/// Lock Families until the transaction ends, by id. One that does not exist is
+/// left out.
+pub(in crate::population) async fn lock_all(
+    conn: &mut PgConnection,
+    families: &[FamilyId],
+) -> Result<(), ApiError> {
+    let ids: Vec<Uuid> = families.iter().map(|family| family.0).collect();
+    sqlx::query_scalar!(
+        "SELECT id FROM families WHERE id = ANY($1) ORDER BY id FOR UPDATE",
+        &ids
+    )
+    .fetch_all(conn)
+    .await
+    .context("locking the families")?;
+    Ok(())
+}
+
 /// Write one member at their place on the card, new or not. A person of
 /// another Family is never written over: `check_elsewhere` cannot see one whose
 /// save still runs, and the insert that waited for it then writes nothing.
-pub(super) async fn save_member(
+pub(in crate::population) async fn save_member(
     conn: &mut PgConnection,
     family: FamilyId,
     index: usize,
@@ -198,6 +219,31 @@ pub(super) async fn save_member(
     .map_err(|error| taken(error, index))?
     .ok_or_else(|| ApiError::Validation(vec![elsewhere(index)]))?;
     Ok(ResidentId(id))
+}
+
+/// Remember that the sex or citizenship of someone recorded before is another
+/// one since `today`: the recap counts them under it from then on (D-81).
+pub(in crate::population) async fn date_corrections(
+    conn: &mut PgConnection,
+    id: ResidentId,
+    before: &Person,
+    after: &Person,
+    today: Date,
+) -> Result<(), ApiError> {
+    sqlx::query!(
+        "UPDATE residents
+         SET sex_corrected_on = CASE WHEN $2 THEN $4 ELSE sex_corrected_on END,
+             citizenship_corrected_on = CASE WHEN $3 THEN $4 ELSE citizenship_corrected_on END
+         WHERE id = $1 AND ($2 OR $3)",
+        id.0,
+        before.sex != after.sex,
+        before.citizenship != after.citizenship,
+        today,
+    )
+    .execute(conn)
+    .await
+    .context("dating the corrections")?;
+    Ok(())
 }
 
 /// Move a member who did not change to another place on the card. Nothing else
@@ -256,7 +302,7 @@ pub(super) async fn record_family(
 
 /// Append an entry about one Resident, which carries no other's id, so that
 /// nobody's history shows another member (D-94).
-pub(super) async fn record_resident(
+pub(in crate::population) async fn record_resident(
     conn: &mut PgConnection,
     actor: UserId,
     action: AuditAction,
@@ -281,7 +327,10 @@ pub(super) async fn record_resident(
 }
 
 /// Move the token of every form that shows one of these Families.
-pub(super) async fn touch(conn: &mut PgConnection, families: &[FamilyId]) -> Result<(), ApiError> {
+pub(in crate::population) async fn touch(
+    conn: &mut PgConnection,
+    families: &[FamilyId],
+) -> Result<(), ApiError> {
     let ids: Vec<Uuid> = families.iter().map(|family| family.0).collect();
     sqlx::query!(
         "UPDATE families SET updated_at = clock_timestamp() WHERE id = ANY($1)",

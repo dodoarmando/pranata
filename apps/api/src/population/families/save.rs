@@ -23,7 +23,8 @@ use super::{
     },
     family_of, resident_in,
     store::{
-        lock, move_member, numbered, read, record_family, record_resident, save_member, touch,
+        lock, lock_all, move_member, numbered, read, record_family, record_resident, save_member,
+        touch,
     },
 };
 use crate::{
@@ -111,7 +112,7 @@ pub async fn create(
     check_ids(&members, &mut errors);
     check_head(&members, &[], &mut errors);
     lock_numbers(&mut tx, &card, &members, &[]).await?;
-    check_elsewhere(&mut tx, id, &members, &mut errors).await?;
+    check_elsewhere(&mut tx, Some(id), &members, &mut errors).await?;
     check_numbers(&mut tx, id, &card, &members, &mut errors).await?;
     valid(errors)?;
 
@@ -194,7 +195,7 @@ pub async fn update(
     check_ids(&members, &mut errors);
     check_head(&members, &before.members, &mut errors);
     lock_numbers(&mut tx, &card, &members, &before.members).await?;
-    check_elsewhere(&mut tx, id, &members, &mut errors).await?;
+    check_elsewhere(&mut tx, Some(id), &members, &mut errors).await?;
     check_numbers(&mut tx, id, &card, &members, &mut errors).await?;
     valid(errors)?;
 
@@ -431,14 +432,8 @@ pub async fn transfer(
     }
     let mut errors = Vec::new();
     let rt = check_rt_of(&mut tx, to, &mut errors).await?;
-    // Both at once and by id, so two transfers cannot wait for each other.
-    sqlx::query_scalar!(
-        "SELECT id FROM families WHERE id = ANY($1) ORDER BY id FOR UPDATE",
-        &[from.0, to.0]
-    )
-    .fetch_all(&mut *tx)
-    .await
-    .context("locking the families")?;
+    // Both at once, so two transfers cannot wait for each other.
+    lock_all(&mut tx, &[from, to]).await?;
     // Read again under the lock: the Resident or the Family may be gone.
     let left = read(&mut tx, from).await?;
     let Some(left) = left.filter(|family| family.updated_at == input.updated_at) else {

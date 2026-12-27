@@ -6,8 +6,9 @@
 use std::collections::HashMap;
 
 use anyhow::Context;
-use serde::Serialize;
+use serde::{Deserialize, Deserializer, Serialize};
 use sqlx::PgConnection;
+use time::{Date, format_description::well_known::Iso8601};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -15,6 +16,7 @@ use crate::ids::FamilyId;
 
 pub mod access;
 pub mod baseline;
+pub mod changes;
 pub mod families;
 pub mod figures;
 pub mod history;
@@ -61,6 +63,12 @@ pub struct Counted {
     pub hamlet: Uuid,
     pub sex: Sex,
     pub citizenship: Citizenship,
+}
+
+/// A `YYYY-MM-DD` of a request.
+fn day<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Date, D::Error> {
+    let text = String::deserialize(deserializer)?;
+    Date::parse(&text, &Iso8601::DATE).map_err(serde::de::Error::custom)
 }
 
 /// The places of `rts`, by RT id. An id that is no RT is left out.

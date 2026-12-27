@@ -316,8 +316,9 @@ pub async fn set_check(
     Ok(())
 }
 
-/// Say that Families of these RTs changed. Every write of a Family calls it,
-/// in its transaction, once it holds what it writes.
+/// Say that Families of these RTs changed. Every write of a Family before the
+/// lock calls it, in its transaction, once it holds what it writes. After it
+/// the ticks have done their work.
 ///
 /// # Errors
 /// Fails when a query fails.

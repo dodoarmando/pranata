@@ -10,10 +10,10 @@ use time::{Date, format_description::well_known::Iso8601};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::{check::present, full};
+use super::{ResidentState, check::present, full};
 use crate::{
     ApiError,
-    ids::FamilyId,
+    ids::{FamilyId, ResidentId},
     population::{FamilyRef, numbers::Number16, places},
     writes::invalid,
 };
@@ -48,6 +48,17 @@ pub enum MatchKind {
 pub struct LookupMatch {
     pub kind: MatchKind,
     pub family: FamilyRef,
+    /// Who was found, unless it was by the card number.
+    pub resident: Option<FoundResident>,
+}
+
+/// Someone who was found. The state tells an Arrival whether they can come
+/// back.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct FoundResident {
+    pub id: ResidentId,
+    pub name: String,
+    pub state: ResidentState,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -96,8 +107,8 @@ pub async fn refs(
 }
 
 /// The Families that already have a card number, a NIK, or someone with the
-/// same name and birth date. An incomplete number finds nothing, so that a
-/// masked one cannot be guessed digit by digit (D-75).
+/// same name and birth date, and who that is. An incomplete number finds
+/// nothing, so that a masked one cannot be guessed digit by digit (D-75).
 ///
 /// # Errors
 /// 422 `validation_failed` (field `birth_date`, code `invalid`).
@@ -113,13 +124,15 @@ pub async fn lookup(db: &PgPool, input: LookupInput) -> Result<LookupResult, Api
         .map_err(|_| ApiError::Validation(vec![invalid("birth_date", "invalid")]))?;
     let mut conn = db.acquire().await.context("acquiring a connection")?;
     let found = sqlx::query!(
-        r#"SELECT 1 AS "kind!", id AS "family_id!" FROM families WHERE card_number = $1
-           UNION
-           SELECT 2, family_id FROM residents WHERE nik = $2
-           UNION
-           SELECT 3, family_id FROM residents
+        r#"SELECT 1 AS "kind!", id AS "family_id!", NULL::uuid AS "resident_id?",
+                  NULL AS "name?", NULL AS "state?"
+           FROM families WHERE card_number = $1
+           UNION ALL
+           SELECT 2, family_id, id, name, state FROM residents WHERE nik = $2
+           UNION ALL
+           SELECT 3, family_id, id, name, state FROM residents
            WHERE pranata_unaccent(lower(name)) = pranata_unaccent(lower($3)) AND birth_date = $4
-           ORDER BY 1, 2"#,
+           ORDER BY 1, 2, 3"#,
         number(&input.card_number),
         number(&input.nik),
         present(input.name.as_deref()),
@@ -128,26 +141,38 @@ pub async fn lookup(db: &PgPool, input: LookupInput) -> Result<LookupResult, Api
     .fetch_all(&mut *conn)
     .await
     .context("looking up the families")?;
-    let found: Vec<(MatchKind, FamilyId)> = found
+    let found: Vec<(MatchKind, FamilyId, Option<FoundResident>)> = found
         .into_iter()
+        .filter(|row| Some(FamilyId(row.family_id)) != input.except_family)
         .map(|row| {
             let kind = match row.kind {
                 1 => MatchKind::CardNumber,
                 2 => MatchKind::Nik,
                 _ => MatchKind::NameAndBirthDate,
             };
-            (kind, FamilyId(row.family_id))
+            let resident = match (row.resident_id, row.name, row.state) {
+                (Some(id), Some(name), Some(state)) => Some(FoundResident {
+                    id: ResidentId(id),
+                    name,
+                    state: ResidentState::from_db(&state)?,
+                }),
+                _ => None,
+            };
+            Ok((kind, FamilyId(row.family_id), resident))
         })
-        .filter(|(_, family)| Some(*family) != input.except_family)
-        .collect();
-    let ids: Vec<FamilyId> = found.iter().map(|(_, family)| *family).collect();
+        .collect::<anyhow::Result<_>>()?;
+    let ids: Vec<FamilyId> = found.iter().map(|(_, family, _)| *family).collect();
     let refs = refs(&mut conn, &ids).await?;
     Ok(LookupResult {
         matches: found
             .into_iter()
-            .filter_map(|(kind, family)| {
+            .filter_map(|(kind, family, resident)| {
                 let family = refs.get(&family.0).cloned()?;
-                Some(LookupMatch { kind, family })
+                Some(LookupMatch {
+                    kind,
+                    family,
+                    resident,
+                })
             })
             .collect(),
     })

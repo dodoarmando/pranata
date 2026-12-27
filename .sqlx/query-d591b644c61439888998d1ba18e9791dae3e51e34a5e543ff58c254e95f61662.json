@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE residents\n         SET sex_corrected_on = CASE WHEN $2 THEN $4 ELSE sex_corrected_on END,\n             citizenship_corrected_on = CASE WHEN $3 THEN $4 ELSE citizenship_corrected_on END\n         WHERE id = $1 AND ($2 OR $3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Bool",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d591b644c61439888998d1ba18e9791dae3e51e34a5e543ff58c254e95f61662"
+}

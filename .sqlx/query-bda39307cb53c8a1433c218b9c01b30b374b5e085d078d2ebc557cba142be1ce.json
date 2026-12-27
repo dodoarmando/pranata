@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, sex, citizenship, sex_corrected_on, citizenship_corrected_on\n         FROM residents WHERE id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "sex",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "sex"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "citizenship",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "citizenship"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "sex_corrected_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "sex_corrected_on"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "citizenship_corrected_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "citizenship_corrected_on"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "bda39307cb53c8a1433c218b9c01b30b374b5e085d078d2ebc557cba142be1ce"
+}

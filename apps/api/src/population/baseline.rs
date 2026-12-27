@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use anyhow::Context;
-use serde::{Deserialize, Deserializer, Serialize, Serializer, ser::SerializeSeq};
+use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
 use sqlx::{PgConnection, PgPool};
 use time::{Date, Duration, OffsetDateTime, format_description::well_known::Iso8601};
 use utoipa::ToSchema;
@@ -15,6 +15,7 @@ use uuid::Uuid;
 use super::{
     Counted, FamilyRef, Place,
     access::Mode,
+    day,
     families::snapshot,
     figures::figures,
     lists::{Citizenship, Sex},
@@ -95,11 +96,6 @@ fn iso_dates<S: Serializer>(dates: &[Date; 2], serializer: S) -> Result<S::Ok, S
         list.serialize_element(&iso(*date))?;
     }
     list.end()
-}
-
-fn day<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Date, D::Error> {
-    let text = String::deserialize(deserializer)?;
-    Date::parse(&text, &Iso8601::DATE).map_err(serde::de::Error::custom)
 }
 
 /// The first day of the month `date` is in.

@@ -53,7 +53,8 @@ function summaries(): string[] {
 		/"((?:(?:[A-Z][a-z]+(?:ed|ew)|Set|Head's|Home|Village|Album|Event|Tenure) |\{(?:verb|list)?\} (?:signed|confirmed|reordered|[a-z{]))[^"\n]*)"/g;
 	const found = new Set<string>();
 	for (const text of productionSources()) {
-		if (!/AuditAction|sudo::reopen|record_reorder/.test(text)) continue;
+		if (!/AuditAction|const SUMMARY|sudo::reopen|record_reorder/.test(text))
+			continue;
 		const code = text
 			.replace(/^\s*(?:\/\/|#\[|\().*$/gm, "")
 			.replace(/concat!\("([^"]*)", \$noun, "([^"]*)"\)/g, '"$1{}$2"');
@@ -267,6 +268,18 @@ const EXAMPLES: Record<
 		["population_print", "Printed a resident's data", "Data dan riwayat warga"],
 	],
 	"Reactivated user {}": [["user", "Reactivated user budi", "Pengguna budi"]],
+	"Recorded a birth": [
+		["population_change", "Recorded a birth", "Catatan kelahiran"],
+	],
+	"Recorded a death": [
+		["population_change", "Recorded a death", "Catatan kematian"],
+	],
+	"Recorded a departure": [
+		["population_change", "Recorded a departure", "Catatan kepindahan"],
+	],
+	"Recorded an arrival": [
+		["population_change", "Recorded an arrival", "Catatan kedatangan"],
+	],
 	"Registered passkey {}": [
 		["passkey", "Registered passkey HP kantor", "Passkey HP kantor"],
 	],
