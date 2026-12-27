@@ -12,7 +12,7 @@ use population_harness::{
 };
 use serde_json::{Value, json};
 use sqlx::PgPool;
-use time::macros::datetime;
+use time::macros::{date, datetime};
 use uuid::Uuid;
 
 /// The card of a Family that a test founds.
@@ -606,6 +606,110 @@ async fn nobody_enters_a_family_before_the_last_move_of_who_had_it(pool: PgPool)
             row("2027-01 Melati", [4, 0, 0, 0, 3, 1]),
         ]
     );
+}
+
+/// The couple leaves in January, and Tini has had their Family since November.
+/// Whoever is counted with it in December did not go along with her.
+#[sqlx::test]
+async fn a_family_used_again_moves_after_those_before_left(pool: PgPool) {
+    let mut v = Village::new(pool).await;
+    v.later(datetime!(2027-01-20 03:00 UTC)).await;
+    let (couple, melati) = (&v.couple["id"], v.h.rt(2, 1).await);
+    let all = v.departure(&v.couple, "2027-01-07").await;
+    let left = v.record("departures", &all).await;
+    let head = json!([person("Tini", "head")]);
+    v.record("arrivals", &v.joining("2026-11-26", head).await)
+        .await;
+    for on in ["2026-12-24", "2027-01-06"] {
+        let form = moving(&v, &[couple], melati, on).await;
+        assert_too_early(&v.send("moves", &form).await, &left);
+    }
+    let form = moving(&v, &[couple], melati, "2027-01-07").await;
+    v.record("moves", &form).await;
+    assert_eq!(
+        v.rows().await,
+        [
+            row("2026-11 Mawar", [3, 0, 1, 0, 0, 4]),
+            row("2026-11 Melati", [1, 0, 0, 0, 0, 1]),
+            row("2026-12 Mawar", [4, 0, 0, 0, 0, 4]),
+            row("2026-12 Melati", [1, 0, 0, 0, 0, 1]),
+            row("2027-01 Mawar", [4, 0, 0, 0, 4, 0]),
+            row("2027-01 Melati", [1, 0, 1, 0, 0, 2]),
+        ]
+    );
+}
+
+/// As above, but the one who left last only went to another Family.
+#[sqlx::test]
+async fn a_family_used_again_moves_after_those_who_joined_another(pool: PgPool) {
+    let mut v = Village::new(pool).await;
+    v.later(datetime!(2027-01-20 03:00 UTC)).await;
+    let (couple, alone) = (&v.couple["id"], &v.alone["id"]);
+    let budi = [(&v.couple["members"][2]["id"], "relative")];
+    let form = into_family(&v, alone, &[couple], &budi, "2027-01-10").await;
+    let joined = v.record("regroups", &form).await;
+    let others = v.departure(&v.couple, "2027-01-07").await;
+    v.record("departures", &others).await;
+    let head = json!([person("Tini", "head")]);
+    v.record("arrivals", &v.joining("2026-11-26", head).await)
+        .await;
+    for on in ["2026-12-24", "2027-01-08"] {
+        let form = moving(&v, &[couple], v.h.rt(2, 1).await, on).await;
+        assert_too_early(&v.send("moves", &form).await, &joined);
+    }
+    let form = moving(&v, &[couple], v.h.rt(2, 1).await, "2027-01-10").await;
+    v.record("moves", &form).await;
+
+    // Who comes and goes in Tini's household binds no move, as ever.
+    let relative = json!([person("Tuti", "relative")]);
+    let tuti = v
+        .record("arrivals", &v.joining("2026-12-20", relative).await)
+        .await;
+    let mut departure = v.departure(&v.couple, "2027-01-15").await;
+    departure["residents"] = json!([tuti["people"][0]["id"]]);
+    v.record("departures", &departure).await;
+    let form = moving(&v, &[couple], v.h.rt(1, 1).await, "2027-01-12").await;
+    v.record("moves", &form).await;
+    assert_eq!(
+        v.rows().await,
+        [
+            row("2026-11 Mawar", [3, 0, 1, 0, 0, 4]),
+            row("2026-11 Melati", [1, 0, 0, 0, 0, 1]),
+            row("2026-12 Mawar", [4, 0, 1, 0, 0, 5]),
+            row("2026-12 Melati", [1, 0, 0, 0, 0, 1]),
+            // All five leave Mawar, two of them the Village; Tini comes back.
+            row("2027-01 Mawar", [5, 0, 1, 0, 5, 1]),
+            row("2027-01 Melati", [1, 0, 3, 0, 2, 2]),
+        ]
+    );
+}
+
+/// The refusal above, seen from the other side: were such a move recorded, the
+/// check of every recorded change would find those it takes along.
+#[sqlx::test]
+async fn the_harness_finds_who_never_went_along(pool: PgPool) {
+    let mut v = Village::new(pool).await;
+    v.later(datetime!(2027-01-20 03:00 UTC)).await;
+    let couple = &v.couple["id"];
+    let all = v.departure(&v.couple, "2027-01-07").await;
+    v.record("departures", &all).await;
+    let head = json!([person("Tini", "head")]);
+    v.record("arrivals", &v.joining("2026-11-26", head).await)
+        .await;
+    let form = moving(&v, &[couple], v.h.rt(2, 1).await, "2027-01-07").await;
+    v.record("moves", &form).await;
+    v.run("UPDATE population_changes SET happened_on = '2026-12-24' WHERE kind = 'move'")
+        .await;
+
+    let id = |value: &Value| value.as_str().unwrap().parse::<Uuid>().unwrap();
+    let melati = id(&v.alone["place"]["hamlet_id"]);
+    let mut household: Vec<Uuid> = (0..3).map(|n| id(&v.couple["members"][n]["id"])).collect();
+    household.sort_unstable();
+    let expected: Vec<_> = household
+        .into_iter()
+        .map(|resident| (date!(2026 - 12 - 31), resident, melati))
+        .collect();
+    assert_eq!(v.misplaced(&v.months().await).await, expected);
 }
 
 #[sqlx::test]

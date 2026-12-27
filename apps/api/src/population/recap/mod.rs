@@ -102,11 +102,12 @@ pub struct Change {
     pub people: Vec<(ResidentId, Option<FamilyId>, Option<FamilyId>)>,
     /// Hamlet before and after, of a Family that changed its RT. Whoever is in
     /// it at that point of the replay goes along. So an Arrival that brings an
-    /// emptied Family to another RT must not be dated before the last standing
-    /// change that took someone out of that Family: in an earlier open month
-    /// they would still be there and be counted as moved. The replay cannot
-    /// refuse that, because someone whose leaving is voided later does go along;
-    /// it is refused when the Arrival is recorded.
+    /// emptied Family to another RT, and a Move of one that was used again, must
+    /// not be dated before the last standing change that took someone out of it
+    /// before that: in an earlier open month they would still be there and be
+    /// counted as moved. The replay cannot refuse that, because someone whose
+    /// leaving is voided later does go along; it is refused when the change is
+    /// recorded.
     pub families: Vec<(FamilyId, Uuid, Uuid)>,
     /// The stored month that counted it.
     pub counted_in: Option<Month>,

@@ -204,6 +204,7 @@ impl Village {
             .collect();
         assert_eq!(counted, there);
         assert_eq!(self.counted_apart(&months).await, balances(&months));
+        assert_eq!(self.misplaced(&months).await, []);
         for month in &months {
             for row in month.rows.values() {
                 let four = |four: &Four| [four.wna_l, four.wna_p, four.wni_l, four.wni_p];
@@ -227,20 +228,74 @@ impl Village {
     /// then put them, and every Family where its last one did. It knows neither
     /// voids nor what a stored month counted.
     async fn counted_apart(&self, months: &[MonthRecap]) -> Vec<BTreeMap<Uuid, (usize, usize)>> {
+        let stored = self.stored().await;
+        let mut counts = Vec::new();
+        for month in months {
+            let end = month.month.last_day();
+            let mut families = stored.baseline.clone();
+            for place in stored.places.iter().filter(|place| place.on <= end) {
+                if place.active {
+                    families.insert(place.resident, place.family);
+                } else {
+                    families.remove(&place.resident);
+                }
+            }
+            let mut rts = stored.now.clone();
+            // Back to where each was before its first change, then forward.
+            for row in stored.rts.iter().rev() {
+                row.before.map(|rt| rts.insert(row.family, rt));
+            }
+            for row in stored.rts.iter().filter(|row| row.on <= end) {
+                rts.insert(row.family, row.after);
+            }
+            let mut there: BTreeMap<Uuid, (usize, BTreeSet<Uuid>)> = BTreeMap::new();
+            for family in families.values() {
+                let (people, families) = there.entry(stored.hamlets[&rts[family]]).or_default();
+                *people += 1;
+                families.insert(*family);
+            }
+            let sizes = there
+                .into_iter()
+                .map(|(hamlet, (people, families))| (hamlet, (people, families.len())));
+            counts.push(sizes.collect());
+        }
+        counts
+    }
+
+    /// Everyone whom one of `months` closes with in a Hamlet where their
+    /// household never was while they were in it: the last day of that month, the
+    /// person and the Hamlet. [`Self::counted_apart`] cannot see them, because it
+    /// lets a Family take along whoever is in it on a date, as the recap does.
+    pub async fn misplaced(&self, months: &[MonthRecap]) -> Vec<(Date, Uuid, Uuid)> {
+        let stored = self.stored().await;
+        let mut misplaced = Vec::new();
+        for month in months {
+            let end = month.month.last_day();
+            for (ResidentId(resident), counted) in &month.people {
+                if !stored.hamlets_of(*resident, end).contains(&counted.hamlet) {
+                    misplaced.push((end, *resident, counted.hamlet));
+                }
+            }
+        }
+        misplaced
+    }
+
+    /// The rows that say where everyone was.
+    async fn stored(&self) -> Stored {
         let pool = &self.h.pool;
-        let stored: (Date, i64) = sqlx::query_as("SELECT max(month), count(*) FROM recap_months")
+        let baselines: i64 = sqlx::query_scalar("SELECT count(*) FROM recap_months")
             .fetch_one(pool)
             .await
             .unwrap();
-        assert_eq!(stored.1, 1, "only the Baseline is stored");
+        assert_eq!(baselines, 1, "only the Baseline is stored");
         let baseline: Vec<(Uuid, Uuid)> =
             sqlx::query_as("SELECT resident_id, family_id FROM recap_people")
                 .fetch_all(pool)
                 .await
                 .unwrap();
-        // In the order in which they were recorded.
-        let places: Vec<(Date, Uuid, Uuid, bool)> = sqlx::query_as(
-            "SELECT c.happened_on, r.resident_id, r.family_after, r.state_after = 'active'
+        let places = sqlx::query_as(
+            "SELECT c.seq, c.happened_on AS on, r.resident_id AS resident,
+                    r.family_after AS family, r.state_after = 'active' AS active
              FROM population_changes c JOIN population_change_residents r ON r.change_id = c.id
              WHERE (r.family_before, r.state_before)
                    IS DISTINCT FROM (r.family_after, r.state_after)
@@ -249,8 +304,9 @@ impl Village {
         .fetch_all(pool)
         .await
         .unwrap();
-        let moves: Vec<(Date, Uuid, Option<Uuid>, Uuid)> = sqlx::query_as(
-            "SELECT c.happened_on, f.family_id, f.rt_before, f.rt_after
+        let rts = sqlx::query_as(
+            "SELECT c.seq, c.happened_on AS on, f.family_id AS family, f.rt_before AS before,
+                    f.rt_after AS after, c.kind <> 'move' AS begins
              FROM population_changes c JOIN population_change_families f ON f.change_id = c.id
              ORDER BY c.seq",
         )
@@ -261,47 +317,20 @@ impl Village {
             .fetch_all(pool)
             .await
             .unwrap();
-        let hamlets: BTreeMap<Uuid, Uuid> = sqlx::query_as(
+        let hamlets: Vec<(Uuid, Uuid)> = sqlx::query_as(
             "SELECT rt.id, rw.parent_id FROM region_units rt
              JOIN region_units rw ON rw.id = rt.parent_id WHERE rt.level = 'rt'",
         )
         .fetch_all(pool)
         .await
-        .unwrap()
-        .into_iter()
-        .collect();
-
-        let mut counts = Vec::new();
-        for month in months {
-            let end = month.month.last_day();
-            let mut families: BTreeMap<Uuid, Uuid> = baseline.iter().copied().collect();
-            for (_, resident, family, active) in places.iter().filter(|(on, ..)| *on <= end) {
-                if *active {
-                    families.insert(*resident, *family);
-                } else {
-                    families.remove(resident);
-                }
-            }
-            let mut rts: BTreeMap<Uuid, Uuid> = now.iter().copied().collect();
-            // Back to where each was before its first change, then forward.
-            for (_, family, before, _) in moves.iter().rev() {
-                before.map(|rt| rts.insert(*family, rt));
-            }
-            for (_, family, _, after) in moves.iter().filter(|(on, ..)| *on <= end) {
-                rts.insert(*family, *after);
-            }
-            let mut there: BTreeMap<Uuid, (usize, BTreeSet<Uuid>)> = BTreeMap::new();
-            for family in families.values() {
-                let (people, families) = there.entry(hamlets[&rts[family]]).or_default();
-                *people += 1;
-                families.insert(*family);
-            }
-            let sizes = there
-                .into_iter()
-                .map(|(hamlet, (people, families))| (hamlet, (people, families.len())));
-            counts.push(sizes.collect());
+        .unwrap();
+        Stored {
+            baseline: baseline.into_iter().collect(),
+            places,
+            rts,
+            now: now.into_iter().collect(),
+            hamlets: hamlets.into_iter().collect(),
         }
-        counts
     }
 
     pub fn today(&self) -> Date {
@@ -338,6 +367,89 @@ impl Village {
             .iter()
             .map(|m| (text(m, "name"), text(m, "state"), text(m, "relationship")))
             .collect()
+    }
+}
+
+/// Where everyone was, as the changes say it, each in the order in which it was
+/// recorded.
+struct Stored {
+    /// The Family of everyone in the Baseline.
+    baseline: BTreeMap<Uuid, Uuid>,
+    places: Vec<PlaceRow>,
+    rts: Vec<RtRow>,
+    /// The RT of each Family today.
+    now: BTreeMap<Uuid, Uuid>,
+    /// Of each RT.
+    hamlets: BTreeMap<Uuid, Uuid>,
+}
+
+/// Someone came to a Family, or left the Village out of it.
+#[derive(sqlx::FromRow)]
+struct PlaceRow {
+    seq: i64,
+    on: Date,
+    resident: Uuid,
+    family: Uuid,
+    active: bool,
+}
+
+/// A Family came to an RT, or was used again where it was.
+#[derive(sqlx::FromRow)]
+struct RtRow {
+    seq: i64,
+    on: Date,
+    family: Uuid,
+    before: Option<Uuid>,
+    after: Uuid,
+    /// It is new or used again, so another household has it from then on.
+    begins: bool,
+}
+
+impl Stored {
+    /// Every Hamlet that the household had which `resident` was in at `end`,
+    /// between their coming to it and their leaving it. Nobody is in one who had
+    /// left by then.
+    fn hamlets_of(&self, resident: Uuid, end: Date) -> BTreeSet<Uuid> {
+        let mut places = self
+            .places
+            .iter()
+            .filter(|place| place.resident == resident);
+        // The dates of one person follow the order, so this is their last one.
+        let came = places.clone().rfind(|place| place.on <= end);
+        // The Baseline is before every change.
+        let (seq, from) = came.map_or((i64::MIN, Date::MIN), |came| (came.seq, came.on));
+        let family = match came {
+            Some(came) => came.active.then_some(came.family),
+            None => self.baseline.get(&resident).copied(),
+        };
+        let Some(family) = family else {
+            return BTreeSet::new();
+        };
+        let until = places
+            .find(|place| place.seq > seq)
+            .map_or(Date::MAX, |left| left.on);
+
+        let rows: Vec<&RtRow> = self.rts.iter().filter(|row| row.family == family).collect();
+        let begun = rows.iter().rposition(|row| row.begins && row.seq <= seq);
+        let mut rt = match (begun, rows.first()) {
+            (Some(begun), _) => rows[begun].after,
+            (None, Some(first)) => first.before.unwrap(),
+            (None, None) => self.now[&family],
+        };
+        let mut had = BTreeSet::new();
+        // What was recorded after the next household came moved only that one.
+        let moves = rows.iter().skip(begun.map_or(0, |begun| begun + 1));
+        for row in moves.take_while(|row| !row.begins) {
+            if row.on > until {
+                break;
+            }
+            if row.on > from {
+                had.insert(self.hamlets[&rt]);
+            }
+            rt = row.after;
+        }
+        had.insert(self.hamlets[&rt]);
+        had
     }
 }
 
