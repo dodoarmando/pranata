@@ -527,8 +527,8 @@ async fn the_undo_ends_with_a_stored_month(pool: PgPool) {
 /// Store November as a later task will: with the people of the Baseline.
 async fn store_month(pool: &PgPool, state: &str) {
     sqlx::query(
-        "INSERT INTO recap_months (month, state, figures, stored_at, stored_by)
-         SELECT '2026-11-01', $1, figures, stored_at, stored_by FROM recap_months",
+        "INSERT INTO recap_months (month, state, recap, figures, stored_at, stored_by)
+         SELECT '2026-11-01', $1, '{}', figures, stored_at, stored_by FROM recap_months",
     )
     .bind(state)
     .execute(pool)
@@ -636,8 +636,9 @@ async fn only_a_sent_month_is_final(pool: PgPool) {
     for statement in [
         "UPDATE recap_months SET state = 'baseline' WHERE state = 'closed'",
         "UPDATE recap_months SET month = '2026-12-01' WHERE state = 'closed'",
-        "INSERT INTO recap_months (month, state, figures, stored_at, stored_by)
-         SELECT '2026-12-01', 'sent', figures, stored_at, stored_by FROM recap_months LIMIT 1",
+        "INSERT INTO recap_months (month, state, recap, figures, stored_at, stored_by)
+         SELECT '2026-12-01', 'sent', '{}', figures, stored_at, stored_by
+         FROM recap_months LIMIT 1",
         // What belongs to it does not go to the Baseline.
         "UPDATE recap_people SET month = '2026-10-01' WHERE month = '2026-11-01'",
         "UPDATE recap_prints SET month = '2026-10-01'",
@@ -646,13 +647,16 @@ async fn only_a_sent_month_is_final(pool: PgPool) {
         assert_eq!(refused.as_deref(), KEPT, "{statement}");
     }
 
-    let sent = "UPDATE recap_months SET state = 'sent' WHERE state = 'closed'";
+    let sent = "UPDATE recap_months SET state = 'sent', sent_on = '2026-12-01', sent_at = now(),
+                    sent_by = stored_by
+                WHERE state = 'closed'";
     assert_eq!(as_app(&pool, sent).await, None);
     run(&pool, sent).await;
     run(
         &pool,
-        "INSERT INTO recap_months (month, state, figures, stored_at, stored_by)
-         SELECT '2026-12-01', 'closed', figures, stored_at, stored_by FROM recap_months LIMIT 1",
+        "INSERT INTO recap_months (month, state, recap, figures, stored_at, stored_by)
+         SELECT '2026-12-01', 'closed', '{}', figures, stored_at, stored_by
+         FROM recap_months LIMIT 1",
     )
     .await;
     run(
@@ -680,6 +684,42 @@ async fn only_a_sent_month_is_final(pool: PgPool) {
     }
     let refused = as_app(&pool, "TRUNCATE recap_prints").await;
     assert_eq!(refused.as_deref(), Some("42501"));
+}
+
+/// A Sent month is never repaired, so the database takes none that is incomplete.
+#[sqlx::test]
+async fn a_stored_month_is_whole(pool: PgPool) {
+    const INCOMPLETE: Option<&str> = Some("23514");
+    let h = Harness::new(pool.clone()).await;
+    let admin = h.admin().await;
+    ready(&h, &admin).await;
+    // The Baseline counts nothing.
+    let counted = "INSERT INTO recap_months (month, state, recap, figures, stored_at, stored_by)
+         SELECT '2026-10-01', 'baseline', '{}', '{}', now(), id FROM users LIMIT 1";
+    assert_eq!(as_app(&pool, counted).await.as_deref(), INCOMPLETE);
+    locked(&h, &admin).await;
+    let uncounted = "INSERT INTO recap_months (month, state, figures, stored_at, stored_by)
+         SELECT '2026-11-01', 'closed', figures, stored_at, stored_by FROM recap_months";
+    assert_eq!(as_app(&pool, uncounted).await.as_deref(), INCOMPLETE);
+
+    store_month(&pool, "closed").await;
+    for change in [
+        "recap = NULL",
+        // Only a Sent month tells when it went and who said so.
+        "sent_on = '2026-12-01'",
+        "sent_at = now()",
+        "sent_by = stored_by",
+        // And it tells all of it.
+        "state = 'sent'",
+        "state = 'sent', sent_at = now(), sent_by = stored_by",
+        "state = 'sent', sent_on = '2026-12-01', sent_by = stored_by",
+        "state = 'sent', sent_on = '2026-12-01', sent_at = now()",
+        "state = 'sent', sent_on = '2026-12-01', sent_at = now(), sent_by = stored_by, recap = NULL",
+    ] {
+        let statement = format!("UPDATE recap_months SET {change} WHERE state = 'closed'");
+        let refused = as_app(&pool, &statement).await;
+        assert_eq!(refused.as_deref(), INCOMPLETE, "{change}");
+    }
 }
 
 /// The application deletes a closed month from the outside in.

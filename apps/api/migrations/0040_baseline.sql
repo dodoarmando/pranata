@@ -24,7 +24,11 @@ CREATE TABLE recap_months (
     sent_on date,
     sent_note text,
     sent_at timestamptz,
-    sent_by uuid REFERENCES users (id)
+    sent_by uuid REFERENCES users (id),
+    -- A Sent month is never repaired, so it cannot be stored incomplete.
+    CONSTRAINT recap_months_recap_is_there CHECK ((recap IS NULL) = (state = 'baseline')),
+    CONSTRAINT recap_months_sent_is_whole
+        CHECK (num_nonnulls(sent_on, sent_at, sent_by) = CASE state WHEN 'sent' THEN 3 ELSE 0 END)
 );
 
 -- Everyone a stored month counts at its end, which is what the next one opens
