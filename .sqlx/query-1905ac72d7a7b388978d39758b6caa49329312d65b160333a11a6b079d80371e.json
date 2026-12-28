@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT month AS \"month!\" FROM recap_months WHERE state = 'closed'\n           UNION ALL\n           SELECT generate_series(max(month) + interval '1 month',\n                                  $1::date - interval '1 month', interval '1 month')::date\n           FROM recap_months\n           ORDER BY 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "month!",
+        "type_info": "Date",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "1905ac72d7a7b388978d39758b6caa49329312d65b160333a11a6b079d80371e"
+}

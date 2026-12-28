@@ -13,6 +13,7 @@ import type { MyContent } from './myContent';
 import type { PendingContent } from './pendingContent';
 import type { Progress } from './progress';
 import type { VillageCard } from './villageCard';
+import type { Waiting } from './waiting';
 import type { WelcomeWarning } from './welcomeWarning';
 
 /**
@@ -27,6 +28,7 @@ export interface Dashboard {
   my_content?: MyContent | null;
   pending_content?: PendingContent | null;
   population?: Progress | null;
+  population_waiting?: Waiting | null;
   /** @nullable */
   recent_changes?: AuditRow[] | null;
   village?: VillageCard | null;

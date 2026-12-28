@@ -211,6 +211,27 @@ impl Open {
     }
 }
 
+/// The months that are over in the Village and not Sent, closed or not, the
+/// earliest first (D-84). The dates alone tell, so nothing is computed. Empty
+/// before the lock.
+///
+/// # Errors
+/// Fails when the query fails.
+pub async fn waiting(db: &PgPool, today: Date) -> anyhow::Result<Vec<Date>> {
+    sqlx::query_scalar!(
+        r#"SELECT month AS "month!" FROM recap_months WHERE state = 'closed'
+           UNION ALL
+           SELECT generate_series(max(month) + interval '1 month',
+                                  $1::date - interval '1 month', interval '1 month')::date
+           FROM recap_months
+           ORDER BY 1"#,
+        Month::of(today).first_day(),
+    )
+    .fetch_all(db)
+    .await
+    .context("listing the months that wait")
+}
+
 /// A month is over once its last day is, in the Village.
 fn has_ended(month: Month, today: Date) -> bool {
     month.last_day() < today

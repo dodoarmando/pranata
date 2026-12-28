@@ -4,6 +4,7 @@ mod population_harness;
 
 use axum::http::{Method, StatusCode};
 use content_harness::{Harness, doc};
+use population_harness::locked::Village;
 use pranata::{
     access::Permission,
     audit::{self, AuditAction, FieldChange, NewAuditEntry},
@@ -11,6 +12,7 @@ use pranata::{
 };
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use time::macros::datetime;
 
 const DASHBOARD: &str = "/api/admin/dashboard";
 
@@ -290,6 +292,8 @@ async fn the_dashboard_shows_progress(pool: PgPool) {
         "{section}"
     );
     assert_eq!(section["rts"].as_array().unwrap().len(), 4);
+    let body = h.get(DASHBOARD, &writer).await.body;
+    assert_eq!(body["population_waiting"], Value::Null);
 
     let reader = h.session(&[Permission::ResidentRead]).await;
     assert_eq!(
@@ -303,6 +307,7 @@ async fn the_dashboard_shows_progress(pool: PgPool) {
         let reply = other.get(DASHBOARD, &other.admin().await).await;
         assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
         assert_eq!(reply.body["population"], Value::Null, "{mode:?}");
+        assert_eq!(reply.body["population_waiting"], Value::Null, "{mode:?}");
     }
 
     h.lock_baseline().await;
@@ -310,4 +315,52 @@ async fn the_dashboard_shows_progress(pool: PgPool) {
         h.get(DASHBOARD, &writer).await.body["population"],
         Value::Null
     );
+    // Nor where the lock was made with the switch then turned off.
+    let off = population_harness::Harness::with_mode(pool, ResidentData::Off).await;
+    let body = off.get(DASHBOARD, &off.admin().await).await.body;
+    assert_eq!(body["population_waiting"], Value::Null);
+}
+
+fn waiting(months: &[&str]) -> Value {
+    // Budi and Kartini have no NIK, and Kartini's Family no card number.
+    json!({"months": months, "without_nik": 2, "without_card_number": 1})
+}
+
+#[sqlx::test]
+async fn the_dashboard_tells_which_months_wait(pool: PgPool) {
+    let mut v = Village::new(pool).await;
+    let section = |body: &Value| body["population_waiting"].clone();
+    // November is not over. Once locked, the progress per RT is gone.
+    let body = v.h.get(DASHBOARD, &v.admin).await.body;
+    assert_eq!(section(&body), waiting(&[]));
+    assert_eq!(body["population"], Value::Null);
+
+    // It is over by the Village's date, seven hours ahead of the database's.
+    v.later(datetime!(2026-11-30 16:30 UTC)).await;
+    let body = v.h.get(DASHBOARD, &v.admin).await.body;
+    assert_eq!(section(&body), waiting(&[]));
+    v.later(datetime!(2026-11-30 17:30 UTC)).await;
+    let body = v.h.get(DASHBOARD, &v.admin).await.body;
+    assert_eq!(section(&body), waiting(&["2026-11-01"]));
+
+    // The earliest first; closing a month does not send it.
+    v.later(datetime!(2027-01-10 02:00 UTC)).await;
+    let body = v.h.get(DASHBOARD, &v.admin).await.body;
+    assert_eq!(section(&body), waiting(&["2026-11-01", "2026-12-01"]));
+    v.store_month().await;
+    let body = v.h.get(DASHBOARD, &v.admin).await.body;
+    assert_eq!(section(&body), waiting(&["2026-11-01", "2026-12-01"]));
+    v.done("2026-11", "send", json!({"sent_on": "2027-01-05"}))
+        .await;
+    let body = v.h.get(DASHBOARD, &v.admin).await.body;
+    assert_eq!(section(&body), waiting(&["2026-12-01"]));
+
+    for permission in [Permission::ResidentRead, Permission::ResidentSensitive] {
+        let other = v.h.session(&[permission]).await;
+        let body = v.h.get(DASHBOARD, &other).await.body;
+        assert_eq!(section(&body), Value::Null, "{permission:?}");
+    }
+    let writer = v.h.session(&[Permission::ResidentWrite]).await;
+    let body = v.h.get(DASHBOARD, &writer).await.body;
+    assert_eq!(section(&body), waiting(&["2026-12-01"]));
 }

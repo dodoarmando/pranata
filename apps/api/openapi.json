@@ -20118,6 +20118,17 @@
 							}
 						]
 					},
+					"population_waiting": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/Waiting",
+								"description": "What waits (D-84): for `resident.write`, while population data is on and\nthe Baseline is locked."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
 					"recent_changes": {
 						"type": ["array", "null"],
 						"items": {
@@ -27716,6 +27727,30 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"Waiting": {
+				"type": "object",
+				"description": "What waits after the lock (D-84).",
+				"required": ["months", "without_nik", "without_card_number"],
+				"properties": {
+					"months": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Every month that is over in the Village and not Sent, closed or not, by\nits first day, the earliest first."
+					},
+					"without_card_number": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Families."
+					},
+					"without_nik": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Residents, counted as the progress before the lock counts them."
+					}
+				}
 			},
 			"WarningKind": {
 				"type": "string",
