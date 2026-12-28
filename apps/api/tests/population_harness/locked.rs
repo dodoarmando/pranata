@@ -288,6 +288,7 @@ impl Village {
         assert_eq!(counted, there);
         assert_eq!(self.counted_apart(&months).await, balances(&months));
         assert_eq!(self.misplaced(&months).await, []);
+        assert_eq!(self.undated().await, []);
         for month in &months {
             for row in month.rows.values() {
                 let four = |four: &Four| [four.wna_l, four.wna_p, four.wni_l, four.wni_p];
@@ -364,6 +365,33 @@ impl Village {
             }
         }
         misplaced
+    }
+
+    /// Everyone whose sex or citizenship differs from the last stored month
+    /// without the date of a correction, and without the void of a return that
+    /// wrote over it, which puts back what nobody corrected. The recap counts them
+    /// all the same, so a write that forgets the date shows only here.
+    pub async fn undated(&self) -> Vec<(Uuid, String)> {
+        sqlx::query_as(
+            "SELECT r.id, d.field
+             FROM recap_people p
+             JOIN residents r ON r.id = p.resident_id
+             CROSS JOIN LATERAL (VALUES
+                 ('sex', p.sex <> r.sex AND r.sex_corrected_on IS NULL),
+                 ('citizenship', p.citizenship IS DISTINCT FROM r.citizenship
+                                 AND r.citizenship_corrected_on IS NULL)
+             ) d (field, differs)
+             WHERE p.month = (SELECT max(month) FROM recap_months) AND d.differs
+               AND NOT EXISTS (
+                   SELECT 1 FROM population_change_residents o
+                   JOIN population_changes c ON c.id = o.change_id
+                   WHERE o.resident_id = r.id AND c.voided_at IS NOT NULL
+                     AND jsonb_exists(o.overwritten, d.field))
+             ORDER BY r.id, d.field",
+        )
+        .fetch_all(&self.h.pool)
+        .await
+        .unwrap()
     }
 
     /// The rows that say where everyone was since the last stored month.
