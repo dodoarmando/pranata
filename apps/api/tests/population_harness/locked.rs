@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use axum::http::StatusCode;
 use pranata::{
     ids::ResidentId,
-    population::recap::{Four, Month, MonthRecap, facts::facts, recap},
+    population::recap::{Four, Month, MonthRecap, facts::facts, recap, stored::content},
 };
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -99,18 +99,20 @@ impl Village {
     }
 
     /// Store the first open month as closing it does, by SQL: everyone at its
-    /// end, and a stamp on each change and void that it counted. Without a print
-    /// and without public figures.
+    /// end, what its books tell, and a stamp on each change and void that it
+    /// counted. Without a print and without public figures.
     pub async fn store_month(&self) {
         let months = self.months().await;
         let closed = &months[0];
         let month = closed.month.last_day().replace_day(1).unwrap();
         let mut tx = self.h.pool.begin().await.unwrap();
+        let recap = content(&mut tx, closed).await.unwrap();
         sqlx::query(
-            "INSERT INTO recap_months (month, state, figures, stored_at, stored_by)
-             VALUES ($1, 'closed', '{}', $2, (SELECT id FROM users ORDER BY id LIMIT 1))",
+            "INSERT INTO recap_months (month, state, recap, figures, stored_at, stored_by)
+             VALUES ($1, 'closed', $2, '{}', $3, (SELECT id FROM users ORDER BY id LIMIT 1))",
         )
         .bind(month)
+        .bind(serde_json::to_value(&recap).unwrap())
         .bind(self.h.clock.now_for_test())
         .execute(&mut *tx)
         .await

@@ -44,6 +44,8 @@ import type {
   LockInput,
   LookupInput,
   LookupResult,
+  MonthDetail,
+  MonthLine,
   MoveInput,
   PaperInput,
   PopulationLists,
@@ -57,6 +59,8 @@ import type {
   ResidentPage,
   ResidentSearch,
   RtCheckInput,
+  SignedPaper,
+  Signers,
   TransferInput,
   VoidInput
 } from '../model';
@@ -2036,7 +2040,433 @@ export function useGetPopulationLists<TData = Awaited<ReturnType<typeof getPopul
 
 
 
-export const getGetPopulationProgressUrl = () => {
+export const getListMonthsUrl = () => {
+
+
+
+
+  return `/api/admin/population/months`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary Every month since the Baseline was locked, the latest first, with its state
+and how many people and Families there are at its end. Empty before the lock.
+ */
+export const listMonths = async ( options?: Parameters<typeof apiFetch>[1]): Promise<MonthLine[]> => {
+
+  return apiFetch<MonthLine[]>(getListMonthsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMonthsQueryKey = () => {
+    return [
+    `/api/admin/population/months`
+    ] as const;
+    }
+
+
+export const getListMonthsQueryOptions = <TData = Awaited<ReturnType<typeof listMonths>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMonths>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMonthsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMonths>>> = ({ signal }) => listMonths({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMonths>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListMonthsQueryResult = NonNullable<Awaited<ReturnType<typeof listMonths>>>
+export type ListMonthsQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary Every month since the Baseline was locked, the latest first, with its state
+and how many people and Families there are at its end. Empty before the lock.
+ */
+export function useListMonths<TData = Awaited<ReturnType<typeof listMonths>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMonths>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMonths>>,
+          TError,
+          Awaited<ReturnType<typeof listMonths>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary Every month since the Baseline was locked, the latest first, with its state
+and how many people and Families there are at its end. Empty before the lock.
+ */
+export function useListMonths<TData = Awaited<ReturnType<typeof listMonths>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMonths>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMonths>>,
+          TError,
+          Awaited<ReturnType<typeof listMonths>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary Every month since the Baseline was locked, the latest first, with its state
+and how many people and Families there are at its end. Empty before the lock.
+ */
+export function useListMonths<TData = Awaited<ReturnType<typeof listMonths>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMonths>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary Every month since the Baseline was locked, the latest first, with its state
+and how many people and Families there are at its end. Empty before the lock.
+ */
+export function useListMonths<TData = Awaited<ReturnType<typeof listMonths>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMonths>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListMonthsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetMonthUrl = (month: string,) => {
+
+
+
+
+  return `/api/admin/population/months/${month}`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `month_not_found`.
+ * @summary The figures of one month: computed while it is open, and as they were stored
+after that.
+ */
+export const getMonth = async (month: string, options?: Parameters<typeof apiFetch>[1]): Promise<MonthDetail> => {
+
+  return apiFetch<MonthDetail>(getGetMonthUrl(month),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMonthQueryKey = (month: string,) => {
+    return [
+    `/api/admin/population/months/${month}`
+    ] as const;
+    }
+
+
+export const getGetMonthQueryOptions = <TData = Awaited<ReturnType<typeof getMonth>>, TError = ErrorType<Problem>>(month: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMonth>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMonthQueryKey(month);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMonth>>> = ({ signal }) => getMonth(month, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: month !== null && month !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMonth>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMonthQueryResult = NonNullable<Awaited<ReturnType<typeof getMonth>>>
+export type GetMonthQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `month_not_found`.
+ * @summary The figures of one month: computed while it is open, and as they were stored
+after that.
+ */
+export function useGetMonth<TData = Awaited<ReturnType<typeof getMonth>>, TError = ErrorType<Problem>>(
+ month: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMonth>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMonth>>,
+          TError,
+          Awaited<ReturnType<typeof getMonth>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `month_not_found`.
+ * @summary The figures of one month: computed while it is open, and as they were stored
+after that.
+ */
+export function useGetMonth<TData = Awaited<ReturnType<typeof getMonth>>, TError = ErrorType<Problem>>(
+ month: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMonth>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMonth>>,
+          TError,
+          Awaited<ReturnType<typeof getMonth>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `month_not_found`.
+ * @summary The figures of one month: computed while it is open, and as they were stored
+after that.
+ */
+export function useGetMonth<TData = Awaited<ReturnType<typeof getMonth>>, TError = ErrorType<Problem>>(
+ month: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMonth>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `month_not_found`.
+ * @summary The figures of one month: computed while it is open, and as they were stored
+after that.
+ */
+export function useGetMonth<TData = Awaited<ReturnType<typeof getMonth>>, TError = ErrorType<Problem>>(
+ month: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMonth>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMonthQueryOptions(month,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getPrintMutationsUrl = (month: string,) => {
+
+
+
+
+  return `/api/admin/population/months/${month}/mutations/print`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `month_not_found`; 422 `signer_inactive`; 503
+ * `print_busy`.
+ * @summary The Mutation Register of a month as a PDF, book B.2: everyone who came into
+the Village or went out of it. While the month is open every page says that it
+is a draft. The print is recorded with everyone on it.
+ */
+export const printMutations = async (month: string,
+    signedPaper: SignedPaper, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+
+  return apiFetch<Blob>(getPrintMutationsUrl(month),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(signedPaper)
+  }
+);}
+
+
+
+
+
+export const getPrintMutationsMutationKey = () => ['printMutations'] as const;
+
+export const getPrintMutationsMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof printMutations>>, TError,PrintMutationsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof printMutations>>, TError,PrintMutationsMutationVariables, TContext> => {
+
+const mutationKey = getPrintMutationsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof printMutations>>, PrintMutationsMutationVariables> = (props) => {
+          const {month,data} = props ?? {};
+
+          return  printMutations(month,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PrintMutationsMutationResult = NonNullable<Awaited<ReturnType<typeof printMutations>>>
+    export type PrintMutationsMutationBody = BodyType<SignedPaper>
+    export type PrintMutationsMutationError = ErrorType<Problem>
+    export type PrintMutationsMutationVariables = {month: string;data: BodyType<SignedPaper>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `month_not_found`; 422 `signer_inactive`; 503
+ * `print_busy`.
+ * @summary The Mutation Register of a month as a PDF, book B.2: everyone who came into
+the Village or went out of it. While the month is open every page says that it
+is a draft. The print is recorded with everyone on it.
+ */
+export const usePrintMutations = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof printMutations>>, TError,PrintMutationsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof printMutations>>,
+        TError,
+        PrintMutationsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPrintMutationsMutationOptions(options), queryClient);
+    }
+    export const getPrintRecapUrl = (month: string,) => {
+
+
+
+
+  return `/api/admin/population/months/${month}/recap/print`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `month_not_found`; 422 `signer_inactive`; 503
+ * `print_busy`.
+ * @summary The Monthly Recap as a PDF, book B.3. While the month is open every page says
+that it is a draft.
+ */
+export const printRecap = async (month: string,
+    signedPaper: SignedPaper, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+
+  return apiFetch<Blob>(getPrintRecapUrl(month),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(signedPaper)
+  }
+);}
+
+
+
+
+
+export const getPrintRecapMutationKey = () => ['printRecap'] as const;
+
+export const getPrintRecapMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof printRecap>>, TError,PrintRecapMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof printRecap>>, TError,PrintRecapMutationVariables, TContext> => {
+
+const mutationKey = getPrintRecapMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof printRecap>>, PrintRecapMutationVariables> = (props) => {
+          const {month,data} = props ?? {};
+
+          return  printRecap(month,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PrintRecapMutationResult = NonNullable<Awaited<ReturnType<typeof printRecap>>>
+    export type PrintRecapMutationBody = BodyType<SignedPaper>
+    export type PrintRecapMutationError = ErrorType<Problem>
+    export type PrintRecapMutationVariables = {month: string;data: BodyType<SignedPaper>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `month_not_found`; 422 `signer_inactive`; 503
+ * `print_busy`.
+ * @summary The Monthly Recap as a PDF, book B.3. While the month is open every page says
+that it is a draft.
+ */
+export const usePrintRecap = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof printRecap>>, TError,PrintRecapMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof printRecap>>,
+        TError,
+        PrintRecapMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPrintRecapMutationOptions(options), queryClient);
+    }
+    export const getGetPopulationProgressUrl = () => {
 
 
 
@@ -3058,6 +3488,134 @@ export function useListRtFamilies<TData = Awaited<ReturnType<typeof listRtFamili
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListRtFamiliesQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetSignersUrl = () => {
+
+
+
+
+  return `/api/admin/population/signers`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary Everyone who can sign a book, with the village head and the village secretary
+apart: they sign unless someone else is chosen.
+ */
+export const getSigners = async ( options?: Parameters<typeof apiFetch>[1]): Promise<Signers> => {
+
+  return apiFetch<Signers>(getGetSignersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSignersQueryKey = () => {
+    return [
+    `/api/admin/population/signers`
+    ] as const;
+    }
+
+
+export const getGetSignersQueryOptions = <TData = Awaited<ReturnType<typeof getSigners>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSigners>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSignersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSigners>>> = ({ signal }) => getSigners({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSigners>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSignersQueryResult = NonNullable<Awaited<ReturnType<typeof getSigners>>>
+export type GetSignersQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary Everyone who can sign a book, with the village head and the village secretary
+apart: they sign unless someone else is chosen.
+ */
+export function useGetSigners<TData = Awaited<ReturnType<typeof getSigners>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSigners>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSigners>>,
+          TError,
+          Awaited<ReturnType<typeof getSigners>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary Everyone who can sign a book, with the village head and the village secretary
+apart: they sign unless someone else is chosen.
+ */
+export function useGetSigners<TData = Awaited<ReturnType<typeof getSigners>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSigners>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSigners>>,
+          TError,
+          Awaited<ReturnType<typeof getSigners>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary Everyone who can sign a book, with the village head and the village secretary
+apart: they sign unless someone else is chosen.
+ */
+export function useGetSigners<TData = Awaited<ReturnType<typeof getSigners>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSigners>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`.
+ * @summary Everyone who can sign a book, with the village head and the village secretary
+apart: they sign unless someone else is chosen.
+ */
+export function useGetSigners<TData = Awaited<ReturnType<typeof getSigners>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSigners>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSignersQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

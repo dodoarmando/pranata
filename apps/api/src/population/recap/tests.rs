@@ -193,6 +193,27 @@ impl MonthRecap {
 }
 
 #[test]
+fn a_month_is_written_with_four_digits_and_two() {
+    let december = Month::of(date!(2026 - 12 - 15));
+    assert_eq!(Month::parse("2026-12"), Some(december));
+    assert_eq!(december.to_string(), "2026-12");
+    assert_eq!(Month::parse("2027-01"), Some(december.next()));
+    for other in [
+        "",
+        "2026",
+        "2026-13",
+        "2026-00",
+        "2026-1",
+        "26-12",
+        "+026-12",
+        "2026-12-01",
+        "2026-12 ",
+    ] {
+        assert_eq!(Month::parse(other), None, "{other}");
+    }
+}
+
+#[test]
 fn a_month_knows_the_calendar() {
     for (date, first, last, next) in [
         (

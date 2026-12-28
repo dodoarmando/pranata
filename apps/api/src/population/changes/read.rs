@@ -15,7 +15,7 @@ use crate::{
     content::iso_date,
     ids::{ChangeId, FamilyId, ResidentId},
     population::{
-        FamilyRef, Place, day,
+        FamilyRef, Place, day_opt,
         families::{refs, snapshot},
         places,
         recap::{ChangeKind, Month},
@@ -113,12 +113,6 @@ pub struct ChangePage {
     /// On all pages.
     pub total: usize,
     pub changes: Vec<ChangeDetail>,
-}
-
-fn day_opt<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<Date>, D::Error> {
-    #[derive(Deserialize)]
-    struct Day(#[serde(deserialize_with = "day")] Date);
-    Ok(Option::<Day>::deserialize(deserializer)?.map(|Day(date)| date))
 }
 
 /// One change.

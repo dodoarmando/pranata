@@ -1,8 +1,12 @@
 //! The Monthly Recap (D-81) as a pure function: it replays the dated changes
 //! over the people of the last stored month. This is the only place that knows
-//! how a change is counted. [`facts`] reads what it needs.
+//! how a change is counted. [`facts`] reads what it needs, and [`stored`] is what
+//! the books tell of the outcome.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::{
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet},
+    fmt,
+};
 
 use serde::{Deserialize, Serialize};
 use time::{Date, Duration};
@@ -19,6 +23,7 @@ pub mod facts;
 pub mod notes;
 #[cfg(test)]
 mod random;
+pub mod stored;
 #[cfg(test)]
 mod tests;
 
@@ -35,6 +40,22 @@ impl Month {
         Self(date - Duration::days(i64::from(date.day()) - 1))
     }
 
+    /// The month that `YYYY-MM` names, and nothing else.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let (year, month) = text.split_once('-')?;
+        let digits = |part: &str, length| {
+            part.len() == length && part.bytes().all(|byte| byte.is_ascii_digit())
+        };
+        if !digits(year, 4) || !digits(month, 2) {
+            return None;
+        }
+        let month = month.parse::<u8>().ok()?.try_into().ok()?;
+        Date::from_calendar_date(year.parse().ok()?, month, 1)
+            .ok()
+            .map(Self)
+    }
+
     #[must_use]
     pub fn next(self) -> Self {
         // 31 days after the first of a month is always in the next one.
@@ -42,8 +63,20 @@ impl Month {
     }
 
     #[must_use]
+    pub const fn first_day(self) -> Date {
+        self.0
+    }
+
+    #[must_use]
     pub fn last_day(self) -> Date {
         self.next().0 - Duration::DAY
+    }
+}
+
+/// As [`Month::parse`] reads it.
+impl fmt::Display for Month {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:04}-{:02}", self.0.year(), u8::from(self.0.month()))
     }
 }
 
@@ -156,7 +189,7 @@ pub struct Four {
 }
 
 /// How many there are at one moment.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Balance {
     pub people: Four,
     /// Those with someone in them.
@@ -180,7 +213,8 @@ pub struct MonthRecap {
     pub month: Month,
     /// By Hamlet. One where nobody lives and nothing happened has no row.
     pub rows: BTreeMap<Uuid, Row>,
-    /// What the month counted, in its order.
+    /// What the month counted, in its order. Corrections of a sex or citizenship
+    /// are not here: they are no dated change, and only the rows count them.
     pub changes: Vec<CountedChange>,
     /// Everyone at the end of the month.
     pub people: BTreeMap<ResidentId, Counted>,
@@ -318,12 +352,7 @@ impl Step<'_> {
     /// What the change did to someone whom this step brings into the Village
     /// or takes out of it. A void does the opposite of its change.
     fn event(&self, enters: bool) -> Event {
-        match (enters != self.void, self.change.kind) {
-            (true, ChangeKind::Birth) => Event::Birth,
-            (true, _) => Event::Arrival,
-            (false, ChangeKind::Death) => Event::Death,
-            (false, _) => Event::Departure,
-        }
+        Event::of(self.change.kind, enters != self.void)
     }
 }
 
@@ -632,6 +661,11 @@ impl Tally {
 }
 
 impl Four {
+    #[must_use]
+    pub const fn sum(&self) -> i64 {
+        self.wna_l + self.wna_p + self.wni_l + self.wni_p
+    }
+
     fn add(&mut self, person: &Counted) {
         let column = match (person.citizenship, person.sex) {
             (Citizenship::Wna, Sex::Male) => &mut self.wna_l,

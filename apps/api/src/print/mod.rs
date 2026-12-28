@@ -35,11 +35,16 @@ const TURN_WAIT: Duration = Duration::from_secs(60);
 /// [`PART_ROWS`]. An empty list is one part without rows, so that its print
 /// still has a head.
 pub fn parts_of<T: Serialize>(rows: &[T]) -> Vec<Value> {
+    parts_of_at_most(PART_ROWS, rows)
+}
+
+/// As [`parts_of`], with fewer rows in a part, for a layout that adds some.
+pub(crate) fn parts_of_at_most<T: Serialize>(most: usize, rows: &[T]) -> Vec<Value> {
     let part = |rows: &[T]| json!({ "rows": rows });
     if rows.is_empty() {
         return vec![part(rows)];
     }
-    rows.chunks(PART_ROWS).map(part).collect()
+    rows.chunks(most).map(part).collect()
 }
 
 /// The data of a print made of blocks that stay together, such as a Family
@@ -73,6 +78,13 @@ pub enum Layout {
     ResidentList,
     /// One Resident's data and what was done with it.
     ResidentRecord,
+    /// The Monthly Recap, B.3.
+    Recap,
+    /// The Mutation Register, B.2.
+    Mutations,
+    /// Asks for a font that is not there.
+    #[cfg(test)]
+    Warns,
     /// Has one page more once the total is known.
     #[cfg(test)]
     Uneven,
@@ -85,6 +97,10 @@ impl Layout {
             Self::CheckList => include_str!("layouts/check-list.typ"),
             Self::ResidentList => include_str!("layouts/resident-list.typ"),
             Self::ResidentRecord => include_str!("layouts/resident-record.typ"),
+            Self::Recap => include_str!("layouts/recap.typ"),
+            Self::Mutations => include_str!("layouts/mutations.typ"),
+            #[cfg(test)]
+            Self::Warns => r#"#text(font: "Rahasia")[a]"#,
             #[cfg(test)]
             Self::Uneven => r#"#if json("/head.json").total_pages > 0 [a #pagebreak() b] else [a]"#,
         }
@@ -132,6 +148,8 @@ pub struct PrintHead {
     pub printed_on: Date,
     /// The Installation holds invented data, and every page says so.
     pub demo: bool,
+    /// Its figures can still change, and every page says so.
+    pub draft: bool,
 }
 
 /// The one print engine of the server. Clones share its one turn.
@@ -243,6 +261,7 @@ fn head_data(print: &Print, index: usize, first_page: usize, total_pages: usize)
             date.year()
         ),
         "demo": head.demo,
+        "draft": head.draft,
         "short_mm": short_mm,
         "long_mm": long_mm,
         "first_part": index == 0,
@@ -259,7 +278,11 @@ fn compile(
 ) -> anyhow::Result<PagedDocument> {
     let world = PrintWorld::new(shelf, layout.source(), head, part)?;
     let compiled = typst::compile::<PagedDocument>(&world);
-    // A font that is not there, say, is only a warning and changes the print.
+    // A font that is not there, say, is only a warning and changes the print. A
+    // warning may quote the data, as an error may; see `diagnosed`.
+    if !compiled.warnings.is_empty() {
+        tracing::warn!(warnings = compiled.warnings.len(), "a print has warnings");
+    }
     debug_assert!(compiled.warnings.is_empty(), "{:?}", compiled.warnings);
     compiled
         .output
@@ -300,6 +323,7 @@ pub async fn head(
         regency: village.regency,
         printed_on: today,
         demo,
+        draft: false,
     })
 }
 
@@ -321,9 +345,16 @@ pub fn pdf_response(pdf: Bytes, file_name: &str) -> Response {
         .into_response()
 }
 
+/// For a layout's tests: where its text runs over a rule or off the page.
+#[cfg(test)]
+pub(crate) mod overflow;
+
 #[cfg(test)]
 mod tests {
-    use std::sync::mpsc;
+    use std::{
+        io::Write,
+        sync::{Mutex, mpsc},
+    };
 
     use super::*;
 
@@ -380,6 +411,43 @@ mod tests {
         assert!(matches!(refused, Err(ApiError::Internal(_))), "{refused:?}");
     }
 
+    /// What was logged while it lives.
+    #[derive(Clone, Default)]
+    struct Log(Arc<Mutex<Vec<u8>>>);
+
+    impl Write for Log {
+        fn write(&mut self, line: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().write(line)
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn warnings_are_logged_by_their_number() {
+        let log = Log::default();
+        let writer = log.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(move || writer.clone())
+            .finish();
+        let print = Print {
+            layout: Layout::Warns,
+            ..one_row()
+        };
+        let shelf = Shelf::new().unwrap();
+        tracing::subscriber::with_default(subscriber, || {
+            // A debug build also stops at them.
+            let job = std::panic::AssertUnwindSafe(|| typeset(&shelf, &print));
+            assert!(std::panic::catch_unwind(job).is_err());
+        });
+        let log = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+        assert!(log.contains("warnings"), "{log}");
+        assert!(log.contains("a print has warnings"), "{log}");
+        assert!(!log.to_lowercase().contains("rahasia"), "{log}");
+    }
+
     #[test]
     fn a_pdf_is_shown_under_its_name_and_never_cached() {
         let response = pdf_response(Bytes::from_static(b"%PDF"), "buku-induk.pdf");
@@ -403,6 +471,7 @@ mod tests {
                 regency: "Kabupaten Contoh".to_owned(),
                 printed_on: Date::MIN,
                 demo: false,
+                draft: false,
             },
             parts: parts_of(&[["1"]]),
         }

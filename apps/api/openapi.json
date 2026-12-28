@@ -9609,6 +9609,383 @@
 				]
 			}
 		},
+		"/api/admin/population/months": {
+			"get": {
+				"tags": ["population"],
+				"summary": "Every month since the Baseline was locked, the latest first, with its state\nand how many people and Families there are at its end. Empty before the lock.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`.",
+				"operationId": "listMonths",
+				"responses": {
+					"200": {
+						"description": "The months",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"$ref": "#/components/schemas/MonthLine"
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/months/{month}": {
+			"get": {
+				"tags": ["population"],
+				"summary": "The figures of one month: computed while it is open, and as they were stored\nafter that.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `month_not_found`.",
+				"operationId": "getMonth",
+				"parameters": [
+					{
+						"name": "month",
+						"in": "path",
+						"description": "The month as YYYY-MM",
+						"required": true,
+						"schema": {
+							"type": "string"
+						},
+						"example": "2027-01"
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The month",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/MonthDetail"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Not a month that the recap has (code month_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/months/{month}/mutations/print": {
+			"post": {
+				"tags": ["population"],
+				"summary": "The Mutation Register of a month as a PDF, book B.2: everyone who came into\nthe Village or went out of it. While the month is open every page says that it\nis a draft. The print is recorded with everyone on it.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `month_not_found`; 422 `signer_inactive`; 503\n`print_busy`.",
+				"operationId": "printMutations",
+				"parameters": [
+					{
+						"name": "month",
+						"in": "path",
+						"description": "The month as YYYY-MM",
+						"required": true,
+						"schema": {
+							"type": "string"
+						},
+						"example": "2027-01"
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/SignedPaper"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The PDF",
+						"content": {
+							"application/pdf": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"type": "integer",
+										"format": "int32",
+										"minimum": 0
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Not a month that the recap has (code month_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Who should sign has no active Tenure (code signer_inactive)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "Another print is being made (code print_busy)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/months/{month}/recap/print": {
+			"post": {
+				"tags": ["population"],
+				"summary": "The Monthly Recap as a PDF, book B.3. While the month is open every page says\nthat it is a draft.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `month_not_found`; 422 `signer_inactive`; 503\n`print_busy`.",
+				"operationId": "printRecap",
+				"parameters": [
+					{
+						"name": "month",
+						"in": "path",
+						"description": "The month as YYYY-MM",
+						"required": true,
+						"schema": {
+							"type": "string"
+						},
+						"example": "2027-01"
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/SignedPaper"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The PDF",
+						"content": {
+							"application/pdf": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"type": "integer",
+										"format": "int32",
+										"minimum": 0
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Not a month that the recap has (code month_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Who should sign has no active Tenure (code signer_inactive)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "Another print is being made (code print_busy)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/population/progress": {
 			"get": {
 				"tags": ["population"],
@@ -10631,6 +11008,51 @@
 					},
 					"404": {
 						"description": "No such RT (code region_unit_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/signers": {
+			"get": {
+				"tags": ["population"],
+				"summary": "Everyone who can sign a book, with the village head and the village secretary\napart: they sign unless someone else is chosen.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`.",
+				"operationId": "getSigners",
+				"responses": {
+					"200": {
+						"description": "The signers",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Signers"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -17592,6 +18014,21 @@
 					}
 				}
 			},
+			"Balance": {
+				"type": "object",
+				"description": "How many there are at one moment.",
+				"required": ["people", "families"],
+				"properties": {
+					"families": {
+						"type": "integer",
+						"format": "int64",
+						"description": "Those with someone in them."
+					},
+					"people": {
+						"$ref": "#/components/schemas/Four"
+					}
+				}
+			},
 			"BirthInput": {
 				"type": "object",
 				"required": ["header", "family", "updated_at", "child"],
@@ -18244,6 +18681,31 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"Counts": {
+				"type": "object",
+				"description": "The figures of a row of the recap.",
+				"required": ["opening", "born", "arrived", "died", "left", "closing"],
+				"properties": {
+					"arrived": {
+						"$ref": "#/components/schemas/Four"
+					},
+					"born": {
+						"$ref": "#/components/schemas/Four"
+					},
+					"closing": {
+						"$ref": "#/components/schemas/Balance"
+					},
+					"died": {
+						"$ref": "#/components/schemas/Four"
+					},
+					"left": {
+						"$ref": "#/components/schemas/Four"
+					},
+					"opening": {
+						"$ref": "#/components/schemas/Balance"
+					}
+				}
 			},
 			"CreateUserRequest": {
 				"type": "object",
@@ -19318,6 +19780,29 @@
 					}
 				}
 			},
+			"Four": {
+				"type": "object",
+				"description": "The four columns that the form has for people.",
+				"required": ["wna_l", "wna_p", "wni_l", "wni_p"],
+				"properties": {
+					"wna_l": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"wna_p": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"wni_l": {
+						"type": "integer",
+						"format": "int64"
+					},
+					"wni_p": {
+						"type": "integer",
+						"format": "int64"
+					}
+				}
+			},
 			"HamletNode": {
 				"type": "object",
 				"description": "A Hamlet with what hangs under it.",
@@ -19388,6 +19873,31 @@
 					"name": {
 						"type": "string",
 						"description": "Without the Hamlet term."
+					}
+				}
+			},
+			"HamletRow": {
+				"type": "object",
+				"description": "One Hamlet in one month.",
+				"required": ["id", "name", "counts", "notes"],
+				"properties": {
+					"counts": {
+						"$ref": "#/components/schemas/Counts"
+					},
+					"id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"name": {
+						"type": "string",
+						"description": "Without the Village's word for a Hamlet."
+					},
+					"notes": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Everything beyond an ordinary event of the month, in words. They name no\nperson."
 					}
 				}
 			},
@@ -20770,6 +21280,75 @@
 				"type": "string",
 				"description": "Whose residents a database holds. The two never mix.",
 				"enum": ["demo", "real"]
+			},
+			"MonthAction": {
+				"type": "string",
+				"description": "What a month allows as it stands.",
+				"enum": ["close", "reopen", "send"]
+			},
+			"MonthDetail": {
+				"type": "object",
+				"description": "One month with its figures. It names nobody.",
+				"required": ["line", "rows", "total"],
+				"properties": {
+					"difference": {
+						"type": ["integer", "null"],
+						"format": "int64",
+						"description": "How many people the newest open month counts otherwise than they are\nrecorded: one too many, one too few, or in another Hamlet, Family, sex or\ncitizenship. That is a defect of Pranata, and no month can be closed until\nit is solved. `null` when there is none, and for every other month."
+					},
+					"line": {
+						"$ref": "#/components/schemas/MonthLine"
+					},
+					"rows": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/HamletRow"
+						},
+						"description": "One for each Hamlet, in the Village's order."
+					},
+					"total": {
+						"$ref": "#/components/schemas/Counts"
+					}
+				}
+			},
+			"MonthLine": {
+				"type": "object",
+				"description": "One month in the list.",
+				"required": ["month", "state", "ended", "closing", "can"],
+				"properties": {
+					"can": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/MonthAction"
+						},
+						"description": "What can be done with it, whoever asks."
+					},
+					"closing": {
+						"$ref": "#/components/schemas/Balance",
+						"description": "How many there are at its end, or now."
+					},
+					"ended": {
+						"type": "boolean",
+						"description": "Its last day is over in the Village."
+					},
+					"month": {
+						"type": "string",
+						"format": "date",
+						"description": "By its first day."
+					},
+					"sent_on": {
+						"type": ["string", "null"],
+						"format": "date",
+						"description": "The day the report went to the district; `null` until it is Sent."
+					},
+					"state": {
+						"$ref": "#/components/schemas/MonthState"
+					}
+				}
+			},
+			"MonthState": {
+				"type": "string",
+				"enum": ["open", "closed", "sent"]
 			},
 			"MoveInput": {
 				"type": "object",
@@ -24420,6 +24999,98 @@
 					},
 					"photo": {
 						"$ref": "#/components/schemas/MediaRef"
+					}
+				}
+			},
+			"SignedPaper": {
+				"type": "object",
+				"description": "The paper of a book and who signs it.",
+				"properties": {
+					"paper": {
+						"$ref": "#/components/schemas/Paper",
+						"description": "F4 unless said otherwise.",
+						"default": "f4"
+					},
+					"secretary": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/TenureId",
+								"description": "Who signs on the right, as `village_head`, or the village secretary."
+							},
+							{
+								"type": "null"
+							}
+						],
+						"default": null
+					},
+					"village_head": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/TenureId",
+								"description": "Who signs on the left, by an active Tenure. The village head when left\nout or `null`, and a line to sign on when there is none."
+							},
+							{
+								"type": "null"
+							}
+						],
+						"default": null
+					}
+				},
+				"additionalProperties": false
+			},
+			"SignerChoice": {
+				"type": "object",
+				"description": "An Official who can sign, by the active Tenure they sign under.",
+				"required": ["tenure", "name", "title", "kind"],
+				"properties": {
+					"kind": {
+						"$ref": "#/components/schemas/TenureKind"
+					},
+					"name": {
+						"type": "string"
+					},
+					"tenure": {
+						"$ref": "#/components/schemas/TenureId"
+					},
+					"title": {
+						"type": "string",
+						"description": "Of the Position, without \"Pj.\" or \"Plt.\", which `kind` tells."
+					}
+				}
+			},
+			"Signers": {
+				"type": "object",
+				"description": "Everyone who can sign.",
+				"required": ["others"],
+				"properties": {
+					"others": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/SignerChoice"
+						},
+						"description": "In the order of the Positions."
+					},
+					"secretary": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/SignerChoice",
+								"description": "Whoever holds the first Position whose name begins with \"Sekretaris\";\n`null` while nobody does."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"village_head": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/SignerChoice",
+								"description": "`null` while nobody holds the Position."
+							},
+							{
+								"type": "null"
+							}
+						]
 					}
 				}
 			},

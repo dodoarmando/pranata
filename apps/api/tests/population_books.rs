@@ -1,0 +1,529 @@
+//! The books B.2 and B.3 of a month and who signs them (D-81, D-82, D-86,
+//! D-88).
+
+mod common;
+mod population_harness;
+
+use axum::http::{StatusCode, header};
+use common::{assert_golden, pdf_text};
+use population_harness::{
+    Harness, Reply, assert_problem, invented_village,
+    locked::{Village, corrected, founding, moving, person},
+    prints, text_of,
+};
+use pranata::{
+    access::Permission,
+    population::recap::stored::{Way, content},
+};
+use serde_json::{Value, json};
+use sqlx::PgPool;
+use time::macros::datetime;
+use uuid::Uuid;
+
+const MONTHS: &str = "/api/admin/population/months";
+const SIGNERS: &str = "/api/admin/population/signers";
+
+async fn print(v: &Village, month: &str, book: &str, body: Value) -> Reply {
+    v.h.post(&format!("{MONTHS}/{month}/{book}/print"), &v.admin, body)
+        .await
+}
+
+async fn month(v: &Village, month: &str) -> Value {
+    let reply = v.h.get(&format!("{MONTHS}/{month}"), &v.admin).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    reply.body
+}
+
+/// How many people of all four kinds.
+fn people(four: &Value) -> usize {
+    let columns = four.as_object().unwrap().values();
+    let sum: i64 = columns.map(|count| count.as_i64().unwrap()).sum();
+    sum.try_into().unwrap()
+}
+
+/// An Official in a Position, which is made unless it is the village head's.
+/// Answers with the Tenure.
+async fn tenure(h: &Harness, position: &str, name: &str, kind: &str) -> Uuid {
+    sqlx::query(
+        "INSERT INTO positions (kind, name, position) SELECT 'other', $1, 5
+         WHERE NOT EXISTS (SELECT 1 FROM positions WHERE name = $1)",
+    )
+    .bind(position)
+    .execute(&h.pool)
+    .await
+    .unwrap();
+    sqlx::query_scalar(
+        "WITH official AS (INSERT INTO officials (name) VALUES ($2) RETURNING id)
+         INSERT INTO tenures (position_id, official_id, kind, starts_on)
+         SELECT p.id, official.id, $3, '2026-01-01' FROM positions p, official WHERE p.name = $1
+         RETURNING id",
+    )
+    .bind(position)
+    .bind(name)
+    .bind(kind)
+    .fetch_one(&h.pool)
+    .await
+    .unwrap()
+}
+
+/// Two people from Siak, one of them a foreigner, found a Family in Mawar.
+async fn couple_from_siak(v: &Village, on: &str) -> Value {
+    let mut form = v.arrival(2, on).await;
+    form["from"] = "Siak".into();
+    let mut hana = person("Hana Lee", "wife");
+    hana["citizenship"] = "wna".into();
+    hana["birth_place"] = "Busan".into();
+    let mut joko = person("Joko Susilo", "head");
+    joko["sex"] = "male".into();
+    form["family"]["new"]["members"] = json!([joko, hana]);
+    form
+}
+
+/// December 2026 in a small Village, with every kind of change. November is
+/// stored and counted Sari's birth and Kartini's death, which are voided in
+/// December. It is 15 December.
+async fn december(pool: PgPool) -> Village {
+    let mut v = Village::new(pool).await;
+    invented_village(&v.h).await;
+    let sari = v.record("births", &v.birth("2026-11-05").await).await;
+    let kartini = v
+        .record("deaths", &v.death(&v.alone, 0, "2026-11-15").await)
+        .await;
+    v.later(datetime!(2026-12-15 03:00 UTC)).await;
+    v.store_month().await;
+
+    v.voided(&sari).await;
+    v.voided(&kartini).await;
+    // One that happened in November, and one that never did.
+    let mut late = v.birth("2026-11-28").await;
+    late["child"]["name"] = "Bayu".into();
+    late["child"]["sex"] = "male".into();
+    v.record("births", &late).await;
+    let mut wrong = v.birth("2026-12-01").await;
+    wrong["child"]["name"] = "Salah Ketik".into();
+    let wrong = v.record("births", &wrong).await;
+    v.voided(&wrong).await;
+    let mut citra = v.birth("2026-12-02").await;
+    citra["child"]["name"] = "Citra".into();
+    citra["child"]["birth_place"] = "Desa Contoh".into();
+    v.record("births", &citra).await;
+
+    let siak = v
+        .record("arrivals", &couple_from_siak(&v, "2026-12-03").await)
+        .await;
+    let mut tini = v.arrival(1, "2026-12-04").await;
+    tini["header"]["record_correction"] = true.into();
+    let tini = v.record("arrivals", &tini).await;
+    let budi = &v.couple["members"][2]["id"];
+    let melati = v.h.rt(2, 1).await;
+    let split = founding(
+        &v,
+        &[&v.couple["id"]],
+        &[(budi, "head")],
+        melati,
+        "2026-12-06",
+    )
+    .await;
+    v.record("regroups", &split).await;
+    let tini = &tini["families"][0]["family"]["id"];
+    v.record("moves", &moving(&v, &[tini], melati, "2026-12-08").await)
+        .await;
+    v.record("deaths", &v.death(&v.couple, 1, "2026-12-10").await)
+        .await;
+    let siak = &siak["families"][0]["family"];
+    v.record("departures", &v.departure(siak, "2026-12-12").await)
+        .await;
+    corrected(&v, &v.couple["id"], |form| {
+        form["members"][0]["citizenship"] = "wna".into();
+    })
+    .await;
+    v
+}
+
+/// Whoever is asked to sign, in every golden text.
+async fn office(h: &Harness) {
+    tenure(h, "Kepala Desa", "Sri Contohwati", "definitive").await;
+    tenure(h, "Sekretaris Desa", "Bagus Teladan", "definitive").await;
+}
+
+#[sqlx::test]
+async fn the_recap_reads_like_the_form(pool: PgPool) {
+    let v = december(pool).await;
+    office(&v.h).await;
+    let reply = print(&v, "2026-12", "recap", json!({})).await;
+    let text = text_of(&reply);
+    assert_eq!(reply.headers[header::CONTENT_TYPE], "application/pdf");
+    assert_eq!(reply.headers[header::CACHE_CONTROL], "no-store");
+    assert_eq!(
+        reply.headers[header::CONTENT_DISPOSITION],
+        "inline; filename=\"rekapitulasi-penduduk-2026-12.pdf\""
+    );
+    for expected in [
+        "Buku Rekapitulasi Jumlah Penduduk",
+        "Bulan Desember 2026",
+        "Jumlah penduduk awal bulan",
+        "Tambahan bulan ini",
+        "Pengurangan bulan ini",
+        "Jml penduduk akhir bulan",
+        "(7+8)",
+        "(30+31)",
+        "Mawar",
+        "Melati",
+        "Jumlah",
+        "Contoh, 15 Desember 2026",
+        "Mengetahui,",
+        "Kepala Desa",
+        "Sri Contohwati",
+        "Sekretaris Desa",
+        "Bagus Teladan",
+    ] {
+        assert!(text.contains(expected), "{expected} is missing: {text}");
+    }
+    // It names no Resident.
+    for name in ["Sari", "Kartini", "Budi", "Tini", "Joko"] {
+        assert!(!text.contains(name), "{name} is there: {text}");
+    }
+    assert_golden("recap", &reply.bytes);
+}
+
+#[sqlx::test]
+async fn the_mutation_register_reads_like_the_form(pool: PgPool) {
+    let v = december(pool).await;
+    office(&v.h).await;
+    let reply = print(&v, "2026-12", "mutations", json!({})).await;
+    let text = text_of(&reply);
+    assert_eq!(reply.headers[header::CONTENT_TYPE], "application/pdf");
+    assert_eq!(reply.headers[header::CACHE_CONTROL], "no-store");
+    assert_eq!(
+        reply.headers[header::CONTENT_DISPOSITION],
+        "inline; filename=\"mutasi-penduduk-2026-12.pdf\""
+    );
+    for expected in [
+        "Buku Mutasi Penduduk Desa",
+        "Bulan Desember 2026",
+        "Tempat & tanggal lahir",
+        "Penambahan",
+        "Pengurangan",
+        "Datang dari",
+        "Pindah ke",
+        "Lahir",
+        "Siak",
+        "Pekanbaru",
+        "RSUD",
+        "Baru dicatat",
+        "Koreksi pencatatan",
+        "Pembatalan kelahiran tanggal 05-11-2026",
+        "Pembatalan kematian tanggal 15-11-2026",
+        "Sri Contohwati",
+        "Bagus Teladan",
+    ] {
+        assert!(text.contains(expected), "{expected} is missing: {text}");
+    }
+    // Neither someone who only changed Hamlet nor a birth that never was.
+    for absent in ["Budi", "Sutrisno", "Salah Ketik"] {
+        assert!(!text.contains(absent), "{absent} is there: {text}");
+    }
+    assert_golden("mutations", &reply.bytes);
+}
+
+/// The lines of B.2 with `name`, as they are printed.
+fn lines<'a>(text: &'a str, name: &str) -> Vec<&'a str> {
+    text.lines().filter(|line| line.contains(name)).collect()
+}
+
+/// Both books of a month tell the same. B.2 leaves out who only changed Hamlet
+/// and who was corrected, which the notes of B.3 name.
+#[sqlx::test]
+async fn the_register_adds_up_to_the_recap(pool: PgPool) {
+    let v = december(pool).await;
+    let total = month(&v, "2026-12").await["total"].clone();
+    let text = text_of(&print(&v, "2026-12", "mutations", json!({})).await);
+    // The text of a print does not tell which cells are empty.
+    let months = v.months().await;
+    let mut conn = v.h.pool.acquire().await.unwrap();
+    let content = content(&mut conn, months.last().unwrap()).await.unwrap();
+    let who = |way: Way| -> Vec<&str> {
+        let lines = content.mutations.iter().filter(|line| line.way == way);
+        lines.map(|line| line.name.as_str()).collect()
+    };
+    assert_eq!(who(Way::Born), ["Bayu", "Citra"]);
+    assert_eq!(
+        who(Way::Arrived),
+        ["Kartini", "Joko Susilo", "Hana Lee", "Tini"]
+    );
+    assert_eq!(who(Way::Died), ["Wagiyem"]);
+    assert_eq!(who(Way::Left), ["Sari", "Joko Susilo", "Hana Lee"]);
+
+    // Born: Bayu and Citra.
+    assert_eq!(people(&total["born"]), 2);
+    for name in ["Bayu", "Citra"] {
+        assert_eq!(lines(&text, name).len(), 1, "{text}");
+        assert!(lines(&text, name)[0].contains("Lahir"), "{text}");
+    }
+    // Arrived: two from Siak, Tini and Kartini, whose death was voided. Not in
+    // the register: two who moved to Melati and one corrected.
+    assert_eq!(people(&total["arrived"]), 4 + 2 + 1);
+    assert_eq!(text.matches("Siak").count(), 2);
+    assert_eq!(lines(&text, "Tini").len(), 1);
+    assert_eq!(lines(&text, "Kartini").len(), 1);
+    assert_eq!(people(&total["died"]), 1);
+    assert_eq!(text.matches("RSUD").count(), 1);
+    // Left: two to Pekanbaru and Sari, who was never born.
+    assert_eq!(people(&total["left"]), 3 + 2 + 1);
+    assert_eq!(text.matches("Pekanbaru").count(), 2);
+    assert_eq!(lines(&text, "Sari").len(), 1);
+
+    let notes: Vec<Value> = month(&v, "2026-12").await["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|row| row["notes"].as_array().unwrap().clone())
+        .collect();
+    for told in [
+        "2 orang pindah ke Dusun Melati",
+        "2 orang pindah dari Dusun Mawar",
+        "Pembetulan kewarganegaraan 1 orang",
+    ] {
+        assert!(notes.contains(&told.into()), "{told}: {notes:?}");
+    }
+
+    // The numbers follow the changes: the two voids came first.
+    let place = |name: &str| text.find(name).unwrap();
+    for (before, after) in [
+        ("Sari", "Kartini"),
+        ("Kartini", "Bayu"),
+        ("Bayu", "Citra"),
+        ("Citra", "Joko"),
+        ("Joko", "Hana"),
+        ("Hana", "Tini"),
+        ("Tini", "Wagiyem"),
+    ] {
+        assert!(place(before) < place(after), "{before}, {after}: {text}");
+    }
+}
+
+/// Who was counted under another sex or citizenship leaves under it, as in B.3.
+#[sqlx::test]
+async fn the_register_tells_how_someone_was_counted(pool: PgPool) {
+    let v = Village::new(pool).await;
+    corrected(&v, &v.alone["id"], |form| {
+        form["members"][0]["citizenship"] = "wna".into();
+    })
+    .await;
+    v.record("departures", &v.departure(&v.alone, "2026-11-20").await)
+        .await;
+    let total = month(&v, "2026-11").await["total"].clone();
+    assert_eq!(total["left"]["wni_p"], 1);
+    assert_eq!(total["left"]["wna_p"], 0);
+    let text = text_of(&print(&v, "2026-11", "mutations", json!({})).await);
+    let line = lines(&text, "Kartini").join(" ");
+    assert!(line.contains("WNI") && !line.contains("WNA"), "{text}");
+}
+
+/// The numbers of the columns stand on every page as the form has them.
+fn numbered(columns: usize) -> String {
+    let numbers: Vec<String> = (1..=columns).map(|number| number.to_string()).collect();
+    numbers.join(" ")
+}
+
+#[sqlx::test]
+async fn every_page_has_the_numbers_and_says_that_it_is_a_draft(pool: PgPool) {
+    let v = Village::new(pool).await;
+    for arrival in 0..3 {
+        let mut form = v.arrival(1, "2026-11-10").await;
+        let members: Vec<Value> = (0..40)
+            .map(|n| {
+                let relationship = if n == 0 { "head" } else { "relative" };
+                person(&format!("Warga {arrival}{n:02}"), relationship)
+            })
+            .collect();
+        form["family"]["new"]["members"] = members.into();
+        v.record("arrivals", &form).await;
+    }
+    for (book, columns) in [("mutations", 13), ("recap", 33)] {
+        for paper in ["f4", "a4"] {
+            let reply = print(&v, "2026-11", book, json!({"paper": paper})).await;
+            assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+            let pages = pdf_text(&reply.bytes);
+            assert_eq!(pages.len() > 1, book == "mutations", "{}", pages.len());
+            for page in &pages {
+                let words: Vec<&str> = page.split_whitespace().collect();
+                assert!(words.join(" ").contains(&numbered(columns)), "{page}");
+                // In the header and across the page.
+                assert_eq!(page.matches("KONSEP").count(), 2, "{page}");
+            }
+            if book == "mutations" {
+                let text = pages.join("\n");
+                for arrival in 0..3 {
+                    for n in 0..40 {
+                        let name = format!("Warga {arrival}{n:02}");
+                        assert_eq!(text.matches(&name).count(), 1, "{name}");
+                    }
+                }
+                assert_eq!(text.matches("Mengetahui").count(), 1);
+            }
+        }
+    }
+}
+
+#[sqlx::test]
+async fn a_stored_month_prints_from_what_was_stored(pool: PgPool) {
+    let mut v = Village::new(pool).await;
+    v.record("births", &v.birth("2026-11-05").await).await;
+    let death = v
+        .record("deaths", &v.death(&v.alone, 0, "2026-11-15").await)
+        .await;
+    v.later(datetime!(2026-12-05 03:00 UTC)).await;
+    v.store_month().await;
+    let read = async |book: &str| text_of(&print(&v, "2026-11", book, json!({})).await);
+    let (recap, mutations) = (read("recap").await, read("mutations").await);
+    for text in [&recap, &mutations] {
+        assert!(!text.contains("KONSEP"), "{text}");
+    }
+    assert!(mutations.contains("Sari") && mutations.contains("Kartini"));
+
+    v.voided(&death).await;
+    v.run("UPDATE region_units SET name = 'Teratai' WHERE name = 'Mawar'")
+        .await;
+    v.run("UPDATE residents SET name = 'Orang Lain' WHERE name = 'Sari'")
+        .await;
+    assert_eq!(read("recap").await, recap);
+    assert_eq!(read("mutations").await, mutations);
+    let entries = prints(&v.h).await;
+    assert_eq!(entries[1].3, entries[3].3);
+    assert_eq!(entries[1].3.len(), 2);
+}
+
+#[sqlx::test]
+async fn each_print_leaves_an_entry(pool: PgPool) {
+    let v = Village::new(pool).await;
+    // One person in two lines is named once.
+    let sari = v.record("births", &v.birth("2026-11-05").await).await;
+    let mut gone = v.departure(&v.couple, "2026-11-20").await;
+    let id = sari["people"][0]["id"].clone();
+    gone["residents"] = json!([id]);
+    v.record("departures", &gone).await;
+    for book in ["recap", "mutations"] {
+        assert_eq!(
+            print(&v, "2026-11", book, json!({})).await.status,
+            StatusCode::OK
+        );
+    }
+    let changes = json!([
+        {"field": "month", "before": null, "after": "2026-11-01"},
+        {"field": "full_numbers", "before": null, "after": false},
+    ]);
+    let entry = |id: &str, summary: &str, residents: Vec<Uuid>| {
+        (
+            id.to_owned(),
+            summary.to_owned(),
+            changes.clone(),
+            residents,
+        )
+    };
+    // The recap only counts, so nobody is in it.
+    assert_eq!(
+        prints(&v.h).await,
+        [
+            entry("monthly_recap", "Printed a Monthly Recap", vec![]),
+            entry(
+                "mutation_register",
+                "Printed a Mutation Register",
+                vec![id.as_str().unwrap().parse().unwrap()]
+            ),
+        ]
+    );
+    // It is told in the history of everyone in it.
+    let path = format!(
+        "/api/admin/population/residents/{}/print",
+        id.as_str().unwrap()
+    );
+    let text = text_of(&v.h.post(&path, &v.admin, json!({})).await);
+    assert!(text.contains("Dicetak: Buku mutasi penduduk"), "{text}");
+}
+
+#[sqlx::test]
+async fn a_print_of_no_month_is_refused(pool: PgPool) {
+    let v = Village::new(pool).await;
+    for book in ["recap", "mutations"] {
+        for absent in ["2026-10", "2026-12", "2026-11-01"] {
+            let reply = print(&v, absent, book, json!({})).await;
+            assert_problem(&reply, StatusCode::NOT_FOUND, "month_not_found");
+        }
+        let reply = print(&v, "2026-11", book, json!({"paper": "letter"})).await;
+        assert_problem(&reply, StatusCode::BAD_REQUEST, "invalid_json");
+    }
+    assert_eq!(prints(&v.h).await, []);
+}
+
+async fn signers(v: &Village) -> Value {
+    let reader = v.h.session(&[Permission::ResidentRead]).await;
+    let reply = v.h.get(SIGNERS, &reader).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    reply.body
+}
+
+#[sqlx::test]
+async fn the_office_signs_unless_someone_else_is_chosen(pool: PgPool) {
+    let v = Village::new(pool).await;
+    invented_village(&v.h).await;
+    // Nobody holds either Position: a line to sign on.
+    assert_eq!(
+        signers(&v).await,
+        json!({"village_head": null, "secretary": null, "others": []})
+    );
+    let read = async |body: Value| text_of(&print(&v, "2026-11", "recap", body).await);
+    let text = read(json!({})).await;
+    assert!(text.contains("Kepala Desa"), "{text}");
+    assert!(text.contains("Sekretaris Desa"), "{text}");
+
+    let head = tenure(&v.h, "Kepala Desa", "Sri Contohwati", "appointee").await;
+    let secretary = tenure(&v.h, "Sekretaris Desa", "Bagus Teladan", "acting").await;
+    let clerk = tenure(&v.h, "Kaur Umum", "Ayu Misal", "definitive").await;
+    let choice = |tenure: Uuid, name: &str, title: &str, kind: &str| json!({"tenure": tenure, "name": name, "title": title, "kind": kind});
+    assert_eq!(
+        signers(&v).await,
+        json!({
+            "village_head": choice(head, "Sri Contohwati", "Kepala Desa", "appointee"),
+            "secretary": choice(secretary, "Bagus Teladan", "Sekretaris Desa", "acting"),
+            "others": [choice(clerk, "Ayu Misal", "Kaur Umum", "definitive")],
+        })
+    );
+    let text = read(json!({})).await;
+    for expected in [
+        "Pj. Kepala Desa",
+        "Sri Contohwati",
+        "Plt. Sekretaris Desa",
+        "Bagus Teladan",
+    ] {
+        assert!(text.contains(expected), "{expected} is missing: {text}");
+    }
+
+    let text = read(json!({"secretary": clerk})).await;
+    for expected in ["Sri Contohwati", "Kaur Umum", "Ayu Misal"] {
+        assert!(text.contains(expected), "{expected} is missing: {text}");
+    }
+    for absent in ["Bagus Teladan", "Sekretaris"] {
+        assert!(!text.contains(absent), "{absent} is there: {text}");
+    }
+
+    sqlx::query("UPDATE tenures SET ends_on = '2026-11-20' WHERE id = ANY($1)")
+        .bind([head, clerk])
+        .execute(&v.h.pool)
+        .await
+        .unwrap();
+    let before = prints(&v.h).await.len();
+    for body in [
+        json!({"secretary": clerk}),
+        json!({"village_head": head}),
+        json!({"village_head": Uuid::nil()}),
+    ] {
+        let reply = print(&v, "2026-11", "mutations", body).await;
+        assert_problem(&reply, StatusCode::UNPROCESSABLE_ENTITY, "signer_inactive");
+    }
+    assert_eq!(prints(&v.h).await.len(), before);
+    assert_eq!(signers(&v).await["village_head"], Value::Null);
+    let text = read(json!({})).await;
+    assert!(!text.contains("Sri Contohwati"), "{text}");
+    assert!(text.contains("Bagus Teladan"), "{text}");
+}

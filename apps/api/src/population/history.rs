@@ -109,6 +109,7 @@ fn words(summary: &str, changes: &Value) -> String {
         }
         "Printed a resident list" => "Dicetak: Daftar penduduk",
         "Printed a resident's data" => "Dicetak: Data dan riwayat warga",
+        "Printed a Mutation Register" => "Dicetak: Buku mutasi penduduk",
         // Someone removed by one User comes back under the same id when
         // another keeps their own version, so a history can tell of both.
         DELETED_FAMILY | "Deleted resident" => "Dihapus",

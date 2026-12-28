@@ -76,6 +76,9 @@ const MESSAGES: Record<string, string> = {
 	baseline_in_use:
 		"Penguncian tidak dapat dibatalkan lagi karena sudah ada perubahan yang dicatat sesudahnya.",
 	first_month_invalid: "Bulan pertama harus bulan ini atau bulan depan.",
+	month_not_found: "Bulan ini tidak ada dalam rekapitulasi.",
+	signer_inactive:
+		"Masa jabatan penanda tangan yang dipilih sudah berakhir. Pilih pejabat lain.",
 	event_date_future: "Tanggal kejadian tidak boleh melewati hari ini.",
 	event_date_too_early:
 		"Tanggal ini lebih awal dari perubahan yang sudah dicatat. Periksa kembali tanggalnya.",

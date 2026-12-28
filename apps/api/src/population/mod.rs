@@ -16,12 +16,14 @@ use crate::ids::FamilyId;
 
 pub mod access;
 pub mod baseline;
+pub mod books;
 pub mod changes;
 pub mod families;
 pub mod figures;
 pub mod history;
 pub mod import;
 pub mod lists;
+pub mod months;
 pub mod numbers;
 pub mod prints;
 pub mod progress;
@@ -69,6 +71,13 @@ pub struct Counted {
 fn day<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Date, D::Error> {
     let text = String::deserialize(deserializer)?;
     Date::parse(&text, &Iso8601::DATE).map_err(serde::de::Error::custom)
+}
+
+/// As [`day`], or `null`.
+fn day_opt<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Date>, D::Error> {
+    #[derive(Deserialize)]
+    struct Day(#[serde(deserialize_with = "day")] Date);
+    Ok(Option::<Day>::deserialize(deserializer)?.map(|Day(date)| date))
 }
 
 /// The places of `rts`, by RT id. An id that is no RT is left out.

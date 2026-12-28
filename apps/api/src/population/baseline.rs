@@ -261,7 +261,9 @@ async fn check_in(conn: &mut PgConnection, today: Date) -> anyhow::Result<LockCh
 }
 
 /// Everyone who lives in the Village now.
-async fn residents_now(conn: &mut PgConnection) -> anyhow::Result<BTreeMap<ResidentId, Counted>> {
+pub(super) async fn residents_now(
+    conn: &mut PgConnection,
+) -> anyhow::Result<BTreeMap<ResidentId, Counted>> {
     sqlx::query!(
         r#"SELECT r.id, r.family_id, r.sex, r.citizenship,
                   COALESCE(rw.parent_id, rt.parent_id) AS "hamlet_id!"
