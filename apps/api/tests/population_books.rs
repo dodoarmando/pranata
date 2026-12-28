@@ -226,6 +226,28 @@ async fn the_mutation_register_reads_like_the_form(pool: PgPool) {
     assert_golden("mutations", &reply.bytes);
 }
 
+/// Not every region calls them the same, and an office can be empty.
+#[sqlx::test]
+async fn an_empty_office_signs_under_the_titles_of_the_village(pool: PgPool) {
+    let v = Village::new(pool).await;
+    v.run("UPDATE positions SET name = 'Wali Nagari' WHERE kind = 'village_head'")
+        .await;
+    // The second of two is not asked, nor one that is no longer used.
+    v.run(
+        "INSERT INTO positions (kind, name, position, is_active)
+         VALUES ('other', 'Sekretaris Lama', 4, false), ('other', 'Sekretaris Nagari', 5, true),
+                ('other', 'Sekretaris Dua', 6, true)",
+    )
+    .await;
+    let text = text_of(&print(&v, "2026-11", "recap", json!({})).await);
+    for expected in ["Wali Nagari", "Sekretaris Nagari"] {
+        assert!(text.contains(expected), "{expected} is missing: {text}");
+    }
+    for absent in ["Sekretaris Desa", "Sekretaris Lama", "Sekretaris Dua"] {
+        assert!(!text.contains(absent), "{absent} is there: {text}");
+    }
+}
+
 /// The lines of B.2 with `name`, as they are printed.
 fn lines<'a>(text: &'a str, name: &str) -> Vec<&'a str> {
     text.lines().filter(|line| line.contains(name)).collect()
