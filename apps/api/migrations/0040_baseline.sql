@@ -44,8 +44,11 @@ CREATE TABLE recap_people (
 );
 
 -- Guards look at the state of the row instead of revoking the right: before
--- the lock people are deleted freely, and a closed month can be reopened.
-CREATE FUNCTION keep_after_the_lock() RETURNS trigger LANGUAGE plpgsql AS $$
+-- the lock people are deleted freely, and a closed month can be reopened. Each
+-- names its search path: a temporary table of whoever writes, with the name of
+-- one of these, would otherwise be looked at instead.
+CREATE FUNCTION keep_after_the_lock() RETURNS trigger LANGUAGE plpgsql
+    SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
     IF EXISTS (SELECT 1 FROM population_state WHERE locked_at IS NOT NULL) THEN
         RAISE EXCEPTION 'nothing is deleted from % once the Baseline is locked', TG_TABLE_NAME
@@ -60,7 +63,8 @@ CREATE TRIGGER residents_kept BEFORE DELETE ON residents
     FOR EACH ROW EXECUTE FUNCTION keep_after_the_lock();
 
 -- For every table with a `month` that a stored month owns.
-CREATE FUNCTION keep_stored_month() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION keep_stored_month() RETURNS trigger LANGUAGE plpgsql
+    SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
     stored text := (SELECT state FROM recap_months WHERE month = OLD.month);
 BEGIN
