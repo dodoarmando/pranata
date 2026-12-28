@@ -20,7 +20,7 @@ use crate::{
 /// How the title of a village secretary's Position begins. It has no kind of its
 /// own among the Positions.
 const SECRETARY: &str = "sekretaris";
-/// The title on the paper while nobody is the village secretary.
+/// The title on the paper while there is no such Position.
 const SECRETARY_TITLE: &str = "Sekretaris Desa";
 
 /// An Official who can sign, by the active Tenure they sign under.
@@ -135,7 +135,10 @@ pub(super) async fn signatures(
             Some(signer) => signer.into(),
             None => unnamed(village_head_title(db).await?),
         },
-        secretary.map_or_else(|| unnamed(SECRETARY_TITLE.to_owned()), Into::into),
+        match secretary {
+            Some(signer) => signer.into(),
+            None => unnamed(secretary_title(db).await?),
+        },
     ])
 }
 
@@ -145,4 +148,18 @@ async fn village_head_title(db: &PgPool) -> anyhow::Result<String> {
         .fetch_one(db)
         .await
         .context("reading the title of the village head")
+}
+
+/// What the Village calls its secretary.
+async fn secretary_title(db: &PgPool) -> anyhow::Result<String> {
+    let title = sqlx::query_scalar!(
+        r#"SELECT name AS "name!" FROM positions
+           WHERE kind = 'other' AND is_active AND starts_with(lower(name), $1)
+           ORDER BY position, id LIMIT 1"#,
+        SECRETARY
+    )
+    .fetch_optional(db)
+    .await
+    .context("reading the title of the village secretary")?;
+    Ok(title.unwrap_or_else(|| SECRETARY_TITLE.to_owned()))
 }
