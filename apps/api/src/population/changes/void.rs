@@ -23,7 +23,7 @@ use crate::{
         access::Mode,
         families::{
             Person, ResidentState, StoredFamily, StoredMember,
-            check::{check_rt, free_text, valid},
+            check::{MEMBERS_MAX, check_rt, free_text, valid},
             store::{apart, lock_all, read, record_family, record_resident, touch},
         },
         lists::Relationship,
@@ -79,10 +79,11 @@ pub async fn void_change(
     for rt in change.returned_to(&families) {
         check_rt(&mut tx, rt, &mut errors).await?;
     }
+    let mut steps = change.back(&families)?;
+    check_fits(&steps, &mut errors);
     valid(errors)?;
     lock_all(&mut tx, &ids).await?;
 
-    let mut steps = change.back(&families)?;
     settle_heads(&mut steps, &input.relationships)?;
     make_room(&mut steps);
     write_people(&mut tx, &steps, clock.today).await?;
@@ -425,6 +426,21 @@ async fn relied_on(
         }
     }
     Ok(last)
+}
+
+/// With whoever returns, their Family still fits on the form.
+fn check_fits(steps: &[Step], errors: &mut Vec<FieldError>) {
+    let mut returning = steps.iter().filter(|step| {
+        let before = step.before.map(|(before, _)| before.family);
+        before != Some(step.after.family)
+    });
+    let is_full = |family: FamilyId| {
+        let on_card = steps.iter().filter(|step| step.after.family == family);
+        on_card.count() > MEMBERS_MAX
+    };
+    if returning.any(|step| is_full(step.after.family)) {
+        errors.push(invalid("members", "too_many_items"));
+    }
 }
 
 /// See that everyone lives in a Family with one head. When what is stored does
