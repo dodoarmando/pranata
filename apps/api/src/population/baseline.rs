@@ -3,7 +3,6 @@
 //! is recapped, so that this month opens with it like every later one with the
 //! month before.
 
-use super::summaries::{LOCKED, Summary, UNLOCKED};
 use std::collections::{BTreeMap, HashMap};
 
 use anyhow::Context;
@@ -22,10 +21,11 @@ use super::{
     lists::{Citizenship, Sex},
     recap::stored::store_people,
     state,
+    summaries::{self, LOCKED, Summary, UNLOCKED},
 };
 use crate::{
     ApiError,
-    audit::{self, AuditAction, FieldChange, NewAuditEntry},
+    audit::{AuditAction, FieldChange},
     ids::{FamilyId, ResidentId, UserId},
 };
 
@@ -412,14 +412,14 @@ async fn record(
     summary: Summary,
     changes: Vec<FieldChange>,
 ) -> anyhow::Result<()> {
-    audit::record(
+    summaries::record(
         conn,
-        NewAuditEntry {
-            actor: Some(actor),
+        summaries::Entry {
+            actor,
             action: AuditAction::Update,
             object_type: "baseline",
             object_id: "1".to_owned(),
-            summary: summary.text().to_owned(),
+            summary,
             changes,
             residents: &[],
         },

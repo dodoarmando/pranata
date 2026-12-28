@@ -1,0 +1,106 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.seq, c.kind, c.happened_on, c.place, c.record_correction,\n                  c.voided_at IS NOT NULL AS \"voided!\",\n                  CASE WHEN r.state_before = $3 THEN r.family_before END AS before,\n                  CASE WHEN r.state_after = $3 THEN r.family_after END AS after,\n                  COALESCE(\n                      (SELECT f.rt_after FROM population_change_families f\n                       WHERE f.change_id = c.id AND f.family_id = r.family_after),\n                      (SELECT f.rt_after FROM population_change_families f\n                       JOIN population_changes earlier ON earlier.id = f.change_id\n                       WHERE f.family_id = r.family_after\n                         AND (earlier.happened_on, earlier.seq) < (c.happened_on, c.seq)\n                         AND (earlier.voided_at IS NULL\n                              OR (earlier.seq < c.seq AND earlier.void_seq > c.seq))\n                       ORDER BY earlier.happened_on DESC, earlier.seq DESC LIMIT 1),\n                      (SELECT f.rt_before FROM population_change_families f\n                       JOIN population_changes later ON later.id = f.change_id\n                       WHERE f.family_id = r.family_after AND f.rt_before IS NOT NULL\n                         AND (later.happened_on, later.seq) > (c.happened_on, c.seq)\n                         AND later.voided_at IS NULL\n                       ORDER BY later.happened_on, later.seq LIMIT 1),\n                      (SELECT rt_id FROM families WHERE id = r.family_after)\n                  ) AS \"rt_id!\"\n           FROM population_change_residents r\n           JOIN population_changes c ON c.id = r.change_id\n           WHERE r.resident_id = $1 AND c.kind <> $2\n             AND (r.family_before, r.state_before)\n                 IS DISTINCT FROM (r.family_after, r.state_after)\n           ORDER BY c.happened_on, c.seq",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "seq",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "seq"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "happened_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "happened_on"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "place",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "place"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "record_correction",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "record_correction"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "voided!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "before",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "after",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "rt_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "f20b5b5274a5a8e502c623a59a177c83ff146347525d6b23f586a84bf6877218"
+}

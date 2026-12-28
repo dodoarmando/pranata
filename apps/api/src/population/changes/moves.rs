@@ -1,7 +1,6 @@
 //! An Internal Move: Families go to another RT of the Village, because they moved
 //! or because the region tree changed. Their people go along.
 
-use crate::population::summaries::{MOVE, Summary};
 use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
@@ -23,6 +22,7 @@ use crate::{
             check::{ADDRESS_MAX, check_rt, free_text, valid},
         },
         recap::ChangeKind,
+        summaries::{MOVE, Summary},
     },
     writes::invalid,
 };

@@ -1,6 +1,5 @@
 //! A Death: someone is no longer in the Village, and stays recorded.
 
-use crate::population::summaries::{DEATH, Summary};
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 use time::{Date, OffsetDateTime};
@@ -20,6 +19,7 @@ use crate::{
             family_of,
         },
         recap::ChangeKind,
+        summaries::{DEATH, Summary},
     },
 };
 

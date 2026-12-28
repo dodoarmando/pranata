@@ -1,11 +1,20 @@
 //! Every summary of an Audit Entry about the population (D-69), each with what
-//! a history calls it (D-94). The writers take a [`Summary`], which only this
-//! list makes, so none can be recorded without its words.
+//! a history calls it (D-94). [`record`] writes every such entry and takes a
+//! [`Summary`], which only this list makes, so none can be recorded without its
+//! words.
+
+use sqlx::PgConnection;
+
+use crate::{
+    audit::{self, AuditAction, FieldChange, NewAuditEntry},
+    ids::{ResidentId, UserId},
+};
 
 /// One summary. None says whose it is.
 #[derive(Debug, Clone, Copy)]
 pub struct Summary {
     text: &'static str,
+    /// In Indonesian, for the person it is about.
     words: &'static str,
 }
 
@@ -15,12 +24,6 @@ impl Summary {
     pub const fn text(self) -> &'static str {
         self.text
     }
-
-    /// In Indonesian, for the person it is about.
-    #[must_use]
-    pub const fn words(self) -> &'static str {
-        self.words
-    }
 }
 
 /// The words for `text`, or `None` for one of another release.
@@ -29,6 +32,38 @@ pub fn words(text: &str) -> Option<&'static str> {
     ALL.iter()
         .find(|summary| summary.text == text)
         .map(|summary| summary.words)
+}
+
+/// An entry about the population, as [`NewAuditEntry`] has it.
+pub(super) struct Entry<'a> {
+    pub(super) actor: UserId,
+    pub(super) action: AuditAction,
+    pub(super) object_type: &'a str,
+    pub(super) object_id: String,
+    pub(super) summary: Summary,
+    pub(super) changes: Vec<FieldChange>,
+    pub(super) residents: &'a [ResidentId],
+}
+
+/// Append an entry, with the transaction that carries the change.
+///
+/// # Errors
+/// Fails when the insert fails.
+pub(super) async fn record(conn: &mut PgConnection, entry: Entry<'_>) -> anyhow::Result<()> {
+    audit::record(
+        conn,
+        NewAuditEntry {
+            actor: Some(entry.actor),
+            action: entry.action,
+            object_type: entry.object_type,
+            object_id: entry.object_id,
+            summary: entry.summary.text.to_owned(),
+            changes: entry.changes,
+            residents: entry.residents,
+        },
+    )
+    .await?;
+    Ok(())
 }
 
 macro_rules! summaries {
@@ -101,4 +136,31 @@ summaries! {
     PRINTED_MUTATIONS: "Printed a Mutation Register", "Dicetak: Buku mutasi penduduk";
     PRINTED_REGISTER: "Printed a Resident Register", "Dicetak: Buku induk penduduk";
     PRINTED_STAYS: "Printed a Temporary Stay Register", "Dicetak: Buku penduduk sementara";
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    /// An entry built anywhere else could hold a summary without words.
+    #[test]
+    fn only_this_file_builds_an_entry() {
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut folders = vec![source.join("population"), source.join("http/population")];
+        let mut building = Vec::new();
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(folder).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    folders.push(path);
+                } else if std::fs::read_to_string(&path)
+                    .unwrap()
+                    .contains("NewAuditEntry")
+                {
+                    building.push(path);
+                }
+            }
+        }
+        assert_eq!(building, [source.join("population/summaries.rs")]);
+    }
 }

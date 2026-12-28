@@ -1,6 +1,5 @@
 //! Recording the Families of a file that are ready, in one step (D-79).
 
-use crate::population::summaries::IMPORTED;
 use anyhow::Context;
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
@@ -17,7 +16,7 @@ use super::{
 };
 use crate::{
     ApiError,
-    audit::{self, AuditAction, FieldChange, NewAuditEntry},
+    audit::{AuditAction, FieldChange},
     ids::{ResidentId, UserId},
     population::{
         access::Mode,
@@ -26,6 +25,7 @@ use crate::{
         numbers::Number16,
         progress::touch_rt,
         state,
+        summaries::{self, IMPORTED},
     },
 };
 
@@ -108,14 +108,14 @@ async fn record(
     residents: &[ResidentId],
 ) -> Result<(), ApiError> {
     let created = |field, value: Value| FieldChange::plain(field, Value::Null, value);
-    audit::record(
+    summaries::record(
         conn,
-        NewAuditEntry {
-            actor: Some(actor),
+        summaries::Entry {
+            actor,
             action: AuditAction::Import,
             object_type: "resident_import",
             object_id: Uuid::new_v4().to_string(),
-            summary: IMPORTED.text().to_owned(),
+            summary: IMPORTED,
             changes: vec![
                 created("layout", layout.as_str().into()),
                 created("families", count(families).into()),

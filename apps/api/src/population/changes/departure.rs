@@ -1,7 +1,6 @@
 //! A Departure: a whole Family or some of its members move out of the Village,
 //! and stay recorded.
 
-use crate::population::summaries::{DEPARTURE, Summary};
 use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
@@ -22,6 +21,7 @@ use crate::{
             check::{free_text, valid},
         },
         recap::ChangeKind,
+        summaries::{DEPARTURE, Summary},
     },
     writes::invalid,
 };

@@ -2,7 +2,6 @@
 //! is there. Who once lived here gets their record back, and so does a Family
 //! that nobody lives in any more.
 
-use crate::population::summaries::{ARRIVAL, Summary};
 use std::collections::HashMap;
 
 use anyhow::Context;
@@ -33,6 +32,7 @@ use crate::{
             store::{free_place, lock_all, read},
         },
         recap::ChangeKind,
+        summaries::{ARRIVAL, Summary},
     },
     writes::invalid,
 };

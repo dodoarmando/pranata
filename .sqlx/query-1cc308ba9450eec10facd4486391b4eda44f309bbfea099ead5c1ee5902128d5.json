@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT c.seq, c.happened_on, c.void_seq, f.family_id, f.rt_after AS rt_id\n         FROM population_change_families f\n         JOIN population_changes c ON c.id = f.change_id\n         WHERE f.family_id = ANY($1) AND c.kind = $2",
+  "query": "SELECT c.seq, c.happened_on, c.record_correction, c.void_seq, f.family_id,\n                f.rt_after AS rt_id\n         FROM population_change_families f\n         JOIN population_changes c ON c.id = f.change_id\n         WHERE f.family_id = ANY($1) AND c.kind = $2",
   "describe": {
     "columns": [
       {
@@ -27,6 +27,17 @@
       },
       {
         "ordinal": 2,
+        "name": "record_correction",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "record_correction"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
         "name": "void_seq",
         "type_info": "Int8",
         "origin": {
@@ -37,7 +48,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "family_id",
         "type_info": "Uuid",
         "origin": {
@@ -48,7 +59,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "rt_id",
         "type_info": "Uuid",
         "origin": {
@@ -68,10 +79,11 @@
     "nullable": [
       false,
       false,
+      false,
       true,
       false,
       false
     ]
   },
-  "hash": "f3ef8864499771ad547fbcf77b723157df571aba11247773d44d8734487ed7d7"
+  "hash": "1cc308ba9450eec10facd4486391b4eda44f309bbfea099ead5c1ee5902128d5"
 }

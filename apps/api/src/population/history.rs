@@ -167,34 +167,6 @@ mod tests {
         }
     }
 
-    /// The writers can only pass a summary of the list; this holds for the
-    /// entries that are built by hand.
-    #[test]
-    fn no_entry_is_written_with_a_summary_of_its_own() {
-        let mut folders = vec![std::path::PathBuf::from(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/src/population"
-        ))];
-        let mut seen = 0;
-        while let Some(folder) = folders.pop() {
-            for entry in std::fs::read_dir(folder).unwrap() {
-                let path = entry.unwrap().path();
-                if path.is_dir() {
-                    folders.push(path);
-                    continue;
-                }
-                let source = std::fs::read_to_string(&path).unwrap();
-                for line in source.lines().map(str::trim) {
-                    if let Some(value) = line.strip_prefix("summary: ") {
-                        assert!(!value.starts_with(['"', 'f']), "{}: {line}", path.display());
-                    }
-                }
-                seen += 1;
-            }
-        }
-        assert!(seen > 20, "{seen}");
-    }
-
     #[test]
     fn an_entry_of_a_newer_release_is_still_told() {
         assert_eq!(

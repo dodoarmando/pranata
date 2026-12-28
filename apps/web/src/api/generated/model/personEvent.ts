@@ -20,6 +20,8 @@ export interface PersonEvent {
      * @nullable
      */
   place?: string | null;
+  /** Someone was missing in the records, or should never have been there. */
+  record_correction: boolean;
   /** The change was wrong and what it did was put back. */
   voided: boolean;
 }

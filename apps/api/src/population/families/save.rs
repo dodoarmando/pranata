@@ -6,10 +6,6 @@
 //! Whoever changes a member holds the member's Family. Each write also marks
 //! the RTs it touched ([`touch_rt`]).
 
-use crate::population::summaries::{
-    CREATED_FAMILY, CREATED_RESIDENT, DELETED_FAMILY, DELETED_RESIDENT, MOVED, REORDERED,
-    UPDATED_FAMILY, UPDATED_RESIDENT,
-};
 use std::collections::{HashMap, HashSet};
 
 use anyhow::Context;
@@ -38,8 +34,17 @@ use crate::{
     error::ProblemAbout,
     ids::{ChangeId, FamilyId, ResidentId, UserId},
     population::{
-        access::Mode, changes::Now, lists::Relationship, numbers::Number16, progress::touch_rt,
-        recap::ChangeKind, state,
+        access::Mode,
+        changes::Now,
+        lists::Relationship,
+        numbers::Number16,
+        progress::touch_rt,
+        recap::ChangeKind,
+        state,
+        summaries::{
+            CREATED_FAMILY, CREATED_RESIDENT, DELETED_FAMILY, DELETED_RESIDENT, MOVED, REORDERED,
+            UPDATED_FAMILY, UPDATED_RESIDENT,
+        },
     },
     writes::invalid,
 };

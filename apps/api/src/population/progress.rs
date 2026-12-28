@@ -1,7 +1,6 @@
 //! How far each RT is with its first data (D-84), and the tick that it was
 //! checked on paper (D-77).
 
-use super::summaries::{CHECKED_RT, CLEARED_RT_CHECK};
 use anyhow::Context;
 use serde::Serialize;
 use sqlx::{PgConnection, PgPool};
@@ -9,10 +8,17 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::{Place, access::Mode, families::snapshot, numbers::Number16, places, state};
+use super::{
+    Place,
+    access::Mode,
+    families::snapshot,
+    numbers::Number16,
+    places, state,
+    summaries::{self, CHECKED_RT, CLEARED_RT_CHECK},
+};
 use crate::{
     ApiError,
-    audit::{self, AuditAction, NewAuditEntry},
+    audit::AuditAction,
     ids::{FamilyId, RegionUnitId, UserId},
 };
 
@@ -300,14 +306,14 @@ pub async fn set_check(
         }
         CLEARED_RT_CHECK
     };
-    audit::record(
+    summaries::record(
         &mut tx,
-        NewAuditEntry {
-            actor: Some(actor),
+        summaries::Entry {
+            actor,
             action: AuditAction::Update,
             object_type: "rt_check",
             object_id: rt.0.to_string(),
-            summary: summary.text().to_owned(),
+            summary,
             changes: Vec::new(),
             residents: &[],
         },

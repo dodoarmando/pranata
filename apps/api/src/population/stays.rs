@@ -2,9 +2,6 @@
 //! Residents of it. They are recorded before the lock and after it, are never
 //! deleted, and no count of the population reads them.
 
-use super::summaries::{
-    CORRECTED_STAY, ENDED_STAY, RECORDED_STAY, REVEALED_STAY, Summary, VOIDED_STAY,
-};
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -25,10 +22,13 @@ use super::{
     numbers::IdentityNumber,
     search::{check_text, cleaned, on_page, prepare},
     state,
+    summaries::{
+        self, CORRECTED_STAY, ENDED_STAY, RECORDED_STAY, REVEALED_STAY, Summary, VOIDED_STAY,
+    },
 };
 use crate::{
     ApiError, FieldError,
-    audit::{self, AuditAction, FieldChange, NewAuditEntry},
+    audit::{self, AuditAction, FieldChange},
     content::{iso_date, iso_date_opt},
     ids::{StayId, UserId},
     writes::invalid,
@@ -774,14 +774,14 @@ async fn record(
     summary: Summary,
     changes: Vec<FieldChange>,
 ) -> Result<(), ApiError> {
-    audit::record(
+    summaries::record(
         conn,
-        NewAuditEntry {
-            actor: Some(actor),
+        summaries::Entry {
+            actor,
             action,
             object_type: "temporary_stay",
             object_id: id.0.to_string(),
-            summary: summary.text().to_owned(),
+            summary,
             changes,
             residents: &[],
         },

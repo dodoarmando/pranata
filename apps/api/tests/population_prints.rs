@@ -826,7 +826,8 @@ async fn a_life_of_changes(v: &Village) -> Value {
 
 fn event(kind: &str, happened_on: &str, place: &str, voided: bool) -> Value {
     json!({
-        "kind": kind, "happened_on": happened_on, "place": place, "voided": voided,
+        "kind": kind, "happened_on": happened_on, "place": place, "record_correction": false,
+        "voided": voided,
     })
 }
 
@@ -916,4 +917,44 @@ async fn a_persons_print_shows_their_events_and_nobody_else(pool: PgPool) {
         assert!(text.contains(expected), "{expected} is missing: {text}");
     }
     assert_golden("resident-record-events", &reply.bytes);
+}
+
+/// Someone who was missing in the records did not arrive, and who should never
+/// have been there did not leave (D-80).
+#[sqlx::test]
+async fn an_event_that_corrects_the_records_says_so(pool: PgPool) {
+    let v = Village::new(pool).await;
+    let mut arrival = v.arrival(2, "2026-11-10").await;
+    arrival["header"]["record_correction"] = true.into();
+    let arrival = v.record("arrivals", &arrival).await;
+    let tini = &arrival["people"][0]["id"];
+    let family = json!({"id": arrival["families"][0]["family"]["id"]});
+    let mut departure = v.departure(&family, "2026-11-12").await;
+    departure["header"]["record_correction"] = true.into();
+    let departure = v.record("departures", &departure).await;
+
+    let path = format!("{RESIDENTS}/{}", tini.as_str().unwrap());
+    let events = v.h.get(&path, &v.admin).await.body["events"].clone();
+    let marks: Vec<&Value> = events
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|event| &event["record_correction"])
+        .collect();
+    assert_eq!(marks, [true, true]);
+    let print = record_of(&v.h, &v.admin, tini).await;
+    assert_eq!(
+        events_on_paper(&text_of(&print)),
+        [
+            "10-11-2026 Kedatangan (koreksi pencatatan) Dari Dumai",
+            "12-11-2026 Kepindahan (koreksi pencatatan) Ke Pekanbaru",
+        ]
+    );
+
+    v.voided(&departure).await;
+    let print = record_of(&v.h, &v.admin, tini).await;
+    assert_eq!(
+        events_on_paper(&text_of(&print))[1],
+        "12-11-2026 Kepindahan (koreksi pencatatan, dibatalkan) Ke Pekanbaru"
+    );
 }

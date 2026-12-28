@@ -8,7 +8,6 @@
 //! meanwhile. It still locks the RT and then the Families, by id, as every
 //! writer of them does.
 
-use super::summaries::{Summary, UPDATED_RESIDENT};
 use std::collections::{BTreeSet, HashMap};
 
 use anyhow::Context;
@@ -32,10 +31,11 @@ use super::{
     numbers::Number16,
     recap::ChangeKind,
     state,
+    summaries::{self, Summary, UPDATED_RESIDENT},
 };
 use crate::{
     ApiError, FieldError,
-    audit::{self, AuditAction, FieldChange, NewAuditEntry},
+    audit::{self, AuditAction, FieldChange},
     content::iso_date,
     error::ProblemAbout,
     ids::{ChangeId, FamilyId, ResidentId, UserId},
@@ -526,14 +526,14 @@ async fn audit_change(
     summary: Summary,
     moved: &[ResidentId],
 ) -> Result<(), ApiError> {
-    audit::record(
+    summaries::record(
         conn,
-        NewAuditEntry {
-            actor: Some(actor),
+        summaries::Entry {
+            actor,
             action,
             object_type: "population_change",
             object_id: id.0.to_string(),
-            summary: summary.text().to_owned(),
+            summary,
             changes: Vec::new(),
             residents: moved,
         },

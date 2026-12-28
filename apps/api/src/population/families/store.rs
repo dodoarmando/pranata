@@ -1,6 +1,5 @@
 //! How a Family, its members and their Audit Entries are stored.
 
-use crate::population::summaries::Summary;
 use anyhow::Context;
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 use time::Date;
@@ -13,13 +12,14 @@ use super::{
 };
 use crate::{
     ApiError,
-    audit::{self, AuditAction, FieldChange, NewAuditEntry},
+    audit::{AuditAction, FieldChange},
     ids::{FamilyId, RegionUnitId, ResidentId, UserId},
     population::{
         lists::{
             Citizenship, Education, MaritalStatus, Occupation, Reads, Relationship, Religion, Sex,
         },
         numbers::Number16,
+        summaries::{self, Summary},
     },
 };
 
@@ -323,14 +323,14 @@ pub(in crate::population) async fn record_family(
     changes: Vec<FieldChange>,
     residents: &[ResidentId],
 ) -> Result<(), ApiError> {
-    audit::record(
+    summaries::record(
         conn,
-        NewAuditEntry {
-            actor: Some(actor),
+        summaries::Entry {
+            actor,
             action,
             object_type: "family",
             object_id: id.0.to_string(),
-            summary: summary.text().to_owned(),
+            summary,
             changes,
             residents,
         },
@@ -349,14 +349,14 @@ pub(in crate::population) async fn record_resident(
     summary: Summary,
     changes: Vec<FieldChange>,
 ) -> Result<(), ApiError> {
-    audit::record(
+    summaries::record(
         conn,
-        NewAuditEntry {
-            actor: Some(actor),
+        summaries::Entry {
+            actor,
             action,
             object_type: "resident",
             object_id: id.0.to_string(),
-            summary: summary.text().to_owned(),
+            summary,
             changes,
             residents: &[id],
         },

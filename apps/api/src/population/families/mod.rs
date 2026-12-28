@@ -2,8 +2,6 @@
 //! with its members as one thing: one write path, one `updated_at`, one form.
 //! Here are its types and how it is read; [`save`] tells how writers lock.
 
-use super::events::{self, PersonEvent};
-use super::summaries::{REVEALED_FAMILY, REVEALED_RESIDENT};
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
@@ -12,9 +10,11 @@ use utoipa::ToSchema;
 
 use super::{
     Place,
+    events::{self, PersonEvent},
     lists::{Citizenship, Education, MaritalStatus, Reads, Relationship, Religion, Sex},
     numbers::{self, Number16},
     places,
+    summaries::{REVEALED_FAMILY, REVEALED_RESIDENT},
 };
 use crate::{
     ApiError,
