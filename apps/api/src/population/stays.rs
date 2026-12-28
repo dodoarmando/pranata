@@ -169,7 +169,7 @@ pub struct StayNumber {
 #[derive(Debug, Default, Deserialize, ToSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct StayFilter {
-    /// Part of the guest's name, at most 100 characters. No number finds them.
+    /// Part of the name of who stays, at most 100 characters. No number finds them.
     pub text: Option<String>,
     /// The year they arrived in, from 1900 to this one.
     pub year: Option<i32>,
@@ -674,11 +674,11 @@ pub async fn search(db: &PgPool, today: Date, input: &StaySearch) -> Result<Stay
 }
 
 /// The stays of the register from `first` to `last`: everyone who arrived then,
-/// in that order, but the voided ones.
+/// in that order, but the voided ones. With their ids, in the same order.
 pub(super) async fn arrived_between(
     conn: &mut PgConnection,
     (first, last): (Date, Date),
-) -> anyhow::Result<Vec<Stay>> {
+) -> anyhow::Result<(Vec<Uuid>, Vec<Stay>)> {
     let ids = sqlx::query_scalar!(
         "SELECT id FROM temporary_stays
          WHERE arrived_on BETWEEN $1 AND $2 AND voided_at IS NULL
@@ -690,7 +690,7 @@ pub(super) async fn arrived_between(
     .await
     .context("reading which stays the register has")?;
     let stays = read(conn, &ids).await?;
-    Ok(stays.into_iter().map(|stored| stored.stay).collect())
+    Ok((ids, stays.into_iter().map(|stored| stored.stay).collect()))
 }
 
 /// `stays` in the order given.
@@ -764,7 +764,7 @@ async fn standing(conn: &mut PgConnection, id: StayId) -> Result<StoredStay, Api
     Ok(stored)
 }
 
-/// Append an entry about a stay. Its guest is no Resident, so it is in nobody's
+/// Append an entry about a stay. Who stays is no Resident, so it is in nobody's
 /// history, and the summary never says whose it is (D-69).
 async fn record(
     conn: &mut PgConnection,

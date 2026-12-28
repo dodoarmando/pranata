@@ -75,7 +75,7 @@ pub async fn create_stay(
     )
 }
 
-/// Find Temporary Stays by the name of the guest, the year they arrived in and
+/// Find Temporary Stays by the name of who stays, the year they arrived in and
 /// whether they are still here, identity numbers masked. The search is in the
 /// body, so that no address holds a name.
 ///

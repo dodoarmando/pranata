@@ -57,7 +57,7 @@ impl std::fmt::Debug for Number16 {
     }
 }
 
-/// The number of whatever document the guest of a Temporary Stay showed: a NIK,
+/// The number of whatever document the person of a Temporary Stay showed: a NIK,
 /// a passport or another. Debug prints it masked, as [`Number16`] does.
 #[derive(Clone, PartialEq, Eq)]
 pub struct IdentityNumber(String);

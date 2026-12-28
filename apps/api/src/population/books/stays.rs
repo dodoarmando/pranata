@@ -2,7 +2,7 @@
 //! that order, with every identity number in full. It is never stored.
 
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 use sqlx::PgPool;
 use time::Date;
 use utoipa::ToSchema;
@@ -51,7 +51,7 @@ pub async fn print_register(
     let year = input.year;
     let days = days_of(year, today)?;
     let mut tx = snapshot(db).await?;
-    let stays = arrived_between(&mut tx, days).await?;
+    let (ids, stays) = arrived_between(&mut tx, days).await?;
     drop(tx);
 
     let title = "Buku Penduduk Sementara".to_owned();
@@ -73,7 +73,11 @@ pub async fn print_register(
         actor,
         PrintRecord {
             kind: "stay_register",
-            filter: vec![FieldChange::plain("year", Value::Null, year.into())],
+            filter: vec![
+                FieldChange::plain("year", Value::Null, year.into()),
+                // Who was on it, as B.1 lists its Residents (D-88).
+                FieldChange::plain("stay_ids", Value::Null, json!(ids)),
+            ],
             full_numbers: true,
             // None of them is a Resident.
             residents: &[],
@@ -110,7 +114,8 @@ fn cells((number, stay): (usize, &Stay)) -> Vec<String> {
             .map_or_default(|number| number.as_str().to_owned()),
         listed([
             text(&stay.birth_place),
-            born.or_else(|| stay.age.map(|age| format!("{age} tahun")))
+            // The number stays on the line of its word.
+            born.or_else(|| stay.age.map(|age| format!("{age}\u{a0}tahun")))
                 .unwrap_or_default(),
         ]),
         stay.occupation
@@ -248,7 +253,7 @@ mod tests {
                 "L",
                 "",
                 "",
-                "0 tahun",
+                "0\u{a0}tahun",
                 "-",
                 "WNI",
                 "",
@@ -378,11 +383,11 @@ mod tests {
     /// A long register is laid out in parts, which must read as one.
     #[tokio::test]
     async fn a_register_in_parts_reads_as_one() {
-        let guest = |number| Stay {
+        let stay = |number| Stay {
             name: format!("Tamu {number:03}"),
             ..plain()
         };
-        let stays: Vec<Stay> = (1..=500).map(guest).collect();
+        let stays: Vec<Stay> = (1..=500).map(stay).collect();
         let print = register(&stays, Paper::F4);
         assert!(print.parts.len() > 2, "{} parts", print.parts.len());
         let pdf = Printer::new().unwrap().render(print).await.unwrap();

@@ -14,7 +14,7 @@ export interface StayFilter {
   /** Only those who have not left. A voided stay is none of them. */
   still_here?: boolean;
   /**
-     * Part of the guest's name, at most 100 characters. No number finds them.
+     * Part of the name of who stays, at most 100 characters. No number finds them.
      * @nullable
      */
   text?: string | null;

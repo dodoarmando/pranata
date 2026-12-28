@@ -11,8 +11,8 @@ tanggal Pergi
 tanggal Ket
 L P Kebangsaan Keturunan
 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
-1 Budi Santoso L 9999991203800009 Dumai, 34 tahun - WNI Dumai Mengunjungi keluarga Wagiyem 01-01-2026 09-01-2026
-2 Tarno L 34 tahun - WNI Wagiyem 01-01-2026
+1 Budi Santoso L 9999991203800009 Dumai, 34 tahun - WNI Dumai Mengunjungi keluarga Wagiyem 01-01-2026 09-01-2026
+2 Tarno L 34 tahun - WNI Wagiyem 01-01-2026
 3 Hana Lee P 99P1234567 Busan, 01-02-1975 Peneliti Korea Selatan Pekanbaru Penelitian Sutrisno, Jl. Melati 7 20-11-2026 Membawa surat izin
 
 Mengetahui,

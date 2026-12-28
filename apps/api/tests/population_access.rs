@@ -261,7 +261,7 @@ async fn request(h: &Harness, operation: &str, stored: &Stored) -> (Value, Value
     }
 }
 
-/// As [`request`], for the operations on Temporary Stays: a guest shows the NIK of
+/// As [`request`], for the operations on Temporary Stays: who stays shows the NIK of
 /// Sutrisno.
 async fn stay_request(h: &Harness, operation: &str) -> (Value, Value) {
     let mut stay = json!({

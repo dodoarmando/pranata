@@ -4288,7 +4288,7 @@ export const usePrintStayRegister = <TError = ErrorType<Problem>,
  * # Errors
  * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
  * `permission_denied`; 422 `validation_failed`.
- * @summary Find Temporary Stays by the name of the guest, the year they arrived in and
+ * @summary Find Temporary Stays by the name of who stays, the year they arrived in and
 whether they are still here, identity numbers masked. The search is in the
 body, so that no address holds a name.
  */
@@ -4345,7 +4345,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * # Errors
  * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
  * `permission_denied`; 422 `validation_failed`.
- * @summary Find Temporary Stays by the name of the guest, the year they arrived in and
+ * @summary Find Temporary Stays by the name of who stays, the year they arrived in and
 whether they are still here, identity numbers masked. The search is in the
 body, so that no address holds a name.
  */
