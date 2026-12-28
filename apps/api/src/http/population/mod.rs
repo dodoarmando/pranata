@@ -24,9 +24,11 @@ use crate::{
 };
 
 mod baseline;
+mod books;
 mod changes;
 mod families;
 mod import;
+mod months;
 mod progress;
 mod residents;
 
@@ -106,9 +108,11 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(get_population_status))
         .routes(routes!(get_population_lists))
         .merge(baseline::router())
+        .merge(books::router())
         .merge(changes::router())
         .merge(families::router())
         .merge(import::router())
+        .merge(months::router())
         .merge(progress::router())
         .merge(residents::router())
         // Stays last, so it covers every route above.

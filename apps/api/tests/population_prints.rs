@@ -7,23 +7,13 @@ use axum::http::{StatusCode, header};
 use common::{assert_golden, pdf_text};
 use population_harness::{
     CARD, FAMILIES, Harness, Reply, SUTRISNO, Session, WAGIYEM, add, assert_problem, child, family,
+    invented_village, prints, text_of,
 };
 use pranata::access::Permission;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use time::Duration;
 use uuid::Uuid;
-
-/// The dataset's own Village name may not appear in this repository.
-async fn invented_village(h: &Harness) {
-    sqlx::query(
-        "UPDATE village SET name = 'Contoh', district = 'Contoh Hilir',
-         regency = 'Kabupaten Contoh'",
-    )
-    .execute(&h.pool)
-    .await
-    .unwrap();
-}
 
 async fn print(h: &Harness, session: &Session, rt: &Value, paper: &str) -> Reply {
     let path = format!(
@@ -259,17 +249,6 @@ async fn toddlers(h: &Harness, session: &Session) -> Value {
     example
 }
 
-/// Every print's entry: which one, its changes and whom it names.
-async fn prints(h: &Harness) -> Vec<(String, String, Value, Vec<Uuid>)> {
-    sqlx::query_as(
-        "SELECT object_id, summary, changes, resident_ids FROM audit_entries
-         WHERE action = 'print' ORDER BY id",
-    )
-    .fetch_all(&h.pool)
-    .await
-    .unwrap()
-}
-
 async fn ids_of(h: &Harness, names: &[&str]) -> Vec<Uuid> {
     let mut ids: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM residents WHERE name = ANY($1)")
         .bind(names)
@@ -279,11 +258,6 @@ async fn ids_of(h: &Harness, names: &[&str]) -> Vec<Uuid> {
     ids.sort();
     assert_eq!(ids.len(), names.len());
     ids
-}
-
-fn text_of(reply: &Reply) -> String {
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
-    pdf_text(&reply.bytes).join("\n")
 }
 
 /// Six digits in a row are a whole number or what a masked one shows.

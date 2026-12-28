@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT recap FROM recap_months WHERE month = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "recap",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "recap_months",
+            "name": "recap"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "5f007012ec7c246216c8897d87d61f2dc011fc090860e11015f5bcc04ea9e89a"
+}

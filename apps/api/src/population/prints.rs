@@ -74,7 +74,7 @@ pub struct Pdf {
 
 /// What the Audit Log keeps of one print.
 pub struct PrintRecord<'a> {
-    /// Which print: `check_list`, `resident_list` or `resident_record`.
+    /// Which print, as `summary` in [`record_print`] knows it.
     pub kind: &'static str,
     /// What was asked for.
     pub filter: Vec<FieldChange>,
@@ -97,6 +97,8 @@ pub async fn record_print(
         "check_list" => "Printed a Check List",
         "resident_list" => "Printed a resident list",
         "resident_record" => "Printed a resident's data",
+        "monthly_recap" => "Printed a Monthly Recap",
+        "mutation_register" => "Printed a Mutation Register",
         other => anyhow::bail!("no summary for the print {other}"),
     };
     let mut changes = print.filter;
@@ -209,7 +211,11 @@ pub async fn resident_list(
 }
 
 /// Append the entry once there is a paper to hand out, and before it leaves.
-async fn record(db: &PgPool, user: UserId, print: PrintRecord<'_>) -> anyhow::Result<()> {
+pub(super) async fn record(
+    db: &PgPool,
+    user: UserId,
+    print: PrintRecord<'_>,
+) -> anyhow::Result<()> {
     let mut tx = db.begin().await.context("starting transaction")?;
     record_print(&mut tx, user, print).await?;
     tx.commit().await.context("committing the print's entry")?;
@@ -276,7 +282,7 @@ async fn list_rows(
         .collect()
 }
 
-fn sex_letter(sex: Sex) -> &'static str {
+pub(super) fn sex_letter(sex: Sex) -> &'static str {
     match sex {
         Sex::Male => "L",
         Sex::Female => "P",

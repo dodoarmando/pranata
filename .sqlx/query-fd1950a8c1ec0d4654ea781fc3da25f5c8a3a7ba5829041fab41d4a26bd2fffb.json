@@ -1,0 +1,83 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, c.kind, c.happened_on, c.place, c.record_correction,\n                  (c.voided_at AT TIME ZONE v.time_zone)::date AS voided_on\n           FROM population_changes c JOIN village v ON v.id = 1\n           WHERE c.id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "happened_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "happened_on"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "place",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "place"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "record_correction",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "record_correction"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "voided_on",
+        "type_info": "Date",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      null
+    ]
+  },
+  "hash": "fd1950a8c1ec0d4654ea781fc3da25f5c8a3a7ba5829041fab41d4a26bd2fffb"
+}

@@ -4,6 +4,8 @@
 use time::Date;
 use uuid::Uuid;
 
+use super::ChangeKind;
+
 /// One line of the notes of a Hamlet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Note {
@@ -122,7 +124,20 @@ impl Note {
 }
 
 impl Event {
-    const fn word(self) -> &'static str {
+    /// What a change of `kind` did to someone whom it brought into the Village,
+    /// or took out of it.
+    #[must_use]
+    pub const fn of(kind: ChangeKind, enters: bool) -> Self {
+        match (enters, kind) {
+            (true, ChangeKind::Birth) => Self::Birth,
+            (true, _) => Self::Arrival,
+            (false, ChangeKind::Death) => Self::Death,
+            (false, _) => Self::Departure,
+        }
+    }
+
+    #[must_use]
+    pub const fn word(self) -> &'static str {
         match self {
             Self::Birth => "kelahiran",
             Self::Death => "kematian",
@@ -132,7 +147,8 @@ impl Event {
     }
 }
 
-fn written(date: Date) -> String {
+/// `DD-MM-YYYY`.
+pub(in crate::population) fn written(date: Date) -> String {
     let (year, month, day) = date.to_calendar_date();
     format!("{day:02}-{:02}-{year:04}", u8::from(month))
 }

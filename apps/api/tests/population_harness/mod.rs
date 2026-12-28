@@ -80,9 +80,38 @@ pub fn assert_problem(reply: &Reply, status: StatusCode, code: &str) {
     );
 }
 
+/// The dataset's own Village name may not appear in this repository.
+pub async fn invented_village(h: &Harness) {
+    sqlx::query(
+        "UPDATE village SET name = 'Contoh', district = 'Contoh Hilir',
+         regency = 'Kabupaten Contoh'",
+    )
+    .execute(&h.pool)
+    .await
+    .unwrap();
+}
+
+/// Every print's entry: which one, its changes and whom it names.
+pub async fn prints(h: &Harness) -> Vec<(String, String, Value, Vec<Uuid>)> {
+    sqlx::query_as(
+        "SELECT object_id, summary, changes, resident_ids FROM audit_entries
+         WHERE action = 'print' ORDER BY id",
+    )
+    .fetch_all(&h.pool)
+    .await
+    .unwrap()
+}
+
+/// What a print that must succeed says.
+pub fn text_of(reply: &Reply) -> String {
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    common::pdf_text(&reply.bytes).join("\n")
+}
+
 /// Every population operation of the API contract as `(method, path,
-/// operation id)`, path parameters filled with the nil UUID. Read from the
-/// document, so an endpoint added later is covered without editing a test.
+/// operation id)`, path parameters filled with the nil UUID and months with
+/// the clock's own. Read from the document, so an endpoint added later is
+/// covered without editing a test.
 pub fn population_operations() -> Vec<(Method, String, String)> {
     let document = serde_json::to_value(pranata::openapi::document()).unwrap();
     let mut operations = Vec::new();
@@ -93,7 +122,9 @@ pub fn population_operations() -> Vec<(Method, String, String)> {
         let filled: Vec<String> = path
             .split('/')
             .map(|part| {
-                if part.starts_with('{') {
+                if part == "{month}" {
+                    "2026-11".to_owned()
+                } else if part.starts_with('{') {
                     Uuid::nil().to_string()
                 } else {
                     part.to_owned()

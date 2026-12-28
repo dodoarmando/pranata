@@ -209,6 +209,11 @@ const WORDINGS: [
 	[/^Printed a Check List$/, () => only("Daftar periksa RT")],
 	[/^Printed a resident list$/, () => only("Daftar penduduk")],
 	[/^Printed a resident's data$/, () => only("Data dan riwayat warga")],
+	[
+		/^Printed a Monthly Recap$/,
+		() => only("Buku rekapitulasi jumlah penduduk"),
+	],
+	[/^Printed a Mutation Register$/, () => only("Buku mutasi penduduk")],
 	[/^Tenure ended$/, (kind) => only(`${kind}, diakhiri`)],
 	[/^\w+ tenure of (.+)$/, (kind, name = "") => ({ kind, name })],
 	[

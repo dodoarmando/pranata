@@ -3,8 +3,8 @@ mod population_harness;
 
 use axum::http::{Method, StatusCode, header};
 use population_harness::{
-    CARD, FAMILIES, Harness, Reply, SUTRISNO, WAGIYEM, add, assert_problem, child, family,
-    import_file, import_fixture, population_operations,
+    BASELINE, CARD, FAMILIES, Harness, Reply, SUTRISNO, WAGIYEM, add, assert_problem, child,
+    family, import_file, import_fixture, population_operations,
 };
 use pranata::{
     access::Permission,
@@ -53,6 +53,11 @@ const REQUIRED: &[(&str, Permission)] = &[
     ("listChanges", Permission::ResidentRead),
     ("getChange", Permission::ResidentRead),
     ("voidChange", Permission::ResidentWrite),
+    ("listMonths", Permission::ResidentRead),
+    ("getMonth", Permission::ResidentRead),
+    ("getSigners", Permission::ResidentRead),
+    ("printRecap", Permission::ResidentRead),
+    ("printMutations", Permission::ResidentRead),
 ];
 
 /// The only operations that may answer with a full NIK or family card number
@@ -156,9 +161,11 @@ async fn request(h: &Harness, operation: &str, stored: &Stored) -> (Value, Value
     let family = stored.form["id"].clone();
     let sutrisno = stored.form["members"][0]["id"].clone();
     match operation {
-        "getPopulationStatus" | "getPopulationLists" | "getPopulationProgress" | "getLockCheck" => {
-            (Value::Null, json!({}))
-        }
+        "getPopulationStatus"
+        | "getPopulationLists"
+        | "getPopulationProgress"
+        | "getLockCheck"
+        | "getSigners" => (Value::Null, json!({})),
         "lockBaseline" => {
             h.ready_to_lock().await;
             (Value::Null, json!({"first_month": "2026-11-01"}))
@@ -205,6 +212,15 @@ async fn request(h: &Harness, operation: &str, stored: &Stored) -> (Value, Value
         "printCheckList" => (stored.form["rt_id"].clone(), json!({"paper": "f4"})),
         "printResidents" => (Value::Null, json!({"filter": {}, "with_numbers": true})),
         "printResidentRecord" => (sutrisno, json!({"paper": "f4"})),
+        // November, in which Wagiyem dies.
+        "listMonths" | "getMonth" | "printRecap" | "printMutations" => {
+            h.ready_to_lock().await;
+            let first = json!({"first_month": "2026-11-01"});
+            let locked = h.post(BASELINE, &h.admin().await, first).await;
+            assert_eq!(locked.status, StatusCode::NO_CONTENT, "{}", locked.body);
+            record(h, "deaths", death(stored)).await;
+            (Value::Null, json!({}))
+        }
         _ => {
             h.lock_baseline().await;
             change_request(h, operation, stored).await

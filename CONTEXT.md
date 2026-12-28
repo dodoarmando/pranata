@@ -137,7 +137,7 @@ The book of all active Residents, Family by Family (Permendagri 47/2016 book B.1
 _Avoid_: Buku induk (in code), population list
 
 **Mutation Register**:
-The month-by-month book of Population Events that are not voided (Permendagri 47/2016 book B.2).
+The month-by-month book of Population Events that are not voided, and of the void of an event that an earlier month counted (Permendagri 47/2016 book B.2).
 _Avoid_: Buku mutasi (in code), event log
 
 **Temporary Stay**:

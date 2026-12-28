@@ -261,6 +261,16 @@ const EXAMPLES: Record<
 	"Printed a Check List": [
 		["population_print", "Printed a Check List", "Daftar periksa RT"],
 	],
+	"Printed a Monthly Recap": [
+		[
+			"population_print",
+			"Printed a Monthly Recap",
+			"Buku rekapitulasi jumlah penduduk",
+		],
+	],
+	"Printed a Mutation Register": [
+		["population_print", "Printed a Mutation Register", "Buku mutasi penduduk"],
+	],
 	"Printed a resident list": [
 		["population_print", "Printed a resident list", "Daftar penduduk"],
 	],

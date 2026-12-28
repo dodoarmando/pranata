@@ -45,6 +45,15 @@ impl TenureKind {
         }
     }
 
+    /// What stands before the title of whoever holds a Position this way.
+    pub(crate) const fn prefix(self) -> &'static str {
+        match self {
+            Self::Definitive => "",
+            Self::Appointee => "Pj. ",
+            Self::Acting => "Plt. ",
+        }
+    }
+
     fn from_db(value: &str) -> anyhow::Result<Self> {
         match value {
             "definitive" => Ok(Self::Definitive),

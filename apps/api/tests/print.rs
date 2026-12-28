@@ -37,6 +37,7 @@ fn print_of(names: &[String]) -> Print {
             regency: "Kabupaten Contoh".to_owned(),
             printed_on: printed_on(),
             demo: false,
+            draft: false,
         },
         parts: parts_of(&rows),
     }
@@ -107,6 +108,19 @@ async fn a_demo_print_says_so_on_every_page() {
     let pages = pdf_text(&render(print).await);
     assert!(pages.len() > 1);
     for page in pages {
+        assert!(page.contains("DATA CONTOH"), "{page}");
+    }
+}
+
+#[tokio::test]
+async fn a_draft_says_so_across_every_page_and_in_its_header() {
+    let mut print = sample(300);
+    print.head.draft = true;
+    print.head.demo = true;
+    let pages = pdf_text(&render(print).await);
+    assert!(pages.len() > 1);
+    for page in pages {
+        assert_eq!(page.matches("KONSEP").count(), 2, "{page}");
         assert!(page.contains("DATA CONTOH"), "{page}");
     }
 }

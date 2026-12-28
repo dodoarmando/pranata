@@ -65,6 +65,7 @@ async fn main() -> anyhow::Result<()> {
             regency: "Kabupaten Contoh".to_owned(),
             printed_on: Date::from_calendar_date(2026, Month::December, 1)?,
             demo: true,
+            draft: false,
         },
         parts: parts_of(&rows),
     };
