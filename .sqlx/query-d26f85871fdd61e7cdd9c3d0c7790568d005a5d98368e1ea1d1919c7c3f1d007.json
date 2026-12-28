@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, position, state, nik, nik_mismatch, name, sex, relationship, birth_date,\n                birth_place, citizenship, religion, education, occupation, marital_status, reads,\n                father_name, mother_name, notes, sex_corrected_on, citizenship_corrected_on\n         FROM residents WHERE family_id = $1 ORDER BY position, id",
+  "query": "SELECT id, position, state, nik, nik_mismatch, name, sex, relationship, birth_date,\n                birth_place, citizenship, religion, education, occupation, marital_status, reads,\n                father_name, mother_name, notes, sex_corrected_on, citizenship_corrected_on\n         FROM residents WHERE family_id = $1 AND NOT entry_voided ORDER BY position, id",
   "describe": {
     "columns": [
       {
@@ -264,5 +264,5 @@
       true
     ]
   },
-  "hash": "0c82efc8b901e39b0c9e1ec2afdc21dd5a07470f74d6818b650d64bf332e99f1"
+  "hash": "d26f85871fdd61e7cdd9c3d0c7790568d005a5d98368e1ea1d1919c7c3f1d007"
 }

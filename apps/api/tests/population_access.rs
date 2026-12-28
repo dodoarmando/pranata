@@ -52,6 +52,7 @@ const REQUIRED: &[(&str, Permission)] = &[
     ("regroupFamilies", Permission::ResidentWrite),
     ("listChanges", Permission::ResidentRead),
     ("getChange", Permission::ResidentRead),
+    ("voidChange", Permission::ResidentWrite),
 ];
 
 /// The only operations that may answer with a full NIK or family card number
@@ -201,17 +202,25 @@ async fn request(h: &Harness, operation: &str, stored: &Stored) -> (Value, Value
         "listRtFamilies" => (stored.form["rt_id"].clone(), json!({})),
         "setRtCheck" => (stored.form["rt_id"].clone(), json!({"checked": true})),
         "checkImport" | "takeImport" => (Value::Null, Value::Null),
-        "recordBirth" => {
+        "printCheckList" => (stored.form["rt_id"].clone(), json!({"paper": "f4"})),
+        "printResidents" => (Value::Null, json!({"filter": {}, "with_numbers": true})),
+        "printResidentRecord" => (sutrisno, json!({"paper": "f4"})),
+        _ => {
             h.lock_baseline().await;
-            (Value::Null, birth(stored))
+            change_request(h, operation, stored).await
         }
-        "recordDeath" => {
-            h.lock_baseline().await;
-            (Value::Null, death(stored))
-        }
+    }
+}
+
+/// As [`request`], for the operations on dated changes, once the Baseline is
+/// locked.
+async fn change_request(h: &Harness, operation: &str, stored: &Stored) -> (Value, Value) {
+    let family = stored.form["id"].clone();
+    match operation {
+        "recordBirth" => (Value::Null, birth(stored)),
+        "recordDeath" => (Value::Null, death(stored)),
         // The whole Family comes back to its card.
         "recordArrival" => {
-            h.lock_baseline().await;
             record(h, "departures", departure(stored)).await;
             let mut new = stored.form.clone();
             for member in new["members"].as_array_mut().unwrap() {
@@ -223,30 +232,18 @@ async fn request(h: &Harness, operation: &str, stored: &Stored) -> (Value, Value
             });
             (Value::Null, body)
         }
-        "recordDeparture" => {
-            h.lock_baseline().await;
-            (Value::Null, departure(stored))
-        }
-        "moveFamilies" => {
-            h.lock_baseline().await;
-            (Value::Null, moving(stored, h.rt(1, 1).await))
-        }
-        "regroupFamilies" => {
-            h.lock_baseline().await;
-            (Value::Null, split(stored, h.rt(1, 1).await))
-        }
+        "recordDeparture" => (Value::Null, departure(stored)),
+        "moveFamilies" => (Value::Null, moving(stored, h.rt(1, 1).await)),
+        "regroupFamilies" => (Value::Null, split(stored, h.rt(1, 1).await)),
         "listChanges" => {
-            h.lock_baseline().await;
             record(h, "births", birth(stored)).await;
             (Value::Null, json!({"filter": {"family_id": family}}))
         }
-        "getChange" => {
-            h.lock_baseline().await;
-            (record(h, "births", birth(stored)).await, json!({}))
+        "getChange" => (record(h, "births", birth(stored)).await, json!({})),
+        "voidChange" => {
+            let id = record(h, "moves", moving(stored, h.rt(1, 1).await)).await;
+            (id, json!({"reason": "Salah catat"}))
         }
-        "printCheckList" => (stored.form["rt_id"].clone(), json!({"paper": "f4"})),
-        "printResidents" => (Value::Null, json!({"filter": {}, "with_numbers": true})),
-        "printResidentRecord" => (sutrisno, json!({"paper": "f4"})),
         _ => panic!("{operation} has no request here"),
     }
 }

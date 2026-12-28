@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT family_id FROM residents WHERE id = $1",
+  "query": "SELECT family_id FROM residents WHERE id = $1 AND NOT entry_voided",
   "describe": {
     "columns": [
       {
@@ -24,5 +24,5 @@
       false
     ]
   },
-  "hash": "6c78aa8fdd981bb824d853a76144261eb02d43350e495092277b31cede90d200"
+  "hash": "b0923afcd0e1ce9a40492d12cf55c01f360133330b55cbe557bc6354f3fe148d"
 }

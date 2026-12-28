@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE residents r\n         SET name = b.name, sex = b.sex, birth_date = b.birth_date, birth_place = b.birth_place,\n             citizenship = b.citizenship, religion = b.religion, education = b.education,\n             occupation = b.occupation, marital_status = b.marital_status, reads = b.reads,\n             father_name = b.father_name, mother_name = b.mother_name, notes = b.notes,\n             sex_corrected_on = b.sex_corrected_on,\n             citizenship_corrected_on = b.citizenship_corrected_on\n         FROM population_change_residents c\n         JOIN residents now ON now.id = c.resident_id\n         CROSS JOIN LATERAL jsonb_populate_record(now, c.overwritten) b\n         WHERE c.change_id = $1 AND c.overwritten IS NOT NULL AND r.id = c.resident_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9cb7f35f3e7115ff2f3ebbfe2ec0e33cb9c238e98bbb453778c86491832ae9b7"
+}

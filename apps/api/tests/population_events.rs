@@ -49,6 +49,7 @@ async fn a_birth_adds_one_child(pool: PgPool) {
         json!([{
             "id": sari["id"], "name": "Belum bernama", "before": null,
             "after": {"family": now["id"], "state": "active", "relationship": "child"},
+            "entry_voided": false,
         }])
     );
     assert_eq!(change["kind"], "birth");
@@ -407,6 +408,7 @@ async fn someone_who_left_comes_back(pool: PgPool) {
             "after": {
                 "family": form["family"]["new"]["id"], "state": "active", "relationship": "head",
             },
+            "entry_voided": false,
         }])
     );
     assert_ne!(v.family(&v.couple["id"]).await["updated_at"], old);

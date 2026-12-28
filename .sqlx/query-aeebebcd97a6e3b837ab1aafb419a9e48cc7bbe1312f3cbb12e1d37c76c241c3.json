@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE residents r SET entry_voided = true, nik = NULL, nik_mismatch = false\n         FROM population_change_residents c\n         WHERE c.change_id = $1 AND c.family_before IS NULL AND r.id = c.resident_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "aeebebcd97a6e3b837ab1aafb419a9e48cc7bbe1312f3cbb12e1d37c76c241c3"
+}

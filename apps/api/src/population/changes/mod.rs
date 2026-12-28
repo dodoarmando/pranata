@@ -49,6 +49,7 @@ mod moves;
 mod order;
 mod read;
 mod regroup;
+mod void;
 
 pub use arrival::{ArrivalFamily, ArrivalInput, record_arrival};
 pub use birth::{BirthInput, record_birth};
@@ -58,9 +59,11 @@ pub use moves::{MoveInput, record_move};
 use order::check_order;
 use read::detail;
 pub use read::{
-    ChangeDetail, ChangeFilter, ChangePage, ChangeSearch, ChangedFamily, ChangedPerson, get, search,
+    ChangeDetail, ChangeFilter, ChangePage, ChangeSearch, ChangeVoid, ChangedFamily, ChangedPerson,
+    get, search,
 };
 pub use regroup::{Mover, RegroupInput, RegroupTarget, record_regroup};
+pub use void::{VoidInput, void_change};
 
 /// Where someone died, came from or went to.
 const PLACE_MAX: usize = ADDRESS_MAX;
@@ -195,6 +198,31 @@ impl Standing {
             family,
             state: member.state,
             relationship: member.person.relationship,
+        }
+    }
+
+    /// As it is stored with a change. A word of a newer release reads as the
+    /// list's own "other", as everywhere (D-50).
+    fn from_db(family: Uuid, state: &str, relationship: &str) -> anyhow::Result<Self> {
+        Ok(Self {
+            family: FamilyId(family),
+            state: ResidentState::from_db(state)?,
+            relationship: Relationship::from_word(relationship).unwrap_or(Relationship::Other),
+        })
+    }
+
+    /// As [`Self::from_db`], before a change; `None` for someone who was never
+    /// recorded before it.
+    fn before(
+        family: Option<Uuid>,
+        state: Option<&str>,
+        relationship: Option<&str>,
+    ) -> anyhow::Result<Option<Self>> {
+        match (family, state, relationship) {
+            (Some(family), Some(state), Some(relationship)) => {
+                Self::from_db(family, state, relationship).map(Some)
+            }
+            _ => Ok(None),
         }
     }
 
@@ -493,12 +521,11 @@ async fn write_change(
     Ok(())
 }
 
-/// One entry for the change, which carries whoever it moved, and one for each
-/// person whose own data is another now, so that nobody's history shows
-/// someone else (D-69, D-94).
-async fn write_audit(
+/// One entry for a change or its void, which carries whoever it moved.
+async fn audit_change(
     conn: &mut PgConnection,
     actor: UserId,
+    action: AuditAction,
     id: ChangeId,
     summary: &str,
     steps: &[Step],
@@ -512,7 +539,7 @@ async fn write_audit(
         conn,
         NewAuditEntry {
             actor: Some(actor),
-            action: AuditAction::Create,
+            action,
             object_type: "population_change",
             object_id: id.0.to_string(),
             summary: summary.to_owned(),
@@ -521,6 +548,19 @@ async fn write_audit(
         },
     )
     .await?;
+    Ok(())
+}
+
+/// The entry of the change, and one for each person whose own data is another
+/// now, so that nobody's history shows someone else (D-69, D-94).
+async fn write_audit(
+    conn: &mut PgConnection,
+    actor: UserId,
+    id: ChangeId,
+    summary: &str,
+    steps: &[Step],
+) -> Result<(), ApiError> {
+    audit_change(conn, actor, AuditAction::Create, id, summary, steps).await?;
     for step in steps {
         let changes = step.changes();
         if !changes.is_empty() {

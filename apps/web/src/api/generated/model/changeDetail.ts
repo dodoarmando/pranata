@@ -9,6 +9,7 @@ import type { ChangedFamily } from './changedFamily';
 import type { ChangedPerson } from './changedPerson';
 import type { ChangeId } from './changeId';
 import type { ChangeKind } from './changeKind';
+import type { ChangeVoid } from './changeVoid';
 
 /**
  * A dated change with everyone and every Family it concerns. No number is in
@@ -32,4 +33,5 @@ export interface ChangeDetail {
   place?: string | null;
   record_correction: boolean;
   recorded_at: string;
+  voided?: ChangeVoid | null;
 }

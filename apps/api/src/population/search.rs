@@ -317,7 +317,7 @@ pub(super) async fn record_match(
     let matched = sqlx::query!(
         r#"SELECT r.id, r.family_id, r.nik IS NOT DISTINCT FROM $1 AS "own!"
            FROM residents r JOIN families f ON f.id = r.family_id
-           WHERE (r.nik = $1 OR f.card_number = $1)
+           WHERE (r.nik = $1 OR f.card_number = $1) AND NOT r.entry_voided
              AND EXISTS (SELECT 1 FROM residents found
                          WHERE found.family_id = r.family_id
                            AND (found.id = ANY($2) OR found.family_id = ANY($2)))

@@ -95,6 +95,11 @@ const MESSAGES: Record<string, string> = {
 		"Tanggal lahir ini berasal dari catatan kelahiran. Batalkan dulu catatan itu jika tanggalnya keliru.",
 	resident_not_active: "Orang ini sudah tercatat meninggal atau pindah.",
 	change_not_found: "Catatan perubahan tidak ditemukan.",
+	already_voided: "Catatan ini sudah dibatalkan.",
+	newer_change:
+		"Ada catatan yang lebih baru yang bergantung pada catatan ini. Batalkan dulu yang lebih baru.",
+	relationships_needed:
+		"Keluarga ini harus punya satu Kepala Keluarga. Isi hubungan setiap anggotanya.",
 	family_not_found: "Keluarga tidak ditemukan.",
 	number_in_text:
 		"Jangan tulis NIK atau nomor KK di sini. Isi di kolomnya sendiri.",

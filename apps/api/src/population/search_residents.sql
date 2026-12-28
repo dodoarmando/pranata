@@ -12,6 +12,8 @@ JOIN families f ON f.id = r.family_id
 JOIN region_units rt ON rt.id = f.rt_id
 LEFT JOIN region_units rw ON rw.id = rt.parent_id AND rw.level = 'rw'
 WHERE r.state = $1
+  -- Whose entry was voided was never here.
+  AND NOT r.entry_voided
   -- Close enough, or part of the name as it was typed: `%` and `_` stand for
   -- themselves.
   AND ($2::text IS NULL

@@ -19,7 +19,7 @@ use crate::{
         access::Population,
         changes::{
             self, ArrivalInput, BirthInput, ChangeDetail, ChangePage, ChangeSearch, DeathInput,
-            DepartureInput, MoveInput, Recorded, RegroupInput,
+            DepartureInput, MoveInput, Recorded, RegroupInput, VoidInput,
         },
     },
 };
@@ -341,6 +341,52 @@ pub async fn get_change(
     changes::get(&state.db, ChangeId(id)).await.map(Json)
 }
 
+/// Void a change that was wrong. It puts back what the change did, the newest
+/// first, and the change stays recorded with the reason.
+///
+/// # Errors
+/// 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+/// `permission_denied`; 404 `change_not_found`; 409 `population_not_locked`,
+/// `already_voided`, `newer_change` or `relationships_needed`; 422
+/// `validation_failed`.
+#[utoipa::path(
+    post,
+    path = "/admin/population/changes/{id}/void",
+    operation_id = "voidChange",
+    tag = "population",
+    params(
+        ("id" = Uuid, Path, description = "Change id"),
+        ("x-csrf-token" = String, Header, description = "The CSRF token from sign-in"),
+    ),
+    security(("session" = [])),
+    request_body = VoidInput,
+    responses(
+        (status = 200, description = "The voided change", body = ChangeDetail),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such change (code change_not_found)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The Baseline is not locked (code population_not_locked), the change is voided already (code already_voided), a later one has to be voided first (code newer_change, about that change), or people would live in a Family without one head (code relationships_needed, about them and their Families; send what each of them is from now on in relationships)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid fields (code validation_failed; field reason, codes required, text_too_long, number_in_text; field rt_id, code rt_inactive, for an RT that people would return to; field relationships, codes head_missing, head_twice, and invalid when nobody was asked about)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn void_change(
+    State(state): State<AppState>,
+    population: Population,
+    id: Result<Path<Uuid>, PathRejection>,
+    body: Result<ApiJson<VoidInput>, ApiError>,
+) -> Result<Json<ChangeDetail>, ApiError> {
+    population.require(Permission::ResidentWrite)?;
+    let Path(id) = id.map_err(|_| ApiError::NotFound("change_not_found"))?;
+    let ApiJson(input) = body?;
+    let (actor, mode) = (population.user().id, population.mode);
+    let clock = now(&state).await?;
+    changes::void_change(&state.db, actor, mode, ChangeId(id), input, clock)
+        .await
+        .map(Json)
+}
+
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(record_birth))
@@ -351,4 +397,5 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(regroup_families))
         .routes(routes!(list_changes))
         .routes(routes!(get_change))
+        .routes(routes!(void_change))
 }
