@@ -54,7 +54,7 @@ pub struct RegisterInput {
     pub family_per_page: bool,
     /// The paper and who signs.
     #[serde(default)]
-    pub paper: SignedPaper,
+    pub signed: SignedPaper,
 }
 
 /// Print the Resident Register as the Residents stand now, before the lock and
@@ -88,11 +88,11 @@ pub async fn print_register(
     );
     let title = "Buku Induk Penduduk".to_owned();
     let head = print::head(db, title, Some(subtitle), mode == Mode::Demo, today).await?;
-    let signed = Signed::new(&head, signatures(db, &input.paper).await?);
+    let signed = Signed::new(&head, signatures(db, &input.signed).await?);
     let bytes = printer
         .render(Print {
             layout: Layout::Register,
-            paper: input.paper.paper,
+            paper: input.signed.paper,
             head,
             parts: parts(&families, input.family_per_page, &signed),
         })

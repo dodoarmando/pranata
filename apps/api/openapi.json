@@ -24757,12 +24757,12 @@
 						"type": "boolean",
 						"description": "Every Family on a page of its own, as the instructions of the form ask."
 					},
-					"paper": {
-						"$ref": "#/components/schemas/SignedPaper",
-						"description": "The paper and who signs."
-					},
 					"scope": {
 						"$ref": "#/components/schemas/RegisterScope"
+					},
+					"signed": {
+						"$ref": "#/components/schemas/SignedPaper",
+						"description": "The paper and who signs."
 					}
 				},
 				"additionalProperties": false
