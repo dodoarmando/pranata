@@ -68,6 +68,26 @@ DROP TRIGGER recap_months_kept ON recap_months;
 CREATE TRIGGER recap_months_kept BEFORE INSERT OR UPDATE OR DELETE ON recap_months
     FOR EACH ROW EXECUTE FUNCTION keep_month_order();
 
+-- A change keeps the stamp of a final month, and gets none of one later: the
+-- stamps tell what the month counted. While it is closed they are set and, when
+-- it is reopened, cleared. No change is deleted (0041).
+CREATE FUNCTION keep_stamps() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF (NEW.counted_in IS DISTINCT FROM OLD.counted_in
+            AND (is_final_month(OLD.counted_in) OR is_final_month(NEW.counted_in)))
+        OR (NEW.void_counted_in IS DISTINCT FROM OLD.void_counted_in
+            AND (is_final_month(OLD.void_counted_in) OR is_final_month(NEW.void_counted_in)))
+    THEN
+        RAISE EXCEPTION 'what a final month counted never changes'
+            USING ERRCODE = 'restrict_violation';
+    END IF;
+    RETURN NEW;
+END
+$$;
+CREATE TRIGGER population_changes_stamps_kept
+    BEFORE UPDATE OF counted_in, void_counted_in ON population_changes
+    FOR EACH ROW EXECUTE FUNCTION keep_stamps();
+
 -- The lock is undone only while nothing follows it (D-78). Otherwise the guards
 -- above would let go of a Baseline that later figures begin with.
 CREATE FUNCTION keep_the_lock() RETURNS trigger LANGUAGE plpgsql AS $$
