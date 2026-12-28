@@ -825,7 +825,21 @@ async fn a_life_of_changes(v: &Village) -> Value {
 }
 
 fn event(kind: &str, happened_on: &str, place: &str, voided: bool) -> Value {
-    json!({"kind": kind, "happened_on": happened_on, "place": place, "voided": voided})
+    json!({
+        "kind": kind, "happened_on": happened_on, "place": place, "voided": voided,
+    })
+}
+
+/// The lines of the table of events, all in November 2026.
+fn events_on_paper(text: &str) -> Vec<String> {
+    let lines = text
+        .lines()
+        .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "));
+    lines
+        .skip_while(|line| line != "Peristiwa dan perpindahan")
+        .take_while(|line| line != "Riwayat penggunaan data")
+        .filter(|line| line.contains("-11-2026"))
+        .collect()
 }
 
 #[sqlx::test]
@@ -862,27 +876,14 @@ async fn a_persons_print_shows_their_events_and_nobody_else(pool: PgPool) {
 
     let reply = record_of(&v.h, &v.admin, &sari).await;
     let text = text_of(&reply);
-    let lines: Vec<String> = text
-        .lines()
-        .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
-        .collect();
-    let between = |from: &str, to: &str| {
-        let from = lines.iter().position(|line| line == from).unwrap();
-        let to = lines.iter().position(|line| line == to).unwrap();
-        lines[from + 1..to]
-            .iter()
-            .filter(|line| line.contains("-11-2026"))
-            .collect::<Vec<_>>()
-    };
-    let events = between("Peristiwa dan perpindahan", "Riwayat penggunaan data");
     assert_eq!(
-        events,
+        events_on_paper(&text),
         [
-            "02-11-2026 Kelahiran Dusun Mawar, RW 001, RT 003",
-            "05-11-2026 Pindah RT Dusun Melati, RW 002, RT 001",
+            "02-11-2026 Kelahiran Tinggal di Dusun Mawar, RW 001, RT 003",
+            "05-11-2026 Pindah RT Tinggal di Dusun Melati, RW 002, RT 001",
             "12-11-2026 Kepindahan (dibatalkan) Ke Pekanbaru",
-            "20-11-2026 Pindah keluarga Dusun Mawar, RW 001, RT 002",
-            "24-11-2026 Pindah RT Dusun Mawar, RW 001, RT 001",
+            "20-11-2026 Pindah keluarga Tinggal di Dusun Mawar, RW 001, RT 002",
+            "24-11-2026 Pindah RT Tinggal di Dusun Mawar, RW 001, RT 001",
         ],
         "{text}"
     );
