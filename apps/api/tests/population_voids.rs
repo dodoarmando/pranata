@@ -1396,3 +1396,162 @@ async fn a_voided_change_is_never_deleted(pool: PgPool) {
         assert!(refused.is_err(), "{statement}");
     }
 }
+
+/// The dated changes that the data of `resident` tells of: kind, day, place and
+/// whether it was voided.
+async fn events_of(v: &Village, resident: &Value) -> Vec<(String, String, String, bool)> {
+    let path = format!("{RESIDENTS}/{}", resident.as_str().unwrap());
+    let reply = v.h.get(&path, &v.admin).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let text = |event: &Value, field: &str| event[field].as_str().unwrap_or_default().to_owned();
+    let events = reply.body["events"].as_array().unwrap().iter();
+    events
+        .map(|event| {
+            let [kind, day, place] = ["kind", "happened_on", "place"].map(|one| text(event, one));
+            (kind, day, place, event["voided"] == true)
+        })
+        .collect()
+}
+
+fn told(kind: &str, on: &str, place: &str, voided: bool) -> (String, String, String, bool) {
+    (kind.to_owned(), on.to_owned(), place.to_owned(), voided)
+}
+
+const MAWAR_1: &str = "Dusun Mawar, RW 001, RT 001";
+const MAWAR_3: &str = "Dusun Mawar, RW 001, RT 003";
+const MELATI: &str = "Dusun Melati, RW 002, RT 001";
+
+/// Whoever was never in the Family, as it turned out, did not go along with it.
+#[sqlx::test]
+async fn a_move_is_not_told_to_whose_entry_was_voided(pool: PgPool) {
+    let v = Village::new(pool).await;
+    let (couple, alone) = (&v.couple["id"], &v.alone["id"]);
+    let [_, wagiyem, budi] = [0, 1, 2].map(|n| &v.couple["members"][n]["id"]);
+    let form = into_family(&v, alone, &[couple], &[(budi, "relative")], "2026-11-10").await;
+    let joined = v.record("regroups", &form).await;
+    let form = moving(&v, &[alone], v.h.rt(1, 1).await, "2026-11-12").await;
+    v.record("moves", &form).await;
+    v.voided(&joined).await;
+    assert_eq!(
+        events_of(&v, budi).await,
+        [told("regroup", "2026-11-10", MELATI, true)]
+    );
+
+    // The same for a return of someone who had left.
+    let form = leaves(&v, wagiyem, "2026-11-13").await;
+    v.record("departures", &form).await;
+    let mut back = person("Wagiyem", "wife");
+    back["nik"] = WAGIYEM.into();
+    let mut form = v.joining("2026-11-14", json!([back])).await;
+    form["returning"] = json!([wagiyem]);
+    let returned = v.record("arrivals", &form).await;
+    let form = moving(&v, &[couple], v.h.rt(1, 1).await, "2026-11-16").await;
+    v.record("moves", &form).await;
+    v.voided(&returned).await;
+    assert_eq!(
+        events_of(&v, wagiyem).await,
+        [
+            told("departure", "2026-11-13", "Pekanbaru", false),
+            told("arrival", "2026-11-14", "Dumai", true),
+        ]
+    );
+}
+
+/// Whoever never left, as it turned out, went along.
+#[sqlx::test]
+async fn a_move_is_told_to_whose_departure_was_voided(pool: PgPool) {
+    let v = Village::new(pool).await;
+    let couple = &v.couple["id"];
+    let budi = &v.couple["members"][2]["id"];
+    let gone = leaves(&v, budi, "2026-11-10").await;
+    let gone = v.record("departures", &gone).await;
+    let form = moving(&v, &[couple], v.h.rt(2, 1).await, "2026-11-12").await;
+    v.record("moves", &form).await;
+    v.voided(&gone).await;
+    assert_eq!(
+        events_of(&v, budi).await,
+        [
+            told("departure", "2026-11-10", "Pekanbaru", true),
+            told("move", "2026-11-12", MELATI, false),
+        ]
+    );
+}
+
+/// Who was in the Family on the day it moved went along, whatever was recorded
+/// first.
+#[sqlx::test]
+async fn a_move_is_told_by_its_date(pool: PgPool) {
+    let v = Village::new(pool).await;
+    let (couple, alone) = (&v.couple["id"], &v.alone["id"]);
+    let budi = &v.couple["members"][2]["id"];
+    let form = moving(&v, &[couple], v.h.rt(1, 1).await, "2026-11-20").await;
+    v.record("moves", &form).await;
+    let birth = v.record("births", &v.birth("2026-11-10").await).await;
+    assert_eq!(
+        events_of(&v, &birth["people"][0]["id"]).await,
+        [
+            told("birth", "2026-11-10", MAWAR_3, false),
+            told("move", "2026-11-20", MAWAR_1, false),
+        ]
+    );
+    let form = into_family(&v, alone, &[couple], &[(budi, "relative")], "2026-11-12").await;
+    v.record("regroups", &form).await;
+    assert_eq!(
+        events_of(&v, budi).await,
+        [told("regroup", "2026-11-12", MELATI, false)]
+    );
+    // They came to where it had moved to by then.
+    let form = moving(&v, &[alone], v.h.rt(1, 2).await, "2026-11-08").await;
+    v.record("moves", &form).await;
+    assert_eq!(
+        events_of(&v, budi).await,
+        [told(
+            "regroup",
+            "2026-11-12",
+            "Dusun Mawar, RW 001, RT 002",
+            false
+        )]
+    );
+}
+
+/// A voided event keeps the place it had, also when the move that had brought
+/// the Family there is voided after it.
+#[sqlx::test]
+async fn a_voided_event_keeps_its_place(pool: PgPool) {
+    let v = Village::new(pool).await;
+    let (couple, alone) = (&v.couple["id"], &v.alone["id"]);
+    let budi = &v.couple["members"][2]["id"];
+    let form = moving(&v, &[alone], v.h.rt(1, 1).await, "2026-11-08").await;
+    let moved = v.record("moves", &form).await;
+    let form = into_family(&v, alone, &[couple], &[(budi, "relative")], "2026-11-10").await;
+    let joined = v.record("regroups", &form).await;
+    v.voided(&joined).await;
+    v.voided(&moved).await;
+    assert_eq!(
+        events_of(&v, budi).await,
+        [told("regroup", "2026-11-10", MAWAR_1, true)]
+    );
+}
+
+/// A voided move is told to those it was recorded with, and not to who came
+/// later, on whatever day.
+#[sqlx::test]
+async fn a_voided_move_is_told_to_who_was_there(pool: PgPool) {
+    let v = Village::new(pool).await;
+    let (couple, alone) = (&v.couple["id"], &v.alone["id"]);
+    let budi = &v.couple["members"][2]["id"];
+    for family in [couple, alone] {
+        let form = moving(&v, &[family], v.h.rt(1, 1).await, "2026-11-20").await;
+        let moved = v.record("moves", &form).await;
+        v.voided(&moved).await;
+    }
+    let form = into_family(&v, alone, &[couple], &[(budi, "relative")], "2026-11-10").await;
+    v.record("regroups", &form).await;
+    assert_eq!(
+        events_of(&v, budi).await,
+        [
+            told("regroup", "2026-11-10", MELATI, false),
+            told("move", "2026-11-20", MAWAR_1, true),
+        ]
+    );
+}
