@@ -277,6 +277,41 @@ pub(super) fn numbered<T>(members: &[T]) -> impl Iterator<Item = (usize, i16, &T
         .map(|((index, member), position)| (index, position, member))
 }
 
+/// `places` in their order, each above the one before it. One that is so already
+/// stays as it is.
+pub(in crate::population) fn apart(places: impl IntoIterator<Item = i16>) -> Vec<i16> {
+    let mut last = 0;
+    places
+        .into_iter()
+        .map(|place| {
+            last = place.max(last + 1);
+            last
+        })
+        .collect()
+}
+
+/// The first place on a card for whoever enters after the lock: above everyone
+/// on it and every place that the void of a change gives back.
+pub(in crate::population) async fn free_place(
+    conn: &mut PgConnection,
+    family: FamilyId,
+) -> Result<i16, ApiError> {
+    let last = sqlx::query_scalar!(
+        r#"SELECT COALESCE(max(position), 0::smallint) AS "last!"
+           FROM (SELECT position FROM residents WHERE family_id = $1
+                 UNION ALL
+                 SELECT r.position_before
+                 FROM population_change_residents r
+                 JOIN population_changes c ON c.id = r.change_id
+                 WHERE r.family_before = $1 AND c.voided_at IS NULL) used"#,
+        family.0
+    )
+    .fetch_one(conn)
+    .await
+    .context("looking for a free place on the card")?;
+    Ok(last + 1)
+}
+
 /// Append an entry about a Family. The summary never says whose (D-69).
 pub(in crate::population) async fn record_family(
     conn: &mut PgConnection,

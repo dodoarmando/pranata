@@ -24,7 +24,7 @@ use crate::{
         families::{
             Person, ResidentState, StoredFamily, StoredMember,
             check::{check_rt, free_text, valid},
-            store::{lock_all, read, record_family, record_resident, touch},
+            store::{apart, lock_all, read, record_family, record_resident, touch},
         },
         lists::Relationship,
         recap::ChangeKind,
@@ -83,7 +83,8 @@ pub async fn void_change(
     lock_all(&mut tx, &ids).await?;
 
     let mut steps = change.back(&families)?;
-    settle_heads(&mut steps, &families, &input.relationships)?;
+    settle_heads(&mut steps, &input.relationships)?;
+    make_room(&mut steps);
     write_people(&mut tx, &steps, clock.today).await?;
     put_data_back(&mut tx, id).await?;
     put_families_back(&mut tx, id).await?;
@@ -176,9 +177,11 @@ impl Voided {
         rts.into_iter().map(RegionUnitId).collect()
     }
 
-    /// What the void does to each person.
+    /// Everyone in `families`, with what the void does to them.
     fn back(&self, families: &[StoredFamily]) -> Result<Vec<Step>, ApiError> {
-        let mut steps = Vec::with_capacity(self.people.len());
+        let mut steps: Vec<Step> = members(families)
+            .map(|(family, member)| Step::on_card(family, member))
+            .collect();
         for person in &self.people {
             let unchanged = person
                 .before
@@ -186,7 +189,8 @@ impl Voided {
             // Whoever only went along goes back with the Family, if they are
             // still in it.
             if !unchanged {
-                steps.push(person.back(families)?);
+                let step = steps.iter_mut().find(|step| step.resident == person.id);
+                person.put_back(step.context("nobody is where a change put them")?);
             }
         }
         Ok(steps)
@@ -197,14 +201,10 @@ impl VoidedPerson {
     /// Back to where they were. Someone whom the change recorded was never here,
     /// which is told as having left: a state of its own would not be read by the
     /// release before (D-50).
-    fn back(&self, families: &[StoredFamily]) -> anyhow::Result<Step> {
-        let (family, member) = members(families)
-            .find(|(_, member)| member.id == self.id)
-            .context("nobody is where a change put them")?;
-        let mut step = Step::on_card(family, member);
+    fn put_back(&self, step: &mut Step) {
         let Some((before, position)) = self.before else {
             step.after.state = ResidentState::Left;
-            return Ok(step);
+            return;
         };
         let stayed = before.family == self.after.family && before.state == ResidentState::Active;
         // Only a correction can have changed either since, and in the same Family
@@ -222,7 +222,6 @@ impl VoidedPerson {
         if !stayed {
             step.position = position;
         }
-        Ok(step)
     }
 }
 
@@ -435,22 +434,12 @@ async fn relied_on(
 /// 409 `relationships_needed`, about those people and their Families, also when
 /// `given` is about others; 422 `validation_failed` (field `relationships`, codes
 /// `invalid`, `head_missing`, `head_twice`).
-fn settle_heads(
-    steps: &mut Vec<Step>,
-    families: &[StoredFamily],
-    given: &[NewRelationship],
-) -> Result<(), ApiError> {
-    let after: HashMap<ResidentId, Standing> = steps
-        .iter()
-        .map(|step| (step.resident, step.after))
-        .collect();
+fn settle_heads(steps: &mut [Step], given: &[NewRelationship]) -> Result<(), ApiError> {
     let mut living: BTreeMap<Uuid, Vec<(ResidentId, Relationship)>> = BTreeMap::new();
-    for (family, member) in members(families) {
-        let standing = after.get(&member.id).copied();
-        let standing = standing.unwrap_or_else(|| Standing::of(family, member));
-        if standing.state == ResidentState::Active {
-            let living = living.entry(standing.family.0).or_default();
-            living.push((member.id, standing.relationship));
+    for step in steps.iter() {
+        if step.after.state == ResidentState::Active {
+            let living = living.entry(step.after.family.0).or_default();
+            living.push((step.resident, step.after.relationship));
         }
     }
     living.retain(|_, people| heads(people.iter().map(|(_, relationship)| *relationship)) != 1);
@@ -483,19 +472,38 @@ fn settle_heads(
             _ => return Err(wrong("head_twice")),
         }
     }
-    for (family, member) in members(families) {
-        let Some(relationship) = answers.get(&member.id) else {
-            continue;
-        };
-        if let Some(step) = steps.iter_mut().find(|step| step.resident == member.id) {
+    for step in steps {
+        if let Some(relationship) = answers.get(&step.resident) {
             step.after.relationship = *relationship;
-        } else {
-            let mut step = Step::on_card(family, member);
-            step.after.relationship = *relationship;
-            steps.push(step);
         }
     }
     Ok(())
+}
+
+/// Whoever returns has their old place on the card. When someone else has it by
+/// now, that one and those after them make room, in the order they are in.
+fn make_room(steps: &mut [Step]) {
+    let returns = |step: &Step| {
+        step.before
+            .map(|(before, position)| (before.family, position))
+            != Some((step.after.family, step.position))
+    };
+    let returned_to: BTreeSet<Uuid> = steps
+        .iter()
+        .filter(|step| returns(step))
+        .map(|step| step.after.family.0)
+        .collect();
+    for family in returned_to {
+        let mut card: Vec<&mut Step> = steps
+            .iter_mut()
+            .filter(|step| step.after.family.0 == family)
+            .collect();
+        card.sort_by_key(|step| (step.position, !returns(step), step.resident.0));
+        let places = apart(card.iter().map(|step| step.position));
+        for (step, place) in card.into_iter().zip(places) {
+            step.position = place;
+        }
+    }
 }
 
 fn heads(relationships: impl Iterator<Item = Relationship>) -> usize {

@@ -24,7 +24,7 @@ use crate::{
                 check_rt_of, checked_card, valid,
             },
             family_not_found,
-            store::read,
+            store::{free_place, read},
         },
         lists::Relationship,
         numbers::Number16,
@@ -139,7 +139,7 @@ impl Dated for RegroupInput {
         let movers: Vec<&StoredMember> = coming.iter().map(|one| one.member).collect();
         check_born_by(&movers, self.header.happened_on, &mut errors);
         target.check(&coming, &mut errors);
-        let mut people = target.enter(&coming);
+        let mut people = target.enter(free_place(conn, target.id).await?, &coming);
         let going: Vec<ResidentId> = movers.iter().map(|member| member.id).collect();
         for source in &sources {
             let mut new_heads = self.new_heads.iter().enumerate();
@@ -306,12 +306,11 @@ impl Target {
         }));
     }
 
-    /// Put them on the card, after everyone who is on it.
-    fn enter(&self, coming: &[Coming<'_>]) -> Vec<Step> {
-        let last = self.members.iter().map(|member| member.position).max();
+    /// Put them on the card, from the place `free` on.
+    fn enter(&self, free: i16, coming: &[Coming<'_>]) -> Vec<Step> {
         coming
             .iter()
-            .zip(last.unwrap_or(0) + 1..)
+            .zip(free..)
             .map(|(one, position)| Step {
                 after: Standing {
                     family: self.id,

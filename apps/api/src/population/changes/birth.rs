@@ -17,6 +17,7 @@ use crate::{
                 NikHolder, check_elsewhere, check_entry, check_known, check_niks, check_rt_of,
                 checked_member, nik_holders, present, valid,
             },
+            store::free_place,
         },
         recap::ChangeKind,
     },
@@ -108,9 +109,10 @@ impl Dated for BirthInput {
         let holders = nik_holders(conn, &children).await?;
         errors.extend(holders.iter().map(NikHolder::refused));
         valid(errors)?;
+        let free = free_place(conn, family.id).await?;
         Ok(Plan {
             place: None,
-            people: enter(family.id, &family.members, children, &[].into()),
+            people: enter(family.id, free, children, &[].into()),
             families: used_again(&family).into_iter().collect(),
         })
     }
