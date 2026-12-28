@@ -31,9 +31,10 @@ use crate::{
 
 /// Whose lines a register has.
 #[derive(Debug, Clone, Copy, Deserialize, ToSchema)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum RegisterScope {
-    Village,
+    // With braces, so that serde refuses an id here too.
+    Village {},
     Hamlet {
         #[schema(value_type = Uuid)]
         id: RegionUnitId,
@@ -99,7 +100,7 @@ pub async fn print_register(
         .await?;
 
     let filter = match input.scope {
-        RegisterScope::Village => None,
+        RegisterScope::Village {} => None,
         RegisterScope::Hamlet { id } => Some(("hamlet_id", id)),
         RegisterScope::Rt { id } => Some(("rt_id", id)),
     };
@@ -130,7 +131,7 @@ async fn scope_words(
     hamlet_term: &str,
 ) -> Result<String, ApiError> {
     Ok(match scope {
-        RegisterScope::Village => "Seluruh desa".to_owned(),
+        RegisterScope::Village {} => "Seluruh desa".to_owned(),
         RegisterScope::Hamlet { id } => {
             let name = sqlx::query_scalar!(
                 r#"SELECT name AS "name!" FROM region_units WHERE id = $1 AND level = 'hamlet'"#,
@@ -154,7 +155,7 @@ async fn on_paper(
     hamlet_term: &str,
 ) -> anyhow::Result<(Vec<Family>, Vec<ResidentId>)> {
     let (hamlet, rt) = match scope {
-        RegisterScope::Village => (None, None),
+        RegisterScope::Village {} => (None, None),
         RegisterScope::Hamlet { id } => (Some(id.0), None),
         RegisterScope::Rt { id } => (None, Some(id.0)),
     };
@@ -489,6 +490,66 @@ mod tests {
         "Kewarganegaraan",
         "Meninggalkan",
     ];
+
+    /// A long register is laid out in parts, which must read as one.
+    #[tokio::test]
+    async fn a_register_in_parts_reads_as_one() {
+        // 125 Families of four.
+        let line = |number: usize| {
+            let person = Line {
+                name: format!("Warga {number:03}"),
+                ..plain(number)
+            };
+            cells(number, person)
+        };
+        let families: Vec<Family> = (0..125)
+            .map(|family| (1..=4).map(|member| line(family * 4 + member)).collect())
+            .collect();
+        let printer = Printer::new().unwrap();
+        for family_per_page in [false, true] {
+            let print = Print {
+                layout: Layout::Register,
+                paper: Paper::F4,
+                head: head(),
+                parts: parts(&families, family_per_page, &signed()),
+            };
+            assert!(print.parts.len() > 2, "{} parts", print.parts.len());
+            let pdf = printer.render(print).await.unwrap();
+            let pages: Vec<String> = pdf_extract::extract_text_from_mem_by_pages(&pdf)
+                .unwrap()
+                .iter()
+                .map(|page| page.split_whitespace().collect::<Vec<_>>().join(" "))
+                .collect();
+            if family_per_page {
+                assert_eq!(pages.len(), families.len());
+            }
+
+            for (index, page) in pages.iter().enumerate() {
+                for heading in ["Nomor urut", "Tempat & tanggal lahir", "Nomor KK"] {
+                    assert!(page.contains(heading), "{heading} is missing: {page}");
+                }
+                assert!(
+                    page.contains(" 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 "),
+                    "{page}"
+                );
+                let number = format!("Halaman {} dari {}", index + 1, pages.len());
+                assert!(page.contains(&number), "{number} is missing: {page}");
+                // Only the last page is signed.
+                let signed = index + 1 == pages.len();
+                assert_eq!(page.contains("Mengetahui"), signed, "{page}");
+            }
+            let text = pages.join(" ");
+            assert_eq!(text.matches("Mengetahui").count(), 1);
+            assert_eq!(text.matches("Buku Induk").count(), 1);
+            // The lines are numbered on from part to part.
+            let mut after = 0;
+            for number in 1..=500 {
+                let line = format!(" {number} Warga {number:03} ");
+                let at = text[after..].find(&line);
+                after += at.unwrap_or_else(|| panic!("no{line}in its place"));
+            }
+        }
+    }
 
     /// The widest words of every list, whole numbers and long names.
     fn crowded() -> Vec<Family> {
