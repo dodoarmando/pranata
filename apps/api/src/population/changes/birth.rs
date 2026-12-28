@@ -1,6 +1,5 @@
 //! A Birth: a newborn joins a Family.
 
-use crate::population::summaries::{BIRTH, Summary};
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 use time::{Date, OffsetDateTime, format_description::well_known::Iso8601};
@@ -21,6 +20,7 @@ use crate::{
             store::free_place,
         },
         recap::ChangeKind,
+        summaries::{BIRTH, Summary},
     },
     writes::invalid,
 };

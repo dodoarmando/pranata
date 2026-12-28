@@ -23792,7 +23792,7 @@
 			"PersonEvent": {
 				"type": "object",
 				"description": "One event or move of a person.",
-				"required": ["kind", "happened_on", "voided"],
+				"required": ["kind", "happened_on", "record_correction", "voided"],
 				"properties": {
 					"happened_on": {
 						"type": "string",
@@ -23804,6 +23804,10 @@
 					"place": {
 						"type": ["string", "null"],
 						"description": "For a birth, a move, a split or a join the Hamlet and RT they were in\nafter it. Otherwise where outside them they died, came from or went to,\nwhich is `null` when that was not noted."
+					},
+					"record_correction": {
+						"type": "boolean",
+						"description": "Someone was missing in the records, or should never have been there."
 					},
 					"voided": {
 						"type": "boolean",

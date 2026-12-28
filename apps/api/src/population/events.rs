@@ -24,6 +24,8 @@ pub struct PersonEvent {
     /// after it. Otherwise where outside them they died, came from or went to,
     /// which is `null` when that was not noted.
     pub place: Option<String>,
+    /// Someone was missing in the records, or should never have been there.
+    pub record_correction: bool,
     /// The change was wrong and what it did was put back.
     pub voided: bool,
 }
@@ -80,6 +82,7 @@ pub async fn of(db: &mut PgConnection, resident: ResidentId) -> anyhow::Result<V
             kind,
             happened_on: change.happened_on,
             place,
+            record_correction: change.record_correction,
             voided: change.voided,
         };
         events.push((change.seq, event));
@@ -89,6 +92,7 @@ pub async fn of(db: &mut PgConnection, resident: ResidentId) -> anyhow::Result<V
             kind: ChangeKind::Move,
             happened_on: moved.happened_on,
             place: Some(home(moved.rt_id)?),
+            record_correction: moved.record_correction,
             voided: moved.void_seq.is_some(),
         };
         events.push((moved.seq, event));
@@ -105,6 +109,7 @@ struct Change {
     happened_on: Date,
     /// Outside the Village.
     place: Option<String>,
+    record_correction: bool,
     voided: bool,
     /// The Family they lived in before and after; `None` is not in the Village.
     before: Option<Uuid>,
@@ -120,7 +125,8 @@ async fn changes_of(db: &mut PgConnection, resident: ResidentId) -> anyhow::Resu
     // else where it is now.
     sqlx::query_as!(
         Change,
-        r#"SELECT c.seq, c.kind, c.happened_on, c.place, c.voided_at IS NOT NULL AS "voided!",
+        r#"SELECT c.seq, c.kind, c.happened_on, c.place, c.record_correction,
+                  c.voided_at IS NOT NULL AS "voided!",
                   CASE WHEN r.state_before = $3 THEN r.family_before END AS before,
                   CASE WHEN r.state_after = $3 THEN r.family_after END AS after,
                   COALESCE(
@@ -160,6 +166,7 @@ async fn changes_of(db: &mut PgConnection, resident: ResidentId) -> anyhow::Resu
 struct Move {
     seq: i64,
     happened_on: Date,
+    record_correction: bool,
     void_seq: Option<i64>,
     family_id: Uuid,
     /// Where it went.
@@ -181,7 +188,8 @@ async fn moves_of(
         .collect();
     let mut moves = sqlx::query_as!(
         Move,
-        "SELECT c.seq, c.happened_on, c.void_seq, f.family_id, f.rt_after AS rt_id
+        "SELECT c.seq, c.happened_on, c.record_correction, c.void_seq, f.family_id,
+                f.rt_after AS rt_id
          FROM population_change_families f
          JOIN population_changes c ON c.id = f.change_id
          WHERE f.family_id = ANY($1) AND c.kind = $2",

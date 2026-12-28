@@ -2,10 +2,6 @@
 //! first, it puts back what the change did to everyone. The change itself is
 //! kept.
 
-use crate::population::summaries::{
-    UPDATED_FAMILY, UPDATED_RESIDENT, VOIDED_ARRIVAL, VOIDED_BIRTH, VOIDED_DEATH, VOIDED_DEPARTURE,
-    VOIDED_MOVE, VOIDED_REGROUP,
-};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use anyhow::Context;
@@ -33,6 +29,10 @@ use crate::{
         lists::Relationship,
         recap::ChangeKind,
         state,
+        summaries::{
+            UPDATED_FAMILY, UPDATED_RESIDENT, VOIDED_ARRIVAL, VOIDED_BIRTH, VOIDED_DEATH,
+            VOIDED_DEPARTURE, VOIDED_MOVE, VOIDED_REGROUP,
+        },
     },
     writes::invalid,
 };

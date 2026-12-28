@@ -1,7 +1,6 @@
 //! A split or a join: members of one or more Families form a new one, or join
 //! one that is there. They stay in the Village.
 
-use crate::population::summaries::{REGROUP, Summary};
 use std::{collections::HashSet, mem::take};
 
 use serde::{Deserialize, Serialize};
@@ -30,6 +29,7 @@ use crate::{
         lists::Relationship,
         numbers::Number16,
         recap::ChangeKind,
+        summaries::{REGROUP, Summary},
     },
     writes::invalid,
 };

@@ -1,11 +1,5 @@
 //! Gathers each print about people, has it laid out and records it (D-88).
 
-use super::events::{self, PersonEvent};
-use super::recap::ChangeKind;
-use super::summaries::{
-    PRINTED_CHECK_LIST, PRINTED_MUTATIONS, PRINTED_RECAP, PRINTED_RECORD, PRINTED_REGISTER,
-    PRINTED_RESIDENT_LIST, PRINTED_STAYS,
-};
 use anyhow::Context;
 use bytes::Bytes;
 use serde::{Deserialize, Serialize};
@@ -17,6 +11,7 @@ use utoipa::ToSchema;
 use super::{
     Place,
     access::Mode,
+    events::{self, PersonEvent},
     families::{self, ResidentState, check::free_text, snapshot},
     history,
     lists::{
@@ -25,11 +20,16 @@ use super::{
     numbers::Number16,
     places,
     progress::{rows_of, rt_place},
+    recap::ChangeKind,
     search::{self, NikState, ResidentFilter},
+    summaries::{
+        self, PRINTED_CHECK_LIST, PRINTED_MUTATIONS, PRINTED_RECAP, PRINTED_RECORD,
+        PRINTED_REGISTER, PRINTED_RESIDENT_LIST, PRINTED_STAYS,
+    },
 };
 use crate::{
     ApiError,
-    audit::{self, AuditAction, FieldChange, NewAuditEntry},
+    audit::{AuditAction, FieldChange},
     auth::CurrentUser,
     ids::{RegionUnitId, ResidentId, UserId},
     print::{self, Layout, Paper, Print, Printer},
@@ -115,14 +115,14 @@ pub async fn record_print(
         Value::Null,
         print.full_numbers.into(),
     ));
-    audit::record(
+    summaries::record(
         conn,
-        NewAuditEntry {
-            actor: Some(user),
+        summaries::Entry {
+            actor: user,
             action: AuditAction::Print,
             object_type: "population_print",
             object_id: print.kind.to_owned(),
-            summary: summary.text().to_owned(),
+            summary,
             changes,
             residents: print.residents,
         },
@@ -537,7 +537,8 @@ pub async fn resident_record(
     })
 }
 
-/// One event as its line of the print, a voided one marked. A Hamlet and RT are
+/// One event as its line of the print, with what is to be known of it: that it
+/// only corrects the records (D-80), and that it was voided. A Hamlet and RT are
 /// where they lived after it, which could be read as where it happened.
 fn event_cells(event: PersonEvent) -> anyhow::Result<[String; 3]> {
     let (what, place_is) = match event.kind {
@@ -548,10 +549,15 @@ fn event_cells(event: PersonEvent) -> anyhow::Result<[String; 3]> {
         ChangeKind::Move => ("Pindah RT", "Tinggal di "),
         ChangeKind::Regroup => ("Pindah keluarga", "Tinggal di "),
     };
-    let voided = if event.voided { " (dibatalkan)" } else { "" };
+    let marks = match (event.record_correction, event.voided) {
+        (true, true) => " (koreksi pencatatan, dibatalkan)",
+        (true, false) => " (koreksi pencatatan)",
+        (false, true) => " (dibatalkan)",
+        (false, false) => "",
+    };
     Ok([
         written(event.happened_on)?,
-        format!("{what}{voided}"),
+        format!("{what}{marks}"),
         event
             .place
             .map_or_default(|place| format!("{place_is}{place}")),

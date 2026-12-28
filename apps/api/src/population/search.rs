@@ -2,7 +2,6 @@
 //! a complete number, and by what is recorded about them. A search travels in
 //! the request's body and is written down nowhere (D-70).
 
-use super::summaries::{MATCHED_FAMILY, MATCHED_RESIDENT};
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
@@ -16,11 +15,12 @@ use super::{
     lists::{Citizenship, Education, MaritalStatus, Relationship, Religion, Sex},
     numbers::Number16,
     progress::{FamilyRow, family_rows},
+    summaries::{self, MATCHED_FAMILY, MATCHED_RESIDENT},
 };
 use crate::{
     ApiError, FieldError,
     access::Permission,
-    audit::{self, AuditAction, NewAuditEntry},
+    audit::AuditAction,
     auth::CurrentUser,
     content::iso_date_opt,
     ids::{FamilyId, ResidentId},
@@ -374,14 +374,14 @@ pub(super) async fn record_match(
     if known {
         return Ok(());
     }
-    audit::record(
+    summaries::record(
         &mut tx,
-        NewAuditEntry {
-            actor: Some(reader.id),
+        summaries::Entry {
+            actor: reader.id,
             action: AuditAction::Reveal,
             object_type,
             object_id,
-            summary: summary.text().to_owned(),
+            summary,
             changes: Vec::new(),
             residents: &residents,
         },

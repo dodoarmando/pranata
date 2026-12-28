@@ -2,7 +2,6 @@
 //! read them, and how they are closed, reopened and sent. An open month is
 //! computed from the facts as they stand; a stored one is read as it was stored.
 
-use super::summaries::{CLOSED_MONTH, REOPENED_MONTH, SENT_MONTH, Summary};
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -32,10 +31,11 @@ use super::{
         },
     },
     state,
+    summaries::{self, CLOSED_MONTH, REOPENED_MONTH, SENT_MONTH, Summary},
 };
 use crate::{
     ApiError,
-    audit::{self, AuditAction, FieldChange, NewAuditEntry},
+    audit::{AuditAction, FieldChange},
     content::{iso_date, iso_date_opt},
     ids::UserId,
     print::Printer,
@@ -643,14 +643,14 @@ async fn record(
     let day = month.first_day().to_string();
     let mut changes = vec![FieldChange::plain("month", Value::Null, day.into())];
     changes.extend(more);
-    audit::record(
+    summaries::record(
         conn,
-        NewAuditEntry {
-            actor: Some(actor),
+        summaries::Entry {
+            actor,
             action: AuditAction::Update,
             object_type: "recap_month",
             object_id: month.to_string(),
-            summary: summary.text().to_owned(),
+            summary,
             changes,
             residents: &[],
         },
