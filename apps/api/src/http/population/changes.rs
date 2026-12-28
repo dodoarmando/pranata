@@ -368,7 +368,7 @@ pub async fn get_change(
         (status = 404, description = "No such change (code change_not_found)", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The Baseline is not locked (code population_not_locked), the change is voided already (code already_voided), a later one has to be voided first (code newer_change, about that change), or people would live in a Family without one head (code relationships_needed, about them and their Families; send what each of them is from now on in relationships)", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Invalid fields (code validation_failed; field reason, codes required, text_too_long, number_in_text; field rt_id, code rt_inactive, for an RT that people would return to; field relationships, codes head_missing, head_twice, and invalid when nobody was asked about)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid fields (code validation_failed; field reason, codes required, text_too_long, number_in_text; field rt_id, code rt_inactive, for an RT that people would return to; field members, code too_many_items, when a Family that people would return to has too many members by now; field relationships, codes head_missing, head_twice, and invalid when nobody was asked about)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn void_change(

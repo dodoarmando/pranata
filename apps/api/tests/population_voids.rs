@@ -609,15 +609,10 @@ async fn who_returns_has_their_place_on_the_card(pool: PgPool) {
     let couple = &v.couple["id"];
     let [wagiyem, budi] = [1, 2].map(|n| &v.couple["members"][n]["id"]);
     v.record("births", &v.birth("2026-11-05").await).await;
-    let mut address = 0;
-    for newest_first in [true, false] {
+    for (newest_first, address) in [(true, "Jl. Melati 1"), (false, "Jl. Melati 2")] {
         let one = joins_kartini(&v, wagiyem, "2026-11-10").await;
         let two = joins_kartini(&v, budi, "2026-11-11").await;
-        address += 1;
-        corrected(&v, couple, |form| {
-            form["address"] = format!("Jl. Melati {address}").into();
-        })
-        .await;
+        corrected(&v, couple, |form| form["address"] = address.into()).await;
         assert_eq!(card(&v, couple).await, ["Sutrisno", "Sari"]);
         let (first, last) = if newest_first { (two, one) } else { (one, two) };
         v.voided(&first).await;
@@ -764,6 +759,37 @@ async fn nobody_returns_to_a_closed_rt(pool: PgPool) {
     v.voided(&again).await;
     let reply = v.void(&all, json!({"reason": "Salah catat"})).await;
     assert_error(&reply, "rt_id", "rt_inactive");
+}
+
+/// With whoever returns, the Family has to fit on the form, as with whoever
+/// enters it. Who left the Village is on its card too.
+#[sqlx::test]
+async fn nobody_returns_to_a_full_card(pool: PgPool) {
+    let v = Village::new(pool).await;
+    let [wagiyem, budi] = [1, 2].map(|n| &v.couple["members"][n]["id"]);
+    let come = async |many: usize| {
+        let people = vec![person("Tuti", "relative"); many];
+        let form = v.joining("2026-11-12", json!(people)).await;
+        v.record("arrivals", &form).await;
+    };
+    let gone = joins_kartini(&v, budi, "2026-11-10").await;
+    come(37).await;
+    v.voided(&gone).await;
+    assert_eq!(v.members(&v.couple["id"]).await.len(), 40);
+
+    let gone = joins_kartini(&v, budi, "2026-11-10").await;
+    come(1).await;
+    let left = leaves(&v, wagiyem, "2026-11-13").await;
+    v.record("departures", &left).await;
+    let form = return_of_wagiyem(&v, "2026-11-14").await;
+    let returned = v.record("arrivals", &form).await;
+    come(1).await;
+    let before = everyone(&v).await;
+    for change in [&gone, &returned] {
+        let reply = v.void(change, json!({"reason": "Salah catat"})).await;
+        assert_error(&reply, "members", "too_many_items");
+    }
+    assert_eq!(everyone(&v).await, before);
 }
 
 #[sqlx::test]
