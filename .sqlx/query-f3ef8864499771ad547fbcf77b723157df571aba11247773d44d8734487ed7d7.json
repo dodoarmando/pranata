@@ -1,0 +1,77 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.seq, c.happened_on, c.void_seq, f.family_id, f.rt_after AS rt_id\n         FROM population_change_families f\n         JOIN population_changes c ON c.id = f.change_id\n         WHERE f.family_id = ANY($1) AND c.kind = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "seq",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "seq"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "happened_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "happened_on"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "void_seq",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "void_seq"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "family_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "population_change_families",
+            "name": "family_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "rt_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "population_change_families",
+            "name": "rt_after"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "f3ef8864499771ad547fbcf77b723157df571aba11247773d44d8734487ed7d7"
+}

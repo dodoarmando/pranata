@@ -1,8 +1,8 @@
 //! Random months of a small Village, played through the API (D-91): every kind of
 //! change, corrections and voids, and months that are closed, reopened and sent.
 //! After each step every month since the Baseline must agree with what is
-//! recorded, a stored month must be as it was stored, and what was refused must
-//! have changed nothing.
+//! recorded, a stored month must be as it was stored, what was refused must have
+//! changed nothing, and everyone's events must lead to where they live.
 //!
 //! A failure names the seed of the runner that found it. To play the cases of that
 //! runner again, and no others:
@@ -42,6 +42,7 @@ use time::{Date, Duration};
 use uuid::Uuid;
 
 const CASES: u32 = 24;
+const RESIDENTS: &str = "/api/admin/population/residents";
 /// How many cases are played beside each other, to save time.
 const RUNNERS: u32 = 3;
 const STEPS: usize = 25;
@@ -796,7 +797,41 @@ impl Play {
             self.stored,
             "a stored month changed"
         );
+        self.events_lead_home().await;
     }
+
+    /// The events of everyone who lives here end where they live now. Those who
+    /// never had one that names a place live where they did at the Baseline. One
+    /// that ends with an Arrival names only a place outside.
+    async fn events_lead_home(&self) {
+        for person in self.there().await {
+            let told = self.get(&format!("{RESIDENTS}/{}", person.id)).await;
+            let events = told["events"].as_array().unwrap();
+            let last = events.iter().rfind(|event| event["voided"] == false);
+            let place = match last {
+                Some(event) if event["kind"] == "arrival" => continue,
+                Some(event) => event["place"].as_str().unwrap().to_owned(),
+                None => {
+                    let recorded = [&self.v.couple, &self.v.alone].into_iter().find(|family| {
+                        let members = family["members"].as_array().unwrap();
+                        members.iter().any(|one| one["id"] == json!(person.id))
+                    });
+                    written(&recorded.unwrap()["place"])
+                }
+            };
+            assert_eq!(place, written(&told["family"]["place"]), "{events:#?}");
+        }
+    }
+}
+
+/// A place as an event tells it.
+fn written(place: &Value) -> String {
+    format!(
+        "Dusun {}, RW {:03}, RT {:03}",
+        place["hamlet"].as_str().unwrap(),
+        place["rw"].as_i64().unwrap(),
+        place["rt"].as_i64().unwrap()
+    )
 }
 
 /// A database for each case, copied from one where the Baseline is locked.
