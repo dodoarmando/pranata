@@ -352,8 +352,7 @@ async fn refuse_newer(
              ) OR EXISTS (
                  SELECT 1 FROM population_change_families f
                  WHERE f.change_id = c.id
-                   AND (f.family_id = ANY($3)
-                        OR (f.family_id = ANY($4) AND NOT f.created AND c.kind <> $5))
+                   AND f.family_id = ANY($4) AND NOT f.created AND c.kind <> $5
              ))
          ORDER BY c.seq DESC
          LIMIT 1",
@@ -571,7 +570,7 @@ async fn put_families_back(conn: &mut PgConnection, id: ChangeId) -> Result<(), 
     sqlx::query!(
         "UPDATE families f
          SET rt_id = COALESCE(c.rt_before, f.rt_id),
-             address = CASE WHEN c.address_written AND NOT c.created
+             address = CASE WHEN c.address_written
                                  AND f.address IS NOT DISTINCT FROM c.address_after
                             THEN c.address_before ELSE f.address END,
              card_number = CASE WHEN c.created THEN NULL ELSE f.card_number END

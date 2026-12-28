@@ -218,8 +218,6 @@ pub enum Inconsistent {
     Family(ChangeId, FamilyId),
     #[error("nothing is recorded about resident {}", .0.0)]
     Unknown(ResidentId),
-    #[error("the correction of resident {} has no date", .0.0)]
-    Undated(ResidentId),
 }
 
 /// Every month from the first open one to `until`, or to the last one with a
@@ -362,8 +360,9 @@ fn steps(facts: &Facts) -> BTreeMap<Month, Vec<Step<'_>>> {
 
 /// Those whom the book counts under a sex or citizenship that was corrected
 /// since, by the month in which that counts. Someone is in two months when the
-/// two were corrected in different ones. One without a date is looked at in the
-/// first open month, see [`Replay::correct`].
+/// two were corrected in different ones. One without a date comes from the void of
+/// a return, which put back what was recorded before it, and counts in the first
+/// open month as a void does.
 fn corrections(facts: &Facts) -> Result<BTreeMap<Month, BTreeSet<ResidentId>>, Inconsistent> {
     let mut corrections: BTreeMap<Month, BTreeSet<ResidentId>> = BTreeMap::new();
     for (id, counted) in &facts.book {
@@ -484,9 +483,7 @@ impl Replay<'_> {
 
     /// Count someone under what was corrected up to `month`. Returns them before
     /// and after, unless they are gone or came back under what is recorded
-    /// today. Only of someone who is still there has the correction to have a
-    /// date: the void of a return puts back what was recorded before it, which
-    /// nobody corrected.
+    /// today.
     fn correct(
         &mut self,
         id: ResidentId,
@@ -497,12 +494,7 @@ impl Replay<'_> {
             return Ok(None);
         };
         let before = *person;
-        if (person.sex != now.sex && now.sex_corrected_on.is_none())
-            || (person.citizenship != now.citizenship && now.citizenship_corrected_on.is_none())
-        {
-            return Err(Inconsistent::Undated(id));
-        }
-        let corrected = |on: Option<Date>| on.is_some_and(|on| Month::of(on) <= month);
+        let corrected = |on: Option<Date>| on.is_none_or(|on| Month::of(on) <= month);
         if corrected(now.sex_corrected_on) {
             person.sex = now.sex;
         }
