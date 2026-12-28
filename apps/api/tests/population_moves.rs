@@ -7,7 +7,8 @@ use axum::http::StatusCode;
 use population_harness::{
     BASELINE, CARD, Reply, SUTRISNO, assert_problem,
     locked::{
-        Village, assert_error, assert_too_early, header, line, newborn, person, repeats, row,
+        Village, as_read, assert_error, assert_too_early, founding, header, heads, into_family,
+        line, moving, newborn, person, repeats, row,
     },
 };
 use serde_json::{Value, json};
@@ -17,72 +18,6 @@ use uuid::Uuid;
 
 /// The card of a Family that a test founds.
 const NEW_CARD: &str = "9999990101200002";
-
-/// A Family as the form last read it: now.
-async fn as_read(v: &Village, family: &Value) -> Value {
-    let now = v.family(family).await;
-    json!({"family": now["id"], "updated_at": now["updated_at"]})
-}
-
-/// Families go to an RT together.
-async fn moving(v: &Village, families: &[&Value], rt: Uuid, on: &str) -> Value {
-    let mut read = Vec::new();
-    for family in families {
-        read.push(as_read(v, family).await);
-    }
-    json!({"header": header(on), "families": read, "rt_id": rt})
-}
-
-/// `movers`, each with their new relationship, leave the Families `from` for a
-/// new one at `rt`.
-async fn founding(
-    v: &Village,
-    from: &[&Value],
-    movers: &[(&Value, &str)],
-    rt: Uuid,
-    on: &str,
-) -> Value {
-    let target = json!({"new": {"id": Uuid::new_v4(), "rt_id": rt}});
-    regroup(v, target, from, movers, on).await
-}
-
-/// As [`founding`], into the Family `to`.
-async fn into_family(
-    v: &Village,
-    to: &Value,
-    from: &[&Value],
-    movers: &[(&Value, &str)],
-    on: &str,
-) -> Value {
-    let target = json!({"existing": as_read(v, to).await});
-    regroup(v, target, from, movers, on).await
-}
-
-async fn regroup(
-    v: &Village,
-    target: Value,
-    from: &[&Value],
-    movers: &[(&Value, &str)],
-    on: &str,
-) -> Value {
-    let mut sources = Vec::new();
-    for family in from {
-        sources.push(as_read(v, family).await);
-    }
-    let movers: Vec<Value> = movers
-        .iter()
-        .map(|(resident, relationship)| json!({"resident": resident, "relationship": relationship}))
-        .collect();
-    json!({"header": header(on), "target": target, "movers": movers, "sources": sources})
-}
-
-/// Who heads `family` from now on, and what the others who stay are to them.
-async fn heads(v: &Village, family: &Value, head: &Value, others: Value) -> Value {
-    let mut new_head = as_read(v, family).await;
-    new_head["head"] = head.clone();
-    new_head["relationships"] = others;
-    new_head
-}
 
 /// The refusal names these Families and nothing else.
 #[track_caller]
