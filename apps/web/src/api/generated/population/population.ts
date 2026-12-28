@@ -59,6 +59,7 @@ import type {
   ResidentPage,
   ResidentSearch,
   RtCheckInput,
+  SendInput,
   SignedPaper,
   Signers,
   TransferInput,
@@ -2296,7 +2297,95 @@ export function useGetMonth<TData = Awaited<ReturnType<typeof getMonth>>, TError
 
 
 
-export const getPrintMutationsUrl = (month: string,) => {
+export const getCloseMonthUrl = (month: string,) => {
+
+
+
+
+  return `/api/admin/population/months/${month}/close`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `month_not_found`; 409 `population_not_locked`,
+ * `month_not_ended`, `earlier_month_not_sent`, `recap_does_not_add_up`,
+ * `month_sent` or `month_changed`; 422 `signer_inactive`; 503 `print_busy`.
+ * @summary Close a month that is over, so that it can be signed: its figures and both
+books are stored and follow the facts no longer. Its prints are the stored ones
+from then on, on the paper and with the signers named here.
+ */
+export const closeMonth = async (month: string,
+    signedPaper: SignedPaper, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getCloseMonthUrl(month),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(signedPaper)
+  }
+);}
+
+
+
+
+
+export const getCloseMonthMutationKey = () => ['closeMonth'] as const;
+
+export const getCloseMonthMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof closeMonth>>, TError,CloseMonthMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof closeMonth>>, TError,CloseMonthMutationVariables, TContext> => {
+
+const mutationKey = getCloseMonthMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof closeMonth>>, CloseMonthMutationVariables> = (props) => {
+          const {month,data} = props ?? {};
+
+          return  closeMonth(month,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CloseMonthMutationResult = NonNullable<Awaited<ReturnType<typeof closeMonth>>>
+    export type CloseMonthMutationBody = BodyType<SignedPaper>
+    export type CloseMonthMutationError = ErrorType<Problem>
+    export type CloseMonthMutationVariables = {month: string;data: BodyType<SignedPaper>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `month_not_found`; 409 `population_not_locked`,
+ * `month_not_ended`, `earlier_month_not_sent`, `recap_does_not_add_up`,
+ * `month_sent` or `month_changed`; 422 `signer_inactive`; 503 `print_busy`.
+ * @summary Close a month that is over, so that it can be signed: its figures and both
+books are stored and follow the facts no longer. Its prints are the stored ones
+from then on, on the paper and with the signers named here.
+ */
+export const useCloseMonth = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof closeMonth>>, TError,CloseMonthMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof closeMonth>>,
+        TError,
+        CloseMonthMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCloseMonthMutationOptions(options), queryClient);
+    }
+    export const getPrintMutationsUrl = (month: string,) => {
 
 
 
@@ -2311,7 +2400,9 @@ export const getPrintMutationsUrl = (month: string,) => {
  * `print_busy`.
  * @summary The Mutation Register of a month as a PDF, book B.2: everyone who came into
 the Village or went out of it. While the month is open every page says that it
-is a draft. The print is recorded with everyone on it.
+is a draft. A closed or Sent month always gives the PDF that was stored when it
+was closed, whatever paper and signers the request names. The print is recorded
+with everyone on it.
  */
 export const printMutations = async (month: string,
     signedPaper: SignedPaper, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
@@ -2370,7 +2461,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * `print_busy`.
  * @summary The Mutation Register of a month as a PDF, book B.2: everyone who came into
 the Village or went out of it. While the month is open every page says that it
-is a draft. The print is recorded with everyone on it.
+is a draft. A closed or Sent month always gives the PDF that was stored when it
+was closed, whatever paper and signers the request names. The print is recorded
+with everyone on it.
  */
 export const usePrintMutations = <TError = ErrorType<Problem>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof printMutations>>, TError,PrintMutationsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
@@ -2396,7 +2489,8 @@ export const usePrintMutations = <TError = ErrorType<Problem>,
  * `permission_denied`; 404 `month_not_found`; 422 `signer_inactive`; 503
  * `print_busy`.
  * @summary The Monthly Recap as a PDF, book B.3. While the month is open every page says
-that it is a draft.
+that it is a draft. A closed or Sent month always gives the PDF that was stored
+when it was closed, whatever paper and signers the request names.
  */
 export const printRecap = async (month: string,
     signedPaper: SignedPaper, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
@@ -2454,7 +2548,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * `permission_denied`; 404 `month_not_found`; 422 `signer_inactive`; 503
  * `print_busy`.
  * @summary The Monthly Recap as a PDF, book B.3. While the month is open every page says
-that it is a draft.
+that it is a draft. A closed or Sent month always gives the PDF that was stored
+when it was closed, whatever paper and signers the request names.
  */
 export const usePrintRecap = <TError = ErrorType<Problem>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof printRecap>>, TError,PrintRecapMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
@@ -2465,6 +2560,175 @@ export const usePrintRecap = <TError = ErrorType<Problem>,
         TContext
       > => {
       return useMutation(getPrintRecapMutationOptions(options), queryClient);
+    }
+    export const getReopenMonthUrl = (month: string,) => {
+
+
+
+
+  return `/api/admin/population/months/${month}/reopen`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `month_not_found`; 409 `population_not_locked`,
+ * `month_not_closed` or `month_sent`.
+ * @summary Reopen a closed month in which a mistake turned up. It is as if it had never
+been closed: its stored figures and prints are gone.
+ */
+export const reopenMonth = async (month: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getReopenMonthUrl(month),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getReopenMonthMutationKey = () => ['reopenMonth'] as const;
+
+export const getReopenMonthMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reopenMonth>>, TError,ReopenMonthMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reopenMonth>>, TError,ReopenMonthMutationVariables, TContext> => {
+
+const mutationKey = getReopenMonthMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reopenMonth>>, ReopenMonthMutationVariables> = (props) => {
+          const {month} = props ?? {};
+
+          return  reopenMonth(month,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReopenMonthMutationResult = NonNullable<Awaited<ReturnType<typeof reopenMonth>>>
+
+    export type ReopenMonthMutationError = ErrorType<Problem>
+    export type ReopenMonthMutationVariables = {month: string}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `month_not_found`; 409 `population_not_locked`,
+ * `month_not_closed` or `month_sent`.
+ * @summary Reopen a closed month in which a mistake turned up. It is as if it had never
+been closed: its stored figures and prints are gone.
+ */
+export const useReopenMonth = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reopenMonth>>, TError,ReopenMonthMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reopenMonth>>,
+        TError,
+        ReopenMonthMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReopenMonthMutationOptions(options), queryClient);
+    }
+    export const getSendMonthUrl = (month: string,) => {
+
+
+
+
+  return `/api/admin/population/months/${month}/send`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
+ * `permission_denied` or `sudo_required`; 404 `month_not_found`; 409
+ * `population_not_locked`, `month_not_closed` or `month_sent`; 422
+ * `sent_date_invalid` or `validation_failed`.
+ * @summary Mark a closed month as Sent to the district. Nothing reopens it after that, and
+the next month can be closed once it is over. Needs Sudo Mode.
+ */
+export const sendMonth = async (month: string,
+    sendInput: SendInput, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getSendMonthUrl(month),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(sendInput)
+  }
+);}
+
+
+
+
+
+export const getSendMonthMutationKey = () => ['sendMonth'] as const;
+
+export const getSendMonthMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendMonth>>, TError,SendMonthMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendMonth>>, TError,SendMonthMutationVariables, TContext> => {
+
+const mutationKey = getSendMonthMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendMonth>>, SendMonthMutationVariables> = (props) => {
+          const {month,data} = props ?? {};
+
+          return  sendMonth(month,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendMonthMutationResult = NonNullable<Awaited<ReturnType<typeof sendMonth>>>
+    export type SendMonthMutationBody = BodyType<SendInput>
+    export type SendMonthMutationError = ErrorType<Problem>
+    export type SendMonthMutationVariables = {month: string;data: BodyType<SendInput>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
+ * `permission_denied` or `sudo_required`; 404 `month_not_found`; 409
+ * `population_not_locked`, `month_not_closed` or `month_sent`; 422
+ * `sent_date_invalid` or `validation_failed`.
+ * @summary Mark a closed month as Sent to the district. Nothing reopens it after that, and
+the next month can be closed once it is over. Needs Sudo Mode.
+ */
+export const useSendMonth = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendMonth>>, TError,SendMonthMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendMonth>>,
+        TError,
+        SendMonthMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSendMonthMutationOptions(options), queryClient);
     }
     export const getGetPopulationProgressUrl = () => {
 

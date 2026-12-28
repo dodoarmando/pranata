@@ -344,6 +344,7 @@ export * from './scale';
 export * from './searchHit';
 export * from './searchPage';
 export * from './searchPublicParams';
+export * from './sendInput';
 export * from './sessionInfo';
 export * from './setupRequest';
 export * from './sex';

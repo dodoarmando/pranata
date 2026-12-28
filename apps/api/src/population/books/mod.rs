@@ -1,12 +1,15 @@
 //! The books of the population as the official forms have them (D-86): what a
-//! book holds becomes the cells of its columns, and a layout draws them. Each
-//! print is recorded (D-88).
+//! book holds becomes the cells of its columns, and a layout draws them. The
+//! books of a closed month are kept as they were signed (D-82). Each print is
+//! recorded (D-88).
 
+use anyhow::Context;
 use bytes::Bytes;
 use serde::Serialize;
 use serde_json::{Value, json};
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use time::Date;
+use uuid::Uuid;
 
 use super::{
     access::Mode,
@@ -40,6 +43,16 @@ pub enum Book {
     Recap,
     /// B.2, the Mutation Register.
     Mutations,
+}
+
+impl Book {
+    /// The word stored in the database.
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Recap => "recap",
+            Self::Mutations => "mutations",
+        }
+    }
 }
 
 /// A book of one month.
@@ -134,11 +147,89 @@ impl MonthBook {
     }
 }
 
-/// Print a book of one month. While the month is open it says that it is a
-/// draft.
+/// A book as it is signed and then kept.
+pub(super) struct SignedBook {
+    book: Book,
+    pdf: Bytes,
+    residents: Vec<ResidentId>,
+}
+
+/// Lay out both books of `month` for signing. It takes seconds, so nobody calls it
+/// while holding the lock.
 ///
 /// # Errors
-/// 404 `month_not_found`; 422 `signer_inactive`; 503 `print_busy`.
+/// 422 `signer_inactive`; 503 `print_busy`.
+pub(super) async fn signed_books(
+    db: &PgPool,
+    printer: &Printer,
+    mode: Mode,
+    today: Date,
+    month: Month,
+    content: &MonthContent,
+    paper: &SignedPaper,
+) -> Result<Vec<SignedBook>, ApiError> {
+    let mut signed = Vec::new();
+    for book in [Book::Recap, Book::Mutations] {
+        let of_month = MonthBook { book, month };
+        let head = of_month.head(db, mode, today, false).await?;
+        signed.push(SignedBook {
+            book,
+            pdf: of_month.pdf(db, printer, head, content, paper).await?,
+            residents: of_month.residents(content),
+        });
+    }
+    Ok(signed)
+}
+
+/// Keep the books of a month that is being closed.
+pub(super) async fn store_books(
+    conn: &mut PgConnection,
+    month: Month,
+    books: &[SignedBook],
+) -> anyhow::Result<()> {
+    for signed in books {
+        let residents: Vec<Uuid> = signed.residents.iter().map(|id| id.0).collect();
+        sqlx::query!(
+            "INSERT INTO recap_prints (month, kind, pdf, resident_ids) VALUES ($1, $2, $3, $4)",
+            month.first_day(),
+            signed.book.as_str(),
+            &signed.pdf[..],
+            &residents,
+        )
+        .execute(&mut *conn)
+        .await
+        .context("storing a print of a month")?;
+    }
+    Ok(())
+}
+
+/// The book as it was signed. `None` while the month is open.
+async fn stored_book(
+    conn: &mut PgConnection,
+    MonthBook { book, month }: MonthBook,
+) -> anyhow::Result<Option<SignedBook>> {
+    let stored = sqlx::query!(
+        "SELECT pdf, resident_ids FROM recap_prints WHERE month = $1 AND kind = $2",
+        month.first_day(),
+        book.as_str(),
+    )
+    .fetch_optional(conn)
+    .await
+    .context("reading a print of a stored month")?;
+    Ok(stored.map(|stored| SignedBook {
+        book,
+        pdf: stored.pdf.into(),
+        residents: stored.resident_ids.into_iter().map(ResidentId).collect(),
+    }))
+}
+
+/// Print a book of one month. While the month is open it is laid out now and
+/// says that it is a draft. After that it is the paper that was signed, whatever
+/// `paper` asks for.
+///
+/// # Errors
+/// 404 `month_not_found`; for an open month also 422 `signer_inactive` and 503
+/// `print_busy`.
 pub async fn print_month(
     db: &PgPool,
     printer: &Printer,
@@ -149,11 +240,19 @@ pub async fn print_month(
     paper: &SignedPaper,
 ) -> Result<Pdf, ApiError> {
     let mut tx = snapshot(db).await?;
-    let read = months::read(&mut tx, book.month, today).await?;
-    drop(tx);
-    let draft = read.line.state == MonthState::Open;
-    let head = book.head(db, mode, today, draft).await?;
-    let bytes = book.pdf(db, printer, head, &read.content, paper).await?;
+    let (bytes, residents) = if let Some(signed) = stored_book(&mut tx, book).await? {
+        drop(tx);
+        (signed.pdf, signed.residents)
+    } else {
+        let read = months::read(&mut tx, book.month, today).await?;
+        drop(tx);
+        if read.line.state != MonthState::Open {
+            return Err(anyhow::anyhow!("{} was stored without its prints", book.month).into());
+        }
+        let head = book.head(db, mode, today, true).await?;
+        let pdf = book.pdf(db, printer, head, &read.content, paper).await?;
+        (pdf, book.residents(&read.content))
+    };
 
     let month = book.month.first_day().to_string();
     record(
@@ -163,7 +262,7 @@ pub async fn print_month(
             kind: book.kind(),
             filter: vec![FieldChange::plain("month", Value::Null, month.into())],
             full_numbers: false,
-            residents: &book.residents(&read.content),
+            residents: &residents,
         },
     )
     .await?;

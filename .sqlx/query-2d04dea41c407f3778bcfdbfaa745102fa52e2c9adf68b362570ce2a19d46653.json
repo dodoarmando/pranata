@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pdf, resident_ids FROM recap_prints WHERE month = $1 AND kind = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pdf",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "recap_prints",
+            "name": "pdf"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "resident_ids",
+        "type_info": "UuidArray",
+        "origin": {
+          "Table": {
+            "table": "recap_prints",
+            "name": "resident_ids"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "2d04dea41c407f3778bcfdbfaa745102fa52e2c9adf68b362570ce2a19d46653"
+}

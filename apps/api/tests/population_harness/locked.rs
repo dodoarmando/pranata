@@ -5,8 +5,17 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use axum::http::StatusCode;
 use pranata::{
-    ids::ResidentId,
-    population::recap::{Four, Month, MonthRecap, facts::facts, recap, stored::content},
+    ids::{FamilyId, ResidentId},
+    population::{
+        Counted,
+        lists::{Citizenship, Sex},
+        recap::{
+            Balance, Four, Month, MonthRecap,
+            facts::facts,
+            recap,
+            stored::{Counts, MonthContent},
+        },
+    },
 };
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -16,23 +25,28 @@ use uuid::Uuid;
 use super::{BASELINE, FAMILIES, Harness, Reply, Session, add, assert_problem, child, family};
 
 pub const CHANGES: &str = "/api/admin/population/changes";
+pub const MONTHS: &str = "/api/admin/population/months";
 
-/// The start of a query: what the open months count, each with the day from which
-/// it does. That is a change that stands and that no stored month counted, or
-/// the void of one that a stored month did, as the opposite from the first open
-/// day on.
-macro_rules! open_steps {
+/// The table that a change leaves an entry in, whatever becomes of the rest.
+pub const AUDIT_LOG: &str = "audit_entries";
+
+/// The start of a query: what the months count since the Baseline, stored ones
+/// included, each with the day from which it does. That is a change that stands
+/// or that a stored month counted, and the void of one that a stored month
+/// counted, as the opposite from the first day of its month on.
+macro_rules! steps {
     () => {
         "WITH first_open AS (
              SELECT (max(month) + interval '1 month')::date AS day FROM recap_months
          ), steps AS (
-             SELECT id, kind, seq, GREATEST(happened_on, day) AS on, false AS void
+             SELECT id, kind, seq, GREATEST(happened_on, COALESCE(counted_in, day)) AS on,
+                    false AS void
              FROM population_changes, first_open
-             WHERE counted_in IS NULL AND voided_at IS NULL
+             WHERE counted_in IS NOT NULL OR voided_at IS NULL
              UNION ALL
-             SELECT id, kind, void_seq, day, true
+             SELECT id, kind, void_seq, COALESCE(void_counted_in, day), true
              FROM population_changes, first_open
-             WHERE counted_in IS NOT NULL AND voided_at IS NOT NULL AND void_counted_in IS NULL
+             WHERE counted_in IS NOT NULL AND voided_at IS NOT NULL
          ) "
     };
 }
@@ -98,56 +112,38 @@ impl Village {
         reply.body
     }
 
-    /// Store the first open month as closing it does, by SQL: everyone at its
-    /// end, what its books tell, and a stamp on each change and void that it
-    /// counted. Without a print and without public figures.
+    /// Ask for something to be done with a month: `close`, `reopen` or `send`.
+    pub async fn ask(&self, month: &str, action: &str, body: Value) -> Reply {
+        let path = format!("{MONTHS}/{month}/{action}");
+        self.h.post(&path, &self.admin, body).await
+    }
+
+    /// As [`Self::ask`], which must succeed, and the recap agrees after it.
+    pub async fn done(&self, month: &str, action: &str, body: Value) {
+        let reply = self.ask(month, action, body).await;
+        assert_eq!(
+            reply.status,
+            StatusCode::NO_CONTENT,
+            "{action} {month}: {}",
+            reply.body
+        );
+        self.agrees().await;
+    }
+
+    /// Close the first open month, once the one before it is Sent.
     pub async fn store_month(&self) {
-        let months = self.months().await;
-        let closed = &months[0];
-        let month = closed.month.last_day().replace_day(1).unwrap();
-        let mut tx = self.h.pool.begin().await.unwrap();
-        let recap = content(&mut tx, closed).await.unwrap();
-        sqlx::query(
-            "INSERT INTO recap_months (month, state, recap, figures, stored_at, stored_by)
-             VALUES ($1, 'closed', $2, '{}', $3, (SELECT id FROM users ORDER BY id LIMIT 1))",
-        )
-        .bind(month)
-        .bind(serde_json::to_value(&recap).unwrap())
-        .bind(self.h.clock.now_for_test())
-        .execute(&mut *tx)
-        .await
-        .unwrap();
-        for (resident, counted) in &closed.people {
-            sqlx::query(
-                "INSERT INTO recap_people
-                     (month, resident_id, family_id, hamlet_id, sex, citizenship)
-                 VALUES ($1, $2, $3, $4, $5, $6)",
-            )
-            .bind(month)
-            .bind(resident.0)
-            .bind(counted.family.0)
-            .bind(counted.hamlet)
-            .bind(counted.sex.as_str())
-            .bind(counted.citizenship.as_str())
-            .execute(&mut *tx)
-            .await
-            .unwrap();
-        }
-        for change in &closed.changes {
-            let stamp = if change.void {
-                "UPDATE population_changes SET void_counted_in = $1 WHERE id = $2"
-            } else {
-                "UPDATE population_changes SET counted_in = $1 WHERE id = $2"
-            };
-            sqlx::query(stamp)
-                .bind(month)
-                .bind(change.id.0)
-                .execute(&mut *tx)
+        let closed: Option<Date> =
+            sqlx::query_scalar("SELECT month FROM recap_months WHERE state = 'closed'")
+                .fetch_optional(&self.h.pool)
                 .await
                 .unwrap();
+        if let Some(closed) = closed {
+            let sent = json!({"sent_on": self.today().to_string()});
+            let month = Month::of(closed).to_string();
+            self.done(&month, "send", sent).await;
         }
-        tx.commit().await.unwrap();
-        self.agrees().await;
+        let month = self.months().await[0].month.to_string();
+        self.done(&month, "close", json!({})).await;
     }
 
     /// A Family as it is now, with its token.
@@ -258,21 +254,47 @@ impl Village {
         rows
     }
 
-    /// The newest open month closes with everyone who lives here now, in the
-    /// Hamlet of their Family.
-    pub async fn agrees(&self) {
-        let months = self.months().await;
-        let closing = months.last().unwrap();
-        let counted: BTreeMap<Uuid, (Uuid, Uuid, String, String)> = closing
-            .people
-            .iter()
-            .map(|(ResidentId(id), one)| {
-                let sex = one.sex.as_str().to_owned();
-                let citizenship = one.citizenship.as_str().to_owned();
-                (*id, (one.family.0, one.hamlet, sex, citizenship))
-            })
-            .collect();
+    /// Every month since the Baseline: the stored ones as they were stored, then
+    /// the open ones.
+    pub async fn every_month(&self) -> Vec<MonthSeen> {
+        let stored: Vec<(Date, Value)> = sqlx::query_as(
+            "SELECT month, recap FROM recap_months WHERE state <> 'baseline' ORDER BY month",
+        )
+        .fetch_all(&self.h.pool)
+        .await
+        .unwrap();
+        let mut months = Vec::new();
+        for (month, recap) in stored {
+            let content: MonthContent = serde_json::from_value(recap).unwrap();
+            let rows = content.rows.into_iter().map(|row| (row.id, row.counts));
+            months.push(MonthSeen {
+                month: Month::of(month),
+                rows: rows.collect(),
+                people: self.stored_people(month).await,
+            });
+        }
+        months.extend(self.months().await.into_iter().map(MonthSeen::from));
+        months
+    }
+
+    async fn stored_people(&self, month: Date) -> BTreeMap<ResidentId, Counted> {
         let rows: Vec<(Uuid, Uuid, Uuid, String, String)> = sqlx::query_as(
+            "SELECT resident_id, family_id, hamlet_id, sex, citizenship
+             FROM recap_people WHERE month = $1",
+        )
+        .bind(month)
+        .fetch_all(&self.h.pool)
+        .await
+        .unwrap();
+        rows.into_iter().map(counted).collect()
+    }
+
+    /// The newest month closes with everyone who lives here now, in the Hamlet of
+    /// their Family, and every month since the Baseline adds up, also the stored
+    /// ones.
+    pub async fn agrees(&self) {
+        let months = self.every_month().await;
+        let there: Vec<(Uuid, Uuid, Uuid, String, String)> = sqlx::query_as(
             "SELECT r.id, r.family_id, rw.parent_id, r.sex, r.citizenship
              FROM residents r
              JOIN families f ON f.id = r.family_id
@@ -283,45 +305,41 @@ impl Village {
         .fetch_all(&self.h.pool)
         .await
         .unwrap();
-        let there: BTreeMap<_, _> = rows
-            .into_iter()
-            .map(|(id, family, hamlet, sex, citizenship)| (id, (family, hamlet, sex, citizenship)))
-            .collect();
-        assert_eq!(counted, there);
+        let there: BTreeMap<ResidentId, Counted> = there.into_iter().map(counted).collect();
+        assert_eq!(months.last().unwrap().people, there);
         assert_eq!(self.counted_apart(&months).await, balances(&months));
         assert_eq!(self.misplaced(&months).await, []);
         assert_eq!(self.undated().await, []);
         for month in &months {
             for row in month.rows.values() {
-                let four = |four: &Four| [four.wna_l, four.wna_p, four.wni_l, four.wni_p];
                 for column in 0..4 {
+                    let of = |four: &Four| columns(four)[column];
                     assert_eq!(
-                        four(&row.opening.people)[column]
-                            + four(&row.born)[column]
-                            + four(&row.arrived)[column]
-                            - four(&row.died)[column]
-                            - four(&row.left)[column],
-                        four(&row.closing.people)[column],
+                        of(&row.opening.people) + of(&row.born) + of(&row.arrived)
+                            - of(&row.died)
+                            - of(&row.left),
+                        of(&row.closing.people),
                         "{row:?}"
                     );
                 }
             }
+        }
+        for pair in months.windows(2) {
+            assert_eq!(pair[0].month.next(), pair[1].month);
+            let closing = lived_in(&pair[0], |row| row.closing);
+            assert_eq!(closing, lived_in(&pair[1], |row| row.opening));
         }
     }
 
     /// How many people and Families each Hamlet has at the end of each of
     /// `months`, counted without the recap: everyone where the last change up to
     /// then put them, and every Family where its last one did.
-    async fn counted_apart(&self, months: &[MonthRecap]) -> Vec<BTreeMap<Uuid, (usize, usize)>> {
+    async fn counted_apart(&self, months: &[MonthSeen]) -> Vec<BTreeMap<Uuid, (usize, usize)>> {
         let stored = self.stored().await;
         let mut counts = Vec::new();
         for month in months {
             let end = month.month.last_day();
-            let mut families: BTreeMap<Uuid, Uuid> = stored
-                .book
-                .values()
-                .map(|row| (row.resident, row.family))
-                .collect();
+            let mut families: BTreeMap<Uuid, Uuid> = stored.baseline.clone();
             for place in stored.places.iter().filter(|place| place.on <= end) {
                 if place.active {
                     families.insert(place.resident, place.family);
@@ -355,7 +373,7 @@ impl Village {
     /// household never was while they were in it: the last day of that month, the
     /// person and the Hamlet. [`Self::counted_apart`] cannot see them, because it
     /// lets a Family take along whoever is in it on a date, as the recap does.
-    pub async fn misplaced(&self, months: &[MonthRecap]) -> Vec<(Date, Uuid, Uuid)> {
+    pub async fn misplaced(&self, months: &[MonthSeen]) -> Vec<(Date, Uuid, Uuid)> {
         let stored = self.stored().await;
         let mut misplaced = Vec::new();
         for month in months {
@@ -396,25 +414,18 @@ impl Village {
         .unwrap()
     }
 
-    /// The rows that say where everyone was since the last stored month.
+    /// The rows that say where everyone was since the Baseline.
     async fn stored(&self) -> Stored {
         let pool = &self.h.pool;
-        let book: Vec<BookRow> = sqlx::query_as(
-            "SELECT p.resident_id AS resident, p.family_id AS family, (
-                 SELECT max(CASE WHEN c.void_counted_in IS NULL THEN c.seq ELSE c.void_seq END)
-                 FROM population_change_residents r
-                 JOIN population_changes c ON c.id = r.change_id
-                 WHERE r.resident_id = p.resident_id AND c.counted_in IS NOT NULL
-                   AND (r.family_before, r.state_before)
-                       IS DISTINCT FROM (r.family_after, r.state_after)
-             ) AS seq
-             FROM recap_people p WHERE p.month = (SELECT max(month) FROM recap_months)",
+        let baseline: Vec<(Uuid, Uuid)> = sqlx::query_as(
+            "SELECT resident_id, family_id FROM recap_people
+             WHERE month = (SELECT min(month) FROM recap_months)",
         )
         .fetch_all(pool)
         .await
         .unwrap();
         let places = sqlx::query_as(concat!(
-            open_steps!(),
+            steps!(),
             "SELECT s.seq, s.on, r.resident_id AS resident,
                     CASE WHEN s.void THEN COALESCE(r.family_before, r.family_after)
                          ELSE r.family_after END AS family,
@@ -430,7 +441,7 @@ impl Village {
         .unwrap();
         // The void of a new Family leaves it where it is, with nobody in it.
         let rts = sqlx::query_as(concat!(
-            open_steps!(),
+            steps!(),
             "SELECT s.seq, s.on, f.family_id AS family,
                     CASE WHEN s.void THEN f.rt_after ELSE f.rt_before END AS before,
                     CASE WHEN s.void THEN COALESCE(f.rt_before, f.rt_after)
@@ -454,12 +465,42 @@ impl Village {
         .await
         .unwrap();
         Stored {
-            book: book.into_iter().map(|row| (row.resident, row)).collect(),
+            baseline: baseline.into_iter().collect(),
             places,
             rts,
             now: now.into_iter().collect(),
             hamlets: hamlets.into_iter().collect(),
         }
+    }
+
+    /// What every table of the population holds, as a digest of each, and of the
+    /// Audit Log.
+    pub async fn digests(&self) -> BTreeMap<String, String> {
+        let digests = [
+            "population_state",
+            "families",
+            "residents",
+            "rt_checks",
+            "population_changes",
+            "population_change_residents",
+            "population_change_families",
+            "recap_months",
+            "recap_people",
+            "recap_prints",
+            AUDIT_LOG,
+        ]
+        .map(|table| {
+            format!(
+                "SELECT '{table}', md5(COALESCE(
+                     string_agg(md5(t::text), '' ORDER BY md5(t::text)), '')) FROM {table} t"
+            )
+        });
+        let digests: Vec<(String, String)> =
+            sqlx::query_as(sqlx::AssertSqlSafe(digests.join(" UNION ALL ")))
+                .fetch_all(&self.h.pool)
+                .await
+                .unwrap();
+        digests.into_iter().collect()
     }
 
     pub fn today(&self) -> Date {
@@ -502,24 +543,14 @@ impl Village {
 /// Where everyone was, as the changes say it, each in the order in which it was
 /// recorded.
 struct Stored {
-    /// Everyone in the last stored month, which is the Baseline until another
-    /// one is.
-    book: BTreeMap<Uuid, BookRow>,
+    /// The Family of everyone there then.
+    baseline: BTreeMap<Uuid, Uuid>,
     places: Vec<PlaceRow>,
     rts: Vec<RtRow>,
     /// The RT of each Family today.
     now: BTreeMap<Uuid, Uuid>,
     /// Of each RT.
     hamlets: BTreeMap<Uuid, Uuid>,
-}
-
-/// Someone was in a Family at the end of the last stored month.
-#[derive(sqlx::FromRow)]
-struct BookRow {
-    resident: Uuid,
-    family: Uuid,
-    /// Of what brought them there. None when they were there at the Baseline.
-    seq: Option<i64>,
 }
 
 /// Someone came to a Family, or left the Village out of it.
@@ -557,12 +588,11 @@ impl Stored {
         let came = places.clone().rfind(|place| place.on <= end);
         let there = match came {
             Some(came) => came.active.then_some((came.family, came.seq, came.on)),
-            // The stored month is before all of them. What it counted may have
-            // been recorded after something that an open month counts.
+            // The Baseline is before all of them.
             None => self
-                .book
+                .baseline
                 .get(&resident)
-                .map(|row| (row.family, row.seq.unwrap_or(i64::MIN), Date::MIN)),
+                .map(|family| (*family, i64::MIN, Date::MIN)),
         };
         let Some((family, seq, from)) = there else {
             return BTreeSet::new();
@@ -595,22 +625,67 @@ impl Stored {
     }
 }
 
+/// A month as it is counted, whether it is stored or open.
+pub struct MonthSeen {
+    pub month: Month,
+    /// By Hamlet.
+    pub rows: BTreeMap<Uuid, Counts>,
+    /// Everyone at its end.
+    pub people: BTreeMap<ResidentId, Counted>,
+}
+
+impl From<MonthRecap> for MonthSeen {
+    fn from(recap: MonthRecap) -> Self {
+        let rows = recap.rows.iter();
+        Self {
+            month: recap.month,
+            rows: rows.map(|(id, row)| (*id, Counts::from(row))).collect(),
+            people: recap.people,
+        }
+    }
+}
+
+/// Someone's id, Family, Hamlet, sex and citizenship as a query finds them.
+fn counted(
+    (id, family, hamlet, sex, citizenship): (Uuid, Uuid, Uuid, String, String),
+) -> (ResidentId, Counted) {
+    let counted = Counted {
+        family: FamilyId(family),
+        hamlet,
+        sex: Sex::from_word(&sex).unwrap(),
+        citizenship: Citizenship::from_word(&citizenship).unwrap(),
+    };
+    (ResidentId(id), counted)
+}
+
 /// How many people and Families each Hamlet closes each month with, as the recap
 /// has it. One where nobody lives is left out.
-fn balances(months: &[MonthRecap]) -> Vec<BTreeMap<Uuid, (usize, usize)>> {
-    let closing = |month: &MonthRecap| {
-        let rows = month.rows.iter().map(|(hamlet, row)| {
-            let people = usize::try_from(sum(&row.closing.people)).unwrap();
-            let families = usize::try_from(row.closing.families).unwrap();
-            (*hamlet, (people, families))
+fn balances(months: &[MonthSeen]) -> Vec<BTreeMap<Uuid, (usize, usize)>> {
+    let closing = |month: &MonthSeen| {
+        let rows = lived_in(month, |row| row.closing).into_iter();
+        let sizes = rows.map(|(hamlet, balance)| {
+            let people = usize::try_from(sum(&balance.people)).unwrap();
+            let families = usize::try_from(balance.families).unwrap();
+            (hamlet, (people, families))
         });
-        rows.filter(|(_, (people, _))| *people > 0).collect()
+        sizes.collect()
     };
     months.iter().map(closing).collect()
 }
 
+/// The balances of the Hamlets where someone lives.
+fn lived_in(month: &MonthSeen, of: impl Fn(&Counts) -> Balance) -> BTreeMap<Uuid, Balance> {
+    let rows = month.rows.iter().map(|(hamlet, row)| (*hamlet, of(row)));
+    rows.filter(|(_, balance)| *balance != Balance::default())
+        .collect()
+}
+
+fn columns(four: &Four) -> [i64; 4] {
+    [four.wna_l, four.wna_p, four.wni_l, four.wni_p]
+}
+
 fn sum(four: &Four) -> i64 {
-    four.wna_l + four.wna_p + four.wni_l + four.wni_p
+    columns(four).iter().sum()
 }
 
 /// A Family as the form last read it: now.

@@ -77,6 +77,17 @@ const MESSAGES: Record<string, string> = {
 		"Penguncian tidak dapat dibatalkan lagi karena sudah ada perubahan yang dicatat sesudahnya.",
 	first_month_invalid: "Bulan pertama harus bulan ini atau bulan depan.",
 	month_not_found: "Bulan ini tidak ada dalam rekapitulasi.",
+	month_not_ended: "Bulan ini belum berakhir, jadi belum dapat ditutup.",
+	earlier_month_not_sent:
+		"Laporan bulan sebelumnya belum ditandai terkirim. Selesaikan dulu bulan itu.",
+	recap_does_not_add_up:
+		"Rekapitulasi tidak cocok dengan data penduduk, jadi bulan ini belum dapat ditutup. Hubungi pengelola server.",
+	month_changed:
+		"Data bulan ini baru saja berubah. Muat ulang halaman, lalu periksa kembali.",
+	month_not_closed: "Bulan ini belum ditutup.",
+	month_sent: "Laporan bulan ini sudah terkirim dan tidak dapat diubah lagi.",
+	sent_date_invalid:
+		"Tanggal kirim harus sesudah bulan itu berakhir dan tidak melewati hari ini.",
 	signer_inactive:
 		"Masa jabatan penanda tangan yang dipilih sudah berakhir. Pilih pejabat lain.",
 	event_date_future: "Tanggal kejadian tidak boleh melewati hari ini.",

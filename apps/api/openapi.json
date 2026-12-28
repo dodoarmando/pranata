@@ -9724,10 +9724,139 @@
 				]
 			}
 		},
+		"/api/admin/population/months/{month}/close": {
+			"post": {
+				"tags": ["population"],
+				"summary": "Close a month that is over, so that it can be signed: its figures and both\nbooks are stored and follow the facts no longer. Its prints are the stored ones\nfrom then on, on the paper and with the signers named here.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `month_not_found`; 409 `population_not_locked`,\n`month_not_ended`, `earlier_month_not_sent`, `recap_does_not_add_up`,\n`month_sent` or `month_changed`; 422 `signer_inactive`; 503 `print_busy`.",
+				"operationId": "closeMonth",
+				"parameters": [
+					{
+						"name": "month",
+						"in": "path",
+						"description": "The month as YYYY-MM",
+						"required": true,
+						"schema": {
+							"type": "string"
+						},
+						"example": "2027-01"
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/SignedPaper"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"204": {
+						"description": "The month is closed"
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Not a month that the recap has (code month_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Baseline is not locked (code population_not_locked), the month is not over (code month_not_ended), one before it is not Sent (code earlier_month_not_sent), the recap does not agree with the residents (code recap_does_not_add_up, see difference in getMonth), the month is Sent already (code month_sent), or it was closed or something it counts changed meanwhile (code month_changed; read it again)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Who should sign has no active Tenure (code signer_inactive)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "Another print is being made (code print_busy)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/population/months/{month}/mutations/print": {
 			"post": {
 				"tags": ["population"],
-				"summary": "The Mutation Register of a month as a PDF, book B.2: everyone who came into\nthe Village or went out of it. While the month is open every page says that it\nis a draft. The print is recorded with everyone on it.",
+				"summary": "The Mutation Register of a month as a PDF, book B.2: everyone who came into\nthe Village or went out of it. While the month is open every page says that it\nis a draft. A closed or Sent month always gives the PDF that was stored when it\nwas closed, whatever paper and signers the request names. The print is recorded\nwith everyone on it.",
 				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `month_not_found`; 422 `signer_inactive`; 503\n`print_busy`.",
 				"operationId": "printMutations",
 				"parameters": [
@@ -9828,7 +9957,7 @@
 						}
 					},
 					"422": {
-						"description": "Who should sign has no active Tenure (code signer_inactive)",
+						"description": "Who should sign has no active Tenure (code signer_inactive); only while the month is open",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -9858,7 +9987,7 @@
 		"/api/admin/population/months/{month}/recap/print": {
 			"post": {
 				"tags": ["population"],
-				"summary": "The Monthly Recap as a PDF, book B.3. While the month is open every page says\nthat it is a draft.",
+				"summary": "The Monthly Recap as a PDF, book B.3. While the month is open every page says\nthat it is a draft. A closed or Sent month always gives the PDF that was stored\nwhen it was closed, whatever paper and signers the request names.",
 				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `month_not_found`; 422 `signer_inactive`; 503\n`print_busy`.",
 				"operationId": "printRecap",
 				"parameters": [
@@ -9959,7 +10088,7 @@
 						}
 					},
 					"422": {
-						"description": "Who should sign has no active Tenure (code signer_inactive)",
+						"description": "Who should sign has no active Tenure (code signer_inactive); only while the month is open",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -9970,6 +10099,204 @@
 					},
 					"503": {
 						"description": "Another print is being made (code print_busy)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/months/{month}/reopen": {
+			"post": {
+				"tags": ["population"],
+				"summary": "Reopen a closed month in which a mistake turned up. It is as if it had never\nbeen closed: its stored figures and prints are gone.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `month_not_found`; 409 `population_not_locked`,\n`month_not_closed` or `month_sent`.",
+				"operationId": "reopenMonth",
+				"parameters": [
+					{
+						"name": "month",
+						"in": "path",
+						"description": "The month as YYYY-MM",
+						"required": true,
+						"schema": {
+							"type": "string"
+						},
+						"example": "2027-01"
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "The month is open again"
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Not a month that the recap has (code month_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Baseline is not locked (code population_not_locked), the month is open (code month_not_closed), or it is Sent and final (code month_sent)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/months/{month}/send": {
+			"post": {
+				"tags": ["population"],
+				"summary": "Mark a closed month as Sent to the district. Nothing reopens it after that, and\nthe next month can be closed once it is over. Needs Sudo Mode.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch`,\n`permission_denied` or `sudo_required`; 404 `month_not_found`; 409\n`population_not_locked`, `month_not_closed` or `month_sent`; 422\n`sent_date_invalid` or `validation_failed`.",
+				"operationId": "sendMonth",
+				"parameters": [
+					{
+						"name": "month",
+						"in": "path",
+						"description": "The month as YYYY-MM",
+						"required": true,
+						"schema": {
+							"type": "string"
+						},
+						"example": "2027-01"
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/SendInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"204": {
+						"description": "The month is Sent"
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), the Role lacks resident.write (code permission_denied), or Sudo Mode is closed (code sudo_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Not a month that the recap has (code month_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Baseline is not locked (code population_not_locked), the month is open (code month_not_closed), or it is Sent already (code month_sent)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The day is not after the month, or after today (code sent_date_invalid), or invalid fields (code validation_failed; field note, codes text_too_long, number_in_text)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -21288,7 +21615,7 @@
 			},
 			"MonthDetail": {
 				"type": "object",
-				"description": "One month with its figures. It names nobody.",
+				"description": "One month with its figures, which name nobody.",
 				"required": ["line", "rows", "total"],
 				"properties": {
 					"difference": {
@@ -21305,6 +21632,10 @@
 							"$ref": "#/components/schemas/HamletRow"
 						},
 						"description": "One for each Hamlet, in the Village's order."
+					},
+					"sent_note": {
+						"type": ["string", "null"],
+						"description": "What was noted when it was marked as Sent."
 					},
 					"total": {
 						"$ref": "#/components/schemas/Counts"
@@ -24919,6 +25250,24 @@
 						"description": "Hits across pages."
 					}
 				}
+			},
+			"SendInput": {
+				"type": "object",
+				"description": "How a closed month went to the district.",
+				"required": ["sent_on"],
+				"properties": {
+					"note": {
+						"type": ["string", "null"],
+						"description": "Such as who took it there.",
+						"maxLength": 500
+					},
+					"sent_on": {
+						"type": "string",
+						"format": "date",
+						"description": "After the month, and not after today."
+					}
+				},
+				"additionalProperties": false
 			},
 			"SessionInfo": {
 				"type": "object",

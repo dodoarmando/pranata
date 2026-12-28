@@ -696,7 +696,7 @@ async fn the_harness_finds_who_never_went_along(pool: PgPool) {
         .into_iter()
         .map(|resident| (date!(2026 - 12 - 31), resident, melati))
         .collect();
-    assert_eq!(v.misplaced(&v.months().await).await, expected);
+    assert_eq!(v.misplaced(&v.every_month().await).await, expected);
 }
 
 #[sqlx::test]

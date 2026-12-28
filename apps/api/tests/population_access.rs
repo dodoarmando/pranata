@@ -13,6 +13,7 @@ use pranata::{
 };
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use time::Duration;
 use uuid::Uuid;
 
 const STATUS: &str = "/api/admin/population/status";
@@ -58,6 +59,9 @@ const REQUIRED: &[(&str, Permission)] = &[
     ("getSigners", Permission::ResidentRead),
     ("printRecap", Permission::ResidentRead),
     ("printMutations", Permission::ResidentRead),
+    ("closeMonth", Permission::ResidentWrite),
+    ("reopenMonth", Permission::ResidentWrite),
+    ("sendMonth", Permission::ResidentWrite),
 ];
 
 /// The only operations that may answer with a full NIK or family card number
@@ -212,20 +216,43 @@ async fn request(h: &Harness, operation: &str, stored: &Stored) -> (Value, Value
         "printCheckList" => (stored.form["rt_id"].clone(), json!({"paper": "f4"})),
         "printResidents" => (Value::Null, json!({"filter": {}, "with_numbers": true})),
         "printResidentRecord" => (sutrisno, json!({"paper": "f4"})),
-        // November, in which Wagiyem dies.
         "listMonths" | "getMonth" | "printRecap" | "printMutations" => {
-            h.ready_to_lock().await;
-            let first = json!({"first_month": "2026-11-01"});
-            let locked = h.post(BASELINE, &h.admin().await, first).await;
-            assert_eq!(locked.status, StatusCode::NO_CONTENT, "{}", locked.body);
-            record(h, "deaths", death(stored)).await;
+            november(h, stored).await;
             (Value::Null, json!({}))
+        }
+        "closeMonth" => {
+            november(h, stored).await;
+            h.clock.advance(Duration::days(10));
+            (Value::Null, json!({}))
+        }
+        "reopenMonth" | "sendMonth" => {
+            november(h, stored).await;
+            h.clock.advance(Duration::days(10));
+            let path = "/api/admin/population/months/2026-11/close";
+            let closed = h.post(path, &h.admin().await, json!({})).await;
+            assert_eq!(closed.status, StatusCode::NO_CONTENT, "{}", closed.body);
+            let sent = json!({"sent_on": "2026-12-05"});
+            let body = if operation == "sendMonth" {
+                sent
+            } else {
+                json!({})
+            };
+            (Value::Null, body)
         }
         _ => {
             h.lock_baseline().await;
             change_request(h, operation, stored).await
         }
     }
+}
+
+/// The Baseline is locked, and Wagiyem dies in the first month.
+async fn november(h: &Harness, stored: &Stored) {
+    h.ready_to_lock().await;
+    let first = json!({"first_month": "2026-11-01"});
+    let locked = h.post(BASELINE, &h.admin().await, first).await;
+    assert_eq!(locked.status, StatusCode::NO_CONTENT, "{}", locked.body);
+    record(h, "deaths", death(stored)).await;
 }
 
 /// As [`request`], for the operations on dated changes, once the Baseline is
@@ -517,21 +544,26 @@ async fn full_numbers_come_only_from_a_reveal(pool: PgPool) {
     let admin = h.admin().await;
     let operations = population_operations();
     for (method, path, id) in &operations {
-        // Fresh for each, since some of them change it. Nothing can be deleted
-        // while the Baseline is locked.
+        // Fresh for each, since some of them change it. As a replica the database
+        // runs no triggers, which keep a locked Baseline and a Sent month.
+        let mut tx = h.pool.begin().await.unwrap();
         for statement in [
+            "SET LOCAL session_replication_role = replica",
             "DELETE FROM population_change_residents",
             "DELETE FROM population_change_families",
             "DELETE FROM population_changes",
             "UPDATE population_state
              SET locked_at = NULL, first_month = NULL, first_change_at = NULL",
+            "DELETE FROM recap_prints",
             "DELETE FROM recap_people",
             "DELETE FROM recap_months",
             "DELETE FROM residents",
             "DELETE FROM families",
         ] {
-            sqlx::query(statement).execute(&h.pool).await.unwrap();
+            sqlx::query(statement).execute(&mut *tx).await.unwrap();
         }
+        tx.commit().await.unwrap();
+        let today = h.clock.now_for_test();
         let input = family(&h).await;
         h.save(&admin, &input).await;
         let mut other = family(&h).await;
@@ -549,6 +581,8 @@ async fn full_numbers_come_only_from_a_reveal(pool: PgPool) {
             None => path.clone(),
         };
         let body = (*method != Method::GET).then_some(body);
+        // A session ends after 12 hours, and a month is closed after its end.
+        let admin = h.admin().await;
         let reply = if IMPORTS.contains(&id.as_str()) {
             let file = import_fixture("prodeskel.xls");
             import_file(&h, &admin, &path, &file, None).await
@@ -567,5 +601,6 @@ async fn full_numbers_come_only_from_a_reveal(pool: PgPool) {
             "{id}: {answer}"
         );
         assert_eq!(reply.headers[header::CACHE_CONTROL], "no-store", "{id}");
+        h.clock.advance(today - h.clock.now_for_test());
     }
 }

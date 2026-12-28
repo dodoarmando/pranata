@@ -10,7 +10,7 @@ import type { HamletRow } from './hamletRow';
 import type { MonthLine } from './monthLine';
 
 /**
- * One month with its figures. It names nobody.
+ * One month with its figures, which name nobody.
  */
 export interface MonthDetail {
   /**
@@ -24,5 +24,10 @@ export interface MonthDetail {
   line: MonthLine;
   /** One for each Hamlet, in the Village's order. */
   rows: HamletRow[];
+  /**
+     * What was noted when it was marked as Sent.
+     * @nullable
+     */
+  sent_note?: string | null;
   total: Counts;
 }

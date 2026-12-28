@@ -70,6 +70,7 @@ export const OBJECT_LABELS: Record<string, string> = {
 	baseline: "Data awal penduduk",
 	population_print: "Cetakan kependudukan",
 	population_change: "Perubahan penduduk",
+	recap_month: "Rekapitulasi bulanan",
 };
 
 function labelFrom(table: Record<string, string>, key: string): string {
@@ -187,6 +188,9 @@ const WORDINGS: [
 	[/^Cleared the check of an RT$/, (kind) => only(`${kind}, tanda dicabut`)],
 	[/^Locked the Baseline$/, (kind) => only(`${kind}, dikunci`)],
 	[/^Unlocked the Baseline$/, (kind) => only(`${kind}, penguncian dibatalkan`)],
+	[/^Closed a month$/, (kind) => only(`${kind}, ditutup`)],
+	[/^Reopened a month$/, (kind) => only(`${kind}, dibuka kembali`)],
+	[/^Marked a month as sent$/, (kind) => only(`${kind}, terkirim`)],
 	[/^Recorded a birth$/, () => only("Catatan kelahiran")],
 	[/^Recorded a death$/, () => only("Catatan kematian")],
 	[/^Recorded an arrival$/, () => only("Catatan kedatangan")],

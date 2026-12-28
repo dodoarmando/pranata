@@ -8,7 +8,10 @@
 //! meaning, and no word of an enum either. What can be empty may be left out. A
 //! figure may not, because a zero that nobody counted would be printed as one.
 
-use std::{collections::HashMap, ops::AddAssign};
+use std::{
+    collections::{BTreeMap, HashMap},
+    ops::AddAssign,
+};
 
 use anyhow::Context;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -26,7 +29,7 @@ use crate::{
     content::{iso_date, iso_date_opt},
     ids::ResidentId,
     population::{
-        day, day_opt,
+        Counted, day, day_opt,
         lists::{Citizenship, Sex},
     },
 };
@@ -185,6 +188,37 @@ pub(in crate::population) fn from_stored<T: DeserializeOwned>(
         let kind = error.classify();
         anyhow::anyhow!("the stored recap of {month} cannot be read: {kind:?}")
     })
+}
+
+/// Store who is there at the end of the month that begins on `month`. The next
+/// one opens with them.
+pub(in crate::population) async fn store_people(
+    conn: &mut PgConnection,
+    month: Date,
+    people: &BTreeMap<ResidentId, Counted>,
+) -> anyhow::Result<()> {
+    let residents: Vec<Uuid> = people.keys().map(|id| id.0).collect();
+    let families: Vec<Uuid> = people.values().map(|person| person.family.0).collect();
+    let hamlets: Vec<Uuid> = people.values().map(|person| person.hamlet).collect();
+    let sexes: Vec<&str> = people.values().map(|person| person.sex.as_str()).collect();
+    let citizenships: Vec<&str> = people
+        .values()
+        .map(|person| person.citizenship.as_str())
+        .collect();
+    sqlx::query!(
+        "INSERT INTO recap_people (month, resident_id, family_id, hamlet_id, sex, citizenship)
+         SELECT $1, * FROM unnest($2::uuid[], $3::uuid[], $4::uuid[], $5::text[], $6::text[])",
+        month,
+        &residents,
+        &families,
+        &hamlets,
+        &sexes as &[&str],
+        &citizenships as &[&str],
+    )
+    .execute(conn)
+    .await
+    .context("storing the people of a month")?;
+    Ok(())
 }
 
 /// What the books tell of a computed month, with the Hamlets and people as they

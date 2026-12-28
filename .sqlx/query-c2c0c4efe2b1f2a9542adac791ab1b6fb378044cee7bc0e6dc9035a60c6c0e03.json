@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO recap_prints (month, kind, pdf, resident_ids) VALUES ($1, $2, $3, $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Text",
+        "Bytea",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c2c0c4efe2b1f2a9542adac791ab1b6fb378044cee7bc0e6dc9035a60c6c0e03"
+}

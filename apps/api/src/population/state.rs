@@ -127,6 +127,32 @@ async fn hold(conn: &mut PgConnection, mode: Mode) -> Result<Option<LockedState>
     }))
 }
 
+/// What locking the Baseline does first. It creates the row with `mode` if there
+/// was no write yet, and holds it `FOR UPDATE`, so it waits for every write that
+/// still runs.
+///
+/// # Errors
+/// 403 `resident_data_mode_mismatch`; 409 `population_locked`.
+pub async fn begin_lock(conn: &mut PgConnection, mode: Mode) -> Result<(), ApiError> {
+    // An `UPDATE` would find nothing before the first write is committed. This
+    // waits for that one too.
+    let row = sqlx::query!(
+        r#"INSERT INTO population_state (mode) VALUES ($1)
+           ON CONFLICT (id) DO UPDATE SET id = population_state.id
+           RETURNING mode, locked_at IS NOT NULL AS "locked!""#,
+        mode.as_str()
+    )
+    .fetch_one(conn)
+    .await
+    .context("holding the state")?;
+    check_mode(&row.mode, mode)?;
+    if row.locked {
+        Err(ApiError::Conflict("population_locked"))
+    } else {
+        Ok(())
+    }
+}
+
 /// What every transaction that only happens before the lock does first. It
 /// creates the row with `mode` if this is the first write, and holds it `FOR
 /// SHARE`, so writes run beside each other while locking the Baseline waits
