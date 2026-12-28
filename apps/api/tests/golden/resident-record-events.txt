@@ -1,0 +1,78 @@
+pages: 1
+--- page 1 ---
+DATA CONTOH
+
+Data dan Riwayat Warga
+Desa Contoh, Kecamatan Contoh Hilir, Kabupaten Contoh
+
+Nama Sari
+
+NIK Belum dicatat
+
+Nomor KK Belum dicatat
+
+Jenis kelamin Perempuan
+
+Tempat lahir Belum dicatat
+
+Tanggal lahir 02-11-2026
+
+Kewarganegaraan WNI
+
+Agama Belum dicatat
+
+Pendidikan Belum dicatat
+
+Pekerjaan Belum dicatat
+
+Status perkawinan Belum dicatat
+
+Dapat membaca Belum dicatat
+
+Hubungan dalam keluarga Anak
+
+Nama ayah Belum dicatat
+
+Nama ibu Belum dicatat
+
+Keterangan Belum dicatat
+
+Alamat Belum dicatat
+
+RT/RW 001/001
+
+Dusun Mawar
+
+Peristiwa dan perpindahan
+ Tanggal Peristiwa Tempat
+
+02-11-2026 Kelahiran Dusun Mawar, RW 001, RT 003
+
+05-11-2026 Pindah RT Dusun Melati, RW 002, RT 001
+
+12-11-2026 Kepindahan (dibatalkan) Ke Pekanbaru
+
+20-11-2026 Pindah keluarga Dusun Mawar, RW 001, RT 002
+
+24-11-2026 Pindah RT Dusun Mawar, RW 001, RT 001
+
+Riwayat penggunaan data
+ Waktu (WIB) Yang dilakukan Peran petugas
+
+03-11-2026 09:30 Dicatat: Kelahiran Operator Desa
+
+04-11-2026 09:30 Dicatat: Kepindahan Operator Desa
+
+05-11-2026 09:30 Dibatalkan: Kepindahan Operator Desa
+
+06-11-2026 09:30 Dicatat: Pindah RT Operator Desa
+
+09-11-2026 09:30 Diubah: Hubungan dalam keluarga Operator Desa
+
+10-11-2026 09:30 Dicatat: Pindah keluarga Operator Desa
+
+11-11-2026 09:30 Diubah: Hubungan dalam keluarga Operator Desa
+
+13-11-2026 09:30 Dicatat: Pindah RT Operator Desa
+
+Dicetak 25-11-2026 Halaman 1 dari 1

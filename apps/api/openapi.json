@@ -23778,6 +23778,28 @@
 					"role.manage"
 				]
 			},
+			"PersonEvent": {
+				"type": "object",
+				"description": "One event or move of a person.",
+				"required": ["kind", "happened_on", "voided"],
+				"properties": {
+					"happened_on": {
+						"type": "string",
+						"format": "date"
+					},
+					"kind": {
+						"$ref": "#/components/schemas/ChangeKind"
+					},
+					"place": {
+						"type": ["string", "null"],
+						"description": "For a birth, a move, a split or a join the Hamlet and RT they were in\nafter it. Otherwise where outside them they died, came from or went to,\nwhich is `null` when that was not noted."
+					},
+					"voided": {
+						"type": "boolean",
+						"description": "The change was wrong and what it did was put back."
+					}
+				}
+			},
 			"PhotoCaption": {
 				"type": "object",
 				"description": "The caption of one photo.",
@@ -25786,8 +25808,15 @@
 			"ResidentDetail": {
 				"type": "object",
 				"description": "One Resident and the Family they belong to.",
-				"required": ["resident", "family"],
+				"required": ["resident", "family", "events"],
 				"properties": {
+					"events": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/PersonEvent"
+						},
+						"description": "Their events and moves since the lock (D-94), by date, voided ones\nincluded."
+					},
 					"family": {
 						"$ref": "#/components/schemas/FamilyDetail"
 					},

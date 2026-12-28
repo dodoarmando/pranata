@@ -1,5 +1,6 @@
 //! A Birth: a newborn joins a Family.
 
+use crate::population::summaries::{BIRTH, Summary};
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 use time::{Date, OffsetDateTime, format_description::well_known::Iso8601};
@@ -78,7 +79,7 @@ fn of_the_child(error: ApiError) -> ApiError {
 
 impl Dated for BirthInput {
     const KIND: ChangeKind = ChangeKind::Birth;
-    const SUMMARY: &'static str = "Recorded a birth";
+    const SUMMARY: Summary = BIRTH;
 
     fn header(&self) -> &ChangeHeader {
         &self.header

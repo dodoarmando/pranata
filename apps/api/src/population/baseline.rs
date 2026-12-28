@@ -3,6 +3,7 @@
 //! is recapped, so that this month opens with it like every later one with the
 //! month before.
 
+use super::summaries::{LOCKED, Summary, UNLOCKED};
 use std::collections::{BTreeMap, HashMap};
 
 use anyhow::Context;
@@ -331,7 +332,7 @@ pub async fn lock(
     .await
     .context("locking the Baseline")?;
     let chosen = FieldChange::plain("first_month", serde_json::Value::Null, iso(first).into());
-    record(&mut tx, actor, "Locked the Baseline", vec![chosen]).await?;
+    record(&mut tx, actor, LOCKED, vec![chosen]).await?;
     tx.commit().await.context("committing the lock")?;
     Ok(())
 }
@@ -399,7 +400,7 @@ pub async fn undo(db: &PgPool, actor: UserId, mode: Mode) -> Result<(), ApiError
         iso(lock.first_month).into(),
         serde_json::Value::Null,
     );
-    record(&mut tx, actor, "Unlocked the Baseline", vec![chosen]).await?;
+    record(&mut tx, actor, UNLOCKED, vec![chosen]).await?;
     tx.commit().await.context("committing the undo")?;
     Ok(())
 }
@@ -408,7 +409,7 @@ pub async fn undo(db: &PgPool, actor: UserId, mode: Mode) -> Result<(), ApiError
 async fn record(
     conn: &mut PgConnection,
     actor: UserId,
-    summary: &str,
+    summary: Summary,
     changes: Vec<FieldChange>,
 ) -> anyhow::Result<()> {
     audit::record(
@@ -418,7 +419,7 @@ async fn record(
             action: AuditAction::Update,
             object_type: "baseline",
             object_id: "1".to_owned(),
-            summary: summary.to_owned(),
+            summary: summary.text().to_owned(),
             changes,
             residents: &[],
         },

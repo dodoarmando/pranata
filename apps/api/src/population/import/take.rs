@@ -1,5 +1,6 @@
 //! Recording the Families of a file that are ready, in one step (D-79).
 
+use crate::population::summaries::IMPORTED;
 use anyhow::Context;
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
@@ -114,7 +115,7 @@ async fn record(
             action: AuditAction::Import,
             object_type: "resident_import",
             object_id: Uuid::new_v4().to_string(),
-            summary: "Imported residents from a file".to_owned(),
+            summary: IMPORTED.text().to_owned(),
             changes: vec![
                 created("layout", layout.as_str().into()),
                 created("families", count(families).into()),

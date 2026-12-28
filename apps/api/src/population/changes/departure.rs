@@ -1,6 +1,7 @@
 //! A Departure: a whole Family or some of its members move out of the Village,
 //! and stay recorded.
 
+use crate::population::summaries::{DEPARTURE, Summary};
 use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
@@ -62,7 +63,7 @@ pub async fn record_departure(
 
 impl Dated for DepartureInput {
     const KIND: ChangeKind = ChangeKind::Departure;
-    const SUMMARY: &'static str = "Recorded a departure";
+    const SUMMARY: Summary = DEPARTURE;
 
     fn header(&self) -> &ChangeHeader {
         &self.header

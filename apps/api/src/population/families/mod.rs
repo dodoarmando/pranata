@@ -2,6 +2,8 @@
 //! with its members as one thing: one write path, one `updated_at`, one form.
 //! Here are its types and how it is read; [`save`] tells how writers lock.
 
+use super::events::{self, PersonEvent};
+use super::summaries::{REVEALED_FAMILY, REVEALED_RESIDENT};
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
@@ -167,6 +169,9 @@ pub struct MemberDetail {
 pub struct ResidentDetail {
     pub resident: MemberDetail,
     pub family: FamilyDetail,
+    /// Their events and moves since the lock (D-94), by date, voided ones
+    /// included.
+    pub events: Vec<PersonEvent>,
 }
 
 /// The full numbers of one Resident.
@@ -425,7 +430,7 @@ pub async fn reveal(db: &PgPool, actor: UserId, id: FamilyId) -> Result<FamilyIn
         actor,
         AuditAction::Reveal,
         id,
-        "Revealed the numbers of a family",
+        REVEALED_FAMILY,
         Vec::new(),
         &family.resident_ids(),
     )
@@ -483,14 +488,23 @@ pub(in crate::population) async fn family_of(
 }
 
 /// A Resident out of their Family's detail.
-fn resident_in(family: FamilyDetail, id: ResidentId) -> Result<ResidentDetail, ApiError> {
+async fn resident_in(
+    conn: &mut PgConnection,
+    family: FamilyDetail,
+    id: ResidentId,
+) -> Result<ResidentDetail, ApiError> {
     let resident = family
         .members
         .iter()
         .find(|member| member.id == id)
         .cloned()
         .ok_or_else(resident_not_found)?;
-    Ok(ResidentDetail { resident, family })
+    let events = events::of(conn, id).await?;
+    Ok(ResidentDetail {
+        resident,
+        family,
+        events,
+    })
 }
 
 /// One Resident with their Family, numbers masked.
@@ -503,7 +517,8 @@ pub async fn resident(db: &PgPool, id: ResidentId) -> Result<ResidentDetail, Api
     let family = read(&mut tx, family)
         .await?
         .ok_or_else(resident_not_found)?;
-    resident_in(family.into_detail(&mut tx).await?, id)
+    let family = family.into_detail(&mut tx).await?;
+    resident_in(&mut tx, family, id).await
 }
 
 /// The full numbers of one Resident. It leaves an Audit Entry, and works on a
@@ -533,7 +548,7 @@ pub async fn reveal_resident(
         actor,
         AuditAction::Reveal,
         id,
-        "Revealed the numbers of a resident",
+        REVEALED_RESIDENT,
         Vec::new(),
     )
     .await?;

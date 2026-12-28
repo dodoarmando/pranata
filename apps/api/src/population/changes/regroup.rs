@@ -1,6 +1,7 @@
 //! A split or a join: members of one or more Families form a new one, or join
 //! one that is there. They stay in the Village.
 
+use crate::population::summaries::{REGROUP, Summary};
 use std::{collections::HashSet, mem::take};
 
 use serde::{Deserialize, Serialize};
@@ -98,7 +99,7 @@ pub async fn record_regroup(
 
 impl Dated for RegroupInput {
     const KIND: ChangeKind = ChangeKind::Regroup;
-    const SUMMARY: &'static str = "Recorded a split or join";
+    const SUMMARY: Summary = REGROUP;
 
     fn header(&self) -> &ChangeHeader {
         &self.header

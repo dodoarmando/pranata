@@ -243,6 +243,7 @@ export * from './passkeySummary';
 export * from './pastHead';
 export * from './pendingContent';
 export * from './permission';
+export * from './personEvent';
 export * from './photoCaption';
 export * from './photoOrder';
 export * from './place';

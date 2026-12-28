@@ -10,7 +10,14 @@ use serde_json::Value;
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 
+use super::summaries::{
+    self, CREATED_FAMILY, CREATED_RESIDENT, DELETED_FAMILY, MOVED, PRINTED_RESIDENT_LIST,
+    REORDERED, Summary, UPDATED_FAMILY, UPDATED_RESIDENT,
+};
 use crate::ids::ResidentId;
+
+/// What an entry reads whose summary this release does not know.
+const OTHER: &str = "Tindakan lain atas data";
 
 /// One thing done with a person's data.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,14 +47,14 @@ pub async fn of(db: &mut PgConnection, resident: ResidentId) -> anyhow::Result<V
     .await
     .context("reading a person's history")?;
     // The entries of one save or move share their moment.
-    let moments = |summaries: &[&str]| -> Vec<OffsetDateTime> {
+    let moments = |asked: &[Summary]| -> Vec<OffsetDateTime> {
         entries
             .iter()
-            .filter(|entry| summaries.contains(&entry.summary.as_str()))
+            .filter(|entry| asked.iter().any(|one| one.text() == entry.summary))
             .map(|entry| entry.at)
             .collect()
     };
-    let recorded = moments(&[CREATED_FAMILY, CREATED]);
+    let recorded = moments(&[CREATED_FAMILY, CREATED_RESIDENT]);
     let moved = moments(&[MOVED]);
     Ok(entries
         .into_iter()
@@ -55,10 +62,12 @@ pub async fn of(db: &mut PgConnection, resident: ResidentId) -> anyhow::Result<V
             // A save that records a person may change their Family's card or
             // its order too, and that is none of theirs: they never had what
             // was there before.
-            UPDATED_FAMILY | REORDERED => !recorded.contains(&entry.at),
+            summary if summary == UPDATED_FAMILY.text() || summary == REORDERED.text() => {
+                !recorded.contains(&entry.at)
+            }
             // A move that empties the Family they leave deletes it, and not
             // them.
-            DELETED_FAMILY => !moved.contains(&entry.at),
+            summary if summary == DELETED_FAMILY.text() => !moved.contains(&entry.at),
             _ => true,
         })
         .map(|entry| HistoryLine {
@@ -69,55 +78,16 @@ pub async fn of(db: &mut PgConnection, resident: ResidentId) -> anyhow::Result<V
         .collect())
 }
 
-const CREATED: &str = "Created resident";
-const CREATED_FAMILY: &str = "Created family";
-const UPDATED_FAMILY: &str = "Updated family";
-const REORDERED: &str = "Reordered the members of a family";
-const MOVED: &str = "Moved a resident to another family";
-const DELETED_FAMILY: &str = "Deleted family";
-
 /// An entry in words.
 fn words(summary: &str, changes: &Value) -> String {
-    let words = match summary {
-        CREATED | CREATED_FAMILY => "Dicatat",
-        "Imported residents from a file" => "Diimpor dari berkas",
-        "Updated resident" | UPDATED_FAMILY => return changed(changes),
-        REORDERED => "Diubah: urutan di Kartu Keluarga",
-        MOVED => "Dipindahkan ke keluarga lain",
-        "Recorded a birth" => "Dicatat: Kelahiran",
-        "Recorded a death" => "Dicatat: Kematian",
-        "Recorded an arrival" => "Dicatat: Kedatangan",
-        "Recorded a departure" => "Dicatat: Kepindahan",
-        "Recorded an internal move" => "Dicatat: Pindah RT",
-        "Recorded a split or join" => "Dicatat: Pindah keluarga",
-        "Voided a birth" => "Dibatalkan: Kelahiran",
-        "Voided a death" => "Dibatalkan: Kematian",
-        "Voided an arrival" => "Dibatalkan: Kedatangan",
-        "Voided a departure" => "Dibatalkan: Kepindahan",
-        "Voided an internal move" => "Dibatalkan: Pindah RT",
-        "Voided a split or join" => "Dibatalkan: Pindah keluarga",
-        "Revealed the numbers of a resident" | "Revealed the numbers of a family" => {
-            "Nomor ditampilkan"
-        }
-        "Matched the number of a resident in a search" => "Ditemukan lewat pencarian NIK lengkap",
-        "Matched the number of a family in a search" => {
-            "Ditemukan lewat pencarian nomor KK lengkap"
-        }
-        "Printed a Check List" => "Dicetak: Daftar periksa RT",
-        "Printed a resident list" if holds_numbers(changes) => {
-            "Dicetak: Daftar penduduk dengan NIK dan nomor KK"
-        }
-        "Printed a resident list" => "Dicetak: Daftar penduduk",
-        "Printed a resident's data" => "Dicetak: Data dan riwayat warga",
-        "Printed a Mutation Register" => "Dicetak: Buku mutasi penduduk",
-        "Printed a Resident Register" => "Dicetak: Buku induk penduduk",
-        // Someone removed by one User comes back under the same id when
-        // another keeps their own version, so a history can tell of both.
-        DELETED_FAMILY | "Deleted resident" => "Dihapus",
-        // Of a newer release (D-50): better said vaguely than left out.
-        _ => "Tindakan lain atas data",
-    };
-    words.to_owned()
+    if [UPDATED_FAMILY.text(), UPDATED_RESIDENT.text()].contains(&summary) {
+        return changed(changes);
+    }
+    if summary == PRINTED_RESIDENT_LIST.text() && holds_numbers(changes) {
+        return "Dicetak: Daftar penduduk dengan NIK dan nomor KK".to_owned();
+    }
+    // Of a newer release (D-50): better said vaguely than left out.
+    summaries::words(summary).unwrap_or(OTHER).to_owned()
 }
 
 fn holds_numbers(changes: &Value) -> bool {
@@ -190,23 +160,39 @@ mod tests {
     }
 
     #[test]
-    fn an_event_is_told_by_its_kind() {
-        for (summary, told) in [
-            ("Recorded a birth", "Dicatat: Kelahiran"),
-            ("Recorded a death", "Dicatat: Kematian"),
-            ("Recorded an arrival", "Dicatat: Kedatangan"),
-            ("Recorded a departure", "Dicatat: Kepindahan"),
-            ("Recorded an internal move", "Dicatat: Pindah RT"),
-            ("Recorded a split or join", "Dicatat: Pindah keluarga"),
-            ("Voided a birth", "Dibatalkan: Kelahiran"),
-            ("Voided a death", "Dibatalkan: Kematian"),
-            ("Voided an arrival", "Dibatalkan: Kedatangan"),
-            ("Voided a departure", "Dibatalkan: Kepindahan"),
-            ("Voided an internal move", "Dibatalkan: Pindah RT"),
-            ("Voided a split or join", "Dibatalkan: Pindah keluarga"),
-        ] {
-            assert_eq!(words(summary, &json!([])), told);
+    fn every_summary_has_words() {
+        for summary in summaries::ALL {
+            let told = words(summary.text(), &json!([]));
+            assert_ne!(told, OTHER, "{}", summary.text());
         }
+    }
+
+    /// The writers can only pass a summary of the list; this holds for the
+    /// entries that are built by hand.
+    #[test]
+    fn no_entry_is_written_with_a_summary_of_its_own() {
+        let mut folders = vec![std::path::PathBuf::from(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/src/population"
+        ))];
+        let mut seen = 0;
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(folder).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    folders.push(path);
+                    continue;
+                }
+                let source = std::fs::read_to_string(&path).unwrap();
+                for line in source.lines().map(str::trim) {
+                    if let Some(value) = line.strip_prefix("summary: ") {
+                        assert!(!value.starts_with(['"', 'f']), "{}: {line}", path.display());
+                    }
+                }
+                seen += 1;
+            }
+        }
+        assert!(seen > 20, "{seen}");
     }
 
     #[test]

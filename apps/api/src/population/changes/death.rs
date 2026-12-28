@@ -1,5 +1,6 @@
 //! A Death: someone is no longer in the Village, and stays recorded.
 
+use crate::population::summaries::{DEATH, Summary};
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 use time::{Date, OffsetDateTime};
@@ -56,7 +57,7 @@ pub async fn record_death(
 
 impl Dated for DeathInput {
     const KIND: ChangeKind = ChangeKind::Death;
-    const SUMMARY: &'static str = "Recorded a death";
+    const SUMMARY: Summary = DEATH;
 
     fn header(&self) -> &ChangeHeader {
         &self.header

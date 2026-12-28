@@ -19,6 +19,7 @@ pub mod access;
 pub mod baseline;
 pub mod books;
 pub mod changes;
+pub mod events;
 pub mod families;
 pub mod figures;
 pub mod history;
@@ -32,6 +33,7 @@ pub mod recap;
 pub mod search;
 pub mod state;
 pub mod stays;
+pub mod summaries;
 
 use lists::{Citizenship, Sex};
 

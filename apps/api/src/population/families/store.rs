@@ -1,5 +1,6 @@
 //! How a Family, its members and their Audit Entries are stored.
 
+use crate::population::summaries::Summary;
 use anyhow::Context;
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 use time::Date;
@@ -318,7 +319,7 @@ pub(in crate::population) async fn record_family(
     actor: UserId,
     action: AuditAction,
     id: FamilyId,
-    summary: &str,
+    summary: Summary,
     changes: Vec<FieldChange>,
     residents: &[ResidentId],
 ) -> Result<(), ApiError> {
@@ -329,7 +330,7 @@ pub(in crate::population) async fn record_family(
             action,
             object_type: "family",
             object_id: id.0.to_string(),
-            summary: summary.to_owned(),
+            summary: summary.text().to_owned(),
             changes,
             residents,
         },
@@ -345,7 +346,7 @@ pub(in crate::population) async fn record_resident(
     actor: UserId,
     action: AuditAction,
     id: ResidentId,
-    summary: &str,
+    summary: Summary,
     changes: Vec<FieldChange>,
 ) -> Result<(), ApiError> {
     audit::record(
@@ -355,7 +356,7 @@ pub(in crate::population) async fn record_resident(
             action,
             object_type: "resident",
             object_id: id.0.to_string(),
-            summary: summary.to_owned(),
+            summary: summary.text().to_owned(),
             changes,
             residents: &[id],
         },

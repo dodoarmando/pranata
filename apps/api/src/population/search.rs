@@ -2,6 +2,7 @@
 //! a complete number, and by what is recorded about them. A search travels in
 //! the request's body and is written down nowhere (D-70).
 
+use super::summaries::{MATCHED_FAMILY, MATCHED_RESIDENT};
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
@@ -337,11 +338,17 @@ pub(super) async fn record_match(
     // The number is one person's, or a Family's, which is then everyone's in
     // it, also whom the filter left out: the same search without it adds no
     // second entry.
-    let (object_type, object_id, residents) = match matched.iter().find(|row| row.own) {
-        Some(owner) => ("resident", owner.id, vec![ResidentId(owner.id)]),
+    let (object_type, summary, object_id, residents) = match matched.iter().find(|row| row.own) {
+        Some(owner) => (
+            "resident",
+            MATCHED_RESIDENT,
+            owner.id,
+            vec![ResidentId(owner.id)],
+        ),
         None => match matched.first() {
             Some(member) => (
                 "family",
+                MATCHED_FAMILY,
                 member.family_id,
                 matched.iter().map(|row| ResidentId(row.id)).collect(),
             ),
@@ -350,7 +357,6 @@ pub(super) async fn record_match(
         },
     };
     let object_id = object_id.to_string();
-    let summary = format!("Matched the number of a {object_type} in a search");
     let known = sqlx::query_scalar!(
         r#"SELECT EXISTS (
                SELECT 1 FROM audit_entries
@@ -359,7 +365,7 @@ pub(super) async fn record_match(
         object_type,
         object_id,
         reader.id.0,
-        summary,
+        summary.text(),
         SAME_SEARCH,
     )
     .fetch_one(&mut *tx)
@@ -375,7 +381,7 @@ pub(super) async fn record_match(
             action: AuditAction::Reveal,
             object_type,
             object_id,
-            summary,
+            summary: summary.text().to_owned(),
             changes: Vec::new(),
             residents: &residents,
         },

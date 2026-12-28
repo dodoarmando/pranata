@@ -2,6 +2,7 @@
 //! read them, and how they are closed, reopened and sent. An open month is
 //! computed from the facts as they stand; a stored one is read as it was stored.
 
+use super::summaries::{CLOSED_MONTH, REOPENED_MONTH, SENT_MONTH, Summary};
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -494,7 +495,7 @@ pub async fn close(
     closing.store(&mut tx, actor, clock).await?;
     store_books(&mut tx, month, &books).await?;
     let change = became(MonthState::Open, MonthState::Closed);
-    record(&mut tx, actor, month, "Closed a month", vec![change]).await?;
+    record(&mut tx, actor, month, CLOSED_MONTH, vec![change]).await?;
     tx.commit().await.context("committing the closing")?;
     Ok(())
 }
@@ -537,7 +538,7 @@ pub async fn reopen(
         .await
         .context("deleting a month")?;
     let change = became(MonthState::Closed, MonthState::Open);
-    record(&mut tx, actor, month, "Reopened a month", vec![change]).await?;
+    record(&mut tx, actor, month, REOPENED_MONTH, vec![change]).await?;
     tx.commit().await.context("committing the reopening")?;
     Ok(())
 }
@@ -585,7 +586,7 @@ pub async fn send(
         became(MonthState::Closed, MonthState::Sent),
         FieldChange::plain("sent_on", Value::Null, input.sent_on.to_string().into()),
     ];
-    record(&mut tx, actor, month, "Marked a month as sent", changes).await?;
+    record(&mut tx, actor, month, SENT_MONTH, changes).await?;
     tx.commit().await.context("committing the sending")?;
     Ok(())
 }
@@ -615,7 +616,7 @@ async fn record(
     conn: &mut PgConnection,
     actor: UserId,
     month: Month,
-    summary: &str,
+    summary: Summary,
     more: Vec<FieldChange>,
 ) -> anyhow::Result<()> {
     let day = month.first_day().to_string();
@@ -628,7 +629,7 @@ async fn record(
             action: AuditAction::Update,
             object_type: "recap_month",
             object_id: month.to_string(),
-            summary: summary.to_owned(),
+            summary: summary.text().to_owned(),
             changes,
             residents: &[],
         },
