@@ -52,6 +52,17 @@ impl Page {
     }
 }
 
+/// The word that a [`text_of_length`] ends with, short enough for the narrowest
+/// column of text. Whoever finds it in the print knows that nothing is cut off.
+pub(crate) const END: &str = "Tamat";
+
+/// `words` over and over, `length` characters that end in [`END`].
+pub(crate) fn text_of_length(words: &str, length: usize) -> String {
+    let body = length - END.len() - 1;
+    let text: String = words.chars().cycle().take(body).collect();
+    format!("{text} {END}")
+}
+
 /// Every text of `print` that a rule cuts or touches or that leaves the page, and every
 /// row that runs into the footer.
 pub(crate) fn overflowing(print: &Print) -> Vec<String> {

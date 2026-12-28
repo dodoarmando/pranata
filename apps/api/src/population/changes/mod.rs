@@ -13,7 +13,6 @@ use std::collections::{BTreeSet, HashMap};
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, PgPool};
 use time::{Date, OffsetDateTime};
 use utoipa::ToSchema;
@@ -21,7 +20,7 @@ use uuid::Uuid;
 
 use super::{
     access::Mode,
-    day,
+    day, digest,
     families::{
         FamilyFields, Member, ResidentState, StoredFamily, StoredMember,
         check::{ADDRESS_MAX, check_born_by, taken},
@@ -329,7 +328,7 @@ async fn record<C: Dated>(
     clock: Now,
 ) -> Result<Recorded, ApiError> {
     let header = *input.header();
-    let digest = digest(C::KIND, &input)?;
+    let digest = digest(&(C::KIND, &input))?;
     let mut tx = db.begin().await.context("starting transaction")?;
     state::begin_locked(&mut tx, mode).await?;
     let stored = sqlx::query_scalar!(
@@ -369,12 +368,6 @@ async fn record<C: Dated>(
     let saved = detail(&mut tx, header.id).await?;
     tx.commit().await.context("committing the change")?;
     Ok(Recorded::New(saved))
-}
-
-/// What tells a repeated save from another one with the same id.
-fn digest(kind: ChangeKind, input: &impl Serialize) -> anyhow::Result<Vec<u8>> {
-    let content = serde_json::to_vec(&(kind, input)).context("serializing a change")?;
-    Ok(Sha256::digest(content).to_vec())
 }
 
 async fn write_families(conn: &mut PgConnection, steps: &[FamilyStep]) -> Result<(), ApiError> {

@@ -108,6 +108,37 @@ pub fn text_of(reply: &Reply) -> String {
     common::pdf_text(&reply.bytes).join("\n")
 }
 
+/// An Official in a Position, which is made unless it is the village head's.
+/// Answers with the Tenure.
+pub async fn tenure(h: &Harness, position: &str, name: &str, kind: &str) -> Uuid {
+    sqlx::query(
+        "INSERT INTO positions (kind, name, position) SELECT 'other', $1, 5
+         WHERE NOT EXISTS (SELECT 1 FROM positions WHERE name = $1)",
+    )
+    .bind(position)
+    .execute(&h.pool)
+    .await
+    .unwrap();
+    sqlx::query_scalar(
+        "WITH official AS (INSERT INTO officials (name) VALUES ($2) RETURNING id)
+         INSERT INTO tenures (position_id, official_id, kind, starts_on)
+         SELECT p.id, official.id, $3, '2026-01-01' FROM positions p, official WHERE p.name = $1
+         RETURNING id",
+    )
+    .bind(position)
+    .bind(name)
+    .bind(kind)
+    .fetch_one(&h.pool)
+    .await
+    .unwrap()
+}
+
+/// Whoever is asked to sign, in every golden text.
+pub async fn office(h: &Harness) {
+    tenure(h, "Kepala Desa", "Sri Contohwati", "definitive").await;
+    tenure(h, "Sekretaris Desa", "Bagus Teladan", "definitive").await;
+}
+
 /// Every population operation of the API contract as `(method, path,
 /// operation id)`, path parameters filled with the nil UUID and months with
 /// the clock's own. Read from the document, so an endpoint added later is

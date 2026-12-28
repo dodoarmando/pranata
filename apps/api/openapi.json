@@ -11562,6 +11562,848 @@
 				]
 			}
 		},
+		"/api/admin/population/stays": {
+			"post": {
+				"tags": ["population"],
+				"summary": "Record someone who is in the Village for a while and is no Resident of it.\nIt counts in no figure, and works before the lock and after it.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 409 `stale_write`; 422 `validation_failed`.",
+				"operationId": "createStay",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/StayInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The same save arrived before; the stay as it is now",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/StayDetail"
+								}
+							}
+						}
+					},
+					"201": {
+						"description": "The new stay",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/StayDetail"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The id was saved with other content (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes required, invalid, text_too_long, number_in_text, identity_format, birth_date_or_age, birth_date_future, date_in_future, left_before_arrival)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/stays/print": {
+			"post": {
+				"tags": ["population"],
+				"summary": "The Temporary Stay Register of a year as a PDF, book B.4: everyone who arrived in\nit, with every identity number in full. It is laid out anew each time. Needs\nSudo Mode, and the print is recorded.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch`,\n`permission_denied` or `sudo_required`; 422 `validation_failed` or\n`signer_inactive`; 503 `print_busy`.",
+				"operationId": "printStayRegister",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/StayRegisterInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The PDF",
+						"content": {
+							"application/pdf": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"type": "integer",
+										"format": "int32",
+										"minimum": 0
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), the Role lacks resident.sensitive (code permission_denied), or Sudo Mode is closed (code sudo_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field year, code invalid), or who should sign has no active Tenure (code signer_inactive)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "Another print is being made (code print_busy)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/stays/search": {
+			"post": {
+				"tags": ["population"],
+				"summary": "Find Temporary Stays by the name of the guest, the year they arrived in and\nwhether they are still here, identity numbers masked. The search is in the\nbody, so that no address holds a name.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 422 `validation_failed`.",
+				"operationId": "listStays",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/StaySearch"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "One page of those found, and how many there are",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/StayPage"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes invalid, text_too_long)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/stays/{id}": {
+			"get": {
+				"tags": ["population"],
+				"summary": "A Temporary Stay, its identity number masked.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `stay_not_found`.",
+				"operationId": "getStay",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Stay id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The stay",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/StayDetail"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such stay (code stay_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			},
+			"put": {
+				"tags": ["population"],
+				"summary": "Correct a Temporary Stay with everything its form holds. The date someone left\ncan be corrected too, or taken away when they are still here.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `stay_not_found`; 409 `already_voided` or\n`stale_write`; 422 `validation_failed`.",
+				"operationId": "updateStay",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Stay id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/StayInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The stay as it is now",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/StayDetail"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such stay (code stay_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The stay is voided (code already_voided), or someone changed it since (code stale_write)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field codes required, invalid, text_too_long, number_in_text, identity_format, birth_date_or_age, birth_date_future, date_in_future, left_before_arrival)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/stays/{id}/end": {
+			"post": {
+				"tags": ["population"],
+				"summary": "Record the day on which someone left the Village again.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `stay_not_found`; 409 `already_voided` or `stay_ended`;\n422 `validation_failed`.",
+				"operationId": "endStay",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Stay id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/EndStayInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The ended stay",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/StayDetail"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such stay (code stay_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The stay is voided (code already_voided), or they left already (code stay_ended)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field left_on, codes date_in_future, left_before_arrival)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/stays/{id}/reveal": {
+			"post": {
+				"tags": ["population"],
+				"summary": "The full identity number of a Temporary Stay. It leaves an Audit Entry.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `stay_not_found`.",
+				"operationId": "revealStay",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Stay id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The full number",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/StayNumber"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.sensitive (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such stay (code stay_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/admin/population/stays/{id}/void": {
+			"post": {
+				"tags": ["population"],
+				"summary": "Void a Temporary Stay that should never have been recorded. It is kept with the\nreason, and is in no register.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `stay_not_found`; 409 `already_voided`; 422\n`validation_failed`.",
+				"operationId": "voidStay",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Stay id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/VoidStayInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The voided stay",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/StayDetail"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such stay (code stay_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The stay is voided already (code already_voided)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field reason, codes required, text_too_long, number_in_text)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/positions": {
 			"get": {
 				"tags": ["government"],
@@ -19698,6 +20540,19 @@
 				"description": "Where an Announcement's period lies relative to today.",
 				"enum": ["upcoming", "current", "ended"]
 			},
+			"EndStayInput": {
+				"type": "object",
+				"description": "When someone left.",
+				"required": ["left_on"],
+				"properties": {
+					"left_on": {
+						"type": "string",
+						"format": "date",
+						"description": "`YYYY-MM-DD`, not before the arrival and not after today in the Village's\ntime zone."
+					}
+				},
+				"additionalProperties": false
+			},
 			"EndingAnnouncement": {
 				"type": "object",
 				"description": "A Published Announcement that ends soon.",
@@ -25792,6 +26647,286 @@
 					}
 				}
 			},
+			"StayDetail": {
+				"type": "object",
+				"description": "A Temporary Stay with the identity number masked (D-68).",
+				"required": [
+					"id",
+					"updated_at",
+					"name",
+					"sex",
+					"nationality",
+					"host_name",
+					"arrived_on"
+				],
+				"properties": {
+					"age": {
+						"type": ["integer", "null"],
+						"format": "int32",
+						"description": "As told on arrival."
+					},
+					"arrived_on": {
+						"type": "string",
+						"format": "date"
+					},
+					"birth_date": {
+						"type": ["string", "null"],
+						"format": "date",
+						"description": "Either this or `age` is known."
+					},
+					"birth_place": {
+						"type": ["string", "null"]
+					},
+					"country_of_origin": {
+						"type": ["string", "null"]
+					},
+					"from": {
+						"type": ["string", "null"]
+					},
+					"host_address": {
+						"type": ["string", "null"]
+					},
+					"host_name": {
+						"type": "string"
+					},
+					"id": {
+						"$ref": "#/components/schemas/StayId"
+					},
+					"identity_number_masked": {
+						"type": ["string", "null"]
+					},
+					"left_on": {
+						"type": ["string", "null"],
+						"format": "date",
+						"description": "`null` while they are here."
+					},
+					"name": {
+						"type": "string"
+					},
+					"nationality": {
+						"$ref": "#/components/schemas/Citizenship"
+					},
+					"notes": {
+						"type": ["string", "null"]
+					},
+					"occupation": {
+						"type": ["string", "null"]
+					},
+					"purpose": {
+						"type": ["string", "null"]
+					},
+					"sex": {
+						"$ref": "#/components/schemas/Sex"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received."
+					},
+					"voided": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/StayVoid",
+								"description": "`null` while the stay stands."
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				}
+			},
+			"StayFilter": {
+				"type": "object",
+				"description": "Which stays to find. What is left out asks for nothing, and everything else\nhas to be true at once.",
+				"properties": {
+					"still_here": {
+						"type": "boolean",
+						"description": "Only those who have not left. A voided stay is none of them.",
+						"default": false
+					},
+					"text": {
+						"type": ["string", "null"],
+						"description": "Part of the guest's name, at most 100 characters. No number finds them.",
+						"default": null
+					},
+					"year": {
+						"type": ["integer", "null"],
+						"format": "int32",
+						"description": "The year they arrived in, from 1900 to this one.",
+						"default": null
+					}
+				},
+				"additionalProperties": false
+			},
+			"StayId": {
+				"type": "string",
+				"format": "uuid",
+				"description": "Identifier of a Temporary Stay."
+			},
+			"StayInput": {
+				"type": "object",
+				"description": "A Temporary Stay as the form sends it. Text is trimmed and an empty one is\n`null`.",
+				"required": [
+					"id",
+					"name",
+					"sex",
+					"nationality",
+					"host_name",
+					"arrived_on"
+				],
+				"properties": {
+					"age": {
+						"type": ["integer", "null"],
+						"format": "int32",
+						"description": "In full years as told on arrival, 0 to 150, when nobody knows the date."
+					},
+					"arrived_on": {
+						"type": "string",
+						"format": "date",
+						"description": "`YYYY-MM-DD`, not after today in the Village's time zone."
+					},
+					"birth_date": {
+						"type": ["string", "null"],
+						"format": "date",
+						"description": "`YYYY-MM-DD`, not after the arrival. Exactly one of this and `age` is\nknown."
+					},
+					"birth_place": {
+						"type": ["string", "null"],
+						"description": "At most 100 characters."
+					},
+					"country_of_origin": {
+						"type": ["string", "null"],
+						"description": "Of a foreigner, who needs one, at most 100 characters; `null` for an\nIndonesian."
+					},
+					"from": {
+						"type": ["string", "null"],
+						"description": "At most 200 characters."
+					},
+					"host_address": {
+						"type": ["string", "null"],
+						"description": "At most 200 characters."
+					},
+					"host_name": {
+						"type": "string",
+						"description": "Whom they visit, who need not be a Resident: 1 to 100 characters."
+					},
+					"id": {
+						"$ref": "#/components/schemas/StayId",
+						"description": "The client makes it up once per form, so that a repeated save makes one\nstay: the same id with the same content answers with what is there, with\nother content 409 `stale_write`."
+					},
+					"identity_number": {
+						"type": ["string", "null"],
+						"description": "Of a NIK, a passport or another document: 5 to 20 letters and digits.\nSpaces are left out and letters become capitals. `null` when they have\nnone to show."
+					},
+					"left_on": {
+						"type": ["string", "null"],
+						"format": "date",
+						"description": "As `arrived_on`, and not before it. `null` while they are here."
+					},
+					"name": {
+						"type": "string",
+						"description": "1 to 100 characters."
+					},
+					"nationality": {
+						"$ref": "#/components/schemas/Citizenship"
+					},
+					"notes": {
+						"type": ["string", "null"],
+						"description": "At most 500 characters."
+					},
+					"occupation": {
+						"type": ["string", "null"],
+						"description": "In their own words, at most 100 characters. `null` for someone without\none."
+					},
+					"purpose": {
+						"type": ["string", "null"],
+						"description": "At most 200 characters."
+					},
+					"sex": {
+						"$ref": "#/components/schemas/Sex"
+					},
+					"updated_at": {
+						"type": ["string", "null"],
+						"format": "date-time",
+						"description": "Opaque value; send back exactly as received. `null` for a new stay."
+					}
+				},
+				"additionalProperties": false
+			},
+			"StayNumber": {
+				"type": "object",
+				"description": "The full identity number of one stay.",
+				"properties": {
+					"identity_number": {
+						"type": ["string", "null"]
+					}
+				}
+			},
+			"StayPage": {
+				"type": "object",
+				"description": "50 stays a page, voided ones included.",
+				"required": ["total", "stays"],
+				"properties": {
+					"stays": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/StayDetail"
+						}
+					},
+					"total": {
+						"type": "integer",
+						"description": "On all pages.",
+						"minimum": 0
+					}
+				}
+			},
+			"StayRegisterInput": {
+				"type": "object",
+				"description": "How a Temporary Stay Register is asked for.",
+				"required": ["year"],
+				"properties": {
+					"signed": {
+						"$ref": "#/components/schemas/SignedPaper",
+						"description": "The paper and who signs."
+					},
+					"year": {
+						"type": "integer",
+						"format": "int32",
+						"description": "The year they arrived in, from 1900 to this one."
+					}
+				},
+				"additionalProperties": false
+			},
+			"StaySearch": {
+				"type": "object",
+				"description": "A filter and the page of its answer, from 1.",
+				"required": ["filter"],
+				"properties": {
+					"filter": {
+						"$ref": "#/components/schemas/StayFilter"
+					},
+					"page": {
+						"type": ["integer", "null"],
+						"minimum": 1
+					}
+				},
+				"additionalProperties": false
+			},
+			"StayVoid": {
+				"type": "object",
+				"description": "That a stay should never have been recorded.",
+				"required": ["at", "reason"],
+				"properties": {
+					"at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"reason": {
+						"type": "string"
+					}
+				}
+			},
 			"SudoRequest": {
 				"type": "object",
 				"required": ["password"],
@@ -26537,6 +27672,18 @@
 							"$ref": "#/components/schemas/NewRelationship"
 						},
 						"description": "Only after 409 `relationships_needed`: what each of the people it is\nabout is from now on, one head in each Family."
+					}
+				},
+				"additionalProperties": false
+			},
+			"VoidStayInput": {
+				"type": "object",
+				"description": "Why a stay should never have been recorded.",
+				"required": ["reason"],
+				"properties": {
+					"reason": {
+						"type": "string",
+						"description": "1 to 500 characters. It may hold no NIK or family card number, and shows\nonly with the stay."
 					}
 				},
 				"additionalProperties": false

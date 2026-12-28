@@ -164,3 +164,11 @@ pub struct FamilyId(pub Uuid);
 #[serde(transparent)]
 #[sqlx(transparent)]
 pub struct ChangeId(pub Uuid);
+
+/// Identifier of a Temporary Stay.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type, utoipa::ToSchema,
+)]
+#[serde(transparent)]
+#[sqlx(transparent)]
+pub struct StayId(pub Uuid);

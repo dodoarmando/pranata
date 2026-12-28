@@ -70,6 +70,7 @@ export const OBJECT_LABELS: Record<string, string> = {
 	baseline: "Data awal penduduk",
 	population_print: "Cetakan kependudukan",
 	population_change: "Perubahan penduduk",
+	temporary_stay: "Penduduk sementara",
 	recap_month: "Rekapitulasi bulanan",
 };
 
@@ -209,6 +210,11 @@ const WORDINGS: [
 		/^Voided a split or join$/,
 		() => only("Catatan pisah atau gabung keluarga, dibatalkan"),
 	],
+	[/^Recorded a temporary stay$/, (kind) => only(kind)],
+	[/^Corrected a temporary stay$/, (kind) => only(kind)],
+	[/^Ended a temporary stay$/, (kind) => only(`${kind}, sudah pergi`)],
+	[/^Voided a temporary stay$/, (kind) => only(`${kind}, dibatalkan`)],
+	[/^Revealed the number of a temporary stay$/, (kind) => only(kind)],
 	[/^Imported residents from a file$/, () => only("Penduduk dari berkas")],
 	[/^Printed a Check List$/, () => only("Daftar periksa RT")],
 	[/^Printed a resident list$/, () => only("Daftar penduduk")],
@@ -219,6 +225,10 @@ const WORDINGS: [
 	],
 	[/^Printed a Mutation Register$/, () => only("Buku mutasi penduduk")],
 	[/^Printed a Resident Register$/, () => only("Buku induk penduduk")],
+	[
+		/^Printed a Temporary Stay Register$/,
+		() => only("Buku penduduk sementara"),
+	],
 	[/^Tenure ended$/, (kind) => only(`${kind}, diakhiri`)],
 	[/^\w+ tenure of (.+)$/, (kind, name = "") => ({ kind, name })],
 	[

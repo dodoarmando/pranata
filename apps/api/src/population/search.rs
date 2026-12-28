@@ -146,6 +146,13 @@ pub struct FamilyPage {
     pub families: Vec<FamilyRow>,
 }
 
+/// What is left of a search text once trimmed, if anything. PostgreSQL has no NUL
+/// in a text.
+pub(super) fn cleaned(text: Option<&str>) -> Option<String> {
+    let text = text?.replace('\0', " ").trim().to_owned();
+    (!text.is_empty()).then_some(text)
+}
+
 /// What the search box holds. A number is compared with numbers only, and
 /// never in part, so that a masked one cannot be guessed digit by digit.
 #[derive(Default)]
@@ -156,18 +163,17 @@ struct Text {
 
 impl Text {
     fn of(text: Option<&str>) -> Self {
-        // PostgreSQL has no NUL in a text.
-        let text = text.unwrap_or_default().replace('\0', " ");
-        let text = text.trim();
+        let text = cleaned(text);
         // The digits may stand in groups, as on some cards. The web strips the
         // same signs.
         let joined: String = text
-            .chars()
+            .iter()
+            .flat_map(|text| text.chars())
             .filter(|sign| !(sign.is_whitespace() || matches!(sign, '.' | '-')))
             .collect();
         let number = Number16::parse(&joined);
         Self {
-            name: (number.is_none() && !text.is_empty()).then(|| text.to_owned()),
+            name: text.filter(|_| number.is_none()),
             number,
         }
     }
@@ -192,7 +198,7 @@ pub(super) fn used_text(text: Option<&str>) -> Option<UsedText> {
         .or_else(|| text.name.map(UsedText::Name))
 }
 
-fn check_text(text: Option<&str>) -> Option<FieldError> {
+pub(super) fn check_text(text: Option<&str>) -> Option<FieldError> {
     text.is_some_and(|text| text.trim().chars().count() > TEXT_MAX)
         .then(|| invalid("text", "text_too_long"))
 }
@@ -238,10 +244,10 @@ pub(super) fn on_page<T>(found: &[T], page: Option<usize>) -> Result<&[T], ApiEr
     Ok(&found[start..found.len().min(start + PAGE)])
 }
 
-/// What both searches need until their transaction ends: the threshold that
+/// What a search by name needs until its transaction ends: the threshold that
 /// `%>` reads, and a plan for each filter of its own. A plan made for any
 /// filter could not use the index on names.
-async fn prepare(conn: &mut PgConnection) -> anyhow::Result<()> {
+pub(super) async fn prepare(conn: &mut PgConnection) -> anyhow::Result<()> {
     sqlx::query!(
         r#"SELECT set_config('pg_trgm.word_similarity_threshold', $1, true) AS "threshold!",
                   set_config('plan_cache_mode', 'force_custom_plan', true) AS "plan!""#,

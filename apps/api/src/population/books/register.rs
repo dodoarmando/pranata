@@ -364,7 +364,7 @@ mod tests {
         },
         print::{
             Paper, PrintHead,
-            overflow::{overflowing, runs},
+            overflow::{END, overflowing, runs, text_of_length},
         },
     };
 
@@ -575,16 +575,6 @@ mod tests {
             )
         };
         vec![(0..99).map(line).collect()]
-    }
-
-    /// The word each long text ends with, short enough for the narrowest column.
-    const END: &str = "Tamat";
-
-    /// `words` over and over, `length` characters that end in [`END`].
-    fn text_of_length(words: &str, length: usize) -> String {
-        let body = length - END.len() - 1;
-        let text: String = words.chars().cycle().take(body).collect();
-        format!("{text} {END}")
     }
 
     fn plain(number: usize) -> Line {
