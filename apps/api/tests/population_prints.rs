@@ -7,7 +7,9 @@ use axum::http::{StatusCode, header};
 use common::{assert_golden, pdf_text};
 use population_harness::{
     CARD, FAMILIES, Harness, Reply, SUTRISNO, Session, WAGIYEM, add, assert_problem, child, family,
-    invented_village, prints, text_of,
+    invented_village,
+    locked::{Village, founding, header as on_day, heads, moving},
+    prints, text_of,
 };
 use pranata::access::Permission;
 use serde_json::{Value, json};
@@ -202,6 +204,7 @@ async fn a_family_stays_on_one_page_unless_it_is_longer_than_one(pool: PgPool) {
     }
 }
 
+const RESIDENTS: &str = "/api/admin/population/residents";
 const RESIDENTS_PRINT: &str = "/api/admin/population/residents/print";
 
 async fn list(h: &Harness, session: &Session, body: Value) -> Reply {
@@ -768,4 +771,148 @@ async fn a_list_of_an_rt_names_its_whole_place(pool: PgPool) {
     // Nor has the table a column for RWs.
     assert!(!text.contains("RW"), "{text}");
     assert!(text.contains("Alamat RT Dusun"), "{text}");
+}
+
+/// A newborn's months: born, gone by mistake, moved along with their Family,
+/// seen by a death that changes only their relationship, and taken into a new
+/// Family. Answers with their id.
+async fn a_life_of_changes(v: &Village) -> Value {
+    let born = v.record("births", &v.birth("2026-11-02").await).await;
+    let sari = born["people"][0]["id"].clone();
+    let family = v.family(&v.couple["id"]).await;
+    let departure = json!({
+        "header": on_day("2026-11-12"), "to": "Pekanbaru", "family": family["id"],
+        "updated_at": family["updated_at"], "residents": [sari],
+    });
+    let departure = v.record("departures", &departure).await;
+    v.voided(&departure).await;
+    // Dated before the voided departure, though recorded after it.
+    let rt = v.h.rt(2, 1).await;
+    let moved = moving(v, &[&v.couple["id"]], rt, "2026-11-05").await;
+    v.record("moves", &moved).await;
+    // The head dies: Wagiyem follows, and Sari only gets another relationship.
+    let family = v.family(&v.couple["id"]).await;
+    let members = &family["members"];
+    let others = json!([
+        {"resident": members[2]["id"], "relationship": "child"},
+        {"resident": sari, "relationship": "relative"},
+    ]);
+    let new_head = heads(v, &v.couple["id"], &members[1]["id"], others).await;
+    let death = json!({
+        "header": on_day("2026-11-15"), "resident": members[0]["id"],
+        "updated_at": family["updated_at"], "place": "RSUD", "new_head": new_head,
+    });
+    v.record("deaths", &death).await;
+    let (wagiyem, rt) = (family["members"][1]["id"].clone(), v.h.rt(1, 2).await);
+    let movers = [(&wagiyem, "head"), (&sari, "child")];
+    // Budi stays behind and heads what is left.
+    let mut split = founding(v, &[&v.couple["id"]], &movers, rt, "2026-11-20").await;
+    let budi = &family["members"][2]["id"];
+    split["new_heads"] = json!([heads(v, &v.couple["id"], budi, json!([])).await]);
+    let split = v.record("regroups", &split).await;
+    // Where the new Family went later says nothing about where it was founded.
+    let founded = split["families"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|family| family["created"] == true)
+        .unwrap()["family"]["id"]
+        .clone();
+    let rt = v.h.rt(1, 1).await;
+    let moved = moving(v, &[&founded], rt, "2026-11-24").await;
+    v.record("moves", &moved).await;
+    sari
+}
+
+fn event(kind: &str, happened_on: &str, place: &str, voided: bool) -> Value {
+    json!({"kind": kind, "happened_on": happened_on, "place": place, "voided": voided})
+}
+
+#[sqlx::test]
+async fn a_persons_events_are_read_in_order_of_date(pool: PgPool) {
+    let v = Village::new(pool).await;
+    let sari = a_life_of_changes(&v).await;
+    let path = format!("{RESIDENTS}/{}", sari.as_str().unwrap());
+    let reply = v.h.get(&path, &v.admin).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(
+        reply.body["events"],
+        json!([
+            event("birth", "2026-11-02", "Dusun Mawar, RW 001, RT 003", false),
+            event("move", "2026-11-05", "Dusun Melati, RW 002, RT 001", false),
+            event("departure", "2026-11-12", "Pekanbaru", true),
+            event(
+                "regroup",
+                "2026-11-20",
+                "Dusun Mawar, RW 001, RT 002",
+                false
+            ),
+            event("move", "2026-11-24", "Dusun Mawar, RW 001, RT 001", false),
+        ])
+    );
+}
+
+#[sqlx::test]
+async fn a_persons_print_shows_their_events_and_nobody_else(pool: PgPool) {
+    let v = Village::new(pool).await;
+    invented_village(&v.h).await;
+    role_of(&v.h, &v.admin, "Operator Desa").await;
+    let sari = a_life_of_changes(&v).await;
+    date_the_log(&v.h).await;
+
+    let reply = record_of(&v.h, &v.admin, &sari).await;
+    let text = text_of(&reply);
+    let lines: Vec<String> = text
+        .lines()
+        .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect();
+    let between = |from: &str, to: &str| {
+        let from = lines.iter().position(|line| line == from).unwrap();
+        let to = lines.iter().position(|line| line == to).unwrap();
+        lines[from + 1..to]
+            .iter()
+            .filter(|line| line.contains("-11-2026"))
+            .collect::<Vec<_>>()
+    };
+    let events = between("Peristiwa dan perpindahan", "Riwayat penggunaan data");
+    assert_eq!(
+        events,
+        [
+            "02-11-2026 Kelahiran Dusun Mawar, RW 001, RT 003",
+            "05-11-2026 Pindah RT Dusun Melati, RW 002, RT 001",
+            "12-11-2026 Kepindahan (dibatalkan) Ke Pekanbaru",
+            "20-11-2026 Pindah keluarga Dusun Mawar, RW 001, RT 002",
+            "24-11-2026 Pindah RT Dusun Mawar, RW 001, RT 001",
+        ],
+        "{text}"
+    );
+    // The death that only changed a relationship is no event of theirs, the
+    // reason of the void is not told, and nobody else is named.
+    for absent in [
+        "Kematian",
+        "RSUD",
+        "Salah catat",
+        "Sutrisno",
+        "Wagiyem",
+        "Budi",
+    ] {
+        assert!(!text.contains(absent), "{absent} is there: {text}");
+    }
+    let names: Vec<String> = sqlx::query_scalar("SELECT display_name FROM users")
+        .fetch_all(&v.h.pool)
+        .await
+        .unwrap();
+    assert!(
+        names.iter().all(|name| !text.contains(name.as_str())),
+        "{text}"
+    );
+    for expected in [
+        "Peristiwa dan perpindahan",
+        "Dicatat: Kelahiran",
+        "Dibatalkan: Kepindahan",
+        "Operator Desa",
+    ] {
+        assert!(text.contains(expected), "{expected} is missing: {text}");
+    }
+    assert_golden("resident-record-events", &reply.bytes);
 }

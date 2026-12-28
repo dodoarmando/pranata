@@ -6,6 +6,10 @@
 //! Whoever changes a member holds the member's Family. Each write also marks
 //! the RTs it touched ([`touch_rt`]).
 
+use crate::population::summaries::{
+    CREATED_FAMILY, CREATED_RESIDENT, DELETED_FAMILY, DELETED_RESIDENT, MOVED, REORDERED,
+    UPDATED_FAMILY, UPDATED_RESIDENT,
+};
 use std::collections::{HashMap, HashSet};
 
 use anyhow::Context;
@@ -152,7 +156,7 @@ pub async fn create(
         actor,
         AuditAction::Create,
         id,
-        "Created family",
+        CREATED_FAMILY,
         Vec::new(),
         &residents,
     )
@@ -251,7 +255,7 @@ pub async fn update(
             actor,
             AuditAction::Update,
             id,
-            "Updated family",
+            UPDATED_FAMILY,
             card_changes,
             &written.residents,
         )
@@ -262,7 +266,7 @@ pub async fn update(
             actor,
             AuditAction::Update,
             id,
-            "Reordered the members of a family",
+            REORDERED,
             Vec::new(),
             &written.residents,
         )
@@ -412,7 +416,7 @@ async fn save_members(
             actor,
             AuditAction::Delete,
             ResidentId(*id),
-            "Deleted resident",
+            DELETED_RESIDENT,
             Vec::new(),
         )
         .await?;
@@ -455,10 +459,10 @@ async fn save_members(
         let id = save_member(conn, before.id, index, position, member).await?;
         residents.push(id);
         let (action, summary, changes) = match stored {
-            None => (AuditAction::Create, "Created resident", Vec::new()),
+            None => (AuditAction::Create, CREATED_RESIDENT, Vec::new()),
             Some(stored) => (
                 AuditAction::Update,
-                "Updated resident",
+                UPDATED_RESIDENT,
                 stored.person.changes(&member.person),
             ),
         };
@@ -523,7 +527,7 @@ async fn delete_family(
         actor,
         AuditAction::Delete,
         id,
-        "Deleted family",
+        DELETED_FAMILY,
         Vec::new(),
         residents,
     )
@@ -617,21 +621,14 @@ pub async fn transfer(
         to.0.to_string().into(),
     )];
     changes.extend(mover.person.changes(&arrived));
-    record_resident(
-        &mut tx,
-        actor,
-        AuditAction::Update,
-        id,
-        "Moved a resident to another family",
-        changes,
-    )
-    .await?;
+    record_resident(&mut tx, actor, AuditAction::Update, id, MOVED, changes).await?;
     if left.members.len() == 1 {
         delete_family(&mut tx, actor, from, &[id]).await?;
     }
     touch(&mut tx, &[from, to]).await?;
     touch_rt(&mut tx, &[left.card.rt_id.0, joined.card.rt_id.0]).await?;
     let saved = lock(&mut tx, to).await?.into_detail(&mut tx).await?;
+    let detail = resident_in(&mut tx, saved, id).await?;
     tx.commit().await.context("committing the transfer")?;
-    resident_in(saved, id)
+    Ok(detail)
 }

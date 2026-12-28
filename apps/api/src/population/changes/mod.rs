@@ -8,6 +8,7 @@
 //! meanwhile. It still locks the RT and then the Families, by id, as every
 //! writer of them does.
 
+use super::summaries::{Summary, UPDATED_RESIDENT};
 use std::collections::{BTreeSet, HashMap};
 
 use anyhow::Context;
@@ -148,7 +149,7 @@ pub struct Standing {
 trait Dated: Serialize {
     const KIND: ChangeKind;
     /// The Audit Entry's words, which name nobody (D-69).
-    const SUMMARY: &'static str;
+    const SUMMARY: Summary;
 
     fn header(&self) -> &ChangeHeader;
 
@@ -522,7 +523,7 @@ async fn audit_change(
     actor: UserId,
     action: AuditAction,
     id: ChangeId,
-    summary: &str,
+    summary: Summary,
     moved: &[ResidentId],
 ) -> Result<(), ApiError> {
     audit::record(
@@ -532,7 +533,7 @@ async fn audit_change(
             action,
             object_type: "population_change",
             object_id: id.0.to_string(),
-            summary: summary.to_owned(),
+            summary: summary.text().to_owned(),
             changes: Vec::new(),
             residents: moved,
         },
@@ -547,7 +548,7 @@ async fn write_audit(
     conn: &mut PgConnection,
     actor: UserId,
     id: ChangeId,
-    summary: &str,
+    summary: Summary,
     steps: &[Step],
 ) -> Result<(), ApiError> {
     let moved: Vec<ResidentId> = steps
@@ -565,7 +566,7 @@ async fn write_audit(
                 actor,
                 action,
                 step.resident,
-                "Updated resident",
+                UPDATED_RESIDENT,
                 changes,
             )
             .await?;

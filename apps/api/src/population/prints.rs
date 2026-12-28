@@ -1,5 +1,11 @@
 //! Gathers each print about people, has it laid out and records it (D-88).
 
+use super::events::{self, PersonEvent};
+use super::recap::ChangeKind;
+use super::summaries::{
+    PRINTED_CHECK_LIST, PRINTED_MUTATIONS, PRINTED_RECAP, PRINTED_RECORD, PRINTED_REGISTER,
+    PRINTED_RESIDENT_LIST, PRINTED_STAYS,
+};
 use anyhow::Context;
 use bytes::Bytes;
 use serde::{Deserialize, Serialize};
@@ -94,13 +100,13 @@ pub async fn record_print(
     print: PrintRecord<'_>,
 ) -> anyhow::Result<()> {
     let summary = match print.kind {
-        "check_list" => "Printed a Check List",
-        "resident_list" => "Printed a resident list",
-        "resident_record" => "Printed a resident's data",
-        "monthly_recap" => "Printed a Monthly Recap",
-        "mutation_register" => "Printed a Mutation Register",
-        "resident_register" => "Printed a Resident Register",
-        "stay_register" => "Printed a Temporary Stay Register",
+        "check_list" => PRINTED_CHECK_LIST,
+        "resident_list" => PRINTED_RESIDENT_LIST,
+        "resident_record" => PRINTED_RECORD,
+        "monthly_recap" => PRINTED_RECAP,
+        "mutation_register" => PRINTED_MUTATIONS,
+        "resident_register" => PRINTED_REGISTER,
+        "stay_register" => PRINTED_STAYS,
         other => anyhow::bail!("no summary for the print {other}"),
     };
     let mut changes = print.filter;
@@ -116,7 +122,7 @@ pub async fn record_print(
             action: AuditAction::Print,
             object_type: "population_print",
             object_id: print.kind.to_owned(),
-            summary: summary.to_owned(),
+            summary: summary.text().to_owned(),
             changes,
             residents: print.residents,
         },
@@ -473,6 +479,11 @@ pub async fn resident_record(
     let zone = village::time_zone(db).await?;
     let mut tx = snapshot(db).await?;
     let person = person_on_paper(&mut tx, id).await?;
+    let events: Vec<[String; 3]> = events::of(&mut tx, id)
+        .await?
+        .into_iter()
+        .map(event_cells)
+        .collect::<anyhow::Result<_>>()?;
     let history = history::of(&mut tx, id).await?;
     drop(tx);
 
@@ -504,7 +515,7 @@ pub async fn resident_record(
             layout: Layout::ResidentRecord,
             paper,
             head,
-            parts: record_parts(&person, &history, zone.abbreviation()),
+            parts: record_parts(&person, &events, &history, zone.abbreviation()),
         })
         .await?;
 
@@ -526,13 +537,47 @@ pub async fn resident_record(
     })
 }
 
-/// The person's fields with the history, and the rest of a long history in
-/// parts of its own. Each table's rows count towards [`print::PART_ROWS`].
-fn record_parts(person: &[(String, String)], history: &[[String; 3]], zone: &str) -> Vec<Value> {
-    // The history has a heading row, also in the first part.
-    let first = history.len().min(print::PART_ROWS - person.len() - 1);
-    let (first, rest) = history.split_at(first);
-    let part = |person: Option<&[(String, String)]>, history: &[[String; 3]]| json!({ "person": person, "history": history, "zone": zone });
+/// One event as its line of the print, a voided one marked.
+fn event_cells(event: PersonEvent) -> anyhow::Result<[String; 3]> {
+    let (what, towards) = match event.kind {
+        ChangeKind::Birth => ("Kelahiran", ""),
+        ChangeKind::Death => ("Kematian", ""),
+        ChangeKind::Arrival => ("Kedatangan", "Dari "),
+        ChangeKind::Departure => ("Kepindahan", "Ke "),
+        ChangeKind::Move => ("Pindah RT", ""),
+        ChangeKind::Regroup => ("Pindah keluarga", ""),
+    };
+    let voided = if event.voided { " (dibatalkan)" } else { "" };
+    Ok([
+        written(event.happened_on)?,
+        format!("{what}{voided}"),
+        event
+            .place
+            .map_or_default(|place| format!("{towards}{place}")),
+    ])
+}
+
+/// The person's fields with their events and the history, and the rest of a
+/// long history in parts of its own. Each table's rows count towards
+/// [`print::PART_ROWS`]; nobody has so many events that they need parts.
+fn record_parts(
+    person: &[(String, String)],
+    events: &[[String; 3]],
+    history: &[[String; 3]],
+    zone: &str,
+) -> Vec<Value> {
+    // Both tables have a heading row, also in the first part.
+    let events_rows = if events.is_empty() {
+        0
+    } else {
+        events.len() + 1
+    };
+    let room = print::PART_ROWS.saturating_sub(person.len() + events_rows + 1);
+    let (first, rest) = history.split_at(history.len().min(room.max(1)));
+    let part = |person: Option<&[(String, String)]>, history: &[[String; 3]]| {
+        let events = person.map(|_| events);
+        json!({ "person": person, "events": events, "history": history, "zone": zone })
+    };
     std::iter::once(part(Some(person), first))
         .chain(
             rest.chunks(print::PART_ROWS - 1)
@@ -818,7 +863,8 @@ mod tests {
     fn a_long_history_goes_on_in_parts_without_the_person() {
         let person = vec![(String::new(), String::new()); 19];
         let history = vec![<[String; 3]>::default(); 500];
-        let held: Vec<_> = record_parts(&person, &history, "WIB")
+        let events = vec![<[String; 3]>::default(); 4];
+        let held: Vec<_> = record_parts(&person, &[], &history, "WIB")
             .iter()
             .map(|part| {
                 let fields = part["person"].as_array().map_or(0, Vec::len);
@@ -826,6 +872,12 @@ mod tests {
             })
             .collect();
         assert_eq!(held, [(19, 231), (0, 250), (0, 22)]);
+
+        // Their table takes its rows from the first part.
+        let parts = record_parts(&person, &events, &history, "WIB");
+        assert_eq!(parts[0]["events"].as_array().unwrap().len(), 4);
+        assert_eq!(parts[0]["history"].as_array().unwrap().len(), 225);
+        assert_eq!(parts[1]["events"], Value::Null);
     }
 
     #[test]

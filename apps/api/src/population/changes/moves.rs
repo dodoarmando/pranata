@@ -1,6 +1,7 @@
 //! An Internal Move: Families go to another RT of the Village, because they moved
 //! or because the region tree changed. Their people go along.
 
+use crate::population::summaries::{MOVE, Summary};
 use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
@@ -64,7 +65,7 @@ pub async fn record_move(
 
 impl Dated for MoveInput {
     const KIND: ChangeKind = ChangeKind::Move;
-    const SUMMARY: &'static str = "Recorded an internal move";
+    const SUMMARY: Summary = MOVE;
 
     fn header(&self) -> &ChangeHeader {
         &self.header

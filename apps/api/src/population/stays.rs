@@ -2,6 +2,9 @@
 //! Residents of it. They are recorded before the lock and after it, are never
 //! deleted, and no count of the population reads them.
 
+use super::summaries::{
+    CORRECTED_STAY, ENDED_STAY, RECORDED_STAY, REVEALED_STAY, Summary, VOIDED_STAY,
+};
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -428,7 +431,7 @@ pub async fn create(
         let stay = stay.context("a stay that was in the way is gone")?;
         return Ok(RecordedStay::Repeated(stay));
     }
-    let (action, summary) = (AuditAction::Create, "Recorded a temporary stay");
+    let (action, summary) = (AuditAction::Create, RECORDED_STAY);
     record(&mut tx, actor, action, id, summary, Vec::new()).await?;
     let saved = one(&mut tx, id).await?;
     tx.commit().await.context("committing the stay")?;
@@ -519,7 +522,7 @@ pub async fn update(
     .execute(&mut *tx)
     .await
     .context("correcting the stay")?;
-    let (action, summary) = (AuditAction::Update, "Corrected a temporary stay");
+    let (action, summary) = (AuditAction::Update, CORRECTED_STAY);
     record(&mut tx, actor, action, id, summary, changes).await?;
     let saved = one(&mut tx, id).await?;
     tx.commit().await.context("committing the correction")?;
@@ -558,7 +561,7 @@ pub async fn end(
     .context("ending the stay")?;
     let left_on = Value::from(input.left_on.to_string());
     let changes = vec![FieldChange::personal("left_on", Value::Null, left_on)];
-    let (action, summary) = (AuditAction::Update, "Ended a temporary stay");
+    let (action, summary) = (AuditAction::Update, ENDED_STAY);
     record(&mut tx, actor, action, id, summary, changes).await?;
     let saved = one(&mut tx, id).await?;
     tx.commit().await.context("committing the departure")?;
@@ -601,7 +604,7 @@ pub async fn void(
     .await
     .context("voiding the stay")?;
     // The entry does not tell the reason, which may name someone.
-    let (action, summary) = (AuditAction::Update, "Voided a temporary stay");
+    let (action, summary) = (AuditAction::Update, VOIDED_STAY);
     record(&mut tx, actor, action, id, summary, Vec::new()).await?;
     let saved = one(&mut tx, id).await?;
     tx.commit().await.context("committing the void")?;
@@ -624,10 +627,7 @@ pub async fn get(db: &PgPool, id: StayId) -> Result<StayDetail, ApiError> {
 pub async fn reveal(db: &PgPool, actor: UserId, id: StayId) -> Result<StayNumber, ApiError> {
     let mut tx = db.begin().await.context("starting transaction")?;
     let number = one(&mut tx, id).await?.stay.identity_number;
-    let (action, summary) = (
-        AuditAction::Reveal,
-        "Revealed the number of a temporary stay",
-    );
+    let (action, summary) = (AuditAction::Reveal, REVEALED_STAY);
     record(&mut tx, actor, action, id, summary, Vec::new()).await?;
     tx.commit().await.context("committing the reveal")?;
     Ok(StayNumber {
@@ -771,7 +771,7 @@ async fn record(
     actor: UserId,
     action: AuditAction,
     id: StayId,
-    summary: &str,
+    summary: Summary,
     changes: Vec<FieldChange>,
 ) -> Result<(), ApiError> {
     audit::record(
@@ -781,7 +781,7 @@ async fn record(
             action,
             object_type: "temporary_stay",
             object_id: id.0.to_string(),
-            summary: summary.to_owned(),
+            summary: summary.text().to_owned(),
             changes,
             residents: &[],
         },

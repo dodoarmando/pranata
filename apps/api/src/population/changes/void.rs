@@ -2,6 +2,10 @@
 //! first, it puts back what the change did to everyone. The change itself is
 //! kept.
 
+use crate::population::summaries::{
+    UPDATED_FAMILY, UPDATED_RESIDENT, VOIDED_ARRIVAL, VOIDED_BIRTH, VOIDED_DEATH, VOIDED_DEPARTURE,
+    VOIDED_MOVE, VOIDED_REGROUP,
+};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use anyhow::Context;
@@ -495,12 +499,12 @@ async fn write_audit(
 ) -> Result<(), ApiError> {
     let action = AuditAction::Update;
     let summary = match change.kind {
-        ChangeKind::Birth => "Voided a birth",
-        ChangeKind::Death => "Voided a death",
-        ChangeKind::Arrival => "Voided an arrival",
-        ChangeKind::Departure => "Voided a departure",
-        ChangeKind::Move => "Voided an internal move",
-        ChangeKind::Regroup => "Voided a split or join",
+        ChangeKind::Birth => VOIDED_BIRTH,
+        ChangeKind::Death => VOIDED_DEATH,
+        ChangeKind::Arrival => VOIDED_ARRIVAL,
+        ChangeKind::Departure => VOIDED_DEPARTURE,
+        ChangeKind::Move => VOIDED_MOVE,
+        ChangeKind::Regroup => VOIDED_REGROUP,
     };
     let mut moved: Vec<ResidentId> = steps
         .iter()
@@ -518,7 +522,7 @@ async fn write_audit(
         if family.card.card_number != now.card.card_number {
             let cleared = vec![FieldChange::number("card_number")];
             let members: Vec<ResidentId> = family.members.iter().map(|member| member.id).collect();
-            let summary = "Updated family";
+            let summary = UPDATED_FAMILY;
             record_family(conn, actor, action, family.id, summary, cleared, &members).await?;
         }
     }
@@ -533,7 +537,7 @@ async fn write_audit(
             None => Vec::new(),
         };
         if !changes.is_empty() {
-            let summary = "Updated resident";
+            let summary = UPDATED_RESIDENT;
             record_resident(conn, actor, action, member.id, summary, changes).await?;
         }
     }

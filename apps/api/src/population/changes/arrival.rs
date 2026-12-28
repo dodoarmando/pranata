@@ -2,6 +2,7 @@
 //! is there. Who once lived here gets their record back, and so does a Family
 //! that nobody lives in any more.
 
+use crate::population::summaries::{ARRIVAL, Summary};
 use std::collections::HashMap;
 
 use anyhow::Context;
@@ -89,7 +90,7 @@ pub async fn record_arrival(
 
 impl Dated for ArrivalInput {
     const KIND: ChangeKind = ChangeKind::Arrival;
-    const SUMMARY: &'static str = "Recorded an arrival";
+    const SUMMARY: Summary = ARRIVAL;
 
     fn header(&self) -> &ChangeHeader {
         &self.header

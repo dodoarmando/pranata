@@ -1,6 +1,7 @@
 //! How far each RT is with its first data (D-84), and the tick that it was
 //! checked on paper (D-77).
 
+use super::summaries::{CHECKED_RT, CLEARED_RT_CHECK};
 use anyhow::Context;
 use serde::Serialize;
 use sqlx::{PgConnection, PgPool};
@@ -288,7 +289,7 @@ pub async fn set_check(
         .execute(&mut *tx)
         .await
         .context("ticking the RT")?;
-        "Checked an RT on paper"
+        CHECKED_RT
     } else {
         let cleared = sqlx::query!("DELETE FROM rt_checks WHERE rt_id = $1", rt.0)
             .execute(&mut *tx)
@@ -297,7 +298,7 @@ pub async fn set_check(
         if cleared.rows_affected() == 0 {
             return Ok(());
         }
-        "Cleared the check of an RT"
+        CLEARED_RT_CHECK
     };
     audit::record(
         &mut tx,
@@ -306,7 +307,7 @@ pub async fn set_check(
             action: AuditAction::Update,
             object_type: "rt_check",
             object_id: rt.0.to_string(),
-            summary: summary.to_owned(),
+            summary: summary.text().to_owned(),
             changes: Vec::new(),
             residents: &[],
         },

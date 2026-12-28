@@ -7,11 +7,17 @@
  */
 import type { FamilyDetail } from './familyDetail';
 import type { MemberDetail } from './memberDetail';
+import type { PersonEvent } from './personEvent';
 
 /**
  * One Resident and the Family they belong to.
  */
 export interface ResidentDetail {
+  /**
+     * Their events and moves since the lock (D-94), by date, voided ones
+     * included.
+     */
+  events: PersonEvent[];
   family: FamilyDetail;
   resident: MemberDetail;
 }
