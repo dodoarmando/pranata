@@ -1,5 +1,6 @@
-//! Whether everything on a page has room: a layout fixes its columns, so what a
-//! cell holds can be wider than the cell.
+//! What the text of a print does not tell: whether everything on a page has
+//! room, since a layout fixes its columns and what a cell holds can be wider than
+//! the cell; and which lines are drawn.
 
 use typst::{
     layout::{Abs, Frame, FrameItem, Point},
@@ -19,6 +20,8 @@ const NEAR_PT: f64 = 1.0;
 struct Page {
     texts: Vec<(Point, Abs, String)>,
     rules: Vec<(Point, Abs)>,
+    /// The lengths of the lines that lie flat.
+    flat: Vec<Abs>,
 }
 
 impl Page {
@@ -35,10 +38,12 @@ impl Page {
                     self.texts.push((at, text.width(), text.text.to_string()));
                 }
                 FrameItem::Shape(shape, _) => {
-                    if let Geometry::Line(to) = shape.geometry
-                        && to.x.approx_eq(Abs::zero())
-                    {
-                        self.rules.push((at, to.y));
+                    if let Geometry::Line(to) = shape.geometry {
+                        if to.x.approx_eq(Abs::zero()) {
+                            self.rules.push((at, to.y));
+                        } else {
+                            self.flat.push(to.x);
+                        }
                     }
                 }
                 _ => {}
@@ -86,4 +91,22 @@ pub(crate) fn overflowing(print: &Print) -> Vec<String> {
     }
     assert!(rules > 0, "the print has no table");
     found
+}
+
+/// How many flat lines of `print` are `length_mm` long. The text of a print does
+/// not tell of them.
+pub(crate) fn lines_of(print: &Print, length_mm: f64) -> usize {
+    let shelf = Shelf::new().unwrap();
+    let mut lines = 0;
+    for (index, part) in print.parts.iter().enumerate() {
+        let head = head_data(print, index, 1, 1);
+        let document = compile(&shelf, print.layout, &head, part).unwrap();
+        for page in document.pages() {
+            let mut read = Page::default();
+            read.read(&page.frame, Point::zero());
+            let long = |line: &&Abs| line.approx_eq(Abs::mm(length_mm));
+            lines += read.flat.iter().filter(long).count();
+        }
+    }
+    lines
 }
