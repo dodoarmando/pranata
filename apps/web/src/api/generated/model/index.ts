@@ -318,6 +318,8 @@ export * from './regionSummary';
 export * from './regionTree';
 export * from './regionUnit';
 export * from './regionUnitUpdate';
+export * from './registerInput';
+export * from './registerScope';
 export * from './regroupInput';
 export * from './regroupTarget';
 export * from './relationship';

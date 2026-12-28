@@ -110,3 +110,23 @@ pub(crate) fn lines_of(print: &Print, length_mm: f64) -> usize {
     }
     lines
 }
+
+/// How many runs of text of `print` are exactly `wanted`: what wraps is two.
+pub(crate) fn runs(print: &Print, wanted: &str) -> usize {
+    let shelf = Shelf::new().unwrap();
+    let mut runs = 0;
+    for (index, part) in print.parts.iter().enumerate() {
+        let head = head_data(print, index, 1, 1);
+        let document = compile(&shelf, print.layout, &head, part).unwrap();
+        for page in document.pages() {
+            let mut read = Page::default();
+            read.read(&page.frame, Point::zero());
+            runs += read
+                .texts
+                .iter()
+                .filter(|(.., text)| text == wanted)
+                .count();
+        }
+    }
+    runs
+}

@@ -218,6 +218,7 @@ const WORDINGS: [
 		() => only("Buku rekapitulasi jumlah penduduk"),
 	],
 	[/^Printed a Mutation Register$/, () => only("Buku mutasi penduduk")],
+	[/^Printed a Resident Register$/, () => only("Buku induk penduduk")],
 	[/^Tenure ended$/, (kind) => only(`${kind}, diakhiri`)],
 	[/^\w+ tenure of (.+)$/, (kind, name = "") => ({ kind, name })],
 	[

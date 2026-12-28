@@ -59,6 +59,7 @@ const REQUIRED: &[(&str, Permission)] = &[
     ("getSigners", Permission::ResidentRead),
     ("printRecap", Permission::ResidentRead),
     ("printMutations", Permission::ResidentRead),
+    ("printResidentRegister", Permission::ResidentSensitive),
     ("closeMonth", Permission::ResidentWrite),
     ("reopenMonth", Permission::ResidentWrite),
     ("sendMonth", Permission::ResidentWrite),
@@ -72,6 +73,7 @@ const SHOWS_NUMBERS: &[&str] = &[
     "revealResident",
     "printResidents",
     "printResidentRecord",
+    "printResidentRegister",
 ];
 
 /// The operations that take a file. The one sent holds the example Family,
@@ -216,6 +218,7 @@ async fn request(h: &Harness, operation: &str, stored: &Stored) -> (Value, Value
         "printCheckList" => (stored.form["rt_id"].clone(), json!({"paper": "f4"})),
         "printResidents" => (Value::Null, json!({"filter": {}, "with_numbers": true})),
         "printResidentRecord" => (sutrisno, json!({"paper": "f4"})),
+        "printResidentRegister" => (Value::Null, json!({"scope": {"kind": "village"}})),
         "listMonths" | "getMonth" | "printRecap" | "printMutations" => {
             november(h, stored).await;
             (Value::Null, json!({}))

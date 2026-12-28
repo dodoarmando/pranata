@@ -16,7 +16,10 @@ use crate::{
     http::json::ApiJson,
     population::{
         access::Population,
-        books::{self, Book, MonthBook, SignedPaper, Signers},
+        books::{
+            self, Book, MonthBook, SignedPaper, Signers,
+            register::{RegisterInput, print_register},
+        },
     },
     print::pdf_response,
 };
@@ -127,6 +130,54 @@ pub async fn print_mutations(
     print(&state, &population, Book::Mutations, month, body).await
 }
 
+/// The Resident Register as a PDF, book B.1: who lives in the Village, a Hamlet
+/// or an RT on the day of printing, with every NIK and family card number. It is
+/// laid out anew each time, before the lock too. Needs Sudo Mode, and the print
+/// is recorded with everyone on it.
+///
+/// # Errors
+/// 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
+/// `permission_denied` or `sudo_required`; 404 `region_unit_not_found`; 422
+/// `signer_inactive`; 503 `print_busy`.
+#[utoipa::path(
+    post,
+    path = "/admin/population/register/print",
+    operation_id = "printResidentRegister",
+    tag = "population",
+    params(("x-csrf-token" = String, Header, description = "The CSRF token from sign-in")),
+    security(("session" = [])),
+    request_body = RegisterInput,
+    responses(
+        (status = 200, description = "The PDF", content_type = "application/pdf", body = Vec<u8>),
+        (status = 400, description = "Body is not valid JSON (code invalid_json)", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), the Role lacks resident.sensitive (code permission_denied), or Sudo Mode is closed (code sudo_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Hamlet or RT (code region_unit_not_found)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Who should sign has no active Tenure (code signer_inactive)", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "Another print is being made (code print_busy)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn print_resident_register(
+    State(state): State<AppState>,
+    population: Population,
+    body: Result<ApiJson<RegisterInput>, ApiError>,
+) -> Result<Response, ApiError> {
+    population.require(Permission::ResidentSensitive)?;
+    population.session.require_sudo(state.clock.now())?;
+    let ApiJson(input) = body?;
+    let pdf = print_register(
+        &state.db,
+        &state.printer,
+        population.mode,
+        population.user().id,
+        today(&state).await?,
+        &input,
+    )
+    .await?;
+    Ok(pdf_response(pdf.bytes, &pdf.file_name))
+}
+
 async fn print(
     state: &AppState,
     population: &Population,
@@ -156,4 +207,5 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(get_signers))
         .routes(routes!(print_recap))
         .routes(routes!(print_mutations))
+        .routes(routes!(print_resident_register))
 }

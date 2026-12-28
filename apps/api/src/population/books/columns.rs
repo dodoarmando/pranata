@@ -34,24 +34,25 @@ const fn column(
 
 const BORN_AT: &[&str] = &["Tempat & tanggal lahir"];
 
-/// The Resident Register (*Buku Induk Penduduk*).
+/// The Resident Register (*Buku Induk Penduduk*). Columns 14 and 15 hold a number
+/// on one line on A4 too.
 pub static B1: [Column; 16] = [
-    column(1, 11.0, &[], "Nomor urut"),
-    column(2, 36.0, &[], "Nama lengkap/ panggilan"),
+    column(1, 10.0, &[], "Nomor urut"),
+    column(2, 31.0, &[], "Nama lengkap/ panggilan"),
     column(3, 13.0, &[], "Jenis kelamin"),
-    column(4, 16.0, &[], "Status perka\u{ad}winan"),
+    column(4, 14.0, &[], "Status perka\u{ad}winan"),
     column(5, 22.0, BORN_AT, "Tempat lahir"),
-    column(6, 16.0, BORN_AT, "Tanggal lahir"),
-    column(7, 15.0, &[], "Agama"),
+    column(6, 17.0, BORN_AT, "Tanggal lahir"),
+    column(7, 18.0, &[], "Agama"),
     column(8, 19.0, &[], "Pendidikan terakhir"),
-    column(9, 23.0, &[], "Pekerjaan"),
-    column(10, 15.0, &[], "Dapat membaca huruf"),
+    column(9, 21.0, &[], "Pekerjaan"),
+    column(10, 14.0, &[], "Dapat membaca huruf"),
     column(11, 15.0, &[], "Kewarga\u{ad}negaraan"),
     column(12, 27.0, &[], "Alamat lengkap"),
     column(13, 17.0, &[], "Kedudukan dalam keluarga"),
-    column(14, 25.0, &[], "NIK"),
-    column(15, 25.0, &[], "Nomor KK"),
-    column(16, 15.0, &[], "Ket"),
+    column(14, 27.5, &[], "NIK"),
+    column(15, 27.5, &[], "Nomor KK"),
+    column(16, 17.0, &[], "Ket"),
 ];
 
 const ADDED: &[&str] = &["Penambahan"];

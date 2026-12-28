@@ -1,0 +1,44 @@
+pages: 1
+--- page 1 ---
+DATA CONTOH
+
+Buku Induk Penduduk
+Seluruh desa, per 25 November 2026
+Desa Contoh, Kecamatan Contoh Hilir, Kabupaten Contoh
+
+Tempat & tanggal lahir
+Nomor  urut Nama lengkap/  panggilan Jenis 
+kelamin
+ Status  perk a ­
+winan Agama Pendidikan  terakhir Pekerjaan Dapat 
+membaca  huruf
+ Kewarg a ­
+negaraan Alamat lengkap Kedudukan  dalam 
+keluarga NIK Nomor KK Ket
+Tempat lahir Tanggal lahir
+
+1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16
+1 Joko Susilo L Jl. Kenanga 2, RT 001/RW 001, Dusun Mawar KK
+
+2 Sutrisno L K Desa Contoh 12-03-1980 Islam Diploma IV/Strata I Petani/Pekebun ALD WNI Jl. Melati 7, RT 003/RW 001, Dusun Mawar KK 9999991203800001 9999990101200001 Ketua RT
+
+3 Wagiyem P K Desa Contoh 15-07-1983 Islam SLTA/Sederajat Mengurus Rumah Tangga AL WNI Jl. Melati 7, RT 003/RW 001, Dusun Mawar Ist 9999995507830002 9999990101200001
+
+4 Budi L BK L Jl. Melati 7, RT 003/RW 001, Dusun Mawar AK 9999990101200001
+
+5 Tini P JD D Jl. Melati 7, RT 003/RW 001, Dusun Mawar Pemb 9999990101200001
+
+6 Mbah Karso L DD AD Jl. Melati 7, RT 003/RW 001, Dusun Mawar Orang Tua 9999990101200001
+
+7 Darto L DD RT 003/RW 001, Dusun Mawar KK
+
+8 Hana Lee P JD Busan 01-02-1975 A WNA RT 001/RW 002, Dusun Melati KK
+
+Mengetahui,
+Kepala Desa
+
+Sri Contohwati
+ Contoh, 25 November 2026 Sekretaris Desa
+Bagus Teladan
+
+Dicetak 25-11-2026 Halaman 1 dari 1

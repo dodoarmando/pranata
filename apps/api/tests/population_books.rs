@@ -1,5 +1,5 @@
-//! The books B.2 and B.3 of a month and who signs them (D-81, D-82, D-86,
-//! D-88).
+//! The books B.2 and B.3 of a month, the Resident Register (B.1) and who signs
+//! them (D-62, D-81, D-82, D-86, D-88).
 
 mod common;
 mod population_harness;
@@ -7,7 +7,7 @@ mod population_harness;
 use axum::http::{StatusCode, header};
 use common::{assert_golden, pdf_text};
 use population_harness::{
-    Harness, Reply, assert_problem, invented_village,
+    CARD, Harness, Reply, SUTRISNO, Session, WAGIYEM, assert_problem, invented_village,
     locked::{Village, corrected, founding, into_family, moving, person},
     prints, text_of,
 };
@@ -17,7 +17,7 @@ use pranata::{
 };
 use serde_json::{Value, json};
 use sqlx::PgPool;
-use time::macros::datetime;
+use time::{Duration, macros::datetime};
 use uuid::Uuid;
 
 const MONTHS: &str = "/api/admin/population/months";
@@ -556,4 +556,332 @@ async fn the_office_signs_unless_someone_else_is_chosen(pool: PgPool) {
     let text = read(json!({})).await;
     assert!(!text.contains("Sri Contohwati"), "{text}");
     assert!(text.contains("Bagus Teladan"), "{text}");
+}
+
+const REGISTER: &str = "/api/admin/population/register/print";
+
+/// Ask for the Resident Register of `scope`.
+async fn register(h: &Harness, session: &Session, scope: Value) -> Reply {
+    h.post(REGISTER, session, json!({"scope": scope})).await
+}
+
+fn rt_scope(id: Uuid) -> Value {
+    json!({"kind": "rt", "id": id})
+}
+
+async fn hamlet(h: &Harness, name: &str) -> Uuid {
+    sqlx::query_scalar("SELECT id FROM region_units WHERE level = 'hamlet' AND name = $1")
+        .bind(name)
+        .fetch_one(&h.pool)
+        .await
+        .unwrap()
+}
+
+/// Four Families, saved in another order than the register has them, before any
+/// lock. Between them they use most codes of the form.
+async fn neighbours(h: &Harness, admin: &Session) {
+    let save = async |rw: i16, rt: i16, card: Value, address: Value, members: Value| {
+        let family = json!({
+            "id": Uuid::new_v4(), "rt_id": h.rt(rw, rt).await,
+            "card_number": card, "address": address, "members": members,
+        });
+        h.save(admin, &family).await;
+    };
+    save(
+        2,
+        1,
+        Value::Null,
+        Value::Null,
+        json!([{
+            "name": "Hana Lee", "sex": "female", "relationship": "head",
+            "citizenship": "wna", "marital_status": "divorced", "reads": "a",
+            "birth_place": "Busan", "birth_date": "1975-02-01",
+        }]),
+    )
+    .await;
+    // No address: after the Family at house 7 of the same RT.
+    save(
+        1,
+        3,
+        Value::Null,
+        Value::Null,
+        json!([{"name": "Darto", "sex": "male", "relationship": "head",
+                "marital_status": "widowed"}]),
+    )
+    .await;
+    // The head is not the first on the card.
+    save(
+        1,
+        3,
+        CARD.into(),
+        "Jl. Melati 7".into(),
+        json!([
+            {
+                "nik": WAGIYEM, "name": "Wagiyem", "sex": "female", "relationship": "wife",
+                "birth_place": "Desa Contoh", "birth_date": "1983-07-15",
+                "citizenship": "wni", "religion": "islam", "education": "senior",
+                "occupation": 2, "marital_status": "married", "reads": "al",
+            },
+            {
+                "nik": SUTRISNO, "name": "Sutrisno", "sex": "male", "relationship": "head",
+                "birth_place": "Desa Contoh", "birth_date": "1980-03-12",
+                "citizenship": "wni", "religion": "islam", "education": "bachelor",
+                "occupation": 9, "marital_status": "married", "reads": "ald",
+                "notes": "Ketua RT",
+            },
+            {"name": "Budi", "sex": "male", "relationship": "child",
+             "marital_status": "single", "reads": "l"},
+            {"name": "Tini", "sex": "female", "relationship": "helper",
+             "marital_status": "ended", "reads": "d"},
+            {"name": "Mbah Karso", "sex": "male", "relationship": "parent",
+             "marital_status": "ended", "reads": "ad"},
+        ]),
+    )
+    .await;
+    save(
+        1,
+        1,
+        Value::Null,
+        "Jl. Kenanga 2".into(),
+        json!([{"name": "Joko Susilo", "sex": "male", "relationship": "head"}]),
+    )
+    .await;
+}
+
+/// The names in the order of the register of [`neighbours`].
+const NEIGHBOURS: [&str; 8] = [
+    "Joko Susilo",
+    "Sutrisno",
+    "Wagiyem",
+    "Budi",
+    "Tini",
+    "Mbah Karso",
+    "Darto",
+    "Hana Lee",
+];
+
+/// The names stand in `text` in this order.
+#[track_caller]
+fn assert_in_order(text: &str, names: &[&str]) {
+    let mut after = 0;
+    for name in names {
+        let at = text[after..].find(name);
+        after += at.unwrap_or_else(|| panic!("{name} is not in its place: {text}"));
+    }
+}
+
+#[sqlx::test]
+async fn the_resident_register_reads_like_the_form(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    invented_village(&h).await;
+    let admin = h.admin().await;
+    office(&h).await;
+    neighbours(&h, &admin).await;
+
+    let reply = register(&h, &admin, json!({"kind": "village"})).await;
+    let text = text_of(&reply);
+    assert_eq!(reply.headers[header::CONTENT_TYPE], "application/pdf");
+    assert_eq!(reply.headers[header::CACHE_CONTROL], "no-store");
+    assert_eq!(
+        reply.headers[header::CONTENT_DISPOSITION],
+        "inline; filename=\"buku-induk-penduduk.pdf\""
+    );
+    for expected in [
+        "Buku Induk Penduduk",
+        "Seluruh desa, per 25 November 2026",
+        "Desa Contoh, Kecamatan Contoh Hilir, Kabupaten Contoh",
+        "Tempat & tanggal lahir",
+        "Tempat lahir",
+        SUTRISNO,
+        WAGIYEM,
+        CARD,
+        "Ketua RT",
+        "Contoh, 25 November 2026",
+        "Mengetahui,",
+        "Sri Contohwati",
+        "Bagus Teladan",
+    ] {
+        assert!(text.contains(expected), "{expected} is missing: {text}");
+    }
+    assert!(!text.contains("KONSEP"), "{text}");
+    assert_in_order(&text, &NEIGHBOURS);
+    assert_golden("register", &reply.bytes);
+}
+
+#[sqlx::test]
+async fn one_family_per_page_keeps_the_numbers_going(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    neighbours(&h, &admin).await;
+    let body = json!({"scope": {"kind": "village"}, "family_per_page": true});
+    let reply = h.post(REGISTER, &admin, body).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let pages = pdf_text(&reply.bytes);
+    let families = [
+        &NEIGHBOURS[..1],
+        &NEIGHBOURS[1..6],
+        &NEIGHBOURS[6..7],
+        &NEIGHBOURS[7..],
+    ];
+    assert_eq!(pages.len(), families.len(), "{pages:?}");
+    let mut number = 0;
+    for (page, family) in pages.iter().zip(families) {
+        let words = page.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(words.contains(&numbered(16)), "{words}");
+        for name in NEIGHBOURS {
+            let here = family.contains(&name);
+            assert_eq!(words.contains(name), here, "{name}: {words}");
+        }
+        for name in family {
+            number += 1;
+            let line = format!(" {number} {name} ");
+            assert!(words.contains(&line), "no{line}in {words}");
+        }
+    }
+    let text = pages.join("\n");
+    assert_eq!(text.matches("Mengetahui").count(), 1);
+    assert!(pages[3].contains("Mengetahui"));
+}
+
+#[sqlx::test]
+async fn a_scope_holds_nobody_else(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    neighbours(&h, &admin).await;
+    let mawar = hamlet(&h, "Mawar").await;
+    let melati = hamlet(&h, "Melati").await;
+    for (scope, subtitle, held) in [
+        (
+            rt_scope(h.rt(1, 3).await),
+            "Dusun Mawar, RW 001, RT 003, per 25 November 2026",
+            &NEIGHBOURS[1..7],
+        ),
+        (
+            json!({"kind": "hamlet", "id": mawar}),
+            "Dusun Mawar, per 25 November 2026",
+            &NEIGHBOURS[..7],
+        ),
+        (
+            json!({"kind": "hamlet", "id": melati}),
+            "Dusun Melati, per 25 November 2026",
+            &NEIGHBOURS[7..],
+        ),
+    ] {
+        let text = text_of(&register(&h, &admin, scope).await);
+        assert!(text.contains(subtitle), "{subtitle}: {text}");
+        assert_in_order(&text, held);
+        for name in NEIGHBOURS {
+            assert_eq!(text.contains(name), held.contains(&name), "{name}: {text}");
+        }
+    }
+    // Nobody lives there: a book that says so.
+    let empty = text_of(&register(&h, &admin, rt_scope(h.rt(1, 2).await)).await);
+    assert!(empty.contains("Nihil"), "{empty}");
+    assert!(empty.contains("Mengetahui"), "{empty}");
+}
+
+#[sqlx::test]
+async fn a_scope_that_is_no_hamlet_or_rt_is_refused(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    for scope in [
+        rt_scope(Uuid::nil()),
+        json!({"kind": "hamlet", "id": Uuid::nil()}),
+        // Each is a unit, of the other level.
+        rt_scope(hamlet(&h, "Mawar").await),
+        json!({"kind": "hamlet", "id": h.rt(1, 1).await}),
+    ] {
+        let reply = register(&h, &admin, scope).await;
+        assert_problem(&reply, StatusCode::NOT_FOUND, "region_unit_not_found");
+    }
+    for body in [
+        json!({}),
+        json!({"scope": {"kind": "rw", "id": Uuid::nil()}}),
+    ] {
+        let reply = h.post(REGISTER, &admin, body).await;
+        assert_problem(&reply, StatusCode::BAD_REQUEST, "invalid_json");
+    }
+    assert_eq!(prints(&h).await, []);
+}
+
+#[sqlx::test]
+async fn whoever_died_left_or_was_voided_is_not_in_the_register(pool: PgPool) {
+    let v = Village::new(pool).await;
+    let mut wrong = v.birth("2026-11-05").await;
+    wrong["child"]["name"] = "Salah Ketik".into();
+    let wrong = v.record("births", &wrong).await;
+    v.voided(&wrong).await;
+    v.record("deaths", &v.death(&v.couple, 1, "2026-11-10").await)
+        .await;
+    v.record("departures", &v.departure(&v.alone, "2026-11-12").await)
+        .await;
+    let text = text_of(&register(&v.h, &v.admin, json!({"kind": "village"})).await);
+    for (name, there) in [
+        ("Sutrisno", true),
+        ("Budi", true),
+        ("Wagiyem", false),
+        ("Kartini", false),
+        ("Salah Ketik", false),
+    ] {
+        assert_eq!(text.contains(name), there, "{name}: {text}");
+    }
+}
+
+#[sqlx::test]
+async fn the_register_needs_the_numbers_permission_and_sudo(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let village = json!({"kind": "village"});
+    let reader = h.session(&[Permission::ResidentRead]).await;
+    let reply = register(&h, &reader, village.clone()).await;
+    assert_problem(&reply, StatusCode::FORBIDDEN, "permission_denied");
+    let holder = h.session(&[Permission::ResidentSensitive]).await;
+    h.clock.advance(Duration::minutes(11));
+    let reply = register(&h, &holder, village).await;
+    assert_problem(&reply, StatusCode::FORBIDDEN, "sudo_required");
+    assert_eq!(prints(&h).await, []);
+}
+
+#[sqlx::test]
+async fn a_printed_register_says_that_it_held_full_numbers(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    neighbours(&h, &admin).await;
+    let rt = h.rt(1, 3).await;
+    let mawar = hamlet(&h, "Mawar").await;
+    for scope in [
+        rt_scope(rt),
+        json!({"kind": "hamlet", "id": mawar}),
+        json!({"kind": "village"}),
+    ] {
+        let reply = register(&h, &admin, scope).await;
+        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    }
+    let entries = prints(&h).await;
+    let full = json!({"field": "full_numbers", "before": null, "after": true});
+    let expected = [
+        (
+            json!([{"field": "rt_id", "before": null, "after": rt}, full]),
+            6,
+        ),
+        (
+            json!([{"field": "hamlet_id", "before": null, "after": mawar}, full]),
+            7,
+        ),
+        (json!([full]), 8),
+    ];
+    assert_eq!(entries.len(), expected.len());
+    for ((id, summary, changes, residents), (wanted, held)) in entries.iter().zip(expected) {
+        assert_eq!(id, "resident_register");
+        assert_eq!(summary, "Printed a Resident Register");
+        assert_eq!(*changes, wanted);
+        assert_eq!(residents.len(), held, "{changes}");
+    }
+    // It is told in the history of everyone in it.
+    let id: Uuid = sqlx::query_scalar("SELECT id FROM residents WHERE name = 'Sutrisno'")
+        .fetch_one(&h.pool)
+        .await
+        .unwrap();
+    let path = format!("/api/admin/population/residents/{id}/print");
+    let text = text_of(&h.post(&path, &admin, json!({})).await);
+    assert!(text.contains("Dicetak: Buku induk penduduk"), "{text}");
 }
