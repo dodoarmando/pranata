@@ -537,15 +537,16 @@ pub async fn resident_record(
     })
 }
 
-/// One event as its line of the print, a voided one marked.
+/// One event as its line of the print, a voided one marked. A Hamlet and RT are
+/// where they lived after it, which could be read as where it happened.
 fn event_cells(event: PersonEvent) -> anyhow::Result<[String; 3]> {
-    let (what, towards) = match event.kind {
-        ChangeKind::Birth => ("Kelahiran", ""),
+    let (what, place_is) = match event.kind {
+        ChangeKind::Birth => ("Kelahiran", "Tinggal di "),
         ChangeKind::Death => ("Kematian", ""),
         ChangeKind::Arrival => ("Kedatangan", "Dari "),
         ChangeKind::Departure => ("Kepindahan", "Ke "),
-        ChangeKind::Move => ("Pindah RT", ""),
-        ChangeKind::Regroup => ("Pindah keluarga", ""),
+        ChangeKind::Move => ("Pindah RT", "Tinggal di "),
+        ChangeKind::Regroup => ("Pindah keluarga", "Tinggal di "),
     };
     let voided = if event.voided { " (dibatalkan)" } else { "" };
     Ok([
@@ -553,7 +554,7 @@ fn event_cells(event: PersonEvent) -> anyhow::Result<[String; 3]> {
         format!("{what}{voided}"),
         event
             .place
-            .map_or_default(|place| format!("{towards}{place}")),
+            .map_or_default(|place| format!("{place_is}{place}")),
     ])
 }
 
