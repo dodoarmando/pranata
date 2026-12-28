@@ -628,20 +628,24 @@ async fn who_returns_has_their_place_on_the_card(pool: PgPool) {
     assert_eq!(card(&v, couple).await, as_before);
 }
 
-/// Whoever comes, in whichever way, does not take the place of the last on the
-/// card who went.
+/// Whoever comes, in whichever way, takes no place of the last ones on the card
+/// who went.
 #[sqlx::test]
 async fn nobody_takes_the_place_of_who_may_return(pool: PgPool) {
     let v = Village::new(pool).await;
     let couple = &v.couple["id"];
-    let budi = &v.couple["members"][2]["id"];
+    let mut siti = v.birth("2026-11-05").await;
+    siti["child"]["name"] = "Siti".into();
+    let siti = v.record("births", &siti).await;
+    let siti = &siti["people"][0]["id"];
+    let going = [(&v.couple["members"][2]["id"], "head"), (siti, "relative")];
     let rt = v.h.rt(1, 1).await;
     for (kind, name) in [
         ("births", "Sari"),
         ("arrivals", "Tuti"),
         ("regroups", "Kartini"),
     ] {
-        let form = founding(&v, &[couple], &[(budi, "head")], rt, "2026-11-10").await;
+        let form = founding(&v, &[couple], &going, rt, "2026-11-10").await;
         let gone = v.record("regroups", &form).await;
         let form = match kind {
             "births" => v.birth("2026-11-12").await,
@@ -656,10 +660,10 @@ async fn nobody_takes_the_place_of_who_may_return(pool: PgPool) {
         };
         let entry = v.record(kind, &form).await;
         v.voided(&gone).await;
-        let expected = ["Sutrisno", "Wagiyem", "Budi", name];
+        let expected = ["Sutrisno", "Wagiyem", "Budi", "Siti", name];
         assert_eq!(card(&v, couple).await, expected);
         v.voided(&entry).await;
-        assert_eq!(card(&v, couple).await, expected[..3]);
+        assert_eq!(card(&v, couple).await, expected[..4]);
     }
 }
 
@@ -792,6 +796,24 @@ async fn nobody_returns_to_a_full_card(pool: PgPool) {
     assert_eq!(everyone(&v).await, before);
 }
 
+/// Nobody lives in a Family that a voided change created, so it keeps no address,
+/// also none that was corrected since.
+#[sqlx::test]
+async fn a_family_that_never_was_has_no_address(pool: PgPool) {
+    let v = Village::new(pool).await;
+    for correction in [None, Some("Jl. Kenanga 3")] {
+        let mut form = v.arrival(2, "2026-11-20").await;
+        form["family"]["new"]["address"] = "Jl. Kenanga 2".into();
+        let arrival = v.record("arrivals", &form).await;
+        let family = &form["family"]["new"]["id"];
+        if let Some(address) = correction {
+            corrected(&v, family, |form| form["address"] = address.into()).await;
+        }
+        v.voided(&arrival).await;
+        assert_eq!(v.family(family).await["address"], Value::Null);
+    }
+}
+
 #[sqlx::test]
 async fn an_address_that_was_corrected_stays(pool: PgPool) {
     let v = Village::new(pool).await;
@@ -904,6 +926,20 @@ async fn a_return_that_an_earlier_month_was_stored_with(pool: PgPool) {
     v.voided(&gone).await;
     let december = row("2026-12 Mawar", [4, 0, 1, 0, 1, 4]);
     assert_eq!(v.rows().await[0], december);
+}
+
+/// The recap cannot tell a correction that forgot its date from such a void, but
+/// the harness can.
+#[sqlx::test]
+async fn the_harness_finds_a_correction_without_a_date(pool: PgPool) {
+    let v = Village::new(pool).await;
+    let wagiyem = uuid(&v.couple["members"][1]["id"]);
+    v.run("UPDATE residents SET sex = 'male' WHERE name = 'Wagiyem'")
+        .await;
+    assert_eq!(v.undated().await, [(wagiyem, "sex".to_owned())]);
+    v.run("UPDATE residents SET sex_corrected_on = '2026-11-20' WHERE name = 'Wagiyem'")
+        .await;
+    v.agrees().await;
 }
 
 /// Everything that may answer with people, as text.

@@ -1,6 +1,7 @@
 //! Dated changes after the lock (D-73, D-80): one write path for every kind. A
 //! kind only says what it does ([`Dated`]); [`record`] does the rest. [`order`]
-//! has which dates it may have, and [`read`] how changes are read again.
+//! has which dates it may have, [`newer`] what its void has to wait for, and
+//! [`read`] how changes are read again.
 //!
 //! Each change holds the row of [`state::begin_locked`] alone, so changes run
 //! one at a time and nobody else writes a Family, a person or a number
@@ -46,6 +47,7 @@ mod birth;
 mod death;
 mod departure;
 mod moves;
+mod newer;
 mod order;
 mod read;
 mod regroup;
