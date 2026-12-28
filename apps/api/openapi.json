@@ -21314,7 +21314,7 @@
 			"MonthLine": {
 				"type": "object",
 				"description": "One month in the list.",
-				"required": ["month", "state", "ended", "closing", "can"],
+				"required": ["month", "state", "ended", "can"],
 				"properties": {
 					"can": {
 						"type": "array",
@@ -21324,8 +21324,15 @@
 						"description": "What can be done with it, whoever asks."
 					},
 					"closing": {
-						"$ref": "#/components/schemas/Balance",
-						"description": "How many there are at its end, or now."
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/Balance",
+								"description": "How many there are at its end, or now. `null` when the open months cannot\nbe computed, because what is recorded contradicts itself: a defect of\nPranata. Only the first of them is listed then, and it allows nothing."
+							},
+							{
+								"type": "null"
+							}
+						]
 					},
 					"ended": {
 						"type": "boolean",

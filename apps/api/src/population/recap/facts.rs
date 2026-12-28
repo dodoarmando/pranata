@@ -24,11 +24,7 @@ use crate::{
 /// # Errors
 /// Fails when a query fails, or a stored word is unknown.
 pub async fn facts(conn: &mut PgConnection) -> anyhow::Result<Facts> {
-    let stored: Date = sqlx::query_scalar!("SELECT max(month) FROM recap_months")
-        .fetch_one(&mut *conn)
-        .await
-        .context("reading the last stored month")?
-        .context("no month is stored, not even the Baseline")?;
+    let stored = last_stored(conn).await?;
     let book = book(conn, stored).await?;
     let changes = changes(conn).await?;
     let concerned = book
@@ -43,6 +39,23 @@ pub async fn facts(conn: &mut PgConnection) -> anyhow::Result<Facts> {
         book,
         changes,
     })
+}
+
+/// The month after the last stored one. It fails before the lock, as [`facts`]
+/// does.
+///
+/// # Errors
+/// Fails when the query fails.
+pub async fn first_open(conn: &mut PgConnection) -> anyhow::Result<Month> {
+    Ok(Month::of(last_stored(conn).await?).next())
+}
+
+async fn last_stored(conn: &mut PgConnection) -> anyhow::Result<Date> {
+    sqlx::query_scalar!("SELECT max(month) FROM recap_months")
+        .fetch_one(conn)
+        .await
+        .context("reading the last stored month")?
+        .context("no month is stored, not even the Baseline")
 }
 
 fn sex(word: &str) -> anyhow::Result<Sex> {

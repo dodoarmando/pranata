@@ -13,7 +13,7 @@ use super::{
     families::snapshot,
     recap::{
         Balance, Month, MonthRecap,
-        facts::facts,
+        facts::{facts, first_open},
         recap,
         stored::{Counts, HamletRow, MonthContent, content, stored_content, total},
     },
@@ -54,8 +54,10 @@ pub struct MonthLine {
     pub state: MonthState,
     /// Its last day is over in the Village.
     pub ended: bool,
-    /// How many there are at its end, or now.
-    pub closing: Balance,
+    /// How many there are at its end, or now. `null` when the open months cannot
+    /// be computed, because what is recorded contradicts itself: a defect of
+    /// Pranata. Only the first of them is listed then, and it allows nothing.
+    pub closing: Option<Balance>,
     /// The day the report went to the district; `null` until it is Sent.
     #[serde(serialize_with = "iso_date_opt")]
     #[schema(value_type = Option<String>, format = Date)]
@@ -93,71 +95,70 @@ struct Stored {
     closing: Balance,
 }
 
-/// Every month since the lock, as they stand at one moment.
-struct Months {
-    today: Date,
-    stored: Vec<Stored>,
-    open: Vec<MonthRecap>,
+impl Stored {
+    fn line(&self, today: Date) -> MonthLine {
+        MonthLine {
+            month: self.month.first_day(),
+            state: self.state,
+            ended: self.month.last_day() < today,
+            closing: Some(self.closing),
+            sent_on: self.sent_on,
+            can: match self.state {
+                MonthState::Closed => vec![MonthAction::Reopen, MonthAction::Send],
+                MonthState::Open | MonthState::Sent => Vec::new(),
+            },
+        }
+    }
+}
+
+/// The open months, as they stand at one moment.
+struct Open {
+    /// The earliest first.
+    months: Vec<MonthRecap>,
     /// See [`MonthDetail::difference`].
     difference: Option<i64>,
 }
 
-impl Months {
-    /// None before the lock.
-    async fn read(conn: &mut PgConnection, today: Date) -> Result<Self, ApiError> {
-        if !state::is_locked(conn).await? {
-            return Ok(Self {
-                today,
-                stored: Vec::new(),
-                open: Vec::new(),
-                difference: None,
-            });
-        }
+impl Open {
+    /// Fails before the lock, when a query fails, and when what is recorded
+    /// contradicts itself.
+    async fn read(conn: &mut PgConnection, today: Date) -> anyhow::Result<Self> {
         let facts = facts(conn).await?;
-        let open = recap(&facts, Month::of(today)).context("computing the open months")?;
-        let difference = match open.last() {
+        let months = recap(&facts, Month::of(today)).context("computing the open months")?;
+        let difference = match months.last() {
             Some(newest) => difference(conn, newest).await?,
             None => None,
         };
-        Ok(Self {
-            today,
-            stored: stored(conn).await?,
-            open,
-            difference,
-        })
+        Ok(Self { months, difference })
     }
 
-    /// The latest first.
-    fn lines(&self) -> Vec<MonthLine> {
-        let ended = |month: Month| month.last_day() < self.today;
-        let stored = self.stored.iter().map(|month| MonthLine {
-            month: month.month.first_day(),
-            state: month.state,
-            ended: ended(month.month),
-            closing: month.closing,
-            sent_on: month.sent_on,
-            can: match month.state {
-                MonthState::Closed => vec![MonthAction::Reopen, MonthAction::Send],
-                MonthState::Open | MonthState::Sent => Vec::new(),
-            },
-        });
-        // The Baseline is not among the stored months and needs no sending.
-        let earlier_sent = self.stored.iter().all(|m| m.state == MonthState::Sent);
-        let open = self.open.iter().enumerate().map(|(index, recap)| {
-            let closes =
-                index == 0 && ended(recap.month) && earlier_sent && self.difference.is_none();
-            MonthLine {
-                month: recap.month.first_day(),
-                state: MonthState::Open,
-                ended: ended(recap.month),
-                closing: total(recap.rows.values().map(Counts::from)).closing,
-                sent_on: None,
-                can: closes.then_some(MonthAction::Close).into_iter().collect(),
-            }
-        });
-        let mut lines: Vec<MonthLine> = stored.chain(open).collect();
-        lines.reverse();
-        lines
+    /// The first one can be closed once every one of `stored` is Sent. The
+    /// Baseline is not among those and needs no sending.
+    fn lines(&self, stored: &[Stored], today: Date) -> Vec<MonthLine> {
+        let earlier_sent = stored.iter().all(|m| m.state == MonthState::Sent);
+        let months = self.months.iter().enumerate();
+        months
+            .map(|(index, recap)| {
+                let closing = total(recap.rows.values().map(Counts::from)).closing;
+                let mut line = open_line(recap.month, Some(closing), today);
+                if index == 0 && line.ended && earlier_sent && self.difference.is_none() {
+                    line.can.push(MonthAction::Close);
+                }
+                line
+            })
+            .collect()
+    }
+}
+
+/// An open month that allows nothing.
+fn open_line(month: Month, closing: Option<Balance>, today: Date) -> MonthLine {
+    MonthLine {
+        month: month.first_day(),
+        state: MonthState::Open,
+        ended: month.last_day() < today,
+        closing,
+        sent_on: None,
+        can: Vec::new(),
     }
 }
 
@@ -209,19 +210,39 @@ async fn difference(conn: &mut PgConnection, newest: &MonthRecap) -> anyhow::Res
 }
 
 /// Every month from the first that is recapped to the current one, or to the last
-/// one that counts something, the latest first. None before the lock.
+/// one that counts something, the latest first. None before the lock. What is
+/// stored is listed even when the open months cannot be computed; see
+/// [`MonthLine::closing`].
 ///
 /// # Errors
-/// Fails when a query fails or the facts contradict each other.
+/// Fails when a query fails or a stored month cannot be read.
 pub async fn list(db: &PgPool, today: Date) -> Result<Vec<MonthLine>, ApiError> {
     let mut tx = snapshot(db).await?;
-    Ok(Months::read(&mut tx, today).await?.lines())
+    if !state::is_locked(&mut tx).await? {
+        return Ok(Vec::new());
+    }
+    let stored = stored(&mut tx).await?;
+    let mut lines: Vec<MonthLine> = stored.iter().map(|month| month.line(today)).collect();
+    match Open::read(&mut tx, today).await {
+        Ok(open) => lines.extend(open.lines(&stored, today)),
+        // A query that failed tells nothing about what is recorded.
+        Err(error) if error.is::<sqlx::Error>() => return Err(error.into()),
+        Err(error) => {
+            // On one line: it tells of ids and never of a name.
+            let error = format!("{error:#}");
+            tracing::error!(error, "the open months cannot be computed");
+            lines.push(open_line(first_open(&mut tx).await?, None, today));
+        }
+    }
+    lines.reverse();
+    Ok(lines)
 }
 
 /// One month with its figures.
 ///
 /// # Errors
-/// 404 `month_not_found` for a month that [`list`] does not have.
+/// 404 `month_not_found` for a month that [`list`] does not have. Fails for an
+/// open month when what is recorded contradicts itself.
 pub async fn get(db: &PgPool, month: Month, today: Date) -> Result<MonthDetail, ApiError> {
     let mut tx = snapshot(db).await?;
     let MonthRead {
@@ -238,7 +259,7 @@ pub async fn get(db: &PgPool, month: Month, today: Date) -> Result<MonthDetail, 
 }
 
 /// One month with all that its books tell: computed while it is open, and as it
-/// was stored after that.
+/// was stored after that, whatever happened to what is recorded since.
 ///
 /// # Errors
 /// As [`get`].
@@ -247,23 +268,30 @@ pub(super) async fn read(
     month: Month,
     today: Date,
 ) -> Result<MonthRead, ApiError> {
-    let months = Months::read(conn, today).await?;
-    let line = months
-        .lines()
-        .into_iter()
-        .find(|line| line.month == month.first_day())
-        .ok_or(ApiError::NotFound("month_not_found"))?;
-    let (content, difference) = match months.open.iter().find(|open| open.month == month) {
-        Some(open) => {
-            let is_newest = months.open.last().is_some_and(|last| last.month == month);
-            let difference = months.difference.filter(|_| is_newest);
-            (content(conn, open).await?, difference)
-        }
-        None => (stored_content(conn, month).await?, None),
-    };
+    let stored = stored(conn).await?;
+    if let Some(stored) = stored.iter().find(|stored| stored.month == month) {
+        return Ok(MonthRead {
+            line: stored.line(today),
+            content: stored_content(conn, month).await?,
+            difference: None,
+        });
+    }
+    let absent = ApiError::NotFound("month_not_found");
+    if !state::is_locked(conn).await? {
+        return Err(absent);
+    }
+    let open = Open::read(conn, today).await?;
+    let lines = open.lines(&stored, today);
+    let (recap, line) = open
+        .months
+        .iter()
+        .zip(lines)
+        .find(|(recap, _)| recap.month == month)
+        .ok_or(absent)?;
+    let is_newest = open.months.last().is_some_and(|last| last.month == month);
     Ok(MonthRead {
         line,
-        content,
-        difference,
+        content: content(conn, recap).await?,
+        difference: open.difference.filter(|_| is_newest),
     })
 }
