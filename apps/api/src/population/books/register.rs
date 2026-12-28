@@ -288,23 +288,25 @@ struct Line {
 /// A cell for each column of [`B1`]. What is not known stays empty.
 fn cells(number: usize, line: Line) -> Vec<String> {
     let word = |word: Option<&str>| word.unwrap_or_default().to_owned();
+    // Line breaks would make a row taller than any page.
+    let one_line = |text: String| text.split_whitespace().collect::<Vec<_>>().join(" ");
     let cells = vec![
         number.to_string(),
-        line.name,
+        one_line(line.name),
         sex_letter(line.sex).to_owned(),
         status_code(line.marital_status, line.sex).to_owned(),
-        line.birth_place.unwrap_or_default(),
+        line.birth_place.map_or_default(one_line),
         line.birth_date.map_or_default(written),
         word(line.religion.map(Religion::label)),
         word(line.education.map(Education::label)),
         word(line.occupation.map(Occupation::label)),
         word(line.reads.map(script_code)),
         word(line.citizenship.map(Citizenship::label)),
-        line.address,
+        one_line(line.address),
         position_code(line.relationship).to_owned(),
         line.nik.unwrap_or_default(),
         line.card_number.unwrap_or_default(),
-        line.notes.unwrap_or_default(),
+        line.notes.map_or_default(one_line),
     ];
     debug_assert_eq!(cells.len(), B1.len());
     cells
@@ -356,7 +358,10 @@ mod tests {
 
     use super::*;
     use crate::{
-        population::books::signers::Signature,
+        population::{
+            books::signers::Signature,
+            families::check::{ADDRESS_MAX, NAME_MAX, NOTES_MAX},
+        },
         print::{
             Paper, PrintHead,
             overflow::{overflowing, runs},
@@ -497,6 +502,110 @@ mod tests {
             )
         };
         vec![(0..99).map(line).collect()]
+    }
+
+    /// The word each long text ends with, short enough for the narrowest column.
+    const END: &str = "Tamat";
+
+    /// `words` over and over, `length` characters that end in [`END`].
+    fn text_of_length(words: &str, length: usize) -> String {
+        let body = length - END.len() - 1;
+        let text: String = words.chars().cycle().take(body).collect();
+        format!("{text} {END}")
+    }
+
+    fn plain(number: usize) -> Line {
+        Line {
+            name: "Sari".to_owned(),
+            sex: Sex::Female,
+            marital_status: Some(MaritalStatus::Single),
+            birth_place: Some("Siak".to_owned()),
+            birth_date: Some(date!(1980 - 08 - 28)),
+            religion: Some(Religion::ALL[0]),
+            education: Some(Education::ALL[0]),
+            occupation: Occupation::new(1),
+            reads: Some(Reads::L),
+            citizenship: Some(Citizenship::Wni),
+            address: "Jl. Melati 7, RT 003/RW 001, Dusun Mawar".to_owned(),
+            relationship: Relationship::Child,
+            nik: Some(format!("999999880888{number:04}")),
+            card_number: Some("9999998888888888".to_owned()),
+            notes: None,
+        }
+    }
+
+    /// Every free text as long as it may be, and notes of many lines, each
+    /// after some ordinary lines so that they start low on a page too.
+    fn longest() -> Vec<Family> {
+        let words = "warga pindahan dari desa sebelah menunggu surat ";
+        let long = [
+            Line {
+                notes: Some(text_of_length(words, NOTES_MAX)),
+                ..plain(0)
+            },
+            Line {
+                notes: Some(format!("{}{END}", "a\n".repeat(70))),
+                ..plain(0)
+            },
+            Line {
+                notes: Some(format!("{}{END}", "ya\r\n".repeat(70))),
+                ..plain(0)
+            },
+            Line {
+                name: text_of_length("Sri Wahyuni ", NAME_MAX),
+                birth_place: Some(text_of_length("Kota Baru ", NAME_MAX)),
+                address: format!(
+                    "{}, RT 003/RW 001, Dusun Mawar",
+                    text_of_length("Jalan Raya ", ADDRESS_MAX)
+                ),
+                ..plain(0)
+            },
+        ];
+        let mut lines = Vec::new();
+        for line in long {
+            lines.extend((0..17).map(plain));
+            lines.push(line);
+        }
+        let lines = (1..).zip(lines);
+        vec![lines.map(|(number, line)| cells(number, line)).collect()]
+    }
+
+    #[tokio::test]
+    async fn the_longest_texts_lose_nothing() {
+        let printer = Printer::new().unwrap();
+        for paper in [Paper::F4, Paper::A4] {
+            for family_per_page in [false, true] {
+                let print = Print {
+                    layout: Layout::Register,
+                    paper,
+                    head: head(),
+                    parts: parts(&longest(), family_per_page, &signed()),
+                };
+                let mut over = overflowing(&print);
+                over.sort();
+                over.dedup();
+                assert_eq!(over, [""; 0], "{paper:?}");
+                let pdf = printer.render(print).await.unwrap();
+                let text = pdf_extract::extract_text_from_mem(&pdf).unwrap();
+                // The notes, the three of many lines included, and the name,
+                // the birth place and the address.
+                assert_eq!(text.matches(END).count(), 6, "{paper:?}: {text}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_line_break_prints_as_a_space() {
+        let line = Line {
+            name: "Sari\nDewi".to_owned(),
+            birth_place: Some("Kota\r\nBaru".to_owned()),
+            notes: Some("satu\n\ndua\u{2028}tiga".to_owned()),
+            ..plain(0)
+        };
+        let cells = cells(1, line);
+        assert_eq!(cells[1], "Sari Dewi");
+        assert_eq!(cells[4], "Kota Baru");
+        assert_eq!(cells[15], "satu dua tiga");
     }
 
     #[test]
