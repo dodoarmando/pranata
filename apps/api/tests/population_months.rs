@@ -950,22 +950,55 @@ async fn only_sent_needs_sudo(pool: PgPool) {
 }
 
 /// Both run at once, the death a little later each time, so that it falls before,
-/// into and after the closing. One month counts it, whatever happens.
+/// into and after the closing. One month counts it, whatever happens. Which comes
+/// first is chance there, so two more rounds have the one wait for the other.
 #[sqlx::test]
 async fn a_death_while_the_month_is_closed(pool: PgPool) {
-    let mut v = Village::new(pool).await;
+    const TIMED: u32 = 20;
+    let mut v = Village::new(pool.clone()).await;
     v.later(datetime!(2026-12-05 03:00 UTC)).await;
     let started = Instant::now();
     v.done("2026-11", "close", json!({})).await;
     let takes = started.elapsed();
     v.done("2026-11", "reopen", json!({})).await;
 
-    for round in 0..20 {
+    // How often the death came first, and how often the closing.
+    let (mut death_first, mut closing_first) = (0, 0);
+    for round in 0..TIMED + 2 {
         let death = v.death(&v.alone, 0, "2026-11-20").await;
-        let (closed, died) = tokio::join!(v.ask("2026-11", "close", json!({})), async {
-            tokio::time::sleep(takes * round / 15).await;
-            v.send("deaths", &death).await
-        });
+        let close = v.ask("2026-11", "close", json!({}));
+        let die = v.send("deaths", &death);
+        let (closed, died) = if round < TIMED {
+            tokio::join!(close, async {
+                tokio::time::sleep(takes * round / 15).await;
+                die.await
+            })
+        } else {
+            // Whoever waits for the lock first gets it first.
+            let mut held = pool.begin().await.unwrap();
+            sqlx::query("SELECT 1 FROM population_state FOR UPDATE")
+                .execute(&mut *held)
+                .await
+                .unwrap();
+            let release = async {
+                common::wait_for_lock_waits(&pool, 2).await;
+                held.commit().await.unwrap();
+            };
+            let (closed, died, ()) = if round == TIMED {
+                let die = async {
+                    common::wait_for_a_lock_wait(&pool).await;
+                    die.await
+                };
+                tokio::join!(close, die, release)
+            } else {
+                let close = async {
+                    common::wait_for_a_lock_wait(&pool).await;
+                    close.await
+                };
+                tokio::join!(close, die, release)
+            };
+            (closed, died)
+        };
         assert_eq!(died.status, StatusCode::CREATED, "{}", died.body);
         v.agrees().await;
         let counted = async |of: &str| people(&month(&v, of).await["total"]["died"]);
@@ -983,9 +1016,16 @@ async fn a_death_while_the_month_is_closed(pool: PgPool) {
             assert_problem(&closed, StatusCode::CONFLICT, "month_changed");
             assert_eq!(deaths, [1, 0], "round {round}");
         }
+        if deaths[0] == 1 {
+            death_first += 1;
+        } else {
+            closing_first += 1;
+        }
         // Everything is open, so this leaves no trace.
         v.voided(&died.body).await;
     }
+    println!("the death came first {death_first} times, the closing {closing_first} times");
+    assert!(death_first > 0 && closing_first > 0);
 }
 
 #[sqlx::test]
@@ -1115,6 +1155,50 @@ async fn figures_match_the_closing(pool: PgPool) {
     assert_eq!(figures["ages"], json!([0, 2, 0, 5, 0]));
     assert_eq!(figures["education"]["smp"], 1);
     assert_eq!(figures["education"]["sd"], Value::Null);
+}
+
+/// Hamlets are renamed without the lock, so one can get another name after the
+/// closing compared what it is about to store. The month still has one name for it.
+#[sqlx::test]
+async fn a_stored_month_calls_a_hamlet_by_one_name(pool: PgPool) {
+    let mut v = Village::new(pool.clone()).await;
+    v.later(datetime!(2026-12-05 03:00 UTC)).await;
+    // The first query that stands for that moment: the last look at the names
+    // before the month is stored, in the one transaction that writes. It reads the
+    // old name, and every query after it the new one.
+    sqlx::raw_sql(
+        "ALTER TABLE village RENAME hamlet_term TO real_term;
+         ALTER TABLE village RENAME TO real_village;
+         CREATE FUNCTION rename_a_hamlet(term text) RETURNS text LANGUAGE plpgsql AS $$
+         BEGIN
+             IF current_setting('transaction_read_only') = 'off'
+                 AND current_query() LIKE '%h.is_active, v.hamlet_term%'
+             THEN
+                 UPDATE region_units SET name = 'Teratai' WHERE name = 'Mawar';
+             END IF;
+             RETURN term;
+         END
+         $$;
+         CREATE VIEW village AS
+             SELECT v.*, rename_a_hamlet(real_term) AS hamlet_term FROM real_village v",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    v.done("2026-11", "close", json!({})).await;
+
+    let renamed = "SELECT count(*) FROM region_units WHERE name = 'Teratai'";
+    assert_eq!(v.count(renamed).await, 1);
+    let names: (Value, Value) = sqlx::query_as(
+        "SELECT jsonb_path_query_array(recap, '$.rows[*].name'),
+                jsonb_path_query_array(figures, '$.hamlets[*].name')
+         FROM recap_months WHERE state = 'closed'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let mawar = json!(["Mawar", "Melati"]);
+    assert_eq!(names, (mawar.clone(), mawar));
 }
 
 /// A defect, which nothing in the API can make.

@@ -17,7 +17,7 @@ use super::{
     access::Mode,
     day,
     families::snapshot,
-    figures::figures,
+    figures::{figures, hamlet_names},
     lists::{Citizenship, Sex},
     recap::stored::store_people,
     state,
@@ -345,7 +345,8 @@ async fn store(
     now: OffsetDateTime,
     today: Date,
 ) -> anyhow::Result<()> {
-    let figures = figures(conn, people, today).await?;
+    let names = hamlet_names(conn).await?;
+    let figures = figures(conn, people, today, names).await?;
     sqlx::query!(
         "INSERT INTO recap_months (month, state, figures, stored_at, stored_by)
          VALUES ($1, 'baseline', $2, $3, $4)",

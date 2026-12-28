@@ -59,15 +59,32 @@ const fn band(age: i32) -> usize {
     }
 }
 
-/// Count `people`. Where they live and their sex come from what is counted;
-/// birth date, education and occupation from what is recorded now.
+/// The Hamlets as they are called now, in the Village's order.
 ///
 /// # Errors
-/// Fails when a query fails.
+/// Fails when the query fails.
+pub async fn hamlet_names(conn: &mut PgConnection) -> anyhow::Result<Vec<(Uuid, String)>> {
+    let hamlets = sqlx::query!(
+        r#"SELECT id, name AS "name!" FROM region_units
+           WHERE level = 'hamlet' ORDER BY position, id"#
+    )
+    .fetch_all(conn)
+    .await
+    .context("reading the hamlets of the figures")?;
+    Ok(hamlets.into_iter().map(|row| (row.id, row.name)).collect())
+}
+
+/// Count `people`. Where they live and their sex come from what is counted;
+/// birth date, education and occupation from what is recorded now. `names` are
+/// the Hamlets in the Village's order, with every one where someone lives.
+///
+/// # Errors
+/// Fails when a query fails or a Hamlet has no name.
 pub async fn figures(
     conn: &mut PgConnection,
     people: &BTreeMap<ResidentId, Counted>,
     as_of: Date,
+    names: Vec<(Uuid, String)>,
 ) -> anyhow::Result<Figures> {
     let mut figures = Figures {
         as_of,
@@ -97,25 +114,17 @@ pub async fn figures(
         }
     }
 
-    let ids: Vec<Uuid> = hamlets.keys().copied().collect();
-    figures.hamlets = sqlx::query!(
-        r#"SELECT id, name AS "name!" FROM region_units WHERE id = ANY($1) ORDER BY position, id"#,
-        &ids
-    )
-    .fetch_all(&mut *conn)
-    .await
-    .context("reading the hamlets of the figures")?
-    .into_iter()
-    .map(|row| {
-        let (people, families) = hamlets.get(&row.id).copied().unwrap_or_default();
-        HamletFigure {
-            id: row.id,
-            name: row.name,
-            people,
-            families,
+    for (id, name) in names {
+        if let Some((people, families)) = hamlets.remove(&id) {
+            figures.hamlets.push(HamletFigure {
+                id,
+                name,
+                people,
+                families,
+            });
         }
-    })
-    .collect();
+    }
+    anyhow::ensure!(hamlets.is_empty(), "someone lives in an unknown hamlet");
 
     let ids: Vec<Uuid> = people.keys().map(|id| id.0).collect();
     let rows = sqlx::query!(
