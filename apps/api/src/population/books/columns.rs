@@ -38,10 +38,10 @@ const BORN_AT: &[&str] = &["Tempat & tanggal lahir"];
 /// on one line on A4 too.
 pub static B1: [Column; 16] = [
     column(1, 10.0, &[], "Nomor urut"),
-    column(2, 31.0, &[], "Nama lengkap/ panggilan"),
+    column(2, 29.0, &[], "Nama lengkap/ panggilan"),
     column(3, 13.0, &[], "Jenis kelamin"),
     column(4, 14.0, &[], "Status perka\u{ad}winan"),
-    column(5, 22.0, BORN_AT, "Tempat lahir"),
+    column(5, 24.0, BORN_AT, "Tempat lahir"),
     column(6, 17.0, BORN_AT, "Tanggal lahir"),
     column(7, 18.0, &[], "Agama"),
     column(8, 19.0, &[], "Pendidikan terakhir"),

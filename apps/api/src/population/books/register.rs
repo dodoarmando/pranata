@@ -267,6 +267,7 @@ const fn position_code(relationship: Relationship) -> &'static str {
 }
 
 /// One person as the register has them.
+#[cfg_attr(test, derive(Clone))]
 struct Line {
     name: String,
     sex: Sex,
@@ -476,6 +477,19 @@ mod tests {
         assert_eq!(signed, [false, false, true]);
     }
 
+    /// Everyday words that are wide for their columns.
+    const TOWNS: [&str; 3] = [
+        "Kabupaten Kepulauan Contohtimur",
+        "Pematangsiantar",
+        "Padangsidimpuan",
+    ];
+    const NOTES: [&str; 4] = [
+        "Penyandang keterangan yang panjang",
+        "Kependudukan",
+        "Kewarganegaraan",
+        "Meninggalkan",
+    ];
+
     /// The widest words of every list, whole numbers and long names.
     fn crowded() -> Vec<Family> {
         let line = |number: usize| {
@@ -486,7 +500,7 @@ mod tests {
                     name: "Contohadiningrat Sastronegorowati Kusumawardhani".to_owned(),
                     sex: Sex::Female,
                     marital_status: Some(MaritalStatus::Ended),
-                    birth_place: Some("Kabupaten Kepulauan Contohtimur".to_owned()),
+                    birth_place: Some(TOWNS[number % TOWNS.len()].to_owned()),
                     birth_date: Some(date!(1980 - 08 - 28)),
                     religion: Some(Religion::ALL[number % Religion::ALL.len()]),
                     education: Some(Education::ALL[number % Education::ALL.len()]),
@@ -497,7 +511,7 @@ mod tests {
                     relationship: Relationship::ALL[number % Relationship::ALL.len()],
                     nik: Some("9999998808880888".to_owned()),
                     card_number: Some("9999998888888888".to_owned()),
-                    notes: Some("Penyandang keterangan yang panjang".to_owned()),
+                    notes: Some(NOTES[number % NOTES.len()].to_owned()),
                 },
             )
         };
@@ -594,6 +608,28 @@ mod tests {
         }
     }
 
+    /// A word can be as long as its field.
+    #[test]
+    fn a_word_too_long_for_its_cell_is_broken() {
+        let word = |length| text_of_length("Contohadiningrat", length).replace(' ', "");
+        let line = Line {
+            name: word(NAME_MAX),
+            birth_place: Some(word(NAME_MAX)),
+            address: word(ADDRESS_MAX),
+            notes: Some(word(NOTES_MAX)),
+            ..plain(0)
+        };
+        for paper in [Paper::F4, Paper::A4] {
+            let print = Print {
+                layout: Layout::Register,
+                paper,
+                head: head(),
+                parts: parts(&[vec![cells(1, line.clone())]], false, &signed()),
+            };
+            assert_eq!(overflowing(&print), [""; 0], "{paper:?}");
+        }
+    }
+
     #[test]
     fn a_line_break_prints_as_a_space() {
         let line = Line {
@@ -625,6 +661,10 @@ mod tests {
                 // A number is one run of text, so it is on one line.
                 for number in ["9999998808880888", "9999998888888888", "28-08-1980"] {
                     assert_eq!(runs(&print, number), 99, "{number} {paper:?}");
+                }
+                // A town of an everyday length is not broken.
+                for town in &TOWNS[1..] {
+                    assert_eq!(runs(&print, town), 33, "{town} {paper:?}");
                 }
             }
         }
