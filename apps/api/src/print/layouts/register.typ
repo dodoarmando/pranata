@@ -12,6 +12,8 @@
   book(
     (columns: part.columns, rows: rows, total: none, signed: signed),
     inset: 2pt,
+    // A note can be 500 characters in a column of 17 mm, taller than a page.
+    longest: 200,
     aligned: x => if x in (0, 2, 3, 9, 10, 12) { center } else { left },
   )
 }
