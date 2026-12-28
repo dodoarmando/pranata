@@ -581,6 +581,155 @@ async fn the_voided_was_the_head(pool: PgPool) {
     assert_eq!(v.members(alone).await, [line("Kartini", "active", "head")]);
 }
 
+/// The names on a card in their order, and no two in one place.
+async fn card(v: &Village, family: &Value) -> Vec<String> {
+    let shared = v
+        .count(
+            "SELECT count(*) FROM (SELECT FROM residents WHERE NOT entry_voided
+                                   GROUP BY family_id, position HAVING count(*) > 1) shared",
+        )
+        .await;
+    let members = v.members(family).await;
+    assert_eq!(shared, 0, "{members:?}");
+    members.into_iter().map(|(name, ..)| name).collect()
+}
+
+/// Someone of the couple's Family joins Kartini's.
+async fn joins_kartini(v: &Village, resident: &Value, on: &str) -> Value {
+    let (couple, alone) = (&v.couple["id"], &v.alone["id"]);
+    let form = into_family(v, alone, &[couple], &[(resident, "relative")], on).await;
+    v.record("regroups", &form).await
+}
+
+/// A correction in between, which leaves the order as it is, moves nobody away
+/// from the place that is kept for who went.
+#[sqlx::test]
+async fn who_returns_has_their_place_on_the_card(pool: PgPool) {
+    let v = Village::new(pool).await;
+    let couple = &v.couple["id"];
+    let [wagiyem, budi] = [1, 2].map(|n| &v.couple["members"][n]["id"]);
+    v.record("births", &v.birth("2026-11-05").await).await;
+    let mut address = 0;
+    for newest_first in [true, false] {
+        let one = joins_kartini(&v, wagiyem, "2026-11-10").await;
+        let two = joins_kartini(&v, budi, "2026-11-11").await;
+        address += 1;
+        corrected(&v, couple, |form| {
+            form["address"] = format!("Jl. Melati {address}").into();
+        })
+        .await;
+        assert_eq!(card(&v, couple).await, ["Sutrisno", "Sari"]);
+        let (first, last) = if newest_first { (two, one) } else { (one, two) };
+        v.voided(&first).await;
+        v.voided(&last).await;
+        let as_before = ["Sutrisno", "Wagiyem", "Budi", "Sari"];
+        assert_eq!(card(&v, couple).await, as_before);
+    }
+    // With only one who goes, Budi would get her place.
+    let one = joins_kartini(&v, wagiyem, "2026-11-10").await;
+    corrected(&v, couple, |form| form["address"] = "Jl. Melati 9".into()).await;
+    v.voided(&one).await;
+    let as_before = ["Sutrisno", "Wagiyem", "Budi", "Sari"];
+    assert_eq!(card(&v, couple).await, as_before);
+}
+
+/// Whoever comes, in whichever way, does not take the place of the last on the
+/// card who went.
+#[sqlx::test]
+async fn nobody_takes_the_place_of_who_may_return(pool: PgPool) {
+    let v = Village::new(pool).await;
+    let couple = &v.couple["id"];
+    let budi = &v.couple["members"][2]["id"];
+    let rt = v.h.rt(1, 1).await;
+    for (kind, name) in [
+        ("births", "Sari"),
+        ("arrivals", "Tuti"),
+        ("regroups", "Kartini"),
+    ] {
+        let form = founding(&v, &[couple], &[(budi, "head")], rt, "2026-11-10").await;
+        let gone = v.record("regroups", &form).await;
+        let form = match kind {
+            "births" => v.birth("2026-11-12").await,
+            "arrivals" => {
+                let tuti = json!([person("Tuti", "relative")]);
+                v.joining("2026-11-12", tuti).await
+            }
+            _ => {
+                let kartini = [(&v.alone["members"][0]["id"], "relative")];
+                into_family(&v, couple, &[&v.alone["id"]], &kartini, "2026-11-12").await
+            }
+        };
+        let entry = v.record(kind, &form).await;
+        v.voided(&gone).await;
+        let expected = ["Sutrisno", "Wagiyem", "Budi", name];
+        assert_eq!(card(&v, couple).await, expected);
+        v.voided(&entry).await;
+        assert_eq!(card(&v, couple).await, expected[..3]);
+    }
+}
+
+/// Whoever returns is before the one who has their number by now, and those who
+/// stayed are in the order they had. No change gives a number twice, so SQL does.
+#[sqlx::test]
+async fn a_place_that_someone_else_has(pool: PgPool) {
+    let v = Village::new(pool).await;
+    let couple = &v.couple["id"];
+    let wagiyem = &v.couple["members"][1]["id"];
+    v.record("births", &v.birth("2026-11-05").await).await;
+    let gone = joins_kartini(&v, wagiyem, "2026-11-10").await;
+    v.run("UPDATE residents SET position = 2 WHERE name = 'Budi'")
+        .await;
+    v.run("UPDATE residents SET position = 3 WHERE name = 'Sari'")
+        .await;
+    v.run("DELETE FROM audit_entries").await;
+    v.voided(&gone).await;
+    let as_before = ["Sutrisno", "Wagiyem", "Budi", "Sari"];
+    assert_eq!(card(&v, couple).await, as_before);
+    // The void is none of theirs who only made room.
+    let told: Vec<Vec<Uuid>> =
+        sqlx::query_scalar("SELECT resident_ids FROM audit_entries ORDER BY id")
+            .fetch_all(&v.h.pool)
+            .await
+            .unwrap();
+    assert_eq!(told, [[uuid(wagiyem)], [uuid(wagiyem)]]);
+
+    // Two in one place are in the order that the next correction gives them.
+    v.run("UPDATE residents SET position = 2 WHERE name = 'Budi'")
+        .await;
+    corrected(&v, couple, |form| {
+        form["members"].as_array_mut().unwrap().reverse();
+    })
+    .await;
+    let reversed = ["Sari", "Budi", "Wagiyem", "Sutrisno"];
+    assert_eq!(card(&v, couple).await, reversed);
+}
+
+/// Those who stay are put in another order meanwhile. It holds, and whoever
+/// returns is the second and the third again.
+#[sqlx::test]
+async fn a_card_in_another_order(pool: PgPool) {
+    let v = Village::new(pool).await;
+    let couple = &v.couple["id"];
+    let [wagiyem, budi] = [1, 2].map(|n| &v.couple["members"][n]["id"]);
+    v.record("births", &v.birth("2026-11-05").await).await;
+    let one = joins_kartini(&v, wagiyem, "2026-11-10").await;
+    let two = joins_kartini(&v, budi, "2026-11-11").await;
+    corrected(&v, couple, |form| {
+        form["members"].as_array_mut().unwrap().reverse();
+    })
+    .await;
+    assert_eq!(card(&v, couple).await, ["Sari", "Sutrisno"]);
+    let tuti = json!([person("Tuti", "relative")]);
+    v.record("arrivals", &v.joining("2026-11-12", tuti).await)
+        .await;
+    v.voided(&two).await;
+    let with_budi = ["Sari", "Budi", "Sutrisno", "Tuti"];
+    assert_eq!(card(&v, couple).await, with_budi);
+    v.voided(&one).await;
+    let with_both = ["Sari", "Wagiyem", "Budi", "Sutrisno", "Tuti"];
+    assert_eq!(card(&v, couple).await, with_both);
+}
+
 #[sqlx::test]
 async fn nobody_returns_to_a_closed_rt(pool: PgPool) {
     let v = Village::new(pool).await;

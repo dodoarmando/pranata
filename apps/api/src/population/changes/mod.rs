@@ -759,20 +759,19 @@ fn follow(
         .collect())
 }
 
-/// Put people into `family`, after everyone on its card, in the order of the
-/// form. `returning` are those of them who were recorded before, with the
+/// Put people into `family`, from the place `free` on its card on, in the order of
+/// the form. `returning` are those of them who were recorded before, with the
 /// Family they are in.
 fn enter(
     family: FamilyId,
-    stored: &[StoredMember],
+    free: i16,
     entering: Vec<Member>,
     returning: &HashMap<ResidentId, (FamilyId, StoredMember)>,
 ) -> Vec<Step> {
-    let last = stored.iter().map(|member| member.position).max();
     entering
         .into_iter()
         .enumerate()
-        .zip(last.unwrap_or(0) + 1..)
+        .zip(free..)
         .map(|((index, mut member), position)| {
             let resident = member.id.unwrap_or_else(|| ResidentId(Uuid::new_v4()));
             member.id = Some(resident);

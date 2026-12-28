@@ -24,7 +24,7 @@ use super::{
     },
     family_of, resident_in,
     store::{
-        date_corrections, lock, lock_all, move_member, numbered, read, record_family,
+        apart, date_corrections, lock, lock_all, move_member, numbered, read, record_family,
         record_resident, save_member, touch,
     },
 };
@@ -233,7 +233,12 @@ pub async fn update(
         .await
         .map_err(|error| taken(error, 0))?;
     }
-    let written = save_members(&mut tx, actor, &before, &members).await?;
+    let places = if locked {
+        kept_places(&before, &members)
+    } else {
+        numbered(&members).map(|(_, place, _)| place).collect()
+    };
+    let written = save_members(&mut tx, actor, &before, &members, &places).await?;
     if card_changes.is_empty() && !written.any {
         return before.into_detail(&mut tx).await;
     }
@@ -352,6 +357,19 @@ async fn date_members(
     Ok(())
 }
 
+/// The places on the card after a correction of the same people. They keep theirs,
+/// and in another order they share out the ones they have: the void of a change
+/// puts whoever went back between them, where they were.
+fn kept_places(before: &StoredFamily, members: &[Member]) -> Vec<i16> {
+    let places = before.members.iter().map(|stored| stored.position);
+    let order = before.members.iter().map(|stored| Some(stored.id));
+    if order.eq(members.iter().map(|member| member.id)) {
+        places.collect()
+    } else {
+        apart(places)
+    }
+}
+
 /// What [`save_members`] did.
 struct Written {
     /// Everyone in the Family now, in order.
@@ -362,13 +380,14 @@ struct Written {
     reordered: bool,
 }
 
-/// Bring the stored members to `members`, with one Audit Entry for each
-/// person who joins, changes or goes.
+/// Bring the stored members to `members`, each at their one of `places`, with
+/// one Audit Entry for each person who joins, changes or goes.
 async fn save_members(
     conn: &mut PgConnection,
     actor: UserId,
     before: &StoredFamily,
     members: &[Member],
+    places: &[i16],
 ) -> Result<Written, ApiError> {
     let kept: HashMap<Uuid, &StoredMember> = before
         .members
@@ -420,7 +439,7 @@ async fn save_members(
 
     let mut any = !gone.is_empty();
     let mut residents = Vec::with_capacity(members.len());
-    for (index, position, member) in numbered(members) {
+    for ((index, member), &position) in members.iter().enumerate().zip(places) {
         let stored = stored_of(member);
         if let Some(stored) = stored
             && stored.person == member.person

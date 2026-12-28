@@ -29,7 +29,7 @@ use crate::{
                 nik_holders, valid,
             },
             family_not_found,
-            store::{lock_all, read},
+            store::{free_place, lock_all, read},
         },
         recap::ChangeKind,
     },
@@ -138,9 +138,10 @@ impl Dated for ArrivalInput {
         check_entry(&stored, &members, &mut errors);
         valid(errors)?;
         refuse_known(conn, &holders, &returning).await?;
+        let free = free_place(conn, id).await?;
         Ok(Plan {
             place,
-            people: enter(id, &stored, members, &returning),
+            people: enter(id, free, members, &returning),
             families: family.into_iter().collect(),
         })
     }
