@@ -838,10 +838,24 @@ async fn sent_is_final(pool: PgPool) {
         "DELETE FROM recap_people WHERE month = '2026-11-01'",
         "UPDATE recap_prints SET pdf = ''",
         "DELETE FROM recap_prints",
+        // Nor what it counted: the birth, the death and the arrival. The move and
+        // the void of the birth are for December.
+        "UPDATE population_changes SET counted_in = NULL WHERE counted_in = '2026-11-01'",
+        "UPDATE population_changes SET counted_in = '2026-12-01' WHERE counted_in = '2026-11-01'",
+        "UPDATE population_changes SET counted_in = '2026-11-01' WHERE kind = 'move'",
+        "UPDATE population_changes SET void_counted_in = '2026-11-01' WHERE kind = 'birth'",
     ] {
         let refused = as_app(&v, statement).await;
         assert_eq!(refused.as_deref(), Some("23001"), "{statement}");
     }
+
+    v.done("2026-12", "close", json!({})).await;
+    let forget = "UPDATE population_changes SET void_counted_in = NULL WHERE kind = 'birth'";
+    // Reopening does that.
+    assert_eq!(as_app(&v, forget).await, None);
+    v.done("2026-12", "send", json!({"sent_on": "2027-01-05"}))
+        .await;
+    assert_eq!(as_app(&v, forget).await.as_deref(), Some("23001"));
 }
 
 #[sqlx::test]
