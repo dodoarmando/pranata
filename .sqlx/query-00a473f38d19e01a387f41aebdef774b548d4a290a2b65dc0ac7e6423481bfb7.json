@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE population_changes SET void_counted_in = $1\n             WHERE id = ANY($2) AND void_counted_in IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Date",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "00a473f38d19e01a387f41aebdef774b548d4a290a2b65dc0ac7e6423481bfb7"
+}

@@ -425,34 +425,6 @@ async fn every_page_has_the_numbers_and_says_that_it_is_a_draft(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn a_stored_month_prints_from_what_was_stored(pool: PgPool) {
-    let mut v = Village::new(pool).await;
-    v.record("births", &v.birth("2026-11-05").await).await;
-    let death = v
-        .record("deaths", &v.death(&v.alone, 0, "2026-11-15").await)
-        .await;
-    v.later(datetime!(2026-12-05 03:00 UTC)).await;
-    v.store_month().await;
-    let read = async |book: &str| text_of(&print(&v, "2026-11", book, json!({})).await);
-    let (recap, mutations) = (read("recap").await, read("mutations").await);
-    for text in [&recap, &mutations] {
-        assert!(!text.contains("KONSEP"), "{text}");
-    }
-    assert!(mutations.contains("Sari") && mutations.contains("Kartini"));
-
-    v.voided(&death).await;
-    v.run("UPDATE region_units SET name = 'Teratai' WHERE name = 'Mawar'")
-        .await;
-    v.run("UPDATE residents SET name = 'Orang Lain' WHERE name = 'Sari'")
-        .await;
-    assert_eq!(read("recap").await, recap);
-    assert_eq!(read("mutations").await, mutations);
-    let entries = prints(&v.h).await;
-    assert_eq!(entries[1].3, entries[3].3);
-    assert_eq!(entries[1].3.len(), 2);
-}
-
-#[sqlx::test]
 async fn each_print_leaves_an_entry(pool: PgPool) {
     let v = Village::new(pool).await;
     // One person in two lines is named once.

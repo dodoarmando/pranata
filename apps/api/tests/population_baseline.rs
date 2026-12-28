@@ -586,6 +586,10 @@ async fn nothing_is_deleted_after_the_lock(pool: PgPool) {
         "DELETE FROM recap_people",
         "UPDATE recap_months SET figures = '{}'",
         "UPDATE recap_people SET sex = 'male'",
+        // Nor does anybody join it, and there is no second one.
+        "INSERT INTO recap_people SELECT * FROM recap_people",
+        "INSERT INTO recap_months (month, state, figures, stored_at, stored_by)
+         SELECT '2026-09-01', state, figures, stored_at, stored_by FROM recap_months",
     ] {
         let refused = as_app(&pool, statement).await;
         assert_eq!(refused.as_deref(), KEPT, "{statement}");
@@ -601,8 +605,8 @@ async fn nothing_is_deleted_after_the_lock(pool: PgPool) {
     );
 }
 
-/// A closed month can be reopened; a Sent one never changes, whatever becomes
-/// of the lock.
+/// A closed month can be reopened; a Sent one never changes, nor does anything
+/// come into it.
 #[sqlx::test]
 async fn only_a_sent_month_is_final(pool: PgPool) {
     let h = Harness::new(pool.clone()).await;
@@ -610,31 +614,126 @@ async fn only_a_sent_month_is_final(pool: PgPool) {
     ready(&h, &admin).await;
     locked(&h, &admin).await;
     store_month(&pool, "closed").await;
-    let of_november = |statement: &str| format!("{statement} WHERE month = '2026-11-01'");
+    run(
+        &pool,
+        "INSERT INTO recap_prints (month, kind, pdf, resident_ids)
+         VALUES ('2026-11-01', 'recap', '', '{}')",
+    )
+    .await;
     let statements = [
-        "UPDATE recap_people SET sex = 'male'",
-        "DELETE FROM recap_people",
-        "UPDATE recap_months SET sent_note = 'Diantar'",
+        "UPDATE recap_people SET sex = 'male' WHERE month = '2026-11-01'",
+        "DELETE FROM recap_people WHERE month = '2026-11-01'",
+        "UPDATE recap_prints SET pdf = 'x'",
+        "DELETE FROM recap_prints",
+        "INSERT INTO recap_prints (month, kind, pdf, resident_ids)
+         VALUES ('2026-11-01', 'mutations', '', '{}')",
+        "UPDATE recap_months SET sent_note = 'Diantar' WHERE state <> 'baseline'",
     ];
     for statement in statements {
-        let refused = as_app(&pool, &of_november(statement)).await;
-        assert_eq!(refused, None, "{statement}");
+        assert_eq!(as_app(&pool, statement).await, None, "{statement}");
     }
-
-    run(
-        &pool,
-        "UPDATE recap_months SET state = 'sent' WHERE state = 'closed'",
-    )
-    .await;
-    run(
-        &pool,
-        "UPDATE population_state SET locked_at = NULL, first_month = NULL",
-    )
-    .await;
-    for statement in statements.into_iter().chain(["DELETE FROM recap_months"]) {
-        let refused = as_app(&pool, &of_november(statement)).await;
+    // It becomes Sent and nothing else, and it stays that month.
+    for statement in [
+        "UPDATE recap_months SET state = 'baseline' WHERE state = 'closed'",
+        "UPDATE recap_months SET month = '2026-12-01' WHERE state = 'closed'",
+        "INSERT INTO recap_months (month, state, figures, stored_at, stored_by)
+         SELECT '2026-12-01', 'sent', figures, stored_at, stored_by FROM recap_months LIMIT 1",
+        // What belongs to it does not go to the Baseline.
+        "UPDATE recap_people SET month = '2026-10-01' WHERE month = '2026-11-01'",
+        "UPDATE recap_prints SET month = '2026-10-01'",
+    ] {
+        let refused = as_app(&pool, statement).await;
         assert_eq!(refused.as_deref(), KEPT, "{statement}");
     }
+
+    let sent = "UPDATE recap_months SET state = 'sent' WHERE state = 'closed'";
+    assert_eq!(as_app(&pool, sent).await, None);
+    run(&pool, sent).await;
+    run(
+        &pool,
+        "INSERT INTO recap_months (month, state, figures, stored_at, stored_by)
+         SELECT '2026-12-01', 'closed', figures, stored_at, stored_by FROM recap_months LIMIT 1",
+    )
+    .await;
+    run(
+        &pool,
+        "INSERT INTO recap_people
+         SELECT '2026-12-01', resident_id, family_id, hamlet_id, sex, citizenship
+         FROM recap_people WHERE month = '2026-11-01'",
+    )
+    .await;
+    run(
+        &pool,
+        "INSERT INTO recap_prints (month, kind, pdf, resident_ids)
+         VALUES ('2026-12-01', 'mutations', '', '{}')",
+    )
+    .await;
+    for statement in statements.into_iter().chain([
+        "DELETE FROM recap_months WHERE state = 'sent'",
+        "UPDATE recap_months SET state = 'closed' WHERE state = 'sent'",
+        "INSERT INTO recap_people SELECT * FROM recap_people WHERE month = '2026-11-01'",
+        "UPDATE recap_people SET month = '2026-11-01' WHERE month = '2026-12-01'",
+        "UPDATE recap_prints SET month = '2026-11-01' WHERE month = '2026-12-01'",
+    ]) {
+        let refused = as_app(&pool, statement).await;
+        assert_eq!(refused.as_deref(), KEPT, "{statement}");
+    }
+    let refused = as_app(&pool, "TRUNCATE recap_prints").await;
+    assert_eq!(refused.as_deref(), Some("42501"));
+}
+
+/// The application deletes a closed month from the outside in.
+#[sqlx::test]
+async fn a_closed_month_can_be_deleted(pool: PgPool) {
+    let h = Harness::new(pool.clone()).await;
+    let admin = h.admin().await;
+    ready(&h, &admin).await;
+    locked(&h, &admin).await;
+    store_month(&pool, "closed").await;
+    run(
+        &pool,
+        "INSERT INTO recap_prints (month, kind, pdf, resident_ids)
+         VALUES ('2026-11-01', 'recap', '', '{}')",
+    )
+    .await;
+    let mut tx = pool.begin().await.unwrap();
+    for statement in [
+        "SET LOCAL ROLE pranata_app",
+        "DELETE FROM recap_people WHERE month = '2026-11-01'",
+        "DELETE FROM recap_prints WHERE month = '2026-11-01'",
+        "DELETE FROM recap_months WHERE month = '2026-11-01'",
+    ] {
+        sqlx::query(statement).execute(&mut *tx).await.unwrap();
+    }
+    tx.commit().await.unwrap();
+    let left = count(&pool, "SELECT count(*) FROM recap_months").await;
+    assert_eq!(left, 1);
+}
+
+/// What was counted since the lock would be without its opening balance.
+#[sqlx::test]
+async fn the_lock_stays_once_something_follows_it(pool: PgPool) {
+    let h = Harness::new(pool.clone()).await;
+    let admin = h.admin().await;
+    ready(&h, &admin).await;
+    locked(&h, &admin).await;
+    let unlock = "UPDATE population_state SET locked_at = NULL, first_month = NULL";
+    assert_eq!(as_app(&pool, unlock).await, None);
+
+    let changed = "UPDATE population_state SET first_change_at = now()";
+    run(&pool, changed).await;
+    for statement in [
+        unlock,
+        "UPDATE population_state
+         SET locked_at = NULL, first_month = NULL, first_change_at = NULL",
+    ] {
+        let refused = as_app(&pool, statement).await;
+        assert_eq!(refused.as_deref(), KEPT, "{statement}");
+    }
+    run(&pool, "UPDATE population_state SET first_change_at = NULL").await;
+    assert_eq!(as_app(&pool, unlock).await, None);
+    store_month(&pool, "closed").await;
+    assert_eq!(as_app(&pool, unlock).await.as_deref(), KEPT);
 }
 
 /// Before the lock corrections run beside each other. After it they take

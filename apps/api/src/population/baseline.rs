@@ -19,6 +19,7 @@ use super::{
     families::snapshot,
     figures::figures,
     lists::{Citizenship, Sex},
+    recap::stored::store_people,
     state,
 };
 use crate::{
@@ -312,23 +313,7 @@ pub async fn lock(
         return Err(ApiError::Unprocessable("first_month_invalid"));
     }
     let mut tx = db.begin().await.context("starting transaction")?;
-    // An `UPDATE` would find nothing before the first write is committed. This
-    // waits for that one too, and for every other write that still runs.
-    let held = sqlx::query!(
-        r#"INSERT INTO population_state (mode) VALUES ($1)
-           ON CONFLICT (id) DO UPDATE SET id = population_state.id
-           RETURNING mode, locked_at IS NOT NULL AS "locked!""#,
-        mode.as_str()
-    )
-    .fetch_one(&mut *tx)
-    .await
-    .context("holding the state")?;
-    if held.mode != mode.as_str() {
-        return Err(ApiError::Forbidden("resident_data_mode_mismatch"));
-    }
-    if held.locked {
-        return Err(ApiError::Conflict("population_locked"));
-    }
+    state::begin_lock(&mut tx, mode).await?;
     if !check_in(&mut tx, today).await?.blocking.is_empty() {
         return Err(ApiError::Conflict("baseline_not_ready"));
     }
@@ -372,28 +357,7 @@ async fn store(
     .execute(&mut *conn)
     .await
     .context("storing the Baseline")?;
-    let residents: Vec<Uuid> = people.keys().map(|id| id.0).collect();
-    let families: Vec<Uuid> = people.values().map(|person| person.family.0).collect();
-    let hamlets: Vec<Uuid> = people.values().map(|person| person.hamlet).collect();
-    let sexes: Vec<&str> = people.values().map(|person| person.sex.as_str()).collect();
-    let citizenships: Vec<&str> = people
-        .values()
-        .map(|person| person.citizenship.as_str())
-        .collect();
-    sqlx::query!(
-        "INSERT INTO recap_people (month, resident_id, family_id, hamlet_id, sex, citizenship)
-         SELECT $1, * FROM unnest($2::uuid[], $3::uuid[], $4::uuid[], $5::text[], $6::text[])",
-        month,
-        &residents,
-        &families,
-        &hamlets,
-        &sexes as &[&str],
-        &citizenships as &[&str],
-    )
-    .execute(conn)
-    .await
-    .context("storing the people of the Baseline")?;
-    Ok(())
+    store_people(conn, month, people).await
 }
 
 /// Undo the lock, as if it had never been.

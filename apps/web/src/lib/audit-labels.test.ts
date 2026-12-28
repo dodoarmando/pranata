@@ -239,6 +239,15 @@ const EXAMPLES: Record<
 	"Locked the Baseline": [
 		["baseline", "Locked the Baseline", "Data awal penduduk, dikunci"],
 	],
+	"Closed a month": [
+		["recap_month", "Closed a month", "Rekapitulasi bulanan, ditutup"],
+	],
+	"Marked a month as sent": [
+		["recap_month", "Marked a month as sent", "Rekapitulasi bulanan, terkirim"],
+	],
+	"Reopened a month": [
+		["recap_month", "Reopened a month", "Rekapitulasi bulanan, dibuka kembali"],
+	],
 	"Moved a resident to another family": [
 		[
 			"resident",

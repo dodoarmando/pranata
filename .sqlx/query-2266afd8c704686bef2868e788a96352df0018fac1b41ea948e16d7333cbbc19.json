@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT month, state, sent_on, recap -> 'total' -> 'closing' AS closing\n         FROM recap_months WHERE state <> 'baseline' ORDER BY month",
+  "query": "SELECT month, state, sent_on, sent_note, recap -> 'total' -> 'closing' AS closing\n         FROM recap_months WHERE state <> 'baseline' ORDER BY month",
   "describe": {
     "columns": [
       {
@@ -38,6 +38,17 @@
       },
       {
         "ordinal": 3,
+        "name": "sent_note",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "recap_months",
+            "name": "sent_note"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
         "name": "closing",
         "type_info": "Jsonb",
         "origin": "Expression"
@@ -50,8 +61,9 @@
       false,
       false,
       true,
+      true,
       null
     ]
   },
-  "hash": "751f12f0913bd0fb21f4bce0bf04b3151a28ba7953aa877f02556677670e1c65"
+  "hash": "2266afd8c704686bef2868e788a96352df0018fac1b41ea948e16d7333cbbc19"
 }

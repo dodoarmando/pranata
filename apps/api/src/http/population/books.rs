@@ -48,7 +48,8 @@ pub async fn get_signers(
 }
 
 /// The Monthly Recap as a PDF, book B.3. While the month is open every page says
-/// that it is a draft.
+/// that it is a draft. A closed or Sent month always gives the PDF that was stored
+/// when it was closed, whatever paper and signers the request names.
 ///
 /// # Errors
 /// 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
@@ -72,7 +73,7 @@ pub async fn get_signers(
         (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "Not a month that the recap has (code month_not_found)", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Who should sign has no active Tenure (code signer_inactive)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Who should sign has no active Tenure (code signer_inactive); only while the month is open", body = Problem, content_type = "application/problem+json"),
         (status = 503, description = "Another print is being made (code print_busy)", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -87,7 +88,9 @@ pub async fn print_recap(
 
 /// The Mutation Register of a month as a PDF, book B.2: everyone who came into
 /// the Village or went out of it. While the month is open every page says that it
-/// is a draft. The print is recorded with everyone on it.
+/// is a draft. A closed or Sent month always gives the PDF that was stored when it
+/// was closed, whatever paper and signers the request names. The print is recorded
+/// with everyone on it.
 ///
 /// # Errors
 /// 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
@@ -111,7 +114,7 @@ pub async fn print_recap(
         (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.read (code permission_denied)", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "Not a month that the recap has (code month_not_found)", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Who should sign has no active Tenure (code signer_inactive)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Who should sign has no active Tenure (code signer_inactive); only while the month is open", body = Problem, content_type = "application/problem+json"),
         (status = 503, description = "Another print is being made (code print_busy)", body = Problem, content_type = "application/problem+json"),
     )
 )]
