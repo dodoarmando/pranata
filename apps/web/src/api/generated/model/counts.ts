@@ -10,6 +10,9 @@ import type { Four } from './four';
 
 /**
  * The figures of a row of the recap.
+ *
+ * Closed months are stored with it, so a field is only ever added, with a
+ * default, and never renamed.
  */
 export interface Counts {
   arrived: Four;

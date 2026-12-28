@@ -1,0 +1,196 @@
+{
+	"rows": [
+		{
+			"id": "00000000-0000-0000-0000-000000000001",
+			"name": "Mawar",
+			"counts": {
+				"opening": {
+					"people": {
+						"wna_l": 1,
+						"wna_p": 2,
+						"wni_l": 13,
+						"wni_p": 14
+					},
+					"families": 9
+				},
+				"born": {
+					"wna_l": 0,
+					"wna_p": 0,
+					"wni_l": 1,
+					"wni_p": 0
+				},
+				"arrived": {
+					"wna_l": 0,
+					"wna_p": 1,
+					"wni_l": 0,
+					"wni_p": 0
+				},
+				"died": {
+					"wna_l": 1,
+					"wna_p": 0,
+					"wni_l": 0,
+					"wni_p": 0
+				},
+				"left": {
+					"wna_l": 0,
+					"wna_p": 0,
+					"wni_l": 0,
+					"wni_p": 1
+				},
+				"closing": {
+					"people": {
+						"wna_l": 0,
+						"wna_p": 3,
+						"wni_l": 14,
+						"wni_p": 13
+					},
+					"families": 10
+				}
+			},
+			"notes": ["1 kelahiran tanggal 28-11-2026 baru dicatat"]
+		},
+		{
+			"id": "00000000-0000-0000-0000-000000000002",
+			"name": "Melati",
+			"counts": {
+				"opening": {
+					"people": {
+						"wna_l": 0,
+						"wna_p": 0,
+						"wni_l": 0,
+						"wni_p": 0
+					},
+					"families": 0
+				},
+				"born": {
+					"wna_l": 0,
+					"wna_p": 0,
+					"wni_l": 0,
+					"wni_p": 0
+				},
+				"arrived": {
+					"wna_l": 0,
+					"wna_p": 0,
+					"wni_l": 0,
+					"wni_p": 0
+				},
+				"died": {
+					"wna_l": 0,
+					"wna_p": 0,
+					"wni_l": 0,
+					"wni_p": 0
+				},
+				"left": {
+					"wna_l": 0,
+					"wna_p": 0,
+					"wni_l": 0,
+					"wni_p": 0
+				},
+				"closing": {
+					"people": {
+						"wna_l": 0,
+						"wna_p": 0,
+						"wni_l": 0,
+						"wni_p": 0
+					},
+					"families": 0
+				}
+			},
+			"notes": []
+		}
+	],
+	"total": {
+		"opening": {
+			"people": {
+				"wna_l": 1,
+				"wna_p": 2,
+				"wni_l": 13,
+				"wni_p": 14
+			},
+			"families": 9
+		},
+		"born": {
+			"wna_l": 0,
+			"wna_p": 0,
+			"wni_l": 1,
+			"wni_p": 0
+		},
+		"arrived": {
+			"wna_l": 0,
+			"wna_p": 1,
+			"wni_l": 0,
+			"wni_p": 0
+		},
+		"died": {
+			"wna_l": 1,
+			"wna_p": 0,
+			"wni_l": 0,
+			"wni_p": 0
+		},
+		"left": {
+			"wna_l": 0,
+			"wna_p": 0,
+			"wni_l": 0,
+			"wni_p": 1
+		},
+		"closing": {
+			"people": {
+				"wna_l": 0,
+				"wna_p": 3,
+				"wni_l": 14,
+				"wni_p": 13
+			},
+			"families": 10
+		}
+	},
+	"mutations": [
+		{
+			"resident": "00000000-0000-0000-0000-00000000000b",
+			"name": "Bayu Contoh",
+			"birth_place": "Desa Contoh",
+			"birth_date": "2026-11-28",
+			"sex": "male",
+			"citizenship": "wni",
+			"way": "born",
+			"place": "Lahir",
+			"on": "2026-11-28",
+			"notes": ["Baru dicatat"]
+		},
+		{
+			"resident": "00000000-0000-0000-0000-00000000000c",
+			"name": "Hana Misal",
+			"birth_place": null,
+			"birth_date": "1990-08-17",
+			"sex": "female",
+			"citizenship": "wna",
+			"way": "arrived",
+			"place": "Siak",
+			"on": "2026-12-03",
+			"notes": []
+		},
+		{
+			"resident": "00000000-0000-0000-0000-00000000000d",
+			"name": "Joko Umpama",
+			"birth_place": null,
+			"birth_date": null,
+			"sex": "male",
+			"citizenship": "wna",
+			"way": "died",
+			"place": null,
+			"on": "2026-12-10",
+			"notes": []
+		},
+		{
+			"resident": "00000000-0000-0000-0000-00000000000e",
+			"name": "Tini Teladan",
+			"birth_place": null,
+			"birth_date": null,
+			"sex": "female",
+			"citizenship": "wni",
+			"way": "left",
+			"place": "Pekanbaru",
+			"on": "2026-12-12",
+			"notes": []
+		}
+	]
+}

@@ -439,6 +439,26 @@ async fn a_stored_month_is_read_though_the_open_ones_cannot_be_computed(pool: Pg
     }
 }
 
+/// The stored recap holds names, and a complaint about JSON quotes it.
+#[sqlx::test]
+async fn a_stored_month_that_cannot_be_read_names_nobody_in_the_log(pool: PgPool) {
+    let logs = common::capture_logs();
+    let mut v = Village::new(pool).await;
+    let mut birth = v.birth("2026-11-05").await;
+    birth["child"]["name"] = "Rahasiawati".into();
+    v.record("births", &birth).await;
+    v.later(datetime!(2026-12-05 03:00 UTC)).await;
+    v.store_month().await;
+    v.run("UPDATE recap_months SET recap = jsonb_set(recap, '{mutations}', recap #> '{mutations,0,name}')
+           WHERE state = 'closed'")
+        .await;
+    let reply = get(&v, "2026-11").await;
+    assert_problem(&reply, StatusCode::INTERNAL_SERVER_ERROR, "internal_error");
+    let text = logs.text();
+    assert!(!text.contains("Rahasiawati"));
+    assert!(text.contains("the stored recap of 2026-11 cannot be read: Data"));
+}
+
 /// December waits until November is Sent.
 #[sqlx::test]
 async fn a_month_after_a_closed_one_cannot_be_closed_yet(pool: PgPool) {

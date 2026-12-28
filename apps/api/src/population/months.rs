@@ -15,7 +15,7 @@ use super::{
         Balance, Month, MonthRecap,
         facts::{facts, first_open},
         recap,
-        stored::{Counts, HamletRow, MonthContent, content, stored_content, total},
+        stored::{Counts, HamletRow, MonthContent, content, from_stored, stored_content, total},
     },
     state,
 };
@@ -176,15 +176,16 @@ async fn stored(conn: &mut PgConnection) -> anyhow::Result<Vec<Stored>> {
         let closing = row
             .closing
             .context("a month was stored without its recap")?;
+        let month = Month::of(row.month);
         Ok(Stored {
-            month: Month::of(row.month),
+            month,
             state: match row.state.as_str() {
                 "closed" => MonthState::Closed,
                 "sent" => MonthState::Sent,
                 other => anyhow::bail!("unknown stored state of a month {other}"),
             },
             sent_on: row.sent_on,
-            closing: serde_json::from_value(closing).context("reading a stored closing")?,
+            closing: from_stored(month, closing)?,
         })
     })
     .collect()
