@@ -45,7 +45,7 @@ fn hana() -> Value {
 }
 
 /// Somebody of whom only what is needed is known.
-fn guest(name: &str, arrived_on: &str) -> Value {
+fn visitor(name: &str, arrived_on: &str) -> Value {
     json!({
         "id": Uuid::new_v4(), "name": name, "sex": "male", "age": 34, "nationality": "wni",
         "host_name": "Wagiyem", "arrived_on": arrived_on,
@@ -232,7 +232,7 @@ async fn the_identity_number_is_shown_only_when_it_is_asked_for(pool: PgPool) {
                 .unwrap();
         for number in [typed, stored, "99Z000111"] {
             assert!(!audited.contains(number), "{number}: {audited}");
-            assert!(!logs.text().contains(&format!("\"{number}\"")), "{number}");
+            assert!(!logs.text().contains(number), "{number}");
         }
     }
     // Whoever has none.
@@ -379,14 +379,14 @@ async fn what_is_wrong_in_the_form_is_refused(pool: PgPool) {
     assert_problem(&reply, StatusCode::BAD_REQUEST, "invalid_json");
     assert_eq!(audit_log(&pool).await[1..], []);
 
-    // The edges, at once: born, come and gone today, and the oldest guest.
+    // The edges, at once: born, come and gone today, and the oldest of all.
     let today = json!({"birth_date": "2026-11-25", "arrived_on": "2026-11-25",
                        "left_on": "2026-11-25"});
     record(&h, &admin, &with(&hana(), today)).await;
     record(
         &h,
         &admin,
-        &with(&guest("Mbah Karso", "2026-11-25"), json!({"age": 150})),
+        &with(&visitor("Mbah Karso", "2026-11-25"), json!({"age": 150})),
     )
     .await;
 }
@@ -497,7 +497,7 @@ async fn a_voided_stay_is_in_no_register_and_stays_as_it_was(pool: PgPool) {
     let admin = h.admin().await;
     let stay = hana();
     let saved = record(&h, &admin, &stay).await;
-    record(&h, &admin, &guest("Bejo", "2026-11-21")).await;
+    record(&h, &admin, &visitor("Bejo", "2026-11-21")).await;
     for (reason, code) in [
         (" ".to_owned(), "required"),
         ("a".repeat(501), "text_too_long"),
@@ -541,14 +541,14 @@ async fn the_list_is_searched_by_name_year_and_who_is_here(pool: PgPool) {
     let h = Harness::new(pool).await;
     let admin = h.admin().await;
     let gone = with(
-        &guest("Sri Wahyuni", "2025-12-31"),
+        &visitor("Sri Wahyuni", "2025-12-31"),
         json!({"left_on": "2026-01-02"}),
     );
     for stay in [
-        guest("Bejo", "2026-01-01"),
+        visitor("Bejo", "2026-01-01"),
         gone,
-        guest("Sri Wahyuningsih", "2026-11-25"),
-        guest("Tarno", "2026-11-25"),
+        visitor("Sri Wahyuningsih", "2026-11-25"),
+        visitor("Tarno", "2026-11-25"),
     ] {
         record(&h, &admin, &stay).await;
     }
@@ -620,7 +620,7 @@ async fn a_long_list_comes_in_pages(pool: PgPool) {
         record(
             &h,
             &admin,
-            &guest(&format!("Tamu {number:02}"), "2026-11-25"),
+            &visitor(&format!("Tamu {number:02}"), "2026-11-25"),
         )
         .await;
     }
@@ -673,7 +673,7 @@ async fn a_stay_never_counts(pool: PgPool) {
     let before = counts(&v).await;
     let stay = hana();
     record(&v.h, &v.admin, &stay).await;
-    record(&v.h, &v.admin, &guest("Bejo", "2026-11-02")).await;
+    record(&v.h, &v.admin, &visitor("Bejo", "2026-11-02")).await;
     assert_eq!(counts(&v).await, before);
     v.agrees().await;
     done(
@@ -711,7 +711,7 @@ async fn stays_are_recorded_before_and_after_the_lock(pool: PgPool) {
 
     h.lock_baseline().await;
     void(&h, &admin, &early).await;
-    let late = guest("Bejo", "2026-11-21");
+    let late = visitor("Bejo", "2026-11-21");
     let saved = record(&h, &admin, &late).await;
     let form = with(&late, json!({"updated_at": saved["updated_at"], "age": 35}));
     let reply = h.put(&path(&late), &admin, form).await;
@@ -735,9 +735,9 @@ async fn the_stay_register_reads_like_the_form(pool: PgPool) {
         hana(),
         budi,
         // On the same day, recorded later; and of the year before.
-        guest("Tarno", "2026-01-01"),
+        visitor("Tarno", "2026-01-01"),
         with(
-            &guest("Lama", "2025-12-31"),
+            &visitor("Lama", "2025-12-31"),
             json!({"left_on": "2026-02-01"}),
         ),
     ] {
@@ -746,7 +746,7 @@ async fn the_stay_register_reads_like_the_form(pool: PgPool) {
     void(
         &h,
         &admin,
-        &record(&h, &admin, &guest("Keliru", "2026-05-05")).await,
+        &record(&h, &admin, &visitor("Keliru", "2026-05-05")).await,
     )
     .await;
 
@@ -789,6 +789,13 @@ async fn the_stay_register_reads_like_the_form(pool: PgPool) {
 async fn the_stay_register_is_printed_as_it_was_asked_for(pool: PgPool) {
     let h = Harness::new(pool).await;
     let admin = h.admin().await;
+    // Who arrived first is first; a voided stay is not on the paper.
+    let later = record(&h, &admin, &visitor("Tarno", "2026-11-22")).await;
+    let earlier = record(&h, &admin, &visitor("Bejo", "2026-11-21")).await;
+    let voided = visitor("Sri Wahyuni", "2026-11-20");
+    record(&h, &admin, &voided).await;
+    void(&h, &admin, &voided).await;
+    let on_paper = [&earlier["id"], &later["id"]];
     let print = format!("{STAYS}/print");
     let reply = h
         .post(
@@ -811,10 +818,11 @@ async fn the_stay_register_is_printed_as_it_was_asked_for(pool: PgPool) {
 
     let full = json!({"field": "full_numbers", "before": null, "after": true});
     let year = json!({"field": "year", "before": null, "after": 2026});
+    let stays = json!({"field": "stay_ids", "before": null, "after": on_paper});
     let entry = (
         "stay_register".to_owned(),
         "Printed a Temporary Stay Register".to_owned(),
-        json!([year, full]),
+        json!([year, stays, full]),
         vec![],
     );
     assert_eq!(prints(&h).await, [entry]);
@@ -849,5 +857,51 @@ async fn the_app_cannot_delete_a_stay(pool: PgPool) {
             .as_database_error()
             .and_then(sqlx::error::DatabaseError::code);
         assert_eq!(code.as_deref(), Some("42501"), "{statement}");
+    }
+}
+
+/// Two screens act on one stay at once. A departure is recorded at most once,
+/// and a voided stay never changes afterwards.
+#[sqlx::test]
+async fn two_at_once_leave_one_stay(pool: PgPool) {
+    let h = Harness::new(pool.clone()).await;
+    let admin = h.admin().await;
+    for _ in 0..5 {
+        let stay = hana();
+        let saved = record(&h, &admin, &stay).await;
+        let form = with(
+            &stay,
+            json!({"updated_at": saved["updated_at"], "name": "Hana Li"}),
+        );
+        let corrected_to = path(&stay);
+        let (updated, voided) = tokio::join!(
+            h.put(&corrected_to, &admin, form),
+            act(&h, &admin, &stay, "void", json!({"reason": "Salah catat"}))
+        );
+        assert_eq!(voided.status, StatusCode::OK, "{}", voided.body);
+        let name = if updated.status == StatusCode::OK {
+            "Hana Li"
+        } else {
+            assert_problem(&updated, StatusCode::CONFLICT, "already_voided");
+            "Hana Lee"
+        };
+        // What the void answered is what stays.
+        assert_eq!(voided.body["name"], name);
+        assert_eq!(h.get(&path(&stay), &admin).await.body, voided.body);
+
+        let stay = hana();
+        record(&h, &admin, &stay).await;
+        let (one, two) = tokio::join!(
+            act(&h, &admin, &stay, "end", json!({"left_on": "2026-11-22"})),
+            act(&h, &admin, &stay, "end", json!({"left_on": "2026-11-23"}))
+        );
+        let (won, lost) = if one.status == StatusCode::OK {
+            (one, two)
+        } else {
+            (two, one)
+        };
+        assert_eq!(won.status, StatusCode::OK, "{}", won.body);
+        assert_problem(&lost, StatusCode::CONFLICT, "stay_ended");
+        assert_eq!(h.get(&path(&stay), &admin).await.body, won.body);
     }
 }
