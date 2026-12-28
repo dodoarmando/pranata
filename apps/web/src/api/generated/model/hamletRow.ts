@@ -9,6 +9,9 @@ import type { Counts } from './counts';
 
 /**
  * One Hamlet in one month.
+ *
+ * Closed months are stored with it, so a field is only ever added, with a
+ * default, and never renamed.
  */
 export interface HamletRow {
   counts: Counts;

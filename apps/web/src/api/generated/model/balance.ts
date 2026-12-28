@@ -9,6 +9,9 @@ import type { Four } from './four';
 
 /**
  * How many there are at one moment.
+ *
+ * Closed months are stored with it, so a field is only ever added, with a
+ * default, and never renamed.
  */
 export interface Balance {
   /** Those with someone in them. */

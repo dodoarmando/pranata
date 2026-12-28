@@ -8,6 +8,9 @@
 
 /**
  * The four columns that the form has for people.
+ *
+ * Closed months are stored with it, so a field is only ever added, with a
+ * default, and never renamed.
  */
 export interface Four {
   wna_l: number;

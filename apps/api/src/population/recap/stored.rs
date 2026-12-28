@@ -1,11 +1,18 @@
 //! What a month tells in its books, and how it is stored once it is closed
 //! (D-82): the figures and notes of the Monthly Recap (B.3) and the lines of the
 //! Mutation Register (B.2).
+//!
+//! A Sent month is never written again, so every later release must read what
+//! this one stored. [`MonthContent`] and all that is in it only ever gain fields,
+//! each with a `#[serde(default)]`; none is renamed, removed or given another
+//! meaning, and no word of an enum either. What can be empty may be left out. A
+//! figure may not, because a zero that nobody counted would be printed as one.
 
 use std::{collections::HashMap, ops::AddAssign};
 
 use anyhow::Context;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde_json::Value;
 use sqlx::PgConnection;
 use time::Date;
 use utoipa::ToSchema;
@@ -25,6 +32,9 @@ use crate::{
 };
 
 /// The figures of a row of the recap.
+///
+/// Closed months are stored with it, so a field is only ever added, with a
+/// default, and never renamed.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Counts {
     pub opening: Balance,
@@ -36,6 +46,9 @@ pub struct Counts {
 }
 
 /// One Hamlet in one month.
+///
+/// Closed months are stored with it, so a field is only ever added, with a
+/// default, and never renamed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct HamletRow {
     pub id: Uuid,
@@ -44,13 +57,16 @@ pub struct HamletRow {
     pub counts: Counts,
     /// Everything beyond an ordinary event of the month, in words. They name no
     /// person.
+    #[serde(default)]
+    #[schema(required = true)]
     pub notes: Vec<String>,
 }
 
 /// All that both books tell of a month. `recap_months.recap` holds it, so that a
 /// stored month is read without anything that can change later: it has the
 /// Hamlets by name and in their order, and the names of the people that the
-/// Mutation Register lists, which cannot be printed without them.
+/// Mutation Register lists, which cannot be printed without them. Fields are only
+/// ever added to it, with a default, and never renamed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MonthContent {
     pub rows: Vec<HamletRow>,
@@ -65,8 +81,9 @@ pub struct MonthContent {
 pub struct Mutation {
     pub resident: ResidentId,
     pub name: String,
+    #[serde(default)]
     pub birth_place: Option<String>,
-    #[serde(serialize_with = "iso_date_opt", deserialize_with = "day_opt")]
+    #[serde(default, serialize_with = "iso_date_opt", deserialize_with = "day_opt")]
     pub birth_date: Option<Date>,
     /// As they were counted, like `citizenship`, which can differ from what is
     /// recorded now.
@@ -76,10 +93,12 @@ pub struct Mutation {
     pub way: Way,
     /// Where from, where to or where they died, when it is known; "Lahir" for a
     /// birth, and "-" for a void, which has none.
+    #[serde(default)]
     pub place: Option<String>,
     /// When it happened, or when it was voided.
     #[serde(serialize_with = "iso_date", deserialize_with = "day")]
     pub on: Date,
+    #[serde(default)]
     pub notes: Vec<String>,
 }
 
@@ -152,7 +171,20 @@ pub(in crate::population) async fn stored_content(
     .await
     .context("reading a stored month")?
     .context("a month was stored without its recap")?;
-    serde_json::from_value(recap).context("reading a stored recap")
+    from_stored(month, recap)
+}
+
+/// Read what is stored of the recap of `month`, or a part of it. A complaint of
+/// serde quotes the value, which can be the name of a Resident, so an error tells
+/// only its kind (D-70).
+pub(in crate::population) fn from_stored<T: DeserializeOwned>(
+    month: Month,
+    stored: Value,
+) -> anyhow::Result<T> {
+    serde_json::from_value(stored).map_err(|error| {
+        let kind = error.classify();
+        anyhow::anyhow!("the stored recap of {month} cannot be read: {kind:?}")
+    })
 }
 
 /// What the books tell of a computed month, with the Hamlets and people as they
@@ -363,4 +395,137 @@ async fn people(
             (ResidentId(row.id), person)
         })
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+    use time::macros::date;
+
+    use super::*;
+
+    /// A stored month as the first release that stores them writes it. Those that
+    /// were Sent keep this shape for good, so the file is never edited: when a
+    /// field is added, a second sample beside it has the field, and both are read.
+    const SAMPLE: &str = include_str!("stored-month.json");
+
+    /// What [`SAMPLE`] holds. Every way, sex and citizenship is in it.
+    fn sample() -> MonthContent {
+        let four = |wna_l, wna_p, wni_l, wni_p| Four {
+            wna_l,
+            wna_p,
+            wni_l,
+            wni_p,
+        };
+        let balance = |people, families| Balance { people, families };
+        let mawar = Counts {
+            opening: balance(four(1, 2, 13, 14), 9),
+            born: four(0, 0, 1, 0),
+            arrived: four(0, 1, 0, 0),
+            died: four(1, 0, 0, 0),
+            left: four(0, 0, 0, 1),
+            closing: balance(four(0, 3, 14, 13), 10),
+        };
+        let melati = Counts::default();
+        let line = |id, name: &str, way, on| Mutation {
+            resident: ResidentId(Uuid::from_u128(id)),
+            name: name.to_owned(),
+            birth_place: None,
+            birth_date: None,
+            sex: Sex::Male,
+            citizenship: Citizenship::Wni,
+            way,
+            place: None,
+            on,
+            notes: Vec::new(),
+        };
+        MonthContent {
+            rows: vec![
+                HamletRow {
+                    id: Uuid::from_u128(1),
+                    name: "Mawar".to_owned(),
+                    counts: mawar,
+                    notes: vec!["1 kelahiran tanggal 28-11-2026 baru dicatat".to_owned()],
+                },
+                HamletRow {
+                    id: Uuid::from_u128(2),
+                    name: "Melati".to_owned(),
+                    counts: melati,
+                    notes: Vec::new(),
+                },
+            ],
+            total: mawar,
+            mutations: vec![
+                Mutation {
+                    birth_place: Some("Desa Contoh".to_owned()),
+                    birth_date: Some(date!(2026 - 11 - 28)),
+                    place: Some("Lahir".to_owned()),
+                    notes: vec!["Baru dicatat".to_owned()],
+                    ..line(11, "Bayu Contoh", Way::Born, date!(2026 - 11 - 28))
+                },
+                Mutation {
+                    sex: Sex::Female,
+                    citizenship: Citizenship::Wna,
+                    birth_date: Some(date!(1990 - 08 - 17)),
+                    place: Some("Siak".to_owned()),
+                    ..line(12, "Hana Misal", Way::Arrived, date!(2026 - 12 - 03))
+                },
+                Mutation {
+                    citizenship: Citizenship::Wna,
+                    ..line(13, "Joko Umpama", Way::Died, date!(2026 - 12 - 10))
+                },
+                Mutation {
+                    sex: Sex::Female,
+                    place: Some("Pekanbaru".to_owned()),
+                    ..line(14, "Tini Teladan", Way::Left, date!(2026 - 12 - 12))
+                },
+            ],
+        }
+    }
+
+    #[test]
+    fn a_stored_month_is_read_by_every_later_release() {
+        let read: MonthContent = serde_json::from_str(SAMPLE).unwrap();
+        assert_eq!(read, sample());
+    }
+
+    #[test]
+    fn a_month_is_stored_exactly_so() {
+        let stored: Value = serde_json::from_str(SAMPLE).unwrap();
+        assert_eq!(serde_json::to_value(sample()).unwrap(), stored);
+    }
+
+    /// Whatever can be empty may also be left out. A figure may not: a zero that
+    /// nobody counted would be printed as one.
+    #[test]
+    fn only_what_can_be_empty_may_be_left_out() {
+        let mut stored: Value = serde_json::from_str(SAMPLE).unwrap();
+        let drop = |object: &mut Value, field: &str| {
+            object.as_object_mut().unwrap().remove(field).unwrap();
+        };
+        // Joko Umpama has none of them, and neither has Melati.
+        for field in ["birth_place", "birth_date", "place", "notes"] {
+            drop(&mut stored["mutations"][2], field);
+        }
+        drop(&mut stored["rows"][1], "notes");
+        let read: MonthContent = serde_json::from_value(stored.clone()).unwrap();
+        assert_eq!(read, sample());
+
+        for (pointer, field) in [
+            ("", "total"),
+            ("", "mutations"),
+            ("/total/born", "wni_l"),
+            ("/total/closing", "families"),
+            ("/rows/0", "counts"),
+            ("/mutations/0", "name"),
+        ] {
+            let mut stored = stored.clone();
+            drop(stored.pointer_mut(pointer).unwrap(), field);
+            let read = serde_json::from_value::<MonthContent>(stored);
+            assert!(read.is_err(), "{field} was left out");
+        }
+        // One that a later release adds is no hindrance.
+        stored["added_later"] = json!(1);
+        assert!(serde_json::from_value::<MonthContent>(stored).is_ok());
+    }
 }

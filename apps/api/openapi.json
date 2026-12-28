@@ -18016,7 +18016,7 @@
 			},
 			"Balance": {
 				"type": "object",
-				"description": "How many there are at one moment.",
+				"description": "How many there are at one moment.\n\nClosed months are stored with it, so a field is only ever added, with a\ndefault, and never renamed.",
 				"required": ["people", "families"],
 				"properties": {
 					"families": {
@@ -18684,7 +18684,7 @@
 			},
 			"Counts": {
 				"type": "object",
-				"description": "The figures of a row of the recap.",
+				"description": "The figures of a row of the recap.\n\nClosed months are stored with it, so a field is only ever added, with a\ndefault, and never renamed.",
 				"required": ["opening", "born", "arrived", "died", "left", "closing"],
 				"properties": {
 					"arrived": {
@@ -19782,7 +19782,7 @@
 			},
 			"Four": {
 				"type": "object",
-				"description": "The four columns that the form has for people.",
+				"description": "The four columns that the form has for people.\n\nClosed months are stored with it, so a field is only ever added, with a\ndefault, and never renamed.",
 				"required": ["wna_l", "wna_p", "wni_l", "wni_p"],
 				"properties": {
 					"wna_l": {
@@ -19878,7 +19878,7 @@
 			},
 			"HamletRow": {
 				"type": "object",
-				"description": "One Hamlet in one month.",
+				"description": "One Hamlet in one month.\n\nClosed months are stored with it, so a field is only ever added, with a\ndefault, and never renamed.",
 				"required": ["id", "name", "counts", "notes"],
 				"properties": {
 					"counts": {

@@ -180,6 +180,9 @@ pub struct Facts {
 }
 
 /// The four columns that the form has for people.
+///
+/// Closed months are stored with it, so a field is only ever added, with a
+/// default, and never renamed.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Four {
     pub wna_l: i64,
@@ -189,6 +192,9 @@ pub struct Four {
 }
 
 /// How many there are at one moment.
+///
+/// Closed months are stored with it, so a field is only ever added, with a
+/// default, and never renamed.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Balance {
     pub people: Four,
