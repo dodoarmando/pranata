@@ -82,14 +82,15 @@
 // The signatures are its last row, so that a page which has only them still has
 // the headings.
 // `longest` is how much text a cell can hold before its row may go on to the
-// next page. A book with narrow columns needs less.
-#let book(part, inset: 3pt, aligned: _ => left, longest: 2000) = {
+// next page. A book with narrow columns needs less. `shown` is what a cell
+// draws of its text, by the column's place.
+#let book(part, inset: 3pt, aligned: _ => left, longest: 2000, shown: (_, text) => text) = {
   let depth = calc.max(..part.columns.map(column => column.group.len())) + 2
   // A row stays on one page, unless its notes could fill one: what does not fit
   // would be cut off.
   let cells(row) = {
     let long = row.any(text => text.len() > longest)
-    row.map(text => table.cell(breakable: long, text))
+    row.enumerate().map(((x, text)) => table.cell(breakable: long, shown(x, text)))
   }
   table(
     columns: part.columns.map(column => column.width_mm * 1fr),
