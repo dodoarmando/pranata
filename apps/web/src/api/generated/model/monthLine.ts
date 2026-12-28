@@ -15,8 +15,7 @@ import type { MonthState } from './monthState';
 export interface MonthLine {
   /** What can be done with it, whoever asks. */
   can: MonthAction[];
-  /** How many there are at its end, or now. */
-  closing: Balance;
+  closing?: Balance | null;
   /** Its last day is over in the Village. */
   ended: boolean;
   /** By its first day. */

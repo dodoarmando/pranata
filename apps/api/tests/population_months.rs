@@ -368,6 +368,77 @@ async fn a_stored_month_reads_as_it_was_stored(pool: PgPool) {
     assert_eq!(now[2]["sent_on"], "2026-12-07");
 }
 
+/// The changes since then contradict each other: a defect, which nothing in the
+/// API can make. What was reported can be read all the same.
+#[sqlx::test]
+async fn a_stored_month_is_read_though_the_open_ones_cannot_be_computed(pool: PgPool) {
+    let logs = common::capture_logs();
+    let mut v = Village::new(pool).await;
+    v.record("births", &v.birth("2026-11-05").await).await;
+    v.later(datetime!(2027-01-05 03:00 UTC)).await;
+    v.store_month().await;
+    let print = async |month: &str, book: &str| {
+        let path = format!("{MONTHS}/{month}/{book}/print");
+        v.h.post(&path, &v.admin, json!({})).await
+    };
+    v.record("deaths", &v.death(&v.alone, 0, "2026-12-10").await)
+        .await;
+    let contradict = async || {
+        v.run(
+            "UPDATE population_change_residents SET family_before =
+                 (SELECT id FROM families WHERE id <> family_before LIMIT 1)
+             WHERE state_after = 'died'",
+        )
+        .await;
+    };
+
+    let closed = month(&v, "2026-11").await;
+    let before = list(&v).await;
+    contradict().await;
+    assert_eq!(month(&v, "2026-11").await, closed);
+    v.run("UPDATE recap_months SET state = 'sent', sent_on = '2026-12-07' WHERE state = 'closed'")
+        .await;
+    let sent = month(&v, "2026-11").await;
+    assert_eq!(sent["line"]["state"], "sent");
+    assert_eq!(sent["total"], closed["total"]);
+    for book in ["recap", "mutations"] {
+        assert_eq!(print("2026-11", book).await.status, StatusCode::OK);
+    }
+
+    // The first open month has no figures and cannot be closed, though it ended
+    // and November is Sent.
+    let told = || {
+        logs.text()
+            .matches("the open months cannot be computed")
+            .count()
+    };
+    assert_eq!(told(), 0);
+    let now = list(&v).await;
+    assert_eq!(told(), 1);
+    assert_eq!(
+        lines(&now),
+        [
+            ("2026-12-01", "open", true, vec![]),
+            ("2026-11-01", "sent", true, vec![]),
+        ]
+    );
+    assert_eq!(now[0]["closing"], Value::Null);
+    assert_eq!(now[1]["closing"], before[2]["closing"]);
+    let text = logs.text();
+    let error = text
+        .lines()
+        .find(|line| line.contains("the open months cannot be computed"));
+    let error = error.unwrap();
+    assert!(error.contains("ERROR"), "{error}");
+    assert!(error.contains("does not find resident"), "{error}");
+    assert!(!error.contains("Kartini"), "{error}");
+
+    // There is nothing to show of an open month.
+    for reply in [get(&v, "2026-12").await, print("2026-12", "recap").await] {
+        assert_problem(&reply, StatusCode::INTERNAL_SERVER_ERROR, "internal_error");
+    }
+}
+
 /// December waits until November is Sent.
 #[sqlx::test]
 async fn a_month_after_a_closed_one_cannot_be_closed_yet(pool: PgPool) {
