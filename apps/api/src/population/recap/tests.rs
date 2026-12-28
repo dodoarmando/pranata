@@ -673,6 +673,21 @@ fn a_counted_return_under_another_sex_that_is_voided() {
     );
 }
 
+/// March was stored while a return that it did not count said another sex. The
+/// void of that return took it back, and nobody ever corrected it.
+#[test]
+fn a_difference_without_a_date_counts_in_the_first_open_month() {
+    let mut facts = village();
+    facts.recorded(HUSBAND, Sex::Female, Citizenship::Wni);
+    let recap = facts.april();
+    let expected = Row {
+        left: ONE_MAN,
+        arrived: ONE_WOMAN,
+        ..Row::default()
+    };
+    assert_eq!(recap.moved(MAWAR), expected);
+}
+
 #[test]
 fn a_counted_move_that_is_voided() {
     let mut facts = village();
@@ -919,8 +934,4 @@ fn facts_that_contradict_each_other_are_refused() {
     let mut unknown = village();
     unknown.people.remove(&WIFE);
     assert_eq!(refused(&unknown), Inconsistent::Unknown(WIFE));
-
-    let mut undated = village();
-    undated.recorded(WIFE, Sex::Male, Citizenship::Wni);
-    assert_eq!(refused(&undated), Inconsistent::Undated(WIFE));
 }

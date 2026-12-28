@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE families f\n         SET rt_id = COALESCE(c.rt_before, f.rt_id),\n             address = CASE WHEN c.address_written\n                                 AND f.address IS NOT DISTINCT FROM c.address_after\n                            THEN c.address_before ELSE f.address END,\n             card_number = CASE WHEN c.created THEN NULL ELSE f.card_number END\n         FROM population_change_families c\n         WHERE c.change_id = $1 AND f.id = c.family_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "754fd56baa74dcfe7824bb97da749c4755cbb9434a698e4888b21a3c7b6a7a0f"
+}

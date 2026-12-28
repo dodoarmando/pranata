@@ -11,6 +11,7 @@ use population_harness::{
         heads, into_family, line, moving, person, row,
     },
 };
+use pranata::access::Permission;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use time::macros::datetime;
@@ -466,6 +467,15 @@ async fn a_head_who_returns_to_another_head(pool: PgPool) {
     let some = [(sutrisno, "head"), (wagiyem, "wife")];
     let reply = void_with(&v, &death, &some).await;
     assert_asks(&reply, couple, &[sutrisno, wagiyem, budi]);
+    let kartini = &v.alone["members"][0]["id"];
+    let more = [
+        (sutrisno, "head"),
+        (wagiyem, "wife"),
+        (budi, "child"),
+        (kartini, "other"),
+    ];
+    let reply = void_with(&v, &death, &more).await;
+    assert_asks(&reply, couple, &[sutrisno, wagiyem, budi]);
     for (is, code) in [("child", "head_missing"), ("head", "head_twice")] {
         let given = [(sutrisno, is), (wagiyem, "wife"), (budi, is)];
         assert_error(&void_with(&v, &death, &given).await, "relationships", code);
@@ -688,6 +698,39 @@ async fn a_return_that_was_someone_else(pool: PgPool) {
     v.agrees().await;
 }
 
+/// November is stored while a return in December says that Wagiyem is a
+/// foreigner, so her return in November counts as one. The void of the one in
+/// December takes that back, and December counts the difference.
+#[sqlx::test]
+async fn a_return_that_an_earlier_month_was_stored_with(pool: PgPool) {
+    let mut v = Village::new(pool).await;
+    let wagiyem = &v.couple["members"][1]["id"].clone();
+    v.record("departures", &leaves(&v, wagiyem, "2026-11-05").await)
+        .await;
+    let mut home = return_of_wagiyem(&v, "2026-11-08").await;
+    home["family"]["new"]["members"][0]["citizenship"] = "wni".into();
+    v.record("arrivals", &home).await;
+    v.later(datetime!(2026-12-15 03:00 UTC)).await;
+    let family = v.family(&home["family"]["new"]["id"]).await;
+    let mut form = v.departure(&family, "2026-12-05").await;
+    form["residents"] = json!([wagiyem]);
+    let others = json!([]);
+    form["new_head"] = heads(&v, &family["id"], &family["members"][1]["id"], others).await;
+    let gone = v.record("departures", &form).await;
+    let mut form = return_of_wagiyem(&v, "2026-12-10").await;
+    form["family"]["new"]["card_number"] = "9999990101200003".into();
+    form["family"]["new"]["members"]
+        .as_array_mut()
+        .unwrap()
+        .pop();
+    let returned = v.record("arrivals", &form).await;
+    v.store_month().await;
+    v.voided(&returned).await;
+    v.voided(&gone).await;
+    let december = row("2026-12 Mawar", [4, 0, 1, 0, 1, 4]);
+    assert_eq!(v.rows().await[0], december);
+}
+
 /// Everything that may answer with people, as text.
 async fn answers(v: &Village, family: &Value) -> String {
     let mut answers = String::new();
@@ -761,7 +804,8 @@ async fn who_never_was_here_shows_nowhere(pool: PgPool) {
     let progress = "/api/admin/population/progress";
     let counts = v.h.get(progress, &v.admin).await.body;
     let mut sari = v.birth("2026-11-20").await;
-    sari["child"]["nik"] = "9999996011260001".into();
+    // It says a day later than the birth.
+    sari["child"]["nik"] = "9999996111260001".into();
     let birth = v.record("births", &sari).await;
     let mut form = v.arrival(2, "2026-11-20").await;
     form["family"]["new"]["card_number"] = NEW_CARD.into();
@@ -783,17 +827,18 @@ async fn who_never_was_here_shows_nowhere(pool: PgPool) {
         assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
     }
 
+    let death = v.death(&v.couple, 3, "2026-11-20").await;
     v.voided(&birth).await;
     let voided = v.voided(&arrival).await;
-    let stored: Vec<(String, String, bool, Option<String>)> = sqlx::query_as(
-        "SELECT name, state, entry_voided, nik FROM residents
+    let stored: Vec<(String, String, bool, Option<String>, bool)> = sqlx::query_as(
+        "SELECT name, state, entry_voided, nik, nik_mismatch FROM residents
          WHERE id = ANY($1) ORDER BY name",
     )
     .bind(vec![uuid(&sari), uuid(&tini)])
     .fetch_all(&v.h.pool)
     .await
     .unwrap();
-    let gone = |name: &str| (name.to_owned(), "left".to_owned(), true, None);
+    let gone = |name: &str| (name.to_owned(), "left".to_owned(), true, None, false);
     assert_eq!(stored, [gone("Sari"), gone("Tini")]);
     let answers = answers(&v, family).await;
     for hidden in ["Tini", "Sari", NEWCOMER, NEW_CARD] {
@@ -804,7 +849,25 @@ async fn who_never_was_here_shows_nowhere(pool: PgPool) {
             assert_problem(&reply, StatusCode::NOT_FOUND, "resident_not_found");
         }
     }
+    let reply = v.send("deaths", &death).await;
+    assert_problem(&reply, StatusCode::NOT_FOUND, "resident_not_found");
     assert_eq!(v.h.get(progress, &v.admin).await.body, counts);
+
+    // Nor is she among those whose number a search confirms.
+    let reader = v.h.session(&[Permission::ResidentRead]).await;
+    let find = json!({"filter": {"text": CARD}});
+    v.h.post(&format!("{FAMILIES}/search"), &reader, find).await;
+    let confirmed: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT resident_ids FROM audit_entries
+         WHERE summary = 'Matched the number of a family in a search'",
+    )
+    .fetch_one(&v.h.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        confirmed,
+        [0, 1, 2].map(|n| uuid(&v.couple["members"][n]["id"]))
+    );
 
     // Only the change still tells of them.
     let person = &voided["people"][0];

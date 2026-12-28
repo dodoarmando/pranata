@@ -314,7 +314,11 @@ impl Village {
         let mut counts = Vec::new();
         for month in months {
             let end = month.month.last_day();
-            let mut families = stored.book.clone();
+            let mut families: BTreeMap<Uuid, Uuid> = stored
+                .book
+                .values()
+                .map(|row| (row.resident, row.family))
+                .collect();
             for place in stored.places.iter().filter(|place| place.on <= end) {
                 if place.active {
                     families.insert(place.resident, place.family);
@@ -365,9 +369,16 @@ impl Village {
     /// The rows that say where everyone was since the last stored month.
     async fn stored(&self) -> Stored {
         let pool = &self.h.pool;
-        let book: Vec<(Uuid, Uuid)> = sqlx::query_as(
-            "SELECT resident_id, family_id FROM recap_people
-             WHERE month = (SELECT max(month) FROM recap_months)",
+        let book: Vec<BookRow> = sqlx::query_as(
+            "SELECT p.resident_id AS resident, p.family_id AS family, (
+                 SELECT max(CASE WHEN c.void_counted_in IS NULL THEN c.seq ELSE c.void_seq END)
+                 FROM population_change_residents r
+                 JOIN population_changes c ON c.id = r.change_id
+                 WHERE r.resident_id = p.resident_id AND c.counted_in IS NOT NULL
+                   AND (r.family_before, r.state_before)
+                       IS DISTINCT FROM (r.family_after, r.state_after)
+             ) AS seq
+             FROM recap_people p WHERE p.month = (SELECT max(month) FROM recap_months)",
         )
         .fetch_all(pool)
         .await
@@ -413,7 +424,7 @@ impl Village {
         .await
         .unwrap();
         Stored {
-            book: book.into_iter().collect(),
+            book: book.into_iter().map(|row| (row.resident, row)).collect(),
             places,
             rts,
             now: now.into_iter().collect(),
@@ -461,15 +472,24 @@ impl Village {
 /// Where everyone was, as the changes say it, each in the order in which it was
 /// recorded.
 struct Stored {
-    /// The Family of everyone in the last stored month, which is the Baseline
-    /// until another one is.
-    book: BTreeMap<Uuid, Uuid>,
+    /// Everyone in the last stored month, which is the Baseline until another
+    /// one is.
+    book: BTreeMap<Uuid, BookRow>,
     places: Vec<PlaceRow>,
     rts: Vec<RtRow>,
     /// The RT of each Family today.
     now: BTreeMap<Uuid, Uuid>,
     /// Of each RT.
     hamlets: BTreeMap<Uuid, Uuid>,
+}
+
+/// Someone was in a Family at the end of the last stored month.
+#[derive(sqlx::FromRow)]
+struct BookRow {
+    resident: Uuid,
+    family: Uuid,
+    /// Of what brought them there. None when they were there at the Baseline.
+    seq: Option<i64>,
 }
 
 /// Someone came to a Family, or left the Village out of it.
@@ -505,17 +525,20 @@ impl Stored {
             .filter(|place| place.resident == resident);
         // The dates of one person follow the order, so this is their last one.
         let came = places.clone().rfind(|place| place.on <= end);
-        // The stored month is before all of them.
-        let (seq, from) = came.map_or((i64::MIN, Date::MIN), |came| (came.seq, came.on));
-        let family = match came {
-            Some(came) => came.active.then_some(came.family),
-            None => self.book.get(&resident).copied(),
+        let there = match came {
+            Some(came) => came.active.then_some((came.family, came.seq, came.on)),
+            // The stored month is before all of them. What it counted may have
+            // been recorded after something that an open month counts.
+            None => self
+                .book
+                .get(&resident)
+                .map(|row| (row.family, row.seq.unwrap_or(i64::MIN), Date::MIN)),
         };
-        let Some(family) = family else {
+        let Some((family, seq, from)) = there else {
             return BTreeSet::new();
         };
         let until = places
-            .find(|place| place.seq > seq)
+            .find(|place| came.is_none_or(|came| place.seq > came.seq))
             .map_or(Date::MAX, |left| left.on);
 
         let rows: Vec<&RtRow> = self.rts.iter().filter(|row| row.family == family).collect();
