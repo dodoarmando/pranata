@@ -465,16 +465,20 @@ pub(in crate::population) async fn whole(
     })
 }
 
-/// The Family a Resident belongs to.
+/// The Family a Resident belongs to. Someone whose entry was voided is not
+/// found.
 pub(in crate::population) async fn family_of(
     conn: &mut PgConnection,
     id: ResidentId,
 ) -> Result<FamilyId, ApiError> {
-    let family = sqlx::query_scalar!("SELECT family_id FROM residents WHERE id = $1", id.0)
-        .fetch_optional(conn)
-        .await
-        .context("reading the resident's family")?
-        .ok_or_else(resident_not_found)?;
+    let family = sqlx::query_scalar!(
+        "SELECT family_id FROM residents WHERE id = $1 AND NOT entry_voided",
+        id.0
+    )
+    .fetch_optional(conn)
+    .await
+    .context("reading the resident's family")?
+    .ok_or_else(resident_not_found)?;
     Ok(FamilyId(family))
 }
 
@@ -516,7 +520,8 @@ pub async fn reveal_resident(
     let numbers = sqlx::query_as!(
         ResidentNumbers,
         "SELECT r.nik, f.card_number
-         FROM residents r JOIN families f ON f.id = r.family_id WHERE r.id = $1",
+         FROM residents r JOIN families f ON f.id = r.family_id
+         WHERE r.id = $1 AND NOT r.entry_voided",
         id.0
     )
     .fetch_optional(&mut *tx)

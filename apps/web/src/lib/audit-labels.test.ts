@@ -439,6 +439,40 @@ const EXAMPLES: Record<
 	"{} position {}": [
 		["position", "Deactivated position Kaur Umum", "Jabatan Kaur Umum"],
 	],
+	"Voided a birth": [
+		["population_change", "Voided a birth", "Catatan kelahiran, dibatalkan"],
+	],
+	"Voided a death": [
+		["population_change", "Voided a death", "Catatan kematian, dibatalkan"],
+	],
+	"Voided a departure": [
+		[
+			"population_change",
+			"Voided a departure",
+			"Catatan kepindahan, dibatalkan",
+		],
+	],
+	"Voided a split or join": [
+		[
+			"population_change",
+			"Voided a split or join",
+			"Catatan pisah atau gabung keluarga, dibatalkan",
+		],
+	],
+	"Voided an arrival": [
+		[
+			"population_change",
+			"Voided an arrival",
+			"Catatan kedatangan, dibatalkan",
+		],
+	],
+	"Voided an internal move": [
+		[
+			"population_change",
+			"Voided an internal move",
+			"Catatan pindah RT, dibatalkan",
+		],
+	],
 	"{} reordered": [
 		["quick_link", "Quick links reordered", "Urutan tautan cepat"],
 		["region_unit", "Hamlets reordered", "Urutan wilayah"],

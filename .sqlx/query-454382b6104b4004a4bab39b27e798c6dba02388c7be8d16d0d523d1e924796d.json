@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT r.nik, f.card_number\n         FROM residents r JOIN families f ON f.id = r.family_id WHERE r.id = $1",
+  "query": "SELECT r.nik, f.card_number\n         FROM residents r JOIN families f ON f.id = r.family_id\n         WHERE r.id = $1 AND NOT r.entry_voided",
   "describe": {
     "columns": [
       {
@@ -36,5 +36,5 @@
       true
     ]
   },
-  "hash": "9e65cc37637c4e6dd79fe87ab349ab6a4165b092f0648a2a0bbb97b2f9173984"
+  "hash": "454382b6104b4004a4bab39b27e798c6dba02388c7be8d16d0d523d1e924796d"
 }

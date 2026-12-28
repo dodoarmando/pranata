@@ -11,6 +11,11 @@ import type { Standing } from './standing';
 export interface ChangedPerson {
   after: Standing;
   before?: Standing | null;
+  /**
+     * The change that first recorded them was voided. Only their changes still
+     * tell of them; every other operation answers as if they were not recorded.
+     */
+  entry_voided: boolean;
   id: ResidentId;
   /** As it is recorded now. */
   name: string;

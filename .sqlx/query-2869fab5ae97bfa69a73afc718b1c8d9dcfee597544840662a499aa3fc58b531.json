@@ -1,0 +1,56 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, c.seq, c.happened_on\n         FROM population_changes c\n         WHERE c.voided_at IS NULL AND c.seq > $1 AND (\n             EXISTS (\n                 SELECT 1 FROM population_change_residents r\n                 WHERE r.change_id = c.id\n                   AND (r.family_before = ANY($3) OR r.family_after = ANY($3)\n                        OR (r.resident_id = ANY($2)\n                            AND (r.family_before, r.state_before, r.relationship_before)\n                                IS DISTINCT FROM\n                                (r.family_after, r.state_after, r.relationship_after)))\n             ) OR EXISTS (\n                 SELECT 1 FROM population_change_families f\n                 WHERE f.change_id = c.id\n                   AND (f.family_id = ANY($3)\n                        OR (f.family_id = ANY($4) AND NOT f.created AND c.kind <> $5))\n             ))\n         ORDER BY c.seq DESC\n         LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "seq",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "seq"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "happened_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "happened_on"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "UuidArray",
+        "UuidArray",
+        "UuidArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "2869fab5ae97bfa69a73afc718b1c8d9dcfee597544840662a499aa3fc58b531"
+}

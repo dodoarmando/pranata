@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, kind, happened_on, place, record_correction, recorded_at\n         FROM population_changes WHERE id = ANY($1) ORDER BY array_position($1, id)",
+  "query": "SELECT id, kind, happened_on, place, record_correction, recorded_at, voided_at,\n                void_reason\n         FROM population_changes WHERE id = ANY($1) ORDER BY array_position($1, id)",
   "describe": {
     "columns": [
       {
@@ -68,6 +68,28 @@
             "name": "recorded_at"
           }
         }
+      },
+      {
+        "ordinal": 6,
+        "name": "voided_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "voided_at"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "void_reason",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "population_changes",
+            "name": "void_reason"
+          }
+        }
       }
     ],
     "parameters": {
@@ -81,8 +103,10 @@
       false,
       true,
       false,
-      false
+      false,
+      true,
+      true
     ]
   },
-  "hash": "d091520f1a26c8fe985a3a16eb6945e60d7c93127c51e432a94eb8a6a7190276"
+  "hash": "7473077ae8f2102eccee58d1150e9476a9b46ede2c3a37bc80784f957580c276"
 }

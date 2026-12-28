@@ -1,0 +1,136 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.change_id, c.resident_id, r.name, r.entry_voided, c.family_before, c.family_after,\n                c.state_before, c.state_after, c.relationship_before, c.relationship_after\n         FROM population_change_residents c\n         JOIN residents r ON r.id = c.resident_id\n         WHERE c.change_id = ANY($1)\n         ORDER BY c.change_id, r.family_id, r.position, r.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "change_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "population_change_residents",
+            "name": "change_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "resident_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "population_change_residents",
+            "name": "resident_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "entry_voided",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "entry_voided"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "family_before",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "population_change_residents",
+            "name": "family_before"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "family_after",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "population_change_residents",
+            "name": "family_after"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "state_before",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "population_change_residents",
+            "name": "state_before"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "state_after",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "population_change_residents",
+            "name": "state_after"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "relationship_before",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "population_change_residents",
+            "name": "relationship_before"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "relationship_after",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "population_change_residents",
+            "name": "relationship_after"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "6e9291b4b2d06de8acdcef5c4ef765cce72bf8c9ea35df27fc3e516ac9039f55"
+}

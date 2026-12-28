@@ -57,7 +57,8 @@ import type {
   ResidentPage,
   ResidentSearch,
   RtCheckInput,
-  TransferInput
+  TransferInput,
+  VoidInput
 } from '../model';
 
 import { apiFetch } from '../../fetcher';
@@ -1106,7 +1107,93 @@ export function useGetChange<TData = Awaited<ReturnType<typeof getChange>>, TErr
 
 
 
-export const getCreateFamilyUrl = () => {
+export const getVoidChangeUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/population/changes/${id}/void`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `change_not_found`; 409 `population_not_locked`,
+ * `already_voided`, `newer_change` or `relationships_needed`; 422
+ * `validation_failed`.
+ * @summary Void a change that was wrong. It puts back what the change did, the newest
+first, and the change stays recorded with the reason.
+ */
+export const voidChange = async (id: string,
+    voidInput: VoidInput, options?: Parameters<typeof apiFetch>[1]): Promise<ChangeDetail> => {
+
+  return apiFetch<ChangeDetail>(getVoidChangeUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(voidInput)
+  }
+);}
+
+
+
+
+
+export const getVoidChangeMutationKey = () => ['voidChange'] as const;
+
+export const getVoidChangeMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof voidChange>>, TError,VoidChangeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof voidChange>>, TError,VoidChangeMutationVariables, TContext> => {
+
+const mutationKey = getVoidChangeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof voidChange>>, VoidChangeMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  voidChange(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type VoidChangeMutationResult = NonNullable<Awaited<ReturnType<typeof voidChange>>>
+    export type VoidChangeMutationBody = BodyType<VoidInput>
+    export type VoidChangeMutationError = ErrorType<Problem>
+    export type VoidChangeMutationVariables = {id: string;data: BodyType<VoidInput>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `change_not_found`; 409 `population_not_locked`,
+ * `already_voided`, `newer_change` or `relationships_needed`; 422
+ * `validation_failed`.
+ * @summary Void a change that was wrong. It puts back what the change did, the newest
+first, and the change stays recorded with the reason.
+ */
+export const useVoidChange = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof voidChange>>, TError,VoidChangeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof voidChange>>,
+        TError,
+        VoidChangeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getVoidChangeMutationOptions(options), queryClient);
+    }
+    export const getCreateFamilyUrl = () => {
 
 
 

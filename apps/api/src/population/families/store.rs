@@ -47,7 +47,8 @@ fn known<S, T>(
     value
 }
 
-/// A Family and everyone recorded in it. The Family is read first, so a
+/// A Family and everyone recorded in it, without those whose entry was voided:
+/// nothing but their changes tells of them. The Family is read first, so a
 /// change in between shows as an older `updated_at`, which no save accepts.
 pub(in crate::population) async fn read(
     conn: &mut PgConnection,
@@ -67,7 +68,7 @@ pub(in crate::population) async fn read(
         "SELECT id, position, state, nik, nik_mismatch, name, sex, relationship, birth_date,
                 birth_place, citizenship, religion, education, occupation, marital_status, reads,
                 father_name, mother_name, notes, sex_corrected_on, citizenship_corrected_on
-         FROM residents WHERE family_id = $1 ORDER BY position, id",
+         FROM residents WHERE family_id = $1 AND NOT entry_voided ORDER BY position, id",
         id.0
     )
     .fetch_all(conn)
@@ -277,7 +278,7 @@ pub(super) fn numbered<T>(members: &[T]) -> impl Iterator<Item = (usize, i16, &T
 }
 
 /// Append an entry about a Family. The summary never says whose (D-69).
-pub(super) async fn record_family(
+pub(in crate::population) async fn record_family(
     conn: &mut PgConnection,
     actor: UserId,
     action: AuditAction,

@@ -16,8 +16,7 @@ use crate::{
     ids::{ChangeId, FamilyId, ResidentId},
     population::{
         FamilyRef, Place, day,
-        families::{ResidentState, refs, snapshot},
-        lists::Relationship,
+        families::{refs, snapshot},
         places,
         recap::{ChangeKind, Month},
         search::on_page,
@@ -45,6 +44,17 @@ pub struct ChangeDetail {
     pub people: Vec<ChangedPerson>,
     /// Every Family someone was in before or after it.
     pub families: Vec<ChangedFamily>,
+    /// `null` while the change stands.
+    pub voided: Option<ChangeVoid>,
+}
+
+/// That a change was wrong. What it did is put back, and it stays recorded.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ChangeVoid {
+    #[serde(with = "time::serde::rfc3339")]
+    #[schema(value_type = String, format = DateTime)]
+    pub at: OffsetDateTime,
+    pub reason: String,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -55,6 +65,9 @@ pub struct ChangedPerson {
     /// `null` for someone who was never recorded before.
     pub before: Option<Standing>,
     pub after: Standing,
+    /// The change that first recorded them was voided. Only their changes still
+    /// tell of them; every other operation answers as if they were not recorded.
+    pub entry_voided: bool,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -172,7 +185,8 @@ pub(super) async fn detail(
 /// `changes` as the screens show them, in the order given.
 async fn details(conn: &mut PgConnection, changes: &[Uuid]) -> anyhow::Result<Vec<ChangeDetail>> {
     let rows = sqlx::query!(
-        "SELECT id, kind, happened_on, place, record_correction, recorded_at
+        "SELECT id, kind, happened_on, place, record_correction, recorded_at, voided_at,
+                void_reason
          FROM population_changes WHERE id = ANY($1) ORDER BY array_position($1, id)",
         changes
     )
@@ -192,6 +206,10 @@ async fn details(conn: &mut PgConnection, changes: &[Uuid]) -> anyhow::Result<Ve
                 recorded_at: row.recorded_at,
                 people: people.remove(&row.id).unwrap_or_default(),
                 families: families.remove(&row.id).unwrap_or_default(),
+                voided: row
+                    .voided_at
+                    .zip(row.void_reason)
+                    .map(|(at, reason)| ChangeVoid { at, reason }),
             })
         })
         .collect()
@@ -203,7 +221,7 @@ async fn changed_people(
     changes: &[Uuid],
 ) -> anyhow::Result<HashMap<Uuid, Vec<ChangedPerson>>> {
     let rows = sqlx::query!(
-        "SELECT c.change_id, c.resident_id, r.name, c.family_before, c.family_after,
+        "SELECT c.change_id, c.resident_id, r.name, r.entry_voided, c.family_before, c.family_after,
                 c.state_before, c.state_after, c.relationship_before, c.relationship_after
          FROM population_change_residents c
          JOIN residents r ON r.id = c.resident_id
@@ -214,22 +232,13 @@ async fn changed_people(
     .fetch_all(conn)
     .await
     .context("reading whom the changes concern")?;
-    let standing = |family: Uuid, state: &str, relationship: &str| -> anyhow::Result<Standing> {
-        Ok(Standing {
-            family: FamilyId(family),
-            state: ResidentState::from_db(state)?,
-            relationship: Relationship::from_word(relationship).unwrap_or(Relationship::Other),
-        })
-    };
     let mut people: HashMap<Uuid, Vec<ChangedPerson>> = HashMap::new();
     for row in rows {
-        let before = (row.family_before, row.state_before, row.relationship_before);
-        let before = match before {
-            (Some(family), Some(state), Some(relationship)) => {
-                Some(standing(family, &state, &relationship)?)
-            }
-            _ => None,
-        };
+        let before = Standing::before(
+            row.family_before,
+            row.state_before.as_deref(),
+            row.relationship_before.as_deref(),
+        )?;
         people
             .entry(row.change_id)
             .or_default()
@@ -237,7 +246,12 @@ async fn changed_people(
                 id: ResidentId(row.resident_id),
                 name: row.name,
                 before,
-                after: standing(row.family_after, &row.state_after, &row.relationship_after)?,
+                after: Standing::from_db(
+                    row.family_after,
+                    &row.state_after,
+                    &row.relationship_after,
+                )?,
+                entry_voided: row.entry_voided,
             });
     }
     Ok(people)

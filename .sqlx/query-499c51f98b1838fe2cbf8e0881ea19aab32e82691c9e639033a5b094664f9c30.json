@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE residents SET nik_mismatch = $2 WHERE id = $1 AND nik_mismatch <> $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "499c51f98b1838fe2cbf8e0881ea19aab32e82691c9e639033a5b094664f9c30"
+}

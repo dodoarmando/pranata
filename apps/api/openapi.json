@@ -8640,6 +8640,132 @@
 				]
 			}
 		},
+		"/api/admin/population/changes/{id}/void": {
+			"post": {
+				"tags": ["population"],
+				"summary": "Void a change that was wrong. It puts back what the change did, the newest\nfirst, and the change stays recorded with the reason.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch` or\n`permission_denied`; 404 `change_not_found`; 409 `population_not_locked`,\n`already_voided`, `newer_change` or `relationships_needed`; 422\n`validation_failed`.",
+				"operationId": "voidChange",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"description": "Change id",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/VoidInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The voided change",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ChangeDetail"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), or the Role lacks resident.write (code permission_denied)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such change (code change_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Baseline is not locked (code population_not_locked), the change is voided already (code already_voided), a later one has to be voided first (code newer_change, about that change), or people would live in a Family without one head (code relationships_needed, about them and their Families; send what each of them is from now on in relationships)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Invalid fields (code validation_failed; field reason, codes required, text_too_long, number_in_text; field rt_id, code rt_inactive, for an RT that people would return to; field relationships, codes head_missing, head_twice, and invalid when nobody was asked about)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/population/families": {
 			"post": {
 				"tags": ["population"],
@@ -17617,6 +17743,17 @@
 					"recorded_at": {
 						"type": "string",
 						"format": "date-time"
+					},
+					"voided": {
+						"oneOf": [
+							{
+								"$ref": "#/components/schemas/ChangeVoid",
+								"description": "`null` while the change stands."
+							},
+							{
+								"type": "null"
+							}
+						]
 					}
 				}
 			},
@@ -17731,6 +17868,20 @@
 				},
 				"additionalProperties": false
 			},
+			"ChangeVoid": {
+				"type": "object",
+				"description": "That a change was wrong. What it did is put back, and it stays recorded.",
+				"required": ["at", "reason"],
+				"properties": {
+					"at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"reason": {
+						"type": "string"
+					}
+				}
+			},
 			"ChangedFamily": {
 				"type": "object",
 				"required": ["family", "created"],
@@ -17769,7 +17920,7 @@
 			},
 			"ChangedPerson": {
 				"type": "object",
-				"required": ["id", "name", "after"],
+				"required": ["id", "name", "after", "entry_voided"],
 				"properties": {
 					"after": {
 						"$ref": "#/components/schemas/Standing"
@@ -17784,6 +17935,10 @@
 								"type": "null"
 							}
 						]
+					},
+					"entry_voided": {
+						"type": "boolean",
+						"description": "The change that first recorded them was voided. Only their changes still\ntell of them; every other operation answers as if they were not recorded."
 					},
 					"id": {
 						"$ref": "#/components/schemas/ResidentId"
@@ -25154,6 +25309,24 @@
 						"type": "string",
 						"format": "date-time",
 						"description": "Opaque value; send back exactly as received."
+					}
+				},
+				"additionalProperties": false
+			},
+			"VoidInput": {
+				"type": "object",
+				"required": ["reason"],
+				"properties": {
+					"reason": {
+						"type": "string",
+						"description": "1 to 500 characters. It may hold no NIK or family card number, and shows\nonly with the change."
+					},
+					"relationships": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/NewRelationship"
+						},
+						"description": "Only after 409 `relationships_needed`: what each of the people it is\nabout is from now on, one head in each Family."
 					}
 				},
 				"additionalProperties": false

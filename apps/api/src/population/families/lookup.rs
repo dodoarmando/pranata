@@ -132,6 +132,7 @@ pub async fn lookup(db: &PgPool, input: LookupInput) -> Result<LookupResult, Api
            UNION ALL
            SELECT 3, family_id, id, name, state FROM residents
            WHERE pranata_unaccent(lower(name)) = pranata_unaccent(lower($3)) AND birth_date = $4
+             AND NOT entry_voided
            ORDER BY 1, 2, 3"#,
         number(&input.card_number),
         number(&input.nik),
