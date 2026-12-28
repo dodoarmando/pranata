@@ -809,6 +809,9 @@ async fn a_scope_that_is_no_hamlet_or_rt_is_refused(pool: PgPool) {
     for body in [
         json!({}),
         json!({"scope": {"kind": "rw", "id": Uuid::nil()}}),
+        // An id that a scope does not take must not widen it to the Village.
+        json!({"scope": {"kind": "village", "id": h.rt(1, 1).await}}),
+        json!({"scope": {"kind": "rt", "id": h.rt(1, 1).await, "hamlet": Uuid::nil()}}),
     ] {
         let reply = h.post(REGISTER, &admin, body).await;
         assert_problem(&reply, StatusCode::BAD_REQUEST, "invalid_json");
