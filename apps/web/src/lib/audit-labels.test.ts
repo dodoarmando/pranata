@@ -280,6 +280,13 @@ const EXAMPLES: Record<
 	"Printed a Resident Register": [
 		["population_print", "Printed a Resident Register", "Buku induk penduduk"],
 	],
+	"Printed a Temporary Stay Register": [
+		[
+			"population_print",
+			"Printed a Temporary Stay Register",
+			"Buku penduduk sementara",
+		],
+	],
 	"Printed a Mutation Register": [
 		["population_print", "Printed a Mutation Register", "Buku mutasi penduduk"],
 	],
@@ -298,6 +305,19 @@ const EXAMPLES: Record<
 	],
 	"Recorded a departure": [
 		["population_change", "Recorded a departure", "Catatan kepindahan"],
+	],
+	"Recorded a temporary stay": [
+		["temporary_stay", "Recorded a temporary stay", "Penduduk sementara"],
+	],
+	"Corrected a temporary stay": [
+		["temporary_stay", "Corrected a temporary stay", "Penduduk sementara"],
+	],
+	"Ended a temporary stay": [
+		[
+			"temporary_stay",
+			"Ended a temporary stay",
+			"Penduduk sementara, sudah pergi",
+		],
 	],
 	"Recorded a split or join": [
 		[
@@ -333,6 +353,13 @@ const EXAMPLES: Record<
 			"media_asset",
 			"Retried processing of sawah.jpg",
 			"Hasil olahan berkas sawah.jpg",
+		],
+	],
+	"Revealed the number of a temporary stay": [
+		[
+			"temporary_stay",
+			"Revealed the number of a temporary stay",
+			"Penduduk sementara",
 		],
 	],
 	"Revealed the numbers of a family": [
@@ -472,6 +499,13 @@ const EXAMPLES: Record<
 			"population_change",
 			"Voided a departure",
 			"Catatan kepindahan, dibatalkan",
+		],
+	],
+	"Voided a temporary stay": [
+		[
+			"temporary_stay",
+			"Voided a temporary stay",
+			"Penduduk sementara, dibatalkan",
 		],
 	],
 	"Voided a split or join": [

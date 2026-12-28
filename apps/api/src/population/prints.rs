@@ -100,6 +100,7 @@ pub async fn record_print(
         "monthly_recap" => "Printed a Monthly Recap",
         "mutation_register" => "Printed a Mutation Register",
         "resident_register" => "Printed a Resident Register",
+        "stay_register" => "Printed a Temporary Stay Register",
         other => anyhow::bail!("no summary for the print {other}"),
     };
     let mut changes = print.filter;

@@ -7,6 +7,7 @@ use std::collections::HashMap;
 
 use anyhow::Context;
 use serde::{Deserialize, Deserializer, Serialize};
+use sha2::{Digest, Sha256};
 use sqlx::PgConnection;
 use time::{Date, format_description::well_known::Iso8601};
 use utoipa::ToSchema;
@@ -30,6 +31,7 @@ pub mod progress;
 pub mod recap;
 pub mod search;
 pub mod state;
+pub mod stays;
 
 use lists::{Citizenship, Sex};
 
@@ -65,6 +67,12 @@ pub struct Counted {
     pub hamlet: Uuid,
     pub sex: Sex,
     pub citizenship: Citizenship,
+}
+
+/// What tells a repeated save from another one with the same id.
+fn digest(content: &impl Serialize) -> anyhow::Result<Vec<u8>> {
+    let content = serde_json::to_vec(content).context("serializing a save")?;
+    Ok(Sha256::digest(content).to_vec())
 }
 
 /// A `YYYY-MM-DD` of a request.

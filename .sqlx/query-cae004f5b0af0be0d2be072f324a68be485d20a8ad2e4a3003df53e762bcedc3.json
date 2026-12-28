@@ -1,0 +1,256 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, name, sex, identity_number, birth_place, birth_date, age, occupation,\n                nationality, country_of_origin, came_from, purpose, host_name, host_address,\n                arrived_on, left_on, notes, updated_at, voided_at, void_reason\n         FROM temporary_stays WHERE id = ANY($1) ORDER BY array_position($1, id)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "temporary_stays",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "temporary_stays",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "sex",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "temporary_stays",
+            "name": "sex"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "identity_number",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "temporary_stays",
+            "name": "identity_number"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "birth_place",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "temporary_stays",
+            "name": "birth_place"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "birth_date",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "temporary_stays",
+            "name": "birth_date"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "age",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "temporary_stays",
+            "name": "age"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "occupation",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "temporary_stays",
+            "name": "occupation"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "nationality",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "temporary_stays",
+            "name": "nationality"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "country_of_origin",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "temporary_stays",
+            "name": "country_of_origin"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "came_from",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "temporary_stays",
+            "name": "came_from"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "purpose",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "temporary_stays",
+            "name": "purpose"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "host_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "temporary_stays",
+            "name": "host_name"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "host_address",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "temporary_stays",
+            "name": "host_address"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "arrived_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "temporary_stays",
+            "name": "arrived_on"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "left_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "temporary_stays",
+            "name": "left_on"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "notes",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "temporary_stays",
+            "name": "notes"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "temporary_stays",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
+        "name": "voided_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "temporary_stays",
+            "name": "voided_at"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
+        "name": "void_reason",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "temporary_stays",
+            "name": "void_reason"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "cae004f5b0af0be0d2be072f324a68be485d20a8ad2e4a3003df53e762bcedc3"
+}

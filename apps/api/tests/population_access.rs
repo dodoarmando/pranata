@@ -63,6 +63,14 @@ const REQUIRED: &[(&str, Permission)] = &[
     ("closeMonth", Permission::ResidentWrite),
     ("reopenMonth", Permission::ResidentWrite),
     ("sendMonth", Permission::ResidentWrite),
+    ("createStay", Permission::ResidentWrite),
+    ("updateStay", Permission::ResidentWrite),
+    ("listStays", Permission::ResidentRead),
+    ("getStay", Permission::ResidentRead),
+    ("revealStay", Permission::ResidentSensitive),
+    ("endStay", Permission::ResidentWrite),
+    ("voidStay", Permission::ResidentWrite),
+    ("printStayRegister", Permission::ResidentSensitive),
 ];
 
 /// The only operations that may answer with a full NIK or family card number
@@ -74,6 +82,8 @@ const SHOWS_NUMBERS: &[&str] = &[
     "printResidents",
     "printResidentRecord",
     "printResidentRegister",
+    "revealStay",
+    "printStayRegister",
 ];
 
 /// The operations that take a file. The one sent holds the example Family,
@@ -242,10 +252,40 @@ async fn request(h: &Harness, operation: &str, stored: &Stored) -> (Value, Value
             };
             (Value::Null, body)
         }
+        "createStay" | "updateStay" | "listStays" | "getStay" | "revealStay" | "endStay"
+        | "voidStay" | "printStayRegister" => stay_request(h, operation).await,
         _ => {
             h.lock_baseline().await;
             change_request(h, operation, stored).await
         }
+    }
+}
+
+/// As [`request`], for the operations on Temporary Stays: a guest shows the NIK of
+/// Sutrisno.
+async fn stay_request(h: &Harness, operation: &str) -> (Value, Value) {
+    let mut stay = json!({
+        "id": Uuid::new_v4(), "name": "Bejo", "sex": "male", "identity_number": SUTRISNO,
+        "age": 34, "nationality": "wni", "host_name": "Wagiyem", "arrived_on": "2026-11-20",
+    });
+    if operation == "createStay" {
+        return (Value::Null, stay);
+    }
+    let path = "/api/admin/population/stays";
+    let saved = h.post(path, &h.admin().await, stay.clone()).await;
+    assert_eq!(saved.status, StatusCode::CREATED, "{}", saved.body);
+    let id = stay["id"].clone();
+    match operation {
+        "updateStay" => {
+            stay["updated_at"] = saved.body["updated_at"].clone();
+            stay["name"] = "Bejo Santoso".into();
+            (id, stay)
+        }
+        "listStays" => (Value::Null, json!({"filter": {"text": "Bejo"}})),
+        "endStay" => (id, json!({"left_on": "2026-11-21"})),
+        "voidStay" => (id, json!({"reason": "Salah catat"})),
+        "printStayRegister" => (Value::Null, json!({"year": 2026})),
+        _ => (id, json!({})),
     }
 }
 
@@ -562,6 +602,7 @@ async fn full_numbers_come_only_from_a_reveal(pool: PgPool) {
             "DELETE FROM recap_months",
             "DELETE FROM residents",
             "DELETE FROM families",
+            "DELETE FROM temporary_stays",
         ] {
             sqlx::query(statement).execute(&mut *tx).await.unwrap();
         }

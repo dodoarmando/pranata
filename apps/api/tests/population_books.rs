@@ -9,7 +9,7 @@ use common::{assert_golden, pdf_text};
 use population_harness::{
     CARD, Harness, Reply, SUTRISNO, Session, WAGIYEM, assert_problem, invented_village,
     locked::{Village, corrected, founding, into_family, moving, person},
-    prints, text_of,
+    office, prints, tenure, text_of,
 };
 use pranata::{
     access::Permission,
@@ -39,31 +39,6 @@ fn people(four: &Value) -> usize {
     let columns = four.as_object().unwrap().values();
     let sum: i64 = columns.map(|count| count.as_i64().unwrap()).sum();
     sum.try_into().unwrap()
-}
-
-/// An Official in a Position, which is made unless it is the village head's.
-/// Answers with the Tenure.
-async fn tenure(h: &Harness, position: &str, name: &str, kind: &str) -> Uuid {
-    sqlx::query(
-        "INSERT INTO positions (kind, name, position) SELECT 'other', $1, 5
-         WHERE NOT EXISTS (SELECT 1 FROM positions WHERE name = $1)",
-    )
-    .bind(position)
-    .execute(&h.pool)
-    .await
-    .unwrap();
-    sqlx::query_scalar(
-        "WITH official AS (INSERT INTO officials (name) VALUES ($2) RETURNING id)
-         INSERT INTO tenures (position_id, official_id, kind, starts_on)
-         SELECT p.id, official.id, $3, '2026-01-01' FROM positions p, official WHERE p.name = $1
-         RETURNING id",
-    )
-    .bind(position)
-    .bind(name)
-    .bind(kind)
-    .fetch_one(&h.pool)
-    .await
-    .unwrap()
 }
 
 /// Two people from Siak, one of them a foreigner, found a Family in Mawar.
@@ -146,12 +121,6 @@ async fn december(pool: PgPool) -> Village {
     let budi = &split["target"]["new"]["id"];
     corrected(&v, budi, |form| form["members"][0]["sex"] = "female".into()).await;
     v
-}
-
-/// Whoever is asked to sign, in every golden text.
-async fn office(h: &Harness) {
-    tenure(h, "Kepala Desa", "Sri Contohwati", "definitive").await;
-    tenure(h, "Sekretaris Desa", "Bagus Teladan", "definitive").await;
 }
 
 #[sqlx::test]

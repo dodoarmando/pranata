@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id FROM temporary_stays\n         WHERE arrived_on BETWEEN $1 AND $2 AND voided_at IS NULL\n         ORDER BY arrived_on, seq",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "temporary_stays",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "bb9d9a41db4d708bd513f709393e17dc96ea142cf5c6ba7080aba92e1d2d81f5"
+}

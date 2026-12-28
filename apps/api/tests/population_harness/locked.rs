@@ -30,6 +30,9 @@ pub const MONTHS: &str = "/api/admin/population/months";
 /// The table that a change leaves an entry in, whatever becomes of the rest.
 pub const AUDIT_LOG: &str = "audit_entries";
 
+/// The table of Temporary Stays, which no count looks at.
+pub const STAYS_TABLE: &str = "temporary_stays";
+
 /// The start of a query: what the months count since the Baseline, stored ones
 /// included, each with the day from which it does. That is a change that stands
 /// or that a stored month counted, and the void of one that a stored month
@@ -487,6 +490,7 @@ impl Village {
             "recap_months",
             "recap_people",
             "recap_prints",
+            STAYS_TABLE,
             AUDIT_LOG,
         ]
         .map(|table| {

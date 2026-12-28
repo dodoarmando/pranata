@@ -1,5 +1,6 @@
 //! NIK and family card numbers (D-68, D-72): how they are read, hidden and
-//! compared with what was typed.
+//! compared with what was typed. The identity number of a Temporary Stay is
+//! hidden like them (D-83).
 
 use time::{Date, Month};
 
@@ -51,6 +52,47 @@ impl Number16 {
 }
 
 impl std::fmt::Debug for Number16 {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.masked())
+    }
+}
+
+/// The number of whatever document the guest of a Temporary Stay showed: a NIK,
+/// a passport or another. Debug prints it masked, as [`Number16`] does.
+#[derive(Clone, PartialEq, Eq)]
+pub struct IdentityNumber(String);
+
+impl IdentityNumber {
+    /// Capitals and digits without the spaces in between. `None` unless that
+    /// leaves 5 to 20 ASCII letters and digits.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let number: String = text
+            .chars()
+            .filter(|sign| !sign.is_whitespace())
+            .map(|sign| sign.to_ascii_uppercase())
+            .collect();
+        ((5..=20).contains(&number.len()) && number.bytes().all(|b| b.is_ascii_alphanumeric()))
+            .then_some(Self(number))
+    }
+
+    /// The full number: for storing it, and for a reveal or a print.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// The first six signs, with the rest hidden. A number that has no more than
+    /// those shows two.
+    #[must_use]
+    pub fn masked(&self) -> String {
+        let visible = if self.0.len() > VISIBLE { VISIBLE } else { 2 };
+        let hidden = "•".repeat(self.0.len() - visible);
+        format!("{}{hidden}", &self.0[..visible])
+    }
+}
+
+impl std::fmt::Debug for IdentityNumber {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&self.masked())
     }
@@ -176,6 +218,24 @@ mod tests {
         assert_eq!(nik.as_str(), "9999991203800001");
         assert_eq!(nik.masked(), "999999••••••••••");
         assert_eq!(format!("{nik:?}"), "999999••••••••••");
+    }
+
+    #[test]
+    fn an_identity_number_is_letters_and_digits_and_never_shows_whole() {
+        for (typed, number, masked) in [
+            (" 99a 123 4567 ", "99A1234567", "99A123••••"),
+            ("99A45", "99A45", "99•••"),
+            ("99A456", "99A456", "99••••"),
+            ("99A4567", "99A4567", "99A456•"),
+        ] {
+            let identity = IdentityNumber::parse(typed).unwrap();
+            assert_eq!(identity.as_str(), number);
+            assert_eq!(identity.masked(), masked);
+            assert_eq!(format!("{identity:?}"), masked);
+        }
+        for text in ["99A4", "99A456789012345678901", "99-12345", "99É12345", ""] {
+            assert!(IdentityNumber::parse(text).is_none(), "{text}");
+        }
     }
 
     #[test]

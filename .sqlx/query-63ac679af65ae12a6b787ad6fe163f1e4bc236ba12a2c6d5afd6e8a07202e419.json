@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id FROM temporary_stays\n          WHERE ($1::text IS NULL\n                 OR pranata_unaccent(lower(name)) %> pranata_unaccent(lower($1))\n                 OR pranata_unaccent(lower(name)) LIKE\n                    '%' || regexp_replace(pranata_unaccent(lower($1)), '([\\\\%_])', '\\\\\\1', 'g')\n                        || '%')\n            AND ($2::date IS NULL OR arrived_on BETWEEN $2 AND $3)\n            AND (NOT $4::boolean OR (left_on IS NULL AND voided_at IS NULL))\n          ORDER BY word_similarity(pranata_unaccent(lower($1)), pranata_unaccent(lower(name))) DESC,\n                   arrived_on DESC, seq DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "temporary_stays",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Date",
+        "Date",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "63ac679af65ae12a6b787ad6fe163f1e4bc236ba12a2c6d5afd6e8a07202e419"
+}

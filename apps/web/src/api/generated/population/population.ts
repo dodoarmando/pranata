@@ -33,6 +33,7 @@ import type {
   DeathInput,
   DeleteInput,
   DepartureInput,
+  EndStayInput,
   FamilyDetail,
   FamilyInput,
   FamilyPage,
@@ -63,8 +64,15 @@ import type {
   SendInput,
   SignedPaper,
   Signers,
+  StayDetail,
+  StayInput,
+  StayNumber,
+  StayPage,
+  StayRegisterInput,
+  StaySearch,
   TransferInput,
-  VoidInput
+  VoidInput,
+  VoidStayInput
 } from '../model';
 
 import { apiFetch } from '../../fetcher';
@@ -4102,3 +4110,704 @@ export function useGetPopulationStatus<TData = Awaited<ReturnType<typeof getPopu
 
 
 
+export const getCreateStayUrl = () => {
+
+
+
+
+  return `/api/admin/population/stays`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 409 `stale_write`; 422 `validation_failed`.
+ * @summary Record someone who is in the Village for a while and is no Resident of it.
+It counts in no figure, and works before the lock and after it.
+ */
+export const createStay = async (stayInput: StayInput, options?: Parameters<typeof apiFetch>[1]): Promise<StayDetail> => {
+
+  return apiFetch<StayDetail>(getCreateStayUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(stayInput)
+  }
+);}
+
+
+
+
+
+export const getCreateStayMutationKey = () => ['createStay'] as const;
+
+export const getCreateStayMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createStay>>, TError,CreateStayMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createStay>>, TError,CreateStayMutationVariables, TContext> => {
+
+const mutationKey = getCreateStayMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createStay>>, CreateStayMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createStay(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateStayMutationResult = NonNullable<Awaited<ReturnType<typeof createStay>>>
+    export type CreateStayMutationBody = BodyType<StayInput>
+    export type CreateStayMutationError = ErrorType<Problem>
+    export type CreateStayMutationVariables = {data: BodyType<StayInput>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 409 `stale_write`; 422 `validation_failed`.
+ * @summary Record someone who is in the Village for a while and is no Resident of it.
+It counts in no figure, and works before the lock and after it.
+ */
+export const useCreateStay = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createStay>>, TError,CreateStayMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createStay>>,
+        TError,
+        CreateStayMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateStayMutationOptions(options), queryClient);
+    }
+    export const getPrintStayRegisterUrl = () => {
+
+
+
+
+  return `/api/admin/population/stays/print`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
+ * `permission_denied` or `sudo_required`; 422 `validation_failed` or
+ * `signer_inactive`; 503 `print_busy`.
+ * @summary The Temporary Stay Register of a year as a PDF, book B.4: everyone who arrived in
+it, with every identity number in full. It is laid out anew each time. Needs
+Sudo Mode, and the print is recorded.
+ */
+export const printStayRegister = async (stayRegisterInput: StayRegisterInput, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+
+  return apiFetch<Blob>(getPrintStayRegisterUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(stayRegisterInput)
+  }
+);}
+
+
+
+
+
+export const getPrintStayRegisterMutationKey = () => ['printStayRegister'] as const;
+
+export const getPrintStayRegisterMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof printStayRegister>>, TError,PrintStayRegisterMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof printStayRegister>>, TError,PrintStayRegisterMutationVariables, TContext> => {
+
+const mutationKey = getPrintStayRegisterMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof printStayRegister>>, PrintStayRegisterMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  printStayRegister(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PrintStayRegisterMutationResult = NonNullable<Awaited<ReturnType<typeof printStayRegister>>>
+    export type PrintStayRegisterMutationBody = BodyType<StayRegisterInput>
+    export type PrintStayRegisterMutationError = ErrorType<Problem>
+    export type PrintStayRegisterMutationVariables = {data: BodyType<StayRegisterInput>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
+ * `permission_denied` or `sudo_required`; 422 `validation_failed` or
+ * `signer_inactive`; 503 `print_busy`.
+ * @summary The Temporary Stay Register of a year as a PDF, book B.4: everyone who arrived in
+it, with every identity number in full. It is laid out anew each time. Needs
+Sudo Mode, and the print is recorded.
+ */
+export const usePrintStayRegister = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof printStayRegister>>, TError,PrintStayRegisterMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof printStayRegister>>,
+        TError,
+        PrintStayRegisterMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPrintStayRegisterMutationOptions(options), queryClient);
+    }
+    export const getListStaysUrl = () => {
+
+
+
+
+  return `/api/admin/population/stays/search`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 422 `validation_failed`.
+ * @summary Find Temporary Stays by the name of the guest, the year they arrived in and
+whether they are still here, identity numbers masked. The search is in the
+body, so that no address holds a name.
+ */
+export const listStays = async (staySearch: StaySearch, options?: Parameters<typeof apiFetch>[1]): Promise<StayPage> => {
+
+  return apiFetch<StayPage>(getListStaysUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(staySearch)
+  }
+);}
+
+
+
+
+
+export const getListStaysMutationKey = () => ['listStays'] as const;
+
+export const getListStaysMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof listStays>>, TError,ListStaysMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof listStays>>, TError,ListStaysMutationVariables, TContext> => {
+
+const mutationKey = getListStaysMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof listStays>>, ListStaysMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  listStays(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ListStaysMutationResult = NonNullable<Awaited<ReturnType<typeof listStays>>>
+    export type ListStaysMutationBody = BodyType<StaySearch>
+    export type ListStaysMutationError = ErrorType<Problem>
+    export type ListStaysMutationVariables = {data: BodyType<StaySearch>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 422 `validation_failed`.
+ * @summary Find Temporary Stays by the name of the guest, the year they arrived in and
+whether they are still here, identity numbers masked. The search is in the
+body, so that no address holds a name.
+ */
+export const useListStays = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof listStays>>, TError,ListStaysMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof listStays>>,
+        TError,
+        ListStaysMutationVariables,
+        TContext
+      > => {
+      return useMutation(getListStaysMutationOptions(options), queryClient);
+    }
+    export const getGetStayUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/population/stays/${id}`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `stay_not_found`.
+ * @summary A Temporary Stay, its identity number masked.
+ */
+export const getStay = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<StayDetail> => {
+
+  return apiFetch<StayDetail>(getGetStayUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetStayQueryKey = (id: string,) => {
+    return [
+    `/api/admin/population/stays/${id}`
+    ] as const;
+    }
+
+
+export const getGetStayQueryOptions = <TData = Awaited<ReturnType<typeof getStay>>, TError = ErrorType<Problem>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStay>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStayQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStay>>> = ({ signal }) => getStay(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStay>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetStayQueryResult = NonNullable<Awaited<ReturnType<typeof getStay>>>
+export type GetStayQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `stay_not_found`.
+ * @summary A Temporary Stay, its identity number masked.
+ */
+export function useGetStay<TData = Awaited<ReturnType<typeof getStay>>, TError = ErrorType<Problem>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStay>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStay>>,
+          TError,
+          Awaited<ReturnType<typeof getStay>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `stay_not_found`.
+ * @summary A Temporary Stay, its identity number masked.
+ */
+export function useGetStay<TData = Awaited<ReturnType<typeof getStay>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStay>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStay>>,
+          TError,
+          Awaited<ReturnType<typeof getStay>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `stay_not_found`.
+ * @summary A Temporary Stay, its identity number masked.
+ */
+export function useGetStay<TData = Awaited<ReturnType<typeof getStay>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStay>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `stay_not_found`.
+ * @summary A Temporary Stay, its identity number masked.
+ */
+export function useGetStay<TData = Awaited<ReturnType<typeof getStay>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStay>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetStayQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUpdateStayUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/population/stays/${id}`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `stay_not_found`; 409 `already_voided` or
+ * `stale_write`; 422 `validation_failed`.
+ * @summary Correct a Temporary Stay with everything its form holds. The date someone left
+can be corrected too, or taken away when they are still here.
+ */
+export const updateStay = async (id: string,
+    stayInput: StayInput, options?: Parameters<typeof apiFetch>[1]): Promise<StayDetail> => {
+
+  return apiFetch<StayDetail>(getUpdateStayUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(stayInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateStayMutationKey = () => ['updateStay'] as const;
+
+export const getUpdateStayMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStay>>, TError,UpdateStayMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateStay>>, TError,UpdateStayMutationVariables, TContext> => {
+
+const mutationKey = getUpdateStayMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateStay>>, UpdateStayMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateStay(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateStayMutationResult = NonNullable<Awaited<ReturnType<typeof updateStay>>>
+    export type UpdateStayMutationBody = BodyType<StayInput>
+    export type UpdateStayMutationError = ErrorType<Problem>
+    export type UpdateStayMutationVariables = {id: string;data: BodyType<StayInput>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `stay_not_found`; 409 `already_voided` or
+ * `stale_write`; 422 `validation_failed`.
+ * @summary Correct a Temporary Stay with everything its form holds. The date someone left
+can be corrected too, or taken away when they are still here.
+ */
+export const useUpdateStay = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStay>>, TError,UpdateStayMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateStay>>,
+        TError,
+        UpdateStayMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateStayMutationOptions(options), queryClient);
+    }
+    export const getEndStayUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/population/stays/${id}/end`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `stay_not_found`; 409 `already_voided` or `stay_ended`;
+ * 422 `validation_failed`.
+ * @summary Record the day on which someone left the Village again.
+ */
+export const endStay = async (id: string,
+    endStayInput: EndStayInput, options?: Parameters<typeof apiFetch>[1]): Promise<StayDetail> => {
+
+  return apiFetch<StayDetail>(getEndStayUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(endStayInput)
+  }
+);}
+
+
+
+
+
+export const getEndStayMutationKey = () => ['endStay'] as const;
+
+export const getEndStayMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endStay>>, TError,EndStayMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof endStay>>, TError,EndStayMutationVariables, TContext> => {
+
+const mutationKey = getEndStayMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof endStay>>, EndStayMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  endStay(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EndStayMutationResult = NonNullable<Awaited<ReturnType<typeof endStay>>>
+    export type EndStayMutationBody = BodyType<EndStayInput>
+    export type EndStayMutationError = ErrorType<Problem>
+    export type EndStayMutationVariables = {id: string;data: BodyType<EndStayInput>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `stay_not_found`; 409 `already_voided` or `stay_ended`;
+ * 422 `validation_failed`.
+ * @summary Record the day on which someone left the Village again.
+ */
+export const useEndStay = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endStay>>, TError,EndStayMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof endStay>>,
+        TError,
+        EndStayMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEndStayMutationOptions(options), queryClient);
+    }
+    export const getRevealStayUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/population/stays/${id}/reveal`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `stay_not_found`.
+ * @summary The full identity number of a Temporary Stay. It leaves an Audit Entry.
+ */
+export const revealStay = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<StayNumber> => {
+
+  return apiFetch<StayNumber>(getRevealStayUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRevealStayMutationKey = () => ['revealStay'] as const;
+
+export const getRevealStayMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revealStay>>, TError,RevealStayMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revealStay>>, TError,RevealStayMutationVariables, TContext> => {
+
+const mutationKey = getRevealStayMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revealStay>>, RevealStayMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  revealStay(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevealStayMutationResult = NonNullable<Awaited<ReturnType<typeof revealStay>>>
+
+    export type RevealStayMutationError = ErrorType<Problem>
+    export type RevealStayMutationVariables = {id: string}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `stay_not_found`.
+ * @summary The full identity number of a Temporary Stay. It leaves an Audit Entry.
+ */
+export const useRevealStay = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revealStay>>, TError,RevealStayMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof revealStay>>,
+        TError,
+        RevealStayMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRevealStayMutationOptions(options), queryClient);
+    }
+    export const getVoidStayUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/population/stays/${id}/void`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `stay_not_found`; 409 `already_voided`; 422
+ * `validation_failed`.
+ * @summary Void a Temporary Stay that should never have been recorded. It is kept with the
+reason, and is in no register.
+ */
+export const voidStay = async (id: string,
+    voidStayInput: VoidStayInput, options?: Parameters<typeof apiFetch>[1]): Promise<StayDetail> => {
+
+  return apiFetch<StayDetail>(getVoidStayUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(voidStayInput)
+  }
+);}
+
+
+
+
+
+export const getVoidStayMutationKey = () => ['voidStay'] as const;
+
+export const getVoidStayMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof voidStay>>, TError,VoidStayMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof voidStay>>, TError,VoidStayMutationVariables, TContext> => {
+
+const mutationKey = getVoidStayMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof voidStay>>, VoidStayMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  voidStay(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type VoidStayMutationResult = NonNullable<Awaited<ReturnType<typeof voidStay>>>
+    export type VoidStayMutationBody = BodyType<VoidStayInput>
+    export type VoidStayMutationError = ErrorType<Problem>
+    export type VoidStayMutationVariables = {id: string;data: BodyType<VoidStayInput>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch` or
+ * `permission_denied`; 404 `stay_not_found`; 409 `already_voided`; 422
+ * `validation_failed`.
+ * @summary Void a Temporary Stay that should never have been recorded. It is kept with the
+reason, and is in no register.
+ */
+export const useVoidStay = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof voidStay>>, TError,VoidStayMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof voidStay>>,
+        TError,
+        VoidStayMutationVariables,
+        TContext
+      > => {
+      return useMutation(getVoidStayMutationOptions(options), queryClient);
+    }

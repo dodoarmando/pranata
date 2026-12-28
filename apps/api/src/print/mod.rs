@@ -94,6 +94,8 @@ pub enum Layout {
     Mutations,
     /// The Resident Register, B.1.
     Register,
+    /// The Temporary Stay Register, B.4.
+    Stays,
     /// Asks for a font that is not there.
     #[cfg(test)]
     Warns,
@@ -112,6 +114,7 @@ impl Layout {
             Self::Recap => include_str!("layouts/recap.typ"),
             Self::Mutations => include_str!("layouts/mutations.typ"),
             Self::Register => include_str!("layouts/register.typ"),
+            Self::Stays => include_str!("layouts/stays.typ"),
             #[cfg(test)]
             Self::Warns => r#"#text(font: "Rahasia")[a]"#,
             #[cfg(test)]

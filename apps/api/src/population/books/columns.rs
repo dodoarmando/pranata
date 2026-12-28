@@ -121,23 +121,24 @@ pub static B3: [Column; 33] = [
 const SEX: &[&str] = &["Jenis kelamin"];
 const NATIONALITY: &[&str] = &["Kewarganegaraan"];
 
-/// The Temporary Stay Register (*Buku Penduduk Sementara*).
+/// The Temporary Stay Register (*Buku Penduduk Sementara*). Column 5 holds a NIK
+/// on one line on A4 too.
 pub static B4: [Column; 15] = [
     column(1, 11.0, &[], "Nomor urut"),
-    column(2, 34.0, &[], "Nama lengkap"),
-    column(3, 11.0, SEX, "L"),
-    column(4, 11.0, SEX, "P"),
-    column(5, 27.0, &[], "Nomor identitas/ tanda pengenal"),
+    column(2, 33.0, &[], "Nama lengkap"),
+    column(3, 7.0, SEX, "L"),
+    column(4, 7.0, SEX, "P"),
+    column(5, 27.5, &[], "Nomor identitas/ tanda pengenal"),
     column(6, 28.0, &[], "Tempat dan tanggal lahir/ umur"),
-    column(7, 21.0, &[], "Pekerjaan"),
+    column(7, 22.0, &[], "Pekerjaan"),
     column(8, 19.0, NATIONALITY, "Kebangsaan"),
     column(9, 19.0, NATIONALITY, "Keturunan"),
     column(10, 25.0, &[], "Datang dari"),
-    column(11, 25.0, &[], "Maksud dan tujuan kedatangan"),
-    column(12, 30.0, &[], "Nama dan alamat yang didatangi"),
+    column(11, 26.0, &[], "Maksud dan tujuan kedatangan"),
+    column(12, 31.0, &[], "Nama dan alamat yang didatangi"),
     column(13, 17.0, &[], "Datang tanggal"),
     column(14, 17.0, &[], "Pergi tanggal"),
-    column(15, 15.0, &[], "Ket"),
+    column(15, 20.5, &[], "Ket"),
 ];
 
 #[cfg(test)]

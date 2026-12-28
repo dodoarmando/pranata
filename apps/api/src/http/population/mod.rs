@@ -31,6 +31,7 @@ mod import;
 mod months;
 mod progress;
 mod residents;
+mod stays;
 
 /// Now, and today's date in the Village's time zone.
 async fn now(state: &AppState) -> Result<Now, ApiError> {
@@ -115,6 +116,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .merge(months::router())
         .merge(progress::router())
         .merge(residents::router())
+        .merge(stays::router())
         // Stays last, so it covers every route above.
         .route_layer(axum::middleware::map_response(no_store))
 }

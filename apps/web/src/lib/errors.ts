@@ -110,6 +110,13 @@ const MESSAGES: Record<string, string> = {
 	resident_not_active: "Orang ini sudah tercatat meninggal atau pindah.",
 	change_not_found: "Catatan perubahan tidak ditemukan.",
 	already_voided: "Catatan ini sudah dibatalkan.",
+	stay_not_found: "Penduduk sementara tidak ditemukan.",
+	stay_ended: "Tanggal pergi orang ini sudah tercatat.",
+	left_before_arrival: "Tanggal pergi tidak boleh sebelum tanggal datang.",
+	identity_format:
+		"Nomor identitas terdiri dari 5 sampai 20 huruf dan angka, tanpa tanda baca.",
+	birth_date_or_age:
+		"Isi salah satu: tanggal lahir, atau umur jika tanggalnya tidak diketahui.",
 	newer_change:
 		"Ada catatan yang lebih baru yang bergantung pada catatan ini. Batalkan dulu yang lebih baru.",
 	relationships_needed:
