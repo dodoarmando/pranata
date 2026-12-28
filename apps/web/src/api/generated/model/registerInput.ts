@@ -14,7 +14,7 @@ import type { SignedPaper } from './signedPaper';
 export interface RegisterInput {
   /** Every Family on a page of its own, as the instructions of the form ask. */
   family_per_page?: boolean;
-  /** The paper and who signs. */
-  paper?: SignedPaper;
   scope: RegisterScope;
+  /** The paper and who signs. */
+  signed?: SignedPaper;
 }

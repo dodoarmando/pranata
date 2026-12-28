@@ -709,6 +709,18 @@ async fn the_resident_register_reads_like_the_form(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn the_resident_register_is_signed_on_the_paper_asked_for(pool: PgPool) {
+    let h = Harness::new(pool).await;
+    let admin = h.admin().await;
+    let body = json!({
+        "scope": {"kind": "village"},
+        "signed": {"paper": "a4"},
+    });
+    let reply = h.post(REGISTER, &admin, body).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+}
+
+#[sqlx::test]
 async fn one_family_per_page_keeps_the_numbers_going(pool: PgPool) {
     let h = Harness::new(pool).await;
     let admin = h.admin().await;
