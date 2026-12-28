@@ -546,11 +546,17 @@ async fn store_month(pool: &PgPool, state: &str) {
 /// Run a statement as the application's role and take it back; the SQLSTATE
 /// when it is refused.
 async fn as_app(pool: &PgPool, sql: &str) -> Option<String> {
+    as_app_after(pool, "", sql).await
+}
+
+/// As [`as_app`], in a session where the role ran `first` before.
+async fn as_app_after(pool: &PgPool, first: &'static str, sql: &str) -> Option<String> {
     let mut tx = pool.begin().await.unwrap();
     sqlx::query("SET LOCAL ROLE pranata_app")
         .execute(&mut *tx)
         .await
         .unwrap();
+    sqlx::raw_sql(first).execute(&mut *tx).await.unwrap();
     let result = sqlx::query(sqlx::AssertSqlSafe(sql))
         .execute(&mut *tx)
         .await;
@@ -719,6 +725,46 @@ async fn a_stored_month_is_whole(pool: PgPool) {
         let statement = format!("UPDATE recap_months SET {change} WHERE state = 'closed'");
         let refused = as_app(&pool, &statement).await;
         assert_eq!(refused.as_deref(), INCOMPLETE, "{change}");
+    }
+}
+
+/// Whoever may connect may also create temporary tables, and those come before
+/// the real ones of the same name.
+#[sqlx::test]
+async fn the_guards_look_at_the_real_tables(pool: PgPool) {
+    const EMPTY_ONES: &str = "CREATE TEMP TABLE recap_months (LIKE public.recap_months);
+         CREATE TEMP TABLE population_state (LIKE public.population_state)";
+    let h = Harness::new(pool.clone()).await;
+    let admin = h.admin().await;
+    ready(&h, &admin).await;
+    locked(&h, &admin).await;
+    store_month(&pool, "closed").await;
+    for statement in [
+        "INSERT INTO recap_prints (month, kind, pdf, resident_ids)
+         VALUES ('2026-11-01', 'recap', '', '{}')",
+        "INSERT INTO population_changes (id, kind, happened_on, record_correction, digest,
+                                         recorded_at, recorded_by, counted_in)
+         SELECT gen_random_uuid(), 'death', '2026-11-20', false, '', now(), id, '2026-11-01'
+         FROM users LIMIT 1",
+        "UPDATE recap_months SET state = 'sent', sent_on = '2026-12-01', sent_at = now(),
+                                 sent_by = stored_by
+         WHERE state = 'closed'",
+    ] {
+        run(&pool, statement).await;
+    }
+    // One for each guard.
+    for statement in [
+        "DELETE FROM public.residents",
+        "DELETE FROM public.recap_prints",
+        "DELETE FROM public.recap_months WHERE state = 'sent'",
+        "INSERT INTO public.recap_months (month, state, figures, stored_at, stored_by)
+         SELECT '2026-09-01', state, figures, stored_at, stored_by
+         FROM public.recap_months WHERE state = 'baseline'",
+        "UPDATE public.population_changes SET counted_in = NULL",
+        "UPDATE public.population_state SET locked_at = NULL, first_month = NULL",
+    ] {
+        let refused = as_app_after(&pool, EMPTY_ONES, statement).await;
+        assert_eq!(refused.as_deref(), KEPT, "{statement}");
     }
 }
 
