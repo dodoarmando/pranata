@@ -10,7 +10,7 @@ use time::Date;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::{Signed, SignedPaper, columns::B1, month_name, signers::signatures};
+use super::{Signed, SignedPaper, columns::B1, month_name, one_line, signers::signatures};
 use crate::{
     ApiError,
     audit::FieldChange,
@@ -290,25 +290,23 @@ struct Line {
 /// A cell for each column of [`B1`]. What is not known stays empty.
 fn cells(number: usize, line: Line) -> Vec<String> {
     let word = |word: Option<&str>| word.unwrap_or_default().to_owned();
-    // Line breaks would make a row taller than any page.
-    let one_line = |text: String| text.split_whitespace().collect::<Vec<_>>().join(" ");
     let cells = vec![
         number.to_string(),
-        one_line(line.name),
+        one_line(&line.name),
         sex_letter(line.sex).to_owned(),
         status_code(line.marital_status, line.sex).to_owned(),
-        line.birth_place.map_or_default(one_line),
+        line.birth_place.as_deref().map_or_default(one_line),
         line.birth_date.map_or_default(written),
         word(line.religion.map(Religion::label)),
         word(line.education.map(Education::label)),
         word(line.occupation.map(Occupation::label)),
         word(line.reads.map(script_code)),
         word(line.citizenship.map(Citizenship::label)),
-        one_line(line.address),
+        one_line(&line.address),
         position_code(line.relationship).to_owned(),
         line.nik.unwrap_or_default(),
         line.card_number.unwrap_or_default(),
-        line.notes.map_or_default(one_line),
+        line.notes.as_deref().map_or_default(one_line),
     ];
     debug_assert_eq!(cells.len(), B1.len());
     cells
@@ -691,6 +689,31 @@ mod tests {
         }
     }
 
+    /// A hyphen would read as a part of a phone or passport number.
+    #[tokio::test]
+    async fn a_number_too_long_for_its_cell_is_broken_without_a_hyphen() {
+        let phone = "081299991234567";
+        let line = Line {
+            notes: Some(format!("Telepon {phone}")),
+            ..plain(0)
+        };
+        let printer = Printer::new().unwrap();
+        for paper in [Paper::F4, Paper::A4] {
+            let print = Print {
+                layout: Layout::Register,
+                paper,
+                head: head(),
+                parts: parts(&[vec![cells(1, line.clone())]], false, &signed()),
+            };
+            assert_eq!(overflowing(&print), [""; 0], "{paper:?}");
+            assert_eq!(runs(&print, phone), 0, "it is broken: {paper:?}");
+            let pdf = printer.render(print).await.unwrap();
+            let text = pdf_extract::extract_text_from_mem(&pdf).unwrap();
+            let joined: String = text.split_whitespace().collect();
+            assert!(joined.contains(phone), "{paper:?}: {text}");
+        }
+    }
+
     #[test]
     fn a_line_break_prints_as_a_space() {
         let line = Line {
@@ -727,6 +750,9 @@ mod tests {
                 for town in &TOWNS[1..] {
                     assert_eq!(runs(&print, town), 33, "{town} {paper:?}");
                 }
+                // Neither is a word that only reaches into the edge of its cell.
+                // The run of a line ends with the space it broke at.
+                assert_eq!(runs(&print, "Penyandang "), 25, "{paper:?}");
             }
         }
     }

@@ -386,6 +386,12 @@ fn mutation_cells((number, line): (usize, &Mutation)) -> Vec<String> {
     cells
 }
 
+/// A text that a User typed, without its line breaks: they would make a row
+/// taller than any page.
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// The month `date` is in, in Indonesian.
 const fn month_name(date: Date) -> &'static str {
     use time::Month as Of;

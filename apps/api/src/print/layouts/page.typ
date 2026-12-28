@@ -77,15 +77,44 @@
   ))
 }
 
-// The table of a book. `aligned` says how a column's cells stand, by its place.
+// A word that a User typed can be wider than its column. It is then broken
+// where the cell ends, with at least three signs on each side. A hyphen shows the
+// break, but not in a word with a digit: it would read as a part of a phone or
+// passport number.
+#let broken(word) = {
+  let signs = word.clusters()
+  let joint = if word.contains(regex("[0-9]")) { "\u{200b}" } else { "\u{ad}" }
+  (signs.slice(0, 3).join(), ..signs.slice(3, -3), signs.slice(-3).join()).join(joint)
+}
+
+// A text with every word broken that is wider than the `room` of its cell. One
+// that only reaches 1 pt into the edge of the cell stays whole.
+// Measuring takes time, so only a word with so many letters that it could be
+// too wide is measured. No letter is wider than 7.2 pt at the size of a book.
+#let fitted(room, value) = {
+  let width = room + 1pt
+  let words = value.split(" ")
+  let may(word) = word.clusters().len() >= 6 and word.clusters().len() * 7.2pt > width
+  if not words.any(may) { return value }
+  context words
+    .map(word => if may(word) and measure(word).width > width { broken(word) } else { word })
+    .join(" ")
+}
+
+// The table of a book, on landscape paper. `aligned` says how a column's cells
+// stand, by its place.
 // One without a row says "Nihil", so that it does not look unfinished.
 // The signatures are its last row, so that a page which has only them still has
 // the headings.
 // `longest` is how much text a cell can hold before its row may go on to the
-// next page. A book with narrow columns needs less. `shown` is what a cell
-// draws of its text, by the column's place.
-#let book(part, inset: 3pt, aligned: _ => left, longest: 2000, shown: (_, text) => text) = {
+// next page. A book with narrow columns needs less. `free` are the places of the
+// columns whose words are broken when they are too long.
+#let book(part, inset: 3pt, aligned: _ => left, longest: 2000, free: ()) = {
   let depth = calc.max(..part.columns.map(column => column.group.len())) + 2
+  let widths = part.columns.map(column => column.width_mm)
+  let page-width = (head.long_mm - 20) * 1mm
+  let room(x) = widths.at(x) / widths.sum() * page-width - 2 * inset
+  let shown(x, text) = if x in free { fitted(room(x), text) } else { text }
   // A row stays on one page, unless its notes could fill one: what does not fit
   // would be cut off.
   let cells(row) = {
