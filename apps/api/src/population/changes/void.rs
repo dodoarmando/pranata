@@ -183,17 +183,12 @@ impl Voided {
             let unchanged = person
                 .before
                 .is_some_and(|(before, _)| before == person.after);
-            // Whoever lives in a moved Family now goes back with it, below.
+            // Whoever only went along goes back with the Family, if they are
+            // still in it.
             if !unchanged {
                 steps.push(person.back(families)?);
             }
         }
-        let changed: HashSet<FamilyId> = self.families.iter().map(|family| family.id).collect();
-        let moved: HashSet<ResidentId> = steps.iter().map(|step| step.resident).collect();
-        let along = members(families)
-            .filter(|(family, member)| changed.contains(family) && member.is_active())
-            .filter(|(_, member)| !moved.contains(&member.id));
-        steps.extend(along.map(|(family, member)| Step::on_card(family, member)));
         Ok(steps)
     }
 }
@@ -584,9 +579,10 @@ async fn put_families_back(conn: &mut PgConnection, id: ChangeId) -> Result<(), 
     Ok(())
 }
 
-/// As a change does: one entry for the void, which carries whoever it moved and
-/// never the reason, and one for each Family and person whose own data is another
-/// now. The Families are as they were `before` it and as they are `after` it.
+/// As a change does: one entry for the void, which carries whoever it moved or
+/// took along to another RT and never the reason, and one for each Family and
+/// person whose own data is another now. The Families are as they were `before`
+/// it and as they are `after` it.
 async fn write_audit(
     conn: &mut PgConnection,
     actor: UserId,
@@ -603,7 +599,18 @@ async fn write_audit(
         ChangeKind::Move => "Voided an internal move",
         ChangeKind::Regroup => "Voided a split or join",
     };
-    audit_change(conn, actor, action, change.id, summary, steps).await?;
+    let mut moved: Vec<ResidentId> = steps
+        .iter()
+        .filter(|step| step.moves())
+        .map(|step| step.resident)
+        .collect();
+    for (family, now) in before.iter().zip(after) {
+        if family.card.rt_id != now.card.rt_id {
+            let along = now.members.iter().filter(|member| member.is_active());
+            moved.extend(along.map(|member| member.id));
+        }
+    }
+    audit_change(conn, actor, action, change.id, summary, &moved).await?;
     for (family, now) in before.iter().zip(after) {
         if family.card.card_number != now.card.card_number {
             let cleared = vec![FieldChange::number("card_number")];
