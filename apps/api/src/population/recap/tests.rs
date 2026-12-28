@@ -648,6 +648,31 @@ fn a_counted_birth_or_arrival_that_is_voided() {
     }
 }
 
+/// The void of a return puts back what was recorded before it, which may be
+/// another sex than the one a stored month counted, and never corrected.
+#[test]
+fn a_counted_return_under_another_sex_that_is_voided() {
+    let mut facts = village();
+    facts.change(
+        ChangeKind::Arrival,
+        date!(2027 - 03 - 05),
+        &[(HUSBAND, None, Some(COUPLE))],
+    );
+    facts.counted();
+    facts.void();
+    facts.recorded(HUSBAND, Sex::Female, Citizenship::Wni);
+    let recap = facts.april();
+    let expected = Row {
+        left: ONE_MAN,
+        ..Row::default()
+    };
+    assert_eq!(recap.moved(MAWAR), expected);
+    assert_eq!(
+        recap.notes(MAWAR),
+        ["Pembatalan 1 kedatangan tanggal 05-03-2027"]
+    );
+}
+
 #[test]
 fn a_counted_move_that_is_voided() {
     let mut facts = village();

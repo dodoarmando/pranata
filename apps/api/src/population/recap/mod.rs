@@ -362,7 +362,8 @@ fn steps(facts: &Facts) -> BTreeMap<Month, Vec<Step<'_>>> {
 
 /// Those whom the book counts under a sex or citizenship that was corrected
 /// since, by the month in which that counts. Someone is in two months when the
-/// two were corrected in different ones.
+/// two were corrected in different ones. One without a date is looked at in the
+/// first open month, see [`Replay::correct`].
 fn corrections(facts: &Facts) -> Result<BTreeMap<Month, BTreeSet<ResidentId>>, Inconsistent> {
     let mut corrections: BTreeMap<Month, BTreeSet<ResidentId>> = BTreeMap::new();
     for (id, counted) in &facts.book {
@@ -375,8 +376,7 @@ fn corrections(facts: &Facts) -> Result<BTreeMap<Month, BTreeSet<ResidentId>>, I
             ),
         ] {
             if differs {
-                let on = on.ok_or(Inconsistent::Undated(*id))?;
-                let month = Month::of(on).max(facts.first_open);
+                let month = on.map_or(facts.first_open, Month::of).max(facts.first_open);
                 corrections.entry(month).or_default().insert(*id);
             }
         }
@@ -484,7 +484,9 @@ impl Replay<'_> {
 
     /// Count someone under what was corrected up to `month`. Returns them before
     /// and after, unless they are gone or came back under what is recorded
-    /// today.
+    /// today. Only of someone who is still there has the correction to have a
+    /// date: the void of a return puts back what was recorded before it, which
+    /// nobody corrected.
     fn correct(
         &mut self,
         id: ResidentId,
@@ -495,6 +497,11 @@ impl Replay<'_> {
             return Ok(None);
         };
         let before = *person;
+        if (person.sex != now.sex && now.sex_corrected_on.is_none())
+            || (person.citizenship != now.citizenship && now.citizenship_corrected_on.is_none())
+        {
+            return Err(Inconsistent::Undated(id));
+        }
         let corrected = |on: Option<Date>| on.is_some_and(|on| Month::of(on) <= month);
         if corrected(now.sex_corrected_on) {
             person.sex = now.sex;
