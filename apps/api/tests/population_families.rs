@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use axum::http::{Method, StatusCode};
 use population_harness::{
     CARD, FAMILIES, Harness, Reply, SUTRISNO, Session, WAGIYEM, add, assert_problem, child, family,
-    locked::{self, Village, header, row},
+    locked::{self, Village, correct, corrected, header, row},
 };
 use pranata::config::ResidentData;
 use serde_json::{Value, json};
@@ -1725,21 +1725,6 @@ async fn a_nik_passed_on_takes_no_record_with_it(pool: PgPool) {
             person(budi, "Budi", Some(WAGIYEM)),
         ]
     );
-}
-
-/// Save `family` over what is stored, with its form changed.
-async fn correct(v: &Village, family: &Value, edit: impl FnOnce(&mut Value)) -> Reply {
-    let mut form = v.h.form(&v.admin, family).await;
-    edit(&mut form);
-    v.h.put(&path(&form), &v.admin, form.clone()).await
-}
-
-/// As [`correct`], which must succeed, and the recap agrees with it.
-async fn corrected(v: &Village, family: &Value, edit: impl FnOnce(&mut Value)) -> Value {
-    let reply = correct(v, family, edit).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
-    v.agrees().await;
-    reply.body
 }
 
 /// When the sex and the citizenship of the member at `position` of the couple

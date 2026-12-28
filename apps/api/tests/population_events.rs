@@ -467,6 +467,28 @@ async fn someone_who_left_comes_back(pool: PgPool) {
     assert_eq!(stored(&change).await, (overwritten, today.clone(), today));
 }
 
+/// The form of a return may correct a birth date, but nobody left before they
+/// were born.
+#[sqlx::test]
+async fn who_comes_back_was_born_before_they_left(pool: PgPool) {
+    let v = Village::new(pool).await;
+    let wagiyem = &v.couple["members"][1]["id"];
+    let mut departure = v.departure(&v.couple, "2026-11-10").await;
+    departure["residents"] = json!([wagiyem]);
+    v.record("departures", &departure).await;
+
+    let mut member = person("Wagiyem", "relative");
+    member["nik"] = WAGIYEM.into();
+    member["birth_date"] = "2026-11-11".into();
+    let mut form = v.joining("2026-11-20", json!([member])).await;
+    form["returning"] = json!([wagiyem]);
+    let reply = v.send("arrivals", &form).await;
+    assert_error(&reply, "members.0.birth_date", "invalid");
+    // The day itself is in time.
+    form["family"]["join"]["members"][0]["birth_date"] = "2026-11-10".into();
+    v.record("arrivals", &form).await;
+}
+
 #[sqlx::test]
 async fn an_emptied_family_is_used_again(pool: PgPool) {
     let v = Village::new(pool).await;

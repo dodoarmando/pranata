@@ -17,6 +17,26 @@ use super::{BASELINE, FAMILIES, Harness, Reply, Session, add, assert_problem, ch
 
 pub const CHANGES: &str = "/api/admin/population/changes";
 
+/// The start of a query: what the open months count, each with the day from which
+/// it does. That is a change that stands and that no stored month counted, or
+/// the void of one that a stored month did, as the opposite from the first open
+/// day on.
+macro_rules! open_steps {
+    () => {
+        "WITH first_open AS (
+             SELECT (max(month) + interval '1 month')::date AS day FROM recap_months
+         ), steps AS (
+             SELECT id, kind, seq, GREATEST(happened_on, day) AS on, false AS void
+             FROM population_changes, first_open
+             WHERE counted_in IS NULL AND voided_at IS NULL
+             UNION ALL
+             SELECT id, kind, void_seq, day, true
+             FROM population_changes, first_open
+             WHERE counted_in IS NOT NULL AND voided_at IS NOT NULL AND void_counted_in IS NULL
+         ) "
+    };
+}
+
 /// A Village whose Baseline is locked with November 2026 as its first month:
 /// Sutrisno, his wife Wagiyem and their child Budi in Mawar, and Kartini alone
 /// in Melati. It is 25 November, 15:00.
@@ -63,6 +83,69 @@ impl Village {
         assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
         self.agrees().await;
         reply.body
+    }
+
+    pub async fn void(&self, change: &Value, body: Value) -> Reply {
+        let path = format!("{CHANGES}/{}/void", change["id"].as_str().unwrap());
+        self.h.post(&path, &self.admin, body).await
+    }
+
+    /// Void a change, which must succeed, and see that the recap agrees.
+    pub async fn voided(&self, change: &Value) -> Value {
+        let reply = self.void(change, json!({"reason": "Salah catat"})).await;
+        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        self.agrees().await;
+        reply.body
+    }
+
+    /// Store the first open month as closing it does, by SQL: everyone at its
+    /// end, and a stamp on each change and void that it counted. Without a print
+    /// and without public figures.
+    pub async fn store_month(&self) {
+        let months = self.months().await;
+        let closed = &months[0];
+        let month = closed.month.last_day().replace_day(1).unwrap();
+        let mut tx = self.h.pool.begin().await.unwrap();
+        sqlx::query(
+            "INSERT INTO recap_months (month, state, figures, stored_at, stored_by)
+             VALUES ($1, 'closed', '{}', $2, (SELECT id FROM users ORDER BY id LIMIT 1))",
+        )
+        .bind(month)
+        .bind(self.h.clock.now_for_test())
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        for (resident, counted) in &closed.people {
+            sqlx::query(
+                "INSERT INTO recap_people
+                     (month, resident_id, family_id, hamlet_id, sex, citizenship)
+                 VALUES ($1, $2, $3, $4, $5, $6)",
+            )
+            .bind(month)
+            .bind(resident.0)
+            .bind(counted.family.0)
+            .bind(counted.hamlet)
+            .bind(counted.sex.as_str())
+            .bind(counted.citizenship.as_str())
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        }
+        for change in &closed.changes {
+            let stamp = if change.void {
+                "UPDATE population_changes SET void_counted_in = $1 WHERE id = $2"
+            } else {
+                "UPDATE population_changes SET counted_in = $1 WHERE id = $2"
+            };
+            sqlx::query(stamp)
+                .bind(month)
+                .bind(change.id.0)
+                .execute(&mut *tx)
+                .await
+                .unwrap();
+        }
+        tx.commit().await.unwrap();
+        self.agrees().await;
     }
 
     /// A Family as it is now, with its token.
@@ -225,14 +308,13 @@ impl Village {
 
     /// How many people and Families each Hamlet has at the end of each of
     /// `months`, counted without the recap: everyone where the last change up to
-    /// then put them, and every Family where its last one did. It knows neither
-    /// voids nor what a stored month counted.
+    /// then put them, and every Family where its last one did.
     async fn counted_apart(&self, months: &[MonthRecap]) -> Vec<BTreeMap<Uuid, (usize, usize)>> {
         let stored = self.stored().await;
         let mut counts = Vec::new();
         for month in months {
             let end = month.month.last_day();
-            let mut families = stored.baseline.clone();
+            let mut families = stored.book.clone();
             for place in stored.places.iter().filter(|place| place.on <= end) {
                 if place.active {
                     families.insert(place.resident, place.family);
@@ -280,36 +362,42 @@ impl Village {
         misplaced
     }
 
-    /// The rows that say where everyone was.
+    /// The rows that say where everyone was since the last stored month.
     async fn stored(&self) -> Stored {
         let pool = &self.h.pool;
-        let baselines: i64 = sqlx::query_scalar("SELECT count(*) FROM recap_months")
-            .fetch_one(pool)
-            .await
-            .unwrap();
-        assert_eq!(baselines, 1, "only the Baseline is stored");
-        let baseline: Vec<(Uuid, Uuid)> =
-            sqlx::query_as("SELECT resident_id, family_id FROM recap_people")
-                .fetch_all(pool)
-                .await
-                .unwrap();
-        let places = sqlx::query_as(
-            "SELECT c.seq, c.happened_on AS on, r.resident_id AS resident,
-                    r.family_after AS family, r.state_after = 'active' AS active
-             FROM population_changes c JOIN population_change_residents r ON r.change_id = c.id
-             WHERE (r.family_before, r.state_before)
-                   IS DISTINCT FROM (r.family_after, r.state_after)
-             ORDER BY c.seq",
+        let book: Vec<(Uuid, Uuid)> = sqlx::query_as(
+            "SELECT resident_id, family_id FROM recap_people
+             WHERE month = (SELECT max(month) FROM recap_months)",
         )
         .fetch_all(pool)
         .await
         .unwrap();
-        let rts = sqlx::query_as(
-            "SELECT c.seq, c.happened_on AS on, f.family_id AS family, f.rt_before AS before,
-                    f.rt_after AS after, c.kind <> 'move' AS begins
-             FROM population_changes c JOIN population_change_families f ON f.change_id = c.id
-             ORDER BY c.seq",
-        )
+        let places = sqlx::query_as(concat!(
+            open_steps!(),
+            "SELECT s.seq, s.on, r.resident_id AS resident,
+                    CASE WHEN s.void THEN COALESCE(r.family_before, r.family_after)
+                         ELSE r.family_after END AS family,
+                    COALESCE(CASE WHEN s.void THEN r.state_before
+                                  ELSE r.state_after END = 'active', false) AS active
+             FROM steps s JOIN population_change_residents r ON r.change_id = s.id
+             WHERE (r.family_before, r.state_before)
+                   IS DISTINCT FROM (r.family_after, r.state_after)
+             ORDER BY s.seq"
+        ))
+        .fetch_all(pool)
+        .await
+        .unwrap();
+        // The void of a new Family leaves it where it is, with nobody in it.
+        let rts = sqlx::query_as(concat!(
+            open_steps!(),
+            "SELECT s.seq, s.on, f.family_id AS family,
+                    CASE WHEN s.void THEN f.rt_after ELSE f.rt_before END AS before,
+                    CASE WHEN s.void THEN COALESCE(f.rt_before, f.rt_after)
+                         ELSE f.rt_after END AS after,
+                    s.kind <> 'move' AND NOT s.void AS begins
+             FROM steps s JOIN population_change_families f ON f.change_id = s.id
+             ORDER BY s.seq"
+        ))
         .fetch_all(pool)
         .await
         .unwrap();
@@ -325,7 +413,7 @@ impl Village {
         .await
         .unwrap();
         Stored {
-            baseline: baseline.into_iter().collect(),
+            book: book.into_iter().collect(),
             places,
             rts,
             now: now.into_iter().collect(),
@@ -373,8 +461,9 @@ impl Village {
 /// Where everyone was, as the changes say it, each in the order in which it was
 /// recorded.
 struct Stored {
-    /// The Family of everyone in the Baseline.
-    baseline: BTreeMap<Uuid, Uuid>,
+    /// The Family of everyone in the last stored month, which is the Baseline
+    /// until another one is.
+    book: BTreeMap<Uuid, Uuid>,
     places: Vec<PlaceRow>,
     rts: Vec<RtRow>,
     /// The RT of each Family today.
@@ -416,11 +505,11 @@ impl Stored {
             .filter(|place| place.resident == resident);
         // The dates of one person follow the order, so this is their last one.
         let came = places.clone().rfind(|place| place.on <= end);
-        // The Baseline is before every change.
+        // The stored month is before all of them.
         let (seq, from) = came.map_or((i64::MIN, Date::MIN), |came| (came.seq, came.on));
         let family = match came {
             Some(came) => came.active.then_some(came.family),
-            None => self.baseline.get(&resident).copied(),
+            None => self.book.get(&resident).copied(),
         };
         let Some(family) = family else {
             return BTreeSet::new();
@@ -469,6 +558,92 @@ fn balances(months: &[MonthRecap]) -> Vec<BTreeMap<Uuid, (usize, usize)>> {
 
 fn sum(four: &Four) -> i64 {
     four.wna_l + four.wna_p + four.wni_l + four.wni_p
+}
+
+/// A Family as the form last read it: now.
+pub async fn as_read(v: &Village, family: &Value) -> Value {
+    let now = v.family(family).await;
+    json!({"family": now["id"], "updated_at": now["updated_at"]})
+}
+
+/// Families go to an RT together.
+pub async fn moving(v: &Village, families: &[&Value], rt: Uuid, on: &str) -> Value {
+    let mut read = Vec::new();
+    for family in families {
+        read.push(as_read(v, family).await);
+    }
+    json!({"header": header(on), "families": read, "rt_id": rt})
+}
+
+/// `movers`, each with their new relationship, leave the Families `from` for a
+/// new one at `rt`.
+pub async fn founding(
+    v: &Village,
+    from: &[&Value],
+    movers: &[(&Value, &str)],
+    rt: Uuid,
+    on: &str,
+) -> Value {
+    let target = json!({"new": {"id": Uuid::new_v4(), "rt_id": rt}});
+    regroup(v, target, from, movers, on).await
+}
+
+/// As [`founding`], into the Family `to`.
+pub async fn into_family(
+    v: &Village,
+    to: &Value,
+    from: &[&Value],
+    movers: &[(&Value, &str)],
+    on: &str,
+) -> Value {
+    let target = json!({"existing": as_read(v, to).await});
+    regroup(v, target, from, movers, on).await
+}
+
+pub async fn regroup(
+    v: &Village,
+    target: Value,
+    from: &[&Value],
+    movers: &[(&Value, &str)],
+    on: &str,
+) -> Value {
+    let mut sources = Vec::new();
+    for family in from {
+        sources.push(as_read(v, family).await);
+    }
+    let movers: Vec<Value> = movers
+        .iter()
+        .map(|(resident, relationship)| json!({"resident": resident, "relationship": relationship}))
+        .collect();
+    json!({"header": header(on), "target": target, "movers": movers, "sources": sources})
+}
+
+/// Who heads `family` from now on, and what the others who stay are to them.
+pub async fn heads(v: &Village, family: &Value, head: &Value, others: Value) -> Value {
+    let mut new_head = as_read(v, family).await;
+    new_head["head"] = head.clone();
+    new_head["relationships"] = others;
+    new_head
+}
+
+/// Save `family` over what is stored, with its form changed.
+pub async fn correct(v: &Village, family: &Value, edit: impl FnOnce(&mut Value)) -> Reply {
+    let mut form = v.h.form(&v.admin, family).await;
+    edit(&mut form);
+    v.h.put(
+        &format!("{FAMILIES}/{}", family.as_str().unwrap()),
+        &v.admin,
+        form.clone(),
+    )
+    .await
+}
+
+/// As [`correct`], which must succeed, and the recap agrees with it.
+pub async fn corrected(v: &Village, family: &Value, edit: impl FnOnce(&mut Value)) -> Value {
+    let reply = correct(v, family, edit).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    v.agrees().await;
+    reply.body
 }
 
 pub fn header(on: &str) -> Value {

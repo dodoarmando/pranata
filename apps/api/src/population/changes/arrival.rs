@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 use time::{Date, OffsetDateTime};
 use utoipa::ToSchema;
+use uuid::Uuid;
 
 use super::{
     ChangeHeader, Dated, FamilyStep, Now, PLACE_MAX, Plan, Recorded, enter, record, used_again,
@@ -23,9 +24,9 @@ use crate::{
             FamilyFields, FamilyInput, Member, MemberInput, ResidentState, StoredFamily,
             StoredMember,
             check::{
-                NikHolder, card_holder, check_born, check_elsewhere, check_entry, check_known,
-                check_niks, check_rt, check_rt_of, checked, checked_member, free_text, nik_holders,
-                valid,
+                NikHolder, card_holder, check_born, check_born_first, check_elsewhere, check_entry,
+                check_known, check_niks, check_rt, check_rt_of, checked, checked_member, free_text,
+                nik_holders, valid,
             },
             family_not_found,
             store::{lock_all, read},
@@ -132,6 +133,8 @@ impl Dated for ArrivalInput {
         for holder in back {
             members[holder.index].id = Some(holder.resident);
         }
+        let back: Vec<Uuid> = returning.keys().map(|resident| resident.0).collect();
+        check_born_first(conn, &back, &members, &mut errors).await?;
         check_entry(&stored, &members, &mut errors);
         valid(errors)?;
         refuse_known(conn, &holders, &returning).await?;

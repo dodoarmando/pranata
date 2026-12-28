@@ -1,7 +1,7 @@
 //! What a form must fulfil before its Family is saved (D-72). The checks add
 //! what is wrong to a list, so that the form can show every mistake at once.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use anyhow::Context;
 use sqlx::PgConnection;
@@ -276,6 +276,39 @@ pub(in crate::population) fn check_born_by(
     {
         errors.push(invalid("header.happened_on", "invalid"));
     }
+}
+
+/// Nobody came to the Village, changed Family, died or left before the day they
+/// were born, so the birth date that the form gives any of `residents` is not
+/// after the first time they did.
+pub(in crate::population) async fn check_born_first(
+    conn: &mut PgConnection,
+    residents: &[Uuid],
+    members: &[Member],
+    errors: &mut Vec<FieldError>,
+) -> Result<(), ApiError> {
+    let first: HashMap<Uuid, Date> = sqlx::query!(
+        r#"SELECT r.resident_id, min(c.happened_on) AS "on!"
+           FROM population_changes c
+           JOIN population_change_residents r ON r.change_id = c.id
+           WHERE r.resident_id = ANY($1) AND c.voided_at IS NULL
+             AND (r.family_before, r.state_before) IS DISTINCT FROM (r.family_after, r.state_after)
+           GROUP BY r.resident_id"#,
+        residents,
+    )
+    .fetch_all(conn)
+    .await
+    .context("looking for what happened first")?
+    .into_iter()
+    .map(|row| (row.resident_id, row.on))
+    .collect();
+    for (index, member) in members.iter().enumerate() {
+        let first = member.id.and_then(|id| first.get(&id.0));
+        if first.is_some_and(|first| member.person.birth_date > Some(*first)) {
+            errors.push(invalid(&at(index, "birth_date"), "invalid"));
+        }
+    }
+    Ok(())
 }
 
 /// People enter a Family: with them it fits on the form and has one head.

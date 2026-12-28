@@ -19,8 +19,8 @@ use super::{
     FamilyDetail, FamilyFields, FamilyInput, Member, Person, ResidentDetail, ResidentState,
     StoredFamily, StoredMember,
     check::{
-        MEMBERS_MAX, at, check_elsewhere, check_head, check_ids, check_known, check_numbers,
-        check_rt, check_rt_of, checked, lock_numbers, taken, valid,
+        MEMBERS_MAX, check_born_first, check_elsewhere, check_head, check_ids, check_known,
+        check_numbers, check_rt, check_rt_of, checked, lock_numbers, taken, valid,
     },
     family_of, resident_in,
     store::{
@@ -29,7 +29,7 @@ use super::{
     },
 };
 use crate::{
-    ApiError, FieldError,
+    ApiError,
     audit::{AuditAction, FieldChange},
     error::ProblemAbout,
     ids::{ChangeId, FamilyId, ResidentId, UserId},
@@ -207,7 +207,7 @@ pub async fn update(
     }
     if locked {
         check_correction(&mut tx, &before, &card, &members).await?;
-        check_redated(&mut tx, &before, &members, &mut errors).await?;
+        check_born_first(&mut tx, &redated(&before, &members), &members, &mut errors).await?;
         errors.append(&mut unknown);
     }
     check_ids(&members, &mut errors);
@@ -312,38 +312,6 @@ async fn check_correction(
             }),
         ),
     }
-}
-
-/// Nobody came to the Village, changed Family, died or left before the day they
-/// were born, so a corrected birth date is not after the first time they did.
-async fn check_redated(
-    conn: &mut PgConnection,
-    before: &StoredFamily,
-    members: &[Member],
-    errors: &mut Vec<FieldError>,
-) -> Result<(), ApiError> {
-    let first: HashMap<Uuid, Date> = sqlx::query!(
-        r#"SELECT r.resident_id, min(c.happened_on) AS "on!"
-           FROM population_changes c
-           JOIN population_change_residents r ON r.change_id = c.id
-           WHERE r.resident_id = ANY($1) AND c.voided_at IS NULL
-             AND (r.family_before, r.state_before) IS DISTINCT FROM (r.family_after, r.state_after)
-           GROUP BY r.resident_id"#,
-        &redated(before, members),
-    )
-    .fetch_all(conn)
-    .await
-    .context("looking for what happened first")?
-    .into_iter()
-    .map(|row| (row.resident_id, row.on))
-    .collect();
-    for (index, member) in members.iter().enumerate() {
-        let first = member.id.and_then(|id| first.get(&id.0));
-        if first.is_some_and(|first| member.person.birth_date > Some(*first)) {
-            errors.push(invalid(&at(index, "birth_date"), "invalid"));
-        }
-    }
-    Ok(())
 }
 
 /// The members whose birth date the form changes.
