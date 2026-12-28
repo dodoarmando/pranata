@@ -1,0 +1,233 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, r.family_id, r.name, r.sex, r.marital_status, r.birth_place,\n                r.birth_date, r.religion, r.education, r.occupation, r.reads,\n                r.citizenship, r.relationship, r.nik, r.notes,\n                f.card_number, f.address, f.rt_id\n         FROM families f\n         JOIN residents r ON r.family_id = f.id AND r.state = 'active'\n         JOIN region_units rt ON rt.id = f.rt_id\n         LEFT JOIN region_units rw ON rw.id = rt.parent_id AND rw.level = 'rw'\n         JOIN region_units h ON h.id = COALESCE(rw.parent_id, rt.parent_id)\n         LEFT JOIN residents head\n             ON head.family_id = f.id AND head.relationship = 'head' AND head.state = 'active'\n         WHERE ($1::uuid IS NULL OR h.id = $1) AND ($2::uuid IS NULL OR rt.id = $2)\n         ORDER BY h.position, h.id, rw.number, rt.number,\n                  lower(f.address) COLLATE natural_order, lower(head.name), f.id,\n                  (r.relationship = 'head') DESC, r.position, r.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "family_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "family_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "sex",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "sex"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "marital_status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "marital_status"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "birth_place",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "birth_place"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "birth_date",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "birth_date"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "religion",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "religion"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "education",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "education"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "occupation",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "occupation"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "reads",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "reads"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "citizenship",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "citizenship"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "relationship",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "relationship"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "nik",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "nik"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "notes",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "residents",
+            "name": "notes"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "card_number",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "families",
+            "name": "card_number"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "address",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "families",
+            "name": "address"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "rt_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "families",
+            "name": "rt_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "0df8c3f16a2bb8b9c8eb483b391bd66cce66a11b357568b7fd82fb65eb66455d"
+}

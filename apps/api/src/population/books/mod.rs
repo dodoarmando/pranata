@@ -30,6 +30,7 @@ use crate::{
 };
 
 pub mod columns;
+pub mod register;
 mod signers;
 
 use columns::{B2, B3, Column};
@@ -409,10 +410,7 @@ mod tests {
     use time::macros::date;
     use uuid::Uuid;
 
-    use super::{
-        columns::{B1, B4},
-        *,
-    };
+    use super::{columns::B4, *};
     use crate::{
         population::lists::{Citizenship, Sex},
         print::overflow::{lines_of, overflowing},
@@ -603,17 +601,15 @@ mod tests {
         }
     }
 
-    /// Those whose books are not printed from here yet, too.
+    /// Of the one book that is not printed yet.
     #[test]
-    fn the_headings_of_every_book_have_room() {
-        for (book, columns) in [("B.1", &B1[..]), ("B.4", &B4[..])] {
-            let print = Print {
-                layout: Layout::Mutations,
-                paper: Paper::A4,
-                head: head(),
-                parts: parts(columns, &[], None, &signed()),
-            };
-            assert_eq!(overflowing(&print), [""; 0], "{book}");
-        }
+    fn the_headings_of_the_stay_register_have_room() {
+        let print = Print {
+            layout: Layout::Mutations,
+            paper: Paper::A4,
+            head: head(),
+            parts: parts(&B4, &[], None, &signed()),
+        };
+        assert_eq!(overflowing(&print), [""; 0]);
     }
 }

@@ -99,6 +99,7 @@ pub async fn record_print(
         "resident_record" => "Printed a resident's data",
         "monthly_recap" => "Printed a Monthly Recap",
         "mutation_register" => "Printed a Mutation Register",
+        "resident_register" => "Printed a Resident Register",
         other => anyhow::bail!("no summary for the print {other}"),
     };
     let mut changes = print.filter;
@@ -295,7 +296,7 @@ fn written(date: Date) -> anyhow::Result<String> {
 }
 
 /// "Dusun Mawar, RW 001, RT 003": RT numbers start again in each RW.
-fn whole_place(hamlet_term: &str, place: &Place) -> String {
+pub(super) fn whole_place(hamlet_term: &str, place: &Place) -> String {
     let rw = place.rw.map(|rw| format!("RW {rw:03}, "));
     format!(
         "{hamlet_term} {}, {}RT {:03}",

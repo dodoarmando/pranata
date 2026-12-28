@@ -48,23 +48,33 @@ pub(crate) fn parts_of_at_most<T: Serialize>(most: usize, rows: &[T]) -> Vec<Val
 }
 
 /// The data of a print made of blocks that stay together, such as a Family
-/// each, as `{"blocks": [...]}`: whole blocks fill a part until the next would
-/// pass [`PART_ROWS`], counting what `rows` says each holds. A block larger
-/// than that has a part to itself. As with [`parts_of`], an empty list is one
-/// part.
+/// each, as `{"blocks": [...]}`, in the parts of [`blocks_in_parts`].
 pub fn parts_of_blocks<T: Serialize>(blocks: &[T], rows: impl Fn(&T) -> usize) -> Vec<Value> {
-    let part = |blocks: &[T]| json!({ "blocks": blocks });
+    blocks_in_parts(PART_ROWS, blocks, rows)
+        .into_iter()
+        .map(|blocks| json!({ "blocks": blocks }))
+        .collect()
+}
+
+/// Whole blocks fill a part until the next would pass `most` rows, counting what
+/// `rows` says each holds. A block larger than that has a part to itself. As
+/// with [`parts_of`], an empty list is one part.
+pub(crate) fn blocks_in_parts<T>(
+    most: usize,
+    blocks: &[T],
+    rows: impl Fn(&T) -> usize,
+) -> Vec<&[T]> {
     let mut parts = Vec::new();
     let (mut start, mut held) = (0, 0);
     for (index, block) in blocks.iter().enumerate() {
         let more = rows(block);
-        if index > start && held + more > PART_ROWS {
-            parts.push(part(&blocks[start..index]));
+        if index > start && held + more > most {
+            parts.push(&blocks[start..index]);
             (start, held) = (index, 0);
         }
         held += more;
     }
-    parts.push(part(&blocks[start..]));
+    parts.push(&blocks[start..]);
     parts
 }
 
@@ -82,6 +92,8 @@ pub enum Layout {
     Recap,
     /// The Mutation Register, B.2.
     Mutations,
+    /// The Resident Register, B.1.
+    Register,
     /// Asks for a font that is not there.
     #[cfg(test)]
     Warns,
@@ -99,6 +111,7 @@ impl Layout {
             Self::ResidentRecord => include_str!("layouts/resident-record.typ"),
             Self::Recap => include_str!("layouts/recap.typ"),
             Self::Mutations => include_str!("layouts/mutations.typ"),
+            Self::Register => include_str!("layouts/register.typ"),
             #[cfg(test)]
             Self::Warns => r#"#text(font: "Rahasia")[a]"#,
             #[cfg(test)]

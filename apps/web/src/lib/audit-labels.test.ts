@@ -277,6 +277,9 @@ const EXAMPLES: Record<
 			"Buku rekapitulasi jumlah penduduk",
 		],
 	],
+	"Printed a Resident Register": [
+		["population_print", "Printed a Resident Register", "Buku induk penduduk"],
+	],
 	"Printed a Mutation Register": [
 		["population_print", "Printed a Mutation Register", "Buku mutasi penduduk"],
 	],

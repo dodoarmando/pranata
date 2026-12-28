@@ -10358,6 +10358,127 @@
 				]
 			}
 		},
+		"/api/admin/population/register/print": {
+			"post": {
+				"tags": ["population"],
+				"summary": "The Resident Register as a PDF, book B.1: who lives in the Village, a Hamlet\nor an RT on the day of printing, with every NIK and family card number. It is\nlaid out anew each time, before the lock too. Needs Sudo Mode, and the print\nis recorded with everyone on it.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch`,\n`permission_denied` or `sudo_required`; 404 `region_unit_not_found`; 422\n`signer_inactive`; 503 `print_busy`.",
+				"operationId": "printResidentRegister",
+				"parameters": [
+					{
+						"name": "x-csrf-token",
+						"in": "header",
+						"description": "The CSRF token from sign-in",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/RegisterInput"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"description": "The PDF",
+						"content": {
+							"application/pdf": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"type": "integer",
+										"format": "int32",
+										"minimum": 0
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Body is not valid JSON (code invalid_json)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Not signed in (code unauthenticated)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), the Role lacks resident.sensitive (code permission_denied), or Sudo Mode is closed (code sudo_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "No such Hamlet or RT (code region_unit_not_found)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"415": {
+						"description": "Request is not marked as JSON (code json_required)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Who should sign has no active Tenure (code signer_inactive)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "Another print is being made (code print_busy)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
 		"/api/admin/population/residents/lookup": {
 			"post": {
 				"tags": ["population"],
@@ -24626,6 +24747,68 @@
 					}
 				},
 				"additionalProperties": false
+			},
+			"RegisterInput": {
+				"type": "object",
+				"description": "How a Resident Register is asked for.",
+				"required": ["scope"],
+				"properties": {
+					"family_per_page": {
+						"type": "boolean",
+						"description": "Every Family on a page of its own, as the instructions of the form ask."
+					},
+					"paper": {
+						"$ref": "#/components/schemas/SignedPaper",
+						"description": "The paper and who signs."
+					},
+					"scope": {
+						"$ref": "#/components/schemas/RegisterScope"
+					}
+				},
+				"additionalProperties": false
+			},
+			"RegisterScope": {
+				"oneOf": [
+					{
+						"type": "object",
+						"required": ["kind"],
+						"properties": {
+							"kind": {
+								"type": "string",
+								"enum": ["village"]
+							}
+						}
+					},
+					{
+						"type": "object",
+						"required": ["id", "kind"],
+						"properties": {
+							"id": {
+								"type": "string",
+								"format": "uuid"
+							},
+							"kind": {
+								"type": "string",
+								"enum": ["hamlet"]
+							}
+						}
+					},
+					{
+						"type": "object",
+						"required": ["id", "kind"],
+						"properties": {
+							"id": {
+								"type": "string",
+								"format": "uuid"
+							},
+							"kind": {
+								"type": "string",
+								"enum": ["rt"]
+							}
+						}
+					}
+				],
+				"description": "Whose lines a register has."
 			},
 			"RegroupInput": {
 				"type": "object",

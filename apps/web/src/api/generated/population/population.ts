@@ -52,6 +52,7 @@ import type {
   PopulationStatus,
   Problem,
   Progress,
+  RegisterInput,
   RegroupInput,
   ResidentDetail,
   ResidentListInput,
@@ -2853,7 +2854,94 @@ export function useGetPopulationProgress<TData = Awaited<ReturnType<typeof getPo
 
 
 
-export const getLookupResidentsUrl = () => {
+export const getPrintResidentRegisterUrl = () => {
+
+
+
+
+  return `/api/admin/population/register/print`
+}
+
+/**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
+ * `permission_denied` or `sudo_required`; 404 `region_unit_not_found`; 422
+ * `signer_inactive`; 503 `print_busy`.
+ * @summary The Resident Register as a PDF, book B.1: who lives in the Village, a Hamlet
+or an RT on the day of printing, with every NIK and family card number. It is
+laid out anew each time, before the lock too. Needs Sudo Mode, and the print
+is recorded with everyone on it.
+ */
+export const printResidentRegister = async (registerInput: RegisterInput, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+
+  return apiFetch<Blob>(getPrintResidentRegisterUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(registerInput)
+  }
+);}
+
+
+
+
+
+export const getPrintResidentRegisterMutationKey = () => ['printResidentRegister'] as const;
+
+export const getPrintResidentRegisterMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof printResidentRegister>>, TError,PrintResidentRegisterMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof printResidentRegister>>, TError,PrintResidentRegisterMutationVariables, TContext> => {
+
+const mutationKey = getPrintResidentRegisterMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof printResidentRegister>>, PrintResidentRegisterMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  printResidentRegister(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PrintResidentRegisterMutationResult = NonNullable<Awaited<ReturnType<typeof printResidentRegister>>>
+    export type PrintResidentRegisterMutationBody = BodyType<RegisterInput>
+    export type PrintResidentRegisterMutationError = ErrorType<Problem>
+    export type PrintResidentRegisterMutationVariables = {data: BodyType<RegisterInput>}
+
+    /**
+ * # Errors
+ * 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
+ * `permission_denied` or `sudo_required`; 404 `region_unit_not_found`; 422
+ * `signer_inactive`; 503 `print_busy`.
+ * @summary The Resident Register as a PDF, book B.1: who lives in the Village, a Hamlet
+or an RT on the day of printing, with every NIK and family card number. It is
+laid out anew each time, before the lock too. Needs Sudo Mode, and the print
+is recorded with everyone on it.
+ */
+export const usePrintResidentRegister = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof printResidentRegister>>, TError,PrintResidentRegisterMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof printResidentRegister>>,
+        TError,
+        PrintResidentRegisterMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPrintResidentRegisterMutationOptions(options), queryClient);
+    }
+    export const getLookupResidentsUrl = () => {
 
 
 
