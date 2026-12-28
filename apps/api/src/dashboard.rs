@@ -18,9 +18,11 @@ use crate::{
     media::{self, MediaRef},
     population::{
         access::Showing,
+        months,
         progress::{self, Progress},
         state,
     },
+    region_codes::TimeZone,
     village,
     website::welcome::{self, WelcomeWarning},
 };
@@ -106,6 +108,24 @@ pub struct ActiveUsers {
     pub total: i64,
 }
 
+/// What waits after the lock (D-84).
+#[derive(Debug, Serialize, ToSchema)]
+pub struct Waiting {
+    /// Every month that is over in the Village and not Sent, closed or not, by
+    /// its first day, the earliest first.
+    #[serde(serialize_with = "iso_dates")]
+    #[schema(value_type = Vec<String>)]
+    pub months: Vec<Date>,
+    /// Residents, counted as the progress before the lock counts them.
+    pub without_nik: i64,
+    /// Families.
+    pub without_card_number: i64,
+}
+
+fn iso_dates<S: serde::Serializer>(dates: &[Date], serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.collect_seq(dates.iter().map(ToString::to_string))
+}
+
 /// The dashboard; each section is present only with its Permission.
 #[derive(Debug, Serialize, ToSchema)]
 pub struct Dashboard {
@@ -120,6 +140,9 @@ pub struct Dashboard {
     /// How far each RT is (D-84): for `resident.write`, while population data
     /// is on and the Baseline is not locked.
     pub population: Option<Progress>,
+    /// What waits (D-84): for `resident.write`, while population data is on and
+    /// the Baseline is locked.
+    pub population_waiting: Option<Waiting>,
 }
 
 fn has(user: &CurrentUser, permission: Permission) -> bool {
@@ -277,17 +300,28 @@ async fn active_users(db: &PgPool) -> anyhow::Result<ActiveUsers> {
     })
 }
 
-/// The progress per RT, unless there is nothing to wait for or nothing may be
-/// shown: the switch is off, the database holds the other kind of data, or the
-/// Baseline is locked.
-async fn population_progress(app: &AppState) -> anyhow::Result<Option<Progress>> {
+/// The progress per RT before the lock, and what waits after it. Neither while
+/// nothing may be shown: the switch is off, or the database holds the other
+/// kind of data.
+async fn population(
+    app: &AppState,
+    zone: TimeZone,
+) -> anyhow::Result<(Option<Progress>, Option<Waiting>)> {
     let Showing::Open(mode) = Showing::of(app).await? else {
-        return Ok(None);
+        return Ok((None, None));
     };
-    if state::status(&app.db, mode).await?.locked {
-        return Ok(None);
+    let locked = state::status(&app.db, mode).await?.locked;
+    let progress = progress::progress(&app.db).await?;
+    if !locked {
+        return Ok((Some(progress), None));
     }
-    Ok(Some(progress::progress(&app.db).await?))
+    let today = announcements::today(zone, app.clock.now());
+    let waiting = Waiting {
+        months: months::waiting(&app.db, today).await?,
+        without_nik: progress.rts.iter().map(|rt| rt.missing.nik).sum(),
+        without_card_number: progress.rts.iter().map(|rt| rt.missing.card_number).sum(),
+    };
+    Ok((None, Some(waiting)))
 }
 
 /// Build the dashboard for `user`.
@@ -299,6 +333,11 @@ pub async fn get(state: &AppState, user: &CurrentUser) -> Result<Dashboard, ApiE
     let publisher = has(user, Permission::ContentPublish);
     let writer = has(user, Permission::ContentWrite);
     let zone = village::time_zone(db).await?;
+    let (population, population_waiting) = if has(user, Permission::ResidentWrite) {
+        population(state, zone).await?
+    } else {
+        (None, None)
+    };
     Ok(Dashboard {
         village: village_card(db).await?,
         pending_content: if publisher {
@@ -347,10 +386,7 @@ pub async fn get(state: &AppState, user: &CurrentUser) -> Result<Dashboard, ApiE
         } else {
             None
         },
-        population: if has(user, Permission::ResidentWrite) {
-            population_progress(state).await?
-        } else {
-            None
-        },
+        population,
+        population_waiting,
     })
 }

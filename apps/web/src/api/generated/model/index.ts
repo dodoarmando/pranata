@@ -402,6 +402,7 @@ export * from './villageSettings';
 export * from './villageSettingsUpdate';
 export * from './voidInput';
 export * from './voidStayInput';
+export * from './waiting';
 export * from './warningKind';
 export * from './welcomeSigner';
 export * from './welcomeWarning';
