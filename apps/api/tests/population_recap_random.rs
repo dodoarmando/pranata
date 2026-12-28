@@ -3,6 +3,16 @@
 //! After each step every month since the Baseline must agree with what is
 //! recorded, a stored month must be as it was stored, and what was refused must
 //! have changed nothing.
+//!
+//! A failure names the seed of the runner that found it. To play the cases of that
+//! runner again, and no others:
+//!
+//! ```text
+//! PROPTEST_RNG_SEED=<seed> cargo test -p pranata --test population_recap_random
+//! ```
+//!
+//! If the run that failed had a `PROPTEST_CASES`, give it the same one, because
+//! each runner plays its share of them.
 
 mod common;
 mod population_harness;
@@ -21,7 +31,7 @@ use proptest::{
     collection::vec,
     prelude::*,
     sample::Index,
-    test_runner::{TestError, TestRunner},
+    test_runner::{RngSeed, TestError, TestRunner},
 };
 use serde_json::{Value, json};
 use sqlx::{
@@ -852,7 +862,8 @@ async fn play(databases: &Databases, village: &(Value, Value), steps: &[Step]) -
     play.tally
 }
 
-/// 24 cases, or as many as `PROPTEST_CASES` says.
+/// 24 cases, or as many as `PROPTEST_CASES` says. Proptest itself reads that and
+/// `PROPTEST_RNG_SEED`.
 fn config() -> ProptestConfig {
     let mut config = ProptestConfig {
         failure_persistence: None,
@@ -875,6 +886,7 @@ async fn run(
 ) -> Option<String> {
     // A longer name would be cut, and that of the template is as long as one gets.
     let copy = format!("pranata_random_{}", Uuid::new_v4().simple());
+    let seed = config.rng_seed;
     let databases = Databases { template, copy };
     let played = databases.clone();
     // The runner is not async, so it waits for each case on a thread of its own.
@@ -892,11 +904,14 @@ async fn run(
     .await
     .unwrap();
     databases.drop_copy().await;
-    match result {
-        Ok(()) => None,
-        Err(TestError::Fail(reason, steps)) => Some(format!("{reason}\nafter {steps:#?}")),
-        Err(TestError::Abort(reason)) => Some(reason.to_string()),
-    }
+    let failure = match result {
+        Ok(()) => return None,
+        Err(TestError::Fail(reason, steps)) => format!("{reason}\nafter {steps:#?}"),
+        Err(TestError::Abort(reason)) => reason.to_string(),
+    };
+    Some(format!(
+        "PROPTEST_RNG_SEED={seed} plays this again:\n{failure}"
+    ))
 }
 
 #[sqlx::test]
@@ -911,9 +926,10 @@ async fn random_months_add_up(pool: PgPool) {
     let config = config();
     let cases = config.cases;
     let tally = Arc::new(Mutex::new(Tally::new()));
-    let runner = || {
+    let runner = |rng_seed| {
         let config = ProptestConfig {
             cases: cases.div_ceil(RUNNERS),
+            rng_seed,
             ..config.clone()
         };
         run(
@@ -923,8 +939,14 @@ async fn random_months_add_up(pool: PgPool) {
             Arc::clone(&tally),
         )
     };
+    if let RngSeed::Fixed(_) = config.rng_seed {
+        let failure = runner(config.rng_seed).await;
+        assert!(failure.is_none(), "{}", failure.unwrap_or_default());
+        return;
+    }
+    let drawn = || RngSeed::Fixed(Uuid::new_v4().as_u64_pair().0);
     for round in 1..=ROUNDS {
-        let (one, two, three) = tokio::join!(runner(), runner(), runner());
+        let (one, two, three) = tokio::join!(runner(drawn()), runner(drawn()), runner(drawn()));
         let failures: Vec<String> = [one, two, three].into_iter().flatten().collect();
         assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 

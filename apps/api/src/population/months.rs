@@ -409,7 +409,10 @@ impl Closing {
     ) -> anyhow::Result<()> {
         let Self { recap, content } = self;
         let month = recap.month.first_day();
-        let figures = figures(conn, &recap.people, recap.month.last_day()).await?;
+        // As the recap calls them: a Hamlet can be renamed at any moment.
+        let hamlets = content.rows.iter();
+        let names = hamlets.map(|row| (row.id, row.name.clone())).collect();
+        let figures = figures(conn, &recap.people, recap.month.last_day(), names).await?;
         sqlx::query!(
             "INSERT INTO recap_months (month, state, recap, figures, stored_at, stored_by)
              VALUES ($1, $2, $3, $4, $5, $6)",
