@@ -13,9 +13,9 @@ Tempat Tanggal Datang dari Tanggal Pindah ke Tanggal Meninggal Tanggal
 
 1 2 3 4 5 6 7 8 9 10 11 12 13
 
-1 Sari 05-11-2026 P WNI - 15-12-2026 Pembatalan kelahiran tanggal 05-11-2026
+1 Sari 05-11-2026 P WNI - 15-12-2026 Pembatalan kelahiran tanggal 05-11-2026, dibatalkan tanggal 15-12-2026
 
-2 Kartini 02-01-1990 P WNI - 15-12-2026 Pembatalan kematian tanggal 15-11-2026
+2 Kartini 02-01-1990 P WNI - 15-12-2026 Pembatalan kematian tanggal 15-11-2026, dibatalkan tanggal 15-12-2026
 
 3 Bayu 28-11-2026 L WNI Lahir 28-11-2026 Baru dicatat
 

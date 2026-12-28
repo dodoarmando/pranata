@@ -311,8 +311,13 @@ fn told(
     if counted.void {
         let way = if enters { Way::Arrived } else { Way::Left };
         let voided = Event::of(change.kind, !enters).word();
-        let note = format!("Pembatalan {voided} tanggal {}", written(happened_on));
         let on = change.voided_on.unwrap_or(happened_on);
+        // That day can lie after the month, which is closed only later.
+        let note = format!(
+            "Pembatalan {voided} tanggal {}, dibatalkan tanggal {}",
+            written(happened_on),
+            written(on)
+        );
         return (way, Some("-".to_owned()), on, vec![note]);
     }
     let place = change.place.clone();

@@ -324,6 +324,21 @@ async fn the_register_adds_up_to_the_recap(pool: PgPool) {
     }
 }
 
+/// November was not closed until January, so a void of that day counts in
+/// December. Its line explains the date.
+#[sqlx::test]
+async fn a_void_tells_when_it_was_made(pool: PgPool) {
+    let mut v = Village::new(pool).await;
+    let sari = v.record("births", &v.birth("2026-11-05").await).await;
+    v.later(datetime!(2027-01-05 03:00 UTC)).await;
+    v.store_month().await;
+    v.voided(&sari).await;
+    let text = text_of(&print(&v, "2026-12", "mutations", json!({})).await);
+    let line = lines(&text, "Sari").join(" ");
+    let note = "Pembatalan kelahiran tanggal 05-11-2026, dibatalkan tanggal 05-01-2027";
+    assert!(line.contains(&format!("- 05-01-2027 {note}")), "{text}");
+}
+
 /// Who was counted under another sex or citizenship leaves under it, as in B.3.
 #[sqlx::test]
 async fn the_register_tells_how_someone_was_counted(pool: PgPool) {
