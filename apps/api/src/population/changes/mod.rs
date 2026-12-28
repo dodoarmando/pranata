@@ -521,20 +521,15 @@ async fn write_change(
     Ok(())
 }
 
-/// One entry for a change or its void, which carries whoever it moved.
+/// One entry for a change or its void, which carries `moved`: whom it moved.
 async fn audit_change(
     conn: &mut PgConnection,
     actor: UserId,
     action: AuditAction,
     id: ChangeId,
     summary: &str,
-    steps: &[Step],
+    moved: &[ResidentId],
 ) -> Result<(), ApiError> {
-    let moved: Vec<ResidentId> = steps
-        .iter()
-        .filter(|step| step.moves() || step.goes_along())
-        .map(|step| step.resident)
-        .collect();
     audit::record(
         conn,
         NewAuditEntry {
@@ -544,7 +539,7 @@ async fn audit_change(
             object_id: id.0.to_string(),
             summary: summary.to_owned(),
             changes: Vec::new(),
-            residents: &moved,
+            residents: moved,
         },
     )
     .await?;
@@ -560,7 +555,12 @@ async fn write_audit(
     summary: &str,
     steps: &[Step],
 ) -> Result<(), ApiError> {
-    audit_change(conn, actor, AuditAction::Create, id, summary, steps).await?;
+    let moved: Vec<ResidentId> = steps
+        .iter()
+        .filter(|step| step.moves() || step.goes_along())
+        .map(|step| step.resident)
+        .collect();
+    audit_change(conn, actor, AuditAction::Create, id, summary, &moved).await?;
     for step in steps {
         let changes = step.changes();
         if !changes.is_empty() {

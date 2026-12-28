@@ -1087,6 +1087,81 @@ async fn a_void_leaves_a_trace_without_a_name(pool: PgPool) {
     );
 }
 
+/// Whom the entries with this summary carry, the newest first.
+async fn carried(v: &Village, summary: &str) -> Vec<Vec<Uuid>> {
+    let sql = "SELECT resident_ids FROM audit_entries WHERE summary = $1 ORDER BY id DESC";
+    let carried = sqlx::query_scalar(sql).bind(summary);
+    carried.fetch_all(&v.h.pool).await.unwrap()
+}
+
+/// Whether the print of someone's own data (D-94) tells of `what`.
+async fn history_tells(v: &Village, resident: &Value, what: &str) -> bool {
+    let path = format!("{RESIDENTS}/{}/print", resident.as_str().unwrap());
+    let print = v.h.post(&path, &v.admin, json!({"paper": "f4"})).await;
+    assert_eq!(print.status, StatusCode::OK, "{}", print.body);
+    common::pdf_text(&print.bytes).join(" ").contains(what)
+}
+
+/// The void of a death is in nobody's history for whom it changed nothing: what
+/// they are was corrected since, or the answer says what they are already.
+#[sqlx::test]
+async fn a_void_is_told_to_those_it_concerns(pool: PgPool) {
+    let v = Village::new(pool).await;
+    let couple = &v.couple["id"];
+    let [sutrisno, wagiyem, budi] = [0, 1, 2].map(|n| &v.couple["members"][n]["id"]);
+    let voided = "Dibatalkan: Kematian";
+    let death = v
+        .record("deaths", &death_of_the_head(&v, "2026-11-20").await)
+        .await;
+    corrected(&v, couple, |form| {
+        form["members"][2]["relationship"] = "other".into();
+    })
+    .await;
+    v.voided(&death).await;
+    assert_eq!(carried(&v, "Voided a death").await, [[uuid(sutrisno)]]);
+    assert!(!history_tells(&v, budi, voided).await);
+
+    corrected(&v, couple, |form| {
+        form["members"][2]["relationship"] = "child".into();
+    })
+    .await;
+    let death = v
+        .record("deaths", &death_of_the_head(&v, "2026-11-20").await)
+        .await;
+    corrected(&v, couple, |form| {
+        form["members"][1]["relationship"] = "parent".into();
+        form["members"][2]["relationship"] = "head".into();
+    })
+    .await;
+    let given = [(sutrisno, "head"), (wagiyem, "parent"), (budi, "child")];
+    let reply = void_with(&v, &death, &given).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let told = carried(&v, "Voided a death").await;
+    assert_eq!(told, [[uuid(sutrisno)], [uuid(sutrisno)]]);
+    assert!(!history_tells(&v, wagiyem, voided).await);
+    assert!(history_tells(&v, sutrisno, voided).await);
+}
+
+/// Whoever lives in a Family that the void takes to another RT goes along, and
+/// nobody else on its card does.
+#[sqlx::test]
+async fn the_void_of_a_move_is_told_to_who_goes_along(pool: PgPool) {
+    let v = Village::new(pool).await;
+    let couple = &v.couple["id"];
+    let [sutrisno, wagiyem, budi] = [0, 1, 2].map(|n| &v.couple["members"][n]["id"]);
+    v.record("departures", &leaves(&v, budi, "2026-11-10").await)
+        .await;
+    let form = moving(&v, &[couple], v.h.rt(2, 1).await, "2026-11-20").await;
+    let moved = v.record("moves", &form).await;
+    v.voided(&moved).await;
+    let mut told = carried(&v, "Voided an internal move").await;
+    let mut expected = [uuid(sutrisno), uuid(wagiyem)];
+    told[0].sort_unstable();
+    expected.sort_unstable();
+    assert_eq!(told, [expected]);
+    assert!(!history_tells(&v, budi, "Dibatalkan: Pindah RT").await);
+}
+
 /// A voided change is kept like any other (D-92).
 #[sqlx::test]
 async fn a_voided_change_is_never_deleted(pool: PgPool) {
