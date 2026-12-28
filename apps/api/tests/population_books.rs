@@ -8,7 +8,7 @@ use axum::http::{StatusCode, header};
 use common::{assert_golden, pdf_text};
 use population_harness::{
     Harness, Reply, assert_problem, invented_village,
-    locked::{Village, corrected, founding, moving, person},
+    locked::{Village, corrected, founding, into_family, moving, person},
     prints, text_of,
 };
 use pranata::{
@@ -98,7 +98,7 @@ async fn december(pool: PgPool) -> Village {
     let mut late = v.birth("2026-11-28").await;
     late["child"]["name"] = "Bayu".into();
     late["child"]["sex"] = "male".into();
-    v.record("births", &late).await;
+    let bayu = v.record("births", &late).await;
     let mut wrong = v.birth("2026-12-01").await;
     wrong["child"]["name"] = "Salah Ketik".into();
     let wrong = v.record("births", &wrong).await;
@@ -130,6 +130,11 @@ async fn december(pool: PgPool) -> Village {
         .await;
     v.record("deaths", &v.death(&v.couple, 1, "2026-12-10").await)
         .await;
+    // Bayu goes to live with Kartini, a join of Families in two Hamlets.
+    let (from, to) = (&v.couple["id"], &v.alone["id"]);
+    let bayu = &bayu["people"][0]["id"];
+    let join = into_family(&v, to, &[from], &[(bayu, "relative")], "2026-12-11").await;
+    v.record("regroups", &join).await;
     let siak = &siak["families"][0]["family"];
     v.record("departures", &v.departure(siak, "2026-12-12").await)
         .await;
@@ -137,6 +142,9 @@ async fn december(pool: PgPool) -> Village {
         form["members"][0]["citizenship"] = "wna".into();
     })
     .await;
+    // Budi, who heads his own Family by now.
+    let budi = &split["target"]["new"]["id"];
+    corrected(&v, budi, |form| form["members"][0]["sex"] = "female".into()).await;
     v
 }
 
@@ -283,15 +291,15 @@ async fn the_register_adds_up_to_the_recap(pool: PgPool) {
         assert!(lines(&text, name)[0].contains("Lahir"), "{text}");
     }
     // Arrived: two from Siak, Tini and Kartini, whose death was voided. Not in
-    // the register: two who moved to Melati and one corrected.
-    assert_eq!(people(&total["arrived"]), 4 + 2 + 1);
+    // the register: three who moved to Melati and two corrected.
+    assert_eq!(people(&total["arrived"]), 4 + 3 + 2);
     assert_eq!(text.matches("Siak").count(), 2);
     assert_eq!(lines(&text, "Tini").len(), 1);
     assert_eq!(lines(&text, "Kartini").len(), 1);
     assert_eq!(people(&total["died"]), 1);
     assert_eq!(text.matches("RSUD").count(), 1);
     // Left: two to Pekanbaru and Sari, who was never born.
-    assert_eq!(people(&total["left"]), 3 + 2 + 1);
+    assert_eq!(people(&total["left"]), 3 + 3 + 2);
     assert_eq!(text.matches("Pekanbaru").count(), 2);
     assert_eq!(lines(&text, "Sari").len(), 1);
 
@@ -302,9 +310,10 @@ async fn the_register_adds_up_to_the_recap(pool: PgPool) {
         .flat_map(|row| row["notes"].as_array().unwrap().clone())
         .collect();
     for told in [
-        "2 orang pindah ke Dusun Melati",
-        "2 orang pindah dari Dusun Mawar",
+        "3 orang pindah ke Dusun Melati",
+        "3 orang pindah dari Dusun Mawar",
         "Pembetulan kewarganegaraan 1 orang",
+        "Pembetulan jenis kelamin 1 orang",
     ] {
         assert!(notes.contains(&told.into()), "{told}: {notes:?}");
     }
@@ -322,6 +331,18 @@ async fn the_register_adds_up_to_the_recap(pool: PgPool) {
     ] {
         assert!(place(before) < place(after), "{before}, {after}: {text}");
     }
+}
+
+/// An empty table could be one that was not filled in.
+#[sqlx::test]
+async fn a_register_without_a_line_says_so(pool: PgPool) {
+    let v = Village::new(pool).await;
+    let read = async |book: &str| text_of(&print(&v, "2026-11", book, json!({})).await);
+    assert_eq!(read("mutations").await.matches("Nihil").count(), 1);
+    // The recap always has its Hamlets.
+    assert_eq!(read("recap").await.matches("Nihil").count(), 0);
+    v.record("births", &v.birth("2026-11-05").await).await;
+    assert_eq!(read("mutations").await.matches("Nihil").count(), 0);
 }
 
 /// November was not closed until January, so a void of that day counts in

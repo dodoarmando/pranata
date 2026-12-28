@@ -316,7 +316,7 @@ mod tests {
     };
     use crate::{
         population::lists::{Citizenship, Sex},
-        print::overflow::overflowing,
+        print::overflow::{lines_of, overflowing},
     };
 
     const MANY: i64 = 8888;
@@ -431,6 +431,75 @@ mod tests {
                 let book = MonthBook { book, month };
                 let print = book.print(head(), &crowded(), paper, &signed());
                 assert_eq!(overflowing(&print), [""; 0], "{book:?} {paper:?}");
+            }
+        }
+    }
+
+    /// A long book is laid out in parts, which must read as one.
+    #[tokio::test]
+    async fn a_book_in_parts_reads_as_one() {
+        let line = crowded().mutations.remove(0);
+        let mutations = (1..=500).map(|number| Mutation {
+            name: format!("Warga {number:03}"),
+            ..line.clone()
+        });
+        let content = MonthContent {
+            mutations: mutations.collect(),
+            ..crowded()
+        };
+        let book = MonthBook {
+            book: Book::Mutations,
+            month: Month::parse("2026-09").unwrap(),
+        };
+        let print = book.print(head(), &content, Paper::F4, &signed());
+        assert!(print.parts.len() > 2, "{} parts", print.parts.len());
+        let pdf = Printer::new().unwrap().render(print).await.unwrap();
+        let pages: Vec<String> = pdf_extract::extract_text_from_mem_by_pages(&pdf)
+            .unwrap()
+            .iter()
+            .map(|page| page.split_whitespace().collect::<Vec<_>>().join(" "))
+            .collect();
+
+        for (index, page) in pages.iter().enumerate() {
+            for heading in ["Nama lengkap/ panggilan", "Penambahan", "Pengurangan"] {
+                assert!(page.contains(heading), "{heading} is missing: {page}");
+            }
+            assert!(page.contains(" 1 2 3 4 5 6 7 8 9 10 11 12 13 "), "{page}");
+            // In the header and across the page.
+            assert_eq!(page.matches("KONSEP").count(), 2, "{page}");
+            let number = format!("Halaman {} dari {}", index + 1, pages.len());
+            assert!(page.contains(&number), "{number} is missing: {page}");
+            // Only the last page is signed.
+            let signed = index + 1 == pages.len();
+            assert_eq!(page.contains("Mengetahui"), signed, "{page}");
+        }
+        let text = pages.join(" ");
+        assert_eq!(text.matches("Mengetahui").count(), 1);
+        assert_eq!(text.matches("Buku ").count(), 1, "the title is on one page");
+        // The lines are numbered on from part to part.
+        let mut after = 0;
+        for number in 1..=500 {
+            let line = format!(" {number} Warga {number:03} ");
+            let at = text[after..].find(&line);
+            after += at.unwrap_or_else(|| panic!("no{line}in its place"));
+        }
+    }
+
+    #[test]
+    fn whoever_is_not_there_leaves_a_line_to_sign_on() {
+        let content = MonthContent {
+            mutations: Vec::new(),
+            ..crowded()
+        };
+        let [mut one, mut none] = [signed(), signed()];
+        one.secretary.name = None;
+        none.secretary.name = None;
+        none.village_head.name = None;
+        for (signed, lines) in [(signed(), 0), (one, 1), (none, 2)] {
+            for book in [Book::Recap, Book::Mutations] {
+                let month = Month::parse("2026-09").unwrap();
+                let print = MonthBook { book, month }.print(head(), &content, Paper::F4, &signed);
+                assert_eq!(lines_of(&print, 60.0), lines, "{book:?}");
             }
         }
     }

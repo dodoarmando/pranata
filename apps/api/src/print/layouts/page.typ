@@ -78,6 +78,7 @@
 }
 
 // The table of a book. `aligned` says how a column's cells stand, by its place.
+// One without a row says "Nihil", so that it does not look unfinished.
 // The signatures are its last row, so that a page which has only them still has
 // the headings.
 #let book(part, inset: 3pt, aligned: _ => left) = {
@@ -94,7 +95,11 @@
     inset: inset,
     align: (x, y) => if y < depth { center + horizon } else { aligned(x) + top },
     headings(part.columns),
-    ..part.rows.map(cells).flatten(),
+    ..if part.rows.len() > 0 {
+      part.rows.map(cells).flatten()
+    } else {
+      (table.cell(colspan: part.columns.len(), align: center)[Nihil],)
+    },
     ..if part.total != none { part.total.map(strong) },
     ..if part.signed != none {
       (table.cell(colspan: part.columns.len(), breakable: false, stroke: none, signatures(part.signed)),)
