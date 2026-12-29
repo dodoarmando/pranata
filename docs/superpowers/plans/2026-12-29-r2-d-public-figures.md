@@ -4,7 +4,7 @@
 
 > **Status:** approved by the maintainer on 2026-12-29, with the default answer to each of the "Questions for the maintainer" at the end.
 
-**Goal:** The public site shows how many people and Families the Village has, from the lock or the last Sent month, and nobody can be picked out of the figures.
+**Goal:** The public site shows how many people and Families the Village has, from the lock or the last Sent month, and a resident is not easily recognised in the figures.
 
 **Architecture:** R2-C already stores raw counts with the Baseline and with every closed month (`recap_months.figures`). This plan adds one pure function that turns those counts into what may be shown, one public endpoint that answers it, and the purge of the public cache where the figures change. The web gets the page `/penduduk`, its menu entry and a home page section. No migration is needed.
 
@@ -223,7 +223,7 @@ export function FigureBars(props: { rows: { label: string; people: ShownCount }[
 | Menurut dusun (the Village's own word, `settings.hamlet_term`) | A table: name, Penduduk, Keluarga |
 | Menurut umur | Bars of the five bands |
 | Menurut pendidikan; Menurut pekerjaan | Bars; each part is left out when it has no line. Note: "Jumlahnya bisa lebih kecil dari jumlah penduduk, karena pendidikan (pekerjaan) sebagian warga belum tercatat." |
-| Cara membaca angka | "Angka diperbarui setelah laporan bulanan dikirim ke kecamatan. Angka 1 sampai 4 ditulis “kurang dari 5”, dan angka lain dapat ikut disamarkan, supaya warga tidak mudah dikenali. “Tidak ditampilkan” berarti angkanya terlalu kecil untuk disamarkan dengan cara lain, dan kelompok pendidikan atau pekerjaan yang kecil digabung ke “Lainnya”." |
+| Cara membaca angka | "Angka diperbarui setelah laporan bulanan dikirim ke kecamatan. Angka 1 sampai 4 ditulis “kurang dari 5”, dan angka lain dapat ikut disamarkan, supaya warga tidak mudah dikenali. “Tidak ditampilkan” berarti jumlah dalam rincian itu terlalu sedikit untuk disamarkan dengan cara lain, dan kelompok pendidikan atau pekerjaan yang kecil digabung ke “Lainnya”." |
 
   The number is always text; the bar is `aria-hidden`, drawn with CSS as in `home/apbdes.tsx`. A 404 of the endpoint becomes `notFound()`, with `NotFound` as `notFoundComponent` and the loader, page and 404 in one chunk, as in `berita/$slug.tsx`. Any other error is thrown, so that the cache serves its older copy.
 - [ ] **Step 3: Say it in the admin.** The lock dialog's list of effects gains "Jumlah penduduk langsung tampil di situs desa, tanpa nama.", the undo's dialog "Angka penduduk hilang dari situs desa.", and the dialog of Sent the sentence of Step 1. Staff should not find out from the site.
