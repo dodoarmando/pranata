@@ -35,8 +35,18 @@ import { NOINIT_ORIGIN, ORIGIN } from "./e2e/stack";
 // `just compat` rolled back to N-1, and demo-seed.spec.ts only with
 // `--project demo-seed`, against the --no-init pod `just seed-check` filled with
 // the demo seed.
+
+// Each project after chromium has its pattern here: it names the pattern in its
+// testMatch, and chromium, which runs every other spec, in its testIgnore.
+const FRESH_SITE_SPECS = /fresh-site\.spec\.ts/;
+const ADMIN_PROFILE_SPECS = /admin-profile\.spec\.ts/;
 const ADMIN_SPECS =
 	/\/(access|village|content|website|admin-menu|population|population-import|population-search)\.spec\.ts/;
+const LOCKED_SPECS = /population-locked\.spec\.ts/;
+const EVENTS_SPECS = /population-events\.spec\.ts/;
+const BOOKS_SPECS = /population-(months|stays)\.spec\.ts/;
+const COMPAT_SPECS = /compat\.spec\.ts/;
+const DEMO_SEED_SPECS = /demo-seed\.spec\.ts/;
 export default defineConfig({
 	testDir: "./e2e",
 	workers: 1,
@@ -58,12 +68,14 @@ export default defineConfig({
 		{
 			name: "chromium",
 			testIgnore: [
+				FRESH_SITE_SPECS,
+				ADMIN_PROFILE_SPECS,
 				ADMIN_SPECS,
-				/admin-profile\.spec\.ts/,
-				/population-(locked|events|books)\.spec\.ts/,
-				/fresh-site\.spec\.ts/,
-				/compat\.spec\.ts/,
-				/demo-seed\.spec\.ts/,
+				LOCKED_SPECS,
+				EVENTS_SPECS,
+				BOOKS_SPECS,
+				COMPAT_SPECS,
+				DEMO_SEED_SPECS,
 			],
 			dependencies: ["setup"],
 			use: { ...devices["Desktop Chrome"] },
@@ -71,13 +83,13 @@ export default defineConfig({
 		{
 			// Runs after setup.spec.ts has created the Village on the --no-init pod.
 			name: "fresh-site",
-			testMatch: /fresh-site\.spec\.ts/,
+			testMatch: FRESH_SITE_SPECS,
 			dependencies: ["chromium"],
 			use: { ...devices["Desktop Chrome"] },
 		},
 		{
 			name: "admin-profile",
-			testMatch: /admin-profile\.spec\.ts/,
+			testMatch: ADMIN_PROFILE_SPECS,
 			dependencies: ["chromium"],
 			use: { ...devices["Desktop Chrome"] },
 		},
@@ -89,33 +101,33 @@ export default defineConfig({
 		},
 		{
 			name: "population-locked",
-			testMatch: /population-locked\.spec\.ts/,
+			testMatch: LOCKED_SPECS,
 			dependencies: ["admin"],
 			use: { ...devices["Desktop Chrome"] },
 		},
 		{
 			name: "population-events",
-			testMatch: /population-events\.spec\.ts/,
+			testMatch: EVENTS_SPECS,
 			dependencies: ["population-locked"],
 			use: { ...devices["Desktop Chrome"] },
 		},
 		{
 			name: "population-books",
-			testMatch: /population-(months|stays)\.spec\.ts/,
+			testMatch: BOOKS_SPECS,
 			dependencies: ["population-events"],
 			use: { ...devices["Desktop Chrome"] },
 		},
 		{
 			// Not in a plain `playwright test`: it needs the swapped pod.
 			name: "compat",
-			testMatch: /compat\.spec\.ts/,
+			testMatch: COMPAT_SPECS,
 			default: false,
 			use: { ...devices["Desktop Chrome"] },
 		},
 		{
 			// Not in a plain `playwright test`: it needs the demo-seeded pod.
 			name: "demo-seed",
-			testMatch: /demo-seed\.spec\.ts/,
+			testMatch: DEMO_SEED_SPECS,
 			default: false,
 			use: { ...devices["Desktop Chrome"], baseURL: NOINIT_ORIGIN },
 		},
