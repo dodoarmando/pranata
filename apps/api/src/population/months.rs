@@ -586,7 +586,8 @@ pub async fn reopen(
 ///
 /// # Errors
 /// 404 `month_not_found`; 409 `population_not_locked`, `month_not_closed`,
-/// `month_sent`, or `month_changed` when it was closed again since; 422 `sent_date_invalid` or `validation_failed` (`note`); 403
+/// `month_sent`, or `month_changed` when it was closed again since; 422
+/// `sent_date_invalid` or `validation_failed` (`note`); 403
 /// `resident_data_mode_mismatch`.
 pub async fn send(
     db: &PgPool,

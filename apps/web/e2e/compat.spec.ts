@@ -25,9 +25,9 @@ import {
 } from "./stack";
 
 // Rollback one release (D-50). `just compat` starts the pod with this change's
-// images, which migrate, seed and lock it (load/lock.sh), then swaps the api and web for the
-// previous release's (stack.sh swap). That release must still serve the site
-// and let an Administrator publish on the newer schema. Only `--project
+// images, which migrate, seed and lock it (load/lock.sh), then swaps the api and
+// web for the previous release's (stack.sh swap). That release must still serve
+// the site and let an Administrator publish on the newer schema. Only `--project
 // compat` runs this file; PRANATA_COMPAT_VERSION names the swapped release.
 
 const PEOPLE = "/admin/kependudukan/penduduk";

@@ -362,7 +362,7 @@ compat:
     bunx playwright install chromium
     PRANATA_COMPAT_VERSION="$previous" bunx playwright test --project compat
 
-# Run Lighthouse CI and the bundle size limit, then time search and prints with 6,000 residents (D-75, D-87).
+# Run Lighthouse CI and the bundle size limit, then time search, the recap and the prints with 6,000 residents (D-75, D-87).
 perf: images
     #!/usr/bin/env bash
     set -euo pipefail

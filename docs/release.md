@@ -70,16 +70,17 @@ never undoes a migration. So every migration follows expand/contract (D-50):
 Rollback is supported one release back: release N-1 must keep running on
 release N's schema. The `compat` CI job proves it on every change. `just
 compat` starts the pod with the change's images, which migrate and seed it,
-then `infra/dev/stack.sh swap` replaces the api and web with the previous
-release's published images. `tools/ci/previous-release.sh` picks that release:
+locks its Baseline and records changes (`load/lock.sh`), then
+`infra/dev/stack.sh swap` replaces the api and web with the previous release's
+published images. `tools/ci/previous-release.sh` picks that release:
 the newest `vX.Y.Z` tag before the change whose api and web images are both on
 ghcr.io. It skips, and names, a tag whose images are not published yet (the
 release workflow pushes them minutes after release-please tags) or never were
 (CI failed on that release commit), and fails only when no reachable release
 is published or the registry cannot be asked. That release then has to report
 its version, serve the seeded home page and a News Post, sign in its
-Administrator, and publish a new News Post. A migration that breaks N-1 fails
-this job.
+Administrator, publish a new News Post, and show the locked residents without
+changing them. A migration that breaks N-1 fails this job.
 
 The same holds for configuration. When release N changes a file that N-1
 cannot read, the template keeps the old form for releases below a version

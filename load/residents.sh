@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Loads 6,000 synthetic Residents (residents.sql) into the running e2e pod and
-# times search and prints on them (residents.ts), for `just perf`.
+# times search, the recap and the prints on them (residents.ts), for `just perf`.
+# residents.ts locks the Baseline for good, so this runs once on a database.
 # Usage: load/residents.sh   (after infra/dev/stack.sh up and load/seed.sh)
 #
 # Only for a database that already holds invented residents (mode `demo`, as
