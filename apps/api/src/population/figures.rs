@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use anyhow::Context;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 use time::Date;
 use uuid::Uuid;
@@ -17,7 +17,7 @@ use crate::{
 };
 
 /// How many live in one Hamlet.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HamletFigure {
     pub id: Uuid,
     /// As it was called then.
@@ -27,10 +27,10 @@ pub struct HamletFigure {
 }
 
 /// What is known about a group of people. No figure crosses two properties.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Figures {
     /// The day they hold for, on which ages are taken.
-    #[serde(serialize_with = "iso_date")]
+    #[serde(serialize_with = "iso_date", deserialize_with = "super::day")]
     pub as_of: Date,
     pub people: i64,
     /// Those with someone in them.
@@ -162,5 +162,36 @@ mod tests {
     fn a_band_begins_where_the_one_before_ends() {
         let ages = [0, 4, 5, 14, 15, 24, 25, 59, 60, 101];
         assert_eq!(ages.map(band), [0, 0, 1, 1, 2, 2, 3, 3, 4, 4]);
+    }
+
+    #[test]
+    fn what_0_12_0_stored_can_be_read() {
+        let stored = serde_json::json!({
+            "as_of": "2026-01-31",
+            "people": 3,
+            "families": 1,
+            "male": 2,
+            "female": 1,
+            "hamlets": [{
+                "id": "0198c2b4-0000-7000-8000-000000000001",
+                "name": "Dusun Melati",
+                "people": 3,
+                "families": 1,
+            }],
+            "ages": [1, 0, 0, 2, 0],
+            "education": {"senior": 2},
+            "occupation": {"9": 1},
+            "added_later": true,
+        });
+
+        let figures: Figures = serde_json::from_value(stored).unwrap();
+
+        assert_eq!(figures.as_of, time::macros::date!(2026 - 01 - 31));
+        assert_eq!((figures.people, figures.families), (3, 1));
+        assert_eq!((figures.male, figures.female), (2, 1));
+        assert_eq!(figures.hamlets[0].name, "Dusun Melati");
+        assert_eq!(figures.ages, [1, 0, 0, 2, 0]);
+        assert_eq!(figures.education["senior"], 2);
+        assert_eq!(figures.occupation["9"], 1);
     }
 }
