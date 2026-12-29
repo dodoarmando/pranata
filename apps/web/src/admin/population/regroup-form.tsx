@@ -20,6 +20,7 @@ import { PeopleChoice } from "@/admin/population/people-choice";
 import {
 	goingFrom,
 	headless,
+	moverOf,
 	needsHead,
 	newHeadsInput,
 	type RegroupDraft,
@@ -131,6 +132,7 @@ function Form({
 		done: "Pindah keluarga dicatat.",
 		onSaved: () => toFamily(target?.id ?? card.id),
 		onSavedEarlier: toChange,
+		about: (field, input) => moverOf(field, input.movers, sources),
 		onRefused: () => lookup.look(cardQuery(card.card_number), true),
 	});
 	const { errors, setError } = of;

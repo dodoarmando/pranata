@@ -3,7 +3,11 @@ import { errorMessage } from "@/admin/government/error-message";
 import { PageError, PageLoading, SaveButton } from "@/admin/page";
 import { ChangeDate, TextField } from "@/admin/population/change-fields";
 import { ChangeFailure, WhatIsFinal } from "@/admin/population/change-form";
-import { headerInput, headerProblem } from "@/admin/population/event-draft";
+import {
+	headerInput,
+	headerProblem,
+	isActive,
+} from "@/admin/population/event-draft";
 import { headOf, PlaceName, useToday } from "@/admin/population/facts";
 import { PlacePicker } from "@/admin/population/place-picker";
 import { useChangeForm } from "@/admin/population/use-change-form";
@@ -23,6 +27,12 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { messageFor } from "@/lib/errors";
+
+/** Its head, or who was the head of one that nobody lives in any more. */
+const nameOf = (family: FamilyDetail) =>
+	headOf(family) ??
+	family.members.find(({ relationship }) => relationship === "head")?.name ??
+	"Keluarga yang kosong";
 
 interface Props {
 	onClose: () => void;
@@ -81,6 +91,14 @@ function Form({
 	const [released, setReleased] = useState<readonly string[]>([]);
 	const families = all.filter(({ id }) => !released.includes(id));
 	const isThere = ({ place }: FamilyDetail) => place.rt_id === rtId;
+	// By another change since it was chosen in the list.
+	const isEmptied = ({ members }: FamilyDetail) => !members.some(isActive);
+	const cannotGo = (family: FamilyDetail) =>
+		isEmptied(family)
+			? "Tidak ada lagi yang tinggal di sini"
+			: isThere(family)
+				? "Sudah di RT tujuan"
+				: null;
 	// An address is one Family's.
 	const alone = families.length === 1;
 	const of = useChangeForm<MoveInput>({
@@ -102,6 +120,8 @@ function Form({
 					: families.some(isThere)
 						? { rt_id: "same_rt" }
 						: {}),
+				// Marked at the Families themselves.
+				...(families.some(isEmptied) ? { families: "invalid" } : {}),
 			},
 		}),
 		record: moveFamilies,
@@ -135,24 +155,27 @@ function Form({
 						>
 							<span className="grid min-w-0">
 								<span className="font-medium wrap-anywhere">
-									{headOf(family)}
+									{nameOf(family)}
 								</span>
 								<span className="text-muted-foreground">
 									<PlaceName place={family.place} />
 								</span>
-								{isThere(family) ? (
-									<span className="text-warning">Sudah di RT tujuan</span>
-								) : null}
+								<span className="text-warning empty:hidden">
+									{cannotGo(family)}
+								</span>
 							</span>
-							{isThere(family) && !alone ? (
+							{cannotGo(family) && !alone ? (
 								<Button
 									type="button"
 									variant="outline"
 									size="sm"
-									aria-label={`Lepaskan ${headOf(family)}`}
+									// Where the form goes when it cannot be moved.
+									name={isEmptied(family) ? "families" : undefined}
+									aria-label={`Lepaskan ${nameOf(family)}`}
 									onClick={() => {
 										setReleased([...released, family.id]);
 										setError("rt_id", null);
+										setError("families", null);
 										// The button that was pressed is gone.
 										const next = of.form.current?.elements.namedItem("rt_id");
 										if (next instanceof HTMLElement) next.focus();
