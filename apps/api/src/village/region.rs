@@ -19,7 +19,7 @@ use crate::{
     writes::{self, Outcome},
 };
 
-const NAME_MAX: usize = 60;
+pub(crate) const NAME_MAX: usize = 60;
 const NUMBER_MAX: i32 = 999;
 
 const OBJECT_TYPE: &str = "region_unit";

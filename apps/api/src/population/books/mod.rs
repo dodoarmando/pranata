@@ -351,10 +351,11 @@ fn count_cells(counts: &Counts) -> impl Iterator<Item = String> {
 }
 
 fn recap_cells((number, row): (usize, &HamletRow)) -> Vec<String> {
-    [number.to_string(), row.name.clone()]
+    [number.to_string(), one_line(&row.name)]
         .into_iter()
         .chain(count_cells(&row.counts))
-        .chain([row.notes.join("; ")])
+        // They name other Hamlets.
+        .chain([one_line(&row.notes.join("; "))])
         .collect()
 }
 
@@ -369,8 +370,8 @@ fn total_cells(total: &Counts) -> Vec<String> {
 fn mutation_cells((number, line): (usize, &Mutation)) -> Vec<String> {
     let mut cells = vec![
         number.to_string(),
-        line.name.clone(),
-        line.birth_place.clone().unwrap_or_default(),
+        one_line(&line.name),
+        line.birth_place.as_deref().map_or_default(one_line),
         line.birth_date.map_or_default(written),
         sex_letter(line.sex).to_owned(),
         line.citizenship.label().to_owned(),
@@ -378,7 +379,10 @@ fn mutation_cells((number, line): (usize, &Mutation)) -> Vec<String> {
     // A pair of columns for each way, of which one is filled.
     for ways in [&[Way::Born, Way::Arrived][..], &[Way::Left], &[Way::Died]] {
         cells.extend(if ways.contains(&line.way) {
-            [line.place.clone().unwrap_or_default(), written(line.on)]
+            [
+                line.place.as_deref().map_or_default(one_line),
+                written(line.on),
+            ]
         } else {
             Default::default()
         });
@@ -419,11 +423,16 @@ mod tests {
 
     use super::*;
     use crate::{
-        population::lists::{Citizenship, Sex},
-        print::overflow::{lines_of, overflowing},
+        population::{
+            families::check::{ADDRESS_MAX, NAME_MAX},
+            lists::{Citizenship, Sex},
+        },
+        print::overflow::{END, lines_of, overflowing, runs, text_of_length},
+        village::region,
     };
 
     const MANY: i64 = 8888;
+    const PAPERS: [Paper; 2] = [Paper::F4, Paper::A4];
 
     fn head() -> PrintHead {
         PrintHead {
@@ -529,14 +538,156 @@ mod tests {
 
     #[test]
     fn everything_has_room_on_both_papers() {
-        let month = Month::parse("2026-09").unwrap();
-        for paper in [Paper::F4, Paper::A4] {
+        for paper in PAPERS {
             for book in [Book::Recap, Book::Mutations] {
-                let book = MonthBook { book, month };
-                let print = book.print(head(), &crowded(), paper, &signed());
+                let print = print_of(book, &crowded(), paper);
                 assert_eq!(overflowing(&print), [""; 0], "{book:?} {paper:?}");
             }
         }
+    }
+
+    fn print_of(book: Book, content: &MonthContent, paper: Paper) -> Print {
+        let month = Month::parse("2026-09").unwrap();
+        MonthBook { book, month }.print(head(), content, paper, &signed())
+    }
+
+    /// Someone who came, left or died, with texts of an everyday length.
+    fn plain(way: Way) -> Mutation {
+        Mutation {
+            name: "Sari".to_owned(),
+            birth_place: Some("Siak".to_owned()),
+            way,
+            place: Some("Pekanbaru".to_owned()),
+            notes: Vec::new(),
+            ..crowded().mutations.remove(0)
+        }
+    }
+
+    /// `mutations`, each after some ordinary lines so that it starts low on a
+    /// page too.
+    fn among_others(mutations: Vec<Mutation>) -> MonthContent {
+        let mut lines = Vec::new();
+        for line in mutations {
+            lines.extend(vec![plain(Way::Arrived); 17]);
+            lines.push(line);
+        }
+        MonthContent {
+            mutations: lines,
+            ..crowded()
+        }
+    }
+
+    fn hamlets(names: impl IntoIterator<Item = String>, notes: &[String]) -> MonthContent {
+        let row = crowded().rows.remove(0);
+        let row = |name| HamletRow {
+            name,
+            notes: notes.to_vec(),
+            ..row.clone()
+        };
+        MonthContent {
+            rows: names.into_iter().map(row).collect(),
+            ..crowded()
+        }
+    }
+
+    const WAYS: [Way; 3] = [Way::Arrived, Way::Left, Way::Died];
+
+    /// Every text as long as its field can be, also one that is mostly line
+    /// breaks.
+    #[tokio::test]
+    async fn the_longest_texts_lose_nothing() {
+        let broken = |length: usize| {
+            let text = "a\n".repeat((length - END.len()) / 2);
+            format!("{text}{END}")
+        };
+        let mut lines = Vec::new();
+        for way in WAYS {
+            lines.push(Mutation {
+                name: text_of_length("Sri Wahyuni ", NAME_MAX),
+                birth_place: Some(text_of_length("Kota Baru ", NAME_MAX)),
+                place: Some(text_of_length("Desa Sebelah ", ADDRESS_MAX)),
+                ..plain(way)
+            });
+            lines.push(Mutation {
+                name: broken(NAME_MAX),
+                birth_place: Some(broken(NAME_MAX)),
+                place: Some(broken(ADDRESS_MAX)),
+                ..plain(way)
+            });
+        }
+        let mutations = among_others(lines);
+        // Three texts in each of the six lines.
+        let of_mutations = (Book::Mutations, mutations, 18);
+
+        let names = [
+            text_of_length("Dusun Baru ", region::NAME_MAX),
+            broken(region::NAME_MAX),
+        ];
+        // Each name also in the notes of both rows, as people moved there.
+        let notes = names
+            .clone()
+            .map(|name| format!("3 orang pindah ke {name}"));
+        let recap = hamlets(names, &vec![notes.join("; "); 5]);
+        let of_recap = (Book::Recap, recap, 2 + 2 * 10);
+
+        let printer = Printer::new().unwrap();
+        for (book, content, texts) in [of_mutations, of_recap] {
+            for paper in PAPERS {
+                let print = print_of(book, &content, paper);
+                assert_eq!(overflowing(&print), [""; 0], "{book:?} {paper:?}");
+                let pdf = printer.render(print).await.unwrap();
+                let text = pdf_extract::extract_text_from_mem(&pdf).unwrap();
+                assert_eq!(
+                    text.matches(END).count(),
+                    texts,
+                    "{book:?} {paper:?}: {text}"
+                );
+            }
+        }
+    }
+
+    /// Names in capitals, as an import brings them, and words as long as their
+    /// field.
+    #[test]
+    fn a_word_too_long_for_its_cell_is_broken() {
+        let word = |length| text_of_length("CONTOHADININGRAT", length).replace(' ', "");
+        let towns = ["PEMATANGSIANTAR", "PADANGSIDEMPUAN", "KOTAWARINGINTIMUR"];
+        let mut lines = Vec::new();
+        for way in WAYS {
+            lines.extend(towns.map(|town| Mutation {
+                name: town.to_owned(),
+                birth_place: Some(town.to_owned()),
+                place: Some(town.to_owned()),
+                ..plain(way)
+            }));
+            lines.push(Mutation {
+                name: word(NAME_MAX),
+                birth_place: Some(word(NAME_MAX)),
+                place: Some(word(ADDRESS_MAX)),
+                ..plain(way)
+            });
+        }
+        // Words of every width around that of the cell.
+        let letters = "SUMBERKERTONEGOROWATI";
+        let thin = ["", "i", "t", "r", "ii", "c", "it", "a", "ir"];
+        let widths = (10..=letters.len())
+            .flat_map(|count| thin.map(|more| format!("{}{more}", &letters[..count])));
+        let names = widths.chain([word(region::NAME_MAX)]);
+        let moved = format!("3 orang pindah ke Dusun {}", word(region::NAME_MAX));
+        for (book, content) in [
+            (Book::Mutations, among_others(lines.clone())),
+            (Book::Recap, hamlets(names, &[moved])),
+        ] {
+            for paper in PAPERS {
+                let mut over = overflowing(&print_of(book, &content, paper));
+                over.sort();
+                over.dedup();
+                assert_eq!(over, [""; 0], "{book:?} {paper:?}");
+            }
+        }
+        // What has room stays whole: the name, the birth place and the place.
+        let print = print_of(Book::Mutations, &among_others(lines), Paper::F4);
+        assert_eq!(runs(&print, "PEMATANGSIANTAR"), 3 * WAYS.len());
     }
 
     /// A long book is laid out in parts, which must read as one.

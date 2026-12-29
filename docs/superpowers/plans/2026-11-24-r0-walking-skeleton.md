@@ -668,7 +668,6 @@ Open minors:
 - One stored change that cannot be read fails the list of Peristiwa and every open month. When the open months cannot be computed, a month that does not exist answers 500 instead of 404.
 - The database does not refuse the INSERT of a change that already carries the stamp of a Sent month; the application never writes one.
 - The random test of the recap rarely reopens a month with a counted void; a test of its own covers that case.
-- B.2 and B.3 do not break very long words, such as a long name or birth place without a space.
 - A Temporary Stay's passport number that is also written in its notes is not masked there.
 - `load/residents.ts` dates its events by its own clock, not by the server's.
 - When a colleague locks the data during an import, the choices made in it are lost.
