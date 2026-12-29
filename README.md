@@ -98,7 +98,7 @@ rm -rf target/dev-media
 
 ## Installing for a village
 
-One Installation serves one village on its own VPS. [infra/README.md](infra/README.md) takes you from a fresh VPS and a domain to a running Installation with its first Administrator. Start with [What to buy or prepare](infra/README.md#what-to-buy-or-prepare): a VPS, a domain, an S3-compatible bucket at another provider, and an uptime-check service.
+One Installation serves one village on its own VPS. [infra/README.md](infra/README.md) takes you from a fresh VPS and a domain to a running Installation with its first Administrator. Start with [What to buy or prepare](infra/README.md#what-to-buy-or-prepare): a VPS, a domain, an S3-compatible bucket at another provider, and an uptime-check service. For the village's population data it goes on with [Lock the initial data](infra/README.md#lock-the-initial-data) and [Every month](infra/README.md#every-month).
 
 ## Contributing
 
