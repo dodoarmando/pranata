@@ -13,6 +13,7 @@ import {
 	DEMO_FAMILIES,
 	HERO,
 	QUICK_LINKS,
+	REGION,
 	VILLAGE_HEADS,
 } from "../seed/demo/content";
 import { demoFamilies } from "../seed/residents";
@@ -57,7 +58,8 @@ const DEMO_SEED = resolve(here, "../seed/demo/run.ts");
 
 const newestApbdes = Math.max(...apbdes(new Date()).map((year) => year.year));
 
-// D-58: the hero, then the eleven sections below it, in this order.
+// D-58: the hero, then the sections below it, in this order. "Data penduduk"
+// is there because the seed locks its residents (D-89).
 const SECTION_HEADINGS = [
 	"Kantor desa",
 	"Pengumuman",
@@ -67,6 +69,7 @@ const SECTION_HEADINGS = [
 	"Galeri",
 	`APBDes ${newestApbdes}`,
 	"Wilayah desa",
+	"Data penduduk",
 	"Sambutan Kepala Desa",
 	"Dokumen terbaru",
 	"Kontak penting",
@@ -100,6 +103,28 @@ test("demo seed fills every home section", async ({ page }) => {
 	for (const heading of SECTION_HEADINGS) {
 		await expect(section(page, heading), heading).toBeVisible();
 	}
+	// The residents are invented, and the section says so (D-65).
+	await expect(section(page, "Data penduduk")).toContainText("Data contoh");
+});
+
+test("the population page lists the Hamlets, which add up", async ({
+	page,
+}) => {
+	await page.goto("/penduduk");
+	const rows = page.locator(".site-figure-table tbody tr");
+	await expect(rows.locator("th")).toHaveText(
+		REGION.map((hamlet) => hamlet.name),
+	);
+	// The demo village is large enough that no figure here is in words.
+	const number = (text: string) => {
+		expect(text).toMatch(/^\d{1,3}(\.\d{3})*$/);
+		return Number(text.replaceAll(".", ""));
+	};
+	const people = await rows.locator("td:nth-of-type(1)").allTextContents();
+	const total = await page.locator(".site-totals dd").first().textContent();
+	expect(people.reduce((sum, one) => sum + number(one), 0)).toBe(
+		number(total ?? ""),
+	);
 });
 
 test("past village heads are listed", async ({ page }) => {
