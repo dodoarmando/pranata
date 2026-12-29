@@ -222,6 +222,21 @@ test("Peristiwa is in the menu, and says what happened to whom", async ({
 	await expect(
 		page.getByRole("heading", { level: 1, name: "Peristiwa" }),
 	).toBeVisible();
+	await page.getByRole("button", { name: "Catat perubahan" }).click();
+	await expect(page.getByRole("menuitem")).toHaveText([
+		"Kelahiran",
+		"Kematian",
+		"Kedatangan",
+		"Kepindahan",
+		"Pisah atau gabung keluarga",
+	]);
+	await page.keyboard.press("Escape");
+	// Another RT is for whole Families, which are chosen in their list.
+	const main = page.getByRole("main");
+	await expect(main).toContainText("Pindah RT dicatat dari daftar keluarga.");
+	await expect(
+		main.getByRole("link", { name: "daftar keluarga" }),
+	).toHaveAttribute("href", FAMILIES);
 	await page.getByLabel("Jenis").selectOption({ label: "Kepindahan" });
 	const row = page.getByRole("row").filter({ hasText: budi?.name });
 	await expect(row).toContainText("Kepindahan");
@@ -1321,6 +1336,9 @@ test("a User who may only read is not offered to record", async ({ page }) => {
 	const rt = await anRt(api);
 	const family = await aHousehold(api, rt.id);
 	await onlyReading(page);
+	await page.goto(EVENTS);
+	await expect(page.getByRole("table")).toBeVisible();
+	await expect(page.getByText(/Pindah RT dicatat dari/)).toHaveCount(0);
 	for (const path of [
 		EVENTS,
 		`${FAMILIES}/${family.id}`,
