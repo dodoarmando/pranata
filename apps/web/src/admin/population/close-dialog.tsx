@@ -52,22 +52,29 @@ export function CloseDialog({
 }
 
 export function CloseForm({
-	detail: { line, total },
+	detail,
 	onClose,
 	onChanged,
 }: Readonly<CloseProps>) {
+	// The month as it was when the dialog opened: what the User confirms. The
+	// page behind may be read again meanwhile.
+	const [shown] = useState(detail);
+	const { line, total } = shown;
 	const name = monthName(line.month);
 	const [paper, setPaper] = useState<Paper>("f4");
 	const close = useMonthChange({
 		month: line.month,
 		change: (signed: SignedPaper, read) =>
-			closed({
-				send: () =>
-					closeMonth(monthPath(line.month), signed, {
-						signal: AbortSignal.timeout(TIMEOUT_MS),
-					}),
-				read,
-			}),
+			closed(
+				{
+					send: () =>
+						closeMonth(monthPath(line.month), signed, {
+							signal: AbortSignal.timeout(TIMEOUT_MS),
+						}),
+					read,
+				},
+				shown,
+			),
 		onOutcome: (outcome) => {
 			onClose();
 			if (outcome === "changed") onChanged();

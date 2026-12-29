@@ -427,6 +427,81 @@ test("a month that changed while it was closed is shown again, not closed", asyn
 	await expect(page.getByText("Ada yang baru saja dicatat")).toHaveCount(0);
 });
 
+const CHANGED = {
+	...FIGURES,
+	closing: { families: 41, people: { ...COUNT, wni_l: 70 } },
+};
+
+/** As a User's return to the tab, which reads the page again. */
+const comeBack = (page: Page) =>
+	page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+
+test("a month that changed since the dialog opened is not sent to be closed", async ({
+	page,
+}) => {
+	const now = await aPastMonth(page, past({}));
+	let tries = 0;
+	await page.route(`**${getCloseMonthUrl(PAST)}`, (route) => {
+		tries += 1;
+		return route.fulfill({ status: 204 });
+	});
+	await page.getByRole("button", { name: "Tutup bulan" }).click();
+	const ask = page.getByRole("dialog", { name: "Tutup Oktober 2026?" });
+	await expect(ask).toContainText("123 orang dalam 40 KK");
+	// A colleague records something, and the page behind reads it.
+	now.detail = past({}, { total: CHANGED });
+	const read = page.waitForResponse((response) =>
+		response.url().endsWith(getGetMonthUrl(PAST)),
+	);
+	await comeBack(page);
+	await read;
+	// Behind the dialog, where no role finds it.
+	await expect(
+		page.locator("tfoot td").filter({ hasText: /^132$/ }),
+	).toHaveCount(1);
+	await expect(ask).toContainText("123 orang dalam 40 KK");
+	await ask.getByRole("button", { name: "Tutup bulan" }).click();
+	await expect(ask).toHaveCount(0);
+	await expect(page.getByRole("alert")).toContainText(
+		"Ada yang baru saja dicatat, jadi Oktober 2026 belum ditutup.",
+	);
+	expect(tries).toBe(0);
+	// The next look is at the new figures, and they can be closed.
+	await page.getByRole("button", { name: "Tutup bulan" }).click();
+	await expect(ask).toContainText("132 orang dalam 41 KK");
+	await ask.getByRole("button", { name: "Tutup bulan" }).click();
+	await expect(ask).toHaveCount(0);
+	expect(tries).toBe(1);
+});
+
+for (const [what, meanwhile] of [
+	["closed again with other figures", { ...CLOSED, total: CHANGED }],
+	["reopened", past({})],
+] as const) {
+	test(`a month that was ${what} meanwhile is not marked as sent`, async ({
+		page,
+	}) => {
+		const now = await aPastMonth(page, CLOSED);
+		let tries = 0;
+		await page.route(`**${getSendMonthUrl(PAST)}`, (route) => {
+			tries += 1;
+			return route.fulfill({ status: 204 });
+		});
+		await page.getByRole("button", { name: "Tandai terkirim" }).click();
+		const ask = page.getByRole("dialog", {
+			name: "Tandai Oktober 2026 terkirim?",
+		});
+		await ask.getByLabel("Tanggal dikirim").fill("3-11-2026");
+		now.detail = meanwhile;
+		await ask.getByRole("button", { name: "Tandai terkirim" }).click();
+		await expect(ask).toHaveCount(0);
+		await expect(page.getByRole("alert")).toContainText(
+			"Oktober 2026 berubah sejak Anda membukanya, jadi belum ditandai terkirim.",
+		);
+		expect(tries).toBe(0);
+	});
+}
+
 test("a refused closing says why and can be tried again", async ({ page }) => {
 	await aPastMonth(page, past({}));
 	await page.route(`**${getCloseMonthUrl(PAST)}`, (route) =>
