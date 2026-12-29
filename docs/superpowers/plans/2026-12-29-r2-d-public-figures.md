@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Status:** waiting for the maintainer's approval. No code is written before it.
+> **Status:** approved by the maintainer on 2026-12-29, with the default answer to each of the "Questions for the maintainer" at the end.
 
 **Goal:** The public site shows how many people and Families the Village has, from the lock or the last Sent month, and nobody can be picked out of the figures.
 
