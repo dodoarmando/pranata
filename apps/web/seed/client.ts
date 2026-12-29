@@ -111,6 +111,18 @@ export class SeedClient {
 		return this.send<T>("GET", path);
 	}
 
+	/** What is at `path`, and the server's clock when it answered. */
+	async getWithDate<T>(path: string): Promise<{ body: T; date: Date }> {
+		const res = await rawFetch(this.origin, this.insecureTls, path, {
+			method: "GET",
+			headers: { cookie: this.cookie },
+		});
+		const body = await this.read<T>(res, "GET", path);
+		const date = res.headers.get("date");
+		if (!date) throw new Error(`seed: GET ${path} answered without a date`);
+		return { body, date: new Date(date) };
+	}
+
 	/** What is at `path`, or `null` when nothing is. */
 	async find<T>(path: string): Promise<T | null> {
 		const res = await rawFetch(this.origin, this.insecureTls, path, {

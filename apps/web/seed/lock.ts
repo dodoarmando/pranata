@@ -24,7 +24,7 @@ import {
 	getSetRtCheckUrl,
 	getVoidChangeUrl,
 } from "../src/api/generated/population/population";
-import { demoChanges, demoStays } from "./changes";
+import { changeDay, demoChanges, demoStays } from "./changes";
 import type { SeedClient } from "./client";
 
 /** Ticks every RT and locks, with this month as the first that is recapped. */
@@ -48,15 +48,20 @@ export async function lockBaseline(
 }
 
 /**
- * Records the changes and Temporary Stays of changes.ts. `families` are those
- * of demoFamilies in `rts`, and `today` is the Village's date.
+ * Records the changes and Temporary Stays of changes.ts in the first month.
+ * `families` are those of demoFamilies in `rts`. The days come from the
+ * server's clock, as it refuses one that is still to come there.
  */
 export async function recordChanges(
 	api: SeedClient,
 	families: FamilyInput[],
 	rts: string[],
-	today: string,
 ): Promise<void> {
+	const { body, date } = await api.getWithDate<PopulationStatus>(
+		getGetPopulationStatusUrl(),
+	);
+	if (!body.first_month) throw new Error("lock: the Baseline is not locked");
+	const today = changeDay(date, body.first_month);
 	for (const change of demoChanges(families, rts, today)) {
 		let recorded = await api.find<ChangeDetail>(getGetChangeUrl(change.id));
 		if (!recorded) {

@@ -20,6 +20,7 @@ import {
 	getRecordDepartureUrl,
 	getRegroupFamiliesUrl,
 } from "../src/api/generated/population/population";
+import { dayFrom } from "./demo/content";
 import { CARD_REGION, idOf, NIK_REGION, number16 } from "./residents";
 
 type ChangeInput =
@@ -40,6 +41,21 @@ export type DemoChange = {
 	/** Why it is voided again. */
 	voided?: string;
 };
+
+/**
+ * The "today" that the changes go up to: the Village's day when the server read
+ * `serverNow`, kept inside `firstMonth` (its first day). The server chose that
+ * month earlier, and it may be over by now.
+ */
+export function changeDay(serverNow: Date, firstMonth: string): string {
+	const [year, month] = firstMonth.split("-").map(Number) as [number, number];
+	const last = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+	const today = dayFrom(serverNow, 0);
+	if (today < firstMonth) return firstMonth;
+	// Days as text, so no Math.min.
+	if (today > last) return last;
+	return today;
+}
 
 /** A day of `today`'s month, or `today` when that is still to come. */
 export function dayOfMonth(today: string, day: number): string {
