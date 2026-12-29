@@ -12,7 +12,7 @@ use crate::{
     ApiError, AppState,
     access::Permission,
     error::Problem,
-    http::json::ApiJson,
+    http::{json::ApiJson, purge::purge_now},
     population::{
         access::Population,
         books::SignedPaper,
@@ -173,7 +173,8 @@ pub async fn reopen_month(
 }
 
 /// Mark a closed month as Sent to the district. Nothing reopens it after that, and
-/// the next month can be closed once it is over. Needs Sudo Mode.
+/// the next month can be closed once it is over. The public figures become those
+/// of this month, so the public cache is purged. Needs Sudo Mode.
 ///
 /// # Errors
 /// 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
@@ -213,7 +214,8 @@ pub async fn send_month(
     let ApiJson(input) = body?;
     let month = path_month(month)?;
     let (actor, mode) = (population.user().id, population.mode);
-    months::send(&state.db, mode, actor, month, input, now(&state).await?).await?;
+    let job = months::send(&state.db, mode, actor, month, input, now(&state).await?).await?;
+    purge_now(&state, job).await;
     Ok(StatusCode::NO_CONTENT)
 }
 

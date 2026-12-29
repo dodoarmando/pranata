@@ -39,6 +39,7 @@ use crate::{
     content::{iso_date, iso_date_opt},
     ids::UserId,
     print::Printer,
+    writes,
 };
 
 const NOTE_MAX: usize = 500;
@@ -582,7 +583,8 @@ pub async fn reopen(
 }
 
 /// Mark a closed month as Sent to the district, which is final. It has to be the
-/// one that the User looked at, by the moment it was closed.
+/// one that the User looked at, by the moment it was closed. The public shows its
+/// figures from then on, so this returns the queued cache purge.
 ///
 /// # Errors
 /// 404 `month_not_found`; 409 `population_not_locked`, `month_not_closed`,
@@ -596,7 +598,7 @@ pub async fn send(
     month: Month,
     input: SendInput,
     clock: Now,
-) -> Result<(), ApiError> {
+) -> Result<i64, ApiError> {
     let mut errors = Vec::new();
     let note = free_text("note", input.note, NOTE_MAX, &mut errors);
     let mut tx = db.begin().await.context("starting transaction")?;
@@ -629,8 +631,9 @@ pub async fn send(
         FieldChange::plain("sent_on", Value::Null, input.sent_on.to_string().into()),
     ];
     record(&mut tx, actor, month, SENT_MONTH, changes).await?;
+    let purge = writes::enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the sending")?;
-    Ok(())
+    Ok(purge)
 }
 
 /// Since when `month` is closed, which only then can be reopened or sent.

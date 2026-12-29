@@ -132,7 +132,8 @@ export const getLockBaselineUrl = () => {
  * `permission_denied` or `sudo_required`; 409 `baseline_not_ready` or
  * `population_locked`; 422 `first_month_invalid`.
  * @summary Lock the data as the Baseline. From then on people and Families are never
-deleted. Needs Sudo Mode.
+deleted, and its public figures are shown, so the public cache is purged.
+Needs Sudo Mode.
  */
 export const lockBaseline = async (lockInput: LockInput, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
 
@@ -189,7 +190,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * `permission_denied` or `sudo_required`; 409 `baseline_not_ready` or
  * `population_locked`; 422 `first_month_invalid`.
  * @summary Lock the data as the Baseline. From then on people and Families are never
-deleted. Needs Sudo Mode.
+deleted, and its public figures are shown, so the public cache is purged.
+Needs Sudo Mode.
  */
 export const useLockBaseline = <TError = ErrorType<Problem>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof lockBaseline>>, TError,LockBaselineMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
@@ -337,7 +339,8 @@ export const getUndoLockUrl = () => {
  * 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
  * `permission_denied` or `sudo_required`; 409 `population_not_locked` or
  * `baseline_in_use`.
- * @summary Undo the lock, until the first change after it. Needs Sudo Mode.
+ * @summary Undo the lock, until the first change after it, then purge the public cache.
+Needs Sudo Mode.
  */
 export const undoLock = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
 
@@ -393,7 +396,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
  * `permission_denied` or `sudo_required`; 409 `population_not_locked` or
  * `baseline_in_use`.
- * @summary Undo the lock, until the first change after it. Needs Sudo Mode.
+ * @summary Undo the lock, until the first change after it, then purge the public cache.
+Needs Sudo Mode.
  */
 export const useUndoLock = <TError = ErrorType<Problem>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoLock>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
@@ -2668,7 +2672,8 @@ export const useReopenMonth = <TError = ErrorType<Problem>,
  * `population_not_locked`, `month_not_closed`, `month_sent` or `month_changed`;
  * 422 `sent_date_invalid` or `validation_failed`.
  * @summary Mark a closed month as Sent to the district. Nothing reopens it after that, and
-the next month can be closed once it is over. Needs Sudo Mode.
+the next month can be closed once it is over. The public figures become those
+of this month, so the public cache is purged. Needs Sudo Mode.
  */
 export const sendMonth = async (month: string,
     sendInput: SendInput, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
@@ -2727,7 +2732,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * `population_not_locked`, `month_not_closed`, `month_sent` or `month_changed`;
  * 422 `sent_date_invalid` or `validation_failed`.
  * @summary Mark a closed month as Sent to the district. Nothing reopens it after that, and
-the next month can be closed once it is over. Needs Sudo Mode.
+the next month can be closed once it is over. The public figures become those
+of this month, so the public cache is purged. Needs Sudo Mode.
  */
 export const useSendMonth = <TError = ErrorType<Problem>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendMonth>>, TError,SendMonthMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}

@@ -8,7 +8,7 @@ use crate::{
     ApiError, AppState,
     access::Permission,
     error::Problem,
-    http::json::ApiJson,
+    http::{json::ApiJson, purge::purge_now},
     population::{
         access::Population,
         baseline::{self, LockCheck, LockInput},
@@ -43,7 +43,8 @@ pub async fn get_lock_check(
 }
 
 /// Lock the data as the Baseline. From then on people and Families are never
-/// deleted. Needs Sudo Mode.
+/// deleted, and its public figures are shown, so the public cache is purged.
+/// Needs Sudo Mode.
 ///
 /// # Errors
 /// 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
@@ -77,11 +78,14 @@ pub async fn lock_baseline(
     population.session.require_sudo(now)?;
     let ApiJson(input) = body?;
     let (actor, mode) = (population.user().id, population.mode);
-    baseline::lock(&state.db, actor, mode, input, now, today(&state).await?).await?;
+    let today = today(&state).await?;
+    let job = baseline::lock(&state.db, actor, mode, input, now, today).await?;
+    purge_now(&state, job).await;
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Undo the lock, until the first change after it. Needs Sudo Mode.
+/// Undo the lock, until the first change after it, then purge the public cache.
+/// Needs Sudo Mode.
 ///
 /// # Errors
 /// 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
@@ -107,7 +111,8 @@ pub async fn undo_lock(
 ) -> Result<StatusCode, ApiError> {
     population.require(Permission::ResidentWrite)?;
     population.session.require_sudo(state.clock.now())?;
-    baseline::undo(&state.db, population.user().id, population.mode).await?;
+    let job = baseline::undo(&state.db, population.user().id, population.mode).await?;
+    purge_now(&state, job).await;
     Ok(StatusCode::NO_CONTENT)
 }
 

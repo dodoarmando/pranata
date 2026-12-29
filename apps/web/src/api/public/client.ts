@@ -29,6 +29,7 @@ import type {
   PublicPageLink,
   PublicPageLookup,
   PublicPartner,
+  PublicPopulation,
   PublicQuickLink,
   PublicSitemap,
   PublicVillageMap,
@@ -524,6 +525,33 @@ export const getGetPublicPartnersUrl = () => {
 export const getPublicPartners = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PublicPartner[]> => {
 
   return apiFetch<PublicPartner[]>(getGetPublicPartnersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getGetPublicPopulationUrl = () => {
+
+
+
+
+  return `/api/public/population`
+}
+
+/**
+ * # Errors
+ * 404 `village_not_initialized`; 404 `population_not_published`.
+ * @summary How many people and Families the Village has, as of the lock or the last Sent
+month. Small figures are folded or hidden.
+ */
+export const getPublicPopulation = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PublicPopulation> => {
+
+  return apiFetch<PublicPopulation>(getGetPublicPopulationUrl(),
   {
     ...options,
     method: 'GET'
