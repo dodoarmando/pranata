@@ -82,24 +82,36 @@ export function useUnsavedGuard(
 	if (base.version !== version) setBase({ version, fields: now });
 	const dirty = base.version === version && base.fields !== now;
 	useHoldsUnsaved(dirty);
+	// The same form may go on with other values: they are the new start.
+	return useLeaveQuestion(dirty, () => setBase({ version, fields: now }));
+}
+
+/**
+ * The question itself, while `asks`. For input that outlives its screen, and
+ * is lost only in some cases. Render the result inside the screen.
+ */
+export function useLeaveQuestion(
+	asks: boolean,
+	onLeave?: () => void,
+): ReactNode {
 	const [next, setNext] = useState<{ go: () => void } | null>(null);
 
 	const blocker = useBlocker({
 		// Sign-in comes up when the session ends; nothing can be saved then.
 		shouldBlockFn: ({ current, next: to }) =>
-			dirty && to.pathname !== "/masuk" && current.pathname !== to.pathname,
-		enableBeforeUnload: () => dirty,
+			asks && to.pathname !== "/masuk" && current.pathname !== to.pathname,
+		enableBeforeUnload: () => asks,
 		withResolver: true,
 	});
 
 	useEffect(() => {
-		if (!dirty) return;
+		if (!asks) return;
 		const ask = (go: () => void) => setNext({ go });
 		askFirst = ask;
 		return () => {
 			if (askFirst === ask) askFirst = null;
 		};
-	}, [dirty]);
+	}, [asks]);
 
 	const open = blocker.status === "blocked" || next !== null;
 
@@ -110,8 +122,7 @@ export function useUnsavedGuard(
 
 	function leave() {
 		const { proceed } = blocker;
-		// The same form may go on with other values: they are the new start.
-		setBase({ version, fields: now });
+		onLeave?.();
 		setNext(null);
 		next?.go();
 		proceed?.();

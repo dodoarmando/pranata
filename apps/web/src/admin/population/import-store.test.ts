@@ -68,6 +68,21 @@ describe("the import store", () => {
 		chooseFile(FILE);
 	});
 
+	// A suggestion is no input: the next check of the file makes it again.
+	it("knows what the User chose that nothing was taken over with", () => {
+		finish("check", report({ words: [{ ...COUSIN, suggested: "relative" }] }));
+		expect(importState().chosen).toBe(false);
+		chooseWord(wordKey(), "other");
+		expect(importState().chosen).toBe(true);
+		finish("check", report());
+		expect(importState().chosen).toBe(true);
+		finish("take", report());
+		expect(importState().chosen).toBe(false);
+		chooseWord(wordKey(), "relative");
+		chooseFile(FILE);
+		expect(importState().chosen).toBe(false);
+	});
+
 	it("knows a word that stands for an RW of a file without Hamlets", () => {
 		const rw: UnknownWord = {
 			list: "hamlet",
