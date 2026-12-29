@@ -1140,6 +1140,10 @@ test("a void that is refused leads to the newer change", async ({
 	const said = newer.getByRole("main");
 	await expect(said.getByText("Dibatalkan", { exact: true })).toBeVisible();
 	await expect(said.getByText("Tidak jadi pindah")).toBeVisible();
+	// He lives here again, whatever the change made of him.
+	const him = said.getByRole("region", { name: "Orang" });
+	await expect(him).toContainText(budi?.name ?? "");
+	await expect(him).not.toContainText("Pindah");
 	await expect(
 		newer.getByRole("button", { name: "Batalkan catatan" }),
 	).toHaveCount(0);
