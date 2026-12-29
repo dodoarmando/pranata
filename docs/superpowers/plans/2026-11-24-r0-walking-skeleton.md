@@ -691,6 +691,7 @@ Open minors:
 - `/penduduk` is not offered in the admin's address suggestions.
 - With the population section, the home page is about 2 KB under the script budget of 135 KB (D-08).
 - A figures endpoint that answers 500 fails the public pages that have no cached copy, as the endpoints of the Village and of the Pages do.
+- A page that turns 404 without a purge leaves its old copy in the web cache, served as stale for up to 24 hours when a later render fails. The guide says to restart the web service after residents are switched off.
 
 ---
 
