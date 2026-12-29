@@ -1887,8 +1887,16 @@ Log no longer shows their details. They stay in the database, and every
 backup goes on holding them. So keep protecting the server and its bucket as
 before: the encryption, the passphrase and the location in Indonesia are still
 needed. The public page `/penduduk`, its menu entry and the home page section
-go too, at the latest after five minutes, which is how long a cached page
-lives. Setting the old value again brings everything back. Never switch from
+go too, but the web server keeps copies of pages with the figures, and can
+serve an old one for up to 24 hours when a new one cannot be made. So after the
+provision, restart it, in the `pranata` shell (see [What runs](#what-runs)):
+
+```sh
+systemctl --user restart pranata-web.service
+```
+
+Its cache is in memory, so the figures are gone at once. Setting the old value
+again brings everything back. Never switch from
 `real` to `demo` or the other way round
 ([why](#the-population-screens-say-resident_data_mode_mismatch)).
 
@@ -2044,8 +2052,9 @@ the date the figures hold for. The page also has them per Hamlet, age,
 education and occupation; the home page has the totals and the ages. No name,
 NIK or family card number is in them. A figure from 1 to 4 reads "kurang dari
 5", and other figures can be hidden with it, so that it cannot be subtracted
-from a total. On a server with `pranata_resident_data: demo` they are marked
-"Data contoh".
+from a total. In education and occupation, groups that small go into the line
+"Lainnya" instead. On a server with `pranata_resident_data: demo` they are
+marked "Data contoh".
 
 They are the figures of the lock until a month is [marked as
 sent](#close-sign-and-send), and then those of the last sent month. They do not
