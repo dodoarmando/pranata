@@ -19,6 +19,7 @@ import {
 	getRecordBirthUrl,
 	getRecordDeathUrl,
 	getRecordDepartureUrl,
+	getVoidChangeUrl,
 } from "../src/api/generated/population/population";
 import {
 	type Api,
@@ -882,6 +883,200 @@ test("after the lock a Family is corrected, and grows by events only", async ({
 	await expect(rowOf(page, `${wagiyem?.name} Lestari`)).toBeVisible();
 });
 
+/** "Batalkan catatan" on the page of a change, with a reason filled in. */
+async function startVoid(page: Page, reason: string): Promise<Locator> {
+	await page.getByRole("button", { name: "Batalkan catatan" }).click();
+	const ask = page.getByRole("dialog", { name: "Batalkan catatan ini?" });
+	await ask.getByLabel("Alasan").fill(reason);
+	return ask;
+}
+
+const pressVoid = (ask: Locator) =>
+	ask.getByRole("button", { name: "Batalkan catatan" }).click();
+
+test("a void that is refused leads to the newer change", async ({
+	page,
+	context,
+}) => {
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	const family = await aHousehold(api, rt.id);
+	const [arrival] = await changesOf(api, family.id);
+	const budi = family.members[2];
+	const left = await leaves(api, family, [budi?.id ?? ""], "2021-02-03");
+
+	await page.goto(`${EVENTS}/${arrival?.id}`);
+	await page.getByRole("button", { name: "Batalkan catatan" }).click();
+	const ask = page.getByRole("dialog", { name: "Batalkan catatan ini?" });
+	const reason = ask.getByLabel("Alasan");
+	await pressVoid(ask);
+	await expect(reason).toBeFocused();
+	await expect(ask.getByText("Isian ini wajib diisi.")).toBeVisible();
+	await reason.fill("Salah catat");
+	// The way out asks, and what was typed stays.
+	await page.keyboard.press("Escape");
+	await page
+		.getByRole("dialog", { name: "Perubahan belum disimpan" })
+		.getByRole("button", { name: "Tetap di sini" })
+		.click();
+	await expect(reason).toHaveValue("Salah catat");
+	await pressVoid(ask);
+	await expect(ask.getByRole("alert")).toContainText(
+		"Batalkan dulu yang lebih baru.",
+	);
+	await passes(page, "a refused void");
+
+	// The newer one goes first, beside this one.
+	const opened = context.waitForEvent("page");
+	await ask.getByRole("link", { name: "Lihat catatan itu" }).click();
+	const newer = await opened;
+	await expect(newer).toHaveURL(new RegExp(`${EVENTS}/${left.id}$`));
+	await pressVoid(await startVoid(newer, "Tidak jadi pindah"));
+	const said = newer.getByRole("main");
+	await expect(said.getByText("Dibatalkan", { exact: true })).toBeVisible();
+	await expect(said.getByText("Tidak jadi pindah")).toBeVisible();
+	await expect(
+		newer.getByRole("button", { name: "Batalkan catatan" }),
+	).toHaveCount(0);
+	await passes(newer, "a voided change");
+	await nothingStored(newer);
+	await newer.close();
+	expect((await readFamily(api, family.id)).members[2]?.state).toBe("active");
+
+	await pressVoid(ask);
+	await expect(ask).toHaveCount(0);
+	await expect(page.getByText("Catatan dibatalkan.")).toBeVisible();
+	// Whoever came with it was never here: a name, and nowhere to go.
+	const everyone = page.getByRole("region", { name: "Orang" });
+	await expect(everyone).toContainText(budi?.name ?? "");
+	await expect(everyone.getByRole("link")).toHaveCount(0);
+	await page.goto(`${FAMILIES}/${family.id}`);
+	await expect(
+		page.getByText(/kosong karena catatan yang membuatnya dibatalkan/),
+	).toBeVisible();
+	await passes(page, "a Family of a voided change");
+	await nothingStored(page);
+});
+
+test("a void asks who is the head when nobody would be", async ({ page }) => {
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	const family = await aHousehold(api, rt.id);
+	const [sutrisno, wagiyem, budi] = family.members;
+	const first = await leaves(api, family, [budi?.id ?? ""], "2021-02-03");
+	const rest = await leaves(
+		api,
+		await readFamily(api, family.id),
+		[sutrisno?.id ?? "", wagiyem?.id ?? ""],
+		"2021-03-04",
+	);
+	const relationship = (ask: Locator, name?: string) =>
+		ask.getByLabel(`Hubungan ${name}`);
+
+	// He comes back to nobody.
+	await page.goto(`${EVENTS}/${first.id}`);
+	let ask = await startVoid(page, "Tidak jadi pindah");
+	await pressVoid(ask);
+	const his = relationship(ask, budi?.name);
+	await expect(his).toBeFocused();
+	await expect(his).toHaveValue("");
+	await his.selectOption({ label: "Anak" });
+	await pressVoid(ask);
+	await expect(
+		ask.getByText("Keluarga harus punya satu Kepala Keluarga."),
+	).toBeVisible();
+	await his.selectOption({ label: "Kepala Keluarga" });
+	await pressVoid(ask);
+	await expect(ask).toHaveCount(0);
+	expect((await readFamily(api, family.id)).members[2]).toMatchObject({
+		state: "active",
+		relationship: "head",
+	});
+
+	// And his parents to him, whom their change does not name.
+	await page.goto(`${EVENTS}/${rest.id}`);
+	ask = await startVoid(page, "Tidak jadi pindah");
+	await pressVoid(ask);
+	await expect(relationship(ask, sutrisno?.name)).toBeFocused();
+	await passes(page, "a void that asks for relationships");
+	for (const [name, label] of [
+		[sutrisno?.name, "Kepala Keluarga"],
+		[wagiyem?.name, "Istri"],
+		[budi?.name, "Anak"],
+	] as const) {
+		await relationship(ask, name).selectOption({ label });
+	}
+	await pressVoid(ask);
+	await expect(ask).toHaveCount(0);
+	const { members } = await readFamily(api, family.id);
+	expect(
+		members.map(({ state, relationship }) => [state, relationship]),
+	).toEqual([
+		["active", "head"],
+		["active", "wife"],
+		["active", "child"],
+	]);
+	await nothingStored(page);
+});
+
+test("a void whose answer was lost is done on the next press", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	const family = await aHousehold(api, rt.id);
+	const left = await leaves(
+		api,
+		family,
+		[family.members[2]?.id ?? ""],
+		"2021-02-03",
+	);
+	await page.route(
+		`**${getVoidChangeUrl(left.id)}`,
+		async (route) => {
+			await route.fetch();
+			await route.abort();
+		},
+		{ times: 1 },
+	);
+	await page.goto(`${EVENTS}/${left.id}`);
+	const ask = await startVoid(page, " Tidak jadi pindah ");
+	await pressVoid(ask);
+	await expect(ask.getByRole("alert")).toContainText("Koneksi terputus");
+	await pressVoid(ask);
+	await expect(ask).toHaveCount(0);
+	await expect(page.getByText("Catatan dibatalkan.")).toBeVisible();
+});
+
+test("a void that would fill a family card too far says so", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	const family = await aHousehold(api, rt.id);
+	const [arrival] = await changesOf(api, family.id);
+	// Forty people are many to record; the API's own answer is tested there.
+	await page.route(`**${getVoidChangeUrl(arrival?.id ?? "")}`, (route) =>
+		route.fulfill({
+			status: 422,
+			contentType: "application/problem+json",
+			body: JSON.stringify({
+				type: "about:blank",
+				title: "Unprocessable Entity",
+				status: 422,
+				code: "validation_failed",
+				errors: [{ field: "members", code: "too_many_items" }],
+			}),
+		}),
+	);
+	await page.goto(`${EVENTS}/${arrival?.id}`);
+	const ask = await startVoid(page, "Salah catat");
+	await pressVoid(ask);
+	await expect(ask.getByRole("alert")).toHaveText(
+		"Satu kartu keluarga memuat paling banyak 40 orang.",
+	);
+});
+
 test("a User who may only read is not offered to record", async ({ page }) => {
 	const api = await arrange(page.request);
 	const rt = await anRt(api);
@@ -899,6 +1094,12 @@ test("a User who may only read is not offered to record", async ({ page }) => {
 		).toHaveCount(0);
 		await expect(page.getByRole("link", { name: "Ubah" })).toHaveCount(0);
 	}
+	const [arrival] = await changesOf(api, family.id);
+	await page.goto(`${EVENTS}/${arrival?.id}`);
+	await expect(page.getByRole("region", { name: "Orang" })).toBeVisible();
+	await expect(
+		page.getByRole("button", { name: "Batalkan catatan" }),
+	).toHaveCount(0);
 	await page.goto(FAMILIES);
 	await expect(page.getByRole("table")).toBeVisible();
 	await expect(
