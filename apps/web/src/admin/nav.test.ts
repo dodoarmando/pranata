@@ -100,7 +100,7 @@ describe("visibleNav", () => {
 		expect(groups("real")).toContain("Kependudukan");
 	});
 
-	it("swaps Data awal for Rekap bulanan once the data is locked", () => {
+	it("swaps Data awal for Peristiwa and Rekap bulanan once the data is locked", () => {
 		const population = (locked: boolean) =>
 			menuOf(["resident.read"], undefined, "real", locked);
 		expect(population(false)).toEqual([
@@ -112,7 +112,13 @@ describe("visibleNav", () => {
 		expect(population(true)).toEqual([
 			[
 				"Kependudukan",
-				["Penduduk", "Keluarga", "Rekap bulanan", "Cetak buku dan daftar"],
+				[
+					"Penduduk",
+					"Keluarga",
+					"Peristiwa",
+					"Rekap bulanan",
+					"Cetak buku dan daftar",
+				],
 			],
 		]);
 	});

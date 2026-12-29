@@ -16,7 +16,9 @@ import { NOINIT_ORIGIN, ORIGIN } from "./e2e/stack";
 //                  population, population-import and
 //                  population-search;
 //   population-locked  last, for good: it locks the Baseline, after which the
-//                  specs of admin can no longer type or delete a Family.
+//                  specs of admin can no longer type or delete a Family;
+//   population-events  after it, as events and moves are only recorded once
+//                  the Baseline is locked, and are never deleted again.
 // fresh-site.spec.ts reads the Village setup.spec.ts creates, so it follows
 // chromium. To run admin specs again on a used pod, skip the earlier projects,
 // whose assertions the admin specs have since changed:
@@ -24,6 +26,7 @@ import { NOINIT_ORIGIN, ORIGIN } from "./e2e/stack";
 //   bunx playwright test --project admin --no-deps village.spec.ts
 // That does not work for the population specs once population-locked has run:
 // it records a death, so the Baseline stays locked. They need a new seed.
+// population-events makes Families of its own, so it can run again.
 //
 // compat.spec.ts runs only with `--project compat`, against the pod
 // `just compat` rolled back to N-1, and demo-seed.spec.ts only with
@@ -54,7 +57,7 @@ export default defineConfig({
 			testIgnore: [
 				ADMIN_SPECS,
 				/admin-profile\.spec\.ts/,
-				/population-locked\.spec\.ts/,
+				/population-(locked|events)\.spec\.ts/,
 				/fresh-site\.spec\.ts/,
 				/compat\.spec\.ts/,
 				/demo-seed\.spec\.ts/,
@@ -85,6 +88,12 @@ export default defineConfig({
 			name: "population-locked",
 			testMatch: /population-locked\.spec\.ts/,
 			dependencies: ["admin"],
+			use: { ...devices["Desktop Chrome"] },
+		},
+		{
+			name: "population-events",
+			testMatch: /population-events\.spec\.ts/,
+			dependencies: ["population-locked"],
 			use: { ...devices["Desktop Chrome"] },
 		},
 		{

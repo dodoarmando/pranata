@@ -24,6 +24,7 @@ import {
 	MessageSquareQuoteIcon,
 	NetworkIcon,
 	NewspaperIcon,
+	NotebookPenIcon,
 	PanelTopIcon,
 	PhoneIcon,
 	PrinterIcon,
@@ -49,6 +50,7 @@ export type AdminPath =
 	| "/admin/kependudukan/data-awal"
 	| "/admin/kependudukan/penduduk"
 	| "/admin/kependudukan/keluarga"
+	| "/admin/kependudukan/peristiwa"
 	| "/admin/kependudukan/rekap"
 	| "/admin/kependudukan/cetak"
 	| "/admin/situs/hero"
@@ -291,7 +293,14 @@ export const NAV: NavGroup[] = [
 				to: "/admin/kependudukan/keluarga",
 				permission: "resident.read",
 			},
-			...planned("Peristiwa", "Penduduk sementara"),
+			{
+				label: "Peristiwa",
+				icon: NotebookPenIcon,
+				to: "/admin/kependudukan/peristiwa",
+				permission: "resident.read",
+				baseline: "locked",
+			},
+			...planned("Penduduk sementara"),
 			{
 				label: "Rekap bulanan",
 				icon: CalendarRangeIcon,

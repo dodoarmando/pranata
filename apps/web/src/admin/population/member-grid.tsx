@@ -11,13 +11,21 @@ import {
 	type MemberDraft,
 	typedNumber,
 } from "@/admin/population/family-draft";
-import { RecordedLink, recordedAt } from "@/admin/population/recorded-family";
+import {
+	RecordedLink,
+	recordedAt,
+	recordedPast,
+} from "@/admin/population/recorded-family";
 import {
 	type Lookup,
 	nameQuery,
 	nikQuery,
 } from "@/admin/population/use-lookup";
-import type { LookupMatch, PopulationLists } from "@/api/generated/model";
+import type {
+	LookupMatch,
+	PopulationLists,
+	ResidentState,
+} from "@/api/generated/model";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -101,8 +109,19 @@ export interface RowProps {
 	onChange: (index: number, change: Partial<MemberDraft>) => void;
 	// The User has left the field, so what stands in it is complete.
 	onLeave: (index: number, field: Field, member: MemberDraft) => void;
-	// Absent for the only row.
+	// Absent for a row that stays.
 	onRemove?: (index: number) => void;
+	// Only where people arrive, who may have lived here before.
+	returns?: Returns;
+	// Of someone who is recorded.
+	state?: ResidentState;
+}
+
+/** Which of the people found by their NIK come back (D-80). */
+export interface Returns {
+	isBack: (nik: string, resident: string) => boolean;
+	/** "Ya, orang yang sama" */
+	confirm: (index: number, member: MemberDraft, resident: string) => void;
 }
 
 interface Message {
@@ -114,7 +133,12 @@ interface Message {
 	match?: LookupMatch;
 	// The person belongs in the other Family, so this row may have to go.
 	remove?: () => void;
+	// The person is the one who was found.
+	confirm?: () => void;
 }
+
+// What the API says of a NIK that somebody has, whom the lookup names.
+const FOUND = new Set(["nik_taken", "nik_left", "nik_of_dead"]);
 
 // An id has no spaces.
 const messageId = (index: number, text: string) =>
@@ -122,7 +146,7 @@ const messageId = (index: number, text: string) =>
 
 // What is to be said about the fields `shown`, the refusals first.
 function messagesOf(
-	{ member, index, errors, found, term, onRemove }: RowProps,
+	{ member, index, errors, found, term, onRemove, returns, state }: RowProps,
 	shown: readonly Field[],
 ): Message[] {
 	const messages: Message[] = [];
@@ -130,7 +154,7 @@ function messagesOf(
 	for (const field of shown) {
 		const code = errors[`members.${index}.${field}`];
 		// The Family that has the NIK says more than that it is taken.
-		if (!code || (code === "nik_taken" && taken.length > 0)) continue;
+		if (!code || (FOUND.has(code) && taken.length > 0)) continue;
 		const text = messageFor(code);
 		messages.push({
 			field,
@@ -139,6 +163,13 @@ function messagesOf(
 		});
 	}
 	if (!shown.includes("nik")) return messages;
+	if (state === "died" || state === "left") {
+		messages.push({
+			field: "name",
+			text: `Sudah ${state === "died" ? "meninggal" : "pindah"}. Datanya masih dapat dikoreksi.`,
+			refused: false,
+		});
+	}
 	const elsewhere = errors[`members.${index}.id`];
 	const remove = onRemove && (() => onRemove(index));
 	if (elsewhere) {
@@ -150,6 +181,23 @@ function messagesOf(
 		});
 	}
 	for (const match of taken) {
+		const past = returns && match.resident?.state !== "active";
+		if (past && match.resident) {
+			const { id, state } = match.resident;
+			if (!returns.isBack(member.nik, id)) {
+				messages.push({
+					field: "nik",
+					text: recordedPast(match, term),
+					refused: true,
+					match,
+					confirm:
+						state === "left"
+							? () => returns.confirm(index, member, id)
+							: undefined,
+				});
+			}
+			continue;
+		}
 		messages.push({
 			field: "nik",
 			text: `NIK: Sudah ${recordedAt(match, term)}.`,
@@ -273,7 +321,7 @@ function Row({
 				role="status"
 				className="grid gap-0.5 text-sm not-empty:mt-1.5 @[60rem]:pl-7"
 			>
-				{messages.map(({ field, text, refused, match, remove }) => (
+				{messages.map(({ field, text, refused, match, remove, confirm }) => (
 					<p
 						key={`${field} ${text}`}
 						id={messageId(index, text)}
@@ -284,6 +332,19 @@ function Row({
 							<>
 								{" "}
 								<RecordedLink match={match} />
+							</>
+						) : null}
+						{confirm ? (
+							<>
+								{" "}
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									onClick={confirm}
+								>
+									Ya, orang yang sama
+								</Button>
 							</>
 						) : null}
 						{remove ? (

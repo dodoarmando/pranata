@@ -19,21 +19,31 @@ export function CardFields({
 	draft,
 	setDraft,
 	rt,
+	counted = true,
+	arrives = false,
 	errors,
 	setError,
 	lookup,
 }: Readonly<{
 	draft: FormDraft;
 	setDraft: Dispatch<SetStateAction<FormDraft>>;
-	// The RT a recorded Family is in, which can be corrected; `null` for a new
-	// one, which stays where the User started it.
-	rt: Place | null;
+	// The RT can be chosen, with the one a recorded Family is in. `null` where it
+	// stays as it is.
+	rt: { current?: Place } | null;
+	// Whether "Jumlah anggota" adds and removes rows.
+	counted?: boolean;
+	// Whether the form is of a Family that arrives: it starts with other fields,
+	// and one nobody lives in any more gives its number to it.
+	arrives?: boolean;
 	errors: FieldErrors;
 	setError: (field: string, code: string | null) => void;
 	lookup: Lookup;
 }>) {
 	const term = useHamletTerm();
-	const matches = lookup.found(cardQuery(draft.card_number));
+	const all = lookup.found(cardQuery(draft.card_number));
+	// After the lock every Family that somebody lives in has a head.
+	const emptied = arrives ? all.filter(({ family }) => !family.head_name) : [];
+	const matches = all.filter((match) => !emptied.includes(match));
 	// The Family that has the number says more than that it is taken.
 	const code =
 		errors.card_number === "card_number_taken" && matches.length > 0
@@ -57,7 +67,7 @@ export function CardFields({
 				<Input
 					id="card_number"
 					name="card_number"
-					autoFocus
+					autoFocus={!arrives}
 					autoComplete="off"
 					inputMode="numeric"
 					className="tabular-nums"
@@ -84,6 +94,12 @@ export function CardFields({
 							Sudah {recordedAt(match, term)}. <RecordedLink match={match} />
 						</p>
 					))}
+					{emptied.length > 0 ? (
+						<p className="text-muted-foreground">
+							Nomor KK ini milik keluarga yang sudah kosong. Keluarga itu
+							dipakai lagi.
+						</p>
+					) : null}
 					{code ? <p>{messageFor(code)}</p> : null}
 				</div>
 			</Field>
@@ -108,12 +124,17 @@ export function CardFields({
 					</FieldError>
 				) : null}
 			</Field>
-			<CountField
-				count={draft.members.length}
-				onChange={(count) =>
-					setDraft((all) => ({ ...all, members: resized(all.members, count) }))
-				}
-			/>
+			{counted ? (
+				<CountField
+					count={draft.members.length}
+					onChange={(count) =>
+						setDraft((all) => ({
+							...all,
+							members: resized(all.members, count),
+						}))
+					}
+				/>
+			) : null}
 			{rt ? (
 				<Field
 					className="w-full @[36rem]:w-48"
@@ -123,7 +144,8 @@ export function CardFields({
 					<PlacePicker
 						id="rt_id"
 						name="rt_id"
-						current={rt}
+						current={rt.current}
+						placeholder={rt.current ? undefined : "Pilih RT"}
 						value={draft.rt_id}
 						aria-invalid={errors.rt_id ? true : undefined}
 						onChange={(rtId) => set("rt_id", rtId)}

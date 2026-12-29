@@ -18,7 +18,10 @@ function insideTitle(pathname: string): string {
 	if (pathname.endsWith("/baru")) return "Baru";
 	if (pathname.endsWith("/impor")) return "Impor";
 	if (/\/data-awal\/rt\/[^/]+$/.test(pathname)) return "RT";
-	return /\/(penduduk|keluarga)\/[^/]+$/.test(pathname) ? "Rincian" : "Ubah";
+	if (/\/peristiwa\/[a-z]+$/.test(pathname)) return "Catat";
+	return /\/(penduduk|keluarga|peristiwa)\/[^/]+$/.test(pathname)
+		? "Rincian"
+		: "Ubah";
 }
 
 // Where the screen is and the way back up: group, item, and for a screen

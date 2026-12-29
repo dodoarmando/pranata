@@ -11,6 +11,21 @@ export function recordedAt({ family }: LookupMatch, term: string): string {
 }
 
 /**
+ * What is recorded of someone found by their NIK who does not live here any
+ * more, where people arrive.
+ */
+export function recordedPast(
+	{ family, resident }: LookupMatch,
+	term: string,
+): string {
+	const whose = family.head_name ? `keluarga ${family.head_name}, ` : "";
+	const who = `NIK: Milik ${resident?.name}, dulu di ${whose}${rtLabel(family.place, term)}, yang tercatat`;
+	return resident?.state === "died"
+		? `${who} meninggal. Kalau itu keliru, batalkan dulu catatan kematiannya.`
+		: `${who} pindah. Orang yang sama?`;
+}
+
+/**
  * Opens a Family that was found, beside the form. It is no stop between two
  * fields, or the next row would be typed into a link: Alt+Enter opens it from
  * every field of the same person (`openRecorded`).

@@ -5,7 +5,6 @@ import type {
 	FamilyDetail,
 	LockCheck,
 	PopulationStatus,
-	SessionInfo,
 } from "../src/api/generated/model";
 import {
 	getGetLockCheckUrl,
@@ -33,7 +32,7 @@ import {
 	tag,
 	theImportedRts,
 } from "./helpers/arrange";
-import { printed, requireSudoOnce } from "./helpers/pages";
+import { onlyReading, passes, printed, requireSudoOnce } from "./helpers/pages";
 
 // The lock of the Baseline (D-78) and what comes after it, in this order: the
 // last test records an event, and from then on the lock stays.
@@ -111,16 +110,6 @@ const monthName = (firstDay: string) =>
 const comeBack = (page: Page) =>
 	page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
 
-// The API's own answer is tested there; another User would be one more sign-in
-// than a run has.
-const onlyReading = (page: Page) =>
-	page.route("**/api/auth/me", async (route) => {
-		const response = await route.fetch();
-		const json = (await response.json()) as SessionInfo;
-		json.user.permissions = ["resident.read"];
-		await route.fulfill({ response, json });
-	});
-
 /** The dialog of the lock, with a month chosen. */
 async function askToLock(page: Page, month: string): Promise<Locator> {
 	await page.goto(DATA);
@@ -158,22 +147,6 @@ async function staysWhileSending(
 	await expect(ask.getByRole("alert")).toBeVisible();
 	await page.keyboard.press("Escape");
 	await expect(ask).toHaveCount(0);
-}
-
-async function passes(page: Page, what: string): Promise<void> {
-	await expect(page.locator('[data-slot="skeleton"]')).toHaveCount(0);
-	expect((await analyzeAxe(page)).violations, what).toEqual([]);
-	for (const width of [1280, 360]) {
-		await page.setViewportSize({ width, height: 800 });
-		const sideways = await page.evaluate(
-			() =>
-				document.documentElement.scrollWidth -
-				document.documentElement.clientWidth,
-		);
-		expect(sideways, `${what} at ${width} px`).toBeLessThanOrEqual(0);
-	}
-	expect((await analyzeAxe(page)).violations, `${what}, phone`).toEqual([]);
-	await page.setViewportSize({ width: 1280, height: 800 });
 }
 
 /** The items of Kependudukan in the menu. */
@@ -561,6 +534,36 @@ test("a corrected Family is saved though a colleague locks", async ({
 	await expect(menuOf(page)).toHaveText(["Rekap bulanan"]);
 });
 
+test("a member added while a colleague locks is refused", async ({ page }) => {
+	const api = await arrange(page.request);
+	const { family, lock } = await aColleague(api);
+	await page.goto(`/admin/kependudukan/keluarga/${family.id}/ubah`);
+	await page.getByRole("button", { name: "Tambah anggota" }).click();
+	await page.getByLabel("Nama anggota 3").fill("Rini");
+	await page.getByLabel("L/P anggota 3").selectOption({ label: "P" });
+	await page.getByLabel("Hubungan anggota 3").selectOption({ label: "Anak" });
+	await lock();
+	// The refusal alone says that the menu is another one by now.
+	const read = page.waitForResponse(`**${getGetPopulationStatusUrl()}`);
+	await page.getByRole("button", { name: "Simpan", exact: true }).click();
+	await expect(
+		page.getByRole("alert").filter({
+			hasText:
+				"Data awal sudah dikunci. Anggota keluarga hanya bertambah atau berkurang lewat pencatatan peristiwa.",
+		}),
+	).toBeVisible();
+	await read;
+	await page
+		.getByRole("navigation", { name: "Menu admin" })
+		.getByRole("link", { name: "Penduduk", exact: true })
+		.click();
+	await page
+		.getByRole("dialog", { name: "Perubahan belum disimpan" })
+		.getByRole("button", { name: "Tinggalkan" })
+		.click();
+	await expect(menuOf(page)).toHaveText(["Rekap bulanan"]);
+});
+
 test("the choices of an import stay when a colleague locks", async ({
 	page,
 }) => {
@@ -875,6 +878,38 @@ test("a list of months that does not come says so", async ({ page }) => {
 	await expect(
 		page.getByRole("button", { name: "Cetak buku mutasi" }),
 	).toBeVisible();
+});
+
+test("a half-filled event stays when a colleague undoes the lock", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	// A retry can find the event of the last test, and nothing undoes that.
+	const { locked: isLocked, can_undo } = await statusOf(api);
+	test.skip(isLocked && !can_undo, "the lock is final by now");
+	const { family, lock } = await aColleague(api);
+	await lock();
+	await page.goto(
+		`/admin/kependudukan/peristiwa/kelahiran?keluarga=${family.id}`,
+	);
+	const name = page.getByLabel("Nama", { exact: true });
+	await name.fill("Rini");
+	await unlocked(api);
+	await comeBack(page);
+	const undone = page.getByRole("alert").filter({
+		hasText:
+			"Penguncian baru saja dibatalkan orang lain. Isian ini tidak dapat disimpan lagi. Salin yang masih diperlukan, lalu buka Data awal.",
+	});
+	await expect(undone).toBeVisible();
+	await expect(name).toHaveValue("Rini");
+	await passes(page, "an event whose lock was undone");
+	await undone.getByRole("link", { name: "Data awal" }).click();
+	await page
+		.getByRole("dialog", { name: "Perubahan belum disimpan" })
+		.getByRole("button", { name: "Tinggalkan" })
+		.click();
+	await expect(page).toHaveURL(new RegExp(`${DATA}$`));
+	await expect(menuOf(page)).toHaveText(["Data awal"]);
 });
 
 test("the first event makes the lock final", async ({ page }) => {

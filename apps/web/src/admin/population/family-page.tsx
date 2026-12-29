@@ -7,6 +7,7 @@ import { type DataColumn, DataTable } from "@/admin/data-table";
 import { actionMessage, errorMessage } from "@/admin/government/error-message";
 import { RefreshFailed, RowMenu } from "@/admin/government/shared";
 import { PageError, PageLoading } from "@/admin/page";
+import { isActive } from "@/admin/population/event-draft";
 import {
 	bornText,
 	Fact,
@@ -18,12 +19,14 @@ import {
 	useToday,
 	wordsOf,
 } from "@/admin/population/facts";
+import { FamilyHistory } from "@/admin/population/family-history";
 import { refreshPopulation } from "@/admin/population/forget";
 import { WithLists } from "@/admin/population/lists";
+import { RecordItems, RecordMenu } from "@/admin/population/record-menu";
 import { NumberText, useReveal } from "@/admin/population/reveal";
 import { familySearch } from "@/admin/population/search-store";
 import { TransferDialog } from "@/admin/population/transfer-dialog";
-import { useCanChange } from "@/admin/population/use-can-change";
+import { useCanChange, useCanRecord } from "@/admin/population/use-can-change";
 import { errorCode } from "@/api/fetcher";
 import type {
 	FamilyDetail,
@@ -58,26 +61,36 @@ export function FamilyTitle({ id }: Readonly<{ id: string }>): string {
 	const { data } = useGetFamily(id);
 	if (!data) return "Data keluarga";
 	const head = headOf(data);
-	return head ? `Keluarga ${head}` : "Keluarga tanpa kepala";
+	if (head) return `Keluarga ${head}`;
+	return data.members.some(isActive)
+		? "Keluarga tanpa kepala"
+		: "Keluarga yang kosong";
 }
 
-/** What the User may change: gone once the data is locked. */
+/** What the User may do with it: events take the place of deleting it. */
 export function FamilyActions({ id }: Readonly<{ id: string }>) {
 	const { data } = useGetFamily(id);
 	const canChange = useCanChange();
+	const canRecord = useCanRecord();
 	const [deleting, setDeleting] = useState(false);
-	if (!data || !canChange) return null;
+	// Nobody is on it once the change that made it is voided.
+	if (!data || !(canChange || canRecord) || data.members.length === 0) {
+		return null;
+	}
 	return (
 		<>
-			<Button
-				type="button"
-				variant="destructive"
-				onClick={() => setDeleting(true)}
-			>
-				<Trash2Icon data-icon="inline-start" />
-				Hapus keluarga
-			</Button>
+			{canChange ? (
+				<Button
+					type="button"
+					variant="destructive"
+					onClick={() => setDeleting(true)}
+				>
+					<Trash2Icon data-icon="inline-start" />
+					Hapus keluarga
+				</Button>
+			) : null}
 			<ButtonLink
+				variant={canRecord ? "outline" : "default"}
 				render={
 					<Link to="/admin/kependudukan/keluarga/$id/ubah" params={{ id }} />
 				}
@@ -85,6 +98,14 @@ export function FamilyActions({ id }: Readonly<{ id: string }>) {
 				<PencilIcon data-icon="inline-start" />
 				Ubah
 			</ButtonLink>
+			<RecordMenu
+				forms={
+					data.members.some(isActive)
+						? ["birth", "death", "arrival", "departure"]
+						: ["arrival"]
+				}
+				of={{ keluarga: id }}
+			/>
 			<Dialog open={deleting} onOpenChange={setDeleting}>
 				<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
 					<DeleteForm family={data} onCancel={() => setDeleting(false)} />
@@ -254,6 +275,8 @@ function Family({
 }: Readonly<{ family: FamilyDetail; lists: PopulationLists }>) {
 	const navigate = useNavigate();
 	const canChange = useCanChange();
+	const canRecord = useCanRecord();
+	const { session } = useRouteContext({ from: "/admin" });
 	const today = useToday();
 	const [moving, setMoving] = useState<MemberDetail | null>(null);
 	const { numbers, button } = useReveal({
@@ -309,6 +332,22 @@ function Family({
 		},
 	];
 
+	const menu = (member: MemberDetail) =>
+		canChange || isActive(member) ? (
+			<RowMenu label={`Menu ${member.name}`}>
+				{canChange ? (
+					<DropdownMenuItem onClick={() => setMoving(member)}>
+						Pindahkan ke keluarga lain
+					</DropdownMenuItem>
+				) : (
+					<RecordItems
+						forms={["death", "departure"]}
+						of={{ keluarga: family.id, warga: member.id }}
+					/>
+				)}
+			</RowMenu>
+		) : null;
+
 	return (
 		<>
 			<Card className="gap-3 p-4 md:p-5">
@@ -328,27 +367,27 @@ function Family({
 				</Facts>
 				{button}
 			</Card>
-			<section aria-label="Anggota" className="grid gap-3">
-				<h2 className="text-base font-semibold">
-					Anggota ({family.members.length})
-				</h2>
-				<DataTable
-					rows={family.members}
-					rowKey={(member) => member.id}
-					columns={columns}
-					menu={
-						canChange
-							? (member) => (
-									<RowMenu label={`Menu ${member.name}`}>
-										<DropdownMenuItem onClick={() => setMoving(member)}>
-											Pindahkan ke keluarga lain
-										</DropdownMenuItem>
-									</RowMenu>
-								)
-							: undefined
-					}
-				/>
-			</section>
+			{family.members.some(isActive) ? null : (
+				<p className="text-sm/relaxed">
+					{family.members.length > 0
+						? "Tidak ada lagi yang tinggal di keluarga ini."
+						: "Keluarga ini kosong karena catatan yang membuatnya dibatalkan."}
+				</p>
+			)}
+			{family.members.length > 0 ? (
+				<section aria-label="Anggota" className="grid gap-3">
+					<h2 className="text-base font-semibold">
+						Anggota ({family.members.length})
+					</h2>
+					<DataTable
+						rows={family.members}
+						rowKey={(member) => member.id}
+						columns={columns}
+						menu={canChange || canRecord ? menu : undefined}
+					/>
+				</section>
+			) : null}
+			{session.population_locked ? <FamilyHistory id={family.id} /> : null}
 			<TransferDialog
 				member={moving}
 				family={family}
