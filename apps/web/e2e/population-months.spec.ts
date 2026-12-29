@@ -126,6 +126,31 @@ test("on a phone the recap scrolls inside its frame, with the keyboard too", asy
 	expect(name?.x).toBeLessThan(40);
 });
 
+test("at 1280 px the notes of a month with foreigners are in sight", async ({
+	page,
+}) => {
+	const counts = {
+		...FIGURES,
+		left: { wni_l: 0, wni_p: 0, wna_l: 1, wna_p: 0 },
+	};
+	const note = "1 orang pindah ke Dusun Melati";
+	await aPastMonth(
+		page,
+		past(
+			{},
+			{
+				rows: [{ id: "h1", name: "Mawar", counts, notes: [note] }],
+				total: counts,
+			},
+		),
+	);
+	const box = await page.getByText(note).boundingBox();
+	expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(1280);
+	await expect(
+		page.getByRole("table", { name: "geser tabel ke samping" }),
+	).toBeVisible();
+});
+
 const SIGNERS: Signers = {
 	village_head: {
 		tenure: "00000000-0000-7000-8000-000000000001",
