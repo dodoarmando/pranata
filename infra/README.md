@@ -1992,9 +1992,20 @@ made the old way, or it is reported twice.
 
 1. Ask everybody to stop changing residents for a moment.
 2. Right before the lock, [run a backup and note its
-   ID](#run-a-backup-now-and-list-snapshots). Do not run another one by hand on
-   the same day: only the newest backup of a day is kept, so it would replace
-   this one. This one is kept for about a week.
+   ID](#run-a-backup-now-and-list-snapshots). Then keep this one for good, in the
+   same `pranata` shell:
+
+   ```sh
+   restic tag --add before-lock <ID>
+   ```
+
+   Without the second tag, a later backup of the same day replaces it, because
+   only the newest of a day is kept. The nightly run counts too: it starts at
+   02:00 by the server's clock, which is 09:00 WIB on a server set to UTC
+   (`date` shows the zone). With the tag, this backup is in a group of its own,
+   which other backups do not touch. Tagging changes the ID, so note the new one
+   from `restic snapshots --tag before-lock`. The backup holds residents' data
+   and stays until someone removes it with `restic forget <ID>`.
 3. In **Data awal** press **Kunci data awal**. Read the dialog, choose **Bulan
    pertama yang direkap**, press **Kunci data awal** again, and confirm your
    password when it asks.
@@ -2134,6 +2145,9 @@ Pranata no longer has. Bring Pranata up to that paper before anyone records
 anything new. You need the signed B.2 and B.3 of each month since the backup,
 and what the office kept of each event.
 
+Corrections of a name, a NIK or another field, and Temporary Stays, that were
+written after the backup are lost too. Make them again.
+
 Take the oldest month first. Its state is on **Rekap bulanan**:
 
 - **It is closed, and only the sending is missing.** Print both books and
@@ -2143,14 +2157,22 @@ Take the oldest month first. Its state is on **Rekap bulanan**:
   out. If they differ, the month was closed again after the backup: press **Buka
   lagi** and go on as below.
 - **It is open.**
-  1. Record every line of the signed B.2 that Pranata does not have, in its
-     order and with its date. B.2 holds no NIK and no Family: take them from the
-     family cards. Where its notes say "Koreksi pencatatan", tick that. A line
-     whose notes begin with "Pembatalan" is no new event: void the record it
-     names.
-  2. Record the moves, splits and joins again too. B.2 does not have them, and
-     the notes of B.3 only name moves between Hamlets, so ask the office for the
-     rest.
+  1. Collect everything first: the signed B.2, and from the office the moves,
+     splits and joins, and any voids of them. B.2 has none of these. The notes of
+     B.3 only name moves between Hamlets ("orang pindah") and their voids
+     ("Pembatalan … orang pindah").
+  2. Record all of it together, oldest date first. Pranata takes the changes of a
+     person or a Family only in the order of their dates, and the recap replays
+     them in the order in which they are recorded. The lines of B.2 already
+     follow that order among themselves: keep it, and put each move, split and
+     join in between by its date. B.2 holds no NIK and no Family: take them from
+     the family cards. Where its notes say "Koreksi pencatatan", tick that. A
+     line whose notes begin with "Pembatalan" is no new event: void the record it
+     names. In the new B.2 such a line carries the day of this void, in the date
+     column and after "dibatalkan tanggal", so there it differs from the signed
+     paper. If Pranata refuses a date, or a figure differs because of the order,
+     void the newer records, the newest first, and enter them again in date
+     order.
   3. Compare the month with the signed B.3, Hamlet by Hamlet. **Do not close it
      while a figure differs.**
   4. Close it with the same signers. Do not have it signed again: the signed
@@ -2172,7 +2194,10 @@ and [run a backup](#run-a-backup-now-and-list-snapshots).
 If the backup is from before the lock, bring **Data awal** up to the closing
 figures of the last signed B.3, and [lock again](#lock-the-initial-data). The
 first month can only be this month or the next, so the months before it stay on
-paper only.
+paper only. [Choose the moment and the first
+month](#choose-the-moment-and-the-first-month) as for the first lock: if this
+month is the first, do not type this month's events into **Data awal**. Record
+them after the lock.
 
 ## Monitoring
 
@@ -2365,21 +2390,23 @@ changed or deleted.
 
 ### The recap does not agree with the residents
 
-Pranata checks its own sums. When they fail, one of these stands under
+Pranata checks its own sums. When they fail, the staff see one of these under
 Kependudukan, **Rekap bulanan**:
 
-- "Rekap ini tidak cocok dengan data penduduk: … orang terhitung berbeda." The
-  recap counts people otherwise than they are recorded.
-- "Belum dapat dihitung. Hubungi pengelola server." What is recorded contradicts
-  itself, so the open months have no figures.
+- "Rekap ini tidak cocok dengan data penduduk: … orang terhitung berbeda." It
+  stands on the page of the newest open month. The recap counts people otherwise
+  than they are recorded.
+- "Belum dapat dihitung. Hubungi pengelola server." It stands in the list of
+  months, and that month cannot be opened from there. What is recorded
+  contradicts itself, so the open months have no figures.
 
 Both are defects of Pranata, not mistakes of the staff. No month can be closed
 until it is solved. Closed and sent months and their prints are not touched. The
 staff can go on recording, and must not use the figures of an open month for a
 report.
 
-1. Open **Rekap bulanan** and the newest month once more, so that the log has a
-   fresh line. Then, in the `pranata` shell (see [Where the logs
+1. Open **Rekap bulanan** once more, so that the log has a fresh line. The list
+   is enough. Then, in the `pranata` shell (see [Where the logs
    are](#where-the-logs-are)):
 
    ```sh

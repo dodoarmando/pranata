@@ -424,15 +424,12 @@ Each plan ends in a release that can be deployed on its own.
 
 ## 9. Left to the builder
 
-Plan R2-C settled three of these (2026-12-29). Changes are stored as one table of dated changes, each with what it did, and the recap is computed from them; the plan explains the rules. Stored PDFs live in the database. A void that would leave a Family without a head, or with two, asks for the relationships.
+Plan R2-C settled three of these (2026-12-29). Changes are stored as one table of dated changes, each with what it did, and the recap is computed from them; the plan explains the rules. Stored PDFs live in the database, and waiting prints take turns as R2-B built it. A void that would leave a Family without a head, or with two, asks for the relationships.
 
-- How recorded changes are stored behind D-81 (one ledger, or derived from events and moves), as long as the rules and the property test hold.
 - Table, column and endpoint names, following `CONTEXT.md` and the patterns of the existing modules (typed IDs, stale-write check, Audit Entry in the same transaction).
 - How the role recognises a second disk, and how CI gets a machine that can test an encrypted volume.
-- Whether a stored PDF lives in the database or on the private media path, and how waiting prints are queued.
 - The source of the family card's lists.
 - The layout of screens within the admin's frame, and how `/penduduk` draws its figures without a chart library.
-- What a void asks when it meets a later change, for example a head who returns to a Family that has a new one.
 
 ## 10. Facts from the maintainer
 
