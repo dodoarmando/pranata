@@ -527,6 +527,33 @@ for (const [what, meanwhile] of [
 	});
 }
 
+test("the closing dialog starts at its title, though the signers still load", async ({
+	page,
+}) => {
+	await aPastMonth(page, past({}));
+	await page.unroute(`**${getGetSignersUrl()}`);
+	let answer = () => {};
+	const answered = new Promise<void>((resolve) => {
+		answer = resolve;
+	});
+	await page.route(`**${getGetSignersUrl()}`, async (route) => {
+		await answered;
+		await route.fulfill({ json: SIGNERS });
+	});
+	await page.getByRole("button", { name: "Tutup bulan" }).click();
+	const ask = page.getByRole("dialog", { name: "Tutup Oktober 2026?" });
+	await expect(
+		ask.getByRole("heading", { name: "Tutup Oktober 2026?" }),
+	).toBeFocused();
+	answer();
+	// The same order as in the dialog of a print.
+	const fields = ask.getByRole("combobox");
+	await expect(fields).toHaveCount(3);
+	await expect(fields.first()).toHaveAccessibleName("Kertas");
+	await page.keyboard.press("Tab");
+	await expect(fields.first()).toBeFocused();
+});
+
 test("a refused closing says why and can be tried again", async ({ page }) => {
 	await aPastMonth(page, past({}));
 	await page.route(`**${getCloseMonthUrl(PAST)}`, (route) =>

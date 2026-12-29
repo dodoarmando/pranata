@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type Ref, useRef, useState } from "react";
 import { toast } from "sonner";
 import { actionMessage } from "@/admin/government/error-message";
 import { closed } from "@/admin/population/month-change";
@@ -39,13 +39,18 @@ export function CloseDialog({
 	...props
 }: Readonly<CloseProps & { open: boolean }>) {
 	const busy = useMonthChanging();
+	// Else the focus goes past the signers that still load, to a field below.
+	const title = useRef<HTMLHeadingElement>(null);
 	return (
 		<Dialog
 			open={open}
 			onOpenChange={(next) => !next && !busy && props.onClose()}
 		>
-			<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
-				<CloseForm {...props} />
+			<DialogContent
+				initialFocus={title}
+				className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md"
+			>
+				<CloseForm {...props} titleRef={title} />
 			</DialogContent>
 		</Dialog>
 	);
@@ -55,7 +60,8 @@ export function CloseForm({
 	detail,
 	onClose,
 	onChanged,
-}: Readonly<CloseProps>) {
+	titleRef,
+}: Readonly<CloseProps & { titleRef?: Ref<HTMLHeadingElement> }>) {
 	// The month as it was when the dialog opened: what the User confirms. The
 	// page behind may be read again meanwhile.
 	const [shown] = useState(detail);
@@ -100,7 +106,9 @@ export function CloseForm({
 	return (
 		<form className="grid gap-4" onSubmit={submit}>
 			<DialogHeader>
-				<DialogTitle className="pr-8">Tutup {name}?</DialogTitle>
+				<DialogTitle ref={titleRef} tabIndex={-1} className="pr-8 outline-none">
+					Tutup {name}?
+				</DialogTitle>
 				<DialogDescription>
 					Buku bulan ini dicetak dan disimpan. Selama belum ditandai terkirim,
 					bulan ini masih dapat dibuka lagi.
@@ -110,13 +118,13 @@ export function CloseForm({
 				Pada akhir bulan tercatat {formatCount(peopleIn(total.closing))} orang
 				dalam {formatCount(total.closing.families)} KK.
 			</p>
-			{signers.fields}
 			<PaperField
 				id="close-paper"
 				value={paper}
 				disabled={close.isPending}
 				onChange={setPaper}
 			/>
+			{signers.fields}
 			{/* Always there, so that what comes up is read out. */}
 			<p role="status" className="text-sm/relaxed empty:hidden">
 				{close.isPending
