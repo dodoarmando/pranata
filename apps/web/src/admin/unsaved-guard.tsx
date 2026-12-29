@@ -1,5 +1,10 @@
 import { useBlocker } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useState } from "react";
+import {
+	type ReactNode,
+	useEffect,
+	useState,
+	useSyncExternalStore,
+} from "react";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -23,6 +28,45 @@ export function leaveForm(go: () => void): void {
 	else go();
 }
 
+// The forms on screen that hold something unsaved.
+const unsaved = new Set<object>();
+const listeners = new Set<() => void>();
+
+function tell(): void {
+	for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void): () => void {
+	listeners.add(listener);
+	return () => listeners.delete(listener);
+}
+
+/**
+ * Whether a form on screen holds unsaved input. A redirect does not ask before
+ * it leaves, so nothing may cause one until this is false.
+ */
+export function useHasUnsaved(): boolean {
+	return useSyncExternalStore(
+		subscribe,
+		() => unsaved.size > 0,
+		() => false,
+	);
+}
+
+/** Says that a form holds unsaved input, for `useHasUnsaved`. */
+export function useHoldsUnsaved(holds: boolean): void {
+	useEffect(() => {
+		if (!holds) return;
+		const form = {};
+		unsaved.add(form);
+		tell();
+		return () => {
+			unsaved.delete(form);
+			tell();
+		};
+	}, [holds]);
+}
+
 /**
  * Asks before unsaved changes are lost: to another screen, to a reload, and
  * through `leaveForm`. `version` is the token of what the server holds: once
@@ -37,6 +81,7 @@ export function useUnsavedGuard(
 	const [base, setBase] = useState({ version, fields: now });
 	if (base.version !== version) setBase({ version, fields: now });
 	const dirty = base.version === version && base.fields !== now;
+	useHoldsUnsaved(dirty);
 	const [next, setNext] = useState<{ go: () => void } | null>(null);
 
 	const blocker = useBlocker({
