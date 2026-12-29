@@ -29,6 +29,7 @@ pub mod months;
 pub mod numbers;
 pub mod prints;
 pub mod progress;
+pub mod published;
 pub mod recap;
 pub mod search;
 pub mod state;
