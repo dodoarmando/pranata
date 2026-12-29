@@ -121,7 +121,7 @@ Every decision has an ID. The implementation plan must reference each ID from at
 
 *Check:* plan coverage; e2e smoke test that visits every public route and every admin menu item.
 
-**D-04 Hidden until later releases.** The home page "Data penduduk" section and the "Data Penduduk" menu item stay hidden until R2 provides real population figures; no manually typed population numbers exist anywhere. The "Layanan Desa" button is shown only when the village sets an external URL in settings, until R3/R4 provide an internal service. *Check:* e2e test that a fresh Installation shows neither.
+**D-04 Hidden until later releases.** The home page "Data penduduk" section and the "Data Penduduk" menu item stay hidden until R2 provides real population figures; no manually typed population numbers exist anywhere. R2-D brought the figures, and both now show once the Baseline is locked (amended 2026-12-29 in plan R2-D: D-89 of the R2 spec). The "Layanan Desa" button is shown only when the village sets an external URL in settings, until R3/R4 provide an internal service. *Check:* e2e test that a fresh Installation shows neither.
 
 **D-05 No WordPress import; new domain.** *Check:* none needed (non-goal), listed so nobody builds it.
 
@@ -315,10 +315,11 @@ Every decision has an ID. The implementation plan must reference each ID from at
 6. Gallery.
 7. APBDes summary.
 8. Region.
-9. Head's Welcome and officials.
-10. Latest documents.
-11. Important Contacts.
-12. Partners.
+9. Population figures (amended 2026-12-29 in plan R2-D: D-89 of the R2 spec).
+10. Head's Welcome and officials.
+11. Latest documents.
+12. Important Contacts.
+13. Partners.
 
 A section with no content is hidden, never shown empty. *Check:* e2e on a fresh Installation and with the demo seed.
 
