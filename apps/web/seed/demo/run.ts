@@ -593,7 +593,7 @@ async function fillResidents(
 	for (const family of families) await api.post(getCreateFamilyUrl(), family);
 	step("the lock, events, moves and temporary stays");
 	await lockBaseline(api, password);
-	await recordChanges(api, families, rts, dayFrom(new Date(), 0));
+	await recordChanges(api, families, rts);
 }
 
 process.exit(await main());

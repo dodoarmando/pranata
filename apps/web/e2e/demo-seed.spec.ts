@@ -11,7 +11,6 @@ import {
 import {
 	apbdes,
 	DEMO_FAMILIES,
-	dayFrom,
 	HERO,
 	QUICK_LINKS,
 	VILLAGE_HEADS,
@@ -160,8 +159,9 @@ test("the demo residents are locked, and their first month has every kind of cha
 	};
 	const status = await get<PopulationStatus>(getGetPopulationStatusUrl());
 	expect(status.locked).toBe(true);
-	const month = `${dayFrom(new Date(), 0).slice(0, 8)}01`;
-	expect(status.first_month).toBe(month);
+	// The one the seed locked in, whatever month it is here by now.
+	expect(status.first_month).toMatch(/^\d{4}-\d{2}-01$/);
+	const month = status.first_month as string;
 
 	// The open month adds up.
 	const name = new Date(month).toLocaleDateString("id-ID", {

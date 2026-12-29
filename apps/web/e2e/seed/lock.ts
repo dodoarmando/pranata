@@ -4,7 +4,6 @@
 // for `just e2e`, whose first specs still type and delete Families.
 
 import { SeedClient } from "../../seed/client";
-import { dayFrom } from "../../seed/demo/content";
 import { lockBaseline, recordChanges } from "../../seed/lock";
 import { demoFamilies } from "../../seed/residents";
 import { getLogoutUrl } from "../../src/api/generated/auth/auth";
@@ -30,11 +29,6 @@ if (rts.length !== SEED.map.rw.rts.length) {
 	);
 }
 await lockBaseline(api, SEED_ADMIN_PASSWORD);
-await recordChanges(
-	api,
-	demoFamilies(rts, SEED.families),
-	rts,
-	dayFrom(new Date(), 0),
-);
+await recordChanges(api, demoFamilies(rts, SEED.families), rts);
 await api.post(getLogoutUrl());
 console.log("lock: the Baseline is locked, with changes and stays since");

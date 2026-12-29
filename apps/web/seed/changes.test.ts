@@ -1,6 +1,8 @@
 import { describe, expect, test } from "@rstest/core";
 import type { ArrivalInput, FamilyInput } from "../src/api/generated/model";
-import { dayOfMonth, demoChanges, demoStays } from "./changes";
+import { changeDay, dayOfMonth, demoChanges, demoStays } from "./changes";
+import type { SeedClient } from "./client";
+import { recordChanges } from "./lock";
 import { demoFamilies } from "./residents";
 
 // The fewest that it works with, as the e2e seed has them.
@@ -20,6 +22,47 @@ describe("the day of a demo change", () => {
 		expect(dayOfMonth("2026-12-03", 5)).toBe("2026-12-03");
 		expect(dayOfMonth("2027-02-01", 20)).toBe("2027-02-01");
 	});
+});
+
+describe("the day the demo changes go up to", () => {
+	const day = (now: string, first: string) => changeDay(new Date(now), first);
+
+	test("is the Village's day of the server's clock", () => {
+		expect(day("2026-12-29T03:00:00Z", "2026-12-01")).toBe("2026-12-29");
+		// 00:30 in the Village, on the second.
+		expect(day("2026-12-01T17:30:00Z", "2026-12-01")).toBe("2026-12-02");
+	});
+
+	test("stays in the first month, also when that is over", () => {
+		// Midnight at the end of the month, after the server chose it.
+		expect(day("2026-12-31T17:00:00Z", "2026-12-01")).toBe("2026-12-31");
+		expect(day("2027-03-03T03:00:00Z", "2027-02-01")).toBe("2027-02-28");
+	});
+});
+
+test("changes are dated by the server, whatever the clock here says", async () => {
+	const days: string[] = [];
+	// An Installation whose clock stands at the end of its first month, long
+	// before today here.
+	const api = {
+		getWithDate: async () => ({
+			body: { locked: true, first_month: "2020-01-01" },
+			date: new Date("2020-01-31T17:00:00Z"),
+		}),
+		find: async () => null,
+		get: async () => ({ updated_at: "" }),
+		post: async (_path: string, body: object) => {
+			const header = "header" in body ? body.header : null;
+			const stay = "arrived_on" in body ? body.arrived_on : null;
+			const happened = header as { happened_on: string } | null;
+			days.push(happened?.happened_on ?? String(stay ?? ""));
+			return { voided: false };
+		},
+	};
+	await recordChanges(api as unknown as SeedClient, families, RTS);
+	const dated = days.filter(Boolean);
+	expect(dated).toHaveLength(10);
+	for (const day of dated) expect(day).toMatch(/^2020-01-/);
 });
 
 describe("demo changes", () => {
