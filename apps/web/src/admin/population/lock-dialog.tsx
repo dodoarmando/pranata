@@ -30,6 +30,7 @@ const EFFECTS = [
 	"Orang dan keluarga tidak dapat dihapus lagi.",
 	"Kelahiran, kematian, kedatangan, dan kepindahan dicatat sebagai peristiwa.",
 	"Data tidak dapat diimpor dari berkas lagi.",
+	"Jumlah penduduk langsung tampil di situs desa, tanpa nama.",
 	"Penguncian hanya dapat dibatalkan selama belum ada perubahan apa pun yang dicatat, termasuk pindah RT dan perbaikan jenis kelamin atau kewarganegaraan. Setelah itu bulan pertama juga tidak dapat diganti.",
 ];
 
