@@ -253,6 +253,30 @@ test("without the list of signers nothing is printed, and it can be read again",
 	await expect(ask.getByRole("button", { name: "Siapkan PDF" })).toBeEnabled();
 });
 
+test("a signer who left office meanwhile is not offered again", async ({
+	page,
+}) => {
+	const { month } = await thisMonth(await arrange(page.request));
+	let signers = SIGNERS;
+	await page.route(`**${getGetSignersUrl()}`, (route) =>
+		route.fulfill({ json: signers }),
+	);
+	await page.route(`**${getPrintMutationsUrl(month.slice(0, 7))}`, (route) => {
+		signers = { ...SIGNERS, others: [] };
+		return refuse(route, 422, "signer_inactive");
+	});
+	await page.goto(`${MONTHS}/${month.slice(0, 7)}`);
+	await page.getByRole("button", { name: "Cetak buku mutasi" }).click();
+	const ask = page.getByRole("dialog", { name: "Cetak buku mutasi" });
+	const right = ask.getByLabel("Tanda tangan kanan: sekretaris");
+	await right.selectOption({ label: "Budi, Kaur Umum" });
+	await ask.getByRole("button", { name: "Siapkan PDF" }).click();
+	await expect(ask.getByRole("alert")).toContainText("sudah berakhir");
+	// Whoever the API names now, and the one who left is gone from the list.
+	await expect(right).toHaveValue(SECRETARY ?? "");
+	await expect(right.getByRole("option", { name: /Budi/ })).toHaveCount(0);
+});
+
 const PAST = "2026-10";
 const COUNT = { wni_l: 61, wni_p: 62, wna_l: 0, wna_p: 0 };
 const NOBODY = { wni_l: 0, wni_p: 0, wna_l: 0, wna_p: 0 };
