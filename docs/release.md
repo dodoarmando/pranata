@@ -377,10 +377,11 @@ release; record their results in the same pull request.
    one, [set the village up by
    hand](../infra/README.md#a-staging-or-demo-installation).
 3. **This release was deployed to staging.**
-4. **The lists of R2-B, R2-C and this one were gone through, in that order.** The
-   rollback in item 5 of the R2-C list returns to 0.12.0 here, not to 0.11.0:
-   events and the recap keep working, and the public figures are gone until this
-   release is deployed again.
+4. **The lists of R2-B, R2-C and this one were gone through, in that order.**
+   Read item 5 first: its checks are made during the R2-C list. The rollback in
+   item 5 of the R2-C list returns to 0.12.0 here, not to 0.11.0: events and the
+   recap keep working, and the public figures are gone until this release is
+   deployed again.
 5. **The public figures work on staging.** Look while going through the R2-C
    list, as the undo is gone after its first event. The figures appear with the
    lock and vanish with the undo in its item 3. In its item 8, closing the month
