@@ -79,6 +79,7 @@ cargo install sqlx-cli --locked --no-default-features --features rustls,postgres
    - `/profil`, `/wilayah`, `/pemerintahan`, `/apbdes` and `/indeks-desa`;
    - `/berita`, `/pengumuman`, `/agenda` and `/galeri`, each with a detail page;
    - `/dokumen` and `/kontak`;
+   - `/penduduk`, the population figures, only once the Baseline is locked and while `PRANATA_RESIDENT_DATA` is not `off`;
    - `/cari?q=…` for search, and `/halaman/{slug}` for a Page.
 
    The site also serves `/sitemap.xml`, `/rss.xml` and `/robots.txt`. Each public page is rendered on the server, and every link loads a whole new page. The accessibility button in the header changes the text size and contrast. The village map loads only when you tap it or scroll to it (on `/wilayah`, only when you tap it); when it cannot load, a button tries again.

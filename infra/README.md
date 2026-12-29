@@ -1184,6 +1184,11 @@ server answers. The wait lasts `pranata_health_timeout` seconds, 120 by default.
 Afterwards, set `pranata_version` in your inventory to the new version so that
 provisioning does not warn about a mismatch.
 
+Release 0.12.0 stores the [figures for the public site](#the-figures-on-the-public-site)
+but does not show them. A village that locked its data under it shows them as
+soon as a later release with the page `/penduduk` is deployed. Tell the village
+head before that deploy.
+
 A deploy changes the application only. Caddy, the firewall and the backup
 scripts stay as the last provision left them. A change to them that the newer
 checkout brings, such as the redirect on port 80 that no longer names the
@@ -1323,6 +1328,10 @@ expand/contract scheme so that the previous release still runs on the newer
 schema, but this is only guaranteed for one release back (D-50). For an older
 release, or if you need the data as it was, restore a backup instead (see
 [Going back more than one release](#going-back-more-than-one-release)).
+
+Release 0.12.0 does not show the public figures. After a rollback to it, the
+page `/penduduk`, its menu entry and the home page section are gone. The stored
+figures are kept, and show again when you deploy the newer release.
 
 Release 0.11.0 has no events, no recap and no books. After a rollback to it, an
 Installation whose [data is locked](#lock-the-initial-data) keeps everything
@@ -1877,7 +1886,9 @@ Kependudukan disappears, nobody can open, change or print them, and the Audit
 Log no longer shows their details. They stay in the database, and every
 backup goes on holding them. So keep protecting the server and its bucket as
 before: the encryption, the passphrase and the location in Indonesia are still
-needed. Setting the old value again brings everything back. Never switch from
+needed. The public page `/penduduk`, its menu entry and the home page section
+go too, at the latest after five minutes, which is how long a cached page
+lives. Setting the old value again brings everything back. Never switch from
 `real` to `demo` or the other way round
 ([why](#the-population-screens-say-resident_data_mode_mismatch)).
 
@@ -1950,6 +1961,9 @@ opening figures of the first monthly recap. From then on nobody is added,
 removed or moved by typing: every birth, death, arrival, departure and move is
 recorded with its date. You need a User with **Mengelola data penduduk**.
 
+The lock also puts the [figures on the public
+site](#the-figures-on-the-public-site), at once and without another step.
+
 **What cannot be undone.** The lock can be undone only until something is
 recorded after it, which can be the same day. From then on it is final: no
 import, no deleting of a person or a Family, and no other first month. Voiding
@@ -1988,7 +2002,8 @@ made the old way, or it is reported twice.
   can be filled in later.
 - [ ] The numbers of people and Families in the dialog agree with what the
   village expects. If they differ from the last report that was sent, the office
-  knows why: the next report starts from the new figures.
+  knows why: the next report starts from the new figures. Compare them now: the
+  lock makes them public.
 - [ ] The village head and the secretary have a Tenure under Desa, **Perangkat
   desa**. They sign the books. Pranata takes as secretary the first Position
   whose name begins with "Sekretaris".
@@ -2018,12 +2033,30 @@ made the old way, or it is reported twice.
 4. **Data awal** leaves the menu; **Peristiwa** and **Rekap bulanan** appear.
    Before anyone records anything, open **Rekap bulanan** and compare the
    figures once more. If the first month is the next one, the list is still
-   empty and says so.
+   empty and says so. Then open `https://<your-domain>/penduduk` and see what
+   visitors see.
+
+### The figures on the public site
+
+The page **Data Penduduk** (`/penduduk`, in the menu under Data Desa) and a
+section of the home page show how many people and Families the village has, and
+the date the figures hold for. The page also has them per Hamlet, age,
+education and occupation; the home page has the totals and the ages. No name,
+NIK or family card number is in them. A figure from 1 to 4 reads "kurang dari
+5", and other figures can be hidden with it, so that it cannot be subtracted
+from a total. On a server with `pranata_resident_data: demo` they are marked
+"Data contoh".
+
+They are the figures of the lock until a month is [marked as
+sent](#close-sign-and-send), and then those of the last sent month. They do not
+follow what you record day by day. Before the lock there is no page, no menu
+entry and no section.
 
 ### Undo the lock
 
 Open Kependudukan, **Rekap bulanan** and press **Batalkan penguncian**. It is
-there only while the undo is possible. Nobody and nothing is lost: the data can
+there only while the undo is possible. The undo also takes the figures off the
+public site. Nobody and nothing is lost: the data can
 be typed, deleted and imported again, the ticks of the RTs stay, and you lock
 again later.
 
@@ -2036,7 +2069,9 @@ closed before anything was recorded, open it again first.
 
 This is the work of the village staff, once the [initial data is
 locked](#lock-the-initial-data). It needs **Mengelola data penduduk**. The home
-screen of the admin shows them which months wait, under **Data penduduk**.
+screen of the admin shows them which months wait, under **Data penduduk**. The
+[public figures](#the-figures-on-the-public-site) follow the last month that is
+marked as sent.
 
 ### Record what happens
 
@@ -2106,7 +2141,9 @@ for signing.
    and read the figures once more. Then press **Tandai terkirim**, fill in
    **Tanggal dikirim**, press **Tandai terkirim** again, and confirm your
    password when it asks. A mistake that turns up later is voided or corrected
-   as always, and shows in a month that is still open.
+   as always, and shows in a month that is still open. This step also puts the
+   month's figures on the public site; closing a month or opening it again
+   changes nothing there.
 7. Tell the maintainer, who [runs a
    backup](#run-a-backup-now-and-list-snapshots) the same day. Without it, a
    server lost before the night takes the sent month with it.
