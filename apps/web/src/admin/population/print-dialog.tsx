@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ExternalLinkIcon, PrinterIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { actionMessage } from "@/admin/government/error-message";
@@ -7,7 +7,9 @@ import {
 	useSignerFields,
 } from "@/admin/population/signer-fields";
 import { SudoCancelled } from "@/admin/sudo-retry";
+import { errorCode } from "@/api/fetcher";
 import type { Paper } from "@/api/generated/model";
+import { getGetSignersQueryKey } from "@/api/generated/population/population";
 import { Button, ButtonLink } from "@/components/ui/button";
 import {
 	Dialog,
@@ -106,8 +108,15 @@ export function PrintButton({
 }>) {
 	const [open, setOpen] = useState(false);
 	const [paper, setPaper] = useState<Paper>("f4");
+	const client = useQueryClient();
 	const pdf = useMutation({
 		mutationFn: () => print(paper, signers.ids ?? {}),
+		onError: (error) => {
+			// Who was chosen holds their Position no longer: read who does.
+			if (errorCode(error) === "signer_inactive") {
+				void client.invalidateQueries({ queryKey: getGetSignersQueryKey() });
+			}
+		},
 		// Offline it fails at once, instead of waiting without a word.
 		networkMode: "always",
 		// It holds people's data: nothing keeps it once the dialog is closed.
