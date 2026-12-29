@@ -679,6 +679,7 @@ Picked up by the R2-D plan (`docs/superpowers/plans/2026-12-29-r2-d-public-figur
 What R2 leaves open (R2-D plan and its reviews, and the open minors of R2-C).
 
 - A word that a newer release adds to a card list, or a new kind of change, reads as unknown in an older release after a rollback, and a return of that person then loses it. Add none, or handle this first.
+- Comparing two published months can reveal a small figure, and one person's education and occupation (D-89, accepted limits). If that is not to be accepted, the alternatives are to publish less often, to round the figures, or to leave out education and occupation.
 
 Open minors:
 
