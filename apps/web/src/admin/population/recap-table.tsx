@@ -39,10 +39,10 @@ const NATIONALS_ONLY: readonly PeopleColumn[] = [
 	{ key: "wni_p", label: "P" },
 ];
 const EVERYONE: readonly PeopleColumn[] = [
-	{ key: "wni_l", label: "WNI L" },
-	{ key: "wni_p", label: "WNI P" },
 	{ key: "wna_l", label: "WNA L" },
 	{ key: "wna_p", label: "WNA P" },
+	{ key: "wni_l", label: "WNI L" },
+	{ key: "wni_p", label: "WNI P" },
 ];
 const OF_A_BALANCE = ["KK", "Anggota", "Jiwa"];
 
