@@ -3,6 +3,7 @@ import { useDocumentTitle } from "@/admin/document-title";
 import { onlyAfterLock } from "@/admin/population/baseline-guard";
 import { ChangePage, ChangeTitle } from "@/admin/population/change-page";
 import { PopulationScreen } from "@/admin/population/screen";
+import { VoidAction } from "@/admin/population/void-dialog";
 
 export const Route = createFileRoute("/admin/kependudukan/peristiwa/$id")({
 	beforeLoad: onlyAfterLock,
@@ -14,6 +15,7 @@ export const Route = createFileRoute("/admin/kependudukan/peristiwa/$id")({
 			<PopulationScreen
 				title={<ChangeTitle id={id} />}
 				permission="resident.read"
+				actions={<VoidAction key={id} id={id} />}
 			>
 				<ChangePage key={id} id={id} />
 			</PopulationScreen>
