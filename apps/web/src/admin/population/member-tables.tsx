@@ -40,6 +40,7 @@ import {
 	RemoveDialog,
 	type RemoveEffect,
 } from "@/admin/population/remove-dialog";
+import { typedInto } from "@/admin/population/returning";
 import { enterGoesOn } from "@/admin/population/use-form-errors";
 import {
 	type Lookup,
@@ -123,7 +124,7 @@ export function useMemberTables({
 		(index, fields) => {
 			setMembers((all) =>
 				all.map((member, at) =>
-					at === index ? { ...member, ...fields } : member,
+					at === index ? typedInto(member, fields) : member,
 				),
 			);
 			for (const field of Object.keys(fields)) {
