@@ -1,9 +1,12 @@
-//! What a visitor may see of the stored [`Figures`] (D-89): small ones are
-//! folded or hidden here, so that the answer never holds them.
+//! What a visitor may see of the stored [`Figures`] (D-89): which of them are
+//! shown, and small ones folded or hidden here, so that the answer never holds
+//! them.
 
 use std::collections::BTreeMap;
 
+use anyhow::Context;
 use serde::Serialize;
+use sqlx::PgPool;
 use time::Date;
 use utoipa::ToSchema;
 
@@ -189,6 +192,25 @@ fn occupation(counts: &BTreeMap<String, i64>) -> Vec<PublicGroup> {
         .map(|(occupation, count)| (occupation.label().to_owned(), count))
         .collect();
     fold(known, other)
+}
+
+/// The figures that the public sees: of the newest month that is Sent, and
+/// until there is one those of the lock. They do not follow daily edits, and a
+/// closed month waits until it is Sent. `None` before the lock.
+///
+/// # Errors
+/// Fails when the query fails or what is stored cannot be read.
+pub async fn latest(db: &PgPool) -> anyhow::Result<Option<Figures>> {
+    sqlx::query_scalar!(
+        "SELECT figures FROM recap_months WHERE state IN ('baseline', 'sent')
+         ORDER BY month DESC LIMIT 1"
+    )
+    .fetch_optional(db)
+    .await
+    .context("reading the public figures")?
+    .map(serde_json::from_value)
+    .transpose()
+    .context("reading the stored figures")
 }
 
 /// The stored figures as a visitor may see them.

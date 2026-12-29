@@ -573,7 +573,7 @@ impl Harness {
     }
 
     /// Send a body of any content type.
-    async fn request(
+    pub async fn request(
         &self,
         method: Method,
         path: &str,

@@ -45,6 +45,7 @@ import type {
   PublicPageLink,
   PublicPageLookup,
   PublicPartner,
+  PublicPopulation,
   PublicQuickLink,
   PublicSitemap,
   PublicVillageMap,
@@ -2193,6 +2194,129 @@ export function useGetPublicPartners<TData = Awaited<ReturnType<typeof getPublic
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetPublicPartnersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetPublicPopulationUrl = () => {
+
+
+
+
+  return `/api/public/population`
+}
+
+/**
+ * # Errors
+ * 404 `village_not_initialized`; 404 `population_not_published`.
+ * @summary How many people and Families the Village has, as of the lock or the last Sent
+month. Small figures are folded or hidden.
+ */
+export const getPublicPopulation = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PublicPopulation> => {
+
+  return apiFetch<PublicPopulation>(getGetPublicPopulationUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicPopulationQueryKey = () => {
+    return [
+    `/api/public/population`
+    ] as const;
+    }
+
+
+export const getGetPublicPopulationQueryOptions = <TData = Awaited<ReturnType<typeof getPublicPopulation>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPopulation>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicPopulationQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicPopulation>>> = ({ signal }) => getPublicPopulation({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicPopulation>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicPopulationQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicPopulation>>>
+export type GetPublicPopulationQueryError = ErrorType<Problem>
+
+
+/**
+ * # Errors
+ * 404 `village_not_initialized`; 404 `population_not_published`.
+ * @summary How many people and Families the Village has, as of the lock or the last Sent
+month. Small figures are folded or hidden.
+ */
+export function useGetPublicPopulation<TData = Awaited<ReturnType<typeof getPublicPopulation>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPopulation>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicPopulation>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicPopulation>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized`; 404 `population_not_published`.
+ * @summary How many people and Families the Village has, as of the lock or the last Sent
+month. Small figures are folded or hidden.
+ */
+export function useGetPublicPopulation<TData = Awaited<ReturnType<typeof getPublicPopulation>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPopulation>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicPopulation>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicPopulation>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized`; 404 `population_not_published`.
+ * @summary How many people and Families the Village has, as of the lock or the last Sent
+month. Small figures are folded or hidden.
+ */
+export function useGetPublicPopulation<TData = Awaited<ReturnType<typeof getPublicPopulation>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPopulation>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * # Errors
+ * 404 `village_not_initialized`; 404 `population_not_published`.
+ * @summary How many people and Families the Village has, as of the lock or the last Sent
+month. Small figures are folded or hidden.
+ */
+export function useGetPublicPopulation<TData = Awaited<ReturnType<typeof getPublicPopulation>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPopulation>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicPopulationQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

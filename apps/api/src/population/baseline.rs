@@ -27,6 +27,7 @@ use crate::{
     ApiError,
     audit::{AuditAction, FieldChange},
     ids::{FamilyId, ResidentId, UserId},
+    writes,
 };
 
 /// What is wrong with the data. The first five block the lock.
@@ -295,7 +296,8 @@ pub(super) async fn residents_now(
 }
 
 /// Lock the data: from now on it is the Baseline. `today` is the Village's
-/// date.
+/// date. The public shows its figures at once, so this returns the queued cache
+/// purge.
 ///
 /// # Errors
 /// 422 `first_month_invalid` unless it is this month or the next; 409
@@ -308,7 +310,7 @@ pub async fn lock(
     input: LockInput,
     now: OffsetDateTime,
     today: Date,
-) -> Result<(), ApiError> {
+) -> Result<i64, ApiError> {
     let first = input.first_month;
     if !first_months(today).contains(&first) {
         return Err(ApiError::Unprocessable("first_month_invalid"));
@@ -333,8 +335,9 @@ pub async fn lock(
     .context("locking the Baseline")?;
     let chosen = FieldChange::plain("first_month", serde_json::Value::Null, iso(first).into());
     record(&mut tx, actor, LOCKED, vec![chosen]).await?;
+    let purge = writes::enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the lock")?;
-    Ok(())
+    Ok(purge)
 }
 
 /// Store the Baseline: its people, and the public figures of `today`.
@@ -362,13 +365,14 @@ async fn store(
     store_people(conn, month, people).await
 }
 
-/// Undo the lock, as if it had never been.
+/// Undo the lock, as if it had never been. The public figures are gone with it,
+/// so this returns the queued cache purge.
 ///
 /// # Errors
 /// 409 `population_not_locked`, or `baseline_in_use` once something was
 /// recorded or a month was stored after the lock; 403
 /// `resident_data_mode_mismatch`.
-pub async fn undo(db: &PgPool, actor: UserId, mode: Mode) -> Result<(), ApiError> {
+pub async fn undo(db: &PgPool, actor: UserId, mode: Mode) -> Result<i64, ApiError> {
     let mut tx = db.begin().await.context("starting transaction")?;
     let lock = state::begin_locked(&mut tx, mode).await?;
     let opened = sqlx::query_scalar!(
@@ -401,8 +405,9 @@ pub async fn undo(db: &PgPool, actor: UserId, mode: Mode) -> Result<(), ApiError
         serde_json::Value::Null,
     );
     record(&mut tx, actor, UNLOCKED, vec![chosen]).await?;
+    let purge = writes::enqueue_purge(&mut tx).await?;
     tx.commit().await.context("committing the undo")?;
-    Ok(())
+    Ok(purge)
 }
 
 /// Append an entry about the lock. It concerns everyone, so it names nobody.

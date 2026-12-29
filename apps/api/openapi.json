@@ -7521,7 +7521,7 @@
 		"/api/admin/population/baseline": {
 			"post": {
 				"tags": ["population"],
-				"summary": "Lock the data as the Baseline. From then on people and Families are never\ndeleted. Needs Sudo Mode.",
+				"summary": "Lock the data as the Baseline. From then on people and Families are never\ndeleted, and its public figures are shown, so the public cache is purged.\nNeeds Sudo Mode.",
 				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch`,\n`permission_denied` or `sudo_required`; 409 `baseline_not_ready` or\n`population_locked`; 422 `first_month_invalid`.",
 				"operationId": "lockBaseline",
 				"parameters": [
@@ -7665,7 +7665,7 @@
 		"/api/admin/population/baseline/undo": {
 			"post": {
 				"tags": ["population"],
-				"summary": "Undo the lock, until the first change after it. Needs Sudo Mode.",
+				"summary": "Undo the lock, until the first change after it, then purge the public cache.\nNeeds Sudo Mode.",
 				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch`,\n`permission_denied` or `sudo_required`; 409 `population_not_locked` or\n`baseline_in_use`.",
 				"operationId": "undoLock",
 				"parameters": [
@@ -10197,7 +10197,7 @@
 		"/api/admin/population/months/{month}/send": {
 			"post": {
 				"tags": ["population"],
-				"summary": "Mark a closed month as Sent to the district. Nothing reopens it after that, and\nthe next month can be closed once it is over. Needs Sudo Mode.",
+				"summary": "Mark a closed month as Sent to the district. Nothing reopens it after that, and\nthe next month can be closed once it is over. The public figures become those\nof this month, so the public cache is purged. Needs Sudo Mode.",
 				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch`,\n`permission_denied` or `sudo_required`; 404 `month_not_found`; 409\n`population_not_locked`, `month_not_closed`, `month_sent` or `month_changed`;\n422 `sent_date_invalid` or `validation_failed`.",
 				"operationId": "sendMonth",
 				"parameters": [
@@ -18421,6 +18421,36 @@
 				}
 			}
 		},
+		"/api/public/population": {
+			"get": {
+				"tags": ["public"],
+				"summary": "How many people and Families the Village has, as of the lock or the last Sent\nmonth. Small figures are folded or hidden.",
+				"description": "# Errors\n404 `village_not_initialized`; 404 `population_not_published`.",
+				"operationId": "getPublicPopulation",
+				"responses": {
+					"200": {
+						"description": "The figures",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PublicPopulation"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The Village is not initialised yet (code village_not_initialized), or there are no figures to show: population data is off here, the database holds the other kind of data, or the Baseline is not locked (code population_not_published)",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
 		"/api/public/quick-links": {
 			"get": {
 				"tags": ["public"],
@@ -24867,6 +24897,33 @@
 					}
 				}
 			},
+			"PublicGroup": {
+				"type": "object",
+				"required": ["label", "people"],
+				"properties": {
+					"label": {
+						"type": "string"
+					},
+					"people": {
+						"$ref": "#/components/schemas/ShownCount"
+					}
+				}
+			},
+			"PublicHamletFigure": {
+				"type": "object",
+				"required": ["name", "people", "families"],
+				"properties": {
+					"families": {
+						"$ref": "#/components/schemas/ShownCount"
+					},
+					"name": {
+						"type": "string"
+					},
+					"people": {
+						"$ref": "#/components/schemas/ShownCount"
+					}
+				}
+			},
 			"PublicHeroButton": {
 				"type": "object",
 				"description": "The button of the public Home Hero.",
@@ -25220,6 +25277,71 @@
 					},
 					"photo": {
 						"$ref": "#/components/schemas/MediaRef"
+					}
+				}
+			},
+			"PublicPopulation": {
+				"type": "object",
+				"required": [
+					"as_of",
+					"demo",
+					"people",
+					"families",
+					"male",
+					"female",
+					"hamlets",
+					"ages",
+					"education",
+					"occupation"
+				],
+				"properties": {
+					"ages": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/ShownCount"
+						},
+						"description": "The five bands, the youngest first."
+					},
+					"as_of": {
+						"type": "string",
+						"format": "date",
+						"description": "The day the figures hold for."
+					},
+					"demo": {
+						"type": "boolean",
+						"description": "The people are invented (D-65)."
+					},
+					"education": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/PublicGroup"
+						},
+						"description": "Dukcapil's order, \"Lainnya\" last."
+					},
+					"families": {
+						"$ref": "#/components/schemas/ShownCount"
+					},
+					"female": {
+						"$ref": "#/components/schemas/ShownCount"
+					},
+					"hamlets": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/PublicHamletFigure"
+						}
+					},
+					"male": {
+						"$ref": "#/components/schemas/ShownCount"
+					},
+					"occupation": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/PublicGroup"
+						},
+						"description": "The largest first, then by number; \"Lainnya\" last."
+					},
+					"people": {
+						"$ref": "#/components/schemas/ShownCount"
 					}
 				}
 			},
@@ -26436,6 +26558,58 @@
 						"description": "Personal data this reader may not see, or that was never stored;\n`before` and `after` are then `null`."
 					}
 				}
+			},
+			"ShownCount": {
+				"oneOf": [
+					{
+						"type": "object",
+						"required": ["count", "kind"],
+						"properties": {
+							"count": {
+								"type": "integer",
+								"format": "int64"
+							},
+							"kind": {
+								"type": "string",
+								"enum": ["exact"]
+							}
+						}
+					},
+					{
+						"type": "object",
+						"description": "1 to 4.",
+						"required": ["kind"],
+						"properties": {
+							"kind": {
+								"type": "string",
+								"enum": ["under_five"]
+							}
+						}
+					},
+					{
+						"type": "object",
+						"description": "Hidden so that a small one cannot be computed.",
+						"required": ["kind"],
+						"properties": {
+							"kind": {
+								"type": "string",
+								"enum": ["five_or_more"]
+							}
+						}
+					},
+					{
+						"type": "object",
+						"description": "Nothing of its group can be told.",
+						"required": ["kind"],
+						"properties": {
+							"kind": {
+								"type": "string",
+								"enum": ["withheld"]
+							}
+						}
+					}
+				],
+				"description": "One figure as a visitor may see it."
 			},
 			"SignInPhoto": {
 				"type": "object",

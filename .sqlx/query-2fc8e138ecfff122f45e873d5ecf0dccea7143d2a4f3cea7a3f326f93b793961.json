@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT figures FROM recap_months WHERE state IN ('baseline', 'sent')\n         ORDER BY month DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "figures",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "recap_months",
+            "name": "figures"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2fc8e138ecfff122f45e873d5ecf0dccea7143d2a4f3cea7a3f326f93b793961"
+}
