@@ -31,13 +31,14 @@ const TEXT_MAX = 100;
 const LABEL = "Cari nama, NIK, nomor KK";
 
 /**
- * The search box of Penduduk or Keluarga, with the filters behind "Saring".
+ * The search box of a list, with the filters behind "Saring".
  * `children` are the filters' fields.
  */
 export function SearchBar<Filter>({
 	store,
 	found,
 	noun,
+	label = LABEL,
 	children,
 }: Readonly<{
 	store: SearchStore<Filter>;
@@ -45,6 +46,8 @@ export function SearchBar<Filter>({
 	found: UseQueryResult<{ total: number }>;
 	// "orang"
 	noun: string;
+	/** What it finds by. */
+	label?: string;
 	children: ReactNode;
 }>) {
 	const { text, filter } = useSearch(store);
@@ -66,8 +69,8 @@ export function SearchBar<Filter>({
 				<Input
 					ref={box}
 					type="search"
-					aria-label={LABEL}
-					placeholder={LABEL}
+					aria-label={label}
+					placeholder={label}
 					autoComplete="off"
 					spellCheck={false}
 					enterKeyHint="search"

@@ -4,12 +4,13 @@ import type {
 	ChangeFilter,
 	FamilyFilter,
 	ResidentFilter,
+	StayFilter,
 } from "@/api/generated/model";
 
-// What was searched for in Penduduk, in Keluarga and in Peristiwa. It lives in
-// variables of this module, so that going back finds the same results, and it is
-// gone after a reload: a name may stand neither in an address nor in the
-// browser's storage (D-70).
+// What was searched for in Penduduk, Keluarga, Peristiwa and Penduduk sementara.
+// It lives in variables of this module, so that going back finds the same
+// results, and it is gone after a reload: a name may stand neither in an address
+// nor in the browser's storage (D-70).
 
 const TYPING_DELAY_MS = 300;
 
@@ -106,6 +107,7 @@ function searchStore<Filter>(): SearchStore<Filter> {
 export const peopleSearch = searchStore<ResidentFilter>();
 export const familySearch = searchStore<FamilyFilter>();
 export const changeSearch = searchStore<ChangeFilter>();
+export const staySearch = searchStore<StayFilter>();
 
 export function useSearch<Filter>(store: SearchStore<Filter>): Search<Filter> {
 	return useSyncExternalStore(store.subscribe, store.current);

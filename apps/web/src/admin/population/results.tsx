@@ -15,10 +15,14 @@ import { cn } from "@/lib/utils";
 // The API's.
 const PAGE_SIZE = 50;
 
-/** Digits that are no complete number, which the API compares with nothing. */
-function isPartOfNumber(text: string): boolean {
+/** Why digits find nothing, or `null` when that is not the reason. */
+function digitsProblem(text: string, byName: boolean): string | null {
 	const digits = text.replace(/[\s.-]/g, "");
-	return /^\d+$/.test(digits) && digits.length !== 16;
+	if (!/^\d+$/.test(digits)) return null;
+	if (byName) return "Dicari menurut nama saja, bukan menurut nomor.";
+	return digits.length === 16
+		? null
+		: "NIK dan nomor KK dicari lengkap, 16 angka.";
 }
 
 /** What a search found: how many, the page of them, and the way on. */
@@ -27,6 +31,7 @@ export function Results<Filter, Page extends { total: number }>({
 	query,
 	noun,
 	nothingYet,
+	byName = false,
 	children,
 }: Readonly<{
 	store: SearchStore<Filter>;
@@ -35,6 +40,8 @@ export function Results<Filter, Page extends { total: number }>({
 	noun: string;
 	// For a Village where none is recorded.
 	nothingYet: string;
+	// No number is looked for.
+	byName?: boolean;
 	children: (page: Page) => ReactNode;
 }>) {
 	const { asked } = useSearch(store);
@@ -63,11 +70,10 @@ export function Results<Filter, Page extends { total: number }>({
 				<div className={cn(isOld && "opacity-60")}>{children(data)}</div>
 			) : (
 				<Empty>
-					{isPartOfNumber(text)
-						? "NIK dan nomor KK dicari lengkap, 16 angka."
-						: filterCount(asked.filter) > 0
+					{digitsProblem(text, byName) ??
+						(filterCount(asked.filter) > 0
 							? "Tidak ada yang cocok."
-							: nothingYet}
+							: nothingYet)}
 				</Empty>
 			)}
 			<Pager

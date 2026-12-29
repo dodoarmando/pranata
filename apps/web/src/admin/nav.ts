@@ -1,4 +1,5 @@
 import {
+	BedIcon,
 	BookOpenTextIcon,
 	Building2Icon,
 	CalendarDaysIcon,
@@ -51,6 +52,7 @@ export type AdminPath =
 	| "/admin/kependudukan/penduduk"
 	| "/admin/kependudukan/keluarga"
 	| "/admin/kependudukan/peristiwa"
+	| "/admin/kependudukan/sementara"
 	| "/admin/kependudukan/rekap"
 	| "/admin/kependudukan/cetak"
 	| "/admin/situs/hero"
@@ -109,7 +111,7 @@ const planned = (...labels: string[]): PlannedItem[] =>
 const CONTENT: Permission[] = ["content.write", "content.publish"];
 
 // What staff open most often comes first: writing for the site, then what the
-// village sets once. The rest of Kependudukan and Surat belong to R2/R3. The groups fold,
+// village sets once. Surat belongs to R3. The groups fold,
 // one open at a time, and minimised the menu shows nothing but their icons, so
 // each has one of its own.
 export const NAV: NavGroup[] = [
@@ -300,7 +302,12 @@ export const NAV: NavGroup[] = [
 				permission: "resident.read",
 				baseline: "locked",
 			},
-			...planned("Penduduk sementara"),
+			{
+				label: "Penduduk sementara",
+				icon: BedIcon,
+				to: "/admin/kependudukan/sementara",
+				permission: "resident.read",
+			},
 			{
 				label: "Rekap bulanan",
 				icon: CalendarRangeIcon,
