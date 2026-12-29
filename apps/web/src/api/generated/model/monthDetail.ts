@@ -14,6 +14,12 @@ import type { MonthLine } from './monthLine';
  */
 export interface MonthDetail {
   /**
+     * When it was closed, the last time; `null` while it is open. A month that
+     * was reopened and closed again can have the same figures and other signers.
+     * @nullable
+     */
+  closed_at?: string | null;
+  /**
      * How many people the newest open month counts otherwise than they are
      * recorded: one too many, one too few, or in another Hamlet, Family, sex or
      * citizenship. That is a defect of Pranata, and no month can be closed until

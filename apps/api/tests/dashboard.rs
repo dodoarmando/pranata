@@ -350,8 +350,8 @@ async fn the_dashboard_tells_which_months_wait(pool: PgPool) {
     v.store_month().await;
     let body = v.h.get(DASHBOARD, &v.admin).await.body;
     assert_eq!(section(&body), waiting(&["2026-11-01", "2026-12-01"]));
-    v.done("2026-11", "send", json!({"sent_on": "2027-01-05"}))
-        .await;
+    let sent = v.sending("2026-11", "2027-01-05").await;
+    v.done("2026-11", "send", sent).await;
     let body = v.h.get(DASHBOARD, &v.admin).await.body;
     assert_eq!(section(&body), waiting(&["2026-12-01"]));
 

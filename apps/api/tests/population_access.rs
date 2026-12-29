@@ -241,12 +241,13 @@ async fn request(h: &Harness, operation: &str, stored: &Stored) -> (Value, Value
         "reopenMonth" | "sendMonth" => {
             november(h, stored).await;
             h.clock.advance(Duration::days(10));
-            let path = "/api/admin/population/months/2026-11/close";
-            let closed = h.post(path, &h.admin().await, json!({})).await;
+            let (path, admin) = ("/api/admin/population/months/2026-11", h.admin().await);
+            let close = format!("{path}/close");
+            let closed = h.post(&close, &admin, json!({})).await;
             assert_eq!(closed.status, StatusCode::NO_CONTENT, "{}", closed.body);
-            let sent = json!({"sent_on": "2026-12-05"});
             let body = if operation == "sendMonth" {
-                sent
+                let closed_at = &h.get(path, &admin).await.body["closed_at"];
+                json!({"sent_on": "2026-12-05", "closed_at": closed_at})
             } else {
                 json!({})
             };

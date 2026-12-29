@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT month, state, sent_on, sent_note, recap -> 'total' -> 'closing' AS closing\n         FROM recap_months WHERE state <> 'baseline' ORDER BY month",
+  "query": "SELECT month, state, stored_at, sent_on, sent_note, recap -> 'total' -> 'closing' AS closing\n         FROM recap_months WHERE state <> 'baseline' ORDER BY month",
   "describe": {
     "columns": [
       {
@@ -27,6 +27,17 @@
       },
       {
         "ordinal": 2,
+        "name": "stored_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "recap_months",
+            "name": "stored_at"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
         "name": "sent_on",
         "type_info": "Date",
         "origin": {
@@ -37,7 +48,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "sent_note",
         "type_info": "Text",
         "origin": {
@@ -48,7 +59,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "closing",
         "type_info": "Jsonb",
         "origin": "Expression"
@@ -60,10 +71,11 @@
     "nullable": [
       false,
       false,
+      false,
       true,
       true,
       null
     ]
   },
-  "hash": "2266afd8c704686bef2868e788a96352df0018fac1b41ea948e16d7333cbbc19"
+  "hash": "eb7cc71b58de6e339dfea6bb4af76ed5b4a7596c0aff0c0e5d07632cdbf03bdd"
 }

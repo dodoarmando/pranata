@@ -27,6 +27,9 @@ use super::{BASELINE, FAMILIES, Harness, Reply, Session, add, assert_problem, ch
 pub const CHANGES: &str = "/api/admin/population/changes";
 pub const MONTHS: &str = "/api/admin/population/months";
 
+/// A moment at which no month was closed.
+pub const NEVER: &str = "2026-01-01T00:00:00Z";
+
 /// The table that a change leaves an entry in, whatever becomes of the rest.
 pub const AUDIT_LOG: &str = "audit_entries";
 
@@ -133,6 +136,15 @@ impl Village {
         self.agrees().await;
     }
 
+    /// What marks a closed month as Sent on a day, as someone who just looked at
+    /// it sends it. An open one has no such moment, so it gets [`NEVER`].
+    pub async fn sending(&self, month: &str, sent_on: &str) -> Value {
+        let path = format!("{MONTHS}/{month}");
+        let month = self.h.get(&path, &self.admin).await.body;
+        let closed_at = month["closed_at"].as_str().unwrap_or(NEVER);
+        json!({"sent_on": sent_on, "closed_at": closed_at})
+    }
+
     /// Close the first open month, once the one before it is Sent.
     pub async fn store_month(&self) {
         let closed: Option<Date> =
@@ -141,8 +153,8 @@ impl Village {
                 .await
                 .unwrap();
         if let Some(closed) = closed {
-            let sent = json!({"sent_on": self.today().to_string()});
             let month = Month::of(closed).to_string();
+            let sent = self.sending(&month, &self.today().to_string()).await;
             self.done(&month, "send", sent).await;
         }
         let month = self.months().await[0].month.to_string();

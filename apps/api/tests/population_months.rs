@@ -9,7 +9,9 @@ use std::time::Instant;
 use axum::http::{StatusCode, header};
 use population_harness::{
     BASELINE, Reply, assert_problem,
-    locked::{AUDIT_LOG, MONTHS, Village, assert_error, corrected, founding, moving, person, row},
+    locked::{
+        AUDIT_LOG, MONTHS, NEVER, Village, assert_error, corrected, founding, moving, person, row,
+    },
     prints, text_of,
 };
 use pranata::access::Permission;
@@ -359,8 +361,8 @@ async fn a_stored_month_reads_as_it_was_stored(pool: PgPool) {
     );
 
     // A Sent month has the day it was sent on, and lets the next one close.
-    v.done("2026-11", "send", json!({"sent_on": "2026-12-05"}))
-        .await;
+    let sent = v.sending("2026-11", "2026-12-05").await;
+    v.done("2026-11", "send", sent).await;
     v.later(datetime!(2027-01-05 03:00 UTC)).await;
     let now = list(&v).await;
     assert_eq!(
@@ -402,8 +404,9 @@ async fn a_stored_month_is_read_though_the_open_ones_cannot_be_computed(pool: Pg
     let before = list(&v).await;
     contradict().await;
     assert_eq!(month(&v, "2026-11").await, closed);
-    let reply = v.ask("2026-11", "send", json!({"sent_on": "2026-12-07"}));
-    assert_eq!(reply.await.status, StatusCode::NO_CONTENT);
+    let sent = v.sending("2026-11", "2026-12-07").await;
+    let reply = v.ask("2026-11", "send", sent).await;
+    assert_eq!(reply.status, StatusCode::NO_CONTENT);
     let sent = month(&v, "2026-11").await;
     assert_eq!(sent["line"]["state"], "sent");
     assert_eq!(sent["total"], closed["total"]);
@@ -493,7 +496,7 @@ async fn a_reader_sees_the_months(pool: PgPool) {
 /// What to send with each action so that only the month can be in the way.
 fn body(v: &Village, action: &str) -> Value {
     match action {
-        "send" => json!({"sent_on": v.today().to_string()}),
+        "send" => json!({"sent_on": v.today().to_string(), "closed_at": NEVER}),
         _ => json!({}),
     }
 }
@@ -541,8 +544,8 @@ async fn two_months_in_a_row(pool: PgPool) {
     v.record("moves", &form).await;
     v.later(datetime!(2027-01-04 03:00 UTC)).await;
     v.done("2026-12", "close", json!({})).await;
-    v.done("2026-12", "send", json!({"sent_on": "2027-01-04"}))
-        .await;
+    let sent = v.sending("2026-12", "2027-01-04").await;
+    v.done("2026-12", "send", sent).await;
     let december = month(&v, "2026-12").await;
     assert_eq!(december["line"]["state"], "sent");
     assert_eq!(people(&december["total"]["closing"]["people"]), 6);
@@ -555,8 +558,8 @@ async fn two_months_in_a_row(pool: PgPool) {
         .await;
     v.later(datetime!(2027-02-03 03:00 UTC)).await;
     v.done("2027-01", "close", json!({})).await;
-    v.done("2027-01", "send", json!({"sent_on": "2027-02-03"}))
-        .await;
+    let sent = v.sending("2027-01", "2027-02-03").await;
+    v.done("2027-01", "send", sent).await;
 
     assert_eq!(month(&v, "2026-12").await, december);
     let january = month(&v, "2027-01").await;
@@ -606,8 +609,8 @@ async fn a_month_closes_in_order(pool: PgPool) {
     refused(&v, "2026-12", "close", "earlier_month_not_sent").await;
     only_what_is_offered(&v).await;
     v.done("2026-11", "close", json!({})).await;
-    v.done("2026-11", "send", json!({"sent_on": "2026-12-01"}))
-        .await;
+    let sent = v.sending("2026-11", "2026-12-01").await;
+    v.done("2026-11", "send", sent).await;
     for action in ACTIONS {
         refused(&v, "2026-11", action, "month_sent").await;
     }
@@ -629,7 +632,7 @@ async fn before_the_lock_no_month_is_closed(pool: PgPool) {
     for (action, body) in [
         ("close", json!({})),
         ("reopen", json!({})),
-        ("send", json!({"sent_on": "2026-11-25"})),
+        ("send", json!({"sent_on": "2026-11-25", "closed_at": NEVER})),
     ] {
         let path = format!("{MONTHS}/2026-11/{action}");
         let reply = h.post(&path, &admin, body).await;
@@ -648,8 +651,8 @@ async fn two_months_that_count(pool: PgPool) -> Village {
         .await;
     v.later(datetime!(2026-12-10 03:00 UTC)).await;
     v.done("2026-11", "close", json!({})).await;
-    v.done("2026-11", "send", json!({"sent_on": "2026-12-10"}))
-        .await;
+    let sent = v.sending("2026-11", "2026-12-10").await;
+    v.done("2026-11", "send", sent).await;
     v.voided(&birth).await;
     let to = v.h.rt(2, 1).await;
     let form = moving(&v, &[&v.couple["id"]], to, "2026-12-08").await;
@@ -784,8 +787,8 @@ async fn a_stored_print_stays(pool: PgPool) {
     ] {
         v.run(statement).await;
     }
-    v.done("2026-11", "send", json!({"sent_on": "2026-12-05"}))
-        .await;
+    let sent = v.sending("2026-11", "2026-12-05").await;
+    v.done("2026-11", "send", sent).await;
     // Nor does it matter who should sign now, and on what paper.
     let other = json!({"village_head": deputy, "secretary": deputy, "paper": "f4"});
     for (book, stored) in books.into_iter().zip(&stored) {
@@ -853,8 +856,8 @@ async fn sent_is_final(pool: PgPool) {
     let forget = "UPDATE population_changes SET void_counted_in = NULL WHERE kind = 'birth'";
     // Reopening does that.
     assert_eq!(as_app(&v, forget).await, None);
-    v.done("2026-12", "send", json!({"sent_on": "2027-01-05"}))
-        .await;
+    let sent = v.sending("2026-12", "2027-01-05").await;
+    v.done("2026-12", "send", sent).await;
     assert_eq!(as_app(&v, forget).await.as_deref(), Some("23001"));
 }
 
@@ -866,7 +869,8 @@ async fn sending_tells_when_and_how(pool: PgPool) {
     let before = v.digests().await;
     // The last day of the month is not after it.
     for sent_on in ["2026-11-30", "2026-12-06"] {
-        let reply = v.ask("2026-11", "send", json!({"sent_on": sent_on})).await;
+        let body = v.sending("2026-11", sent_on).await;
+        let reply = v.ask("2026-11", "send", body).await;
         assert_problem(
             &reply,
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -877,12 +881,14 @@ async fn sending_tells_when_and_how(pool: PgPool) {
         ("NIK 9999990101900001".to_owned(), "number_in_text"),
         ("a".repeat(501), "text_too_long"),
     ] {
-        let body = json!({"sent_on": "2026-12-01", "note": note});
+        let mut body = v.sending("2026-11", "2026-12-01").await;
+        body["note"] = note.into();
         assert_error(&v.ask("2026-11", "send", body).await, "note", code);
     }
     assert_eq!(v.digests().await, before);
 
-    let body = json!({"sent_on": "2026-12-01", "note": " Diantar Pak Bambang "});
+    let mut body = v.sending("2026-11", "2026-12-01").await;
+    body["note"] = " Diantar Pak Bambang ".into();
     v.done("2026-11", "send", body).await;
     let sent = month(&v, "2026-11").await;
     assert_eq!(sent["line"]["sent_on"], "2026-12-01");
@@ -893,22 +899,54 @@ async fn sending_tells_when_and_how(pool: PgPool) {
     assert_eq!(by.await, 1);
 }
 
+/// Sending is final, so it is only for the month that the User looked at. One that
+/// was reopened and closed again has the same figures, but maybe other signers.
+#[sqlx::test]
+async fn a_month_that_was_closed_again_is_not_sent_unseen(pool: PgPool) {
+    let mut v = Village::new(pool).await;
+    assert_eq!(month(&v, "2026-11").await["closed_at"], Value::Null);
+    v.later(datetime!(2026-12-05 03:00 UTC)).await;
+    v.done("2026-11", "close", json!({})).await;
+    let seen = month(&v, "2026-11").await;
+    assert_eq!(seen["closed_at"], "2026-12-05T03:00:00Z");
+    let old = v.sending("2026-11", "2026-12-05").await;
+
+    v.done("2026-11", "reopen", json!({})).await;
+    refused(&v, "2026-11", "send", "month_not_closed").await;
+    v.later(datetime!(2026-12-05 03:00:00.000_001 UTC)).await;
+    v.done("2026-11", "close", json!({})).await;
+    let again = month(&v, "2026-11").await;
+    assert_eq!(again["total"], seen["total"]);
+
+    let before = v.digests().await;
+    let reply = v.ask("2026-11", "send", old.clone()).await;
+    assert_problem(&reply, StatusCode::CONFLICT, "month_changed");
+    assert_eq!(v.digests().await, before);
+    // Without the stamp nothing tells what the User saw.
+    let reply = v.ask("2026-11", "send", json!({"sent_on": "2026-12-05"}));
+    assert!(reply.await.status.is_client_error());
+    assert_eq!(v.digests().await, before);
+
+    let sent = v.sending("2026-11", "2026-12-05").await;
+    v.done("2026-11", "send", sent).await;
+    let sent = month(&v, "2026-11").await;
+    assert_eq!(sent["closed_at"], again["closed_at"]);
+    // Sent is told before anything else.
+    let reply = v.ask("2026-11", "send", old).await;
+    assert_problem(&reply, StatusCode::CONFLICT, "month_sent");
+}
+
 /// Each step leaves one entry that names the month, nobody and no note.
 #[sqlx::test]
 async fn each_step_leaves_an_entry(pool: PgPool) {
     let mut v = Village::new(pool).await;
     v.later(datetime!(2026-12-05 03:00 UTC)).await;
-    for (action, body) in [
-        ("close", json!({})),
-        ("reopen", json!({})),
-        ("close", json!({})),
-        (
-            "send",
-            json!({"sent_on": "2026-12-05", "note": "Diantar Bambang"}),
-        ),
-    ] {
-        v.done("2026-11", action, body).await;
+    for action in ["close", "reopen", "close"] {
+        v.done("2026-11", action, json!({})).await;
     }
+    let mut sent = v.sending("2026-11", "2026-12-05").await;
+    sent["note"] = "Diantar Bambang".into();
+    v.done("2026-11", "send", sent).await;
     let entries: Vec<(String, String, Value, Vec<Uuid>)> = sqlx::query_as(
         "SELECT object_id, summary, changes, resident_ids FROM audit_entries
          WHERE object_type = 'recap_month' AND action = 'update' ORDER BY id",
@@ -941,7 +979,7 @@ async fn only_sent_needs_sudo(pool: PgPool) {
     let mut v = Village::new(pool).await;
     v.later(datetime!(2026-12-05 03:00 UTC)).await;
     v.h.clock.advance(time::Duration::hours(1));
-    let sent = json!({"sent_on": "2026-12-05"});
+    let sent = json!({"sent_on": "2026-12-05", "closed_at": NEVER});
     let reply = v.ask("2026-11", "send", sent).await;
     assert_problem(&reply, StatusCode::FORBIDDEN, "sudo_required");
     for action in ["close", "reopen", "close"] {
