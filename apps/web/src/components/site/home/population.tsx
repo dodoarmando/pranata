@@ -3,12 +3,19 @@ import { FigureBars, FigureTotals } from "@/components/site/figures";
 import { AGE_BANDS, asOfNote } from "@/lib/site/figures";
 import { HomeSection } from "./section";
 
+// What the section shows. The loader keeps only this: its data is in every
+// cached home page.
+export type HomeFigures = Pick<
+	PublicPopulation,
+	"as_of" | "demo" | "people" | "families" | "male" | "female" | "ages"
+>;
+
 // The totals and the age bands (D-89); hidden while there are no figures.
 // Hamlets, education and occupation stay on the page: together they can be over
 // thirty lines.
 export function Population({
 	figures,
-}: Readonly<{ figures: PublicPopulation | null }>) {
+}: Readonly<{ figures: HomeFigures | null }>) {
 	if (!figures) return null;
 	return (
 		<HomeSection
