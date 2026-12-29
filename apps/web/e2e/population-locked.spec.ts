@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import type {
 	FamilyDetail,
@@ -30,6 +31,7 @@ import {
 	removeFamily,
 	sessionFile,
 	tag,
+	theImportedRts,
 } from "./helpers/arrange";
 import { printed, requireSudoOnce } from "./helpers/pages";
 
@@ -557,6 +559,42 @@ test("a corrected Family is saved though a colleague locks", async ({
 		page.getByRole("link", { name: "Wagiyem Lestari" }),
 	).toBeVisible();
 	await expect(menuOf(page)).toHaveText(["Rekap bulanan"]);
+});
+
+test("the choices of an import stay when a colleague locks", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	await unlocked(api);
+	await theImportedRts(api);
+	const { lock } = await aColleague(api);
+	const chooseTheFile = async () => {
+		await page.goto(`${DATA}/impor`);
+		const chooser = page.waitForEvent("filechooser");
+		await page.getByRole("button", { name: "Pilih berkas" }).click();
+		await (await chooser).setFiles(
+			resolve(
+				import.meta.dirname,
+				"../../api/tests/fixtures/import/prodeskel.xls",
+			),
+		);
+		await expect(word).toBeVisible();
+	};
+	const word = page.getByLabel("Sepupu Jauh");
+	await chooseTheFile();
+	await word.selectOption({ label: "Famili Lain" });
+	await lock();
+	await comeBack(page);
+	await expect(lockedMeanwhile(page)).toBeVisible();
+	await expect(word).toHaveValue("relative");
+	await asksBeforeLeaving(page, () => expect(word).toHaveValue("relative"));
+
+	// A file alone is no input: it can be chosen again.
+	await unlocked(api);
+	await chooseTheFile();
+	await lock();
+	await comeBack(page);
+	await expect(page).toHaveURL(new RegExp(`${MONTHS}$`));
 });
 
 test("the data is locked, and the menu changes without a reload", async ({

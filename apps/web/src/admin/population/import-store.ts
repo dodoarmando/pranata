@@ -46,6 +46,8 @@ export interface ImportState {
 	// Every word that is or was unknown in this file, so that a choice can be
 	// seen and changed after the file was checked with it.
 	words: readonly Word[];
+	// The User said what a word means, and nothing was taken over with it yet.
+	chosen: boolean;
 	// The choices the report was made with, by the word's key.
 	sent: Readonly<Record<string, string>>;
 	report: ImportReport | null;
@@ -71,6 +73,7 @@ export interface ImportState {
 const EMPTY: ImportState = {
 	file: null,
 	words: [],
+	chosen: false,
 	sent: {},
 	report: null,
 	taken: null,
@@ -126,6 +129,7 @@ export function chooseFile(file: File): void {
 /** Says what a word means; "" takes it back. */
 export function chooseWord(key: string, value: string): void {
 	set({
+		chosen: true,
 		words: state.words.map((word) =>
 			word.key === key ? { ...word, value } : word,
 		),
@@ -292,6 +296,7 @@ export function beginImport(kind: "check" | "take"): {
 				pending: null,
 				sent,
 				taken,
+				chosen: kind === "take" ? false : state.chosen,
 				// It may still be on its way as long as nothing of it is seen.
 				lost: kind === "take" || unseen > 0 ? null : lost,
 				// The answer of a take-over still counts who it took, so nothing

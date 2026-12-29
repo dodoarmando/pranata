@@ -17,9 +17,14 @@ import {
 	type Word,
 } from "@/admin/population/import-store";
 import { ImportWords } from "@/admin/population/import-words";
+import { useHoldsUnsaved, useLeaveQuestion } from "@/admin/unsaved-guard";
 import { ApiError } from "@/api/fetcher";
 import type { ImportForm, ImportReport } from "@/api/generated/model";
-import { checkImport, takeImport } from "@/api/generated/population/population";
+import {
+	checkImport,
+	takeImport,
+	useGetPopulationStatus,
+} from "@/api/generated/population/population";
 import { Button } from "@/components/ui/button";
 import { FilePicker } from "@/components/ui/file-picker";
 import { messageFor } from "@/lib/errors";
@@ -148,6 +153,11 @@ export function ImportSteps() {
 	const { choose, check, take } = useImportRequests();
 	const { file, report, taken, pending, failure } = now;
 	const words = now.words.filter(({ hidden }) => !hidden);
+	useHoldsUnsaved(now.chosen);
+	// The choices are still there when the User comes back, unless the data was
+	// locked meanwhile.
+	const isLocked = useGetPopulationStatus().data?.locked === true;
+	const question = useLeaveQuestion(now.chosen && isLocked);
 	return (
 		<>
 			<Step number={1} title="Pilih berkas">
@@ -206,6 +216,7 @@ export function ImportSteps() {
 					/>
 				</Step>
 			) : null}
+			{question}
 		</>
 	);
 }
