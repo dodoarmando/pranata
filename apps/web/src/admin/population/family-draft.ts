@@ -10,7 +10,7 @@ import { formatTypedDate, parseTypedDate } from "@/lib/typed-date";
 // The most members the API takes in one Family.
 export const MEMBERS_MAX = 40;
 
-type MemberField = Exclude<keyof MemberInput, "id">;
+export type MemberField = Exclude<keyof MemberInput, "id">;
 
 // One row of the form: the API's fields as the texts that stand in it, dates
 // day first. "" is not filled in.
@@ -22,7 +22,21 @@ export type MemberDraft = Record<MemberField, string> & {
 	recorded: boolean;
 	// What the NIK filled in, which a corrected NIK may replace.
 	from_nik: { birth_date?: string; sex?: string };
+	// Who they are, once the User knows them to be back.
+	back: Returned | null;
+	// Whether the User chose the citizenship, or it stands there from the start.
+	chose_citizenship: boolean;
 };
+
+/** Someone who lived here before and arrives again (D-80). */
+export interface Returned {
+	resident: string;
+	name: string;
+	// The NIK that they were found by.
+	nik: string;
+	// What the row holds because it is recorded of them, and not typed over.
+	filled: Partial<Record<MemberField, string>>;
+}
 
 export interface FormDraft {
 	// Made up once per form, so that a repeated save makes one Family.
@@ -67,6 +81,8 @@ export function emptyMember(relationship: "" | "head" = ""): MemberDraft {
 		id: crypto.randomUUID(),
 		recorded: false,
 		from_nik: {},
+		back: null,
+		chose_citizenship: false,
 	};
 }
 

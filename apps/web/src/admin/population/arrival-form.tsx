@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { actionMessage } from "@/admin/government/error-message";
 import { FormSection } from "@/admin/page";
@@ -31,11 +31,7 @@ import {
 	isExtraError,
 	useMemberTables,
 } from "@/admin/population/member-tables";
-import {
-	type Confirmed,
-	filledFrom,
-	returningIn,
-} from "@/admin/population/returning";
+import { filledFrom, notBack, returningIn } from "@/admin/population/returning";
 import { useChangeForm } from "@/admin/population/use-change-form";
 import { cardQuery, nikQuery, useLookup } from "@/admin/population/use-lookup";
 import {
@@ -56,6 +52,8 @@ import {
 	recordArrival,
 } from "@/api/generated/population/population";
 import { Button } from "@/components/ui/button";
+
+const TIMEOUT_MS = 30_000;
 
 /** People move into the Village: a new Family, or some who join one (D-80). */
 export function ArrivalForm({ family }: Readonly<{ family?: string }>) {
@@ -121,7 +119,11 @@ function Form({
 		[],
 	);
 	const [from, setFrom] = useState("");
-	const [confirmed, setConfirmed] = useState<Confirmed>({});
+	// The NIKs of those the User knows, until what is recorded of them is there.
+	const [confirming, setConfirming] = useState<readonly string[]>([]);
+	// Who stands in the form once that comes.
+	const current = useRef(members);
+	current.current = members;
 	const lookup = useLookup(draft.id);
 
 	const { id: _, ...typed } = draft;
@@ -129,11 +131,7 @@ function Form({
 		draft: [typed, from],
 		read: (header) => {
 			const { input, errors } = inputFromDraft(draft);
-			const back = returningIn(
-				members,
-				(nik) => lookup.found({ nik }),
-				confirmed,
-			);
+			const back = returningIn(members, (nik) => lookup.found({ nik }));
 			return {
 				input: {
 					header: headerInput(header),
@@ -173,33 +171,43 @@ function Form({
 	});
 	const { form, errors, setErrors, setError } = of;
 
-	const returns = useMemo<Returns>(
-		() => ({
-			isBack: (nik, resident) => confirmed[typedNumber(nik)] === resident,
-			confirm: async (index, { id, nik }, resident) => {
+	const returns = useMemo<Returns>(() => {
+		const change = (id: string, to: (member: MemberDraft) => MemberDraft) => {
+			setMembers((all) =>
+				all.map((member) => (member.id === id ? to(member) : member)),
+			);
+			const index = current.current.findIndex((member) => member.id === id);
+			setError(`members.${index}.nik`, null);
+			// The button that was pressed is gone.
+			const control = form.current?.elements.namedItem(`members.${index}.nik`);
+			if (control instanceof HTMLElement) control.focus();
+		};
+		return {
+			confirming,
+			confirm: async ({ id, nik: typed }, resident) => {
+				const nik = typedNumber(typed);
+				const isStillAsked = () =>
+					current.current.some(
+						(member) => member.id === id && typedNumber(member.nik) === nik,
+					);
+				setConfirming((all) => [...all, nik]);
 				try {
 					// Before it counts: without it, what is recorded would be lost.
-					const { resident: recorded } = await getResident(resident);
-					setMembers((all) =>
-						all.map((member) =>
-							member.id === id ? filledFrom(member, recorded) : member,
-						),
-					);
+					const { resident: recorded } = await getResident(resident, {
+						signal: AbortSignal.timeout(TIMEOUT_MS),
+					});
+					if (isStillAsked()) {
+						change(id, (member) => filledFrom(member, recorded));
+					}
 				} catch (error) {
-					toast.error(actionMessage(error));
-					return;
+					if (isStillAsked()) toast.error(actionMessage(error));
+				} finally {
+					setConfirming((all) => all.filter((one) => one !== nik));
 				}
-				setConfirmed((all) => ({ ...all, [typedNumber(nik)]: resident }));
-				setError(`members.${index}.nik`, null);
-				// The button that was pressed is gone.
-				const control = form.current?.elements.namedItem(
-					`members.${index}.nik`,
-				);
-				if (control instanceof HTMLElement) control.focus();
 			},
-		}),
-		[confirmed, form, setError, setMembers],
-	);
+			takeBack: ({ id }) => change(id, notBack),
+		};
+	}, [confirming, form, setError, setMembers]);
 
 	const people = useMemberTables({
 		form,

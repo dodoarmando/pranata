@@ -151,6 +151,19 @@ const save = (page: Page) =>
 const onFamilyPage = (page: Page, id: string) =>
 	expect(page).toHaveURL(new RegExp(`${FAMILIES}/${id}$`));
 
+/** Keeps every answer from `url` until the function it gives is called. */
+async function hold(page: Page, url: string): Promise<() => void> {
+	let release = () => {};
+	const held = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	await page.route(url, async (route) => {
+		await held;
+		await route.continue();
+	});
+	return release;
+}
+
 /** What the page has sent to `url` so far. */
 function requestsTo(page: Page, url: string): Request[] {
 	const sent: Request[] = [];
@@ -560,6 +573,7 @@ test("someone who left comes back once the User knows them", async ({
 	const asked = page.getByText(/Orang yang sama\?/);
 	await page.getByLabel("Nama anggota 1").fill(budi.name);
 	await expect(asked).toContainText(budi.name);
+	await expect(asked).toContainText("Lahir 02-01-2009");
 	// Who was found is shown, and never a number.
 	await expect(page.locator("body")).not.toContainText(nik);
 	await passes(page, "an arrival");
@@ -587,6 +601,129 @@ test("someone who left comes back once the User knows them", async ({
 		"arrival",
 		"departure",
 		"arrival",
+	]);
+	await nothingStored(page);
+});
+
+test("a corrected NIK leaves nothing of the person it was", async ({
+	page,
+}) => {
+	// Half a minute is too long for a test.
+	await page.addInitScript(() => {
+		const timeout = AbortSignal.timeout.bind(AbortSignal);
+		AbortSignal.timeout = (ms) => timeout(Math.min(ms, 1500));
+	});
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	const [hisNik, herNik] = [aNumber("020109"), aNumber("450601")];
+	const own = tag();
+	const his = {
+		name: `Budi ${own}`,
+		birth_place: "Sorek",
+		religion: "islam",
+		mother_name: "Wagiyem",
+		notes: "Dirawat neneknya",
+	} as const;
+	const hers = {
+		name: `Rini ${own}`,
+		birth_place: "Klaten",
+		religion: "protestant",
+		mother_name: "Siti",
+		notes: "Menumpang",
+	} as const;
+	const family = await aHousehold(api, rt.id, [
+		people()[0],
+		{
+			...his,
+			nik: hisNik,
+			sex: "male",
+			relationship: "child",
+			birth_date: "2009-01-02",
+		},
+		{
+			...hers,
+			nik: herNik,
+			sex: "female",
+			relationship: "child",
+			birth_date: "2001-06-05",
+		},
+	]);
+	const [, budi, rini] = family.members.map(({ id }) => id);
+	await leaves(api, family, [budi ?? "", rini ?? ""], "2021-02-03");
+
+	await page.goto(`${EVENTS}/kedatangan?keluarga=${family.id}`);
+	await page.getByText("Dapat membaca dan keterangan").click();
+	const field = (label: string) => page.getByLabel(`${label} anggota 1`);
+	const number = field("NIK");
+	const yes = page.getByRole("button", { name: "Ya, orang yang sama" });
+	const again = (name: string) =>
+		page.getByText(`Data ${name} yang dulu dipakai lagi.`);
+	const holds = async (person: typeof his | typeof hers | null) => {
+		await expect(field("Nama")).toHaveValue(person?.name ?? "");
+		await expect(field("Tempat lahir")).toHaveValue(person?.birth_place ?? "");
+		await expect(field("Agama")).toHaveValue(person?.religion ?? "");
+		await expect(field("Ibu")).toHaveValue(person?.mother_name ?? "");
+		await expect(field("Keterangan")).toHaveValue(person?.notes ?? "");
+	};
+
+	// Neither a new person nor the next one gets what was his.
+	await number.fill(hisNik);
+	await number.press("Tab");
+	await yes.click();
+	await holds(his);
+	await number.fill(aNumber("020109"));
+	await holds(null);
+	await number.fill(hisNik);
+	await yes.click();
+	await holds(his);
+	await number.fill(herNik);
+	await number.press("Tab");
+	await holds(null);
+	await expect(field("Tanggal lahir")).toHaveValue("05-06-2001");
+	await expect(field("L/P")).toHaveValue("female");
+
+	// Nor does it stay when the User takes the answer back.
+	await number.fill(hisNik);
+	await yes.click();
+	await expect(again(his.name)).toBeVisible();
+	await holds(his);
+	await passes(page, "someone who is back");
+	await page.getByRole("button", { name: "Bukan orang ini" }).click();
+	await expect(number).toBeFocused();
+	await holds(null);
+
+	// No answer comes: it gives up, and says so.
+	const hisData = `**${getGetResidentUrl(budi ?? "")}`;
+	const release = await hold(page, hisData);
+	await yes.click();
+	await expect(
+		page.getByRole("button", { name: "Mengambil datanya…" }),
+	).toBeDisabled();
+	await expect(page.getByText("Koneksi terputus. Coba lagi.")).toBeVisible();
+	await expect(yes).toBeEnabled();
+	await holds(null);
+	// The answer comes once another NIK stands there.
+	await yes.click();
+	await number.fill(herNik);
+	release();
+	await number.press("Tab");
+	await expect(yes).toBeEnabled();
+	await holds(null);
+
+	await yes.click();
+	await expect(again(hers.name)).toBeVisible();
+	await field("Hubungan").selectOption({ label: "Anak" });
+	await page.getByLabel("Tanggal datang").fill(LATER);
+	await save(page);
+	await onFamilyPage(page, family.id);
+	const residents = await Promise.all(
+		[budi, rini].map((id = "") =>
+			api.get<ResidentDetail>(getGetResidentUrl(id)),
+		),
+	);
+	expect(residents.map(({ resident }) => resident)).toMatchObject([
+		{ ...his, state: "left" },
+		{ ...hers, state: "active" },
 	]);
 	await nothingStored(page);
 });

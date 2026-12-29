@@ -9,9 +9,11 @@ import {
 import {
 	type FieldErrors,
 	type MemberDraft,
+	type MemberField,
 	typedNumber,
 } from "@/admin/population/family-draft";
 import {
+	BornOn,
 	RecordedLink,
 	recordedAt,
 	recordedPast,
@@ -35,10 +37,8 @@ import { nikMismatch } from "@/lib/nik";
 import { parseTypedDate } from "@/lib/typed-date";
 import { cn } from "@/lib/utils";
 
-type Field = Exclude<keyof MemberDraft, "id" | "recorded" | "from_nik">;
-
 // As the family card names them.
-const LABELS: Record<Field, string> = {
+const LABELS: Record<MemberField, string> = {
 	name: "Nama",
 	nik: "NIK",
 	sex: "L/P",
@@ -56,7 +56,7 @@ const LABELS: Record<Field, string> = {
 	notes: "Keterangan",
 };
 
-type ListField = Extract<Field, keyof PopulationLists>;
+type ListField = Extract<MemberField, keyof PopulationLists>;
 
 /**
  * Every list as its `<option>`s, made once because a long form has hundreds,
@@ -108,7 +108,7 @@ export interface RowProps {
 	term: string;
 	onChange: (index: number, change: Partial<MemberDraft>) => void;
 	// The User has left the field, so what stands in it is complete.
-	onLeave: (index: number, field: Field, member: MemberDraft) => void;
+	onLeave: (index: number, field: MemberField, member: MemberDraft) => void;
 	// Absent for a row that stays.
 	onRemove?: (index: number) => void;
 	// Only where people arrive, who may have lived here before.
@@ -119,13 +119,16 @@ export interface RowProps {
 
 /** Which of the people found by their NIK come back (D-80). */
 export interface Returns {
-	isBack: (nik: string, resident: string) => boolean;
 	/** "Ya, orang yang sama" */
-	confirm: (index: number, member: MemberDraft, resident: string) => void;
+	confirm: (member: MemberDraft, resident: string) => void;
+	/** The NIKs whose answer waits for what is recorded of them. */
+	confirming: readonly string[];
+	/** "Bukan orang ini" */
+	takeBack: (member: MemberDraft) => void;
 }
 
 interface Message {
-	field: Field;
+	field: MemberField;
 	text: string;
 	// What the API will refuse, against what only needs a second look.
 	refused: boolean;
@@ -133,8 +136,12 @@ interface Message {
 	match?: LookupMatch;
 	// The person belongs in the other Family, so this row may have to go.
 	remove?: () => void;
-	// The person is the one who was found.
+	// Who was found, whom it asks about.
+	asks?: string;
+	// The person is the one who was found, or was said to be.
 	confirm?: () => void;
+	confirming?: boolean;
+	takeBack?: () => void;
 }
 
 // What the API says of a NIK that somebody has, whom the lookup names.
@@ -147,7 +154,7 @@ const messageId = (index: number, text: string) =>
 // What is to be said about the fields `shown`, the refusals first.
 function messagesOf(
 	{ member, index, errors, found, term, onRemove, returns, state }: RowProps,
-	shown: readonly Field[],
+	shown: readonly MemberField[],
 ): Message[] {
 	const messages: Message[] = [];
 	const taken = found(nikQuery(member));
@@ -184,16 +191,24 @@ function messagesOf(
 		const past = returns && match.resident?.state !== "active";
 		if (past && match.resident) {
 			const { id, state } = match.resident;
-			if (!returns.isBack(member.nik, id)) {
+			if (member.back?.resident === id) {
+				messages.push({
+					field: "nik",
+					text: `Data ${member.back.name} yang dulu dipakai lagi.`,
+					refused: false,
+					takeBack: () => returns.takeBack(member),
+				});
+			} else {
 				messages.push({
 					field: "nik",
 					text: recordedPast(match, term),
 					refused: true,
 					match,
-					confirm:
-						state === "left"
-							? () => returns.confirm(index, member, id)
-							: undefined,
+					...(state === "left" && {
+						asks: id,
+						confirm: () => returns.confirm(member, id),
+						confirming: returns.confirming.includes(typedNumber(member.nik)),
+					}),
 				});
 			}
 			continue;
@@ -321,29 +336,56 @@ function Row({
 				role="status"
 				className="grid gap-0.5 text-sm not-empty:mt-1.5 @[60rem]:pl-7"
 			>
-				{messages.map(({ field, text, refused, match, remove, confirm }) => (
+				{messages.map(({ field, text, refused, match, remove, ...past }) => (
 					<p
 						key={`${field} ${text}`}
 						id={messageId(index, text)}
-						className={refused ? "text-destructive" : "text-warning"}
+						className={cn(
+							"text-warning",
+							refused && "text-destructive",
+							past.takeBack && "text-muted-foreground",
+						)}
 					>
 						{text}
+						{past.asks ? (
+							<>
+								{" "}
+								<BornOn resident={past.asks} />
+								Orang yang sama?
+							</>
+						) : null}
 						{match ? (
 							<>
 								{" "}
 								<RecordedLink match={match} />
 							</>
 						) : null}
-						{confirm ? (
+						{past.confirm ? (
 							<>
 								{" "}
 								<Button
 									type="button"
 									variant="outline"
 									size="sm"
-									onClick={confirm}
+									disabled={past.confirming}
+									onClick={past.confirm}
 								>
-									Ya, orang yang sama
+									{past.confirming
+										? "Mengambil datanya…"
+										: "Ya, orang yang sama"}
+								</Button>
+							</>
+						) : null}
+						{past.takeBack ? (
+							<>
+								{" "}
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									onClick={past.takeBack}
+								>
+									Bukan orang ini
 								</Button>
 							</>
 						) : null}
@@ -374,7 +416,7 @@ function Row({
 // said about it.
 function control(
 	{ member, index, onChange, onLeave }: RowProps,
-	field: Field,
+	field: MemberField,
 	messages: readonly Message[],
 ) {
 	const at = `members.${index}.${field}`;
@@ -400,7 +442,7 @@ function Cell({
 	className,
 	children,
 }: Readonly<{
-	field: Field;
+	field: MemberField;
 	index: number;
 	className?: string;
 	children: ReactNode;
@@ -478,7 +520,7 @@ function TextCell({
 	...props
 }: Readonly<{
 	row: RowProps;
-	field: Field;
+	field: MemberField;
 	messages: readonly Message[];
 }> &
 	ComponentProps<"input">) {
@@ -525,7 +567,7 @@ function ListCell({
 	);
 }
 
-const PERSON_FIELDS: Field[] = [
+const PERSON_FIELDS: MemberField[] = [
 	"name",
 	"nik",
 	"sex",
@@ -584,7 +626,7 @@ export const PersonRow = memo(function PersonRow(row: RowProps) {
 	);
 });
 
-const FAMILY_FIELDS: Field[] = [
+const FAMILY_FIELDS: MemberField[] = [
 	"marital_status",
 	"relationship",
 	"citizenship",
@@ -642,7 +684,7 @@ export const FamilyRow = memo(function FamilyRow(row: RowProps) {
 	);
 });
 
-const EXTRA_FIELDS: Field[] = ["reads", "notes"];
+const EXTRA_FIELDS: MemberField[] = ["reads", "notes"];
 
 /** What the family card does not have. */
 export const ExtraRow = memo(function ExtraRow(row: RowProps) {

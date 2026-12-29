@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
+import { bornText, useToday } from "@/admin/population/facts";
 import type { LookupMatch } from "@/api/generated/model";
+import { useGetResident } from "@/api/generated/population/population";
 import { rtLabel } from "@/lib/region-labels";
 
 /** "tercatat di keluarga Sutrisno, RT 003 RW 001" */
@@ -22,7 +24,15 @@ export function recordedPast(
 	const who = `NIK: Milik ${resident?.name}, dulu di ${whose}${rtLabel(family.place, term)}, yang tercatat`;
 	return resident?.state === "died"
 		? `${who} meninggal. Kalau itu keliru, batalkan dulu catatan kematiannya.`
-		: `${who} pindah. Orang yang sama?`;
+		: `${who} pindah.`;
+}
+
+/** "Lahir 02-01-2009 (17 tahun).", once it is read. */
+export function BornOn({ resident }: Readonly<{ resident: string }>) {
+	const today = useToday();
+	const { data } = useGetResident(resident);
+	const born = data?.resident.birth_date;
+	return born ? `Lahir ${bornText(born, today)}. ` : null;
 }
 
 /**
