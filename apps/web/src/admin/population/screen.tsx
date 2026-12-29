@@ -3,6 +3,7 @@ import { useRouteContext } from "@tanstack/react-router";
 import { type ReactNode, useEffect } from "react";
 import { AdminPage, PageError } from "@/admin/page";
 import { rememberClient } from "@/admin/population/forget";
+import { LockWatch } from "@/admin/population/lock-watch";
 import { RequirePermission } from "@/admin/require-permission";
 import type { Permission } from "@/api/generated/model";
 import { Badge } from "@/components/ui/badge";
@@ -62,6 +63,7 @@ function Frame({ title, children, ...head }: Readonly<Head>) {
 			}
 			{...head}
 		>
+			<LockWatch />
 			{children}
 		</AdminPage>
 	);

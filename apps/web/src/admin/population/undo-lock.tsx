@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { actionMessage } from "@/admin/government/error-message";
-import { useLockChange } from "@/admin/population/use-lock-change";
+import {
+	useLockChange,
+	useLockChanging,
+} from "@/admin/population/use-lock-change";
 import { SudoCancelled } from "@/admin/sudo-retry";
 import {
 	undoLock,
@@ -21,6 +24,7 @@ import {
 export function UndoLock() {
 	const status = useGetPopulationStatus();
 	const [asking, setAsking] = useState(false);
+	const busy = useLockChanging();
 	return (
 		<>
 			{status.data?.can_undo ? (
@@ -39,7 +43,7 @@ export function UndoLock() {
 				</Card>
 			) : null}
 			{/* Also once it is too late: it says why it was refused. */}
-			<Dialog open={asking} onOpenChange={setAsking}>
+			<Dialog open={asking} onOpenChange={(next) => !busy && setAsking(next)}>
 				<DialogContent>
 					<UndoForm onClose={() => setAsking(false)} />
 				</DialogContent>
