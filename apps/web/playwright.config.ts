@@ -101,7 +101,7 @@ export default defineConfig({
 		},
 		{
 			name: "population-books",
-			testMatch: /population-books\.spec\.ts/,
+			testMatch: /population-(months|stays)\.spec\.ts/,
 			dependencies: ["population-events"],
 			use: { ...devices["Desktop Chrome"] },
 		},

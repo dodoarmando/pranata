@@ -1,5 +1,5 @@
 // What the specs of several screens do on a page.
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
 import type { SessionInfo } from "../../src/api/generated/model";
 import { analyzeAxe } from "../axe";
 
@@ -20,6 +20,25 @@ export const requireSudoOnce = (page: Page, url: string) =>
 			}),
 		{ times: 1 },
 	);
+
+// The API refusing a request, at a field of the form when one is named.
+export const refuse = (
+	route: Route,
+	status: number,
+	code: string,
+	field?: string,
+) =>
+	route.fulfill({
+		status,
+		contentType: "application/problem+json",
+		body: JSON.stringify({
+			type: "about:blank",
+			title: "",
+			status,
+			code: field ? "validation_failed" : code,
+			...(field && { errors: [{ field, code }] }),
+		}),
+	});
 
 // What a press of "Siapkan PDF" sent, once a PDF came back.
 export async function printed(
