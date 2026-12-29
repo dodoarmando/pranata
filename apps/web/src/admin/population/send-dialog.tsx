@@ -90,7 +90,6 @@ export function SendForm({ detail, onClose, onChanged }: Readonly<SendProps>) {
 					read,
 				},
 				input,
-				shown,
 			),
 		onOutcome: (outcome) => {
 			onClose();
@@ -137,7 +136,12 @@ export function SendForm({ detail, onClose, onChanged }: Readonly<SendProps>) {
 			return;
 		}
 		setErrors({});
-		void save({ sent_on, note: note.trim() || null });
+		void save({
+			sent_on,
+			// There, as only a closed month offers this.
+			closed_at: shown.closed_at ?? "",
+			note: note.trim() || null,
+		});
 	}
 
 	return (

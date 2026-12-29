@@ -289,6 +289,7 @@ const FIGURES = {
 	closing: { families: 40, people: COUNT },
 };
 
+const CLOSED_AT = "2026-11-02T03:00:00.000001Z";
 const past = (
 	line: Partial<MonthLine>,
 	change: Partial<MonthDetail> = {},
@@ -304,6 +305,7 @@ const past = (
 	rows: [{ id: "h1", name: "Mawar", counts: FIGURES, notes: [] }],
 	total: FIGURES,
 	difference: null,
+	closed_at: line.state ? CLOSED_AT : null,
 	sent_note: null,
 	...change,
 });
@@ -436,6 +438,7 @@ test("sending says it is final, asks for the password, and needs a date", async 
 	await expect(ask).toHaveCount(0);
 	expect(sent).toEqual({
 		sent_on: "2026-11-03",
+		closed_at: CLOSED_AT,
 		note: "Surat pengantar 470/12",
 	});
 	await expect(page.getByText("Catatan: Surat pengantar 470/12")).toBeVisible();
@@ -523,31 +526,42 @@ test("a month that changed since the dialog opened is not sent to be closed", as
 	expect(tries).toBe(1);
 });
 
-for (const [what, meanwhile] of [
-	["closed again with other figures", { ...CLOSED, total: CHANGED }],
-	["reopened", past({})],
+for (const [what, code, meanwhile] of [
+	// With the same figures, so only the server can tell.
+	[
+		"closed again",
+		"month_changed",
+		{ ...CLOSED, closed_at: "2026-11-03T03:00:00Z" },
+	],
+	["reopened", "month_not_closed", past({})],
 ] as const) {
 	test(`a month that was ${what} meanwhile is not marked as sent`, async ({
 		page,
 	}) => {
 		const now = await aPastMonth(page, CLOSED);
-		let tries = 0;
+		const stamps: unknown[] = [];
 		await page.route(`**${getSendMonthUrl(PAST)}`, (route) => {
-			tries += 1;
-			return route.fulfill({ status: 204 });
+			stamps.push(route.request().postDataJSON().closed_at);
+			return refuse(route, 409, code);
 		});
 		await page.getByRole("button", { name: "Tandai terkirim" }).click();
 		const ask = page.getByRole("dialog", {
 			name: "Tandai Oktober 2026 terkirim?",
 		});
 		await ask.getByLabel("Tanggal dikirim").fill("3-11-2026");
+		// The page behind may read the month again; the dialog keeps its own.
 		now.detail = meanwhile;
+		const read = page.waitForResponse((response) =>
+			response.url().endsWith(getGetMonthUrl(PAST)),
+		);
+		await comeBack(page);
+		await read;
 		await ask.getByRole("button", { name: "Tandai terkirim" }).click();
 		await expect(ask).toHaveCount(0);
 		await expect(page.getByRole("alert")).toContainText(
 			"Oktober 2026 berubah sejak Anda membukanya, jadi belum ditandai terkirim.",
 		);
-		expect(tries).toBe(0);
+		expect(stamps).toEqual([CLOSED_AT]);
 	});
 }
 

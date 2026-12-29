@@ -45,6 +45,7 @@ export const monthDetail = (
 	rows: [{ id: "h1", name: "Mawar", counts: counts(), notes: [] }],
 	total: counts(),
 	difference: null,
+	closed_at: null,
 	sent_note: null,
 	...change,
 });
