@@ -2,7 +2,7 @@ import { useState } from "react";
 import { errorMessage } from "@/admin/government/error-message";
 import { PageError, PageLoading, SaveButton } from "@/admin/page";
 import { ChangeDate, TextField } from "@/admin/population/change-fields";
-import { ChangeFailure } from "@/admin/population/change-form";
+import { ChangeFailure, WhatIsFinal } from "@/admin/population/change-form";
 import { headerInput, headerProblem } from "@/admin/population/event-draft";
 import { headOf, PlaceName, useToday } from "@/admin/population/facts";
 import { PlacePicker } from "@/admin/population/place-picker";
@@ -197,6 +197,7 @@ function Form({
 					/>
 				) : null}
 			</div>
+			<WhatIsFinal />
 			<ChangeFailure of={of} />
 			<DialogFooter>
 				<Button

@@ -937,6 +937,11 @@ test("a half-filled event stays when a colleague undoes the lock", async ({
 		`/admin/kependudukan/peristiwa/kelahiran?keluarga=${family.id}`,
 	);
 	const name = page.getByLabel("Nama", { exact: true });
+	await expect(
+		page.getByText(
+			"hanya dapat dibatalkan dengan alasan. Penguncian data awal juga tidak dapat dibatalkan lagi.",
+		),
+	).toBeVisible();
 	await name.fill("Rini");
 	await unlocked(api);
 	await comeBack(page);

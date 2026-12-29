@@ -52,6 +52,8 @@ const CAME = "2020-01-05";
 // As staff type them, both after `CAME`.
 const EARLIER = "03-02-2021";
 const LATER = "04-03-2021";
+const FINAL =
+	"Setelah disimpan, catatan ini tidak dapat diubah lagi, hanya dapat dibatalkan dengan alasan.";
 
 test.beforeEach(async ({ page }) => {
 	const api = await arrange(page.request);
@@ -261,6 +263,9 @@ test("a birth takes the parents' names from the Family", async ({ page }) => {
 	await expect(
 		page.getByRole("heading", { level: 1, name: "Catat kelahiran" }),
 	).toBeVisible();
+
+	// It says beforehand what is final. The lock has been for long.
+	await expect(page.getByText(FINAL)).toHaveText(FINAL);
 
 	// Nothing is taken for granted about the day.
 	const date = page.getByLabel("Tanggal lahir");
@@ -858,6 +863,7 @@ test("three Families move to another RT at once", async ({ page }) => {
 	await passes(page, "Families chosen in the list");
 	await page.getByRole("button", { name: "Pindah RT" }).click();
 	const ask = page.getByRole("dialog", { name: "Pindah RT" });
+	await expect(ask.getByText(FINAL)).toBeVisible();
 	// An address is one Family's.
 	await expect(ask.getByLabel("Tanggal pindah")).toBeVisible();
 	await expect(ask.getByLabel(/^Alamat baru/)).toHaveCount(0);
