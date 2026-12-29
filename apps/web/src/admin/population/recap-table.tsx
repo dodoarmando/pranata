@@ -74,7 +74,10 @@ const START = "border-l";
 // The Hamlet stays in sight while the figures scroll under it.
 const NAME = "sticky left-0 z-1 min-w-28 whitespace-normal border-r text-left";
 
-/** The Monthly Recap, a Hamlet a row. On a phone it scrolls in its frame. */
+/**
+ * The Monthly Recap, a Hamlet a row, and the notes below it. Where it is wider
+ * than its place, it scrolls in its frame.
+ */
 export function RecapTable({
 	detail: { line, rows, total },
 	term,
@@ -89,91 +92,117 @@ export function RecapTable({
 		...(part === "opening" || part === "closing" ? OF_A_BALANCE : []),
 	];
 	return (
-		<Table
-			scroller={{ role: "region", "aria-labelledby": caption, tabIndex: 0 }}
-			className="tabular-nums"
-		>
-			<TableCaption
-				id={caption}
-				className="mt-0 caption-top border-b text-left"
+		<>
+			<Table
+				scroller={{ role: "region", "aria-labelledby": caption, tabIndex: 0 }}
+				// Narrow cells: a Village of WNI alone then fits at 1280 px.
+				className="tabular-nums [&_td]:px-2 [&_th]:px-2"
 			>
-				{/* The caption is as wide as the table; its words stay in sight. */}
-				<span className="sticky left-0 inline-block max-w-[min(48rem,calc(100vw-2.5rem))] px-3 py-2.5">
-					Jumlah penduduk {monthName(line.month)}. L = laki-laki, P = perempuan,
-					KK = kepala keluarga.{foreigners ? null : " Semuanya WNI."}
-				</span>
-			</TableCaption>
-			<TableHeader>
-				<TableRow>
-					<TableHead
-						scope="col"
-						rowSpan={2}
-						className={cn(NAME, "bg-muted align-bottom")}
-					>
-						{term}
-					</TableHead>
-					{PARTS.map(({ part, label }) => (
+				<TableCaption
+					id={caption}
+					className="mt-0 caption-top border-b text-left"
+				>
+					{/* The caption is as wide as the table; its words stay in sight. */}
+					<span className="sticky left-0 inline-block max-w-[min(48rem,calc(100vw-2.5rem))] px-3 py-2.5">
+						Jumlah penduduk {monthName(line.month)}. L = laki-laki, P =
+						perempuan, KK = kepala keluarga.
+						{foreigners ? null : " Semuanya WNI."} Kalau tidak semua kolom
+						kelihatan, geser tabel ke samping.
+					</span>
+				</TableCaption>
+				<TableHeader>
+					<TableRow>
 						<TableHead
-							key={part}
-							scope="colgroup"
-							colSpan={columnsOf(part).length}
-							className={cn(START, "text-center")}
+							scope="col"
+							rowSpan={2}
+							className={cn(NAME, "bg-muted align-bottom")}
 						>
-							{label}
+							{term}
 						</TableHead>
-					))}
-					<TableHead
-						scope="col"
-						rowSpan={2}
-						className={cn(START, "min-w-96 align-bottom")}
-					>
-						Keterangan
-					</TableHead>
-				</TableRow>
-				<TableRow>
-					{PARTS.map(({ part }) =>
-						columnsOf(part).map((label, index) => (
+						{PARTS.map(({ part, label }) => (
 							<TableHead
-								key={`${part}-${label}`}
-								scope="col"
-								className={cn(index === 0 && START, "text-right")}
+								key={part}
+								scope="colgroup"
+								colSpan={columnsOf(part).length}
+								className={cn(START, "text-center")}
 							>
 								{label}
 							</TableHead>
-						)),
-					)}
-				</TableRow>
-			</TableHeader>
-			<TableBody>
-				{rows.map(({ id, name, counts, notes }) => (
-					<TableRow key={id}>
-						<TableHead scope="row" className={cn(NAME, "bg-background")}>
-							{hamletLabel(term, name)}
-						</TableHead>
-						<Figures counts={counts} people={people} />
-						<TableCell className={cn(START, "align-top whitespace-normal")}>
-							{notes.length > 0 ? (
-								<ul className="grid gap-1">
-									{notes.map((note, index) => (
-										// biome-ignore lint/suspicious/noArrayIndexKey: two can read alike
-										<li key={index}>{note}</li>
-									))}
-								</ul>
-							) : null}
-						</TableCell>
+						))}
 					</TableRow>
+					<TableRow>
+						{PARTS.map(({ part }) =>
+							columnsOf(part).map((label, index) => (
+								<TableHead
+									key={`${part}-${label}`}
+									scope="col"
+									className={cn(index === 0 && START, "text-right")}
+								>
+									{label}
+								</TableHead>
+							)),
+						)}
+					</TableRow>
+				</TableHeader>
+				<TableBody>
+					{rows.map(({ id, name, counts }) => (
+						<TableRow key={id}>
+							<TableHead scope="row" className={cn(NAME, "bg-background")}>
+								{hamletLabel(term, name)}
+							</TableHead>
+							<Figures counts={counts} people={people} />
+						</TableRow>
+					))}
+				</TableBody>
+				<TableFooter>
+					<TableRow>
+						<TableHead scope="row" className={cn(NAME, "bg-muted")}>
+							Seluruh desa
+						</TableHead>
+						<Figures counts={total} people={people} />
+					</TableRow>
+				</TableFooter>
+			</Table>
+			<HamletNotes rows={rows} term={term} />
+		</>
+	);
+}
+
+/** The column "Ket" of the book, not in the table: there it is out of sight. */
+function HamletNotes({
+	rows,
+	term,
+}: Readonly<{ rows: MonthDetail["rows"]; term: string }>) {
+	const heading = useId();
+	const noted = rows.filter(({ notes }) => notes.length > 0);
+	if (noted.length === 0) return null;
+	return (
+		<section aria-labelledby={heading} className="grid gap-3 text-sm/relaxed">
+			<h2 id={heading} className="font-medium">
+				Keterangan
+			</h2>
+			<dl className="grid max-w-prose gap-3">
+				{noted.map(({ id, name, notes }) => (
+					<div key={id} className="grid gap-1">
+						<dt className="text-muted-foreground">{hamletLabel(term, name)}</dt>
+						<dd>
+							<Notes notes={notes} />
+						</dd>
+					</div>
 				))}
-			</TableBody>
-			<TableFooter>
-				<TableRow>
-					<TableHead scope="row" className={cn(NAME, "bg-muted")}>
-						Seluruh desa
-					</TableHead>
-					<Figures counts={total} people={people} />
-					<TableCell className={START} />
-				</TableRow>
-			</TableFooter>
-		</Table>
+			</dl>
+		</section>
+	);
+}
+
+export function Notes({ notes }: Readonly<{ notes: readonly string[] }>) {
+	return (
+		<ul className="grid gap-1">
+			{notes.map((note, index) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: two can read alike
+				<li key={index}>{note}</li>
+			))}
+		</ul>
 	);
 }
 

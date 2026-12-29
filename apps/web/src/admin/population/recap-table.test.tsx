@@ -1,8 +1,9 @@
 import { expect, it } from "@rstest/core";
+import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { MonthDetail } from "@/api/generated/model";
 import { counts, four, monthDetail } from "./month-fixture";
-import { RecapTable } from "./recap-table";
+import { Notes, RecapTable } from "./recap-table";
 
 const draw = (detail: MonthDetail) =>
 	renderToStaticMarkup(<RecapTable detail={detail} term="Dusun" />);
@@ -16,20 +17,19 @@ const cellsOf = (html: string) =>
 	);
 
 it("shows opening, the four movements, closing and notes per Hamlet", () => {
-	const [groups, columns, hamlet, total] = cellsOf(
-		draw(
-			monthDetail({
-				rows: [
-					{
-						id: "h1",
-						name: "Mawar",
-						counts: counts(),
-						notes: ["1 orang pindah ke Dusun Melati"],
-					},
-				],
-			}),
-		),
+	const html = draw(
+		monthDetail({
+			rows: [
+				{
+					id: "h1",
+					name: "Mawar",
+					counts: counts(),
+					notes: ["1 orang pindah ke Dusun Melati"],
+				},
+			],
+		}),
 	);
+	const [groups, columns, hamlet, total] = cellsOf(html);
 	expect(groups).toEqual([
 		"Dusun",
 		"Awal bulan",
@@ -38,7 +38,6 @@ it("shows opening, the four movements, closing and notes per Hamlet", () => {
 		"Meninggal",
 		"Pindah",
 		"Akhir bulan",
-		"Keterangan",
 	]);
 	const ends = ["L", "P", "KK", "Anggota", "Jiwa"];
 	expect(columns).toEqual([...ends, ..."LPLPLPLP".split(""), ...ends]);
@@ -47,10 +46,20 @@ it("shows opening, the four movements, closing and notes per Hamlet", () => {
 		...["61", "62", "40", "83", "123"],
 		...["1", "2", "4", "3", "5", "0", "0", "6"],
 		...["63", "64", "41", "86", "127"],
-		"1 orang pindah ke Dusun Melati",
 	]);
+	// Below the table, where none of it lies out of sight.
+	const below = html.slice(html.indexOf("</table>"));
+	expect(below).toMatch(
+		/>Keterangan<\/h2>.*>Dusun Mawar<\/dt>.*>1 orang pindah ke Dusun Melati<\/li>/s,
+	);
 	expect(total?.[0]).toBe("Seluruh desa");
 	expect(total?.slice(1, 6)).toEqual(["61", "62", "40", "83", "123"]);
+});
+
+it("has no notes under a month without any, and says how to see it all", () => {
+	const html = draw(monthDetail());
+	expect(html).not.toContain("Keterangan");
+	expect(html).toContain("geser tabel ke samping");
 });
 
 it("tells foreigners apart when there is one anywhere", () => {
@@ -80,4 +89,14 @@ it("is a table with a caption and headers, in a frame that takes the focus", () 
 	expect(frame).toContain('tabindex="0"');
 	expect(frame).toContain('role="region"');
 	expect(frame).toMatch(/aria-label(ledby)?="/);
+});
+
+it("keeps two notes apart that read alike", () => {
+	const same = "1 orang pindah ke Dusun Melati";
+	// Markup would show both anyway: React mixes them up only when it updates.
+	const list = Notes({ notes: [same, same] }) as ReactElement<{
+		children: ReactElement[];
+	}>;
+	const keys = list.props.children.map(({ key }) => key);
+	expect(new Set(keys).size).toBe(2);
 });
