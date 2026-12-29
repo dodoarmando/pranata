@@ -3,11 +3,20 @@
 import type * as React from "react";
 import { cn } from "@/lib/utils";
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+// `scroller` is for a table that is wider than its place: it makes the box it
+// scrolls in one that the keyboard reaches.
+function Table({
+	className,
+	scroller,
+	...props
+}: React.ComponentProps<"table"> & {
+	scroller?: React.ComponentProps<"div">;
+}) {
 	return (
 		<div
 			data-slot="table-container"
-			className="relative w-full overflow-x-auto rounded-xl border"
+			className="relative w-full overflow-x-auto rounded-xl border outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+			{...scroller}
 		>
 			<table
 				data-slot="table"

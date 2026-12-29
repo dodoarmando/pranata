@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { actionMessage } from "@/admin/government/error-message";
 import { SaveButton } from "@/admin/page";
-import { ListField } from "@/admin/population/change-fields";
+import { ListField, NoteField } from "@/admin/population/change-fields";
 import { ChangeLink } from "@/admin/population/change-form";
 import { PlaceName } from "@/admin/population/facts";
 import type { FieldErrors } from "@/admin/population/family-draft";
@@ -42,17 +42,9 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
-import {
-	Field,
-	FieldDescription,
-	FieldError,
-	FieldLabel,
-} from "@/components/ui/field";
-import { Textarea } from "@/components/ui/textarea";
 import { messageFor } from "@/lib/errors";
 
 const TIMEOUT_MS = 30_000;
-const REASON_MAX = 500;
 
 /** "Batalkan catatan", for a change that still stands. */
 export function VoidAction({ id }: Readonly<{ id: string }>) {
@@ -272,31 +264,16 @@ function VoidForm({
 				</p>
 			) : null}
 			<div inert={pending} className="grid gap-4">
-				<Field data-invalid={errors.reason ? true : undefined}>
-					<FieldLabel htmlFor="reason">Alasan</FieldLabel>
-					<Textarea
-						id="reason"
-						name="reason"
-						maxLength={REASON_MAX}
-						value={reason}
-						aria-invalid={errors.reason ? true : undefined}
-						aria-describedby={
-							errors.reason ? "reason-pesan reason-bantuan" : "reason-bantuan"
-						}
-						onChange={(event) => {
-							setReason(event.target.value);
-							setError("reason", null);
-						}}
-					/>
-					{errors.reason ? (
-						<FieldError id="reason-pesan">
-							{messageFor(errors.reason)}
-						</FieldError>
-					) : null}
-					<FieldDescription id="reason-bantuan">
-						Jangan tulis NIK atau nomor KK di sini.
-					</FieldDescription>
-				</Field>
+				<NoteField
+					name="reason"
+					label="Alasan"
+					error={errors.reason}
+					value={reason}
+					onChange={(text) => {
+						setReason(text);
+						setError("reason", null);
+					}}
+				/>
 				{asked.map((one) => (
 					<Relationships
 						key={one.family.id}

@@ -3,6 +3,7 @@ import { Link, useRouteContext } from "@tanstack/react-router";
 import { type ReactNode, useId, useState } from "react";
 import { actionMessage } from "@/admin/government/error-message";
 import { useToday } from "@/admin/population/facts";
+import { MonthPrint } from "@/admin/population/month-print";
 import { monthName, monthStatus } from "@/admin/population/months";
 import {
 	byHamlet,
@@ -223,12 +224,13 @@ function ResidentRegister() {
 				<PrintButton
 					label="Cetak buku induk"
 					note={NUMBERS}
-					print={(paper) =>
+					asks="paper and signers"
+					print={(paper, signers) =>
 						sudo(() =>
 							printResidentRegister({
 								scope: scopeOf(scope),
 								family_per_page: apart,
-								signed: { paper },
+								signed: { paper, ...signers },
 							}),
 						)
 					}
@@ -289,7 +291,7 @@ function OfAMonth({
 		<WhenLoaded query={months} what="Daftar bulan">
 			{(lines) =>
 				lines.length > 0 ? (
-					<MonthPrint label={label} print={print} months={lines} />
+					<ChosenMonth label={label} print={print} months={lines} />
 				) : (
 					<p className="text-muted-foreground">Tersedia mulai bulan depan.</p>
 				)
@@ -298,7 +300,7 @@ function OfAMonth({
 	);
 }
 
-function MonthPrint({
+function ChosenMonth({
 	label,
 	print,
 	months,
@@ -306,21 +308,19 @@ function MonthPrint({
 	const id = useId();
 	const [chosen, setChosen] = useState<string | null>(null);
 	// What goes to the district is the last month that is over.
-	const usual = months.find(({ ended }) => ended) ?? months[0];
-	const month = chosen ?? usual?.month ?? "";
+	const line =
+		months.find(({ month }) => month === chosen) ??
+		months.find(({ ended }) => ended) ??
+		months[0];
+	if (!line) return null;
 	return (
-		<PrintButton
-			label={label}
-			note="Bulan yang belum ditutup dicetak dengan tulisan KONSEP."
-			// "2026-12" of the day "2026-12-01".
-			print={(paper) => print(month.slice(0, 7), { paper })}
-		>
+		<MonthPrint label={label} line={line} print={print}>
 			{({ busy, changed }) => (
 				<Field>
 					<FieldLabel htmlFor={`${id}-month`}>Bulan</FieldLabel>
 					<NativeSelect
 						id={`${id}-month`}
-						value={month}
+						value={line.month}
 						disabled={busy}
 						onChange={(event) => {
 							setChosen(event.target.value);
@@ -335,7 +335,7 @@ function MonthPrint({
 					</NativeSelect>
 				</Field>
 			)}
-		</PrintButton>
+		</MonthPrint>
 	);
 }
 
@@ -348,8 +348,14 @@ function StayRegister() {
 		<PrintButton
 			label="Cetak buku penduduk sementara"
 			note="Berisi nomor identitas lengkap. Simpan baik-baik."
-			print={(paper) =>
-				sudo(() => printStayRegister({ year: Number(year), signed: { paper } }))
+			asks="paper and signers"
+			print={(paper, signers) =>
+				sudo(() =>
+					printStayRegister({
+						year: Number(year),
+						signed: { paper, ...signers },
+					}),
+				)
 			}
 		>
 			{({ busy, changed }) => (

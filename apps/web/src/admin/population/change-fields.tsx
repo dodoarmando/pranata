@@ -17,10 +17,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import { messageFor } from "@/lib/errors";
 import { formatTypedDate, parseTypedDate } from "@/lib/typed-date";
 
 // The fields of the forms of dated changes. `name` is what the API calls each.
+
+const NOTE_MAX = 500;
 
 interface Labelled {
 	name: string;
@@ -78,6 +81,27 @@ export function TextField({
 				spellCheck={false}
 				onChange={(event) => onChange(event.target.value)}
 				{...props}
+			/>
+		</LabelledField>
+	);
+}
+
+/** For a few sentences, where nobody's number belongs. */
+export function NoteField({
+	name,
+	label,
+	error,
+	help = "Jangan tulis NIK atau nomor KK di sini.",
+	value,
+	onChange,
+}: Readonly<Labelled & { value: string; onChange: (text: string) => void }>) {
+	return (
+		<LabelledField name={name} label={label} error={error} help={help}>
+			<Textarea
+				{...described({ name, error, help })}
+				maxLength={NOTE_MAX}
+				value={value}
+				onChange={(event) => onChange(event.target.value)}
 			/>
 		</LabelledField>
 	);

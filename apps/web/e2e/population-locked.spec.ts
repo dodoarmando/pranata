@@ -5,10 +5,12 @@ import type {
 	FamilyDetail,
 	LockCheck,
 	PopulationStatus,
+	Signers,
 } from "../src/api/generated/model";
 import {
 	getGetLockCheckUrl,
 	getGetPopulationStatusUrl,
+	getGetSignersUrl,
 	getListMonthsUrl,
 	getLockBaselineUrl,
 	getPrintCheckListUrl,
@@ -778,6 +780,11 @@ test("every book is printed from one page", async ({ page }) => {
 	await aWholeFamily(api, rt.id, `Sutrisno ${tag()}`);
 	await locked(api);
 	const month = (await statusOf(api)).first_month?.slice(0, 7) ?? "";
+	const signers = await api.get<Signers>(getGetSignersUrl());
+	const signed = {
+		village_head: signers.village_head?.tenure ?? null,
+		secretary: signers.secretary?.tenure ?? null,
+	};
 	await page.goto(BOOKS);
 	await passes(page, "Cetak buku dan daftar");
 
@@ -815,7 +822,7 @@ test("every book is printed from one page", async ({ page }) => {
 	expect(sent).toEqual({
 		scope: { kind: "hamlet", id: expect.any(String) },
 		family_per_page: true,
-		signed: { paper: "f4" },
+		signed: { paper: "f4", ...signed },
 	});
 	await register.getByRole("button", { name: "Tutup" }).first().click();
 
@@ -823,17 +830,21 @@ test("every book is printed from one page", async ({ page }) => {
 	await mutations.getByLabel("Kertas").selectOption("a4");
 	expect(await make(mutations, getPrintMutationsUrl(month))).toEqual({
 		paper: "a4",
+		...signed,
 	});
 	const recap = await open("Cetak buku rekapitulasi");
 	await expect(recap).toContainText("KONSEP");
-	expect(await make(recap, getPrintRecapUrl(month))).toEqual({ paper: "f4" });
+	expect(await make(recap, getPrintRecapUrl(month))).toEqual({
+		paper: "f4",
+		...signed,
+	});
 
 	const stays = await open("Cetak buku penduduk sementara");
 	await expect(stays.getByLabel("Tahun datang")).toHaveValue(month.slice(0, 4));
 	await stays.getByLabel("Tahun datang").fill("2025");
 	expect(await make(stays, getPrintStayRegisterUrl())).toEqual({
 		year: 2025,
-		signed: { paper: "f4" },
+		signed: { paper: "f4", ...signed },
 	});
 
 	const list = await open("Cetak daftar periksa");

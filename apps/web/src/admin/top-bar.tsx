@@ -19,7 +19,9 @@ function insideTitle(pathname: string): string {
 	if (pathname.endsWith("/impor")) return "Impor";
 	if (/\/data-awal\/rt\/[^/]+$/.test(pathname)) return "RT";
 	if (/\/peristiwa\/[a-z]+$/.test(pathname)) return "Catat";
-	return /\/(penduduk|keluarga|peristiwa)\/[^/]+$/.test(pathname)
+	return /\/(penduduk|keluarga|peristiwa|rekap|sementara)\/[^/]+$/.test(
+		pathname,
+	)
 		? "Rincian"
 		: "Ubah";
 }
