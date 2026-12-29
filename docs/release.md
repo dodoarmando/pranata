@@ -337,7 +337,9 @@ month](../infra/README.md#every-month) have the steps.
    month that will be closed, and close and send it. Restore the tagged backup
    onto a scratch VPS, as in [Rehearse a disaster
    restore](../infra/README.md#rehearse-a-disaster-restore) with staging in place
-   of the village and that snapshot's ID in place of `latest`, and follow [After
+   of the village. In the copy command put that snapshot's ID in place of
+   `--tag pranata latest`: restic refuses an ID together with a tag there. The
+   copy has a new ID, so restore `latest` from then on. Then follow [After
    restoring an older
    backup](../infra/README.md#after-restoring-an-older-backup). Every figure of
    the month agrees with the signed B.3.
