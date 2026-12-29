@@ -649,6 +649,31 @@ Open minors:
 - A sign-in that was remembered before the switch was turned on keeps its cookie until the 12 hours are over.
 - An audit change of a number is told by two missing values instead of by a mark of its own.
 
+Picked up by the R2-C plan (`docs/superpowers/plans/2026-12-27-r2-c-events-and-books.md`, see its table "Carry-over and open minors"); what it deferred again is in the next list.
+
+### Carry-over to R2-D
+
+What R2-C leaves to the plan of the public figures (R2-C plan and its reviews).
+
+- The stored figures (`apps/api/src/population/figures.rs`) are raw counts, also those of 1 to 4 people. Fold them by D-89 on the server, before anything leaves it.
+- Show the figures of the lock at once, and those of a month only once it is Sent. They are already stored when a month is closed, and are deleted when it is reopened.
+- Nothing in the population module purges the public cache yet. Locking, undoing the lock and sending a month have to, or the public pages stay behind.
+- The figures leave out Hamlets where nobody lives, people whose education or occupation is not known, and people without a birth date. So the parts can add up to less than the total; the page has to say so.
+- After the lock the Baseline no longer changes, but the undo removes it together with its figures: the public section and page disappear again.
+- A word that a newer release adds to a card list, or a new kind of change, reads as unknown in this release after a rollback, and a return of that person then loses it. Add none, or handle this first.
+- After restoring an older backup, a corrected sex or citizenship that was lost cannot be put back into its month, because it counts in the month in which it is typed (`infra/README.md`, "After restoring an older backup").
+
+Open minors:
+
+- One stored change that cannot be read fails the list of Peristiwa and every open month. When the open months cannot be computed, a month that does not exist answers 500 instead of 404.
+- The database does not refuse the INSERT of a change that already carries the stamp of a Sent month; the application never writes one.
+- The random test of the recap rarely reopens a month with a counted void; a test of its own covers that case.
+- B.2 and B.3 do not break very long words, such as a long name or birth place without a space.
+- A Temporary Stay's passport number that is also written in its notes is not masked there.
+- `load/residents.ts` dates its events by its own clock, not by the server's.
+- When a colleague locks the data during an import, the choices made in it are lost.
+- Still open from R2-B: two dates that count as 16 digits, the lost answer of a take-over, the empty template sheet, the cookie from before the switch, the audit mark of a changed number, and two wordings (the import report does not name the place of a head who is already recorded; the message about a number in a print title speaks of a column).
+
 ---
 
 ## Carry-over into R1 plans
