@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.13.0](https://github.com/dodoarmando/pranata/compare/v0.12.0...v0.13.0) (2026-12-29)
+
+
+### Features
+
+* **api:** fold the public figures so that nobody can be picked out ([0acbe35](https://github.com/dodoarmando/pranata/commit/0acbe35f026f142b9a4dd78f13b9a0ffacf34fd2))
+* **api:** publish the figures of the last Sent month ([0074aad](https://github.com/dodoarmando/pranata/commit/0074aaded2eb4ae2e146cc7a4f4118c706afa4dc))
+* **web:** add the population section to the home page ([714ea94](https://github.com/dodoarmando/pranata/commit/714ea94f3442cd8c5c3c1f0e2f4cd6af42ff0142))
+* **web:** say in the dialogs when figures become public ([161c3d1](https://github.com/dodoarmando/pranata/commit/161c3d11895045e627e22d328b5cff7f59942455))
+* **web:** show the population figures on the public site ([70c707a](https://github.com/dodoarmando/pranata/commit/70c707a47378acd47c124ae4786f86c84624ca44))
+
+
+### Bug Fixes
+
+* **web:** explain the withheld figures and promise less ([f8715f9](https://github.com/dodoarmando/pranata/commit/f8715f91ab20e7df2784d70c0ad379547dbcd955))
+* **web:** say exactly what a withheld figure means ([4f73871](https://github.com/dodoarmando/pranata/commit/4f7387175207d3aff51b8f2caaccad916a0c0a92))
+
+
+### Performance Improvements
+
+* **web:** keep only the shown figures in the home page ([5cdb3a3](https://github.com/dodoarmando/pranata/commit/5cdb3a308258237545d5280fce07bc5247bb7a74))
+
 ## [0.12.0](https://github.com/dodoarmando/pranata/compare/v0.11.0...v0.12.0) (2026-12-29)
 
 
