@@ -260,7 +260,7 @@ function Form({
 					draft={draft}
 					setDraft={setDraft}
 					rt={{}}
-					arrives
+					ofEmptied={() => "Keluarga itu dipakai lagi."}
 					errors={errors}
 					setError={setError}
 					lookup={lookup}

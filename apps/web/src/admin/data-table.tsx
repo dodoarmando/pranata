@@ -31,11 +31,14 @@ export function DataTable<Row>({
 	rows,
 	rowKey,
 	columns,
+	select,
 	menu,
 }: Readonly<{
 	rows: readonly Row[];
 	rowKey: (row: Row) => string;
 	columns: readonly DataColumn<Row>[];
+	// The checkbox that chooses the row, before everything else.
+	select?: (row: Row) => ReactNode;
 	// The row's menu, always in reach.
 	menu?: (row: Row, index: number) => ReactNode;
 }>) {
@@ -53,6 +56,11 @@ export function DataTable<Row>({
 						key={rowKey(row)}
 						className="relative flex items-start gap-2 py-3"
 					>
+						{select ? (
+							<div className="relative flex h-5 shrink-0 items-center pr-1">
+								{select(row)}
+							</div>
+						) : null}
 						<div className="grid min-w-0 flex-1 gap-2">
 							{title?.cell(row, index)}
 							<div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-muted-foreground empty:hidden">
@@ -85,6 +93,11 @@ export function DataTable<Row>({
 		<Table>
 			<TableHeader>
 				<TableRow>
+					{select ? (
+						<TableHead className="w-10">
+							<span className="sr-only">Pilih</span>
+						</TableHead>
+					) : null}
 					{columns.map((column) => (
 						<TableHead key={column.header} className={column.width}>
 							{column.header}
@@ -100,6 +113,7 @@ export function DataTable<Row>({
 			<TableBody>
 				{rows.map((row, index) => (
 					<TableRow key={rowKey(row)}>
+						{select ? <TableCell>{select(row)}</TableCell> : null}
 						{columns.map((column) => (
 							<TableCell key={column.header}>
 								{column.cell(row, index) ?? (

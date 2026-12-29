@@ -63,9 +63,11 @@ function wrongOf(error: ApiError): Record<string, string> {
 	if (wrong["header.happened_on"] === "invalid") {
 		wrong["header.happened_on"] = "before_birth";
 	}
-	if (wrong.members === "too_many_items") {
-		delete wrong.members;
-		wrong.family = "too_many_members";
+	for (const people of ["members", "movers"]) {
+		if (wrong[people] === "too_many_items") {
+			delete wrong[people];
+			wrong.family = "too_many_members";
+		}
 	}
 	return wrong;
 }

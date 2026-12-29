@@ -1,5 +1,6 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { ChevronDownIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import type { EventSearch } from "@/admin/population/event-search";
 import { useCanRecord } from "@/admin/population/use-can-change";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,10 @@ const FORMS = {
 	departure: {
 		label: "Kepindahan",
 		to: "/admin/kependudukan/peristiwa/kepindahan",
+	},
+	regroup: {
+		label: "Pisah atau gabung keluarga",
+		to: "/admin/kependudukan/peristiwa/pisah",
 	},
 } as const satisfies Record<string, { label: string; to: LinkProps["to"] }>;
 
@@ -42,9 +47,14 @@ export function RecordItems({
 
 /** "Catat perubahan", for whoever may, once the first data is locked. */
 export function RecordMenu(
-	props: Readonly<{ forms: readonly RecordForm[]; of?: EventSearch }>,
+	props: Readonly<{
+		forms: readonly RecordForm[];
+		of?: EventSearch;
+		/** More items, below the forms. */
+		children?: ReactNode;
+	}>,
 ) {
-	const { forms, of = {} } = props;
+	const { forms, of = {}, children } = props;
 	if (!useCanRecord() || forms.length === 0) return null;
 	return (
 		<DropdownMenu>
@@ -52,8 +62,9 @@ export function RecordMenu(
 				Catat perubahan
 				<ChevronDownIcon data-icon="inline-end" />
 			</DropdownMenuTrigger>
-			<DropdownMenuContent align="end" className="min-w-44">
+			<DropdownMenuContent align="end" className="min-w-56">
 				<RecordItems forms={forms} of={of} />
+				{children}
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);
