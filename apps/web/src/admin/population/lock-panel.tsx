@@ -36,7 +36,7 @@ export function LockPanel() {
 						Kunci data awal
 					</h2>
 					<p className="max-w-prose text-muted-foreground">
-						Kunci data setelah semua RT diperiksa. Sejak itu kelahiran,
+						Kunci data setelah semua RT diperiksa. Setelah dikunci, kelahiran,
 						kematian, dan perpindahan dicatat satu per satu, dan rekap bulanan
 						dimulai.
 					</p>

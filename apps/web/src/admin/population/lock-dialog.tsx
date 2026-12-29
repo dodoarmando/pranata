@@ -22,7 +22,7 @@ const EFFECTS = [
 	"Orang dan keluarga tidak dapat dihapus lagi.",
 	"Kelahiran, kematian, kedatangan, dan kepindahan dicatat sebagai peristiwa.",
 	"Data tidak dapat diimpor dari berkas lagi.",
-	"Penguncian hanya dapat dibatalkan selama belum ada peristiwa yang dicatat.",
+	"Penguncian hanya dapat dibatalkan selama belum ada perubahan apa pun yang dicatat, termasuk pindah RT dan perbaikan jenis kelamin atau kewarganegaraan. Setelah itu bulan pertama juga tidak dapat diganti.",
 ];
 
 /** Says what the lock changes, and asks for the first month (D-78). */
