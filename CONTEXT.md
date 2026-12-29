@@ -160,6 +160,10 @@ _Avoid_: Temporary Resident, visitor, guest, penduduk sementara (in code)
 The yearly book of Temporary Stays that are not voided, in order of arrival (Permendagri 47/2016 book B.4).
 _Avoid_: Buku penduduk sementara (in code), guest book
 
+**Public Figures**:
+The counts of the Baseline or of the last Sent Monthly Recap as the public site shows them, with small ones folded or hidden.
+_Avoid_: Statistics, demographics
+
 ### Website
 
 **Draft**:
