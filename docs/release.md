@@ -363,23 +363,31 @@ month](../infra/README.md#every-month) have the steps.
 R2-D is the release with the public population figures. Work through the items in
 order and record each result in its release pull request. The guide's section
 [The figures on the public site](../infra/README.md#the-figures-on-the-public-site)
-says what to expect.
+says what to expect. Item 1 is done on the release pull request before it is
+merged. The other items need the released images, so they come after the
+release; record their results in the same pull request.
 
 1. **CI is green, and two numbers are in the pull request:** the p95 of the page
    `population` from the `load` job, and the script size of `/penduduk` from the
    `e2e` job.
 2. **Staging was rebuilt on an encrypted home**, as item 3 of the R2-A checklist
    has it. This was left until all of R2 was built. Provision it with 0.12.0, so
-   that there is a release to roll back to.
+   that there is a release to roll back to. The demo seed of 0.12.0 locks the
+   village it fills, so for item 3 of the R2-B list, which needs an unlocked
+   one, [set the village up by
+   hand](../infra/README.md#a-staging-or-demo-installation).
 3. **This release was deployed to staging.**
 4. **The lists of R2-B, R2-C and this one were gone through, in that order.** The
    rollback in item 5 of the R2-C list returns to 0.12.0 here, not to 0.11.0:
    events and the recap keep working, and the public figures are gone until this
    release is deployed again.
-5. **The public figures work on staging.** They appear with the lock and vanish
-   with the undo. A month marked as sent changes them, and closing one does not.
-   With `pranata_resident_data: "off"` and `just provision staging` they are
-   hidden within five minutes; set `demo` again afterwards.
+5. **The public figures work on staging.** Look while going through the R2-C
+   list, as the undo is gone after its first event. The figures appear with the
+   lock and vanish with the undo in its item 3. In its item 8, closing the month
+   leaves them as they are and marking it sent changes them. At the end, set
+   `pranata_resident_data: "off"`, run `just provision staging` and [restart the
+   web server](../infra/README.md#switching-residents-off-again): the figures
+   are gone. Then set `demo` again and provision.
 6. **R2 is finished** ([section 7 of the R2
    design](superpowers/specs/2026-12-25-pranata-r2-population-design.md#7-plans-and-their-order))
    when the first village has locked its Baseline, has sent one Monthly Recap
