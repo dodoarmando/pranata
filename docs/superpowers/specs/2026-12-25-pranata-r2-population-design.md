@@ -1,7 +1,7 @@
 # Pranata R2 (Population) — Design
 
 - Date: 2026-12-25
-- Status: Approved on 2026-12-25. Amended the same day in plan R2-B, once Prodeskel's export had been looked at: import moves forward (sections 1, 2, 4.4 and 5, D-74, D-75, D-79, sections 7, 8, 10 and 11, Appendix B).
+- Status: Approved on 2026-12-25. Amended the same day in plan R2-B, once Prodeskel's export had been looked at: import moves forward (sections 1, 2, 4.4 and 5, D-74, D-75, D-79, sections 7, 8, 10 and 11, Appendix B). Amended on 2026-12-29 at the end of plan R2-C, where building it settled what was open or decided otherwise (sections 5 and 9, D-73, D-78, D-80 to D-82, D-86, D-88, D-90, D-92, D-94, Appendix A).
 - Scope: R2: residents and families, population events, the monthly recap, printed books and lists, public figures, and what protects all of it. Letters (R3) come after and read from these records.
 - Inputs: section 7 of `2026-11-24-pranata-r1-cms-design.md`, ADR 0005, the archived attempt (`pranata-archive`: `CONTEXT.md`, ADRs 0003 and 0004, `docs/research/`), and the brainstorming conversation of 2026-12-25.
 - Amends in `2026-11-24-pranata-r1-cms-design.md`: D-04, D-21, D-30, D-33, D-35, D-53, D-56, D-58 and the R2 row of section 7. Each is edited there by the PR that makes the change. Every other R1 decision (UI components, audit, tests, CI, budgets) applies to R2 as it stands.
@@ -113,7 +113,7 @@ The admin menu "Kependudukan":
 | Peristiwa | Record and look back at births, deaths, arrivals and departures |
 | Penduduk sementara | Temporary Stays |
 | Rekap bulanan | One line per month: open, closed for signing, or Sent |
-| Cetak buku dan daftar | B.1, B.2, B.4 and lists |
+| Cetak buku dan daftar | B.1 to B.4 and lists |
 
 The family screen while typing a village in:
 
@@ -240,7 +240,7 @@ The role hands the value to the API as `PRANATA_RESIDENT_DATA`. A database that 
 - **Split or join:** members of one or more Families form a new one (a marriage, a new family card) or join an existing one, each with their new relationship.
 - **Choose a head:** whenever the head dies, leaves or joins another Family and others stay, the same form asks who the head is now.
 
-None of them changes how many people the Village has; D-81 says how they show in the recap. Moves, splits and joins carry a date and are voided with a reason like events, the newest first. A correction counts on the day it is made. *Check:* tests per change and of the voids.
+None of them changes how many people the Village has; D-81 says how they show in the recap. Moves, splits and joins carry a date and are voided with a reason like events, the newest first, and D-80's rules on dates and voids hold for them too (amended 2026-12-29). A correction counts on the day it is made; when that day's month is closed or Sent, D-81 says where. *Check:* tests per change and of the voids.
 
 **D-74 The family card's own lists.** Religion, education, occupation, marital status and relationship are chosen from the lists on the family card (Dukcapil's), shipped with Pranata and not editable. They are stored as codes and printed in words, or in a book's own codes where the form has them (Appendix A). One value is Pranata's own, because Prodeskel does not tell the two apart: *Janda/Duda*, a marriage that ended by divorce or by death. Only an import sets it. It prints as JD or DD in B.1 and counts as incomplete until staff choose *Cerai Hidup* or *Cerai Mati*. *Check:* test of the mapping; a source note like `apps/api/data/SOURCE.md`.
 
@@ -263,7 +263,8 @@ None of them changes how many people the Village has; D-81 says how they show in
 - Locking makes the data the Baseline: people per Hamlet by citizenship and sex, and Families per Hamlet. It is the opening balance of the first Monthly Recap; the User chooses this month or the next as that first month.
 - It is refused, with a list of what to fix, while an RT with Families is not ticked, an active Family has no head, or someone's birth date or citizenship is missing. A missing NIK does not block.
 - It needs Sudo Mode.
-- It can be undone, with Sudo Mode, until the first change after it that D-81 counts. From then on never.
+- It can be undone, with Sudo Mode, until the first change after it. That is any event, Internal Move, split or join, also one inside a single Hamlet that no column of the recap shows, and any corrected sex or citizenship. From then on never: voiding that change does not bring the undo back. A month that was closed without any change bars it until that month is reopened. Other corrections and Temporary Stays do not end it, and the undo keeps the ticks of the RTs (amended 2026-12-29).
+- A person without a NIK, and an RT that changed since it was ticked, are shown as warnings (amended 2026-12-29).
 
 *Check:* a test per refusal, and of the undo.
 
@@ -305,14 +306,14 @@ What a problem does:
 
 | Event | Records besides the date |
 |---|---|
-| Birth | Family, name (may follow later), sex, birth place; the parents' names come from the Family |
+| Birth | Family, name (may follow later; until then "Belum bernama"), sex, birth place; the parents' names come from the Family |
 | Death | Resident, place |
 | Arrival | From where; a whole new Family at once, or people joining one |
 | Departure | To where; a whole Family at once, or some of its members |
 
-- The date is not in the future.
+- The date is not in the future. It is also not before an earlier recorded change that it builds on: nobody's place changes before it last changed, and nobody enters a Family before it came into being. The recap replays changes in the order in which they were recorded, so their dates have to follow it (amended 2026-12-29).
 - An Arrival finds someone who left earlier by their NIK and reopens their record. For someone recorded as dead it is refused and points to voiding the Death.
-- An event is never edited or deleted. A wrong one is voided with a reason, the newest of a Resident first, which puts back what it changed.
+- An event is never edited or deleted. A wrong one is voided with a reason, the newest of a Resident first, which puts back what it changed. The void is also refused while a later change relies on the Family that this one created, moved or used again; the answer names the change to void first. Someone whose Birth or first Arrival is voided stays in the database without their NIK and shows nowhere, so that the number is free for the right record (amended 2026-12-29).
 - Someone who turns out to be missing after the lock is recorded as an Arrival, and someone who should never have been there as a Departure, both marked "koreksi pencatatan".
 
 *Check:* tests per event, of the void order and of a return.
@@ -328,21 +329,21 @@ What a problem does:
 
 "Earlier" means the Baseline, or a month that is closed or Sent (D-82).
 
-- A change counts in the month of its date. When that month is closed or Sent, or lies before the first recap month, it counts in the first open month.
-- An open month is computed from the facts as they stand. A mistake that is voided or corrected before the month is closed leaves no trace in it: a girl typed as a boy and corrected two days later is one girl born. What an earlier month counted is never touched; it is put right by the opposite movement in the first open month.
+- A change counts in the month of its date. When that month is closed or Sent, or lies before the first recap month, it counts in the first open month. A corrected sex or citizenship has no date of its own and counts in the month in which it is made, or in the first open month if that is later. So a correction made in January counts in January, also while December is still open (amended 2026-12-29).
+- An open month is computed from the facts as they stand. A mistake that is voided or corrected before the month is closed leaves no trace in it: a girl typed as a boy and corrected two days later is one girl born. What an earlier month counted is never touched; it is put right by the opposite movement, for a void in the first open month and for a correction in the month of the rule above.
 - The number of Families has only an opening and a closing column. It follows Families that come into being, end, or move between Hamlets.
-- The Mutation Register of a month lists the events that month counts, births included, so that both books agree.
+- The Mutation Register of a month lists the events that month counts, births included, so that both books agree. It lists people who came into the Village or left it, and voids of that. Moves between Hamlets, and corrections of sex or citizenship, are only in the columns and notes of B.3, so *datang* and *pindah* there can be higher than the number of lines in B.2 (amended 2026-12-29).
 - The notes column explains in words everything beyond an ordinary event of that month: the real date of a late one, moves between Hamlets, corrections and voids. It names no person.
-- The screen compares the newest open month's closing with a count of active Residents. A difference is a defect: it is shown and logged as an error.
+- The screen compares the newest open month's closing with a count of active Residents. A difference is a defect: it is shown and logged as an error, and no month can be closed while it is there. When the recorded changes contradict each other so that a month cannot be computed, the open months show no figures, the same is logged, and recording goes on (amended 2026-12-29).
 
 *Check:* property test (D-91).
 
 **D-82 Closed for signing, final once sent.** The paper the village head signs must be what Pranata keeps, so a month passes through three states:
 - **Open.** Its figures follow the facts. A print of it says "KONSEP" on every page.
-- **Closed.** Possible once the month has ended and every earlier one is Sent. The recap, that month's Mutation Register and the figures of D-89 are stored together with both PDFs, and those PDFs are what is signed. If a mistake turns up at signing, the month can be reopened; it is then as if it had never been closed.
-- **Sent.** Recorded with the date the report went to the district and an optional note. It needs Sudo Mode, and nothing reopens the month.
+- **Closed.** Possible once the month has ended and every earlier one is Sent; the Baseline, stored as the month before the first, needs no sending. The recap, that month's Mutation Register and the figures of D-89 are stored together with both PDFs, and those PDFs are what is signed. If a mistake turns up at signing, the month can be reopened; it is then as if it had never been closed.
+- **Sent.** Recorded with the date the report went to the district and an optional note. It needs Sudo Mode, and nothing reopens the month. The request says which closing the User looked at, and is refused when the month was reopened and closed again since (amended 2026-12-29). The date is after the last day of the month and not in the future.
 
-Printing a closed or Sent month always gives the stored PDF. *Check:* tests of each step and refusal; a changed layout leaves a stored print as it was.
+The PDFs are stored in the database, so a backup never has the figures without them (amended 2026-12-29). Printing a closed or Sent month always gives the stored PDF. *Check:* tests of each step and refusal; a changed layout leaves a stored print as it was.
 
 **D-83 Temporary Stays.** Recorded apart from Residents, with the fields of B.4 and their host. The departure date is added later. A wrong one is voided with a reason. The identity number is treated like a NIK (D-68). They never count in a recap or a public figure. *Check:* test that the counts do not move.
 
@@ -354,7 +355,7 @@ Printing a closed or Sent month always gives the stored PDF. *Check:* tests of e
 
 **D-86 Books follow the official forms.**
 - Columns, headings and column numbers are those of Appendix A, kept as data, so that a new regulation changes a definition and not a program.
-- Each book carries the Village's name with district and regency, its period, and two signatures: "Mengetahui, Kepala Desa" and "Sekretaris Desa". The names come from the active Tenures, with Pj. or Plt.; the print dialog lets the User pick another Official.
+- Each book carries the Village's name with district and regency, its period, and two signatures: "Mengetahui, Kepala Desa" and "Sekretaris Desa". The names come from the active Tenures, with Pj. or Plt.; the print dialog lets the User pick another Official. The secretary has no kind of Position of their own: Pranata takes the first Position whose name begins with "Sekretaris" (amended 2026-12-29). The signers of B.2 and B.3 are chosen at closing.
 - Paper is F4 (215 × 330 mm) unless the User picks A4. Wide books are landscape. Every page has its number, the number of pages and the print date.
 - In B.1 one Family follows another. "Satu keluarga per halaman" is an option, since the form's instructions ask for it.
 
@@ -362,10 +363,11 @@ Printing a closed or Sent month always gives the stored PDF. *Check:* tests of e
 
 **D-87 Printing fits the small server.** One print is rendered at a time; others wait their turn. Every print is rendered in parts of at most 250 rows, which are then joined, because one large table needs more memory than the server can spare (ADR 0012). A Hamlet of 2,000 Residents prints as B.1 within 20 seconds and adds at most 300 MB to the API's memory. R2-B starts by measuring this on the R1 server size, before any layout is written. *Check:* a timed test in CI job `perf`.
 
-**D-88 Prints leave a trace.** Each print about people writes an Audit Entry: which one, its filter, whether it held full numbers, and which Residents were in it. The last part is there from the first print on, because the Audit Log cannot be completed afterwards. B.1, B.4, the print of D-94 and lists printed with "Sertakan NIK" hold them; they need `resident.sensitive` and Sudo Mode. *Check:* tests.
+**D-88 Prints leave a trace.** Each print about people writes an Audit Entry: which one, its filter, whether it held full numbers, and which Residents were in it. The last part is there from the first print on, because the Audit Log cannot be completed afterwards. For the same reason the entry of B.4, whose people are no Residents, lists the Temporary Stays that were in it (amended 2026-12-29). B.1, B.4, the print of D-94 and lists printed with "Sertakan NIK" hold them; they need `resident.sensitive` and Sudo Mode. *Check:* tests.
 
 **D-94 One resident's data, when they ask.** "Data dan riwayat warga" prints every field of D-63 for one Resident with full numbers, their address and relationship, their events and moves, and what was done with their data: recorded, changed, revealed or printed, each with its date and time. It answers a request under UU 27/2022 art. 32, which is due within 3×24 hours.
 - It shows the Role of the User who acted, not their name; the Audit Log has the name.
+- It has two tables: "Peristiwa dan perpindahan", what happened to the person, and "Riwayat penggunaan data", what the office did with their data. An event that was voided stays in the first with that mark, and one marked "koreksi pencatatan" (D-80) says so, since nobody came or left. After a void or a late record the two tables can differ, and should (amended 2026-12-29).
 - It leaves out the other members of the Family, whose data is their own.
 - Checking who asks, and for whom a parent may ask, is the office's work. The checklist of D-66 says so.
 
@@ -384,11 +386,11 @@ Printing a closed or Sent month always gives the stored PDF. *Check:* tests of e
 
 ### 6.8 Quality and records
 
-**D-90 Demo residents.** `just seed demo` and the e2e seed add synthetic residents: invented names, and numbers that start with 99, which no province has. The demo seed also locks the Baseline and fills an open month with every kind of event and move. The e2e seed stays unlocked, because its first specs type, import and delete Families; a later Playwright project locks it. A Sent month cannot be seeded, because a month has to end first; tests with a fixed clock cover it. Both seeds need `demo` (D-65). *Check:* seed test.
+**D-90 Demo residents.** `just seed demo` and the e2e seed add synthetic residents: invented names, and numbers that start with 99, which no province has. The demo seed also locks the Baseline and fills an open month with every kind of event and move. The e2e seed stays unlocked, because its first specs type, import and delete Families; a later Playwright project locks it. For the compatibility test, `load/lock.sh` locks it and records every kind of change, so that the previous release is tried on a locked Baseline (amended 2026-12-29). A Sent month cannot be seeded, because a month has to end first; tests with a fixed clock cover it. Both seeds need `demo` (D-65). *Check:* seed test.
 
 **D-91 Proven sums.** The rules of D-72, D-73, D-78, D-80 to D-83 and D-89 are written test-first (D-39). A property test plays random sequences of events, moves, splits, corrections, voids, closings, reopenings and sendings under a fixed clock, and checks that every row balances, that every month opens where the last one closed, that a closed or Sent month never changes, that reopening leaves no trace, and that the newest closing equals a count of active Residents. *Check:* CI job `test`.
 
-**D-92 Kept for good.** After the lock the database lets the application delete no Resident, Family, event, stay or recap. A resident's request to delete is answered by correcting the record. The Retention Schedule and Destruction, listed under R2 in the R1 spec, move to R3: letters are the first records that may ever be destroyed. *Check:* test that a delete fails for the app role after the lock.
+**D-92 Kept for good.** After the lock the database lets the application delete no Resident, Family, event, stay or Sent recap, and not the Baseline once anything was recorded. A month that is only closed is deleted when it is reopened (D-82; amended 2026-12-29). A resident's request to delete is answered by correcting the record. The Retention Schedule and Destruction, listed under R2 in the R1 spec, move to R3: letters are the first records that may ever be destroyed. *Check:* test that a delete fails for the app role after the lock.
 
 **D-93 Strict traceability per release.** `check-trace-strict` takes the release it judges, so that R1's gate (item 1 of the checklist in `docs/release.md`) stays green while R2's later plans are unwritten. Until R2-A brings this, the strict check fails wherever this document is present. *Check:* tests of `tools/trace`.
 
@@ -421,6 +423,8 @@ Each plan ends in a release that can be deployed on its own.
 `rust_xlsxwriter`, which the R1 spec kept in reserve, is not needed.
 
 ## 9. Left to the builder
+
+Plan R2-C settled three of these (2026-12-29). Changes are stored as one table of dated changes, each with what it did, and the recap is computed from them; the plan explains the rules. Stored PDFs live in the database. A void that would leave a Family without a head, or with two, asks for the relationships.
 
 - How recorded changes are stored behind D-81 (one ledger, or derived from events and moves), as long as the rules and the property test hold.
 - Table, column and endpoint names, following `CONTEXT.md` and the patterns of the existing modules (typed IDs, stale-write check, Audit Entry in the same transaction).
@@ -456,9 +460,9 @@ The maintainer chose the order (population before letters), approach A of 4.1, t
 
 ## Appendix A. Columns of the books
 
-From the annex of Permendagri 47/2016, as transcribed in the archive's `docs/research/village-regulations.md`. Compare with the annex itself before a layout is final; its pages are scans (<https://peraturan.go.id/files/bn1100-2016.pdf>).
+From the annex of Permendagri 47/2016, as transcribed in the archive's `docs/research/village-regulations.md`. Compare with the annex itself before a layout is final; its pages are scans (<https://peraturan.go.id/files/bn1100-2016.pdf>). Plan R2-C compared the columns with a copy of the annex on another village's website, and they agree; that scan could not be reached, so the R2-C checklist in `docs/release.md` still asks for it (amended 2026-12-29).
 
-**B.1 Buku Induk Penduduk**, 16 columns: 1 *nomor urut*; 2 *nama lengkap/panggilan*; 3 *jenis kelamin* (L, P); 4 *status perkawinan* (K married, BK not married, JD widow or divorced woman, DD widower or divorced man); 5 *tempat lahir*; 6 *tanggal lahir*; 7 *agama*; 8 *pendidikan terakhir*; 9 *pekerjaan*; 10 *dapat membaca huruf* (L Latin, D regional, A Arabic, AL, AD, ALD); 11 *kewarganegaraan*; 12 *alamat lengkap*; 13 *kedudukan dalam keluarga* (KK head, Ist wife, AK child, AA adopted child, Pemb helper; others in words); 14 *NIK*; 15 *nomor KK*; 16 *keterangan*.
+**B.1 Buku Induk Penduduk**, 16 columns: 1 *nomor urut*; 2 *nama lengkap/panggilan*; 3 *jenis kelamin* (L, P); 4 *status perkawinan* (K married, BK not married, JD widow or divorced woman, DD widower or divorced man); 5 *tempat lahir*; 6 *tanggal lahir*; 7 *agama*; 8 *pendidikan terakhir*; 9 *pekerjaan*; 10 *dapat membaca huruf* (L Latin, D regional, A Arabic, AL, AD, ALD); 11 *kewarganegaraan*; 12 *alamat lengkap*; 13 *kedudukan dalam keluarga* (KK head, Ist wife, AK child, AA adopted child, Pemb helper; others in words; AA is never printed, because the family card's list (D-74) has no word for an adopted child, who is recorded as a child; amended 2026-12-29); 14 *NIK*; 15 *nomor KK*; 16 *keterangan*.
 
 **B.2 Buku Mutasi Penduduk Desa**, per month, 13 columns: 1 number; 2 name; 3 birth place; 4 birth date; 5 sex; 6 citizenship; additions: 7 *datang dari*, 8 date; removals: 9 *pindah ke*, 10 date of the move, 11 place of death, 12 date of death; 13 notes.
 
@@ -474,7 +478,7 @@ From the annex of Permendagri 47/2016, as transcribed in the archive's `docs/res
 | 18–21 | *Meninggal*: the same four |
 | 22–25 | *Pindah*: the same four |
 | 26–29 | Closing: the same four |
-| 30–32 | Closing: heads of family, members, people (32 = 30 + 31) |
+| 30–32 | Closing: heads of family, members, people (32 = 30 + 31). The annex prints "(31+32)" over column 32, a slip; the book prints "(30+31)", as the annex's own instructions say (amended 2026-12-29) |
 | 33 | Notes |
 
 **B.4 Buku Penduduk Sementara**, per year, 15 columns: 1 number; 2 name; 3–4 sex (L, P); 5 identity number or document; 6 birth place and date, or age; 7 occupation; 8 *kebangsaan*; 9 *keturunan* (country of origin); 10 arrived from; 11 purpose; 12 name and address of the host; 13 arrival date; 14 departure date; 15 notes.
