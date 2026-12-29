@@ -26,3 +26,14 @@ it("says in words how far a month is", () => {
 		"Terkirim 05-01-2027",
 	);
 });
+
+// The print dialog has no room for the whole words on a phone.
+it("has a short word for each state", () => {
+	const short = (change: Partial<MonthLine>) => monthStatus(line(change)).short;
+	expect(short({})).toBe("berjalan");
+	expect(short({ ended: true })).toBe("belum ditutup");
+	expect(short({ ended: true, state: "closed" })).toBe("belum dikirim");
+	expect(short({ ended: true, state: "sent", sent_on: "2027-01-05" })).toBe(
+		"terkirim",
+	);
+});

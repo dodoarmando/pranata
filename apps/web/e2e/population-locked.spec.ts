@@ -105,6 +105,59 @@ const monthName = (firstDay: string) =>
 		timeZone: "UTC",
 	});
 
+// As when the User comes back to the tab, which reads the screen's data again.
+const comeBack = (page: Page) =>
+	page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+
+// The API's own answer is tested there; another User would be one more sign-in
+// than a run has.
+const onlyReading = (page: Page) =>
+	page.route("**/api/auth/me", async (route) => {
+		const response = await route.fetch();
+		const json = (await response.json()) as SessionInfo;
+		json.user.permissions = ["resident.read"];
+		await route.fulfill({ response, json });
+	});
+
+/** The dialog of the lock, with a month chosen. */
+async function askToLock(page: Page, month: string): Promise<Locator> {
+	await page.goto(DATA);
+	await page.getByRole("button", { name: "Kunci data awal" }).click();
+	const ask = page.getByRole("dialog", { name: "Kunci data awal?" });
+	await ask.getByLabel("Bulan pertama yang direkap").selectOption(month);
+	return ask;
+}
+
+// Escape and the X while a request is on its way, then an answer that is lost.
+async function staysWhileSending(
+	page: Page,
+	url: string,
+	ask: Locator,
+	send: Locator,
+): Promise<void> {
+	let answer = () => {};
+	const answered = new Promise<void>((resolve) => {
+		answer = resolve;
+	});
+	await page.route(
+		`**${url}`,
+		async (route) => {
+			await answered;
+			await route.abort();
+		},
+		{ times: 1 },
+	);
+	await send.click();
+	await expect(send).toBeDisabled();
+	await page.keyboard.press("Escape");
+	await ask.getByRole("button", { name: "Tutup", exact: true }).last().click();
+	await expect(ask).toBeVisible();
+	answer();
+	await expect(ask.getByRole("alert")).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(ask).toHaveCount(0);
+}
+
 async function passes(page: Page, what: string): Promise<void> {
 	await expect(page.locator('[data-slot="skeleton"]')).toHaveCount(0);
 	expect((await analyzeAxe(page)).violations, what).toEqual([]);
@@ -194,9 +247,159 @@ test("before the lock the books of a month say when they come", async ({
 	await expect(
 		page.getByRole("button", { name: "Cetak buku induk" }),
 	).toBeVisible();
-	// There is no month yet.
+});
+
+test("before the lock Rekap bulanan leads to Data awal", async ({ page }) => {
+	const api = await arrange(page.request);
+	await unlocked(api);
 	await page.goto(MONTHS);
 	await expect(page).toHaveURL(new RegExp(`${DATA}$`));
+});
+
+test("a User who may only read is not offered the lock", async ({ page }) => {
+	const api = await arrange(page.request);
+	await readyToLock(api);
+	await onlyReading(page);
+	await page.goto(DATA);
+	await expect(page.getByRole("table").first()).toBeVisible();
+	await expect(
+		page.getByRole("region", { name: "Kunci data awal" }),
+	).toHaveCount(0);
+	await expect(
+		page.getByRole("button", { name: "Kunci data awal" }),
+	).toHaveCount(0);
+});
+
+test("a status or a check that does not come says so", async ({ page }) => {
+	const api = await arrange(page.request);
+	await readyToLock(api);
+	const status = `**${getGetPopulationStatusUrl()}`;
+	await page.route(status, (route) => route.abort());
+	await page.goto(DATA);
+	const failed = page
+		.getByRole("alert")
+		.filter({ hasText: "Status penguncian data gagal dimuat." });
+	await expect(failed).toBeVisible();
+	await page.unroute(status);
+	await failed.getByRole("button", { name: "Coba lagi" }).click();
+	const panel = page.getByRole("region", { name: "Kunci data awal" });
+	const lock = panel.getByRole("button", { name: "Kunci data awal" });
+	await expect(lock).toBeVisible();
+	await expect(failed).toHaveCount(0);
+
+	// The old answer stands, and is marked as old.
+	const check = `**${getGetLockCheckUrl()}`;
+	await page.route(check, (route) => route.abort());
+	await comeBack(page);
+	await expect(panel.getByRole("alert")).toContainText("gagal dimuat ulang");
+	await expect(lock).toBeVisible();
+	await page.unroute(check);
+	await panel.getByRole("button", { name: "Muat ulang" }).click();
+	await expect(panel.getByRole("alert")).toHaveCount(0);
+});
+
+test("the dialog of the lock stays while its request runs", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	const { first_months } = await readyToLock(api);
+	const ask = await askToLock(page, first_months[0] ?? "");
+	await staysWhileSending(
+		page,
+		getLockBaselineUrl(),
+		ask,
+		ask.getByRole("button", { name: /^(Kunci data awal|Mengunci…)$/ }),
+	);
+	expect((await statusOf(api)).locked).toBe(false);
+});
+
+test("a colleague who locked first is not taken for oneself", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	await unlocked(api);
+	const rt = await anRt(api);
+	await aWholeFamily(api, rt.id, `Sutrisno ${tag()}`);
+	const { first_months } = await readyToLock(api);
+	const [thisMonth = "", nextMonth = ""] = first_months;
+	const ask = await askToLock(page, nextMonth);
+	await api.sudo(ADMINISTRATORS.village.password);
+	await api.post(getLockBaselineUrl(), { first_month: thisMonth });
+	await ask.getByRole("button", { name: "Kunci data awal" }).click();
+	await expect(page).toHaveURL(new RegExp(`${MONTHS}$`));
+	await expect(
+		page.getByText(
+			`Data awal sudah dikunci orang lain. Bulan pertama: ${monthName(thisMonth)}.`,
+		),
+	).toBeVisible();
+	await expect(
+		page.getByText("Data awal sudah dikunci.", { exact: true }),
+	).toHaveCount(0);
+});
+
+test("a lock whose answer was lost succeeds on the next press", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	await unlocked(api);
+	const rt = await anRt(api);
+	await aWholeFamily(api, rt.id, `Sutrisno ${tag()}`);
+	const { first_months } = await readyToLock(api);
+	const ask = await askToLock(page, first_months[0] ?? "");
+	await api.sudo(ADMINISTRATORS.village.password);
+	await page.route(
+		`**${getLockBaselineUrl()}`,
+		async (route) => {
+			await route.fetch();
+			await route.abort();
+		},
+		{ times: 1 },
+	);
+	// The line is so bad that the screen cannot look for itself either.
+	const status = `**${getGetPopulationStatusUrl()}`;
+	await page.route(status, (route) => route.abort());
+	const send = ask.getByRole("button", { name: "Kunci data awal" });
+	await send.click();
+	await expect(ask.getByRole("alert")).toBeVisible();
+	await page.unroute(status);
+	await send.click();
+	await expect(page).toHaveURL(new RegExp(`${MONTHS}$`));
+	await expect(
+		page.getByText("Data awal sudah dikunci.", { exact: true }),
+	).toBeVisible();
+});
+
+test("an open page follows a colleague who locks or undoes the lock", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	await unlocked(api);
+	const rt = await anRt(api);
+	await aWholeFamily(api, rt.id, `Sutrisno ${tag()}`);
+	const { first_months } = await readyToLock(api);
+	const lock = async () => {
+		await api.sudo(ADMINISTRATORS.village.password);
+		await api.post(getLockBaselineUrl(), { first_month: first_months[0] });
+	};
+	await page.goto(DATA);
+	await expect(menuOf(page)).toHaveText(["Data awal"]);
+	await lock();
+	await comeBack(page);
+	await expect(page).toHaveURL(new RegExp(`${MONTHS}$`));
+	await expect(menuOf(page)).toHaveText(["Rekap bulanan"]);
+
+	await expect(page.getByRole("table")).toBeVisible();
+	await unlocked(api);
+	await comeBack(page);
+	await expect(page).toHaveURL(new RegExp(`${DATA}$`));
+	await expect(menuOf(page)).toHaveText(["Data awal"]);
+
+	await page.goto(BOOKS);
+	const mutations = page.getByRole("button", { name: "Cetak buku mutasi" });
+	await expect(mutations).toHaveCount(0);
+	await lock();
+	await comeBack(page);
+	await expect(mutations).toBeVisible();
 });
 
 test("the data is locked, and the menu changes without a reload", async ({
@@ -273,7 +476,9 @@ test("a Family's RT leads to the Families of that RT", async ({ page }) => {
 	const family = await aWholeFamily(api, rt.id, name);
 	await locked(api);
 	await page.goto(`/admin/kependudukan/keluarga/${family.id}`);
-	await page.getByRole("link", { name: rt.label }).click();
+	// Not a link: a new tab would not know which RT was meant.
+	await expect(page.getByRole("link", { name: rt.label })).toHaveCount(0);
+	await page.getByRole("button", { name: rt.label }).click();
 	await expect(
 		page.getByRole("heading", { level: 1, name: "Keluarga" }),
 	).toBeVisible();
@@ -304,6 +509,14 @@ test("Rekap bulanan lists the months, and the lock is undone there", async ({
 	await ask.getByRole("button", { name: "Tutup" }).first().click();
 	await expect(ask).toHaveCount(0);
 	expect((await statusOf(api)).locked).toBe(true);
+
+	await undo.click();
+	await staysWhileSending(
+		page,
+		getUndoLockUrl(),
+		ask,
+		ask.getByRole("button", { name: /^(Batalkan penguncian|Membatalkan…)$/ }),
+	);
 
 	await undo.click();
 	await requireSudoOnce(page, getUndoLockUrl());
@@ -392,25 +605,55 @@ test("every book is printed from one page", async ({ page }) => {
 	await expect(page).toHaveURL(/\/kependudukan\/penduduk$/);
 });
 
+test("the state of a month is not cut off on a phone", async ({ page }) => {
+	const api = await arrange(page.request);
+	await locked(api);
+	await page.setViewportSize({ width: 360, height: 800 });
+	await page.goto(BOOKS);
+	await page.getByRole("button", { name: "Cetak buku rekapitulasi" }).click();
+	const month = page
+		.getByRole("dialog", { name: "Cetak buku rekapitulasi" })
+		.getByLabel("Bulan");
+	// The longest month, with what is shown and with the other states.
+	const tooWide = await month.evaluate((select: HTMLSelectElement) => {
+		const style = getComputedStyle(select);
+		const pen = document.createElement("canvas").getContext("2d");
+		if (!pen) return ["no canvas"];
+		pen.font = style.font;
+		const room =
+			select.clientWidth -
+			Number.parseFloat(style.paddingLeft) -
+			Number.parseFloat(style.paddingRight);
+		const shown = select.selectedOptions[0]?.text ?? "";
+		return [
+			shown.replace(/^\S+ \d{4}/, "September 2026"),
+			"September 2026 (belum ditutup)",
+			"September 2026 (belum dikirim)",
+		].filter((text) => pen.measureText(text).width > room);
+	});
+	expect(tooWide).toEqual([]);
+});
+
 test("without the numbers' Permission, their books are not offered", async ({
 	page,
 }) => {
 	const api = await arrange(page.request);
 	await locked(api);
-	// The API's own answer is tested there; another User would be one more
-	// sign-in than a run has.
-	await page.route("**/api/auth/me", async (route) => {
-		const response = await route.fetch();
-		const json = (await response.json()) as SessionInfo;
-		json.user.permissions = ["resident.read"];
-		await route.fulfill({ response, json });
-	});
+	await onlyReading(page);
 	await page.goto(BOOKS);
 	await expect(
 		page.getByRole("button", { name: "Cetak buku mutasi" }),
 	).toBeVisible();
 	await expect(page.getByText("Buku induk penduduk")).toHaveCount(0);
 	await expect(page.getByText("Buku penduduk sementara")).toHaveCount(0);
+});
+
+test("a User who may only read is not offered the undo of the lock", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	await locked(api);
+	await onlyReading(page);
 	await page.goto(MONTHS);
 	await expect(page.getByRole("table")).toBeVisible();
 	await expect(
@@ -441,12 +684,21 @@ test("a list of months that does not come says so", async ({ page }) => {
 
 test("the first event makes the lock final", async ({ page }) => {
 	const api = await arrange(page.request);
+	const undo = page.getByRole("button", { name: "Batalkan penguncian" });
+	const final = { locked: true, can_undo: false };
+	// A retry can find the event of the earlier attempt, and nothing undoes that.
+	const before = await statusOf(api);
+	if (before.locked && !before.can_undo) {
+		await page.goto(MONTHS);
+		await expect(page.getByRole("table")).toBeVisible();
+		await expect(undo).toHaveCount(0);
+		return;
+	}
 	await unlocked(api);
 	const rt = await anRt(api);
 	const family = await aWholeFamily(api, rt.id, `Sutrisno ${tag()}`);
 	await locked(api);
 	await page.goto(MONTHS);
-	const undo = page.getByRole("button", { name: "Batalkan penguncian" });
 	await undo.click();
 	await api.post(getRecordDeathUrl(), {
 		header: {
@@ -466,5 +718,5 @@ test("the first event makes the lock final", async ({ page }) => {
 	);
 	await ask.getByRole("button", { name: "Tutup" }).first().click();
 	await expect(undo).toHaveCount(0);
-	expect(await statusOf(api)).toMatchObject({ locked: true, can_undo: false });
+	expect(await statusOf(api)).toMatchObject(final);
 });
