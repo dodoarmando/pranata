@@ -46,6 +46,7 @@ import { Route as AdminKependudukanPeristiwaKematianRouteImport } from './admin-
 import { Route as AdminKependudukanPeristiwaKepindahanRouteImport } from './admin-routes/admin/kependudukan/peristiwa/kepindahan'
 import { Route as AdminKependudukanPeristiwaPisahRouteImport } from './admin-routes/admin/kependudukan/peristiwa/pisah'
 import { Route as AdminKependudukanRekapIndexRouteImport } from './admin-routes/admin/kependudukan/rekap/index'
+import { Route as AdminKependudukanRekapMonthRouteImport } from './admin-routes/admin/kependudukan/rekap/$month'
 import { Route as AdminSitusAgendaIndexRouteImport } from './admin-routes/admin/situs/agenda/index'
 import { Route as AdminSitusAgendaIdRouteImport } from './admin-routes/admin/situs/agenda/$id'
 import { Route as AdminSitusAgendaBaruRouteImport } from './admin-routes/admin/situs/agenda/baru'
@@ -265,6 +266,12 @@ const AdminKependudukanRekapIndexRoute =
     path: '/kependudukan/rekap/',
     getParentRoute: () => AdminRouteRoute,
   } as any)
+const AdminKependudukanRekapMonthRoute =
+  AdminKependudukanRekapMonthRouteImport.update({
+    id: '/kependudukan/rekap/$month',
+    path: '/kependudukan/rekap/$month',
+    getParentRoute: () => AdminRouteRoute,
+  } as any)
 const AdminSitusAgendaIndexRoute = AdminSitusAgendaIndexRouteImport.update({
   id: '/situs/agenda/',
   path: '/situs/agenda/',
@@ -399,6 +406,7 @@ export interface FileRoutesByFullPath {
   '/admin/kependudukan/peristiwa/kematian': typeof AdminKependudukanPeristiwaKematianRoute
   '/admin/kependudukan/peristiwa/kepindahan': typeof AdminKependudukanPeristiwaKepindahanRoute
   '/admin/kependudukan/peristiwa/pisah': typeof AdminKependudukanPeristiwaPisahRoute
+  '/admin/kependudukan/rekap/$month': typeof AdminKependudukanRekapMonthRoute
   '/admin/situs/agenda/$id': typeof AdminSitusAgendaIdRoute
   '/admin/situs/agenda/baru': typeof AdminSitusAgendaBaruRoute
   '/admin/situs/berita/$id': typeof AdminSitusBeritaIdRoute
@@ -456,6 +464,7 @@ export interface FileRoutesByTo {
   '/admin/kependudukan/peristiwa/kematian': typeof AdminKependudukanPeristiwaKematianRoute
   '/admin/kependudukan/peristiwa/kepindahan': typeof AdminKependudukanPeristiwaKepindahanRoute
   '/admin/kependudukan/peristiwa/pisah': typeof AdminKependudukanPeristiwaPisahRoute
+  '/admin/kependudukan/rekap/$month': typeof AdminKependudukanRekapMonthRoute
   '/admin/situs/agenda/$id': typeof AdminSitusAgendaIdRoute
   '/admin/situs/agenda/baru': typeof AdminSitusAgendaBaruRoute
   '/admin/situs/berita/$id': typeof AdminSitusBeritaIdRoute
@@ -515,6 +524,7 @@ export interface FileRoutesById {
   '/admin/kependudukan/peristiwa/kematian': typeof AdminKependudukanPeristiwaKematianRoute
   '/admin/kependudukan/peristiwa/kepindahan': typeof AdminKependudukanPeristiwaKepindahanRoute
   '/admin/kependudukan/peristiwa/pisah': typeof AdminKependudukanPeristiwaPisahRoute
+  '/admin/kependudukan/rekap/$month': typeof AdminKependudukanRekapMonthRoute
   '/admin/situs/agenda/$id': typeof AdminSitusAgendaIdRoute
   '/admin/situs/agenda/baru': typeof AdminSitusAgendaBaruRoute
   '/admin/situs/berita/$id': typeof AdminSitusBeritaIdRoute
@@ -575,6 +585,7 @@ export interface FileRouteTypes {
     | '/admin/kependudukan/peristiwa/kematian'
     | '/admin/kependudukan/peristiwa/kepindahan'
     | '/admin/kependudukan/peristiwa/pisah'
+    | '/admin/kependudukan/rekap/$month'
     | '/admin/situs/agenda/$id'
     | '/admin/situs/agenda/baru'
     | '/admin/situs/berita/$id'
@@ -632,6 +643,7 @@ export interface FileRouteTypes {
     | '/admin/kependudukan/peristiwa/kematian'
     | '/admin/kependudukan/peristiwa/kepindahan'
     | '/admin/kependudukan/peristiwa/pisah'
+    | '/admin/kependudukan/rekap/$month'
     | '/admin/situs/agenda/$id'
     | '/admin/situs/agenda/baru'
     | '/admin/situs/berita/$id'
@@ -690,6 +702,7 @@ export interface FileRouteTypes {
     | '/admin/kependudukan/peristiwa/kematian'
     | '/admin/kependudukan/peristiwa/kepindahan'
     | '/admin/kependudukan/peristiwa/pisah'
+    | '/admin/kependudukan/rekap/$month'
     | '/admin/situs/agenda/$id'
     | '/admin/situs/agenda/baru'
     | '/admin/situs/berita/$id'
@@ -984,6 +997,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminKependudukanRekapIndexRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/kependudukan/rekap/$month': {
+      id: '/admin/kependudukan/rekap/$month'
+      path: '/kependudukan/rekap/$month'
+      fullPath: '/admin/kependudukan/rekap/$month'
+      preLoaderRoute: typeof AdminKependudukanRekapMonthRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/admin/situs/agenda/': {
       id: '/admin/situs/agenda/'
       path: '/situs/agenda'
@@ -1149,6 +1169,7 @@ interface AdminRouteRouteChildren {
   AdminKependudukanPeristiwaKematianRoute: typeof AdminKependudukanPeristiwaKematianRoute
   AdminKependudukanPeristiwaKepindahanRoute: typeof AdminKependudukanPeristiwaKepindahanRoute
   AdminKependudukanPeristiwaPisahRoute: typeof AdminKependudukanPeristiwaPisahRoute
+  AdminKependudukanRekapMonthRoute: typeof AdminKependudukanRekapMonthRoute
   AdminSitusAgendaIdRoute: typeof AdminSitusAgendaIdRoute
   AdminSitusAgendaBaruRoute: typeof AdminSitusAgendaBaruRoute
   AdminSitusBeritaIdRoute: typeof AdminSitusBeritaIdRoute
@@ -1209,6 +1230,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminKependudukanPeristiwaKepindahanRoute:
     AdminKependudukanPeristiwaKepindahanRoute,
   AdminKependudukanPeristiwaPisahRoute: AdminKependudukanPeristiwaPisahRoute,
+  AdminKependudukanRekapMonthRoute: AdminKependudukanRekapMonthRoute,
   AdminSitusAgendaIdRoute: AdminSitusAgendaIdRoute,
   AdminSitusAgendaBaruRoute: AdminSitusAgendaBaruRoute,
   AdminSitusBeritaIdRoute: AdminSitusBeritaIdRoute,

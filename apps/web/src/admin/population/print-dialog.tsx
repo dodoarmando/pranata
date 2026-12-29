@@ -2,6 +2,10 @@ import { useMutation } from "@tanstack/react-query";
 import { ExternalLinkIcon, PrinterIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { actionMessage } from "@/admin/government/error-message";
+import {
+	type SignerIds,
+	useSignerFields,
+} from "@/admin/population/signer-fields";
 import { SudoCancelled } from "@/admin/sudo-retry";
 import type { Paper } from "@/api/generated/model";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -20,6 +24,36 @@ const PAPERS: { value: Paper; label: string }[] = [
 	{ value: "f4", label: "F4 (21,5 × 33 cm)" },
 	{ value: "a4", label: "A4 (21 × 29,7 cm)" },
 ];
+
+export function PaperField({
+	id,
+	value,
+	disabled,
+	onChange,
+}: Readonly<{
+	id: string;
+	value: Paper;
+	disabled: boolean;
+	onChange: (paper: Paper) => void;
+}>) {
+	return (
+		<Field>
+			<FieldLabel htmlFor={id}>Kertas</FieldLabel>
+			<NativeSelect
+				id={id}
+				value={value}
+				disabled={disabled}
+				onChange={(event) => onChange(event.target.value as Paper)}
+			>
+				{PAPERS.map(({ value, label }) => (
+					<option key={value} value={value}>
+						{label}
+					</option>
+				))}
+			</NativeSelect>
+		</Field>
+	);
+}
 
 // An address for the PDF, which only this tab knows and which dies with the
 // dialog.
@@ -48,18 +82,22 @@ export interface PrintForm {
 }
 
 /**
- * A button that asks for the paper, has the PDF made, and then links to it.
- * A link, because a browser blocks a window that opens after a wait.
+ * A button that asks for the paper, and for a book for its signers, has the PDF
+ * made, and then links to it. A link, because a browser blocks a window that
+ * opens after a wait.
  */
 export function PrintButton({
 	label,
 	print,
+	asks = "paper",
 	note,
 	children,
 	onClose,
 }: Readonly<{
 	label: string;
-	print: (paper: Paper) => Promise<Blob>;
+	print: (paper: Paper, signers: SignerIds) => Promise<Blob>;
+	/** A book is signed; of a stored one nothing can be chosen any more. */
+	asks?: "nothing" | "paper" | "paper and signers";
 	/** What the User has to know before they print. */
 	note?: string;
 	/** What else the print asks for, above the paper. */
@@ -69,11 +107,16 @@ export function PrintButton({
 	const [open, setOpen] = useState(false);
 	const [paper, setPaper] = useState<Paper>("f4");
 	const pdf = useMutation({
-		mutationFn: print,
+		mutationFn: () => print(paper, signers.ids ?? {}),
 		// Offline it fails at once, instead of waiting without a word.
 		networkMode: "always",
 		// It holds people's data: nothing keeps it once the dialog is closed.
 		gcTime: 0,
+	});
+	const signers = useSignerFields({
+		enabled: open && asks === "paper and signers",
+		disabled: pdf.isPending,
+		onChange: () => pdf.reset(),
 	});
 	const url = useBlobUrl(open ? pdf.data : undefined);
 	// A User who closes the Sudo dialog changed their mind: nothing failed.
@@ -95,12 +138,12 @@ export function PrintButton({
 				open={open}
 				onOpenChange={(next) => (next ? setOpen(true) : close())}
 			>
-				<DialogContent>
+				<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
 					<form
 						className="grid gap-4"
 						onSubmit={(event) => {
 							event.preventDefault();
-							if (!pdf.isPending && !url) pdf.mutate(paper);
+							if (!pdf.isPending && !url && signers.ids) pdf.mutate();
 						}}
 					>
 						<DialogHeader>
@@ -112,24 +155,18 @@ export function PrintButton({
 							</DialogDescription>
 						</DialogHeader>
 						{children?.({ busy: pdf.isPending, changed: () => pdf.reset() })}
-						<Field>
-							<FieldLabel htmlFor="print-paper">Kertas</FieldLabel>
-							<NativeSelect
+						{asks === "nothing" ? null : (
+							<PaperField
 								id="print-paper"
 								value={paper}
 								disabled={pdf.isPending}
-								onChange={(event) => {
-									setPaper(event.target.value as Paper);
+								onChange={(chosen) => {
+									setPaper(chosen);
 									pdf.reset();
 								}}
-							>
-								{PAPERS.map(({ value, label }) => (
-									<option key={value} value={value}>
-										{label}
-									</option>
-								))}
-							</NativeSelect>
-						</Field>
+							/>
+						)}
+						{signers.fields}
 						{failed ? (
 							<p role="alert" className="text-destructive">
 								{actionMessage(pdf.error)}
@@ -151,7 +188,11 @@ export function PrintButton({
 									Buka PDF
 								</ButtonLink>
 							) : (
-								<Button key="make" type="submit" disabled={pdf.isPending}>
+								<Button
+									key="make"
+									type="submit"
+									disabled={pdf.isPending || !signers.ids}
+								>
 									{pdf.isPending ? "Menyiapkan…" : "Siapkan PDF"}
 								</Button>
 							)}

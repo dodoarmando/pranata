@@ -1,4 +1,4 @@
-import { Link, type LinkProps } from "@tanstack/react-router";
+import { Link, type LinkProps, useNavigate } from "@tanstack/react-router";
 import {
 	ChevronRightIcon,
 	CircleCheckIcon,
@@ -9,7 +9,9 @@ import { type ReactNode, useId } from "react";
 import { useTimeZone } from "@/admin/content/use-time-zone";
 import { type AdminPath, iconOf } from "@/admin/nav";
 import { AdminPage, PageError } from "@/admin/page";
+import { monthName, monthPath } from "@/admin/population/months";
 import { checkCounts } from "@/admin/population/progress-table";
+import { familySearch, peopleSearch } from "@/admin/population/search-store";
 import { useGetDashboard } from "@/api/generated/dashboard/dashboard";
 import type {
 	ContentKind,
@@ -20,16 +22,18 @@ import type {
 	Progress,
 	ResidentData,
 	VillageCard,
+	Waiting,
 	WelcomeWarning,
 } from "@/api/generated/model";
 import { Badge } from "@/components/ui/badge";
-import { ButtonLink } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { auditSentence } from "@/lib/audit-labels";
 import { formatAuditTime, MONTHS } from "@/lib/audit-time";
 import { KIND_LABELS } from "@/lib/content-labels";
 import { messageFor } from "@/lib/errors";
+import { formatCount } from "@/lib/format-count";
 import { pickVariant } from "@/lib/media";
 import {
 	hamletLabel,
@@ -37,6 +41,7 @@ import {
 	regencyLabel,
 	rtLabel,
 } from "@/lib/region-labels";
+import { cn } from "@/lib/utils";
 
 const LOGO_WIDTH = 96;
 
@@ -133,6 +138,9 @@ function Panel({
 	);
 }
 
+const COVERS_THE_ROW =
+	"font-medium wrap-anywhere outline-none after:absolute after:inset-0 focus-visible:after:ring-1 focus-visible:after:ring-ring focus-visible:after:ring-inset";
+
 // One thing to act on. The whole row opens the screen where it is done, and
 // carries that screen's icon.
 function Todo({
@@ -141,25 +149,44 @@ function Todo({
 	title,
 	detail,
 	badge,
+	onOpen,
 }: Readonly<{
 	screen: AdminPath;
 	// Where the row leads, when that is not the screen itself.
 	link?: Pick<LinkProps, "to" | "params" | "search">;
+	// For a filter that no address may hold: the row is a button, as a link
+	// opened in another tab would come without it.
+	onOpen?: () => void;
 	title: string;
 	detail: string;
 	badge?: string;
 }>) {
 	const Icon = iconOf(screen);
+	const navigate = useNavigate();
 	return (
-		<li className="relative flex items-center gap-3 px-4 py-3 has-[a:hover]:bg-muted/60">
+		<li className="relative flex items-center gap-3 px-4 py-3 has-[a:hover,button:hover]:bg-muted/60">
 			<Icon aria-hidden="true" className="size-4 shrink-0 text-warning" />
 			<div className="grid min-w-0 flex-1 gap-0.5">
-				<Link
-					{...(link ?? { to: screen })}
-					className="font-medium wrap-anywhere outline-none after:absolute after:inset-0 focus-visible:after:ring-1 focus-visible:after:ring-ring focus-visible:after:ring-inset"
-				>
-					{title}
-				</Link>
+				{onOpen ? (
+					<Button
+						type="button"
+						variant="link"
+						className={cn(
+							COVERS_THE_ROW,
+							"static h-auto justify-start p-0 text-left text-[length:inherit] leading-[inherit] whitespace-normal text-inherit no-underline! focus-visible:border-transparent focus-visible:ring-0",
+						)}
+						onClick={() => {
+							onOpen();
+							void navigate({ to: screen });
+						}}
+					>
+						{title}
+					</Button>
+				) : (
+					<Link {...(link ?? { to: screen })} className={COVERS_THE_ROW}>
+						{title}
+					</Link>
+				)}
 				<span className="text-muted-foreground">{detail}</span>
 			</div>
 			{badge ? <Badge variant="secondary">{badge}</Badge> : null}
@@ -360,6 +387,73 @@ function InitialData({
 	);
 }
 
+// The months that wait, the earliest first: nothing can be done with a later
+// one before it.
+const MONTHS_SHOWN = 6;
+
+// What waits once the Baseline is locked (D-84).
+function PopulationTodos({
+	waiting: { months, without_nik, without_card_number },
+}: Readonly<{ waiting: Waiting }>) {
+	const more = months.length - MONTHS_SHOWN;
+	return (
+		<Panel
+			title="Data penduduk"
+			aside={
+				<Link
+					to="/admin/kependudukan/rekap"
+					className="underline-offset-4 hover:underline"
+				>
+					Lihat rekap bulanan
+				</Link>
+			}
+		>
+			{months.length + without_nik + without_card_number === 0 ? (
+				<p className="flex items-center gap-3 px-4 py-3 text-muted-foreground">
+					<CircleCheckIcon aria-hidden="true" className="size-4 shrink-0" />
+					Tidak ada yang menunggu.
+				</p>
+			) : (
+				<ul className="divide-y">
+					{months.slice(0, MONTHS_SHOWN).map((month) => (
+						<Todo
+							key={month}
+							screen="/admin/kependudukan/rekap"
+							link={{
+								to: "/admin/kependudukan/rekap/$month",
+								params: { month: monthPath(month) },
+							}}
+							title={`Rekap ${monthName(month)}`}
+							detail="Bulan sudah berakhir, laporannya belum ditandai terkirim"
+						/>
+					))}
+					{more > 0 ? (
+						<li className="px-4 py-3 text-muted-foreground">
+							Dan {more} bulan sesudahnya.
+						</li>
+					) : null}
+					{without_nik > 0 ? (
+						<Todo
+							screen="/admin/kependudukan/penduduk"
+							onOpen={() => peopleSearch.only({ nik: "missing" })}
+							title={`${formatCount(without_nik)} orang belum punya NIK`}
+							detail="Lengkapi di data keluarganya"
+						/>
+					) : null}
+					{without_card_number > 0 ? (
+						<Todo
+							screen="/admin/kependudukan/keluarga"
+							onOpen={() => familySearch.only({ card_number_missing: true })}
+							title={`${formatCount(without_card_number)} keluarga belum punya nomor KK`}
+							detail="Lengkapi di data keluarganya"
+						/>
+					) : null}
+				</ul>
+			)}
+		</Panel>
+	);
+}
+
 function RecentChanges({
 	rows,
 	timeZone,
@@ -536,6 +630,9 @@ export function DashboardScreen({
 								progress={data.population}
 								term={data.village?.hamlet_term ?? "Dusun"}
 							/>
+						) : null}
+						{data.population_waiting ? (
+							<PopulationTodos waiting={data.population_waiting} />
 						) : null}
 						{data.recent_changes ? (
 							<RecentChanges rows={data.recent_changes} timeZone={timeZone} />
