@@ -49,6 +49,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 
 const TIMEOUT_MS = 30_000;
 
@@ -210,25 +211,32 @@ export function FamilyPage({ id }: Readonly<{ id: string }>) {
 }
 
 // The RT's own screen is part of Data awal. Once that is locked, Keluarga shows
-// the same Families.
+// the same Families. A button there, not a link: which RT is kept in memory, so
+// a link opened in another tab would show every Family.
 function RtLink({ place }: Readonly<{ place: Place }>) {
 	const { session } = useRouteContext({ from: "/admin" });
+	const navigate = useNavigate();
 	// Its two parts are blocks, which take no underline from it.
 	const className = "underline underline-offset-4 *:underline";
 	return session.population_locked ? (
-		<Link
-			to="/admin/kependudukan/keluarga"
-			onClick={() =>
+		<Button
+			type="button"
+			variant="link"
+			className={cn(
+				className,
+				"inline h-auto border-0 p-0 text-left text-[length:inherit] leading-[inherit] font-normal whitespace-normal text-inherit",
+			)}
+			onClick={() => {
 				familySearch.only({
 					hamlet_id: place.hamlet_id,
 					...(place.rw_id && { rw_id: place.rw_id }),
 					rt_id: place.rt_id,
-				})
-			}
-			className={className}
+				});
+				void navigate({ to: "/admin/kependudukan/keluarga" });
+			}}
 		>
 			<PlaceName place={place} />
-		</Link>
+		</Button>
 	) : (
 		<Link
 			to="/admin/kependudukan/data-awal/rt/$rtId"
