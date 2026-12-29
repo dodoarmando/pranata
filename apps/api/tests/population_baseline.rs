@@ -550,13 +550,16 @@ async fn as_app(pool: &PgPool, sql: &str) -> Option<String> {
 }
 
 /// As [`as_app`], in a session where the role ran `first` before.
-async fn as_app_after(pool: &PgPool, first: &'static str, sql: &str) -> Option<String> {
+async fn as_app_after(pool: &PgPool, first: &str, sql: &str) -> Option<String> {
     let mut tx = pool.begin().await.unwrap();
     sqlx::query("SET LOCAL ROLE pranata_app")
         .execute(&mut *tx)
         .await
         .unwrap();
-    sqlx::raw_sql(first).execute(&mut *tx).await.unwrap();
+    sqlx::raw_sql(sqlx::AssertSqlSafe(first))
+        .execute(&mut *tx)
+        .await
+        .unwrap();
     let result = sqlx::query(sqlx::AssertSqlSafe(sql))
         .execute(&mut *tx)
         .await;
@@ -728,12 +731,18 @@ async fn a_stored_month_is_whole(pool: PgPool) {
     }
 }
 
+/// A change that no month counted yet.
+const A_CHANGE: &str = "INSERT INTO population_changes (id, kind, happened_on, record_correction,
+                                    digest, recorded_at, recorded_by)
+     SELECT gen_random_uuid(), 'death', '2026-11-20', false, '', now(), id FROM users LIMIT 1";
+
 /// Whoever may connect may also create temporary tables, and those come before
 /// the real ones of the same name.
 #[sqlx::test]
 async fn the_guards_look_at_the_real_tables(pool: PgPool) {
     const EMPTY_ONES: &str = "CREATE TEMP TABLE recap_months (LIKE public.recap_months);
-         CREATE TEMP TABLE population_state (LIKE public.population_state)";
+         CREATE TEMP TABLE population_state (LIKE public.population_state);
+         CREATE TEMP TABLE population_changes (LIKE public.population_changes)";
     let h = Harness::new(pool.clone()).await;
     let admin = h.admin().await;
     ready(&h, &admin).await;
@@ -766,6 +775,10 @@ async fn the_guards_look_at_the_real_tables(pool: PgPool) {
         let refused = as_app_after(&pool, EMPTY_ONES, statement).await;
         assert_eq!(refused.as_deref(), KEPT, "{statement}");
     }
+    run(&pool, "UPDATE population_state SET first_change_at = now()").await;
+    let forget = "UPDATE public.population_state SET first_change_at = NULL";
+    let refused = as_app_after(&pool, EMPTY_ONES, forget).await;
+    assert_eq!(refused.as_deref(), KEPT);
 }
 
 /// The application deletes a closed month from the outside in.
@@ -820,6 +833,28 @@ async fn the_lock_stays_once_something_follows_it(pool: PgPool) {
     assert_eq!(as_app(&pool, unlock).await, None);
     store_month(&pool, "closed").await;
     assert_eq!(as_app(&pool, unlock).await.as_deref(), KEPT);
+}
+
+/// Without the first change the undo of the lock would be open again, which
+/// deletes the Baseline that those after it were counted from.
+#[sqlx::test]
+async fn the_first_change_is_not_forgotten(pool: PgPool) {
+    let h = Harness::new(pool.clone()).await;
+    let admin = h.admin().await;
+    ready(&h, &admin).await;
+    locked(&h, &admin).await;
+    let changed = "UPDATE population_state SET first_change_at = now()";
+    run(&pool, changed).await;
+    let forget = "UPDATE population_state SET first_change_at = NULL";
+    let refused = as_app_after(&pool, A_CHANGE, forget).await;
+    assert_eq!(refused.as_deref(), KEPT);
+    // One that is voided still names people of the Baseline.
+    let void = "UPDATE population_changes SET voided_at = now(), voided_by = recorded_by,
+                    void_reason = 'Salah catat', void_seq = nextval('population_change_seq')";
+    let refused = as_app_after(&pool, &format!("{A_CHANGE}; {void}"), forget).await;
+    assert_eq!(refused.as_deref(), KEPT);
+    store_month(&pool, "closed").await;
+    assert_eq!(as_app(&pool, forget).await.as_deref(), KEPT);
 }
 
 /// Before the lock corrections run beside each other. After it they take
