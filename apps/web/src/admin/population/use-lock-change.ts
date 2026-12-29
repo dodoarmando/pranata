@@ -1,5 +1,6 @@
 import {
 	type UseMutationResult,
+	useIsMutating,
 	useMutation,
 	useQueryClient,
 } from "@tanstack/react-query";
@@ -10,6 +11,12 @@ import { useSudo } from "@/admin/sudo";
 import { errorCode } from "@/api/fetcher";
 
 const TIMEOUT_MS = 30_000;
+const KEY = ["lock-change"];
+
+/** A lock or its undo is on its way, so its dialog must not close. */
+export function useLockChanging(): boolean {
+	return useIsMutating({ mutationKey: KEY }) > 0;
+}
 
 /**
  * Locks the data or undoes that (D-78). The session knows which of the two it
@@ -20,17 +27,21 @@ export function useLockChange<Input = void>({
 	send,
 	settled,
 	done,
+	otherwise,
 }: Readonly<{
 	send: (input: Input, options: { signal: AbortSignal }) => Promise<void>;
 	/** The refusal that says it is so already, also when an answer was lost. */
 	settled: string;
 	/** What the User is told afterwards. */
 	done: string;
-}>): UseMutationResult<void, unknown, Input> {
+	/** Looks at what `settled` stands for: null if it is what was sent. */
+	otherwise?: (input: Input, refusal: unknown) => Promise<string | null>;
+}>): UseMutationResult<string | null, unknown, Input> {
 	const client = useQueryClient();
 	const router = useRouter();
 	const sudo = useSudo();
 	return useMutation({
+		mutationKey: KEY,
 		mutationFn: async (input: Input) => {
 			try {
 				await sudo(() =>
@@ -38,14 +49,17 @@ export function useLockChange<Input = void>({
 				);
 			} catch (error) {
 				if (errorCode(error) !== settled) throw error;
+				return (await otherwise?.(input, error)) ?? null;
 			}
+			return null;
 		},
 		// Offline it fails at once, instead of waiting without a word.
 		networkMode: "always",
 		gcTime: 0,
-		onSuccess: async () => {
+		onSuccess: async (news) => {
 			await router.invalidate();
-			toast.success(done);
+			if (news) toast.warning(news);
+			else toast.success(done);
 		},
 		// A refusal means that something changed since the screen was read.
 		onSettled: () => refreshPopulation(client),

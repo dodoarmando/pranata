@@ -1,10 +1,17 @@
 import { type FormEvent, useId, useState } from "react";
 import { actionMessage } from "@/admin/government/error-message";
+import { otherLock } from "@/admin/population/lock-outcome";
 import { monthName } from "@/admin/population/months";
-import { useLockChange } from "@/admin/population/use-lock-change";
+import {
+	useLockChange,
+	useLockChanging,
+} from "@/admin/population/use-lock-change";
 import { SudoCancelled } from "@/admin/sudo-retry";
 import type { LockCheck, LockInput } from "@/api/generated/model";
-import { lockBaseline } from "@/api/generated/population/population";
+import {
+	getPopulationStatus,
+	lockBaseline,
+} from "@/api/generated/population/population";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -31,8 +38,9 @@ export function LockDialog({
 	check,
 	onClose,
 }: Readonly<{ open: boolean; check: LockCheck; onClose: () => void }>) {
+	const busy = useLockChanging();
 	return (
-		<Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+		<Dialog open={open} onOpenChange={(next) => !next && !busy && onClose()}>
 			<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
 				<LockForm check={check} onClose={onClose} />
 			</DialogContent>
@@ -53,6 +61,8 @@ function LockForm({
 		send: lockBaseline,
 		settled: "population_locked",
 		done: "Data awal sudah dikunci.",
+		otherwise: ({ first_month }, refusal) =>
+			otherLock(first_month, refusal, () => getPopulationStatus()),
 	});
 	// A User who closes the password dialog changed their mind: nothing failed.
 	const failed = lock.isError && !(lock.error instanceof SudoCancelled);

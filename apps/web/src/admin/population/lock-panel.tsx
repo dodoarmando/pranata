@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { CircleCheckIcon, LockIcon } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { errorMessage } from "@/admin/government/error-message";
+import { RefreshFailed } from "@/admin/government/shared";
 import { PlaceName } from "@/admin/population/facts";
 import { LockDialog } from "@/admin/population/lock-dialog";
 import {
@@ -41,6 +42,9 @@ export function LockPanel() {
 						dimulai.
 					</p>
 				</div>
+				{check.isRefetchError ? (
+					<RefreshFailed onRetry={() => void check.refetch()} />
+				) : null}
 				{data ? (
 					<>
 						{blocking.length > 0 ? (
