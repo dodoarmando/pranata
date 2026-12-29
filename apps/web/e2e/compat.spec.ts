@@ -1,21 +1,35 @@
 import { expect, test } from "@playwright/test";
+import { changeDay } from "../seed/changes";
 import { getGetMeUrl } from "../src/api/generated/auth/auth";
 import { getPublishContentUrl } from "../src/api/generated/content/content";
 import type {
+	ChangePage,
+	DeathInput,
+	FamilyDetail,
 	FamilyPage,
+	MonthDetail,
+	MonthLine,
 	PopulationStatus,
 	ResidentPage,
 	ResidentState,
-	SessionInfo,
+	VoidInput,
 } from "../src/api/generated/model";
 import { getCreateNewsPostUrl } from "../src/api/generated/news/news";
 import {
+	getGetFamilyUrl,
+	getGetMonthUrl,
 	getGetPopulationStatusUrl,
+	getListChangesUrl,
+	getListMonthsUrl,
+	getPrintMutationsUrl,
+	getPrintRecapUrl,
+	getRecordDeathUrl,
 	getSearchFamiliesUrl,
 	getSearchResidentsUrl,
-	getUpdateFamilyUrl,
+	getVoidChangeUrl,
 } from "../src/api/generated/population/population";
-import { redeem, signIn } from "./helpers/arrange";
+import { arrange, redeem, signIn, tag } from "./helpers/arrange";
+import { printed } from "./helpers/pages";
 import { doc, SEED } from "./seed/site-seed";
 import {
 	RESIDENT_USER,
@@ -32,6 +46,8 @@ import {
 
 const PEOPLE = "/admin/kependudukan/penduduk";
 const FAMILIES = "/admin/kependudukan/keluarga";
+const CHANGES = "/admin/kependudukan/peristiwa";
+const MONTHS = "/admin/kependudukan/rekap";
 const POST = {
 	title: "Rilis sebelumnya tetap menerbitkan berita",
 	paragraph: "Berita ini diterbitkan oleh rilis sebelumnya di skema baru.",
@@ -101,29 +117,23 @@ test("a Role with population Permissions survives a rollback", async ({
 	expect(me.status(), await me.text()).toBe(200);
 });
 
-// D-71: only this change can lock the Baseline and record what follows. The
-// previous release shows all of that and changes none of it: people who died or
-// left, someone whose arrival was voided, and a Family nobody lives in any more.
-test("a locked Baseline is read, and not changed, after a rollback", async ({
+// D-71: this change's images recorded everything that lies on the locked
+// Baseline. The previous release shows it, prints the books of the open month
+// from it, and still corrects, records and voids on the newer schema.
+//
+// It describes the release before this one. When a release changes what stands
+// here, this fails on the first commit after it: see docs/release.md.
+test("a locked Baseline is read, and written, after a rollback", async ({
 	page,
 }) => {
 	await signIn(page.request, SEED_ADMIN_USERNAME, SEED_ADMIN_PASSWORD);
-	const read = async <T>(path: string): Promise<T> => {
-		const answer = await page.request.get(path);
-		expect(answer.status(), path).toBe(200);
-		return (await answer.json()) as T;
-	};
-	const { csrf_token: csrf } = await read<SessionInfo>(getGetMeUrl());
-	const search = async <T>(path: string, filter: object): Promise<T> => {
-		const answer = await page.request.post(path, {
-			headers: { "x-csrf-token": csrf },
-			data: { filter, page: 1 },
-		});
-		expect(answer.status(), await answer.text()).toBe(200);
-		return (await answer.json()) as T;
-	};
-	const status = await read<PopulationStatus>(getGetPopulationStatusUrl());
-	expect(status.locked, "load/lock.sh ran").toBe(true);
+	const api = await arrange(page.request);
+	const status = await page.request.get(getGetPopulationStatusUrl());
+	const { locked, first_month } = (await status.json()) as PopulationStatus;
+	expect(locked, "load/lock.sh ran").toBe(true);
+	if (!first_month) throw new Error("compat: no first month");
+	const [newest] = await api.get<MonthLine[]>(getListMonthsUrl());
+	const month = newest?.month.slice(0, 7) ?? "";
 
 	const failed: string[] = [];
 	page.on("pageerror", (error) => failed.push(error.message));
@@ -132,7 +142,7 @@ test("a locked Baseline is read, and not changed, after a rollback", async ({
 			failed.push(`${answer.status()} ${answer.url()}`);
 		}
 	});
-	const opens = async (path: string, heading: string) => {
+	const opens = async (path: string, heading: string | RegExp) => {
 		await page.goto(path);
 		await expect(page.getByRole("heading", { level: 1 }), path).toContainText(
 			heading,
@@ -147,34 +157,93 @@ test("a locked Baseline is read, and not changed, after a rollback", async ({
 	await opens("/admin", "Selamat datang");
 	await opens(PEOPLE, "Penduduk");
 	await opens(FAMILIES, "Keluarga");
-	await opens("/admin/kependudukan/data-awal", "Data awal");
+	await opens(CHANGES, "Peristiwa");
+	await opens("/admin/kependudukan/sementara", "Penduduk sementara");
+	await opens(MONTHS, "Rekap bulanan");
+	await opens(`${MONTHS}/${month}`, /./);
+	await opens("/admin/kependudukan/cetak", "Cetak buku dan daftar");
 	await opens("/admin/sistem/log-audit", "Log audit");
 
+	// Both books of the open month.
+	await page.goto(`${MONTHS}/${month}`);
+	for (const [book, url] of [
+		["Cetak buku rekapitulasi", getPrintRecapUrl(month)],
+		["Cetak buku mutasi", getPrintMutationsUrl(month)],
+	] as const) {
+		await page.getByRole("button", { name: book }).click();
+		const ask = page.getByRole("dialog", { name: book });
+		await printed(page, url, () =>
+			ask.getByRole("button", { name: "Siapkan PDF" }).click(),
+		);
+		await ask.getByRole("button", { name: "Tutup" }).first().click();
+	}
+
 	const inState = async (state: ResidentState) =>
-		(await search<ResidentPage>(getSearchResidentsUrl(), { state })).residents;
+		(
+			await api.post<ResidentPage>(getSearchResidentsUrl(), {
+				filter: { state },
+				page: 1,
+			})
+		).residents;
 	const [died, left] = [await inState("died"), await inState("left")];
-	expect([died.length, left.length]).toEqual([1, 3]);
-	const { families } = await search<FamilyPage>(getSearchFamiliesUrl(), {});
+	expect([died.length, left.length]).toEqual([1, 2]);
 	for (const { id, name, family } of [...died, ...left]) {
 		await opens(`${PEOPLE}/${id}`, name);
 		await opens(`${FAMILIES}/${family.id}`, "Keluarga");
 	}
+	const { families } = await api.post<FamilyPage>(getSearchFamiliesUrl(), {
+		filter: {},
+		page: 1,
+	});
 	for (const { id } of families) await opens(`${FAMILIES}/${id}`, "Keluarga");
+	const { changes } = await api.post<ChangePage>(getListChangesUrl(), {
+		filter: {},
+		page: 1,
+	});
+	expect(changes.length).toBeGreaterThan(0);
+	for (const { id } of changes) await opens(`${CHANGES}/${id}`, /./);
 
-	// Its form still opens at its address. What it sends is refused.
-	const id = families[0]?.id ?? "";
-	await page.goto(`${FAMILIES}/${id}/ubah`);
-	await page.getByLabel("Alamat").fill("Jl. Rilis Lama 1");
-	const saved = page.waitForResponse(
-		(answer) =>
-			answer.request().method() === "PUT" &&
-			answer.url().endsWith(getUpdateFamilyUrl(id)),
+	// A correction, in the form.
+	const details = await Promise.all(
+		families.map(({ id }) => api.get<FamilyDetail>(getGetFamilyUrl(id))),
 	);
+	const others = ({ members }: FamilyDetail) =>
+		members.filter(
+			({ relationship, state }) =>
+				relationship !== "head" && state === "active",
+		);
+	const family = details.find((one) => others(one).length > 0);
+	if (!family) throw new Error("compat: no Family with a second member");
+	const address = `Jl. Rilis Lama ${tag()}`;
+	await page.goto(`${FAMILIES}/${family.id}/ubah`);
+	await page.getByLabel("Alamat").fill(address);
 	await page.getByRole("button", { name: "Simpan", exact: true }).click();
-	const refused = await saved;
-	expect(refused.status()).toBe(409);
-	expect(((await refused.json()) as { code: string }).code).toBe(
-		"population_locked",
-	);
-	await expect(page.getByText("Data awal sudah dikunci")).toBeVisible();
+	await expect(page).toHaveURL(new RegExp(`/keluarga/${family.id}$`));
+	await expect(page.getByText(address)).toBeVisible();
+	expect(failed).toEqual([]);
+
+	// A death and its void, after which the month counts what it did before.
+	const recap = () => api.get<MonthDetail>(getGetMonthUrl(month));
+	const before = await recap();
+	expect(before.difference).toBeNull();
+	const saved = await api.get<FamilyDetail>(getGetFamilyUrl(family.id));
+	const [member] = others(saved);
+	const death: DeathInput = {
+		header: {
+			id: crypto.randomUUID(),
+			happened_on: changeDay(
+				new Date(status.headers().date ?? ""),
+				first_month,
+			),
+		},
+		resident: member?.id ?? "",
+		updated_at: saved.updated_at,
+	};
+	await api.post(getRecordDeathUrl(), death);
+	const after = await recap();
+	expect(after.difference).toBeNull();
+	expect(after.total).not.toEqual(before.total);
+	const mistake: VoidInput = { reason: "Uji mundur versi" };
+	await api.post(getVoidChangeUrl(death.header.id), mistake);
+	expect(await recap()).toEqual(before);
 });

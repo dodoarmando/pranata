@@ -79,8 +79,16 @@ release workflow pushes them minutes after release-please tags) or never were
 (CI failed on that release commit), and fails only when no reachable release
 is published or the registry cannot be asked. That release then has to report
 its version, serve the seeded home page and a News Post, sign in its
-Administrator, publish a new News Post, and show the locked residents without
-changing them. A migration that breaks N-1 fails this job.
+Administrator, publish a new News Post, show the locked residents, print the
+books of the open month, and correct a Family and record and void a death on the
+newer schema. A migration that breaks N-1 fails this job.
+
+`apps/web/e2e/compat.spec.ts` describes what release N-1 does, and publishing a
+release moves N-1 on. So when a release changes a screen or a refusal that the
+spec looks at, the job passes on the release pull request and fails on the next
+commit. Read which release the job names first ("compat: previous release is"):
+if the failure is what that release does on purpose, change the spec in a pull
+request of its own; otherwise it is a real break.
 
 The same holds for configuration. When release N changes a file that N-1
 cannot read, the template keeps the old form for releases below a version
