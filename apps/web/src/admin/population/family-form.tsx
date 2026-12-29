@@ -13,6 +13,7 @@ import { CardFields } from "@/admin/population/card-fields";
 import {
 	type FieldErrors,
 	type FormDraft,
+	filledIn,
 	inputFromDraft,
 	MEMBERS_MAX,
 	type MemberDraft,
@@ -118,10 +119,7 @@ function Form({
 		states: locked,
 	});
 
-	const guard = useUnsavedGuard(
-		{ ...draft, updated_at: null },
-		String(version),
-	);
+	const guard = useUnsavedGuard(filledIn(draft), String(version));
 
 	const { save, pending, dialog, failure, setFailure } = useFamilySave({
 		draft,

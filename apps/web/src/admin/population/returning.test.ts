@@ -1,7 +1,13 @@
 import { describe, expect, it } from "@rstest/core";
 import type { LookupMatch, MemberDetail } from "@/api/generated/model";
-import { emptyMember } from "./family-draft";
-import { filledFrom, notBack, returningIn, typedInto } from "./returning";
+import { emptyMember, fillFromNik } from "./family-draft";
+import {
+	filledFrom,
+	notBack,
+	recordedOtherwise,
+	returningIn,
+	typedInto,
+} from "./returning";
 
 const NIK = "9900000201090001";
 const OTHER = "9900000201090002";
@@ -83,6 +89,59 @@ describe("filledFrom", () => {
 		const looked = typedInto(typed, { citizenship: "wna" });
 		const chosen = typedInto(looked, { citizenship: "wni" });
 		expect(filledFrom(chosen, recorded).citizenship).toBe("wni");
+	});
+});
+
+describe("a birth date and sex that the NIK says otherwise", () => {
+	// Recorded rightly, though the NIK says 02-01-2009 and a man.
+	const other: MemberDetail = {
+		...recorded,
+		birth_date: "2009-03-04",
+		sex: "female",
+	};
+	const read = fillFromNik(typed, "2026-11-25");
+	const back = filledFrom(read, other);
+
+	it("gives way to the record where nobody typed it", () => {
+		expect(read).toMatchObject({ birth_date: "02-01-2009", sex: "male" });
+		expect(back).toMatchObject({ birth_date: "04-03-2009", sex: "female" });
+		expect(recordedOtherwise(back)).toBeNull();
+		// Nor does the NIK win when the User leaves its field once more.
+		expect(fillFromNik(back, "2026-11-25")).toBe(back);
+	});
+
+	it("stays as the NIK has it where nothing is recorded", () => {
+		const unknown = { ...other, birth_date: null };
+		expect(filledFrom(read, unknown).birth_date).toBe("02-01-2009");
+	});
+
+	it("stays as the User typed it, and the row says what is recorded", () => {
+		const chosen = typedInto(read, { birth_date: "05-03-2009" });
+		const kept = filledFrom(chosen, other);
+		expect(kept).toMatchObject({ birth_date: "05-03-2009", sex: "female" });
+		expect(recordedOtherwise(kept)).toEqual({
+			field: "birth_date",
+			text: "Di data lama: 04-03-2009.",
+		});
+		expect(
+			recordedOtherwise(typedInto(kept, { birth_date: "04032009" })),
+		).toBeNull();
+		expect(recordedOtherwise(typedInto(kept, { sex: "male" }))).toEqual({
+			field: "birth_date",
+			text: "Di data lama: 04-03-2009, perempuan.",
+		});
+	});
+
+	it("is the User's once they typed it, also the same again", () => {
+		const again = ["02-01-200", "02-01-2009"].reduce(
+			(row, birth_date) => typedInto(row, { birth_date }),
+			read,
+		);
+		expect(filledFrom(again, other).birth_date).toBe("02-01-2009");
+	});
+
+	it("is what the NIK says again when it is not them", () => {
+		expect(notBack(back)).toEqual(read);
 	});
 });
 

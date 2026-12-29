@@ -19,6 +19,7 @@ import { useToday } from "@/admin/population/facts";
 import {
 	emptyDraft,
 	emptyMember,
+	filledIn,
 	inputFromDraft,
 	MEMBERS_MAX,
 	type MemberDraft,
@@ -126,9 +127,8 @@ function Form({
 	current.current = members;
 	const lookup = useLookup(draft.id);
 
-	const { id: _, ...typed } = draft;
 	const of = useChangeForm<ArrivalInput>({
-		draft: [typed, from],
+		draft: [filledIn(draft), from],
 		read: (header) => {
 			const { input, errors } = inputFromDraft(draft);
 			const back = returningIn(members, (nik) => lookup.found({ nik }));
@@ -178,7 +178,14 @@ function Form({
 			);
 			const index = current.current.findIndex((member) => member.id === id);
 			setError(`members.${index}.nik`, null);
-			// The button that was pressed is gone.
+			// The button that was pressed is gone, and the focus with it, unless
+			// the User went on elsewhere while the answer was on its way.
+			const { activeElement, body } = document;
+			const isElsewhere =
+				activeElement &&
+				activeElement !== body &&
+				!activeElement.closest("[role=status]");
+			if (isElsewhere) return;
 			const control = form.current?.elements.namedItem(`members.${index}.nik`);
 			if (control instanceof HTMLElement) control.focus();
 		};

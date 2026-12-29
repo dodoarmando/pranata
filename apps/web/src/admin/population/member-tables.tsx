@@ -138,7 +138,7 @@ export function useMemberTables({
 	// Reads what stands in a field once the User has left it.
 	const leave = useCallback<RowProps["onLeave"]>(
 		(index, field, member) => {
-			if (field === "nik" && member.nik.trim()) {
+			if (field === "nik") {
 				const read = fillFromNik(
 					{ ...member, nik: typedNumber(member.nik) },
 					today,
@@ -148,7 +148,8 @@ export function useMemberTables({
 					(at) => read[at] === member[at],
 				);
 				if (!same) change(index, { nik, birth_date, sex, from_nik });
-				if (!isNumber(nik)) setError(`members.${index}.nik`, "nik_format");
+				if (nik && !isNumber(nik))
+					setError(`members.${index}.nik`, "nik_format");
 				look(nikQuery(read));
 				look(nameQuery(read));
 			}

@@ -18,6 +18,7 @@ import {
 	recordedAt,
 	recordedPast,
 } from "@/admin/population/recorded-family";
+import { recordedOtherwise } from "@/admin/population/returning";
 import {
 	type Lookup,
 	nameQuery,
@@ -233,6 +234,8 @@ function messagesOf(
 			match,
 		});
 	}
+	const other = recordedOtherwise(member);
+	if (other) messages.push({ ...other, refused: false });
 	const differs = nikMismatch(
 		typedNumber(member.nik),
 		parseTypedDate(member.birth_date),

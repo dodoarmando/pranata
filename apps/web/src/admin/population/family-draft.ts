@@ -36,6 +36,8 @@ export interface Returned {
 	nik: string;
 	// What the row holds because it is recorded of them, and not typed over.
 	filled: Partial<Record<MemberField, string>>;
+	// What is recorded, as the row would show it, also where the User typed.
+	known: { birth_date: string; sex: string };
 }
 
 export interface FormDraft {
@@ -94,6 +96,15 @@ export function emptyDraft(rtId: string): FormDraft {
 		card_number: "",
 		address: "",
 		members: [emptyMember("head")],
+	};
+}
+
+/** What the User filled in, for the guard that asks before it is lost. */
+export function filledIn({ members, ...draft }: FormDraft) {
+	return {
+		...draft,
+		updated_at: null,
+		members: members.map(({ chose_citizenship: _, ...member }) => member),
 	};
 }
 
@@ -209,31 +220,29 @@ export function inputFromDraft(draft: FormDraft): {
 }
 
 /**
- * The row with the birth date and sex its NIK says, where the User typed
- * none; the same row when there is nothing to fill in. `today` is
- * "YYYY-MM-DD" in the Village.
+ * The row with the birth date and sex its NIK says, where the User typed none,
+ * and without what another NIK said before; the same row when nothing changes.
+ * `today` is "YYYY-MM-DD" in the Village.
  */
 export function fillFromNik(member: MemberDraft, today: string): MemberDraft {
 	const facts = readNik(typedNumber(member.nik), today);
-	if (!facts) return member;
 	const said = {
-		birth_date: formatTypedDate(facts.birthDate),
-		sex: facts.sex as string,
+		birth_date: facts ? formatTypedDate(facts.birthDate) : "",
+		sex: facts?.sex ?? "",
 	};
-	const filled: MemberDraft["from_nik"] = {};
+	const next = { ...member, from_nik: { ...member.from_nik } };
+	let changed = false;
 	for (const field of ["birth_date", "sex"] as const) {
 		const now = member[field];
 		if (now === said[field]) continue;
 		if (now === "" || now === member.from_nik[field]) {
-			filled[field] = said[field];
+			next[field] = said[field];
+			if (said[field]) next.from_nik[field] = said[field];
+			else delete next.from_nik[field];
+			changed = true;
 		}
 	}
-	if (Object.keys(filled).length === 0) return member;
-	return {
-		...member,
-		...filled,
-		from_nik: { ...member.from_nik, ...filled },
-	};
+	return changed ? next : member;
 }
 
 function isBlank(member: MemberDraft): boolean {
