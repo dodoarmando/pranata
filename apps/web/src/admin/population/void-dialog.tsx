@@ -112,8 +112,11 @@ function VoidForm({
 	}, []);
 
 	const send = useMutation({
-		/** Whom it asks about, when it cannot be done without an answer. */
-		mutationFn: async (): Promise<Asked[] | null> => {
+		/**
+		 * Whom it asks about, when it cannot be done without an answer. They can
+		 * have "moved" by the time their Families are read.
+		 */
+		mutationFn: async (): Promise<"voided" | "moved" | Asked[]> => {
 			const signal = AbortSignal.timeout(TIMEOUT_MS);
 			const relationships = asked
 				.flatMap(({ people }) => people)
@@ -123,12 +126,12 @@ function VoidForm({
 				}));
 			try {
 				await voidChange(change.id, { reason, relationships }, { signal });
-				return null;
+				return "voided";
 			} catch (error) {
 				if (errorCode(error) === "already_voided") {
 					// The answer to an earlier press may have been lost.
 					const { voided } = await getChange(change.id, { signal });
-					if (voided && sameReason(reason, voided.reason)) return null;
+					if (voided && sameReason(reason, voided.reason)) return "voided";
 				}
 				if (
 					errorCode(error) !== "relationships_needed" ||
@@ -140,7 +143,7 @@ function VoidForm({
 				const families = await Promise.all(
 					(about?.family_ids ?? []).map((id) => getFamily(id, { signal })),
 				);
-				return askedOf(change, families, about?.resident_ids ?? []);
+				return askedOf(change, families, about?.resident_ids ?? []) ?? "moved";
 			}
 		},
 		networkMode: "always",
@@ -193,21 +196,32 @@ function VoidForm({
 	async function save() {
 		setPending(true);
 		setRefused(null);
-		let question: Asked[] | null;
+		let outcome: Awaited<ReturnType<typeof send.mutateAsync>>;
 		try {
-			question = await send.mutateAsync();
+			outcome = await send.mutateAsync();
 		} catch (error) {
 			// The fields take no focus while they are held.
 			flushSync(() => setPending(false));
 			if (mounted.current) report(error);
 			return;
 		}
-		if (question) {
+		if (outcome === "moved") {
+			flushSync(() => setPending(false));
+			refuse(
+				{},
+				{
+					why: "Susunan keluarganya baru saja berubah. Buka lagi halaman ini, lalu coba lagi.",
+				},
+				() => setAsked([]),
+			);
+			return;
+		}
+		if (outcome !== "voided") {
 			if (!mounted.current) return;
-			const people = question.flatMap((family) => family.people);
+			const people = outcome.flatMap((family) => family.people);
 			flushSync(() => {
 				setPending(false);
-				setAsked(question);
+				setAsked(outcome);
 			});
 			const first = form.current?.elements.namedItem(
 				answerField(people[0]?.id ?? ""),

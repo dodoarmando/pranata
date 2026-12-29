@@ -298,7 +298,9 @@ test("who may only read sees no full number and no change", async ({
 	await context.close();
 });
 
-test("once the data is locked, no change is offered", async ({ page }) => {
+test("once the data is locked, only corrections and events are offered", async ({
+	page,
+}) => {
 	const api = await arrange(page.request);
 	const rt = await anRt(api);
 	const { family } = await threePeople(api, surname(), rt.id);
@@ -306,9 +308,12 @@ test("once the data is locked, no change is offered", async ({ page }) => {
 	await page.route(`**${getGetPopulationStatusUrl()}`, (route) =>
 		route.fulfill({ json: { mode: "demo", locked } }),
 	);
+	// What moves, adds or deletes people freely.
 	const changes = page
-		.getByRole("button", { name: /^(Pindahkan|Hapus|Menu)/ })
-		.or(page.getByRole("link", { name: /^(Ubah|Tambah|Impor)/ }));
+		.getByRole("button", { name: /^(Pindahkan|Hapus)/ })
+		.or(page.getByRole("link", { name: /^(Tambah|Impor)/ }));
+	const corrections = page.getByRole("link", { name: "Ubah" });
+	const events = page.getByRole("button", { name: "Catat perubahan" });
 	const screens = [
 		`${PEOPLE}/${family.members[1]?.id}`,
 		`${FAMILIES}/${family.id}`,
@@ -319,11 +324,15 @@ test("once the data is locked, no change is offered", async ({ page }) => {
 		locked = false;
 		await page.goto(path);
 		await expect(changes.first(), path).toBeVisible();
+		await expect(events, path).toHaveCount(0);
 		locked = true;
 		await page.reload();
 		await expect(page.locator('[data-slot="skeleton"]')).toHaveCount(0);
 		await page.waitForLoadState("networkidle");
 		await expect(changes, path).toHaveCount(0);
+		const recorded = path.includes("data-awal") ? 0 : 1;
+		await expect(corrections, path).toHaveCount(recorded);
+		await expect(events, path).toHaveCount(recorded);
 	}
 	await page.goto(screens[2] ?? "");
 	await expect(
