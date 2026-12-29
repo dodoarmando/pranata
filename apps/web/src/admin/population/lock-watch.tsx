@@ -16,7 +16,12 @@ import { can } from "@/lib/permissions";
 
 // What a request is refused with when the data was locked, or unlocked, since
 // the screen was opened.
-const MOVED = new Set(["population_locked", "population_not_locked"]);
+const MOVED = new Set([
+	"population_locked",
+	"population_not_locked",
+	"members_fixed",
+	"use_a_move",
+]);
 
 /**
  * Follows a lock or its undo by somebody else: the session is then read again,

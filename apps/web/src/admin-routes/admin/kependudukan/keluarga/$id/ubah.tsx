@@ -1,5 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import {
+	createFileRoute,
+	useNavigate,
+	useRouteContext,
+} from "@tanstack/react-router";
 import { useDocumentTitle } from "@/admin/document-title";
 import { errorMessage } from "@/admin/government/error-message";
 import { PageError, PageLoading } from "@/admin/page";
@@ -28,13 +32,17 @@ function EditFamilyScreen() {
 
 function EditFamily({ id }: Readonly<{ id: string }>) {
 	const navigate = useNavigate();
+	const { session } = useRouteContext({ from: "/admin" });
 	// Each read leaves an Audit Entry (D-68), so it happens once per visit, and
 	// the numbers do not stay in the cache after it.
 	const family = useQuery({
 		queryKey: [getRevealFamilyUrl(id)],
 		queryFn: async ({ signal }) => {
-			const { place } = await getFamily(id, { signal });
-			return { place, input: await revealFamily(id, { signal }) };
+			const { place, members } = await getFamily(id, { signal });
+			const states = Object.fromEntries(
+				members.map((member) => [member.id, member.state]),
+			);
+			return { place, states, input: await revealFamily(id, { signal }) };
 		},
 		staleTime: Number.POSITIVE_INFINITY,
 		gcTime: 0,
@@ -48,10 +56,11 @@ function EditFamily({ id }: Readonly<{ id: string }>) {
 			<PageLoading />
 		);
 	}
-	const { place, input } = family.data;
+	const { place, states, input } = family.data;
 	return (
 		<FamilyForm
 			rt={place}
+			locked={session.population_locked ? states : undefined}
 			initial={draftFromInput(input)}
 			familyId={id}
 			onSaved={() =>

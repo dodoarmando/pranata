@@ -2,8 +2,11 @@ import { Link, useRouteContext } from "@tanstack/react-router";
 import { ArrowLeftRightIcon, PencilIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { errorMessage } from "@/admin/government/error-message";
-import { RefreshFailed } from "@/admin/government/shared";
+import { Empty, RefreshFailed } from "@/admin/government/shared";
 import { PageError, PageLoading } from "@/admin/page";
+import { CHANGE_LABELS, PLACE_IS } from "@/admin/population/change-words";
+import { isActive } from "@/admin/population/event-draft";
+import { ChangeMarks } from "@/admin/population/event-list";
 import {
 	bornText,
 	Fact,
@@ -18,12 +21,14 @@ import {
 } from "@/admin/population/facts";
 import { useLists, WithLists } from "@/admin/population/lists";
 import { PrintButton } from "@/admin/population/print-dialog";
+import { RecordMenu } from "@/admin/population/record-menu";
 import { NumberText, useReveal } from "@/admin/population/reveal";
 import { TransferDialog } from "@/admin/population/transfer-dialog";
-import { useCanChange } from "@/admin/population/use-can-change";
+import { useCanChange, useCanRecord } from "@/admin/population/use-can-change";
 import { useSudo } from "@/admin/sudo";
 import type {
 	MemberDetail,
+	PersonEvent,
 	PopulationLists,
 	ResidentDetail,
 } from "@/api/generated/model";
@@ -36,6 +41,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { can } from "@/lib/permissions";
+import { formatTypedDate } from "@/lib/typed-date";
 
 const TIMEOUT_MS = 30_000;
 
@@ -84,20 +90,24 @@ export function ResidentPrint({ id }: Readonly<{ id: string }>) {
 	);
 }
 
-/** What the User may change about them: gone once the data is locked. */
+/** What the User may do about them, before the lock and after it. */
 export function ResidentActions({ id }: Readonly<{ id: string }>) {
 	const { data } = useGetResident(id);
 	const canChange = useCanChange();
+	const canRecord = useCanRecord();
 	const [moving, setMoving] = useState(false);
-	if (!data || !canChange) return null;
+	if (!data || !(canChange || canRecord)) return null;
 	const { resident, family } = data;
 	return (
 		<>
-			<Button type="button" variant="outline" onClick={() => setMoving(true)}>
-				<ArrowLeftRightIcon data-icon="inline-start" />
-				Pindahkan ke keluarga lain
-			</Button>
+			{canChange ? (
+				<Button type="button" variant="outline" onClick={() => setMoving(true)}>
+					<ArrowLeftRightIcon data-icon="inline-start" />
+					Pindahkan ke keluarga lain
+				</Button>
+			) : null}
 			<ButtonLink
+				variant={canRecord ? "outline" : "default"}
 				render={
 					<Link
 						to="/admin/kependudukan/keluarga/$id/ubah"
@@ -108,6 +118,10 @@ export function ResidentActions({ id }: Readonly<{ id: string }>) {
 				<PencilIcon data-icon="inline-start" />
 				Ubah
 			</ButtonLink>
+			<RecordMenu
+				forms={isActive(resident) ? ["death", "departure"] : []}
+				of={{ keluarga: family.id, warga: id }}
+			/>
 			<TransferDialog
 				member={moving ? resident : null}
 				family={family}
@@ -136,7 +150,10 @@ export function ResidentPage({ id }: Readonly<{ id: string }>) {
 				<WithLists>
 					{(lists) => (
 						<>
-							<Person detail={person.data} lists={lists} />
+							<div className="grid gap-5">
+								<Person detail={person.data} lists={lists} />
+								<Events events={person.data.events} />
+							</div>
 							<FamilyCard detail={person.data} lists={lists} />
 						</>
 					)}
@@ -228,6 +245,41 @@ function Nik({
 				</Badge>
 			) : null}
 		</span>
+	);
+}
+
+/** What happened to them since the lock, in the words of their print (D-94). */
+function Events({ events }: Readonly<{ events: PersonEvent[] }>) {
+	const { session } = useRouteContext({ from: "/admin" });
+	if (!session.population_locked) return null;
+	return (
+		<section aria-label="Peristiwa dan perpindahan" className="grid gap-3">
+			<h2 className="text-base font-semibold">Peristiwa dan perpindahan</h2>
+			{events.length > 0 ? (
+				<ul className="divide-y rounded-xl border bg-card text-sm/relaxed">
+					{events.map((event, index) => (
+						<li
+							// biome-ignore lint/suspicious/noArrayIndexKey: an event of a person has no id, and none is added or removed here.
+							key={index}
+							className="grid gap-x-4 gap-y-1 px-4 py-2.5 sm:grid-cols-[6.5rem_minmax(0,1fr)_minmax(0,1.5fr)]"
+						>
+							<span className="tabular-nums">
+								{formatTypedDate(event.happened_on)}
+							</span>
+							<span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+								{CHANGE_LABELS[event.kind]}
+								<ChangeMarks change={event} />
+							</span>
+							<span className="text-muted-foreground wrap-anywhere">
+								{event.place ? `${PLACE_IS[event.kind]}${event.place}` : null}
+							</span>
+						</li>
+					))}
+				</ul>
+			) : (
+				<Empty>Belum ada peristiwa atau perpindahan yang dicatat.</Empty>
+			)}
+		</section>
 	);
 }
 

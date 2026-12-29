@@ -135,7 +135,13 @@ const MESSAGES: Record<string, string> = {
 	nik_taken: "NIK ini sudah tercatat di keluarga lain.",
 	nik_twice: "NIK ini sudah dipakai anggota lain di keluarga ini.",
 	nik_is_card_number: "Ini nomor KK, bukan NIK.",
-	// Web-only: the form finds this one before it sends anything.
+	// Web-only, up to `birth_date_unreadable`: the forms word or find these
+	// themselves.
+	date_unreadable:
+		"Tanggal ditulis hari-bulan-tahun, mis. 12-03-1980, dan harus ada di kalender.",
+	before_birth: "Tanggal ini sebelum tanggal lahir orangnya.",
+	born_after_arrival: "Orang ini lahir sesudah tanggal datang.",
+	too_many_members: "Satu kartu keluarga memuat paling banyak 40 orang.",
 	birth_date_unreadable:
 		"Tanggal lahir ditulis hari-bulan-tahun, mis. 12-03-1980, dan harus ada di kalender.",
 	birth_date_future: "Tanggal lahir tidak boleh melewati hari ini.",

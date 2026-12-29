@@ -125,7 +125,7 @@ export function SearchBar<Filter>({
 type Option = { value: string | number; label: string };
 
 // A list to choose one value from, or `none` of them.
-function Choice({
+export function Choice({
 	label,
 	none = "Semua",
 	value,

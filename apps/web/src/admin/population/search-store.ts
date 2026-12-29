@@ -1,8 +1,12 @@
 import { useSyncExternalStore } from "react";
 import { onForget } from "@/admin/population/forget";
-import type { FamilyFilter, ResidentFilter } from "@/api/generated/model";
+import type {
+	ChangeFilter,
+	FamilyFilter,
+	ResidentFilter,
+} from "@/api/generated/model";
 
-// What was searched for in Penduduk and in Keluarga. It lives in variables of
+// What was searched for in Penduduk, in Keluarga and in Peristiwa. It lives in variables of
 // this module, so that going back finds the same results, and it is gone after
 // a reload: a name may stand neither in an address nor in the browser's
 // storage (D-70).
@@ -101,6 +105,7 @@ function searchStore<Filter>(): SearchStore<Filter> {
 
 export const peopleSearch = searchStore<ResidentFilter>();
 export const familySearch = searchStore<FamilyFilter>();
+export const changeSearch = searchStore<ChangeFilter>();
 
 export function useSearch<Filter>(store: SearchStore<Filter>): Search<Filter> {
 	return useSyncExternalStore(store.subscribe, store.current);

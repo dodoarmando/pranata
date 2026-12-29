@@ -1,5 +1,7 @@
 // What the specs of several screens do on a page.
 import { expect, type Page } from "@playwright/test";
+import type { SessionInfo } from "../../src/api/generated/model";
+import { analyzeAxe } from "../axe";
 
 // The API as after ten minutes without the password, once.
 export const requireSudoOnce = (page: Page, url: string) =>
@@ -32,4 +34,31 @@ export async function printed(
 	const response = await answered;
 	expect(response.headers()["content-type"]).toBe("application/pdf");
 	return response.request().postDataJSON() as Record<string, unknown>;
+}
+
+// The API's own answer is tested there; another User would be one more sign-in
+// than a run has.
+export const onlyReading = (page: Page) =>
+	page.route("**/api/auth/me", async (route) => {
+		const response = await route.fetch();
+		const json = (await response.json()) as SessionInfo;
+		json.user.permissions = ["resident.read"];
+		await route.fulfill({ response, json });
+	});
+
+// Nothing for axe to find, and nothing to scroll sideways, also on a phone.
+export async function passes(page: Page, what: string): Promise<void> {
+	await expect(page.locator('[data-slot="skeleton"]')).toHaveCount(0);
+	expect((await analyzeAxe(page)).violations, what).toEqual([]);
+	for (const width of [1280, 360]) {
+		await page.setViewportSize({ width, height: 800 });
+		const sideways = await page.evaluate(
+			() =>
+				document.documentElement.scrollWidth -
+				document.documentElement.clientWidth,
+		);
+		expect(sideways, `${what} at ${width} px`).toBeLessThanOrEqual(0);
+	}
+	expect((await analyzeAxe(page)).violations, `${what}, phone`).toEqual([]);
+	await page.setViewportSize({ width: 1280, height: 800 });
 }
