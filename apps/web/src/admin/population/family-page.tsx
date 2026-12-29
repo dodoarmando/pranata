@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouteContext } from "@tanstack/react-router";
 import { PencilIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -21,12 +21,14 @@ import {
 import { refreshPopulation } from "@/admin/population/forget";
 import { WithLists } from "@/admin/population/lists";
 import { NumberText, useReveal } from "@/admin/population/reveal";
+import { familySearch } from "@/admin/population/search-store";
 import { TransferDialog } from "@/admin/population/transfer-dialog";
 import { useCanChange } from "@/admin/population/use-can-change";
 import { errorCode } from "@/api/fetcher";
 import type {
 	FamilyDetail,
 	MemberDetail,
+	Place,
 	PopulationLists,
 } from "@/api/generated/model";
 import {
@@ -207,6 +209,37 @@ export function FamilyPage({ id }: Readonly<{ id: string }>) {
 	);
 }
 
+// The RT's own screen is part of Data awal. Once that is locked, Keluarga shows
+// the same Families.
+function RtLink({ place }: Readonly<{ place: Place }>) {
+	const { session } = useRouteContext({ from: "/admin" });
+	// Its two parts are blocks, which take no underline from it.
+	const className = "underline underline-offset-4 *:underline";
+	return session.population_locked ? (
+		<Link
+			to="/admin/kependudukan/keluarga"
+			onClick={() =>
+				familySearch.only({
+					hamlet_id: place.hamlet_id,
+					...(place.rw_id && { rw_id: place.rw_id }),
+					rt_id: place.rt_id,
+				})
+			}
+			className={className}
+		>
+			<PlaceName place={place} />
+		</Link>
+	) : (
+		<Link
+			to="/admin/kependudukan/data-awal/rt/$rtId"
+			params={{ rtId: place.rt_id }}
+			className={className}
+		>
+			<PlaceName place={place} />
+		</Link>
+	);
+}
+
 function Family({
 	family,
 	lists,
@@ -282,14 +315,7 @@ function Family({
 					</Fact>
 					<Fact label="Alamat">{family.address}</Fact>
 					<Fact label="RT">
-						<Link
-							to="/admin/kependudukan/data-awal/rt/$rtId"
-							params={{ rtId: family.place.rt_id }}
-							// Its two parts are blocks, which take no underline from it.
-							className="underline underline-offset-4 *:underline"
-						>
-							<PlaceName place={family.place} />
-						</Link>
+						<RtLink place={family.place} />
 					</Fact>
 				</Facts>
 				{button}

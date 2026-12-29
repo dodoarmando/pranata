@@ -14,7 +14,9 @@ import { NOINIT_ORIGIN, ORIGIN } from "./e2e/stack";
 //                  x-cache HIT then MISS, which any other purge would break;
 //   admin          access, village, content, website, admin-menu,
 //                  population, population-import and
-//                  population-search.
+//                  population-search;
+//   population-locked  last, for good: it locks the Baseline, after which the
+//                  specs of admin can no longer type or delete a Family.
 // fresh-site.spec.ts reads the Village setup.spec.ts creates, so it follows
 // chromium. To run admin specs again on a used pod, skip the earlier projects,
 // whose assertions the admin specs have since changed:
@@ -50,6 +52,7 @@ export default defineConfig({
 			testIgnore: [
 				ADMIN_SPECS,
 				/admin-profile\.spec\.ts/,
+				/population-locked\.spec\.ts/,
 				/fresh-site\.spec\.ts/,
 				/compat\.spec\.ts/,
 				/demo-seed\.spec\.ts/,
@@ -74,6 +77,12 @@ export default defineConfig({
 			name: "admin",
 			testMatch: ADMIN_SPECS,
 			dependencies: ["admin-profile"],
+			use: { ...devices["Desktop Chrome"] },
+		},
+		{
+			name: "population-locked",
+			testMatch: /population-locked\.spec\.ts/,
+			dependencies: ["admin"],
 			use: { ...devices["Desktop Chrome"] },
 		},
 		{

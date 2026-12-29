@@ -1,0 +1,464 @@
+import { randomUUID } from "node:crypto";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import type {
+	FamilyDetail,
+	LockCheck,
+	PopulationStatus,
+	SessionInfo,
+} from "../src/api/generated/model";
+import {
+	getGetLockCheckUrl,
+	getGetPopulationStatusUrl,
+	getListMonthsUrl,
+	getLockBaselineUrl,
+	getPrintCheckListUrl,
+	getPrintMutationsUrl,
+	getPrintRecapUrl,
+	getPrintResidentRegisterUrl,
+	getPrintStayRegisterUrl,
+	getRecordDeathUrl,
+	getSetRtCheckUrl,
+	getUndoLockUrl,
+} from "../src/api/generated/population/population";
+import { analyzeAxe } from "./axe";
+import {
+	ADMINISTRATORS,
+	type Api,
+	aFamily,
+	anRt,
+	arrange,
+	removeFamily,
+	sessionFile,
+	tag,
+} from "./helpers/arrange";
+import { printed, requireSudoOnce } from "./helpers/pages";
+
+// The lock of the Baseline (D-78) and what comes after it, in this order: the
+// last test records an event, and from then on the lock stays.
+test.use({
+	viewport: { width: 1280, height: 800 },
+	storageState: sessionFile("village"),
+});
+
+const DATA = "/admin/kependudukan/data-awal";
+const MONTHS = "/admin/kependudukan/rekap";
+const BOOKS = "/admin/kependudukan/cetak";
+
+const statusOf = (api: Api) =>
+	api.get<PopulationStatus>(getGetPopulationStatusUrl());
+const checkOf = (api: Api) => api.get<LockCheck>(getGetLockCheckUrl());
+
+/** A Family that lacks nothing the lock asks for. */
+const aWholeFamily = (api: Api, rtId: string, head: string) =>
+	aFamily(api, rtId, [
+		{
+			name: head,
+			sex: "male",
+			relationship: "head",
+			birth_date: "1980-03-12",
+			citizenship: "wni",
+		},
+		{
+			name: "Wagiyem",
+			sex: "female",
+			relationship: "wife",
+			birth_date: "1983-07-15",
+			citizenship: "wni",
+		},
+	]);
+
+// As a retry finds it: an earlier attempt may have locked.
+async function unlocked(api: Api): Promise<void> {
+	if (!(await statusOf(api)).locked) return;
+	await api.sudo(ADMINISTRATORS.village.password);
+	await api.post(getUndoLockUrl());
+}
+
+/** Removes the Families that other specs left unfinished, and ticks the RTs. */
+async function readyToLock(api: Api): Promise<LockCheck> {
+	await unlocked(api);
+	const { blocking } = await checkOf(api);
+	const unfinished = new Set(
+		blocking.flatMap(({ family }) => (family ? [family.id] : [])),
+	);
+	for (const id of unfinished) await removeFamily(api, id);
+	for (const { place } of (await checkOf(api)).blocking) {
+		if (!place) continue;
+		await api.put(getSetRtCheckUrl(place.rt_id), { checked: true });
+	}
+	const check = await checkOf(api);
+	expect(check.blocking).toEqual([]);
+	return check;
+}
+
+async function locked(api: Api): Promise<void> {
+	if ((await statusOf(api)).locked) return;
+	const { first_months } = await readyToLock(api);
+	await api.sudo(ADMINISTRATORS.village.password);
+	await api.post(getLockBaselineUrl(), { first_month: first_months[0] });
+}
+
+const monthName = (firstDay: string) =>
+	new Date(firstDay).toLocaleDateString("id-ID", {
+		month: "long",
+		year: "numeric",
+		timeZone: "UTC",
+	});
+
+async function passes(page: Page, what: string): Promise<void> {
+	await expect(page.locator('[data-slot="skeleton"]')).toHaveCount(0);
+	expect((await analyzeAxe(page)).violations, what).toEqual([]);
+	for (const width of [1280, 360]) {
+		await page.setViewportSize({ width, height: 800 });
+		const sideways = await page.evaluate(
+			() =>
+				document.documentElement.scrollWidth -
+				document.documentElement.clientWidth,
+		);
+		expect(sideways, `${what} at ${width} px`).toBeLessThanOrEqual(0);
+	}
+	expect((await analyzeAxe(page)).violations, `${what}, phone`).toEqual([]);
+	await page.setViewportSize({ width: 1280, height: 800 });
+}
+
+/** The items of Kependudukan in the menu. */
+const menuOf = (page: Page): Locator =>
+	page
+		.getByRole("navigation", { name: "Menu admin" })
+		.getByRole("link", { name: /^(Data awal|Rekap bulanan)$/ });
+
+test("the lock lists what is missing, with links to the RT and the Family", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	await readyToLock(api);
+	const rt = await anRt(api);
+	const heads = [1, 2, 3, 4, 5].map((n) => `Sutrisno ${n} ${tag()}`);
+	const families: FamilyDetail[] = [];
+	for (const name of heads) {
+		families.push(
+			await aFamily(api, rt.id, [
+				{ name, sex: "male", relationship: "head", citizenship: "wni" },
+			]),
+		);
+	}
+	await page.goto(DATA);
+	const panel = page.getByRole("region", { name: "Kunci data awal" });
+	await expect(
+		panel.getByText("1 RT belum ditandai sudah diperiksa"),
+	).toBeVisible();
+	await expect(
+		panel.getByRole("heading", {
+			name: "5 orang belum diisi tanggal lahirnya",
+		}),
+	).toBeVisible();
+	await expect(
+		panel.getByRole("heading", { name: /orang belum diisi NIK-nya$/ }),
+	).toBeVisible();
+	await expect(
+		panel.getByRole("button", { name: "Kunci data awal" }),
+	).toHaveCount(0);
+
+	// A long list is folded.
+	const missing = panel.getByRole("list", {
+		name: "5 orang belum diisi tanggal lahirnya",
+	});
+	await expect(missing.getByRole("link")).toHaveCount(3);
+	await panel
+		.getByRole("button", {
+			name: "Tampilkan semua (5 orang belum diisi tanggal lahirnya)",
+		})
+		.click();
+	await expect(missing.getByRole("link")).toHaveCount(5);
+	await passes(page, "the lock's list");
+
+	await missing.getByRole("link", { name: heads[4] }).click();
+	await expect(page).toHaveURL(new RegExp(`/keluarga/${families[4]?.id}$`));
+	await page.goBack();
+	await panel.getByRole("link", { name: rt.label }).click();
+	await expect(page).toHaveURL(new RegExp(`${DATA}/rt/${rt.id}$`));
+	for (const { id } of families) await removeFamily(api, id);
+});
+
+test("before the lock the books of a month say when they come", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	await unlocked(api);
+	await page.goto(BOOKS);
+	for (const name of ["Buku mutasi penduduk", "Buku rekapitulasi"]) {
+		const book = page.getByRole("listitem").filter({ hasText: name });
+		await expect(book).toContainText("Tersedia setelah data awal dikunci.");
+		await expect(book.getByRole("button")).toHaveCount(0);
+	}
+	await expect(
+		page.getByRole("button", { name: "Cetak buku induk" }),
+	).toBeVisible();
+	// There is no month yet.
+	await page.goto(MONTHS);
+	await expect(page).toHaveURL(new RegExp(`${DATA}$`));
+});
+
+test("the data is locked, and the menu changes without a reload", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	await unlocked(api);
+	const rt = await anRt(api);
+	await aWholeFamily(api, rt.id, `Sutrisno ${tag()}`);
+	const { first_months, people } = await readyToLock(api);
+	const [thisMonth = "", nextMonth = ""] = first_months;
+	await page.goto(DATA);
+	await expect(menuOf(page)).toHaveText(["Data awal"]);
+	// Gone after a reload.
+	await page.evaluate(() => {
+		document.body.dataset.stayed = "";
+	});
+
+	await page.getByRole("button", { name: "Kunci data awal" }).click();
+	const ask = page.getByRole("dialog", { name: "Kunci data awal?" });
+	await expect(ask).toContainText(
+		`${new Intl.NumberFormat("id-ID").format(people)} orang`,
+	);
+	await expect(ask).toContainText(
+		"Orang dan keluarga tidak dapat dihapus lagi.",
+	);
+	const month = ask.getByLabel("Bulan pertama yang direkap");
+	await expect(month.getByRole("option")).toHaveText([
+		"Pilih bulan",
+		`${monthName(thisMonth)} (bulan ini)`,
+		`${monthName(nextMonth)} (bulan depan)`,
+	]);
+	const lock = ask.getByRole("button", { name: "Kunci data awal" });
+	// Without a month nothing is sent.
+	await lock.click();
+	await expect(month).toBeFocused();
+	expect((await statusOf(api)).locked).toBe(false);
+	await month.selectOption(thisMonth);
+	expect((await analyzeAxe(page)).violations).toEqual([]);
+
+	await requireSudoOnce(page, getLockBaselineUrl());
+	await lock.click();
+	const sudo = page.getByRole("dialog", { name: "Konfirmasi kata sandi" });
+	await sudo.getByLabel("Kata sandi").fill(ADMINISTRATORS.village.password);
+	await sudo.getByLabel("Kata sandi").press("Enter");
+
+	await expect(page).toHaveURL(new RegExp(`${MONTHS}$`));
+	await expect(
+		page.getByRole("heading", { level: 1, name: "Rekap bulanan" }),
+	).toBeVisible();
+	await expect(menuOf(page)).toHaveText(["Rekap bulanan"]);
+	await expect(page.locator("body[data-stayed]")).toHaveCount(1);
+	expect(await statusOf(api)).toMatchObject({
+		locked: true,
+		can_undo: true,
+		first_month: thisMonth,
+	});
+
+	// Whoever still has an old address gets there too.
+	for (const path of [DATA, `${DATA}/impor`, `${DATA}/rt/${rt.id}`]) {
+		await page.goto(path);
+		await expect(page).toHaveURL(new RegExp(`${MONTHS}$`));
+	}
+});
+
+test("a Family's RT leads to the Families of that RT", async ({ page }) => {
+	const api = await arrange(page.request);
+	await unlocked(api);
+	const rt = await anRt(api);
+	const name = `Sutrisno ${tag()}`;
+	const family = await aWholeFamily(api, rt.id, name);
+	await locked(api);
+	await page.goto(`/admin/kependudukan/keluarga/${family.id}`);
+	await page.getByRole("link", { name: rt.label }).click();
+	await expect(
+		page.getByRole("heading", { level: 1, name: "Keluarga" }),
+	).toBeVisible();
+	await expect(page.getByText("1 keluarga", { exact: true })).toBeVisible();
+	await expect(page.getByRole("link", { name })).toBeVisible();
+});
+
+test("Rekap bulanan lists the months, and the lock is undone there", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	await locked(api);
+	const { first_month: first } = await statusOf(api);
+	const undo = page.getByRole("button", { name: "Batalkan penguncian" });
+	await page.goto(MONTHS);
+	await expect(
+		page.getByRole("row").filter({ hasText: monthName(first ?? "") }),
+	).toContainText("Sedang berjalan");
+	await expect(undo).toBeVisible();
+	await passes(page, "Rekap bulanan");
+
+	await undo.click();
+	const ask = page.getByRole("dialog", { name: "Batalkan penguncian?" });
+	expect((await analyzeAxe(page)).violations).toEqual([]);
+	await ask.getByRole("button", { name: "Tutup" }).first().click();
+	await expect(ask).toHaveCount(0);
+	expect((await statusOf(api)).locked).toBe(true);
+
+	await undo.click();
+	await requireSudoOnce(page, getUndoLockUrl());
+	await ask.getByRole("button", { name: "Batalkan penguncian" }).click();
+	const sudo = page.getByRole("dialog", { name: "Konfirmasi kata sandi" });
+	await sudo.getByLabel("Kata sandi").fill(ADMINISTRATORS.village.password);
+	await sudo.getByLabel("Kata sandi").press("Enter");
+	await expect(page).toHaveURL(new RegExp(`${DATA}$`));
+	await expect(menuOf(page)).toHaveText(["Data awal"]);
+	expect((await statusOf(api)).locked).toBe(false);
+});
+
+test("every book is printed from one page", async ({ page }) => {
+	const api = await arrange(page.request);
+	await unlocked(api);
+	const rt = await anRt(api);
+	await aWholeFamily(api, rt.id, `Sutrisno ${tag()}`);
+	await locked(api);
+	const month = (await statusOf(api)).first_month?.slice(0, 7) ?? "";
+	await page.goto(BOOKS);
+	await passes(page, "Cetak buku dan daftar");
+
+	const open = async (name: string) => {
+		await page.getByRole("button", { name }).click();
+		return page.getByRole("dialog", { name });
+	};
+	const make = async (ask: Locator, url: string) => {
+		const sent = await printed(page, url, () =>
+			ask.getByRole("button", { name: "Siapkan PDF" }).click(),
+		);
+		await expect(ask.getByRole("link", { name: "Buka PDF" })).toBeFocused();
+		await ask.getByRole("button", { name: "Tutup" }).first().click();
+		return sent;
+	};
+
+	// It shows numbers, so it asks for the password.
+	const register = await open("Cetak buku induk");
+	await expect(register).toContainText("Berisi NIK dan nomor KK lengkap.");
+	await register.getByLabel("Warga").selectOption({
+		label: `Seluruh Dusun ${rt.hamlet}`,
+	});
+	await register
+		.getByRole("checkbox", { name: "Satu keluarga per halaman" })
+		.check();
+	expect((await analyzeAxe(page)).violations).toEqual([]);
+	const url = getPrintResidentRegisterUrl();
+	await requireSudoOnce(page, url);
+	await register.getByRole("button", { name: "Siapkan PDF" }).click();
+	const sudo = page.getByRole("dialog", { name: "Konfirmasi kata sandi" });
+	await sudo.getByLabel("Kata sandi").fill(ADMINISTRATORS.village.password);
+	const sent = await printed(page, url, () =>
+		sudo.getByLabel("Kata sandi").press("Enter"),
+	);
+	expect(sent).toEqual({
+		scope: { kind: "hamlet", id: expect.any(String) },
+		family_per_page: true,
+		signed: { paper: "f4" },
+	});
+	await register.getByRole("button", { name: "Tutup" }).first().click();
+
+	const mutations = await open("Cetak buku mutasi");
+	await mutations.getByLabel("Kertas").selectOption("a4");
+	expect(await make(mutations, getPrintMutationsUrl(month))).toEqual({
+		paper: "a4",
+	});
+	const recap = await open("Cetak buku rekapitulasi");
+	await expect(recap).toContainText("KONSEP");
+	expect(await make(recap, getPrintRecapUrl(month))).toEqual({ paper: "f4" });
+
+	const stays = await open("Cetak buku penduduk sementara");
+	await expect(stays.getByLabel("Tahun datang")).toHaveValue(month.slice(0, 4));
+	await stays.getByLabel("Tahun datang").fill("2025");
+	expect(await make(stays, getPrintStayRegisterUrl())).toEqual({
+		year: 2025,
+		signed: { paper: "f4" },
+	});
+
+	const list = await open("Cetak daftar periksa");
+	await list
+		.getByLabel("RT", { exact: true })
+		.selectOption({ label: rt.label });
+	expect(await make(list, getPrintCheckListUrl(rt.id))).toEqual({
+		paper: "f4",
+	});
+	await page.getByRole("link", { name: "Buka Penduduk" }).click();
+	await expect(page).toHaveURL(/\/kependudukan\/penduduk$/);
+});
+
+test("without the numbers' Permission, their books are not offered", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	await locked(api);
+	// The API's own answer is tested there; another User would be one more
+	// sign-in than a run has.
+	await page.route("**/api/auth/me", async (route) => {
+		const response = await route.fetch();
+		const json = (await response.json()) as SessionInfo;
+		json.user.permissions = ["resident.read"];
+		await route.fulfill({ response, json });
+	});
+	await page.goto(BOOKS);
+	await expect(
+		page.getByRole("button", { name: "Cetak buku mutasi" }),
+	).toBeVisible();
+	await expect(page.getByText("Buku induk penduduk")).toHaveCount(0);
+	await expect(page.getByText("Buku penduduk sementara")).toHaveCount(0);
+	await page.goto(MONTHS);
+	await expect(page.getByRole("table")).toBeVisible();
+	await expect(
+		page.getByRole("button", { name: "Batalkan penguncian" }),
+	).toHaveCount(0);
+});
+
+test("a list of months that does not come says so", async ({ page }) => {
+	const api = await arrange(page.request);
+	await locked(api);
+	await page.route(`**${getListMonthsUrl()}`, (route) => route.abort());
+	await page.goto(MONTHS);
+	await expect(page.getByRole("alert")).toBeVisible();
+	await page.goto(BOOKS);
+	const book = page
+		.getByRole("listitem")
+		.filter({ hasText: "Buku mutasi penduduk" });
+	await expect(book.getByRole("alert")).toContainText("gagal dimuat");
+	await expect(
+		page.getByRole("button", { name: "Cetak daftar periksa" }),
+	).toBeVisible();
+	await page.unroute(`**${getListMonthsUrl()}`);
+	await book.getByRole("button", { name: "Coba lagi" }).click();
+	await expect(
+		page.getByRole("button", { name: "Cetak buku mutasi" }),
+	).toBeVisible();
+});
+
+test("the first event makes the lock final", async ({ page }) => {
+	const api = await arrange(page.request);
+	await unlocked(api);
+	const rt = await anRt(api);
+	const family = await aWholeFamily(api, rt.id, `Sutrisno ${tag()}`);
+	await locked(api);
+	await page.goto(MONTHS);
+	const undo = page.getByRole("button", { name: "Batalkan penguncian" });
+	await undo.click();
+	await api.post(getRecordDeathUrl(), {
+		header: {
+			id: randomUUID(),
+			happened_on: new Intl.DateTimeFormat("sv-SE", {
+				timeZone: "Asia/Jakarta",
+			}).format(new Date()),
+		},
+		resident: family.members[1]?.id,
+		updated_at: family.updated_at,
+	});
+	// The dialog was open all the while.
+	const ask = page.getByRole("dialog", { name: "Batalkan penguncian?" });
+	await ask.getByRole("button", { name: "Batalkan penguncian" }).click();
+	await expect(ask.getByRole("alert")).toHaveText(
+		"Penguncian tidak dapat dibatalkan lagi karena sudah ada perubahan yang dicatat sesudahnya.",
+	);
+	await ask.getByRole("button", { name: "Tutup" }).first().click();
+	await expect(undo).toHaveCount(0);
+	expect(await statusOf(api)).toMatchObject({ locked: true, can_undo: false });
+});

@@ -30,6 +30,7 @@ import {
 	sessionFile,
 	tag,
 } from "./helpers/arrange";
+import { printed, requireSudoOnce } from "./helpers/pages";
 import { ORIGIN } from "./stack";
 
 // Finding people and Families (D-75), and the page of one of each (D-73).
@@ -656,35 +657,6 @@ for (const width of [1280, 390]) {
 		await expect(page.getByText("Anggota (3)")).toBeVisible();
 		await passes("a Family");
 	});
-}
-
-// The API as after ten minutes without the password, once.
-const requireSudoOnce = (page: Page, url: string) =>
-	page.route(
-		`**${url}`,
-		(route) =>
-			route.fulfill({
-				status: 403,
-				contentType: "application/problem+json",
-				body: JSON.stringify({
-					type: "about:blank",
-					title: "Forbidden",
-					status: 403,
-					code: "sudo_required",
-				}),
-			}),
-		{ times: 1 },
-	);
-
-// What a press of "Siapkan PDF" sent, once a PDF came back.
-async function printed(page: Page, url: string, press: () => Promise<void>) {
-	const answered = page.waitForResponse(
-		(response) => response.url().endsWith(url) && response.status() === 200,
-	);
-	await press();
-	const response = await answered;
-	expect(response.headers()["content-type"]).toBe("application/pdf");
-	return response.request().postDataJSON() as Record<string, unknown>;
 }
 
 test("the list that was filtered is printed under a title", async ({

@@ -64,6 +64,19 @@ it("clears the filters and keeps the text", () => {
 	expect(filterCount(familySearch.current().filter)).toBe(0);
 });
 
+it("looks for one filter alone, whatever was searched for before", () => {
+	familySearch.choose({ card_number_missing: true });
+	familySearch.type("sutrisno");
+	familySearch.only({ rt_id: "3" });
+	rs.runAllTimers();
+	expect(familySearch.current()).toEqual({
+		text: "",
+		filter: { rt_id: "3" },
+		asked: { filter: { rt_id: "3" }, page: 1 },
+	});
+	familySearch.clear();
+});
+
 it("counts an age from and to as one filter", () => {
 	expect(filterCount({})).toBe(0);
 	expect(filterCount({ age_from: 0, age_to: 5, sex: "male" })).toBe(2);

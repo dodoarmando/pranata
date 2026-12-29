@@ -27,6 +27,8 @@ export interface SearchStore<Filter> {
 	type: (text: string) => void;
 	/** Looks at once, or like `type` for a choice that is `typed`. */
 	choose: (choices: Choices<Filter>, typed?: boolean) => void;
+	/** Starts over with these choices and no text. */
+	only: (choices: Choices<Filter>) => void;
 	/** Takes every choice back; the text stays. */
 	clear: () => void;
 	goTo: (page: number) => void;
@@ -84,6 +86,10 @@ function searchStore<Filter>(): SearchStore<Filter> {
 			});
 			if (typed) askLater();
 			else ask();
+		},
+		only: (filter) => {
+			set({ text: "", filter });
+			ask();
 		},
 		clear: () => {
 			set({ filter: {} });

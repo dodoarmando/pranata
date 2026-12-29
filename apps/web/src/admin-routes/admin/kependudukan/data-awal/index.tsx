@@ -4,6 +4,8 @@ import { useDocumentTitle } from "@/admin/document-title";
 import { errorMessage } from "@/admin/government/error-message";
 import { RefreshFailed } from "@/admin/government/shared";
 import { PageError, PageLoading } from "@/admin/page";
+import { onlyBeforeLock } from "@/admin/population/baseline-guard";
+import { LockPanel } from "@/admin/population/lock-panel";
 import { checkCounts, ProgressTable } from "@/admin/population/progress-table";
 import { PopulationScreen } from "@/admin/population/screen";
 import { useCanChange } from "@/admin/population/use-can-change";
@@ -12,6 +14,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { can } from "@/lib/permissions";
 
 export const Route = createFileRoute("/admin/kependudukan/data-awal/")({
+	beforeLoad: onlyBeforeLock,
 	component: () => {
 		useDocumentTitle("Data awal");
 		const canChange = useCanChange();
@@ -39,6 +42,7 @@ export const Route = createFileRoute("/admin/kependudukan/data-awal/")({
 });
 
 function ProgressPage() {
+	const canChange = useCanChange();
 	const progress = useGetPopulationProgress();
 	if (progress.isError && !progress.data) {
 		return <PageError>{errorMessage(progress.error)}</PageError>;
@@ -58,6 +62,7 @@ function ProgressPage() {
 					? ` ${checked} dari ${filled} RT yang berisi sudah diperiksa${changed > 0 ? `, ${changed} berubah sejak diperiksa` : ""}.`
 					: null}
 			</p>
+			{canChange ? <LockPanel /> : null}
 			<ProgressTable rts={rts} />
 		</>
 	);

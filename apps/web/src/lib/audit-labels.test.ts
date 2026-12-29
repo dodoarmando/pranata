@@ -255,12 +255,14 @@ const EXAMPLES: Record<
 			"Penduduk, pindah keluarga",
 		],
 	],
-	"Matched the number of a {} in a search": [
+	"Matched the number of a resident in a search": [
 		[
 			"resident",
 			"Matched the number of a resident in a search",
 			"Penduduk, nomor cocok saat mencari",
 		],
+	],
+	"Matched the number of a family in a search": [
 		[
 			"family",
 			"Matched the number of a family in a search",

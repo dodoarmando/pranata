@@ -8,6 +8,7 @@ import { useDocumentTitle } from "@/admin/document-title";
 import { errorMessage } from "@/admin/government/error-message";
 import { Empty, RefreshFailed } from "@/admin/government/shared";
 import { PageError, PageLoading } from "@/admin/page";
+import { onlyBeforeLock } from "@/admin/population/baseline-guard";
 import { FamilyTable } from "@/admin/population/family-list";
 import { refreshPopulation } from "@/admin/population/forget";
 import { RtName, RtSummary, useRt } from "@/admin/population/place-picker";
@@ -35,7 +36,7 @@ import { Label } from "@/components/ui/label";
 import { formatAuditTime } from "@/lib/audit-time";
 
 export const Route = createFileRoute("/admin/kependudukan/data-awal/rt/$rtId/")(
-	{ component: RtScreen },
+	{ beforeLoad: onlyBeforeLock, component: RtScreen },
 );
 
 function RtScreen() {
