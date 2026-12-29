@@ -10,7 +10,8 @@ import { refreshPopulation } from "@/admin/population/forget";
 import { useSudo } from "@/admin/sudo";
 import { errorCode } from "@/api/fetcher";
 
-const TIMEOUT_MS = 30_000;
+/** How long an answer about the lock may take. */
+export const LOCK_TIMEOUT_MS = 30_000;
 const KEY = ["lock-change"];
 
 /** A lock or its undo is on its way, so its dialog must not close. */
@@ -45,7 +46,7 @@ export function useLockChange<Input = void>({
 		mutationFn: async (input: Input) => {
 			try {
 				await sudo(() =>
-					send(input, { signal: AbortSignal.timeout(TIMEOUT_MS) }),
+					send(input, { signal: AbortSignal.timeout(LOCK_TIMEOUT_MS) }),
 				);
 			} catch (error) {
 				if (errorCode(error) !== settled) throw error;

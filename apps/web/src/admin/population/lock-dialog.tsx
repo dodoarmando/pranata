@@ -3,6 +3,7 @@ import { actionMessage } from "@/admin/government/error-message";
 import { otherLock } from "@/admin/population/lock-outcome";
 import { monthName } from "@/admin/population/months";
 import {
+	LOCK_TIMEOUT_MS,
 	useLockChange,
 	useLockChanging,
 } from "@/admin/population/use-lock-change";
@@ -62,7 +63,9 @@ function LockForm({
 		settled: "population_locked",
 		done: "Data awal sudah dikunci.",
 		otherwise: ({ first_month }, refusal) =>
-			otherLock(first_month, refusal, () => getPopulationStatus()),
+			otherLock(first_month, refusal, () =>
+				getPopulationStatus({ signal: AbortSignal.timeout(LOCK_TIMEOUT_MS) }),
+			),
 	});
 	// A User who closes the password dialog changed their mind: nothing failed.
 	const failed = lock.isError && !(lock.error instanceof SudoCancelled);

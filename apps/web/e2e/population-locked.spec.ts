@@ -369,6 +369,33 @@ test("a lock whose answer was lost succeeds on the next press", async ({
 	).toBeVisible();
 });
 
+test("the dialog of the lock gives up on a status that never comes", async ({
+	page,
+}) => {
+	// Half a minute is too long for a test.
+	await page.addInitScript(() => {
+		const timeout = AbortSignal.timeout.bind(AbortSignal);
+		AbortSignal.timeout = (ms) => timeout(Math.min(ms, 3000));
+	});
+	const api = await arrange(page.request);
+	await unlocked(api);
+	const rt = await anRt(api);
+	await aWholeFamily(api, rt.id, `Sutrisno ${tag()}`);
+	const { first_months } = await readyToLock(api);
+	const month = first_months[0] ?? "";
+	const ask = await askToLock(page, month);
+	await api.sudo(ADMINISTRATORS.village.password);
+	await api.post(getLockBaselineUrl(), { first_month: month });
+	await page.route(`**${getGetPopulationStatusUrl()}`, () => {});
+	await ask.getByRole("button", { name: "Kunci data awal" }).click();
+	await expect(ask.getByRole("alert")).toHaveText(
+		"Koneksi terputus. Coba lagi.",
+		{ timeout: 10_000 },
+	);
+	await page.keyboard.press("Escape");
+	await expect(ask).toHaveCount(0);
+});
+
 test("an open page follows a colleague who locks or undoes the lock", async ({
 	page,
 }) => {
