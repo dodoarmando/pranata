@@ -155,7 +155,10 @@ function Population() {
 					<p className="site-version">
 						Angka diperbarui setelah laporan bulanan dikirim ke kecamatan. Angka
 						1 sampai 4 ditulis “kurang dari 5”, dan angka lain dapat ikut
-						disamarkan, supaya tidak ada warga yang dapat dikenali.
+						disamarkan, supaya warga tidak mudah dikenali. “Tidak ditampilkan”
+						berarti angkanya terlalu kecil untuk disamarkan dengan cara lain,
+						dan kelompok pendidikan atau pekerjaan yang kecil digabung ke
+						“Lainnya”.
 					</p>
 				</section>
 			</div>
