@@ -6,10 +6,10 @@ import type {
 	ResidentFilter,
 } from "@/api/generated/model";
 
-// What was searched for in Penduduk, in Keluarga and in Peristiwa. It lives in variables of
-// this module, so that going back finds the same results, and it is gone after
-// a reload: a name may stand neither in an address nor in the browser's
-// storage (D-70).
+// What was searched for in Penduduk, in Keluarga and in Peristiwa. It lives in
+// variables of this module, so that going back finds the same results, and it is
+// gone after a reload: a name may stand neither in an address nor in the
+// browser's storage (D-70).
 
 const TYPING_DELAY_MS = 300;
 

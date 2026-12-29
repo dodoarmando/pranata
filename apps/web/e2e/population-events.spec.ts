@@ -21,12 +21,14 @@ import {
 	getGetResidentUrl,
 	getListChangesUrl,
 	getListMonthsUrl,
+	getMoveFamiliesUrl,
 	getRecordArrivalUrl,
 	getRecordBirthUrl,
 	getRecordDeathUrl,
 	getRecordDepartureUrl,
 	getVoidChangeUrl,
 } from "../src/api/generated/population/population";
+import { getDeactivateRegionUnitUrl } from "../src/api/generated/region/region";
 import {
 	type Api,
 	aNumber,
@@ -1361,6 +1363,83 @@ test("a void that is done is not sent again while its dialog closes", async ({
 	await animations.send("Animation.setPlaybackRate", { playbackRate: 1 });
 	await expect(ask).toHaveCount(0);
 	expect(sent).toHaveLength(1);
+});
+
+test("a void that asks about people who are gone says so", async ({ page }) => {
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	const family = await aHousehold(api, rt.id);
+	const [arrival] = await changesOf(api, family.id);
+	// As when somebody else moves them before the Family is read.
+	await page.route(`**${getVoidChangeUrl(arrival?.id ?? "")}`, (route) =>
+		route.fulfill({
+			status: 409,
+			contentType: "application/problem+json",
+			json: {
+				type: "about:blank",
+				title: "Conflict",
+				status: 409,
+				code: "relationships_needed",
+				about: { resident_ids: [randomUUID()], family_ids: [family.id] },
+			},
+		}),
+	);
+	await page.goto(`${EVENTS}/${arrival?.id}`);
+	const ask = await startVoid(page, "Salah catat");
+	await pressVoid(ask);
+	await expect(ask.getByRole("alert")).toHaveText(
+		"Susunan keluarganya baru saja berubah. Buka lagi halaman ini, lalu coba lagi.",
+	);
+	await expect(ask.getByLabel(/^Hubungan/)).toHaveCount(0);
+});
+
+test("a void that leads back to a closed RT says so", async ({ page }) => {
+	const api = await arrange(page.request);
+	const [from, to] = [await anRt(api), await anRt(api)];
+	const { id, updated_at } = await aHousehold(api, from.id);
+	const move = await api.post<ChangeDetail>(getMoveFamiliesUrl(), {
+		header: header("2021-02-03"),
+		families: [{ family: id, updated_at }],
+		rt_id: to.id,
+		address: null,
+	});
+	await api.post(getDeactivateRegionUnitUrl(from.id));
+	await page.goto(`${EVENTS}/${move.id}`);
+	const ask = await startVoid(page, "Salah catat");
+	await pressVoid(ask);
+	await expect(ask.getByRole("alert")).toHaveText("RT ini nonaktif.");
+	await expect(ask.getByLabel("Alasan")).toHaveValue("Salah catat");
+	expect((await readFamily(api, id)).place.rt_id).toBe(to.id);
+});
+
+test("a change that somebody else voided first is not voided again", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	const family = await aHousehold(api, rt.id);
+	const [arrival] = await changesOf(api, family.id);
+	await page.goto(`${EVENTS}/${arrival?.id}`);
+	const ask = await startVoid(page, "Salah catat");
+	await api.post(getVoidChangeUrl(arrival?.id ?? ""), {
+		reason: "Tercatat dua kali",
+	});
+	await pressVoid(ask);
+	await expect(ask.getByRole("alert")).toHaveText(
+		"Catatan ini sudah dibatalkan.",
+	);
+	// The page behind it says why.
+	await ask.getByRole("button", { name: "Tutup" }).first().click();
+	await page
+		.getByRole("dialog", { name: "Perubahan belum disimpan" })
+		.getByRole("button", { name: "Tinggalkan" })
+		.click();
+	await expect(ask).toHaveCount(0);
+	const main = page.getByRole("main");
+	await expect(main.getByText("Tercatat dua kali")).toBeVisible();
+	await expect(
+		page.getByRole("button", { name: "Batalkan catatan" }),
+	).toHaveCount(0);
 });
 
 test("a void that would fill a family card too far says so", async ({

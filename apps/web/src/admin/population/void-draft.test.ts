@@ -66,6 +66,12 @@ describe("askedOf", () => {
 		]);
 	});
 
+	it("is nothing when one of them is in none of the Families any more", () => {
+		const A = family("A", "Budi");
+		expect(askedOf({ people }, [A], ["Siti"])).toBeNull();
+		expect(askedOf({ people }, [A], ["Budi", "Siti"])).toBeNull();
+	});
+
 	it("leaves out who is not asked about", () => {
 		const A = family("A", "Budi", "Siti");
 		expect(askedOf({ people }, [A], ["Budi"])).toEqual([
@@ -75,7 +81,8 @@ describe("askedOf", () => {
 });
 
 describe("relationshipProblems", () => {
-	const asked = askedOf({ people }, [family("B", "Karto")], ["Rini", "Karto"]);
+	const asked =
+		askedOf({ people }, [family("B", "Karto")], ["Rini", "Karto"]) ?? [];
 
 	it("wants an answer for everyone", () => {
 		expect(relationshipProblems(asked, { Karto: "head" })).toEqual({

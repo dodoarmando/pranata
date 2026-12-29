@@ -20,15 +20,15 @@ export const answerField = (id: ResidentId) => `relationships.${id}`;
 /**
  * The people a void asks about, each with the Family they live in after it.
  * The change does not name those who are there already, and a Family's card not
- * those who return to it.
+ * those who return to it. `null` when somebody is in none of them any more.
  */
 export function askedOf(
 	{ people }: Pick<ChangeDetail, "people">,
 	families: readonly FamilyDetail[],
 	residentIds: readonly ResidentId[],
-): Asked[] {
+): Asked[] | null {
 	const isAsked = ({ id }: { id: ResidentId }) => residentIds.includes(id);
-	return families.map((family) => {
+	const asked = families.map((family) => {
 		const goes = ({ id }: { id: ResidentId }) => {
 			const before = people.find((person) => person.id === id)?.before;
 			return before ? before.family !== family.id : false;
@@ -45,6 +45,10 @@ export function askedOf(
 			people: [...here, ...returning].map(({ id, name }) => ({ id, name })),
 		};
 	});
+	const found = new Set(
+		asked.flatMap((one) => one.people.map((person) => person.id)),
+	);
+	return residentIds.every((id) => found.has(id)) ? asked : null;
 }
 
 /** Everyone needs an answer, and each Family one head. */
