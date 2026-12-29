@@ -35,9 +35,12 @@ pub struct PersonEvent {
 ///
 /// A change also concerns whoever stays where they are and only gets another
 /// relationship, because the head went. That is no event of theirs. A move is one
-/// of everybody who was in the Family on its day, as the recap counts it. Whom it
-/// was recorded with does not tell that: someone's entry into the Family or their
-/// leaving it may have been voided or recorded since.
+/// of everybody who was in the Family on its day. Whom it was recorded with does
+/// not tell that: someone's entry into the Family or their leaving it may have been
+/// voided or recorded since.
+///
+/// That is by date. The recap replays a month in the order of recording, so its
+/// notes can count someone as moved who is not told of it here.
 ///
 /// # Errors
 /// Fails when a query fails or a stored word is unknown.
