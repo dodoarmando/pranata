@@ -6,6 +6,7 @@ import { FormSection, PageError, PageLoading } from "@/admin/page";
 import { isActive } from "@/admin/population/event-draft";
 import { headOf, PlaceName } from "@/admin/population/facts";
 import { FamilyPicker } from "@/admin/population/family-search";
+import { PINNED } from "@/admin/population/forget";
 import { leaveForm } from "@/admin/unsaved-guard";
 import type { ChangeDetail, FamilyDetail } from "@/api/generated/model";
 import {
@@ -22,7 +23,7 @@ export interface OfFamily {
 
 const pinned = (id: string) =>
 	queryOptions({
-		queryKey: [getGetFamilyUrl(id), "form"],
+		queryKey: [getGetFamilyUrl(id), PINNED],
 		queryFn: ({ signal }) => getFamily(id, { signal }),
 		staleTime: Number.POSITIVE_INFINITY,
 		gcTime: 0,

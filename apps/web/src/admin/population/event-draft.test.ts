@@ -12,7 +12,6 @@ import {
 	dateProblem,
 	emptyHeader,
 	followers,
-	headerAfter,
 	headerProblem,
 	type NewHeadDraft,
 	newHeadInput,
@@ -47,14 +46,6 @@ describe("the header of a draft", () => {
 		const draft = emptyHeader();
 		expect(draft.date).toBe("");
 		expect(draft.id).not.toBe(emptyHeader().id);
-	});
-
-	it("keeps its id over a failed save, and gets another after a saved one", () => {
-		const draft = { ...emptyHeader(), date: "05-12-2026" };
-		expect(headerAfter(draft, false)).toEqual(draft);
-		const next = headerAfter(draft, true);
-		expect(next.id).not.toBe(draft.id);
-		expect(next.date).toBe(draft.date);
 	});
 });
 

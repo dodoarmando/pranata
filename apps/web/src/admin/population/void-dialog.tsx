@@ -202,17 +202,20 @@ function VoidForm({
 			if (mounted.current) report(error);
 			return;
 		}
-		flushSync(() => setPending(false));
 		if (question) {
 			if (!mounted.current) return;
 			const people = question.flatMap((family) => family.people);
-			flushSync(() => setAsked(question));
+			flushSync(() => {
+				setPending(false);
+				setAsked(question);
+			});
 			const first = form.current?.elements.namedItem(
 				answerField(people[0]?.id ?? ""),
 			);
 			if (first instanceof HTMLElement) first.focus();
 			return;
 		}
+		// It stays held, as the dialog takes a moment to close.
 		toast.success("Catatan dibatalkan.");
 		refreshPopulation(client);
 		if (mounted.current) onClose();

@@ -13,7 +13,8 @@ import { parseTypedDate } from "@/lib/typed-date";
 // (D-70).
 
 export interface HeaderDraft {
-	// Made up once per change, so that a repeated save makes one.
+	// Made up once per form, which records one change: a repeated save is that
+	// change again.
 	id: string;
 	// As it was typed, day first. Empty at first: most changes are typed later.
 	date: string;
@@ -22,11 +23,6 @@ export interface HeaderDraft {
 
 export function emptyHeader(): HeaderDraft {
 	return { id: crypto.randomUUID(), date: "", correction: false };
-}
-
-/** The header after a save: only once it is saved, the next is another change. */
-export function headerAfter(header: HeaderDraft, saved: boolean): HeaderDraft {
-	return saved ? { ...header, id: crypto.randomUUID() } : header;
 }
 
 /** What is sent, once `dateProblem` finds nothing. */

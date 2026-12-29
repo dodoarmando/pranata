@@ -7,6 +7,8 @@ const PREFIX = "/api/admin/population/";
 // Opening a Family's form leaves an Audit Entry, so it is never read again by
 // itself; the lists never change.
 const READ_ONCE = /\/(?:lists|reveal)$/;
+/** In the key of what a form holds on to: only the form reads it again. */
+export const PINNED = "form";
 
 const clients = new Set<QueryClient>();
 const cleanUps = new Set<() => void>();
@@ -44,7 +46,11 @@ export function refreshPopulation(client: QueryClient): void {
 	void client.invalidateQueries({
 		predicate: (query) => {
 			const path = pathOf(query);
-			return path.startsWith(PREFIX) && !READ_ONCE.test(path);
+			return (
+				path.startsWith(PREFIX) &&
+				!READ_ONCE.test(path) &&
+				!query.queryKey.includes(PINNED)
+			);
 		},
 	});
 }

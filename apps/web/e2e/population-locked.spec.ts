@@ -32,7 +32,13 @@ import {
 	tag,
 	theImportedRts,
 } from "./helpers/arrange";
-import { onlyReading, passes, printed, requireSudoOnce } from "./helpers/pages";
+import {
+	holdScreens,
+	onlyReading,
+	passes,
+	printed,
+	requireSudoOnce,
+} from "./helpers/pages";
 
 // The lock of the Baseline (D-78) and what comes after it, in this order: the
 // last test records an event, and from then on the lock stays.
@@ -286,6 +292,44 @@ test("the dialog of the lock stays while its request runs", async ({
 		ask.getByRole("button", { name: /^(Kunci data awal|Mengunci…)$/ }),
 	);
 	expect((await statusOf(api)).locked).toBe(false);
+});
+
+test("the lock and its undo are held until the next screen is there", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	await unlocked(api);
+	const { first_months } = await readyToLock(api);
+	const ask = await askToLock(page, first_months[0] ?? "");
+	await api.sudo(ADMINISTRATORS.village.password);
+	// Presses while no other screen comes, as on a slow line.
+	const press = async (url: string, button: Locator, busy: Locator) => {
+		const { release } = await holdScreens(page);
+		const answered = page.waitForResponse(`**${url}`);
+		const next = page.waitForRequest("**/admin-app/js/async/**");
+		await button.click();
+		await answered;
+		await next;
+		await expect(busy).toBeDisabled();
+		release();
+	};
+	await press(
+		getLockBaselineUrl(),
+		ask.getByRole("button", { name: "Kunci data awal" }),
+		ask.getByRole("button", { name: "Mengunci…" }),
+	);
+	await expect(page).toHaveURL(new RegExp(`${MONTHS}$`));
+	await expect(ask).toHaveCount(0);
+	await page.reload();
+	await page.getByRole("button", { name: "Batalkan penguncian" }).click();
+	const undo = page.getByRole("dialog", { name: "Batalkan penguncian?" });
+	await press(
+		getUndoLockUrl(),
+		undo.getByRole("button", { name: "Batalkan penguncian" }),
+		undo.getByRole("button", { name: "Membatalkan…" }),
+	);
+	await expect(page).toHaveURL(new RegExp(`${DATA}$`));
+	await expect(undo).toHaveCount(0);
 });
 
 test("a colleague who locked first is not taken for oneself", async ({

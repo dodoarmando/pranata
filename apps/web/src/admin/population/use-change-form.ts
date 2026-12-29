@@ -9,11 +9,7 @@ import {
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { errorMessage } from "@/admin/government/error-message";
-import {
-	emptyHeader,
-	type HeaderDraft,
-	headerAfter,
-} from "@/admin/population/event-draft";
+import { emptyHeader, type HeaderDraft } from "@/admin/population/event-draft";
 import type { FieldErrors } from "@/admin/population/family-draft";
 import { refreshPopulation } from "@/admin/population/forget";
 import {
@@ -49,6 +45,7 @@ export interface ChangeFormState {
 	setErrors: (errors: FieldErrors) => void;
 	setError: (field: string, code: string | null) => void;
 	submit: (event: FormEvent) => void;
+	/** While it is being saved, and from then on: it records one change. */
 	pending: boolean;
 	/** Why it is not saved, when a field alone does not say it. */
 	failure: string | null;
@@ -75,7 +72,8 @@ function wrongOf(error: ApiError): Record<string, string> {
 /**
  * Saves the form of one dated change. The form pins the Families as it read
  * them and sends the same again after a lost answer, so that it is one change;
- * only a `stale_write` makes it read them anew.
+ * only a `stale_write` makes it read them anew. Once it is saved it stays held
+ * until it is gone, as the screen that follows may take a while to come.
  */
 export function useChangeForm<Input extends { header: ChangeHeader }>(
 	options: Readonly<{
@@ -103,11 +101,12 @@ export function useChangeForm<Input extends { header: ChangeHeader }>(
 	const client = useQueryClient();
 	const [header, setHeader] = useState(emptyHeader);
 	const [pending, setPending] = useState(false);
+	const [isSaved, setIsSaved] = useState(false);
 	const [failure, setFailure] = useState<string | null>(null);
 	const [inTheWay, setInTheWay] = useState<string | null>(null);
 	const { form, errors, setErrors, setError, show, hasField } = useFormErrors();
 	const { id: _, ...typed } = header;
-	const guard = useUnsavedGuard([typed, options.draft], "");
+	const guard = useUnsavedGuard([typed, options.draft], isSaved ? "saved" : "");
 	// What stands in the form now, for `submit`.
 	const current = useRef(header);
 	current.current = header;
@@ -182,12 +181,10 @@ export function useChangeForm<Input extends { header: ChangeHeader }>(
 		} catch (error) {
 			// The fields take no focus while they are held.
 			flushSync(() => setPending(false));
-			setHeader((now) => headerAfter(now, false));
 			if (mounted.current) report(error);
 			return;
 		}
-		setPending(false);
-		setHeader((now) => headerAfter(now, true));
+		setIsSaved(true);
 		if (saved.asSent) toast.success(latest.current.done);
 		else {
 			toast.warning(
