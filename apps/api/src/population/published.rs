@@ -318,12 +318,10 @@ mod tests {
             };
             assert!(true_of_it, "{counts:?}: {shown:?}");
         }
-        // A known limit of the rules: a group that adds up to only a handful
-        // can still be narrowed. Five people in five figures that are not 0
-        // are one each, whatever the words say. With fewer figures than five
-        // no total that reaches this point is so low that it matters.
+        // A known limit of the rules: figures that are not 0 and add up to
+        // their number are one each, whatever the words say.
         let nobody_empty = counts.iter().filter(|&&count| count != 0).count();
-        if counts.len() > 4 && total < i64::try_from(nobody_empty).unwrap() + 3 {
+        if total == i64::try_from(nobody_empty).unwrap() {
             return;
         }
         // What each figure can be, by what is shown in its place.
