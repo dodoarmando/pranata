@@ -750,6 +750,91 @@ test("a corrected NIK leaves nothing of the person it was", async ({
 	await nothingStored(page);
 });
 
+test("what is recorded of someone who is back wins over their NIK", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	// It says a boy of 02-01-2009, and she is neither.
+	const nik = aNumber("020109");
+	const rini: Someone = {
+		name: `Rini ${tag()}`,
+		nik,
+		sex: "female",
+		relationship: "child",
+		birth_date: "2009-03-04",
+	};
+	const family = await aHousehold(api, rt.id, [people()[0], rini]);
+	const id = family.members[1]?.id ?? "";
+	await leaves(api, family, [id], "2021-02-03");
+
+	await page.goto(`${EVENTS}/kedatangan?keluarga=${family.id}`);
+	const field = (label: string) => page.getByLabel(`${label} anggota 1`);
+	const [number, born, sex] = [
+		field("NIK"),
+		field("Tanggal lahir"),
+		field("L/P"),
+	];
+	const yes = page.getByRole("button", { name: "Ya, orang yang sama" });
+	const row = page.getByRole("group", { name: "Anggota 1", exact: true });
+	const said = page.getByRole("listitem").filter({ has: row });
+	await number.fill(nik);
+	await number.press("Tab");
+	await expect(born).toHaveValue("02-01-2009");
+	await expect(sex).toHaveValue("male");
+
+	// What came from the NIK goes with it.
+	await number.fill("");
+	await number.press("Tab");
+	await expect(born).toHaveValue("");
+	await expect(sex).toHaveValue("");
+
+	// A late answer leaves the User in the field they went on to.
+	await number.fill(nik);
+	await number.press("Tab");
+	const release = await hold(page, `**${getGetResidentUrl(id)}`);
+	await yes.click();
+	await field("Agama").focus();
+	release();
+	await expect(born).toHaveValue("04-03-2009");
+	await expect(sex).toHaveValue("female");
+	await expect(field("Agama")).toBeFocused();
+	await expect(said).toContainText("Tidak cocok dengan NIK");
+	await expect(said).not.toContainText("Di data lama");
+
+	// What the User types stands, beside what is recorded.
+	await born.fill("05-03-2009");
+	await expect(said).toContainText("Di data lama: 04-03-2009.");
+	await passes(page, "a birth date other than the recorded one");
+	await born.fill("04-03-2009");
+	await expect(said).not.toContainText("Di data lama");
+
+	await field("Hubungan").selectOption({ label: "Anak" });
+	await page.getByLabel("Tanggal datang").fill(LATER);
+	await save(page);
+	await onFamilyPage(page, family.id);
+	const { resident } = await api.get<ResidentDetail>(getGetResidentUrl(id));
+	expect(resident).toMatchObject({
+		state: "active",
+		sex: "female",
+		birth_date: "2009-03-04",
+	});
+});
+
+test("a form where everything is as it was is left without a question", async ({
+	page,
+}) => {
+	await page.goto(`${EVENTS}/kedatangan`);
+	const citizenship = page.getByLabel("Kewarganegaraan anggota 1");
+	await citizenship.selectOption("wna");
+	await citizenship.selectOption("wni");
+	await page
+		.getByRole("navigation", { name: "Menu admin" })
+		.getByRole("link", { name: "Peristiwa" })
+		.click();
+	await expect(page).toHaveURL(new RegExp(`${EVENTS}$`));
+});
+
 test("who is recorded as dead does not arrive", async ({ page }) => {
 	const api = await arrange(page.request);
 	const rt = await anRt(api);

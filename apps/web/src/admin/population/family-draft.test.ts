@@ -6,8 +6,10 @@ import {
 	emptyDraft,
 	emptyMember,
 	type FormDraft,
+	filledIn,
 	fillFromNik,
 	inputFromDraft,
+	type MemberDraft,
 	resized,
 	sameFamily,
 } from "./family-draft";
@@ -233,6 +235,34 @@ describe("fillFromNik", () => {
 				TODAY,
 			).birth_date,
 		).toBe("14-03-1980");
+	});
+
+	it("takes it back as well when the NIK goes, or says nothing", () => {
+		const read = fillFromNik(row({ nik: "9999991303800001" }), TODAY);
+		for (const nik of ["", "99999913", "9999999913800001"]) {
+			expect(fillFromNik({ ...read, nik }, TODAY)).toMatchObject({
+				birth_date: "",
+				sex: "",
+				from_nik: {},
+			});
+		}
+		const typed = { ...read, nik: "", birth_date: "14-03-1980" };
+		expect(fillFromNik(typed, TODAY)).toMatchObject({
+			birth_date: "14-03-1980",
+			sex: "",
+		});
+	});
+});
+
+describe("filledIn", () => {
+	it("is the same again once the User put everything back", () => {
+		const draft = emptyDraft(RT);
+		const [head] = draft.members;
+		const chosen = { ...head, chose_citizenship: true } as MemberDraft;
+		expect(filledIn({ ...draft, members: [chosen] })).toEqual(filledIn(draft));
+		expect(
+			filledIn({ ...draft, members: [{ ...chosen, name: "Siti" }] }),
+		).not.toEqual(filledIn(draft));
 	});
 });
 
