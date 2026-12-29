@@ -10198,7 +10198,7 @@
 			"post": {
 				"tags": ["population"],
 				"summary": "Mark a closed month as Sent to the district. Nothing reopens it after that, and\nthe next month can be closed once it is over. Needs Sudo Mode.",
-				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch`,\n`permission_denied` or `sudo_required`; 404 `month_not_found`; 409\n`population_not_locked`, `month_not_closed` or `month_sent`; 422\n`sent_date_invalid` or `validation_failed`.",
+				"description": "# Errors\n403 `resident_data_disabled`, `resident_data_mode_mismatch`,\n`permission_denied` or `sudo_required`; 404 `month_not_found`; 409\n`population_not_locked`, `month_not_closed`, `month_sent` or `month_changed`;\n422 `sent_date_invalid` or `validation_failed`.",
 				"operationId": "sendMonth",
 				"parameters": [
 					{
@@ -10276,7 +10276,7 @@
 						}
 					},
 					"409": {
-						"description": "The Baseline is not locked (code population_not_locked), the month is open (code month_not_closed), or it is Sent already (code month_sent)",
+						"description": "The Baseline is not locked (code population_not_locked), the month is open (code month_not_closed), it is Sent already (code month_sent), or it was reopened and closed again since closed_at (code month_changed; read it again)",
 						"content": {
 							"application/problem+json": {
 								"schema": {
@@ -22605,6 +22605,11 @@
 				"description": "One month with its figures, which name nobody.",
 				"required": ["line", "rows", "total"],
 				"properties": {
+					"closed_at": {
+						"type": ["string", "null"],
+						"format": "date-time",
+						"description": "When it was closed, the last time; `null` while it is open. A month that\nwas reopened and closed again can have the same figures and other signers."
+					},
 					"difference": {
 						"type": ["integer", "null"],
 						"format": "int64",
@@ -26336,8 +26341,13 @@
 			"SendInput": {
 				"type": "object",
 				"description": "How a closed month went to the district.",
-				"required": ["sent_on"],
+				"required": ["sent_on", "closed_at"],
 				"properties": {
+					"closed_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "When the month that the User looked at was closed. Opaque value; send back\nexactly as received."
+					},
 					"note": {
 						"type": ["string", "null"],
 						"description": "Such as who took it there.",

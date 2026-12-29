@@ -2665,8 +2665,8 @@ export const useReopenMonth = <TError = ErrorType<Problem>,
  * # Errors
  * 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
  * `permission_denied` or `sudo_required`; 404 `month_not_found`; 409
- * `population_not_locked`, `month_not_closed` or `month_sent`; 422
- * `sent_date_invalid` or `validation_failed`.
+ * `population_not_locked`, `month_not_closed`, `month_sent` or `month_changed`;
+ * 422 `sent_date_invalid` or `validation_failed`.
  * @summary Mark a closed month as Sent to the district. Nothing reopens it after that, and
 the next month can be closed once it is over. Needs Sudo Mode.
  */
@@ -2724,8 +2724,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * # Errors
  * 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
  * `permission_denied` or `sudo_required`; 404 `month_not_found`; 409
- * `population_not_locked`, `month_not_closed` or `month_sent`; 422
- * `sent_date_invalid` or `validation_failed`.
+ * `population_not_locked`, `month_not_closed`, `month_sent` or `month_changed`;
+ * 422 `sent_date_invalid` or `validation_failed`.
  * @summary Mark a closed month as Sent to the district. Nothing reopens it after that, and
 the next month can be closed once it is over. Needs Sudo Mode.
  */

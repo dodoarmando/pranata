@@ -178,8 +178,8 @@ pub async fn reopen_month(
 /// # Errors
 /// 403 `resident_data_disabled`, `resident_data_mode_mismatch`,
 /// `permission_denied` or `sudo_required`; 404 `month_not_found`; 409
-/// `population_not_locked`, `month_not_closed` or `month_sent`; 422
-/// `sent_date_invalid` or `validation_failed`.
+/// `population_not_locked`, `month_not_closed`, `month_sent` or `month_changed`;
+/// 422 `sent_date_invalid` or `validation_failed`.
 #[utoipa::path(
     post,
     path = "/admin/population/months/{month}/send",
@@ -197,7 +197,7 @@ pub async fn reopen_month(
         (status = 401, description = "Not signed in (code unauthenticated)", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "Population data is off here (code resident_data_disabled), the database holds the other kind of data (code resident_data_mode_mismatch), the Role lacks resident.write (code permission_denied), or Sudo Mode is closed (code sudo_required)", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "Not a month that the recap has (code month_not_found)", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The Baseline is not locked (code population_not_locked), the month is open (code month_not_closed), or it is Sent already (code month_sent)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The Baseline is not locked (code population_not_locked), the month is open (code month_not_closed), it is Sent already (code month_sent), or it was reopened and closed again since closed_at (code month_changed; read it again)", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "Request is not marked as JSON (code json_required)", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "The day is not after the month, or after today (code sent_date_invalid), or invalid fields (code validation_failed; field note, codes text_too_long, number_in_text)", body = Problem, content_type = "application/problem+json"),
     )

@@ -6,7 +6,7 @@ use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
-use time::Date;
+use time::{Date, OffsetDateTime};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -104,6 +104,11 @@ pub struct SendInput {
     #[serde(deserialize_with = "day")]
     #[schema(value_type = String, format = Date)]
     pub sent_on: Date,
+    /// When the month that the User looked at was closed. Opaque value; send back
+    /// exactly as received.
+    #[serde(with = "time::serde::rfc3339")]
+    #[schema(value_type = String, format = DateTime)]
+    pub closed_at: OffsetDateTime,
     /// Such as who took it there.
     #[serde(default)]
     #[schema(max_length = 500)]
@@ -122,6 +127,11 @@ pub struct MonthDetail {
     /// citizenship. That is a defect of Pranata, and no month can be closed until
     /// it is solved. `null` when there is none, and for every other month.
     pub difference: Option<i64>,
+    /// When it was closed, the last time; `null` while it is open. A month that
+    /// was reopened and closed again can have the same figures and other signers.
+    #[serde(with = "time::serde::rfc3339::option")]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    pub closed_at: Option<OffsetDateTime>,
     /// What was noted when it was marked as Sent.
     pub sent_note: Option<String>,
 }
@@ -131,6 +141,7 @@ pub(super) struct MonthRead {
     pub line: MonthLine,
     pub content: MonthContent,
     pub difference: Option<i64>,
+    pub closed_at: Option<OffsetDateTime>,
     pub sent_note: Option<String>,
 }
 
@@ -138,6 +149,7 @@ pub(super) struct MonthRead {
 struct Stored {
     month: Month,
     state: MonthState,
+    closed_at: OffsetDateTime,
     sent_on: Option<Date>,
     sent_note: Option<String>,
     closing: Balance,
@@ -252,7 +264,7 @@ fn open_line(month: Month, closing: Option<Balance>, today: Date) -> MonthLine {
 /// The closed and Sent months, the earliest first.
 async fn stored(conn: &mut PgConnection) -> anyhow::Result<Vec<Stored>> {
     sqlx::query!(
-        "SELECT month, state, sent_on, sent_note, recap -> 'total' -> 'closing' AS closing
+        "SELECT month, state, stored_at, sent_on, sent_note, recap -> 'total' -> 'closing' AS closing
          FROM recap_months WHERE state <> 'baseline' ORDER BY month"
     )
     .fetch_all(conn)
@@ -271,6 +283,7 @@ async fn stored(conn: &mut PgConnection) -> anyhow::Result<Vec<Stored>> {
                 "sent" => MonthState::Sent,
                 other => anyhow::bail!("unknown stored state of a month {other}"),
             },
+            closed_at: row.stored_at,
             sent_on: row.sent_on,
             sent_note: row.sent_note,
             closing: from_stored(month, closing)?,
@@ -338,6 +351,7 @@ pub async fn get(db: &PgPool, month: Month, today: Date) -> Result<MonthDetail, 
         line,
         content,
         difference,
+        closed_at,
         sent_note,
     } = read(&mut tx, month, today).await?;
     Ok(MonthDetail {
@@ -345,6 +359,7 @@ pub async fn get(db: &PgPool, month: Month, today: Date) -> Result<MonthDetail, 
         rows: content.rows,
         total: content.total,
         difference,
+        closed_at,
         sent_note,
     })
 }
@@ -365,6 +380,7 @@ pub(super) async fn read(
             line: stored.line(today),
             content: stored_content(conn, month).await?,
             difference: None,
+            closed_at: Some(stored.closed_at),
             sent_note: stored.sent_note.clone(),
         });
     }
@@ -385,6 +401,7 @@ pub(super) async fn read(
         line,
         content: content(conn, recap).await?,
         difference: open.difference.filter(|_| is_newest),
+        closed_at: None,
         sent_note: None,
     })
 }
@@ -564,11 +581,12 @@ pub async fn reopen(
     Ok(())
 }
 
-/// Mark a closed month as Sent to the district, which is final.
+/// Mark a closed month as Sent to the district, which is final. It has to be the
+/// one that the User looked at, by the moment it was closed.
 ///
 /// # Errors
-/// 404 `month_not_found`; 409 `population_not_locked`, `month_not_closed` or
-/// `month_sent`; 422 `sent_date_invalid` or `validation_failed` (`note`); 403
+/// 404 `month_not_found`; 409 `population_not_locked`, `month_not_closed`,
+/// `month_sent`, or `month_changed` when it was closed again since; 422 `sent_date_invalid` or `validation_failed` (`note`); 403
 /// `resident_data_mode_mismatch`.
 pub async fn send(
     db: &PgPool,
@@ -582,7 +600,9 @@ pub async fn send(
     let note = free_text("note", input.note, NOTE_MAX, &mut errors);
     let mut tx = db.begin().await.context("starting transaction")?;
     state::begin_locked(&mut tx, mode).await?;
-    check_closed(&mut tx, month, clock.today).await?;
+    if check_closed(&mut tx, month, clock.today).await? != input.closed_at {
+        return Err(ApiError::Conflict("month_changed"));
+    }
     valid(errors)?;
     // It is closed only after its last day.
     if input.sent_on <= month.last_day() || input.sent_on > clock.today {
@@ -612,12 +632,16 @@ pub async fn send(
     Ok(())
 }
 
-/// Whether `month` is closed, which only then can be reopened or sent.
-async fn check_closed(conn: &mut PgConnection, month: Month, today: Date) -> Result<(), ApiError> {
+/// Since when `month` is closed, which only then can be reopened or sent.
+async fn check_closed(
+    conn: &mut PgConnection,
+    month: Month,
+    today: Date,
+) -> Result<OffsetDateTime, ApiError> {
     let stored = stored(conn).await?;
     match stored.iter().find(|stored| stored.month == month) {
         Some(stored) if stored.state == MonthState::Sent => Err(ApiError::Conflict("month_sent")),
-        Some(_) => Ok(()),
+        Some(stored) => Ok(stored.closed_at),
         None => {
             // It is open, or there is no such month.
             read(conn, month, today).await?;

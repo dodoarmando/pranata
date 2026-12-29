@@ -11,6 +11,11 @@
  */
 export interface SendInput {
   /**
+     * When the month that the User looked at was closed. Opaque value; send back
+     * exactly as received.
+     */
+  closed_at: string;
+  /**
      * Such as who took it there.
      * @maxLength 500
      * @nullable

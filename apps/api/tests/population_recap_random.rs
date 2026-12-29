@@ -658,7 +658,7 @@ impl Play {
         };
         let month = line["month"].as_str().unwrap()[..7].to_owned();
         let body = match action {
-            "send" => json!({"sent_on": self.v.today().to_string()}),
+            "send" => self.v.sending(&month, &self.v.today().to_string()).await,
             _ => json!({}),
         };
         let path = format!("{MONTHS}/{month}");
