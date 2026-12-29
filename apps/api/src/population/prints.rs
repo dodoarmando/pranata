@@ -11,6 +11,7 @@ use utoipa::ToSchema;
 use super::{
     Place,
     access::Mode,
+    books::one_line,
     events::{self, PersonEvent},
     families::{self, ResidentState, check::free_text, snapshot},
     history,
@@ -560,7 +561,7 @@ fn event_cells(event: PersonEvent) -> anyhow::Result<[String; 3]> {
         format!("{what}{marks}"),
         event
             .place
-            .map_or_default(|place| format!("{place_is}{place}")),
+            .map_or_default(|place| format!("{place_is}{}", one_line(&place))),
     ])
 }
 
@@ -581,11 +582,16 @@ fn record_parts(
     };
     let room = print::PART_ROWS.saturating_sub(person.len() + events_rows + 1);
     let (first, rest) = history.split_at(history.len().min(room.max(1)));
-    let part = |person: Option<&[(String, String)]>, history: &[[String; 3]]| {
+    // What a User typed, such as the notes, can have line breaks.
+    let person: Vec<(&str, String)> = person
+        .iter()
+        .map(|(label, value)| (label.as_str(), one_line(value)))
+        .collect();
+    let part = |person: Option<&[(&str, String)]>, history: &[[String; 3]]| {
         let events = person.map(|_| events);
         json!({ "person": person, "events": events, "history": history, "zone": zone })
     };
-    std::iter::once(part(Some(person), first))
+    std::iter::once(part(Some(&person), first))
         .chain(
             rest.chunks(print::PART_ROWS - 1)
                 .map(|history| part(None, history)),
@@ -839,7 +845,60 @@ async fn families_on_paper(
 
 #[cfg(test)]
 mod tests {
+    use time::macros::date;
+
     use super::*;
+    use crate::{
+        population::families::check::{ADDRESS_MAX, NOTES_MAX},
+        print::{
+            PrintHead,
+            overflow::{END, overflowing, text_of_length},
+        },
+    };
+
+    /// A cell of a person's print never goes on to the next page, so a text
+    /// that is mostly line breaks must not be taller than one.
+    #[test]
+    fn the_longest_place_and_notes_have_room() {
+        let broken = |length: usize| {
+            let text = "a\n".repeat((length - END.len()) / 2);
+            format!("{text}{END}")
+        };
+        let died_at = |place| {
+            event_cells(PersonEvent {
+                kind: ChangeKind::Death,
+                happened_on: date!(2026 - 11 - 15),
+                place: Some(place),
+                record_correction: true,
+                voided: true,
+            })
+            .unwrap()
+        };
+        let events = [
+            text_of_length("Rumah Sakit Contoh ", ADDRESS_MAX),
+            broken(ADDRESS_MAX),
+        ]
+        .map(died_at);
+        let person = [("Keterangan".to_owned(), broken(NOTES_MAX))];
+        for paper in [Paper::F4, Paper::A4] {
+            let print = Print {
+                layout: Layout::ResidentRecord,
+                paper,
+                head: PrintHead {
+                    title: "Data dan Riwayat Warga".to_owned(),
+                    subtitle: None,
+                    village: "Contoh Makmur".to_owned(),
+                    district: "Contoh Hilir".to_owned(),
+                    regency: "Kabupaten Contoh".to_owned(),
+                    printed_on: date!(2026 - 11 - 30),
+                    demo: true,
+                    draft: false,
+                },
+                parts: record_parts(&person, &events, &[], "WIB"),
+            };
+            assert_eq!(overflowing(&print), [""; 0], "{paper:?}");
+        }
+    }
 
     /// A Family of `members`, drawn as its title, its column names and them.
     fn family_of(members: usize) -> Block {
