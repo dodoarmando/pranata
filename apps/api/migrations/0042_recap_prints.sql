@@ -110,3 +110,21 @@ $$;
 CREATE TRIGGER population_state_lock_kept BEFORE UPDATE ON population_state
     FOR EACH ROW WHEN (OLD.locked_at IS NOT NULL AND NEW.locked_at IS NULL)
     EXECUTE FUNCTION keep_the_lock();
+
+-- Nor is it forgotten that something follows the lock, which would let the
+-- undo through. The undo itself never clears a first change.
+CREATE FUNCTION keep_first_change() RETURNS trigger LANGUAGE plpgsql
+    SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM population_changes)
+        OR EXISTS (SELECT 1 FROM recap_months WHERE state <> 'baseline')
+    THEN
+        RAISE EXCEPTION 'the first change stays while a change or a later month is stored'
+            USING ERRCODE = 'restrict_violation';
+    END IF;
+    RETURN NEW;
+END
+$$;
+CREATE TRIGGER population_state_first_change_kept BEFORE UPDATE ON population_state
+    FOR EACH ROW WHEN (OLD.first_change_at IS NOT NULL AND NEW.first_change_at IS NULL)
+    EXECUTE FUNCTION keep_first_change();
