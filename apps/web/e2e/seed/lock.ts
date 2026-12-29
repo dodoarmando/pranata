@@ -1,5 +1,6 @@
 // Locks the Baseline of the seeded e2e pod and records what happened since, for
-// `just compat`: the previous release has to run on data that it cannot write.
+// `just compat` (the previous release has to run on data that it cannot write)
+// and `just load` (the population page exists only after the lock).
 // load/lock.sh calls it after load/seed.sh; running it twice is harmless. Never
 // for `just e2e`, whose first specs still type and delete Families.
 

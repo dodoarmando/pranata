@@ -31,7 +31,7 @@ const seed = JSON.parse(open("/seed/site-seed.json"));
 
 // Page kinds with their share of visits (percent), in a fixed order.
 const PAGES = [
-	["home", 30, () => "/"],
+	["home", 26, () => "/"],
 	[
 		"news-list",
 		10,
@@ -45,6 +45,7 @@ const PAGES = [
 	["government", 4, () => "/pemerintahan"],
 	["documents", 4, () => "/dokumen"],
 	["contacts", 4, () => "/kontak"],
+	["population", 4, () => "/penduduk"],
 ];
 
 const cacheResponses = new Counter("cache_responses");

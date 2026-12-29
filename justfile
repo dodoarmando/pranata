@@ -389,6 +389,8 @@ load: images
     trap 'status=$?; [ "$status" -eq 0 ] || "$root/infra/dev/stack.sh" logs "$root/target/e2e/logs" || true; "$root/infra/dev/stack.sh" down' EXIT
     "$root/infra/dev/stack.sh" up
     "$root/load/seed.sh"
+    # The population page exists only once the Baseline is locked.
+    "$root/load/lock.sh"
     mkdir -p "$root/target/load"
     podman run --rm --network=host --user 0:0 \
         -v "{{ justfile_directory() }}/load:/load:ro,z" \
