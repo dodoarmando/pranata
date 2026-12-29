@@ -154,8 +154,9 @@ export function RecapTable({
 						<TableCell className={cn(START, "align-top whitespace-normal")}>
 							{notes.length > 0 ? (
 								<ul className="grid gap-1">
-									{notes.map((note) => (
-										<li key={note}>{note}</li>
+									{notes.map((note, index) => (
+										// biome-ignore lint/suspicious/noArrayIndexKey: two can read alike
+										<li key={index}>{note}</li>
 									))}
 								</ul>
 							) : null}
