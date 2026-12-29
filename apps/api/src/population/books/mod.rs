@@ -393,7 +393,7 @@ fn mutation_cells((number, line): (usize, &Mutation)) -> Vec<String> {
 
 /// A text that a User typed, without its line breaks: they would make a row
 /// taller than any page.
-fn one_line(text: &str) -> String {
+pub(super) fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
