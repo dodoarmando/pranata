@@ -14,8 +14,8 @@ import {
 	SEED_ADMIN_PASSWORD,
 	SEED_ADMIN_USERNAME,
 } from "../apps/web/e2e/stack";
+import { changeDay } from "../apps/web/seed/changes";
 import { SeedClient } from "../apps/web/seed/client";
-import { dayFrom } from "../apps/web/seed/demo/content";
 import { lockBaseline } from "../apps/web/seed/lock";
 import {
 	getConfirmSudoUrl,
@@ -448,13 +448,14 @@ async function main(): Promise<void> {
 	report("in all", times);
 
 	await lockBaseline(api, password);
-	const { first_month } = await api.get<PopulationStatus>(
-		getGetPopulationStatusUrl(),
-	);
+	const {
+		body: { first_month },
+		date,
+	} = await api.getWithDate<PopulationStatus>(getGetPopulationStatusUrl());
 	if (!first_month) throw new Error("load: the Baseline is not locked");
 	const month = first_month.slice(0, 7);
 	const changing = await familiesToChange(api, hamletId, EVENTS / 4);
-	await recordEvents(api, changing, dayFrom(new Date(), 0));
+	await recordEvents(api, changing, changeDay(date, first_month));
 	await recap(api, month);
 
 	const before = memory("VmRSS");

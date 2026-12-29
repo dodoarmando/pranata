@@ -669,7 +669,6 @@ Open minors:
 - The database does not refuse the INSERT of a change that already carries the stamp of a Sent month; the application never writes one.
 - The random test of the recap rarely reopens a month with a counted void; a test of its own covers that case.
 - A Temporary Stay's passport number that is also written in its notes is not masked there.
-- `load/residents.ts` dates its events by its own clock, not by the server's.
 - When a colleague locks the data during an import, the choices made in it are lost.
 - Still open from R2-B: two dates that count as 16 digits, the lost answer of a take-over, the empty template sheet, the cookie from before the switch, the audit mark of a changed number, and two wordings (the import report does not name the place of a head who is already recorded; the message about a number in a print title speaks of a column).
 
