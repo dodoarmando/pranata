@@ -57,11 +57,13 @@ it("tells foreigners apart when there is one anywhere", () => {
 	const some = counts({ left: four(0, 6, 1) });
 	const html = draw(monthDetail({ total: some }));
 	expect(cellsOf(html)[1]?.slice(0, 4)).toEqual([
-		"WNI L",
-		"WNI P",
 		"WNA L",
 		"WNA P",
+		"WNI L",
+		"WNI P",
 	]);
+	// The figures stand under their own heading, as in the book B.3.
+	expect(cellsOf(html)[3]?.slice(20, 24)).toEqual(["1", "0", "0", "6"]);
 	// Two more columns in each of the six groups.
 	expect(cellsOf(html)[1]).toHaveLength(18 + 12);
 });
