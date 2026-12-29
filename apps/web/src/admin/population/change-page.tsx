@@ -88,16 +88,16 @@ function Change({
 					) : null}
 				</Facts>
 			</Card>
-			<People people={change.people} lists={lists} />
+			<People change={change} lists={lists} />
 			<Families change={change} />
 		</>
 	);
 }
 
 function People({
-	people,
+	change: { people, voided },
 	lists,
-}: Readonly<{ people: readonly ChangedPerson[]; lists: PopulationLists }>) {
+}: Readonly<{ change: ChangeDetail; lists: PopulationLists }>) {
 	const relationship = (person: ChangedPerson) => {
 		const now = wordsOf(lists.relationship, person.after.relationship);
 		const was = wordsOf(lists.relationship, person.before?.relationship);
@@ -122,7 +122,8 @@ function People({
 							{name}
 						</Link>
 					)}
-					<StateBadge state={after.state} />
+					{/* Once it is voided, they are what they were before it. */}
+					{voided ? null : <StateBadge state={after.state} />}
 				</span>
 			),
 		},
