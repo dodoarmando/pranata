@@ -19,8 +19,9 @@ import { NOINIT_ORIGIN, ORIGIN } from "./e2e/stack";
 //                  specs of admin can no longer type or delete a Family;
 //   population-events  after it, as events and moves are only recorded once
 //                  the Baseline is locked, and are never deleted again;
-//   population-books  after those, the months and the Temporary Stays, which
-//                  read what the others left and change nothing of it.
+//   population-books  after those, the months, the Temporary Stays and the
+//                  public figures, which read what the others left and change
+//                  nothing of it.
 // fresh-site.spec.ts reads the Village setup.spec.ts creates, so it follows
 // chromium. To run admin specs again on a used pod, skip the earlier projects,
 // whose assertions the admin specs have since changed:
@@ -44,7 +45,7 @@ const ADMIN_SPECS =
 	/\/(access|village|content|website|admin-menu|population|population-import|population-search)\.spec\.ts/;
 const LOCKED_SPECS = /population-locked\.spec\.ts/;
 const EVENTS_SPECS = /population-events\.spec\.ts/;
-const BOOKS_SPECS = /population-(months|stays)\.spec\.ts/;
+const BOOKS_SPECS = /(population-(months|stays)|public-population)\.spec\.ts/;
 const COMPAT_SPECS = /compat\.spec\.ts/;
 const DEMO_SEED_SPECS = /demo-seed\.spec\.ts/;
 export default defineConfig({

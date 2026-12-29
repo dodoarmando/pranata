@@ -25,6 +25,7 @@ import {
 import { analyzeAxe } from "./axe";
 import {
 	ADMINISTRATORS,
+	ANONYMOUS,
 	type Api,
 	aFamily,
 	anRt,
@@ -332,6 +333,62 @@ test("the lock and its undo are held until the next screen is there", async ({
 	);
 	await expect(page).toHaveURL(new RegExp(`${DATA}$`));
 	await expect(undo).toHaveCount(0);
+});
+
+// What the public site says of the figures, as a visitor without a session gets
+// it: from the web server's cache, which only a purge empties before its five
+// minutes are over.
+async function publicSite(visitor: Page, figures: "shown" | "absent") {
+	const shown = figures === "shown";
+	const home = await visitor.goto("/");
+	expect(home?.status()).toBe(200);
+	await expect(visitor.locator("#penduduk-judul")).toHaveCount(shown ? 1 : 0);
+	await expect(visitor.locator('header nav a[href="/penduduk"]')).toHaveCount(
+		shown ? 1 : 0,
+	);
+	const figuresPage = await visitor.goto("/penduduk");
+	expect(figuresPage?.status()).toBe(shown ? 200 : 404);
+	const sitemap = await visitor.request.get("/sitemap.xml");
+	expect(sitemap.status()).toBe(200);
+	const address = "/penduduk</loc>";
+	if (shown) expect(await sitemap.text()).toContain(address);
+	else expect(await sitemap.text()).not.toContain(address);
+	return { home, figuresPage };
+}
+
+test("the public figures come with the lock and go with its undo, at once", async ({
+	page,
+	browser,
+}) => {
+	const api = await arrange(page.request);
+	await unlocked(api);
+	const rt = await anRt(api);
+	await aWholeFamily(api, rt.id, `Sutrisno ${tag()}`);
+	const { first_months } = await readyToLock(api);
+	const context = await browser.newContext({ storageState: ANONYMOUS });
+	const visitor = await context.newPage();
+	// Kept in the cache, so an answer that changes later was purged.
+	const cached = async (path: string) => {
+		await visitor.goto(path);
+		const again = await visitor.goto(path);
+		expect(again?.headers()["x-cache"], path).toBe("HIT");
+	};
+
+	await cached("/");
+	await publicSite(visitor, "absent");
+
+	await api.sudo(ADMINISTRATORS.village.password);
+	await api.post(getLockBaselineUrl(), { first_month: first_months[0] });
+	const locked = await publicSite(visitor, "shown");
+	expect(locked.home?.headers()["x-cache"]).toBe("MISS");
+
+	await cached("/");
+	await cached("/penduduk");
+	await api.sudo(ADMINISTRATORS.village.password);
+	await api.post(getUndoLockUrl());
+	const undone = await publicSite(visitor, "absent");
+	expect(undone.home?.headers()["x-cache"]).toBe("MISS");
+	await context.close();
 });
 
 test("a colleague who locked first is not taken for oneself", async ({
