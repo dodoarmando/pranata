@@ -87,12 +87,10 @@
   (signs.slice(0, 3).join(), ..signs.slice(3, -3), signs.slice(-3).join()).join(joint)
 }
 
-// A text with every word broken that is wider than the `room` of its cell. One
-// that only reaches 1 pt into the edge of the cell stays whole.
+// A text with every word broken that is wider than `width`.
 // Measuring takes time, so only a word with so many letters that it could be
 // too wide is measured. No letter is wider than 7.2 pt at the size of a book.
-#let fitted(room, value) = {
-  let width = room + 1pt
+#let fitted(width, value) = {
   let words = value.split(" ")
   let may(word) = word.clusters().len() >= 6 and word.clusters().len() * 7.2pt > width
   if not words.any(may) { return value }
@@ -113,7 +111,11 @@
   let depth = calc.max(..part.columns.map(column => column.group.len())) + 2
   let widths = part.columns.map(column => column.width_mm)
   let page-width = (head.long_mm - 20) * 1mm
-  let room(x) = widths.at(x) / widths.sum() * page-width - 2 * inset
+  let side = if type(inset) == dictionary { inset.x } else { inset }
+  // A word may reach up to 1 pt into the edge of its cell, and stays 1 pt away
+  // from the rule.
+  let over = calc.min(1pt, side - 1pt)
+  let room(x) = widths.at(x) / widths.sum() * page-width - 2 * side + over
   let shown(x, text) = if x in free { fitted(room(x), text) } else { text }
   // A row stays on one page, unless its notes could fill one: what does not fit
   // would be cut off.

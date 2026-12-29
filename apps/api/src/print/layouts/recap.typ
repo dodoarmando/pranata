@@ -7,4 +7,9 @@
 #let part = json("/part.json")
 #let last = part.columns.len() - 1
 
-#book(part, inset: (x: 1.5pt, y: 3pt), aligned: x => if x in (1, last) { left } else { center })
+#book(
+  part,
+  inset: (x: 1.5pt, y: 3pt),
+  free: (1, last),
+  aligned: x => if x in (1, last) { left } else { center },
+)
