@@ -488,7 +488,11 @@ async function main(): Promise<void> {
 		BOOK_BYTES,
 	);
 	await largestPrint(api, month, everyone);
-	memoryAdded("all of them", before);
+	// The books count against the same limit as the lists before them.
+	const inAll = memoryAdded("all of them", before);
+	if (inAll > PRINT_MEMORY_MB) {
+		broken.push(`all the prints added ${inAll.toFixed(0)} MB`);
+	}
 
 	await api.post(getLogoutUrl());
 	console.log(["figures:", ...figures.map((line) => `- ${line}`)].join("\n"));
