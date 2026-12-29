@@ -5,6 +5,7 @@ import {
 	getPublicContacts,
 	getPublicGovernment,
 	getPublicPartners,
+	getPublicPopulation,
 	getPublicQuickLinks,
 	getPublicVillageMap,
 	getPublicWelcome,
@@ -25,6 +26,7 @@ import { HomeHero } from "@/components/site/home/hero";
 import { LatestNews } from "@/components/site/home/news";
 import { OfficeBox } from "@/components/site/home/office";
 import { Partners } from "@/components/site/home/partners";
+import { Population } from "@/components/site/home/population";
 import { Region } from "@/components/site/home/region";
 import { Tiles } from "@/components/site/home/tiles";
 import { Welcome } from "@/components/site/home/welcome";
@@ -52,6 +54,7 @@ const loadHome = createIsomorphicFn()
 			albums,
 			apbdes,
 			map,
+			population,
 			government,
 			welcome,
 			documents,
@@ -67,6 +70,7 @@ const loadHome = createIsomorphicFn()
 			// Without the boundary: it can be megabytes of GeoJSON, and loader data
 			// is dehydrated into every cached home page. The map fetches it on demand.
 			optional(getPublicVillageMap({ boundary: "false" })),
+			optional(getPublicPopulation()),
 			optional(getPublicGovernment()),
 			optional(getPublicWelcome()),
 			optional(listPublicDocuments({ page: 1 })),
@@ -82,6 +86,7 @@ const loadHome = createIsomorphicFn()
 			albums: albums?.items.slice(0, 4) ?? [],
 			apbdes,
 			map,
+			population,
 			// The head and up to three officials; vacant Positions are left out.
 			officials: government
 				? [
@@ -140,6 +145,7 @@ function Home() {
 				name={village.name}
 				hasRw={village.settings.region_has_rw}
 			/>
+			<Population figures={data.population} />
 			<Welcome welcome={data.welcome} officials={data.officials} zone={zone} />
 			<LatestDocuments items={data.documents} />
 			<ImportantContacts items={data.contacts} />

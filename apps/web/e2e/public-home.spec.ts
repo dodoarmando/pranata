@@ -262,7 +262,7 @@ test("contacts call their numbers", async ({ page }) => {
 });
 
 test("no population section", async ({ page }) => {
-	// D-04: no population figures anywhere until R2.
+	// D-04: no population figures anywhere before the lock (D-89).
 	await page.goto(ORIGIN);
 	await expect(page.locator("main section h2")).toHaveCount(
 		SECTION_HEADINGS.length,
