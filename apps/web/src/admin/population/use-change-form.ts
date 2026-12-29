@@ -92,6 +92,8 @@ export function useChangeForm<Input extends { header: ChangeHeader }>(
 		onSaved: (change: ChangeDetail) => void;
 		/** An earlier save got in, and what it holds is not what is on screen. */
 		onSavedEarlier: (change: ChangeDetail) => void;
+		/** Whom an error is about that no field shows, such as "NIK Budi". */
+		about?: (field: string, input: Input) => string | null;
 		/** What else the form shows once the API refused it. */
 		onRefused?: (wrong: FieldErrors) => void;
 	}>,
@@ -150,7 +152,15 @@ export function useChangeForm<Input extends { header: ChangeHeader }>(
 		});
 	}
 
-	function report(error: unknown) {
+	/** The errors that no field shows, each with whom it is about. */
+	function unplaced(wrong: FieldErrors, input: Input): string[] {
+		return Object.entries(wrong).flatMap(([field, code]) => {
+			const whose = latest.current.about?.(field, input);
+			return whose ? `${whose}: ${messageFor(code)}` : [];
+		});
+	}
+
+	function report(error: unknown, input: Input) {
 		if (!(error instanceof ApiError)) {
 			refuse({}, messageFor("connection_lost"));
 			return;
@@ -160,11 +170,14 @@ export function useChangeForm<Input extends { header: ChangeHeader }>(
 			return;
 		}
 		const wrong = wrongOf(error);
+		const others = unplaced(wrong, input);
 		const why = wrong.family
 			? "Belum tersimpan. Baca dulu peringatan di atas isian."
 			: hasField(wrong)
-				? CORRECT_FIRST
-				: errorMessage(error);
+				? [CORRECT_FIRST, ...others].join(" ")
+				: others.length > 0
+					? ["Belum tersimpan.", ...others].join(" ")
+					: errorMessage(error);
 		refuse(wrong, why, () => {
 			setInTheWay(error.problem?.about?.change_id ?? null);
 			latest.current.onRefused?.(wrong);
@@ -181,7 +194,7 @@ export function useChangeForm<Input extends { header: ChangeHeader }>(
 		} catch (error) {
 			// The fields take no focus while they are held.
 			flushSync(() => setPending(false));
-			if (mounted.current) report(error);
+			if (mounted.current) report(error, input);
 			return;
 		}
 		setIsSaved(true);

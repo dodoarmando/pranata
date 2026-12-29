@@ -4,6 +4,7 @@ import { NO_HEAD } from "./event-draft";
 import { emptyDraft } from "./family-draft";
 import {
 	headless,
+	moverOf,
 	type RegroupDraft,
 	regroupProblems,
 	regroupTarget,
@@ -59,6 +60,18 @@ describe("toMovers", () => {
 		expect(toMovers([left, B], draft().movers)).toEqual([
 			{ resident: "Rini", relationship: "wife" },
 		]);
+	});
+});
+
+describe("moverOf", () => {
+	it("names whom the API means by their place among the movers", () => {
+		const movers = toMovers([B, A], draft().movers);
+		const name = (field: string) => moverOf(field, movers, [B, A]);
+		expect(name("movers.0.nik")).toBe("NIK Budi");
+		expect(name("movers.1.resident")).toBe("Rini");
+		expect(name("movers.2.nik")).toBeNull();
+		expect(name("movers")).toBeNull();
+		expect(name("card_number")).toBeNull();
 	});
 });
 

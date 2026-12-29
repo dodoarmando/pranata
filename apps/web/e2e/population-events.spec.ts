@@ -988,6 +988,67 @@ test("two people of two Families marry", async ({ page }) => {
 	await nothingStored(page);
 });
 
+test("a refused split names whose NIK stands in the wrong place", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	const nik = aNumber("020109");
+	const [sutrisno, wagiyem, budi] = people();
+	const family = await aHousehold(api, rt.id, [
+		sutrisno,
+		wagiyem,
+		{ ...budi, nik },
+	]);
+	const [, , his] = family.members;
+	await page.goto(`${EVENTS}/pisah?keluarga=${family.id}&warga=${his?.id}`);
+	// The number of a person where the family card's belongs.
+	await page.getByLabel("Nomor KK").fill(nik);
+	await page
+		.getByLabel("RT", { exact: true })
+		.selectOption({ label: rt.label });
+	await page.getByLabel("Tanggal perubahan").fill(EARLIER);
+	await page
+		.getByLabel(`Hubungan ${budi.name}`)
+		.selectOption({ label: "Kepala Keluarga" });
+	await save(page);
+	await expect(page.getByRole("alert")).toHaveText(
+		`Belum tersimpan. NIK ${budi.name}: Ini nomor KK, bukan NIK.`,
+	);
+});
+
+test("a Family that somebody emptied meanwhile is named and let go", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	const [from, to] = [await anRt(api), await anRt(api)];
+	const own = tag();
+	const alone = (name: string) =>
+		aHousehold(api, from.id, [{ ...people()[0], name: `${name} ${own}` }]);
+	const [stays, goes] = [await alone("Karto"), await alone("Budi")];
+	await page.goto(FAMILIES);
+	await page.getByRole("searchbox").fill(own);
+	await expect(page.getByText("2 keluarga", { exact: true })).toBeVisible();
+	await page
+		.getByRole("checkbox", { name: "Pilih semua di halaman ini" })
+		.check();
+	await leaves(api, goes, [goes.members[0]?.id ?? ""], "2021-02-03");
+	await page.getByRole("button", { name: "Pindah RT" }).click();
+	const ask = page.getByRole("dialog", { name: "Pindah RT" });
+	const row = ask.getByRole("listitem").filter({ hasText: `Budi ${own}` });
+	await expect(row).toContainText("Tidak ada lagi yang tinggal di sini");
+	await ask.getByLabel("RT tujuan").selectOption(to.id);
+	await ask.getByLabel("Tanggal pindah").fill(LATER);
+	await save(page);
+	const release = row.getByRole("button", { name: `Lepaskan Budi ${own}` });
+	await expect(release).toBeFocused();
+	await expect(ask.getByRole("alert")).toContainText("Belum tersimpan.");
+	await release.click();
+	await save(page);
+	await expect(ask).toHaveCount(0);
+	expect((await readFamily(api, stays.id)).place.rt_id).toBe(to.id);
+});
+
 test("a head who leaves for the card of an emptied Family is followed", async ({
 	page,
 }) => {

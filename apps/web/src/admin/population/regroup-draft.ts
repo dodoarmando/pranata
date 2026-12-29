@@ -54,6 +54,21 @@ export function toMovers(
 	return [...all.filter(leads), ...all.filter((mover) => !leads(mover))];
 }
 
+/** Whom of `movers` an error is about, "movers.0.nik" as "NIK Budi". */
+export function moverOf(
+	field: string,
+	movers: readonly Mover[],
+	sources: readonly FamilyDetail[],
+): string | null {
+	const [, index, what] = /^movers\.(\d+)\.(\w+)$/.exec(field) ?? [];
+	const id = movers[Number(index)]?.resident;
+	const person = sources
+		.flatMap(({ members }) => members)
+		.find((member) => member.id === id);
+	if (!person) return null;
+	return what === "nik" ? `NIK ${person.name}` : person.name;
+}
+
 /** The Families whose head goes while others stay. */
 export function headless(
 	sources: readonly FamilyDetail[],
