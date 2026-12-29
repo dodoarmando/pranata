@@ -429,6 +429,136 @@ test("an open page follows a colleague who locks or undoes the lock", async ({
 	await expect(mutations).toBeVisible();
 });
 
+/** A Village that is ready, an RT of it, and a colleague who can lock it. */
+async function aColleague(api: Api) {
+	await unlocked(api);
+	const rt = await anRt(api);
+	const family = await aWholeFamily(api, rt.id, `Sutrisno ${tag()}`);
+	const { first_months } = await readyToLock(api);
+	return {
+		rt,
+		family,
+		lock: async () => {
+			await api.sudo(ADMINISTRATORS.village.password);
+			await api.post(getLockBaselineUrl(), { first_month: first_months[0] });
+		},
+	};
+}
+
+const lockedMeanwhile = (page: Page): Locator =>
+	page.getByRole("alert").filter({
+		hasText:
+			"Data awal baru saja dikunci orang lain. Isian ini tidak dapat disimpan lagi. Salin yang masih diperlukan, lalu buka Rekap bulanan.",
+	});
+
+/** The way out of the alert asks first, and then leads to Rekap bulanan. */
+async function asksBeforeLeaving(page: Page, kept: () => Promise<void>) {
+	const away = lockedMeanwhile(page).getByRole("link", {
+		name: "Rekap bulanan",
+	});
+	const ask = page.getByRole("dialog", { name: "Perubahan belum disimpan" });
+	await away.click();
+	await ask.getByRole("button", { name: "Tetap di sini" }).click();
+	await expect(ask).toHaveCount(0);
+	await kept();
+	await away.click();
+	await ask.getByRole("button", { name: "Tinggalkan" }).click();
+	await expect(page).toHaveURL(new RegExp(`${MONTHS}$`));
+	await expect(menuOf(page)).toHaveText(["Rekap bulanan"]);
+}
+
+test("a half-typed Family stays when a colleague locks", async ({ page }) => {
+	const api = await arrange(page.request);
+	const { rt, lock } = await aColleague(api);
+	await page.goto(`${DATA}/rt/${rt.id}/baru`);
+	const name = page.getByLabel("Nama anggota 1");
+	await name.fill("Wagiyem");
+	await lock();
+	await comeBack(page);
+	await expect(lockedMeanwhile(page)).toBeVisible();
+	await expect(name).toHaveValue("Wagiyem");
+	await passes(page, "a form that was locked meanwhile");
+	await asksBeforeLeaving(page, () => expect(name).toHaveValue("Wagiyem"));
+});
+
+test("a Family whose save the lock refuses stays as it was typed", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	const { rt, lock } = await aColleague(api);
+	await page.goto(`${DATA}/rt/${rt.id}/baru`);
+	const name = page.getByLabel("Nama anggota 1");
+	await name.fill("Wagiyem");
+	await page.getByLabel("L/P anggota 1").selectOption("female");
+	await lock();
+	await page
+		.getByRole("button", { name: "Simpan, lanjut KK berikutnya" })
+		.click();
+	await expect(lockedMeanwhile(page)).toBeVisible();
+	await expect(name).toHaveValue("Wagiyem");
+
+	// Whoever goes elsewhere gets there, and not to Rekap bulanan.
+	await page
+		.getByRole("navigation", { name: "Menu admin" })
+		.getByRole("link", { name: "Penduduk", exact: true })
+		.click();
+	await page
+		.getByRole("dialog", { name: "Perubahan belum disimpan" })
+		.getByRole("button", { name: "Tinggalkan" })
+		.click();
+	await expect(menuOf(page)).toHaveText(["Rekap bulanan"]);
+	await expect(
+		page.getByRole("heading", { level: 1, name: "Penduduk" }),
+	).toBeVisible();
+	await expect(page).toHaveURL(/\/kependudukan\/penduduk$/);
+});
+
+test("a form without unsaved input follows a colleague's lock", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	const { rt, lock } = await aColleague(api);
+	const form = `${DATA}/rt/${rt.id}/baru`;
+	await page.goto(form);
+	const name = page.getByLabel("Nama anggota 1");
+	await expect(name).toBeVisible();
+	await lock();
+	await comeBack(page);
+	await expect(page).toHaveURL(new RegExp(`${MONTHS}$`));
+
+	// The same once what was typed is taken out again.
+	await unlocked(api);
+	await page.goto(form);
+	await name.fill("Wagiyem");
+	await lock();
+	await comeBack(page);
+	await expect(lockedMeanwhile(page)).toBeVisible();
+	await name.fill("");
+	await expect(page).toHaveURL(new RegExp(`${MONTHS}$`));
+	await expect(menuOf(page)).toHaveText(["Rekap bulanan"]);
+});
+
+// A correction is still saved after the lock, so nothing is said over it.
+test("a corrected Family is saved though a colleague locks", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	const { family, lock } = await aColleague(api);
+	await page.goto(`/admin/kependudukan/keluarga/${family.id}/ubah`);
+	const name = page.getByLabel("Nama anggota 2");
+	await name.fill("Wagiyem Lestari");
+	await lock();
+	const read = page.waitForResponse(`**${getGetPopulationStatusUrl()}`);
+	await comeBack(page);
+	await read;
+	await page.getByRole("button", { name: "Simpan", exact: true }).click();
+	await expect(page).toHaveURL(new RegExp(`/keluarga/${family.id}$`));
+	await expect(
+		page.getByRole("link", { name: "Wagiyem Lestari" }),
+	).toBeVisible();
+	await expect(menuOf(page)).toHaveText(["Rekap bulanan"]);
+});
+
 test("the data is locked, and the menu changes without a reload", async ({
 	page,
 }) => {
