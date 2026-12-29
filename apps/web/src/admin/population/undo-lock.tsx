@@ -67,7 +67,7 @@ function UndoForm({ onClose }: Readonly<{ onClose: () => void }>) {
 				<DialogDescription>
 					Data awal dapat diubah, dihapus, dan diimpor lagi. Rekap bulanan
 					berhenti sampai data dikunci kembali. Tidak ada orang atau keluarga
-					yang hilang.
+					yang hilang. Angka penduduk hilang dari situs desa.
 				</DialogDescription>
 			</DialogHeader>
 			{failed ? (

@@ -78,6 +78,22 @@ it("says that reopening removes the stored prints", () => {
 	expect(html).toContain("Cetakan bulan ini yang tersimpan akan dihapus.");
 });
 
+it("says that sending publishes the month's figures", () => {
+	// The guard against leaving asks the router.
+	const router = createRouter({
+		routeTree: createRootRoute(),
+		history: createMemoryHistory(),
+	});
+	const html = textOf(
+		<RouterContextProvider router={router}>
+			<SudoProvider>
+				<SendForm detail={monthDetail()} onClose={none} onChanged={none} />
+			</SudoProvider>
+		</RouterContextProvider>,
+	);
+	expect(html).toContain("Angka penduduk bulan ini lalu tampil di situs desa.");
+});
+
 it("says what to do about a difference, and nothing without one", () => {
 	const html = renderToStaticMarkup(
 		<NotAddingUp detail={monthDetail({ difference: 3 })} />,

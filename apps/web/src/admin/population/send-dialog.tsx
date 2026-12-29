@@ -158,7 +158,8 @@ export function SendForm({ detail, onClose, onChanged }: Readonly<SendProps>) {
 				<DialogDescription>
 					Untuk laporan yang sudah ditandatangani dan dikirim ke kecamatan.
 					Setelah ditandai, bulan ini tidak dapat dibuka atau diubah lagi, juga
-					kalau ada yang keliru.
+					kalau ada yang keliru. Angka penduduk bulan ini lalu tampil di situs
+					desa.
 				</DialogDescription>
 			</DialogHeader>
 			<div inert={pending} className="grid gap-4">
