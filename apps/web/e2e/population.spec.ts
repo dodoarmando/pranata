@@ -26,6 +26,7 @@ import {
 	sessionFile,
 	tag,
 } from "./helpers/arrange";
+import { holdScreens } from "./helpers/pages";
 import { ORIGIN } from "./stack";
 
 declare global {
@@ -445,6 +446,30 @@ test("the late answer of a form that was left disturbs no other one", async ({
 	await expect(page).toHaveURL(new RegExp(`/rt/${next.id}/baru$`));
 	await expect(page.getByLabel("Nama anggota 1")).toHaveValue("Wagiyem");
 	expect((await stored(api, family.id)).members[0]?.name).toBe("Sutrisno");
+});
+
+test("a corrected Family is held once it is saved", async ({ page }) => {
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	const family = await aFamily(api, rt.id, [
+		{ name: "Sutrisna", sex: "male", relationship: "head" },
+	]);
+	await page.goto(editFamily(family.id));
+	await page.getByLabel("Nama anggota 1").fill("Sutrisno");
+	const { release } = await holdScreens(page);
+	await page.getByRole("button", { name: "Simpan", exact: true }).click();
+	await expect(page.getByText("Keluarga tersimpan.")).toBeVisible();
+	await expect(page.getByRole("button", { name: "Menyimpan…" })).toBeDisabled();
+	// It is saved, so leaving it loses nothing.
+	await page
+		.getByRole("navigation", { name: "Menu admin" })
+		.getByRole("link", { name: "Data awal" })
+		.click();
+	await expect(
+		page.getByRole("dialog", { name: "Perubahan belum disimpan" }),
+	).toHaveCount(0);
+	release();
+	await expect(page).toHaveURL(/\/data-awal$/);
 });
 
 test("a save while offline keeps every field and works once online", async ({

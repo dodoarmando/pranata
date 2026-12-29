@@ -142,7 +142,7 @@ export function useFamilySave({
 			}
 			throw error;
 		}
-		setPending(false);
+		// The form stays held until what follows has taken its place.
 		toast.success("Keluarga tersimpan.");
 		refreshPopulation(client);
 		if (mounted.current) onSaved({ id: next.id, rt_id: next.rt_id });

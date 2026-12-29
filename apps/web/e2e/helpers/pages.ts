@@ -46,6 +46,19 @@ export const onlyReading = (page: Page) =>
 		await route.fulfill({ response, json });
 	});
 
+// No screen that is not there yet comes until `release`, as on a slow line.
+export async function holdScreens(page: Page) {
+	let release = () => {};
+	const held = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	await page.route("**/admin-app/js/async/**", async (route) => {
+		await held;
+		await route.continue();
+	});
+	return { release };
+}
+
 // Nothing for axe to find, and nothing to scroll sideways, also on a phone.
 export async function passes(page: Page, what: string): Promise<void> {
 	await expect(page.locator('[data-slot="skeleton"]')).toHaveCount(0);

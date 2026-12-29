@@ -126,7 +126,10 @@ function Form({
 	const { save, pending, dialog, failure, setFailure } = useFamilySave({
 		draft,
 		setDraft,
-		onSaved,
+		onSaved: (saved) => {
+			setVersion((current) => current + 1);
+			onSaved(saved);
+		},
 		onRefused: report,
 		onLoaded: () => {
 			setVersion((current) => current + 1);

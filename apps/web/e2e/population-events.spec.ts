@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import {
+	expect,
+	type Locator,
+	type Page,
+	type Request,
+	test,
+} from "@playwright/test";
 import type {
 	ChangeDetail,
 	ChangePage,
@@ -29,7 +35,7 @@ import {
 	sessionFile,
 	tag,
 } from "./helpers/arrange";
-import { onlyReading, passes } from "./helpers/pages";
+import { holdScreens, onlyReading, passes } from "./helpers/pages";
 
 // What is recorded after the lock (D-73, D-80). population-locked.spec.ts has
 // locked the Baseline for good. Every test has Families of its own, which came
@@ -144,6 +150,26 @@ const save = (page: Page) =>
 /** The Family's page once a save has led there. */
 const onFamilyPage = (page: Page, id: string) =>
 	expect(page).toHaveURL(new RegExp(`${FAMILIES}/${id}$`));
+
+/** What the page has sent to `url` so far. */
+function requestsTo(page: Page, url: string): Request[] {
+	const sent: Request[] = [];
+	page.on("request", (request) => {
+		if (request.url().endsWith(url)) sent.push(request);
+	});
+	return sent;
+}
+
+/** Where somebody presses twice, whatever the button says the second time. */
+async function pressTwice(page: Page, button: Locator, between: Locator) {
+	const box = await button.boundingBox();
+	expect(box).not.toBeNull();
+	const { x, y, width, height } = box ?? { x: 0, y: 0, width: 0, height: 0 };
+	const press = () => page.mouse.click(x + width / 2, y + height / 2);
+	await press();
+	await expect(between).toBeVisible();
+	await press();
+}
 
 const rowOf = (page: Page, name: string): Locator =>
 	page
@@ -342,6 +368,48 @@ test("a save whose answer was lost is one birth", async ({ page }) => {
 		page.getByText(/Yang tercatat adalah isian sebelum Anda ubah/),
 	).toBeVisible();
 	expect(await births()).toHaveLength(2);
+});
+
+test("a second press after a save records nothing more", async ({ page }) => {
+	const api = await arrange(page.request);
+	const [rt, to] = [await anRt(api), await anRt(api)];
+	const family = await aHousehold(api, rt.id);
+	const kinds = async () =>
+		(await changesOf(api, family.id)).map(({ kind }) => kind);
+	const births = requestsTo(page, getRecordBirthUrl());
+	await page.goto(`${EVENTS}/kelahiran?keluarga=${family.id}`);
+	await page.getByLabel("Tanggal lahir").fill(EARLIER);
+	await page.getByLabel("Jenis kelamin").selectOption({ label: "Laki-laki" });
+	const { release } = await holdScreens(page);
+	const button = page.getByRole("button", { name: "Simpan", exact: true });
+	await pressTwice(page, button, page.getByText("Kelahiran dicatat."));
+	const held = page.getByRole("button", { name: "Menyimpan…" });
+	await expect(held).toBeDisabled();
+	expect(births).toHaveLength(1);
+	// It is saved, so leaving it loses nothing.
+	await page
+		.getByRole("navigation", { name: "Menu admin" })
+		.getByRole("link", { name: "Rekap bulanan" })
+		.click();
+	await expect(
+		page.getByRole("dialog", { name: "Perubahan belum disimpan" }),
+	).toHaveCount(0);
+	release();
+	await expect(page).toHaveURL(/\/rekap$/);
+	expect(await kinds()).toEqual(["birth", "arrival"]);
+
+	// A dialog closes as soon as it is done.
+	await record(page, family.id, "Pindah RT");
+	const ask = page.getByRole("dialog", { name: "Pindah RT" });
+	await ask.getByLabel("Tanggal pindah").fill(LATER);
+	await ask.getByLabel("RT tujuan").selectOption(to.id);
+	await pressTwice(
+		page,
+		ask.getByRole("button", { name: "Simpan" }),
+		page.getByText("Pindah RT dicatat."),
+	);
+	await expect(ask).toHaveCount(0);
+	expect(await kinds()).toEqual(["move", "birth", "arrival"]);
 });
 
 test("a form that somebody else made old is saved on the next press", async ({
@@ -1046,6 +1114,30 @@ test("a void whose answer was lost is done on the next press", async ({
 	await pressVoid(ask);
 	await expect(ask).toHaveCount(0);
 	await expect(page.getByText("Catatan dibatalkan.")).toBeVisible();
+});
+
+test("a void that is done is not sent again while its dialog closes", async ({
+	page,
+	context,
+}) => {
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	const family = await aHousehold(api, rt.id);
+	const [arrival] = await changesOf(api, family.id);
+	const sent = requestsTo(page, getVoidChangeUrl(arrival?.id ?? ""));
+	await page.goto(`${EVENTS}/${arrival?.id}`);
+	const ask = await startVoid(page, "Salah catat");
+	const animations = await context.newCDPSession(page);
+	await animations.send("Animation.enable");
+	await animations.send("Animation.setPlaybackRate", { playbackRate: 0.02 });
+	await pressTwice(
+		page,
+		ask.getByRole("button", { name: "Batalkan catatan" }),
+		page.getByText("Catatan dibatalkan."),
+	);
+	await animations.send("Animation.setPlaybackRate", { playbackRate: 1 });
+	await expect(ask).toHaveCount(0);
+	expect(sent).toHaveLength(1);
 });
 
 test("a void that would fill a family card too far says so", async ({
