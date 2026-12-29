@@ -589,6 +589,20 @@ test("a User who may only read sees a month without its buttons", async ({
 	).toBeVisible();
 });
 
+test("a month that cannot be computed says what the list says", async ({
+	page,
+}) => {
+	await page.route(`**${getGetMonthUrl(PAST)}`, (route) =>
+		refuse(route, 500, "internal_error"),
+	);
+	const { closing: _, ...line } = past({ can: [] }).line;
+	await fixed(page, getListMonthsUrl(), [line]);
+	await page.goto(`${MONTHS}/${PAST}`);
+	await expect(page.getByRole("alert")).toHaveText(
+		"Belum dapat dihitung. Hubungi pengelola server.",
+	);
+});
+
 test("a month that is not there says so", async ({ page }) => {
 	for (const month of ["2001-01", "desember"]) {
 		await page.goto(`${MONTHS}/${month}`);

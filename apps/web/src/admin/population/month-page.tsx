@@ -11,7 +11,7 @@ import {
 	monthName,
 	monthPath,
 } from "@/admin/population/months";
-import { MonthBadge } from "@/admin/population/months-list";
+import { MonthBadge, NOT_COMPUTED } from "@/admin/population/months-list";
 import { useHamletTerm } from "@/admin/population/place-picker";
 import { RecapTable } from "@/admin/population/recap-table";
 import { ReopenDialog } from "@/admin/population/reopen-dialog";
@@ -37,7 +37,7 @@ export function MonthPage({ month }: Readonly<{ month: string }>) {
 	const detail = useGetMonth(monthPath(month));
 	if (!detail.data) {
 		return detail.isError ? (
-			<PageError>{errorMessage(detail.error)}</PageError>
+			<NoMonth month={month} error={detail.error} />
 		) : (
 			<PageLoading />
 		);
@@ -49,6 +49,21 @@ export function MonthPage({ month }: Readonly<{ month: string }>) {
 			) : null}
 			<Month detail={detail.data} />
 		</>
+	);
+}
+
+/** The API only says that it failed; the list knows which has no figures. */
+function NoMonth({
+	month,
+	error,
+}: Readonly<{ month: string; error: unknown }>) {
+	const { data, isPending } = useListMonths();
+	if (isPending) return <PageLoading />;
+	const line = data?.find((line) => line.month === month);
+	return (
+		<PageError>
+			{line && !line.closing ? NOT_COMPUTED : errorMessage(error)}
+		</PageError>
 	);
 }
 
