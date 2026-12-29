@@ -960,11 +960,20 @@ it only to the Administrator. If it is lost, expired or already used, see
 `just seed demo` fills an empty Installation through its admin API, the way an
 Administrator would: it runs the Setup Wizard with an invented village and adds
 pages, news, photos, documents and the rest. What it does about residents
-follows `pranata_resident_data`: with `demo` it also adds 60 invented Families
-and marks the first RT as checked on paper; with `off` it fills the website
-only, and says so; an Installation with `real` it refuses. Use it on a staging
-or demo Installation, never on a village's production site. It refuses an
-Installation that already has a Village.
+follows `pranata_resident_data`: with `demo` it also adds 60 invented Families,
+marks every RT as checked on paper, [locks the data](#lock-the-initial-data)
+with this month as the first, and records invented events, moves and Temporary
+Stays in it; with `off` it fills the website only, and says so; an Installation
+with `real` it refuses. Use it on a staging or demo Installation, never on a
+village's production site. It refuses an Installation that already has a
+Village.
+
+After the demo seed nobody can type or import initial data there any more, and
+that lock cannot be undone. To try the typing, the import or the lock itself, do
+not run the seed: provision an Installation with `demo`, open its Access Link
+yourself, complete the Setup Wizard as
+[above](#the-first-administrators-access-link), and add Hamlets, RW and RT under
+Desa, **Wilayah**. Type only invented people, with numbers that start with `99`.
 
 The demo village carries the name of a real one, with invented officials, news
 and budget figures. Before you provision, set `pranata_search_indexing: false`
@@ -976,10 +985,12 @@ with its [passphrase](#before-the-first-provision), and
 `pranata_resident_data: demo`, before you provision. Such a server may be in
 any country, and must never hold real residents.
 
-It runs on your computer and needs [Bun](https://bun.sh). Once, in the
-repository:
+It runs on your computer and needs [Bun](https://bun.sh). Use the seed of the
+release that the Installation runs: a newer one asks for things that an older
+release does not have, and stops half-way. In the repository:
 
 ```sh
+git checkout v<version>
 bun install
 ```
 
@@ -1313,6 +1324,18 @@ schema, but this is only guaranteed for one release back (D-50). For an older
 release, or if you need the data as it was, restore a backup instead (see
 [Going back more than one release](#going-back-more-than-one-release)).
 
+Release 0.11.0 has no events, no recap and no books. After a rollback to it, an
+Installation whose [data is locked](#lock-the-initial-data) keeps everything
+that was recorded, but until you deploy the newer release again:
+
+- Staff can look residents up and print lists, but change none of them: every
+  such save answers that the data is locked. Let them write events down on
+  paper.
+- Someone whose arrival or birth was voided is shown as a person who left.
+- The Audit Log shows a few kinds of record by their English names.
+- Deleting an RT where nobody lives now, but which a recorded change names, ends
+  in a general error. Nothing is deleted or lost.
+
 ### Going back more than one release
 
 Do not deploy a release older than the previous one over a newer schema: it
@@ -1361,6 +1384,10 @@ interrupted restic left in the repository.
 
 The whole media directory is backed up, the private originals and the public
 image variants, together with the database.
+
+The signed books of the population lie in the database, so every backup holds
+them. Once a village [closes its months](#every-month), the database and its
+backups grow each month by two PDFs and the stored recap.
 
 For the commands below, log in to the VPS as your sudo user and open a shell as
 the `pranata` user (its login shell is disabled, so use `sudo` like this). This
@@ -1548,7 +1575,9 @@ village.** Step 5 deletes the database it finds there.
 
 What is not automated, and what to expect:
 
-- Everything written after the last backup, up to a day, is lost.
+- Everything written after the last backup, up to a day, is lost. If the village
+  sent a monthly recap in that time, or recorded an event, go on with [After
+  restoring an older backup](#after-restoring-an-older-backup).
 - The restore needs the same release in the images as the dump was made with, or
   a newer one: a newer release migrates the restored database when the API
   starts in step 7. If the inventory's `pranata_version` was older than the
@@ -1822,9 +1851,9 @@ A Role grants these under Sistem, **Peran**. Each includes the ones above it.
 
 | Permission in the admin    | Allows                                                   | Give it to |
 | -------------------------- | -------------------------------------------------------- | ---------- |
-| **Melihat data penduduk**  | See people and Families, with NIK and family card numbers masked. Print Check Lists and resident lists without those numbers. | Staff who only look people up. |
-| **Melihat NIK dan nomor KK** | Also show full numbers, and print what holds them: a list with numbers, or one resident's data and history. These prints need the password confirmed again. | Staff who write letters, or answer a resident who asks for their own data. |
-| **Mengelola data penduduk** | Also type, import and change residents, and mark an RT as checked. | Staff who keep the data. |
+| **Melihat data penduduk**  | See people, Families, events, Temporary Stays and the monthly recap, with NIK and family card numbers masked. Print Check Lists, resident lists without those numbers, and the books B.2 and B.3. B.2 holds names and birth dates. | Staff who only look people up. |
+| **Melihat NIK dan nomor KK** | Also show full numbers, and print what holds them: the books B.1 and B.4, a list with numbers, or one resident's data and history. These prints need the password confirmed again. | Staff who write letters, or answer a resident who asks for their own data. |
+| **Mengelola data penduduk** | Also type, import and change residents, mark an RT as checked, lock the initial data, record events, and close and send a month. | Staff who keep the data. |
 
 An Administrator has all three. The Audit Log (**Log audit**) records every
 time full numbers are shown and every print about residents, and also a search
@@ -1905,6 +1934,245 @@ daftar periksa**, choose F4 or A4, **Siapkan PDF**, **Buka PDF**, and print. It
 holds names and birth dates but no NIK or family card number. The RT head marks
 what is wrong and who is missing. Correct the data, then tick **Sudah diperiksa
 ketua RT**. A Family that changes after the tick is shown at its RT.
+
+When every RT with Families is ticked, [lock the data](#lock-the-initial-data).
+After that there is no import and no **Data awal** any more.
+
+## Lock the initial data
+
+The lock ends the first entry. The people and Families of that moment become the
+opening figures of the first monthly recap. From then on nobody is added,
+removed or moved by typing: every birth, death, arrival, departure and move is
+recorded with its date. You need a User with **Mengelola data penduduk**.
+
+**What cannot be undone.** The lock can be undone only until something is
+recorded after it, which can be the same day. From then on it is final: no
+import, no deleting of a person or a Family, and no other first month. Voiding
+that first record does not bring the undo back. The only way back is then to
+restore a backup from before the lock onto a new VPS, which loses everything
+written since, on the website too.
+
+### Choose the moment and the first month
+
+The first month can only be this month or the next. The figures of the lock
+count as the opening figures of the first month, whatever the day, so lock
+around the turn of a month:
+
+| When you lock | **Bulan pertama yang direkap** | What the data must hold |
+| ------------- | ------------------------------ | ----------------------- |
+| In the first days of a month | This month | Everyone as at the end of last month. Leave out what happened this month, and record it as events after the lock. |
+| In the last days of a month, while this month's report is still made the old way | The next month | Everyone as they are now, with what happened this month included. |
+
+A birth that is typed into **Data awal** in this month and then locked with this
+month as the first is already in the opening figures, and is not counted as a
+birth. An event that happens after the lock but before the first month begins is
+counted in the first month, with a note; leave it out of the last report that is
+made the old way, or it is reported twice.
+
+### Before the lock
+
+- [ ] A [restore was rehearsed](#rehearse-a-disaster-restore) from a backup of
+  this Installation.
+- [ ] Every RT with Families was checked on paper by its RT head, the data was
+  corrected, and **Sudah diperiksa ketua RT** is ticked.
+- [ ] Kependudukan, **Data awal**, card **Kunci data awal** says "Semua syarat
+  sudah terpenuhi." Until then it lists what blocks the lock: an RT that is not
+  ticked, a Family without a head, a person without a birth date or citizenship.
+- [ ] You have looked at what the card lists below that. An RT that changed
+  since it was checked, and people without a NIK, do not block the lock. A NIK
+  can be filled in later.
+- [ ] The numbers of people and Families in the dialog agree with what the
+  village expects. If they differ from the last report that was sent, the office
+  knows why: the next report starts from the new figures.
+- [ ] The village head and the secretary have a Tenure under Desa, **Perangkat
+  desa**. They sign the books. Pranata takes as secretary the first Position
+  whose name begins with "Sekretaris".
+
+### Lock
+
+1. Ask everybody to stop changing residents for a moment.
+2. Right before the lock, [run a backup and note its
+   ID](#run-a-backup-now-and-list-snapshots). Do not run another one by hand on
+   the same day: only the newest backup of a day is kept, so it would replace
+   this one. This one is kept for about a week.
+3. In **Data awal** press **Kunci data awal**. Read the dialog, choose **Bulan
+   pertama yang direkap**, press **Kunci data awal** again, and confirm your
+   password when it asks.
+4. **Data awal** leaves the menu; **Peristiwa** and **Rekap bulanan** appear.
+   Before anyone records anything, open **Rekap bulanan** and compare the
+   figures once more. If the first month is the next one, the list is still
+   empty and says so.
+
+### Undo the lock
+
+Open Kependudukan, **Rekap bulanan** and press **Batalkan penguncian**. It is
+there only while the undo is possible. Nobody and nothing is lost: the data can
+be typed, deleted and imported again, the ticks of the RTs stay, and you lock
+again later.
+
+The undo ends with the first event, move, split or join, and also with the first
+correction of someone's sex or citizenship. Another correction, such as a name
+or a NIK, does not end it, and neither does a Temporary Stay. If a month was
+closed before anything was recorded, open it again first.
+
+## Every month
+
+This is the work of the village staff, once the [initial data is
+locked](#lock-the-initial-data). It needs **Mengelola data penduduk**. The home
+screen of the admin shows them which months wait, under **Data penduduk**.
+
+### Record what happens
+
+Record each change as it reaches the office, with the date on which it happened.
+In Kependudukan open **Peristiwa**, or the page of the Family, and press **Catat
+perubahan**:
+
+| Choose | For |
+| ------ | --- |
+| **Kelahiran** | A baby of a Family of the village. The name may follow later; until then the baby is called "Belum bernama". |
+| **Kematian** | Someone who died. |
+| **Kedatangan** | People who move into the village, as a new Family or into one that is there. Someone who left earlier is found by their NIK: press **Ya, orang yang sama**. |
+| **Kepindahan** | People who leave the village, a whole Family or some of it. |
+| **Pisah atau gabung keluarga** | Members who get a family card of their own or join another Family, for example after a marriage. |
+| **Pindah RT** | A Family that moves inside the village. It is on the page of the Family, and in the list **Keluarga** for several at once. |
+
+- **A saved record cannot be changed, only voided.** Open it in **Peristiwa**,
+  press **Batalkan catatan** and give a reason. What it changed goes back to
+  what it was, the record stays in sight with the reason, and the void itself
+  cannot be taken back. When a newer record depends on it, that one has to be
+  voided first; the message links to it.
+- **Name, NIK, birth date and the other fields** are corrected with **Ubah** on
+  the page of the Family or the person.
+- **A corrected sex or citizenship** of someone whom an earlier month counted
+  shows in the recap as one person who left and one who arrived. It counts in
+  the month in which it is typed, also while the month before is still open. So
+  correct it as soon as it is seen.
+- **Koreksi pencatatan** is a tick on an arrival or a departure. It is for
+  someone who lived here all along and was never recorded, or who was recorded
+  and never lived here.
+- **The place** of a death, an arrival or a departure is printed when that
+  person asks for their own data. Write nobody else's name there.
+- **An event that is told late** is recorded with its real date. If that month
+  is closed or sent, it counts in the first open month, and the form says in
+  which.
+
+People who stay for a while and are not residents, such as workers, are recorded
+under **Penduduk sementara**, with **Catat kedatangan** and later **Catat
+kepergian**. They count in no recap.
+
+### Close, sign and send
+
+A month can be closed from the first day of the next one, and only when the
+month before it is marked as sent; the very first month waits for none. Until a
+month is closed, its prints say KONSEP on every page: they are for checking, not
+for signing.
+
+1. Open Kependudukan, **Rekap bulanan** and the month. Compare the figures and
+   the notes under **Keterangan** with what the office knows. Record what is
+   missing first.
+2. Press **Tutup bulan**. Choose the paper, F4 or A4, and who signs: **Tanda
+   tangan kiri: kepala desa** and **Tanda tangan kanan: sekretaris**. Paper and
+   signers are fixed with the closing. Press **Tutup bulan** and wait, at most
+   two minutes. Pranata makes both books and keeps them.
+3. Press **Cetak buku mutasi** and **Cetak buku rekapitulasi**, print both and
+   have them signed. From now on these buttons always give the same stored PDFs.
+4. **If something is wrong**, press **Buka lagi**. This deletes the stored
+   books, and paper that was printed before no longer counts, signed or not.
+   Correct the data, close the month again, print again, and ask for new
+   signatures. An event that was forgotten counts in this month only if the
+   month is opened again; while it stays closed, the event counts in the next
+   one.
+5. Send the signed report to the district office (kecamatan) and keep a signed
+   copy.
+6. **The next step is final.** Once a month is marked as sent, nothing opens it
+   again, whatever is wrong in it. So do it only when the report has gone out,
+   and read the figures once more. Then press **Tandai terkirim**, fill in
+   **Tanggal dikirim**, press **Tandai terkirim** again, and confirm your
+   password when it asks. A mistake that turns up later is voided or corrected
+   as always, and shows in a month that is still open.
+7. Tell the maintainer, who [runs a
+   backup](#run-a-backup-now-and-list-snapshots) the same day. Without it, a
+   server lost before the night takes the sent month with it.
+
+If the screen says that something was recorded meanwhile, or that the month has
+changed since it was opened, nothing was closed or sent. Look at the figures
+again and repeat the step.
+
+### The books
+
+Kependudukan, **Cetak buku dan daftar** has every book and list:
+
+| Book | Print | Note |
+| ---- | ----- | ---- |
+| B.1 | **Cetak buku induk** | Everyone who lives in the village, a Hamlet or an RT today, with full numbers. |
+| B.2 | **Cetak buku mutasi** | One month: who was born, died, arrived or left. |
+| B.3 | **Cetak buku rekapitulasi** | One month: the figures per Hamlet. |
+| B.4 | **Cetak buku penduduk sementara** | The Temporary Stays that began in one year, with full identity numbers. |
+
+- B.1 and B.4 show the data of today and are not stored. Only those with
+  **Melihat NIK dan nomor KK** see them there.
+- B.3 can count more arrivals and departures than B.2 lists. A move to another
+  Hamlet and a corrected sex or citizenship are in the figures of B.3 and are
+  explained in its notes, but nobody came into the village or left it, so B.2
+  does not have them.
+- B.1 never prints the code AA for an adopted child. The family card's own list
+  has no such word, so an adopted child is recorded as a child and prints as AK.
+  The import does the same with "anak angkat". If the village wants it on paper,
+  write it in the person's notes, which B.1 prints.
+
+**When a resident asks for their own data**, check who asks, then press **Cetak
+data dan riwayat** on that person's page. The print has two tables, "Peristiwa
+dan perpindahan" and "Riwayat penggunaan data": what happened to the person, and
+what the office did with their data and when. After a void or a late record the
+two can differ, and that is right: the second also tells what was taken back.
+
+### After restoring an older backup
+
+A restored backup knows nothing of what was written after it. If a month was
+closed or sent in that time, the village and the district hold signed paper that
+Pranata no longer has. Bring Pranata up to that paper before anyone records
+anything new. You need the signed B.2 and B.3 of each month since the backup,
+and what the office kept of each event.
+
+Take the oldest month first. Its state is on **Rekap bulanan**:
+
+- **It is closed, and only the sending is missing.** Print both books and
+  compare them with the signed paper: the figures, the signers, and the line
+  "Dicetak" at the foot of each page, which holds the day of closing. If they
+  agree, press **Tandai terkirim** with the date on which the report really went
+  out. If they differ, the month was closed again after the backup: press **Buka
+  lagi** and go on as below.
+- **It is open.**
+  1. Record every line of the signed B.2 that Pranata does not have, in its
+     order and with its date. B.2 holds no NIK and no Family: take them from the
+     family cards. Where its notes say "Koreksi pencatatan", tick that. A line
+     whose notes begin with "Pembatalan" is no new event: void the record it
+     names.
+  2. Record the moves, splits and joins again too. B.2 does not have them, and
+     the notes of B.3 only name moves between Hamlets, so ask the office for the
+     rest.
+  3. Compare the month with the signed B.3, Hamlet by Hamlet. **Do not close it
+     while a figure differs.**
+  4. Close it with the same signers. Do not have it signed again: the signed
+     paper stays the one that counts. The new PDF carries today's date.
+  5. Press **Tandai terkirim** with the date on which the report really went
+     out.
+
+**One thing cannot be put back:** a corrected sex or citizenship counts in the
+month in which it is typed. If the signed B.3 holds one that was lost
+("Pembetulan" in its notes), type it again and expect it in the recap of this
+month, not in that of the signed paper. The older month then differs from the
+paper by exactly that person. Once you are sure that nothing else differs, close
+it, and say so in **Catatan** when you mark it as sent, without a name or a
+number.
+
+When the last of these months is marked as sent, record what has happened since,
+and [run a backup](#run-a-backup-now-and-list-snapshots).
+
+If the backup is from before the lock, bring **Data awal** up to the closing
+figures of the last signed B.3, and [lock again](#lock-the-initial-data). The
+first month can only be this month or the next, so the months before it stay on
+paper only.
 
 ## Monitoring
 
@@ -2094,6 +2362,46 @@ changed or deleted.
 - A village's real residents on a demo or staging server: they must not be
   there. Rebuild that server, and empty the bucket that it backs up to, which
   may hold a copy. Never empty the village's own bucket.
+
+### The recap does not agree with the residents
+
+Pranata checks its own sums. When they fail, one of these stands under
+Kependudukan, **Rekap bulanan**:
+
+- "Rekap ini tidak cocok dengan data penduduk: … orang terhitung berbeda." The
+  recap counts people otherwise than they are recorded.
+- "Belum dapat dihitung. Hubungi pengelola server." What is recorded contradicts
+  itself, so the open months have no figures.
+
+Both are defects of Pranata, not mistakes of the staff. No month can be closed
+until it is solved. Closed and sent months and their prints are not touched. The
+staff can go on recording, and must not use the figures of an open month for a
+report.
+
+1. Open **Rekap bulanan** and the newest month once more, so that the log has a
+   fresh line. Then, in the `pranata` shell (see [Where the logs
+   are](#where-the-logs-are)):
+
+   ```sh
+   journalctl --user -u pranata-api --since "1 hour ago" --output cat |
+     grep -e 'the recap does not agree with the residents' \
+       -e 'the open months cannot be computed'
+   ```
+
+   The first line holds the month and a number of people, the second the random
+   ids of a change and of a person or a Family. Neither holds a name, a NIK or a
+   family card number.
+2. [Run a backup](#run-a-backup-now-and-list-snapshots) and note its ID, so that
+   today's state is kept.
+3. Report it as an [issue](https://github.com/dodoarmando/pranata/issues), which
+   **anyone can read**. Send those lines, the running version (`/api/healthz`),
+   which of the two messages it is, and what kinds of record were made or voided
+   last, for example "a move, then a void of an arrival". Send no name, NIK,
+   family card number or address, no screenshot, no print and no backup.
+4. Wait for a release that corrects it, and deploy it. Never correct the
+   database by hand to make the message go away: a wrong correction stays in
+   every later month. If the project asks you to run a command there, run a
+   backup right before it.
 
 ### The boot loader names the wrong disk
 
