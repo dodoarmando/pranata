@@ -358,6 +358,34 @@ month](../infra/README.md#every-month) have the steps.
     first month. No figure of the village enters this repository or a pull
     request.
 
+## R2-D checklist
+
+R2-D is the release with the public population figures. Work through the items in
+order and record each result in its release pull request. The guide's section
+[The figures on the public site](../infra/README.md#the-figures-on-the-public-site)
+says what to expect.
+
+1. **CI is green, and two numbers are in the pull request:** the p95 of the page
+   `population` from the `load` job, and the script size of `/penduduk` from the
+   `e2e` job.
+2. **Staging was rebuilt on an encrypted home**, as item 3 of the R2-A checklist
+   has it. This was left until all of R2 was built. Provision it with 0.12.0, so
+   that there is a release to roll back to.
+3. **This release was deployed to staging.**
+4. **The lists of R2-B, R2-C and this one were gone through, in that order.** The
+   rollback in item 5 of the R2-C list returns to 0.12.0 here, not to 0.11.0:
+   events and the recap keep working, and the public figures are gone until this
+   release is deployed again.
+5. **The public figures work on staging.** They appear with the lock and vanish
+   with the undo. A month marked as sent changes them, and closing one does not.
+   With `pranata_resident_data: "off"` and `just provision staging` they are
+   hidden within five minutes; set `demo` again afterwards.
+6. **R2 is finished** ([section 7 of the R2
+   design](superpowers/specs/2026-12-25-pranata-r2-population-design.md#7-plans-and-their-order))
+   when the first village has locked its Baseline, has sent one Monthly Recap
+   printed from Pranata, and shows its figures on the public site. No figure of
+   the village enters this repository or a pull request.
+
 ## The first release was pinned to 0.1.0
 
 The first release used `"release-as": "0.1.0"` on the package entry, because the

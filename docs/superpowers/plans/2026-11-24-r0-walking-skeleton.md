@@ -672,6 +672,26 @@ Open minors:
 - When a colleague locks the data during an import, the choices made in it are lost.
 - Still open from R2-B: two dates that count as 16 digits, the lost answer of a take-over, the empty template sheet, the cookie from before the switch, the audit mark of a changed number, and two wordings (the import report does not name the place of a head who is already recorded; the message about a number in a print title speaks of a column).
 
+Picked up by the R2-D plan (`docs/superpowers/plans/2026-12-29-r2-d-public-figures.md`, see its table "Carry-over and open minors"); its open minors stayed deferred and are in the next list.
+
+### Carry-over to R3
+
+What R2 leaves open (R2-D plan and its reviews, and the open minors of R2-C).
+
+- A word that a newer release adds to a card list, or a new kind of change, reads as unknown in an older release after a rollback, and a return of that person then loses it. Add none, or handle this first.
+
+Open minors:
+
+- One stored change that cannot be read fails the list of Peristiwa and every open month. When the open months cannot be computed, a month that does not exist answers 500 instead of 404.
+- The database does not refuse the INSERT of a change that already carries the stamp of a Sent month; the application never writes one.
+- The random test of the recap rarely reopens a month with a counted void; a test of its own covers that case.
+- A Temporary Stay's passport number that is also written in its notes is not masked there.
+- When a colleague locks the data during an import, the choices made in it are lost.
+- Still open from R2-B: two dates that count as 16 digits, the lost answer of a take-over, the empty template sheet, the cookie from before the switch, the audit mark of a changed number, and two wordings (the import report does not name the place of a head who is already recorded; the message about a number in a print title speaks of a column).
+- `/penduduk` is not offered in the admin's address suggestions.
+- With the population section, the home page is about 2 KB under the script budget of 135 KB (D-08).
+- A figures endpoint that answers 500 fails the public pages that have no cached copy, as the endpoints of the Village and of the Pages do.
+
 ---
 
 ## Carry-over into R1 plans
