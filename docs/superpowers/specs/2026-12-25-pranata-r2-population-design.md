@@ -384,7 +384,7 @@ Printing a closed or Sent month always gives the stored PDF. *Check:* tests of e
 
 ### 6.8 Quality and records
 
-**D-90 Demo residents.** `just seed demo` and the e2e seed add synthetic residents: invented names, numbers that start with 99, which no province has, a locked Baseline, and an open month with every kind of event and move. A Sent month cannot be seeded, because a month has to end first; tests with a fixed clock cover it. Both seeds need `demo` (D-65). *Check:* seed test.
+**D-90 Demo residents.** `just seed demo` and the e2e seed add synthetic residents: invented names, and numbers that start with 99, which no province has. The demo seed also locks the Baseline and fills an open month with every kind of event and move. The e2e seed stays unlocked, because its first specs type, import and delete Families; a later Playwright project locks it. A Sent month cannot be seeded, because a month has to end first; tests with a fixed clock cover it. Both seeds need `demo` (D-65). *Check:* seed test.
 
 **D-91 Proven sums.** The rules of D-72, D-73, D-78, D-80 to D-83 and D-89 are written test-first (D-39). A property test plays random sequences of events, moves, splits, corrections, voids, closings, reopenings and sendings under a fixed clock, and checks that every row balances, that every month opens where the last one closed, that a closed or Sent month never changes, that reopening leaves no trace, and that the newest closing equals a count of active Residents. *Check:* CI job `test`.
 

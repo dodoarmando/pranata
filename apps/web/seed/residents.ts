@@ -82,8 +82,8 @@ const without = {
 
 // Regions no other seed or test starts a number with. 9998 is
 // load/residents.sql's.
-const CARD_REGION = "990101";
-const NIK_REGION = "990201";
+export const CARD_REGION = "990101";
+export const NIK_REGION = "990201";
 
 /** `0` to `below - 1`, the same for the same `key`. */
 function chooser(key: string) {
@@ -94,14 +94,14 @@ function chooser(key: string) {
 }
 
 /** A version 4 UUID that the same `key` always gives. */
-function idOf(key: string): string {
+export function idOf(key: string): string {
 	const hex = createHash("sha256").update(key).digest("hex");
 	const variant = "89ab"[Number.parseInt(hex.charAt(16), 16) % 4];
 	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
 /** A region, a date as a NIK writes it and a serial. */
-function number16(
+export function number16(
 	region: string,
 	birthDate: string,
 	female: boolean,

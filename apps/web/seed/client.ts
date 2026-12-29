@@ -111,6 +111,15 @@ export class SeedClient {
 		return this.send<T>("GET", path);
 	}
 
+	/** What is at `path`, or `null` when nothing is. */
+	async find<T>(path: string): Promise<T | null> {
+		const res = await rawFetch(this.origin, this.insecureTls, path, {
+			method: "GET",
+			headers: { cookie: this.cookie },
+		});
+		return res.status === 404 ? null : this.read<T>(res, "GET", path);
+	}
+
 	post<T>(path: string, body?: unknown): Promise<T> {
 		return this.send<T>("POST", path, body);
 	}

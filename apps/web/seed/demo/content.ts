@@ -178,8 +178,8 @@ export const REGION: {
 	},
 ];
 
-// Invented residents (seed/residents.ts), spread over every RT above; the first
-// RT counts as checked on paper, so that Data awal shows both states.
+// Invented residents (seed/residents.ts), spread over every RT above. The seed
+// locks them as the Baseline and records a first month (seed/lock.ts).
 export const DEMO_FAMILIES = 60;
 
 type HeadTenure = {

@@ -70,10 +70,7 @@ import type {
 import { getCreateNewsPostUrl } from "../../src/api/generated/news/news";
 import { getCreatePageUrl } from "../../src/api/generated/pages/pages";
 import { getCreatePartnerUrl } from "../../src/api/generated/partners/partners";
-import {
-	getCreateFamilyUrl,
-	getSetRtCheckUrl,
-} from "../../src/api/generated/population/population";
+import { getCreateFamilyUrl } from "../../src/api/generated/population/population";
 import { getCreateQuickLinkUrl } from "../../src/api/generated/quick-links/quick-links";
 import {
 	getCreateHamletUrl,
@@ -99,6 +96,7 @@ import {
 	getPutHomeHeroUrl,
 } from "../../src/api/generated/website/website";
 import { SeedClient } from "../client";
+import { lockBaseline, recordChanges } from "../lock";
 import { demoFamilies } from "../residents";
 import {
 	ALBUMS,
@@ -228,7 +226,7 @@ async function main(): Promise<number> {
 		wrote = true;
 		const rts = await fill(api, new Date());
 		if (scope === "everything") {
-			await fillResidents(api, rts);
+			await fillResidents(api, rts, password);
 		} else {
 			console.log(
 				`seed: ${origin} holds no residents (resident data is off), so only the website is filled`,
@@ -583,12 +581,19 @@ async function fill(api: SeedClient, now: Date): Promise<string[]> {
 	return rtIds;
 }
 
-async function fillResidents(api: SeedClient, rts: string[]): Promise<void> {
+// As a Village that uses Pranata for the first month (D-90). A Sent month
+// cannot be seeded: a month has to end first.
+async function fillResidents(
+	api: SeedClient,
+	rts: string[],
+	password: string,
+): Promise<void> {
 	step("invented residents");
-	for (const family of demoFamilies(rts, DEMO_FAMILIES)) {
-		await api.post(getCreateFamilyUrl(), family);
-	}
-	await api.put(getSetRtCheckUrl(rts[0] as string), { checked: true });
+	const families = demoFamilies(rts, DEMO_FAMILIES);
+	for (const family of families) await api.post(getCreateFamilyUrl(), family);
+	step("the lock, events, moves and temporary stays");
+	await lockBaseline(api, password);
+	await recordChanges(api, families, rts, dayFrom(new Date(), 0));
 }
 
 process.exit(await main());

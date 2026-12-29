@@ -341,9 +341,9 @@ e2e: images
     bunx playwright test
 
 # Runs the cheap guards first (check-split-version, the previous-release lookup),
-# then builds the images, starts the pod with them, which migrates it, seeds it,
-# swaps its api and web for N-1's released images (ghcr.io), then runs the compat
-# spec on them.
+# then builds the images, starts the pod with them, which migrates it, seeds it and
+# locks its Baseline (load/lock.sh), swaps its api and web for N-1's released
+# images (ghcr.io), then runs the compat spec on them.
 # Run the previous release (N-1) on this change's schema (D-50).
 compat:
     #!/usr/bin/env bash
@@ -356,6 +356,7 @@ compat:
     trap 'status=$?; if [ "$status" -ne 0 ]; then "$root/infra/dev/stack.sh" logs "$root/target/e2e/logs" || true; fi; "$root/infra/dev/stack.sh" down' EXIT
     "$root/infra/dev/stack.sh" up
     "$root/load/seed.sh"
+    "$root/load/lock.sh"
     "$root/infra/dev/stack.sh" swap "$previous"
     cd "$root/apps/web"
     bunx playwright install chromium
