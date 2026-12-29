@@ -1382,6 +1382,11 @@ spans fewer than 12 months. The rest are pruned after each backup.
 backup the script runs `restic unlock`, which removes the lock that an
 interrupted restic left in the repository.
 
+One snapshot is never pruned: the one with the second tag `before-lock`, taken
+[right before the lock](#lock) of the residents' data. Remove it once the first
+month is marked as sent. In the `pranata` shell (below), take its ID from
+`restic snapshots --tag before-lock` and run `restic forget --prune <ID>`.
+
 The whole media directory is backed up, the private originals and the public
 image variants, together with the database.
 
@@ -2005,7 +2010,8 @@ made the old way, or it is reported twice.
    (`date` shows the zone). With the tag, this backup is in a group of its own,
    which other backups do not touch. Tagging changes the ID, so note the new one
    from `restic snapshots --tag before-lock`. The backup holds residents' data
-   and stays until someone removes it with `restic forget <ID>`.
+   and stays until someone [removes it](#what-runs), once the first month is
+   marked as sent.
 3. In **Data awal** press **Kunci data awal**. Read the dialog, choose **Bulan
    pertama yang direkap**, press **Kunci data awal** again, and confirm your
    password when it asks.
@@ -2172,7 +2178,9 @@ Take the oldest month first. Its state is on **Rekap bulanan**:
      column and after "dibatalkan tanggal", so there it differs from the signed
      paper. If Pranata refuses a date, or a figure differs because of the order,
      void the newer records, the newest first, and enter them again in date
-     order.
+     order. If a Hamlet's figures still differ around a move, the event was told
+     late in the original: record the move first and that event after it, as B.2
+     is in the order of recording.
   3. Compare the month with the signed B.3, Hamlet by Hamlet. **Do not close it
      while a figure differs.**
   4. Close it with the same signers. Do not have it signed again: the signed
