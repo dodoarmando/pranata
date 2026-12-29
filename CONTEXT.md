@@ -77,7 +77,7 @@ _Avoid_: POI, place, marker, titik penting (in code)
 ### Population
 
 **Resident**:
-A person recorded as living in the Village, with an NIK when one is known; once the Baseline is locked never deleted, only made inactive by a Death or a Departure.
+A person recorded as living in the Village, with an NIK when one is known; once the Baseline is locked never deleted, only made inactive by a Death, a Departure, or the Void of the Birth or Arrival that added them.
 _Avoid_: Citizen, person, warga, penduduk (in code)
 
 **NIK**:
@@ -93,11 +93,11 @@ The printed list of one RT's Families, without NIK or family card numbers, that 
 _Avoid_: Verification form, daftar periksa (in code)
 
 **Baseline**:
-The population as it stood when the Village locked its initial data, which is the opening balance of the first Monthly Recap; after it, people join only through Births and Arrivals.
+The population as it stood when the Village locked its initial data, which is the opening balance of the first Monthly Recap; after it, people join only through Births and Arrivals. The lock can be undone until the first change is recorded after it.
 _Avoid_: Initial data (once locked), go-live, opening import
 
 **Population Event**:
-A dated Birth, Death, Arrival or Departure of one Resident: after the Baseline, the only thing that changes how many people the Village has. It is voided with a reason, never edited or deleted.
+A dated Birth, Death, Arrival or Departure of one Resident: after the Baseline, the only thing that changes how many people the Village has. It is ended by a Void, never edited or deleted.
 _Avoid_: Event (reserved for village activities), mutation, peristiwa (in code)
 
 **Birth**:
@@ -119,6 +119,18 @@ _Avoid_: Kepindahan, pindah (in code), move out, transfer
 **Internal Move**:
 A dated change of a Family's RT inside the Village, because the Family moved or because the region tree changed; it is not a Population Event.
 _Avoid_: Region correction, transfer, mutation
+
+**Split or Join**:
+A dated change in which members of one or more Families form a new Family or enter an existing one; it is not a Population Event (`regroup` in code).
+_Avoid_: Transfer, household change, pisah KK (in code)
+
+**Void**:
+The taking back, with a reason, of a Population Event, Internal Move, Split or Join, or Temporary Stay that was wrong. The record stays and is marked, and a Void is never taken back.
+_Avoid_: Cancel, delete, undo (reserved for the lock), batal (in code)
+
+**Record Correction**:
+A mark on an Arrival or Departure which says that nobody moved: the person had been missing from the records, or should never have been in them.
+_Avoid_: Correction (a changed field of a Resident), koreksi pencatatan (in code)
 
 **Monthly Recap**:
 The per-Hamlet count of Residents and Families for one month with everything that changed it (Permendagri 47/2016 book B.3).
