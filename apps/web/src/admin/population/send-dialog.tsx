@@ -23,7 +23,7 @@ import { useSudo } from "@/admin/sudo";
 import { SudoCancelled } from "@/admin/sudo-retry";
 import { leaveForm, useUnsavedGuard } from "@/admin/unsaved-guard";
 import { ApiError } from "@/api/fetcher";
-import type { SendInput } from "@/api/generated/model";
+import type { MonthDetail, SendInput } from "@/api/generated/model";
 import { sendMonth } from "@/api/generated/population/population";
 import { Button } from "@/components/ui/button";
 import {
@@ -39,9 +39,10 @@ import { formatTypedDate, parseTypedDate } from "@/lib/typed-date";
 const TIMEOUT_MS = 30_000;
 
 interface SendProps {
-	/** Its first day. */
-	month: string;
+	detail: MonthDetail;
 	onClose: () => void;
+	/** It is not the month that was looked at, so nothing was sent. */
+	onChanged: () => void;
 }
 
 /** Marks the month as reported to the district, for good (D-82). */
@@ -62,7 +63,10 @@ export function SendDialog({
 	);
 }
 
-export function SendForm({ month, onClose }: Readonly<SendProps>) {
+export function SendForm({ detail, onClose, onChanged }: Readonly<SendProps>) {
+	// The month as it was when the dialog opened: what the User reported.
+	const [shown] = useState(detail);
+	const { month } = shown.line;
 	const name = monthName(month);
 	const today = useToday();
 	const sudo = useSudo();
@@ -86,10 +90,12 @@ export function SendForm({ month, onClose }: Readonly<SendProps>) {
 					read,
 				},
 				input,
+				shown,
 			),
 		onOutcome: (outcome) => {
 			onClose();
-			if (outcome === "already") {
+			if (outcome === "changed") onChanged();
+			else if (outcome === "already") {
 				toast.warning(
 					`${name} sudah ditandai terkirim oleh orang lain. Periksa tanggal dan catatannya.`,
 				);

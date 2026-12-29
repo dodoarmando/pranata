@@ -55,21 +55,29 @@ export function MonthPage({ month }: Readonly<{ month: string }>) {
 function Month({ detail }: Readonly<{ detail: MonthDetail }>) {
 	const term = useHamletTerm();
 	const { line } = detail;
-	const [changed, setChanged] = useState(false);
+	// What was not done, because the month is not as the User saw it.
+	const [changed, setChanged] = useState<"close" | "send" | null>(null);
 	return (
 		<>
-			{changed && line.state === "open" ? (
+			{changed === "close" && line.state === "open" ? (
 				<Warning>
 					Ada yang baru saja dicatat, jadi {monthName(line.month)} belum
 					ditutup. Angka di bawah ini sudah yang terbaru. Periksa lagi, lalu
 					tutup bulan ini.
 				</Warning>
 			) : null}
+			{changed === "send" && line.state !== "sent" ? (
+				<Warning>
+					{monthName(line.month)} berubah sejak Anda membukanya, jadi belum
+					ditandai terkirim. Angka di bawah ini sudah yang terbaru. Cocokkan
+					lagi dengan buku yang dikirim ke kecamatan.
+				</Warning>
+			) : null}
 			<NotAddingUp detail={detail} />
 			<NextStep
 				detail={detail}
-				onAsk={() => setChanged(false)}
-				onChanged={() => setChanged(true)}
+				onAsk={() => setChanged(null)}
+				onChanged={setChanged}
 			/>
 			<div className="flex flex-wrap gap-2">
 				<MonthPrint
@@ -133,7 +141,7 @@ function NextStep({
 }: Readonly<{
 	detail: MonthDetail;
 	onAsk: () => void;
-	onChanged: () => void;
+	onChanged: (what: "close" | "send") => void;
 }>) {
 	const { session } = useRouteContext({ from: "/admin" });
 	const [asking, setAsking] = useState<MonthAction | null>(null);
@@ -171,14 +179,19 @@ function NextStep({
 				open={asking === "close"}
 				detail={detail}
 				onClose={stop}
-				onChanged={onChanged}
+				onChanged={() => onChanged("close")}
 			/>
 			<ReopenDialog
 				open={asking === "reopen"}
 				month={line.month}
 				onClose={stop}
 			/>
-			<SendDialog open={asking === "send"} month={line.month} onClose={stop} />
+			<SendDialog
+				open={asking === "send"}
+				detail={detail}
+				onClose={stop}
+				onChanged={() => onChanged("send")}
+			/>
 		</Card>
 	);
 }

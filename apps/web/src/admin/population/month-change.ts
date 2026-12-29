@@ -40,16 +40,29 @@ async function settle<Outcome extends string>(
 const isLost = (error: unknown) =>
 	error instanceof TypeError || error instanceof DOMException;
 
+// Nobody may confirm figures they did not see, so the month is read once more
+// before it is closed or sent. It names no version of them (D-82).
+const sameFigures = (a: MonthDetail, b: MonthDetail) =>
+	JSON.stringify([a.rows, a.total]) === JSON.stringify([b.rows, b.total]);
+
 /**
- * "changed" when something was recorded meanwhile, so that it is still open.
- * "already" when an earlier press or somebody else closed it: nothing tells
- * with which signers.
+ * "changed" when something was recorded since `shown`, or while the month was
+ * closed, so that it is still open. "already" when an earlier press or somebody
+ * else closed it: nothing tells with which signers.
  */
-export const closed = (attempt: Attempt) =>
-	settle(attempt, ["month_changed", "month_sent"], ({ line }, refusal) => {
-		if (line.state !== "open") return "already";
-		return refusal === "month_changed" ? "changed" : null;
-	});
+export async function closed(attempt: Attempt, shown: MonthDetail) {
+	const now = await attempt.read();
+	if (now.line.state !== "open") return "already";
+	if (!sameFigures(shown, now)) return "changed";
+	return settle(
+		attempt,
+		["month_changed", "month_sent"],
+		({ line }, refusal) => {
+			if (line.state !== "open") return "already";
+			return refusal === "month_changed" ? "changed" : null;
+		},
+	);
+}
 
 export const reopened = (attempt: Attempt) =>
 	settle(attempt, ["month_not_closed"], ({ line }) =>
@@ -58,12 +71,26 @@ export const reopened = (attempt: Attempt) =>
 
 const trimmed = (note: string | null | undefined) => note?.trim() ?? "";
 
-/** "already" when it was sent with another date or note, so by somebody else. */
-export const sent = (attempt: Attempt, input: SendInput) =>
-	settle(attempt, ["month_sent"], ({ line, sent_note }) => {
+/**
+ * "already" when it was sent with another date or note, so by somebody else.
+ * "changed" when it is no longer the closed month that `shown` was: it was
+ * reopened, and maybe closed again with other figures.
+ */
+export async function sent(
+	attempt: Attempt,
+	input: SendInput,
+	shown: MonthDetail,
+) {
+	const judge = ({ line, sent_note }: MonthDetail) => {
 		if (line.state !== "sent") return null;
 		return line.sent_on === input.sent_on &&
 			trimmed(sent_note) === trimmed(input.note)
 			? "done"
 			: "already";
-	});
+	};
+	const now = await attempt.read();
+	const earlier = judge(now);
+	if (earlier) return earlier;
+	if (now.line.state !== "closed" || !sameFigures(shown, now)) return "changed";
+	return settle(attempt, ["month_sent"], judge);
+}
