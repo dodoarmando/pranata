@@ -2062,9 +2062,9 @@ follow what you record day by day. Before the lock there is no page, no menu
 entry and no section.
 
 **Tell the village head this before you lock.** Anyone can note the figures of a
-month, and web archives keep copies. By comparing two months, someone who knows
-who moved away or died can sometimes work out a figure from 1 to 4, or that
-person's education and occupation.
+month, and web archives keep copies. By comparing two months, anyone can
+sometimes work out a figure from 1 to 4, and someone who knows who moved away or
+died can sometimes read that person's education and occupation.
 
 ### Undo the lock
 
