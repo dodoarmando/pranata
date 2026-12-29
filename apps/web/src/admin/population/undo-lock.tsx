@@ -17,7 +17,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 
-/** "Batalkan penguncian", until something is recorded after the lock (D-78). */
+/** "Batalkan penguncian", until something changes after the lock (D-78). */
 export function UndoLock() {
 	const status = useGetPopulationStatus();
 	const [asking, setAsking] = useState(false);
@@ -26,7 +26,7 @@ export function UndoLock() {
 			{status.data?.can_undo ? (
 				<Card className="flex-row flex-wrap items-center justify-between gap-x-6 gap-y-3 p-4">
 					<p className="max-w-prose">
-						Belum ada peristiwa yang dicatat, jadi data awal masih dapat dibuka
+						Belum ada perubahan yang dicatat, jadi data awal masih dapat dibuka
 						lagi untuk diperbaiki.
 					</p>
 					<Button
@@ -61,8 +61,8 @@ function UndoForm({ onClose }: Readonly<{ onClose: () => void }>) {
 			<DialogHeader>
 				<DialogTitle className="pr-8">Batalkan penguncian?</DialogTitle>
 				<DialogDescription>
-					Data awal dapat diubah, dihapus, dan diimpor lagi. Rekap bulanan baru
-					ada lagi setelah data dikunci kembali. Tidak ada orang atau keluarga
+					Data awal dapat diubah, dihapus, dan diimpor lagi. Rekap bulanan
+					berhenti sampai data dikunci kembali. Tidak ada orang atau keluarga
 					yang hilang.
 				</DialogDescription>
 			</DialogHeader>
