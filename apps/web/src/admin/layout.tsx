@@ -7,7 +7,7 @@ import { menuStartsOpen } from "@/admin/sidebar-state";
 import { SudoProvider } from "@/admin/sudo";
 import { TopBar } from "@/admin/top-bar";
 import { useVillageColour } from "@/admin/village-mark";
-import type { CurrentUser, ResidentData } from "@/api/generated/model";
+import type { SessionInfo } from "@/api/generated/model";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
@@ -36,14 +36,17 @@ function SkipLink() {
 }
 
 export function AdminLayout({
-	user,
-	residentData,
+	session,
 	children,
 }: Readonly<{
-	user: CurrentUser;
-	residentData: ResidentData;
+	session: SessionInfo;
 	children: ReactNode;
 }>) {
+	const {
+		user,
+		resident_data: residentData,
+		population_locked: populationLocked,
+	} = session;
 	useVillageColour();
 	const pathname = useRouterState({
 		select: (s) => s.location.pathname.replace(/\/+$/, ""),
@@ -55,8 +58,8 @@ export function AdminLayout({
 	});
 	const [startsOpen] = useState(() => menuStartsOpen(document.cookie));
 	const groups = useMemo(
-		() => visibleNav(user.permissions, residentData),
-		[user.permissions, residentData],
+		() => visibleNav(user.permissions, residentData, populationLocked),
+		[user.permissions, residentData, populationLocked],
 	);
 
 	return (

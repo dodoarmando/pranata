@@ -2,6 +2,7 @@ import {
 	BookOpenTextIcon,
 	Building2Icon,
 	CalendarDaysIcon,
+	CalendarRangeIcon,
 	ChartColumnIncreasingIcon,
 	ClipboardListIcon,
 	ContactIcon,
@@ -25,6 +26,7 @@ import {
 	NewspaperIcon,
 	PanelTopIcon,
 	PhoneIcon,
+	PrinterIcon,
 	SettingsIcon,
 	SlidersHorizontalIcon,
 	SquarePenIcon,
@@ -47,6 +49,8 @@ export type AdminPath =
 	| "/admin/kependudukan/data-awal"
 	| "/admin/kependudukan/penduduk"
 	| "/admin/kependudukan/keluarga"
+	| "/admin/kependudukan/rekap"
+	| "/admin/kependudukan/cetak"
 	| "/admin/situs/hero"
 	| "/admin/situs/sambutan"
 	| "/admin/situs/berita"
@@ -79,6 +83,8 @@ export interface NavItem extends Screen {
 	to: AdminPath;
 	// An array means any of them.
 	permission: Permission | Permission[] | null;
+	// Only there before the Baseline is locked, or only after it (D-61).
+	baseline?: "open" | "locked";
 }
 
 // Planned (R2+) and not rendered, so the menu never links to a dead page.
@@ -271,6 +277,7 @@ export const NAV: NavGroup[] = [
 				icon: ClipboardListIcon,
 				to: "/admin/kependudukan/data-awal",
 				permission: "resident.read",
+				baseline: "open",
 			},
 			{
 				label: "Penduduk",
@@ -284,12 +291,20 @@ export const NAV: NavGroup[] = [
 				to: "/admin/kependudukan/keluarga",
 				permission: "resident.read",
 			},
-			...planned(
-				"Peristiwa",
-				"Penduduk sementara",
-				"Rekap bulanan",
-				"Cetak buku dan daftar",
-			),
+			...planned("Peristiwa", "Penduduk sementara"),
+			{
+				label: "Rekap bulanan",
+				icon: CalendarRangeIcon,
+				to: "/admin/kependudukan/rekap",
+				permission: "resident.read",
+				baseline: "locked",
+			},
+			{
+				label: "Cetak buku dan daftar",
+				icon: PrinterIcon,
+				to: "/admin/kependudukan/cetak",
+				permission: "resident.read",
+			},
 		],
 	},
 	{
@@ -360,17 +375,22 @@ function allowed(
 
 // Items the User lacks the Permission for are dropped, and so are groups left
 // with no enabled item. While `residentData` is off, so is every group about
-// residents.
+// residents, and `populationLocked` decides between the items of before and
+// after the lock.
 export function visibleNav(
 	permissions: readonly Permission[],
 	residentData: ResidentData,
+	populationLocked: boolean,
 	groups: NavGroup[] = NAV,
 ): VisibleGroup[] {
 	return groups.flatMap((group) => {
 		if (group.residents && residentData === "off") return [];
 		const items = group.items.flatMap((item) => {
 			if (item.to === null || !allowed(item.permission, permissions)) return [];
-			const { permission: _, ...visible } = item;
+			if (item.baseline && (item.baseline === "locked") !== populationLocked) {
+				return [];
+			}
+			const { permission: _, baseline: __, ...visible } = item;
 			return [visible];
 		});
 		return items.length > 0

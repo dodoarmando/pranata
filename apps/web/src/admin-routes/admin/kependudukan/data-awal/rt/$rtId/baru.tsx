@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useDocumentTitle } from "@/admin/document-title";
 import { errorMessage } from "@/admin/government/error-message";
 import { PageError, PageLoading } from "@/admin/page";
+import { onlyBeforeLock } from "@/admin/population/baseline-guard";
 import { emptyDraft, type FormDraft } from "@/admin/population/family-draft";
 import { FamilyForm } from "@/admin/population/family-form";
 import { FileProblems } from "@/admin/population/file-problems";
@@ -29,6 +30,7 @@ export const Route = createFileRoute(
 		const row = Number(search.baris);
 		return Number.isInteger(row) && row > 0 ? { baris: row } : {};
 	},
+	beforeLoad: onlyBeforeLock,
 	component: NewFamilyScreen,
 });
 

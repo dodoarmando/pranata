@@ -10,7 +10,8 @@ import { SEED } from "./seed/site-seed";
 // editing this file. The Administrator holds every Permission.
 //
 // It runs beside the other admin specs: every screen it opens only reads, and
-// has to open and pass axe whatever they have written by then.
+// has to open and pass axe whatever they have written by then. The Baseline is
+// still open here; population-locked.spec.ts opens what the lock brings.
 const ALL_PERMISSIONS: Permission[] = [
 	"village.manage",
 	"content.write",
@@ -32,7 +33,7 @@ test.use({
 test("every menu item opens its screen without axe violations", async ({
 	page,
 }) => {
-	const items = visibleNav(ALL_PERMISSIONS, "demo").flatMap(
+	const items = visibleNav(ALL_PERMISSIONS, "demo", false).flatMap(
 		(group) => group.items,
 	);
 	expect(items.length).toBeGreaterThan(0);
@@ -62,7 +63,7 @@ test("every menu item opens its screen without axe violations", async ({
 test("the menu is an accordion: one group open at a time, the current one first", async ({
 	page,
 }) => {
-	const groups = visibleNav(ALL_PERMISSIONS, "demo");
+	const groups = visibleNav(ALL_PERMISSIONS, "demo", false);
 	await page.goto("/admin/desa/peta");
 	const menu = page.getByRole("navigation", { name: "Menu admin" });
 	const group = (name: string) => menu.getByRole("button", { name });
@@ -101,7 +102,7 @@ test("the menu is an accordion: one group open at a time, the current one first"
 test("minimised, the menu is a rail of groups that open beside it, and stays so", async ({
 	page,
 }) => {
-	const groups = visibleNav(ALL_PERMISSIONS, "demo");
+	const groups = visibleNav(ALL_PERMISSIONS, "demo", false);
 	await page.goto("/admin");
 	const menu = page.getByRole("navigation", { name: "Menu admin" });
 	const content = menu.getByRole("button", { name: "Konten situs" });
@@ -190,7 +191,7 @@ test.describe("on a phone", () => {
 	});
 
 	test("no screen scrolls sideways", async ({ page }) => {
-		const items = visibleNav(ALL_PERMISSIONS, "demo").flatMap(
+		const items = visibleNav(ALL_PERMISSIONS, "demo", false).flatMap(
 			(group) => group.items,
 		);
 		for (const path of ["/admin", ...items.map((item) => item.to)]) {

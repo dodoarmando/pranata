@@ -69,7 +69,8 @@ const MESSAGES: Record<string, string> = {
 	resident_data_disabled: "Data penduduk tidak diaktifkan di server ini.",
 	resident_data_mode_mismatch:
 		"Jenis data penduduk di basis data tidak sama dengan pengaturan server. Hubungi pengelola server.",
-	population_locked: "Data awal sudah dikunci dan belum dapat diubah.",
+	population_locked:
+		"Data awal sudah dikunci. Penduduk hanya bertambah atau berkurang lewat pencatatan peristiwa.",
 	population_not_locked: "Data awal belum dikunci.",
 	baseline_not_ready:
 		"Data awal belum dapat dikunci. Lengkapi dulu yang masih kurang.",

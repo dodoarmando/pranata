@@ -20,11 +20,11 @@ const menuOf = (
 	permissions: Permission[],
 	groups?: NavGroup[],
 	residentData: ResidentData = "demo",
+	populationLocked = false,
 ) =>
-	visibleNav(permissions, residentData, groups).map((group) => [
-		group.label,
-		group.items.map((item) => item.label),
-	]);
+	visibleNav(permissions, residentData, populationLocked, groups).map(
+		(group) => [group.label, group.items.map((item) => item.label)],
+	);
 
 describe("NAV", () => {
 	it("plans only the groups of later releases", () => {
@@ -44,13 +44,17 @@ describe("NAV", () => {
 	});
 
 	it("gives every item an icon of its own", () => {
-		const items = visibleNav(ALL, "demo").flatMap((group) => group.items);
+		const items = NAV.flatMap((group) => group.items).flatMap((item) =>
+			item.to === null ? [] : [item],
+		);
 		expect(new Set(items.map((item) => item.icon)).size).toBe(items.length);
 	});
 
 	it("keeps every group short enough to scan", () => {
-		for (const group of visibleNav(ALL, "demo")) {
-			expect(group.items.length, group.label).toBeLessThanOrEqual(7);
+		for (const locked of [false, true]) {
+			for (const group of visibleNav(ALL, "demo", locked)) {
+				expect(group.items.length, group.label).toBeLessThanOrEqual(7);
+			}
 		}
 	});
 });
@@ -79,7 +83,10 @@ describe("visibleNav", () => {
 					"Pengaturan desa",
 				],
 			],
-			["Kependudukan", ["Data awal", "Penduduk", "Keluarga"]],
+			[
+				"Kependudukan",
+				["Data awal", "Penduduk", "Keluarga", "Cetak buku dan daftar"],
+			],
 			["Sistem", ["Pengguna", "Peran", "Log audit"]],
 		]);
 	});
@@ -91,6 +98,23 @@ describe("visibleNav", () => {
 		expect(groups("off")).toHaveLength(groups("demo").length - 1);
 		expect(groups("demo")).toContain("Kependudukan");
 		expect(groups("real")).toContain("Kependudukan");
+	});
+
+	it("swaps Data awal for Rekap bulanan once the data is locked", () => {
+		const population = (locked: boolean) =>
+			menuOf(["resident.read"], undefined, "real", locked);
+		expect(population(false)).toEqual([
+			[
+				"Kependudukan",
+				["Data awal", "Penduduk", "Keluarga", "Cetak buku dan daftar"],
+			],
+		]);
+		expect(population(true)).toEqual([
+			[
+				"Kependudukan",
+				["Penduduk", "Keluarga", "Rekap bulanan", "Cetak buku dan daftar"],
+			],
+		]);
 	});
 
 	it("hides items whose permission the user lacks", () => {
@@ -130,7 +154,7 @@ describe("visibleNav", () => {
 });
 
 describe("placeOf", () => {
-	const groups = visibleNav(ALL, "demo");
+	const groups = visibleNav(ALL, "demo", false);
 
 	it("names the group and the item of a screen", () => {
 		const place = placeOf(groups, "/admin/situs/berita");
