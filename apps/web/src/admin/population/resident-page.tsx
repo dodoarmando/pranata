@@ -119,7 +119,7 @@ export function ResidentActions({ id }: Readonly<{ id: string }>) {
 				Ubah
 			</ButtonLink>
 			<RecordMenu
-				forms={isActive(resident) ? ["death", "departure"] : []}
+				forms={isActive(resident) ? ["death", "departure", "regroup"] : []}
 				of={{ keluarga: family.id, warga: id }}
 			/>
 			<TransferDialog

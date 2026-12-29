@@ -625,6 +625,181 @@ test("a card number that nobody uses any more is used again", async ({
 	await expect(rowOf(page, name)).toContainText("Kepala Keluarga");
 });
 
+test("three Families move to another RT at once", async ({ page }) => {
+	const api = await arrange(page.request);
+	const [from, to] = [await anRt(api), await anRt(api)];
+	const own = tag();
+	const named = (n: number, rtId: string) =>
+		aHousehold(api, rtId, [
+			{ ...people()[0], name: `Karto ${n} ${own}` },
+			people()[1],
+		]);
+	const families = [];
+	for (const n of [1, 2, 3]) families.push(await named(n, from.id));
+	// Somebody ticked one that is there already.
+	await named(4, to.id);
+
+	await page.goto(FAMILIES);
+	await page.getByRole("searchbox").fill(own);
+	await expect(page.getByText("4 keluarga", { exact: true })).toBeVisible();
+	const one = page.getByRole("checkbox", { name: `Pilih Karto 1 ${own}` });
+	await one.check();
+	await expect(page.getByText("1 keluarga dipilih")).toBeVisible();
+	await page
+		.getByRole("checkbox", { name: "Pilih semua di halaman ini" })
+		.check();
+	await expect(page.getByText("4 keluarga dipilih")).toBeVisible();
+	await passes(page, "Families chosen in the list");
+	await page.getByRole("button", { name: "Pindah RT" }).click();
+	const ask = page.getByRole("dialog", { name: "Pindah RT" });
+	// An address is one Family's.
+	await expect(ask.getByLabel("Tanggal pindah")).toBeVisible();
+	await expect(ask.getByLabel(/^Alamat baru/)).toHaveCount(0);
+	const target = ask.getByLabel("RT tujuan");
+	await target.selectOption(to.id);
+	await ask.getByLabel("Tanggal pindah").fill(EARLIER);
+	await expect(ask.getByText(/^Rekap baru .* Perubahan ini/)).toBeVisible();
+	await save(page);
+	await expect(target).toBeFocused();
+	await expect(target).toHaveAttribute("aria-invalid", "true");
+	await passes(page, "a move");
+	await ask.getByRole("button", { name: `Lepaskan Karto 4 ${own}` }).click();
+	await save(page);
+
+	await expect(ask).toHaveCount(0);
+	await expect(page.getByText(/keluarga dipilih/)).toHaveCount(0);
+	for (const { id, updated_at } of families) {
+		const now = await readFamily(api, id);
+		expect(now.place.rt_id).toBe(to.id);
+		expect(now.updated_at).not.toBe(updated_at);
+	}
+	// One change for all of them.
+	const [move] = await changesOf(api, families[0]?.id ?? "");
+	expect(move).toMatchObject({ kind: "move", happened_on: "2021-02-03" });
+	expect(move?.families).toHaveLength(3);
+	await nothingStored(page);
+});
+
+test("one Family moves from its page, with a new address", async ({ page }) => {
+	const api = await arrange(page.request);
+	const [from, to] = [await anRt(api), await anRt(api)];
+	const family = await aHousehold(api, from.id);
+	await record(page, family.id, "Pindah RT");
+	const ask = page.getByRole("dialog", { name: "Pindah RT" });
+	const date = ask.getByLabel("Tanggal pindah");
+	await date.fill(EARLIER);
+	// The way out asks, and what was typed stays.
+	await page.keyboard.press("Escape");
+	await page
+		.getByRole("dialog", { name: "Perubahan belum disimpan" })
+		.getByRole("button", { name: "Tetap di sini" })
+		.click();
+	await expect(date).toHaveValue(EARLIER);
+	await ask.getByLabel("RT tujuan").selectOption(to.id);
+	await ask.getByLabel(/^Alamat baru/).fill("Jl. Kenanga 7");
+	await save(page);
+	await expect(ask).toHaveCount(0);
+	const main = page.getByRole("main");
+	await expect(main.getByText("Jl. Kenanga 7")).toBeVisible();
+	await expect(
+		page.getByRole("region", { name: "Catatan perubahan" }),
+	).toContainText("Pindah RT");
+	expect((await readFamily(api, family.id)).place.rt_id).toBe(to.id);
+});
+
+test("two people of two Families marry", async ({ page }) => {
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	const own = tag();
+	const his = await aHousehold(api, rt.id);
+	const hers = await aHousehold(api, rt.id, [
+		{ ...people()[0], name: `Karto ${own}` },
+		{
+			name: `Rini ${own}`,
+			sex: "female",
+			relationship: "child",
+			birth_date: "2001-05-06",
+		},
+	]);
+	const [budi, rini] = [his.members[2]?.name, hers.members[1]?.name];
+	await record(page, his.id, "Pisah atau gabung keluarga");
+	await expect(
+		page.getByRole("heading", { level: 1, name: "Pisah atau gabung keluarga" }),
+	).toBeVisible();
+	await page.getByRole("checkbox", { name: budi }).check();
+	await page.getByRole("button", { name: "Tambah dari keluarga lain" }).click();
+	await page.getByLabel("Cari keluarga lain").fill(own);
+	await page.getByRole("button", { name: `Karto ${own}` }).click();
+	await page.getByRole("checkbox", { name: rini }).check();
+	const card = aNumber();
+	await page.getByLabel("Nomor KK").fill(card);
+	await page
+		.getByLabel("RT", { exact: true })
+		.selectOption({ label: rt.label });
+	await page.getByLabel("Tanggal perubahan").fill(EARLIER);
+	await page.getByLabel(`Hubungan ${budi}`).selectOption({ label: "Anak" });
+	await page.getByLabel(`Hubungan ${rini}`).selectOption({ label: "Istri" });
+	await save(page);
+	await expect(
+		page.getByText("Keluarga harus punya satu Kepala Keluarga."),
+	).toBeVisible();
+	await page
+		.getByLabel(`Hubungan ${budi}`)
+		.selectOption({ label: "Kepala Keluarga" });
+	await passes(page, "a marriage");
+	await save(page);
+
+	await expect(
+		page.getByRole("heading", { level: 1, name: `Keluarga ${budi}` }),
+	).toBeVisible();
+	await expect(rowOf(page, rini ?? "")).toContainText("Istri");
+	await expect(
+		page.getByRole("region", { name: "Catatan perubahan" }),
+	).toContainText("Pindah keluarga");
+	expect((await readFamily(api, his.id)).members).toHaveLength(2);
+	expect((await readFamily(api, hers.id)).members).toHaveLength(1);
+	await nothingStored(page);
+});
+
+test("a head who leaves for the card of an emptied Family is followed", async ({
+	page,
+}) => {
+	const api = await arrange(page.request);
+	const rt = await anRt(api);
+	const card_number = aNumber();
+	const [sutrisno, wagiyem, budi] = people();
+	const alone: Someone = { ...budi, relationship: "head" };
+	const emptied = await aHousehold(api, rt.id, [alone], { card_number });
+	await leaves(api, emptied, [emptied.members[0]?.id ?? ""], "2021-02-03");
+	const family = await aHousehold(api, rt.id, [sutrisno, wagiyem]);
+
+	await page.goto(
+		`${EVENTS}/pisah?keluarga=${family.id}&warga=${family.members[0]?.id}`,
+	);
+	await expect(
+		page.getByRole("checkbox", { name: sutrisno.name }),
+	).toBeChecked();
+	const number = page.getByLabel("Nomor KK");
+	await number.fill(card_number);
+	await number.press("Tab");
+	await page.getByRole("button", { name: "Pakai keluarga itu" }).click();
+	await expect(number).toHaveCount(0);
+	await page.getByLabel("Tanggal perubahan").fill(LATER);
+	await page
+		.getByLabel(`Hubungan ${sutrisno.name}`)
+		.selectOption({ label: "Kepala Keluarga" });
+	const follows = page.getByLabel("Kepala keluarga yang baru");
+	await save(page);
+	await expect(follows).toBeFocused();
+	await follows.selectOption({ label: wagiyem.name });
+	await save(page);
+
+	await onFamilyPage(page, emptied.id);
+	await expect(rowOf(page, sutrisno.name)).toContainText("Kepala Keluarga");
+	const [stays] = (await readFamily(api, family.id)).members;
+	expect(stays).toMatchObject({ name: wagiyem.name, relationship: "head" });
+});
+
 test("a half-filled form asks before it is left", async ({ page }) => {
 	const api = await arrange(page.request);
 	const rt = await anRt(api);
@@ -638,6 +813,7 @@ test("a half-filled form asks before it is left", async ({ page }) => {
 		["kematian", "Tanggal meninggal"],
 		["kedatangan", "Tanggal datang"],
 		["kepindahan", "Tanggal pindah"],
+		["pisah", "Tanggal perubahan"],
 	] as const) {
 		await page.goto(`${EVENTS}/${form}?keluarga=${family.id}`);
 		// Untouched, it is left without a question.
@@ -723,4 +899,9 @@ test("a User who may only read is not offered to record", async ({ page }) => {
 		).toHaveCount(0);
 		await expect(page.getByRole("link", { name: "Ubah" })).toHaveCount(0);
 	}
+	await page.goto(FAMILIES);
+	await expect(page.getByRole("table")).toBeVisible();
+	await expect(
+		page.getByRole("main").getByRole("checkbox", { name: /^Pilih/ }),
+	).toHaveCount(0);
 });

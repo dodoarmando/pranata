@@ -22,6 +22,7 @@ import {
 import { FamilyHistory } from "@/admin/population/family-history";
 import { refreshPopulation } from "@/admin/population/forget";
 import { WithLists } from "@/admin/population/lists";
+import { MoveDialog } from "@/admin/population/move-dialog";
 import { RecordItems, RecordMenu } from "@/admin/population/record-menu";
 import { NumberText, useReveal } from "@/admin/population/reveal";
 import { familySearch } from "@/admin/population/search-store";
@@ -73,10 +74,12 @@ export function FamilyActions({ id }: Readonly<{ id: string }>) {
 	const canChange = useCanChange();
 	const canRecord = useCanRecord();
 	const [deleting, setDeleting] = useState(false);
+	const [moving, setMoving] = useState(false);
 	// Nobody is on it once the change that made it is voided.
 	if (!data || !(canChange || canRecord) || data.members.length === 0) {
 		return null;
 	}
+	const livedIn = data.members.some(isActive);
 	return (
 		<>
 			{canChange ? (
@@ -100,12 +103,19 @@ export function FamilyActions({ id }: Readonly<{ id: string }>) {
 			</ButtonLink>
 			<RecordMenu
 				forms={
-					data.members.some(isActive)
-						? ["birth", "death", "arrival", "departure"]
+					livedIn
+						? ["birth", "death", "arrival", "departure", "regroup"]
 						: ["arrival"]
 				}
 				of={{ keluarga: id }}
-			/>
+			>
+				{livedIn ? (
+					<DropdownMenuItem onClick={() => setMoving(true)}>
+						Pindah RT
+					</DropdownMenuItem>
+				) : null}
+			</RecordMenu>
+			<MoveDialog ids={moving ? [id] : null} onClose={() => setMoving(false)} />
 			<Dialog open={deleting} onOpenChange={setDeleting}>
 				<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
 					<DeleteForm family={data} onCancel={() => setDeleting(false)} />
@@ -341,7 +351,7 @@ function Family({
 					</DropdownMenuItem>
 				) : (
 					<RecordItems
-						forms={["death", "departure"]}
+						forms={["death", "departure", "regroup"]}
 						of={{ keluarga: family.id, warga: member.id }}
 					/>
 				)}

@@ -98,7 +98,6 @@ function Form({
 			>
 				<PeopleChoice
 					legend="Siapa yang pindah"
-					all="Seluruh keluarga"
 					members={members}
 					lists={lists}
 					chosen={going}

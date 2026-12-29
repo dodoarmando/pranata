@@ -46,11 +46,16 @@ export function useFormErrors(initial: () => FieldErrors = () => ({})) {
 			const name = control.getAttribute("name") ?? "";
 			return name in wrong || name.replace(/\.name$/, ".id") in wrong;
 		});
-		// Who is the head is asked in every row; the first one will do.
+		// Who is the head is asked of everyone; the first one will do.
 		const target =
 			first ??
 			("members" in wrong
 				? form.current?.elements.namedItem("members.0.relationship")
+				: null) ??
+			("movers" in wrong
+				? controls.find((control) =>
+						control.getAttribute("name")?.startsWith("movers."),
+					)
 				: null) ??
 			controls.find((control) => control.matches("[type=submit]"));
 		if (target instanceof HTMLElement) target.focus();
@@ -61,6 +66,7 @@ export function useFormErrors(initial: () => FieldErrors = () => ({})) {
 		Object.keys(wrong).some(
 			(field) =>
 				field === "members" ||
+				field === "movers" ||
 				/^members\.\d+\.id$/.test(field) ||
 				Boolean(form.current?.elements.namedItem(field)),
 		);

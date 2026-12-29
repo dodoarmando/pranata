@@ -1,4 +1,9 @@
-import { type Dispatch, type SetStateAction, useState } from "react";
+import {
+	type Dispatch,
+	type ReactNode,
+	type SetStateAction,
+	useState,
+} from "react";
 import {
 	type FieldErrors,
 	type FormDraft,
@@ -9,7 +14,7 @@ import {
 import { PlacePicker, useHamletTerm } from "@/admin/population/place-picker";
 import { RecordedLink, recordedAt } from "@/admin/population/recorded-family";
 import { cardQuery, type Lookup } from "@/admin/population/use-lookup";
-import type { Place } from "@/api/generated/model";
+import type { LookupMatch, Place } from "@/api/generated/model";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { messageFor } from "@/lib/errors";
@@ -20,7 +25,7 @@ export function CardFields({
 	setDraft,
 	rt,
 	counted = true,
-	arrives = false,
+	ofEmptied,
 	errors,
 	setError,
 	lookup,
@@ -32,9 +37,9 @@ export function CardFields({
 	rt: { current?: Place } | null;
 	// Whether "Jumlah anggota" adds and removes rows.
 	counted?: boolean;
-	// Whether the form is of a Family that arrives: it starts with other fields,
-	// and one nobody lives in any more gives its number to it.
-	arrives?: boolean;
+	// What to say of a Family that has the number though nobody lives in it any
+	// more, after the lock. Such a form starts with other fields.
+	ofEmptied?: (match: LookupMatch) => ReactNode;
 	errors: FieldErrors;
 	setError: (field: string, code: string | null) => void;
 	lookup: Lookup;
@@ -42,7 +47,9 @@ export function CardFields({
 	const term = useHamletTerm();
 	const all = lookup.found(cardQuery(draft.card_number));
 	// After the lock every Family that somebody lives in has a head.
-	const emptied = arrives ? all.filter(({ family }) => !family.head_name) : [];
+	const emptied = ofEmptied
+		? all.filter(({ family }) => !family.head_name)
+		: [];
 	const matches = all.filter((match) => !emptied.includes(match));
 	// The Family that has the number says more than that it is taken.
 	const code =
@@ -67,7 +74,7 @@ export function CardFields({
 				<Input
 					id="card_number"
 					name="card_number"
-					autoFocus={!arrives}
+					autoFocus={!ofEmptied}
 					autoComplete="off"
 					inputMode="numeric"
 					className="tabular-nums"
@@ -94,12 +101,12 @@ export function CardFields({
 							Sudah {recordedAt(match, term)}. <RecordedLink match={match} />
 						</p>
 					))}
-					{emptied.length > 0 ? (
-						<p className="text-muted-foreground">
-							Nomor KK ini milik keluarga yang sudah kosong. Keluarga itu
-							dipakai lagi.
+					{emptied.map((match) => (
+						<p key={match.family.id} className="text-muted-foreground">
+							Nomor KK ini milik keluarga yang sudah kosong.{" "}
+							{ofEmptied?.(match)}
 						</p>
-					) : null}
+					))}
 					{code ? <p>{messageFor(code)}</p> : null}
 				</div>
 			</Field>

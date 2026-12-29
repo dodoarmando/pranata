@@ -8,7 +8,6 @@ import { Label } from "@/components/ui/label";
 /** Chooses some of a Family's people, or everyone at once. */
 export function PeopleChoice({
 	legend,
-	all,
 	members,
 	lists,
 	chosen,
@@ -16,7 +15,6 @@ export function PeopleChoice({
 	onChange,
 }: Readonly<{
 	legend: string;
-	all: string;
 	members: readonly MemberDetail[];
 	lists: PopulationLists;
 	chosen: readonly string[];
@@ -40,7 +38,7 @@ export function PeopleChoice({
 								onChange(on ? members.map((member) => member.id) : [])
 							}
 						/>
-						{all}
+						Seluruh keluarga
 					</Label>
 				) : null}
 				{members.map((member) => (
