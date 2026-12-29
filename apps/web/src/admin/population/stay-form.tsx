@@ -251,7 +251,7 @@ function Form({
 					<NoteField
 						{...field("notes")}
 						label="Catatan"
-						help="Ikut tercetak di buku. Jangan tulis NIK atau nomor KK di sini."
+						help="Ikut tercetak di buku. Jangan tulis NIK, nomor KK, atau nomor paspor di sini."
 					/>
 				</FormSection>
 			</div>
