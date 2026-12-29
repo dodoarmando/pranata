@@ -728,6 +728,9 @@ test("the data is locked, and the menu changes without a reload", async ({
 		"Orang dan keluarga tidak dapat dihapus lagi.",
 	);
 	await expect(ask).toContainText(
+		"Jumlah penduduk langsung tampil di situs desa, tanpa nama.",
+	);
+	await expect(ask).toContainText(
 		"Penguncian hanya dapat dibatalkan selama belum ada perubahan apa pun yang dicatat, termasuk pindah RT dan perbaikan jenis kelamin atau kewarganegaraan. Setelah itu bulan pertama juga tidak dapat diganti.",
 	);
 	const month = ask.getByLabel("Bulan pertama yang direkap");
@@ -806,6 +809,7 @@ test("Rekap bulanan lists the months, and the lock is undone there", async ({
 	await expect(ask).toContainText(
 		"Rekap bulanan berhenti sampai data dikunci kembali.",
 	);
+	await expect(ask).toContainText("Angka penduduk hilang dari situs desa.");
 	expect((await analyzeAxe(page)).violations).toEqual([]);
 	await ask.getByRole("button", { name: "Tutup" }).first().click();
 	await expect(ask).toHaveCount(0);

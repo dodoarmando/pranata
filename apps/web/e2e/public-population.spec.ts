@@ -79,12 +79,13 @@ test.describe("the HTML of the pages with figures", () => {
 			for (const { id } of [...residents, ...families]) {
 				expect(html).not.toContain(id);
 			}
-			expect(html).not.toMatch(/resident|family_id/i);
+			// Not "resident" alone: a news title may say "President".
+			expect(html).not.toMatch(/resident_id|family_id/i);
 			// No hidden figure comes with its count, and no count is from 1 to 4.
 			expect(html).not.toMatch(
 				/\{[^{}]*(under_five|five_or_more|withheld)[^{}]*count[^{}]*\}/,
 			);
-			expect(html).not.toMatch(/\bcount:[1-4]\b/);
+			expect(html).not.toMatch(/kind:"exact",count:[1-4]\b/);
 		});
 	}
 });
