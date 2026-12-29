@@ -26,7 +26,10 @@ import { HomeHero } from "@/components/site/home/hero";
 import { LatestNews } from "@/components/site/home/news";
 import { OfficeBox } from "@/components/site/home/office";
 import { Partners } from "@/components/site/home/partners";
-import { Population } from "@/components/site/home/population";
+import {
+	type HomeFigures,
+	Population,
+} from "@/components/site/home/population";
 import { Region } from "@/components/site/home/region";
 import { Tiles } from "@/components/site/home/tiles";
 import { Welcome } from "@/components/site/home/welcome";
@@ -36,6 +39,26 @@ import { seoHead } from "@/lib/site/route-options";
 import type { Seo } from "@/lib/site/seo";
 
 const SEO: Seo = { title: "Beranda", path: "/" };
+
+// Without the figures per Hamlet, education and occupation, which only
+// /penduduk shows.
+const homeFigures = ({
+	as_of,
+	demo,
+	people,
+	families,
+	male,
+	female,
+	ages,
+}: HomeFigures): HomeFigures => ({
+	as_of,
+	demo,
+	people,
+	families,
+	male,
+	female,
+	ages,
+});
 
 const held = (
 	holder: PublicHolder | null | undefined,
@@ -86,7 +109,7 @@ const loadHome = createIsomorphicFn()
 			albums: albums?.items.slice(0, 4) ?? [],
 			apbdes,
 			map,
-			population,
+			population: population && homeFigures(population),
 			// The head and up to three officials; vacant Positions are left out.
 			officials: government
 				? [

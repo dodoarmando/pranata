@@ -4,7 +4,9 @@ import { barWidths, shownCount } from "@/lib/site/figures";
 // The four totals.
 export function FigureTotals({
 	figures,
-}: Readonly<{ figures: PublicPopulation }>) {
+}: Readonly<{
+	figures: Pick<PublicPopulation, "people" | "families" | "male" | "female">;
+}>) {
 	const totals = [
 		["Penduduk", figures.people],
 		["Keluarga", figures.families],
