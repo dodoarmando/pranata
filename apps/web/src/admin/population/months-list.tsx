@@ -12,6 +12,9 @@ import { Badge } from "@/components/ui/badge";
 import { formatCount } from "@/lib/format-count";
 import { can } from "@/lib/permissions";
 
+/** Said of a month that has no figures (`closing` is null). */
+export const NOT_COMPUTED = "Belum dapat dihitung. Hubungi pengelola server.";
+
 const COLUMNS: DataColumn<MonthLine>[] = [
 	{
 		header: "Bulan",
@@ -35,7 +38,7 @@ const COLUMNS: DataColumn<MonthLine>[] = [
 		cell: ({ closing }) =>
 			closing
 				? `${formatCount(peopleIn(closing))} orang, ${formatCount(closing.families)} KK`
-				: "Belum dapat dihitung. Hubungi pengelola server.",
+				: NOT_COMPUTED,
 	},
 	{
 		header: "Keadaan",
