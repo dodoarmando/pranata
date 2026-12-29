@@ -156,16 +156,20 @@ evidence is pasted or linked there.
    - Provision the staging Installation from `infra/README.md`, with one
      difference: check out the **new** release's tag, and set `pranata_version`
      to the **previous** release, without the `v`. Provisioning installs
-     `pranata_version` on an empty Installation, and the demo seed that fills it
-     is the one of the release under test.
+     `pranata_version` on an empty Installation.
    - Right after provisioning, before anyone opens the Access Link, fill it
-     with the demo seed from the same checkout (see [A staging or demo
+     with the demo seed of the **previous** release, the one that runs there: a
+     seed calls the endpoints of its own release, and the new one stops half-way
+     where the previous release lacks one. `just seed-check` in CI has tried the
+     new release's seed. Check out the previous release's tag and run `bun
+     install` (see [A staging or demo
      Installation](../infra/README.md#a-staging-or-demo-installation)): set
      `PRANATA_SEED_USERNAME`, `PRANATA_SEED_PASSWORD` and
      `PRANATA_SEED_ACCESS_LINK` in the environment, then run `just seed demo
      https://<staging>`. It refuses an Installation that already has a Village
      (exit 3), so it runs before anything else creates one. Its Village,
      photos and documents are what items 4 and 5 back up, check and restore.
+     Then check out the new release's tag again.
    - On a phone, the home page, `/berita`, `/dokumen`, `/apbdes`, `/galeri` and
      `/cari?q=musyawarah` of staging load and show the demo content. This check
      is by hand: the end-to-end specs run only against the local test pod.
@@ -244,12 +248,14 @@ release pull request.
    start with `load:` into the pull request. The `compat` job signs in a User
    with `resident.write` on the previous release, 0.10.0, and both `infra-vm`
    jobs check that `pranata_resident_data` reaches the API.
-3. **Staging runs with `pranata_resident_data: demo` and was filled.** First
-   see that Desa, Wilayah has the places that
+3. **Staging runs with `pranata_resident_data: demo` and was filled.** Do this
+   before the data is locked, because the lock ends typing and import. From R2-C
+   on the demo seed locks the village it fills, so use a village that 0.11.0's
+   seed filled, a restored backup that is not locked, or [one set up by
+   hand](../infra/README.md#a-staging-or-demo-installation). First see that
+   Desa, Wilayah has the places that
    [`prodeskel.xls`](../apps/api/tests/fixtures/import/prodeskel.xls) names, and
-   add those that are missing, whether the village came from the demo seed or
-   from a restored backup (the seed refuses an Installation that already has a
-   Village):
+   add those that are missing:
 
    | Hamlet | RW | RTs     |
    | ------ | -- | ------- |
@@ -283,6 +289,53 @@ release pull request.
    B](superpowers/specs/2026-12-25-pranata-r2-population-design.md#appendix-b-files-the-import-reads)
    of the R2 design: they were not seen in a real file. The file itself stays
    with the village.
+
+## R2-C checklist
+
+R2-C is the release with the lock, events, the monthly recap and the books. Work
+through the items in order and record each result in its release pull request.
+The guide's sections [Lock the initial
+data](../infra/README.md#lock-the-initial-data) and [Every
+month](../infra/README.md#every-month) have the steps.
+
+1. **The items of the R2-B checklist are done.** Its item 3 comes first of all:
+   the lock ends typing and import on that village.
+2. **CI is green, and its numbers are in the pull request.** The `perf` job
+   locks 6,000 invented residents, records 200 events and measures the recap and
+   the books; copy its block that starts with `figures:`. The `compat` job runs
+   0.11.0 on a locked Baseline, and `seed-check` runs the new demo seed.
+3. **Staging went through the lock**, by hand and not by the demo seed. Its data
+   blocked the lock at first, and the list said why. The lock was undone once
+   and made again, with this month as the first. After the first event
+   **Batalkan penguncian** was gone.
+4. **Staging went through every kind of change**: a birth, a death, an arrival,
+   the return of someone who had left, a departure, a move to another Hamlet, a
+   split and a join; and a void of one of each. **Rekap bulanan** shows no
+   difference afterwards, and both books of the open month say KONSEP on every
+   page.
+5. **Deploy and rollback work with a locked Baseline.** Back up first. `just
+   rollback staging` returns to 0.11.0: residents can be looked up, and a save
+   is refused because the data is locked. After `just deploy staging <new
+   release>` the events and the recap are there again. What else to expect of
+   0.11.0 is in [Manual rollback](../infra/README.md#manual-rollback); repeat
+   that list in the notes of the GitHub release.
+6. **Each book was printed on F4 and is readable**: B.1, B.2, B.3 and B.4, with
+   several pages where the data allows it.
+7. **Each book was held beside the official scan of the annex** of Permendagri
+   47/2016 (<https://peraturan.go.id/files/bn1100-2016.pdf>): the columns, their
+   numbers, the groups above them and the signatures. Until now they were only
+   compared with a copy on another village's website. B.3 prints "(30+31)" over
+   column 32 on purpose, where that copy says "(31+32)".
+8. **One month was closed, reopened, closed again and sent on staging**, once a
+   month had ended there. This is the first time that these steps run from the
+   screen on a real server, as no seed can end a month. The stored PDFs were the
+   same on a second print. An event that was recorded after the closing with a
+   date in that month counts in the next one.
+9. **The first village locks only after** each of its RTs with Families was
+   checked on paper by its RT head, and after a [restore was
+   rehearsed](../infra/README.md#rehearse-a-disaster-restore) from a backup of
+   that Installation. Item 8 is done before that village closes its first month.
+   No figure of the village enters this repository or a pull request.
 
 ## The first release was pinned to 0.1.0
 
