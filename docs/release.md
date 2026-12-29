@@ -331,11 +331,22 @@ month](../infra/README.md#every-month) have the steps.
    screen on a real server, as no seed can end a month. The stored PDFs were the
    same on a second print. An event that was recorded after the closing with a
    date in that month counts in the next one.
-9. **The first village locks only after** each of its RTs with Families was
-   checked on paper by its RT head, and after a [restore was
-   rehearsed](../infra/README.md#rehearse-a-disaster-restore) from a backup of
-   that Installation. Item 8 is done before that village closes its first month.
-   No figure of the village enters this repository or a pull request.
+9. **The restore of an older backup was rehearsed on staging.** Before the
+   closing in item 8, back up staging and keep that backup [with a
+   tag](../infra/README.md#lock). Then record an event and a move dated in the
+   month that will be closed, and close and send it. Restore the tagged backup
+   onto a scratch VPS, as in [Rehearse a disaster
+   restore](../infra/README.md#rehearse-a-disaster-restore) with staging in place
+   of the village and that snapshot's ID in place of `latest`, and follow [After
+   restoring an older
+   backup](../infra/README.md#after-restoring-an-older-backup). Every figure of
+   the month agrees with the signed B.3.
+10. **The first village locks only after** each of its RTs with Families was
+    checked on paper by its RT head, and after a [restore was
+    rehearsed](../infra/README.md#rehearse-a-disaster-restore) from a backup of
+    that Installation. Items 8 and 9 are done before that village closes its
+    first month. No figure of the village enters this repository or a pull
+    request.
 
 ## The first release was pinned to 0.1.0
 
