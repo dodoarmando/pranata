@@ -35,12 +35,12 @@ export const Route = createFileRoute("/_site/halaman/$slug")({
 });
 
 function PagePage() {
-	const { village, menuPages } = useLoaderData({ from: "/_site" });
+	const { village, menuPages, hasFigures } = useLoaderData({ from: "/_site" });
 	const { page } = Route.useLoaderData();
 	const address = `/halaman/${page.slug}`;
 	const group = useMemo(
-		() => groupOf(buildMenu(menuPages), address),
-		[menuPages, address],
+		() => groupOf(buildMenu(menuPages, hasFigures), address),
+		[menuPages, hasFigures, address],
 	);
 	if (!village) return null;
 

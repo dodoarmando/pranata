@@ -14,7 +14,7 @@ function entry(menu: MenuEntry[], label: string): MenuEntry | undefined {
 
 describe("buildMenu", () => {
 	it("fixed menu without pages", () => {
-		expect(buildMenu([])).toEqual([
+		expect(buildMenu([], false)).toEqual([
 			{ label: "Beranda", to: "/" },
 			{
 				label: "Profil",
@@ -70,12 +70,15 @@ describe("buildMenu", () => {
 	});
 
 	it("pages join their menu in order", () => {
-		const menu = buildMenu([
-			page("profile", "sejarah", "Sejarah"),
-			page("profile", "lambang", "Lambang Desa"),
-			page("village_data", "potensi", "Potensi Desa"),
-			page("information", "layanan", "Layanan Kependudukan"),
-		]);
+		const menu = buildMenu(
+			[
+				page("profile", "sejarah", "Sejarah"),
+				page("profile", "lambang", "Lambang Desa"),
+				page("village_data", "potensi", "Potensi Desa"),
+				page("information", "layanan", "Layanan Kependudukan"),
+			],
+			false,
+		);
 		expect(entry(menu, "Profil")?.children?.slice(3)).toEqual([
 			{ label: "Sejarah", to: "/halaman/sejarah" },
 			{ label: "Lambang Desa", to: "/halaman/lambang" },
@@ -95,9 +98,10 @@ describe("buildMenu", () => {
 	});
 
 	it("government pages turn pemerintahan into a group", () => {
-		const menu = buildMenu([
-			page("government", "bpd", "Badan Permusyawaratan"),
-		]);
+		const menu = buildMenu(
+			[page("government", "bpd", "Badan Permusyawaratan")],
+			false,
+		);
 		expect(entry(menu, "Pemerintahan")).toEqual({
 			label: "Pemerintahan",
 			menu: "government",
@@ -108,20 +112,44 @@ describe("buildMenu", () => {
 		});
 	});
 
-	it("no population entry", () => {
-		const labels = buildMenu([]).flatMap((e) => [
+	it("names no population without figures", () => {
+		const labels = buildMenu([], false).flatMap((e) => [
 			e.label,
 			...(e.children ?? []).map((c) => c.label),
 		]);
 		expect(labels.some((label) => /penduduk/i.test(label))).toBe(false);
 	});
+
+	it("lists Data Penduduk after Indeks Desa and before the Pages", () => {
+		const menu = buildMenu(
+			[page("village_data", "potensi", "Potensi Desa")],
+			true,
+		);
+		expect(entry(menu, "Data Desa")?.children?.slice(1)).toEqual([
+			{
+				label: "Indeks Desa",
+				hint: "Status dan skor dari kementerian",
+				to: "/indeks-desa",
+			},
+			{
+				label: "Data Penduduk",
+				hint: "Jumlah warga dan keluarga",
+				to: "/penduduk",
+			},
+			{ label: "Potensi Desa", to: "/halaman/potensi" },
+		]);
+		expect(groupOf(menu, "/penduduk")?.label).toBe("Data Desa");
+	});
 });
 
 describe("groupOf", () => {
-	const menu = buildMenu([
-		page("profile", "sejarah", "Sejarah Desa"),
-		page("information", "layanan", "Layanan Kependudukan"),
-	]);
+	const menu = buildMenu(
+		[
+			page("profile", "sejarah", "Sejarah Desa"),
+			page("information", "layanan", "Layanan Kependudukan"),
+		],
+		false,
+	);
 
 	it("finds the group that lists the address", () => {
 		expect(groupOf(menu, "/halaman/sejarah")?.label).toBe("Profil");

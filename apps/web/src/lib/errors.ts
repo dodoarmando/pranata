@@ -72,6 +72,7 @@ const MESSAGES: Record<string, string> = {
 	population_locked:
 		"Data awal sudah dikunci. Penduduk hanya bertambah atau berkurang lewat pencatatan peristiwa.",
 	population_not_locked: "Data awal belum dikunci.",
+	population_not_published: "Angka penduduk belum ditampilkan di situs desa.",
 	baseline_not_ready:
 		"Data awal belum dapat dikunci. Lengkapi dulu yang masih kurang.",
 	baseline_in_use:

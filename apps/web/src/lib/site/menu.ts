@@ -15,9 +15,12 @@ const pageLink = (page: PublicPageLink): MenuLink => ({
 });
 
 // The public menu: the fixed entries of the prototype, with each Published
-// Page appended to its menu group in the order the API lists them. There is
-// no population entry (D-04).
-export function buildMenu(pages: PublicPageLink[]): MenuEntry[] {
+// Page appended to its menu group in the order the API lists them. The
+// population entry is there only while there are figures to show (D-04, D-89).
+export function buildMenu(
+	pages: PublicPageLink[],
+	hasFigures: boolean,
+): MenuEntry[] {
 	const under = (menu: PageMenu) =>
 		pages.filter((p) => p.parent_menu === menu).map(pageLink);
 	const government = under("government");
@@ -66,6 +69,15 @@ export function buildMenu(pages: PublicPageLink[]): MenuEntry[] {
 					hint: "Status dan skor dari kementerian",
 					to: "/indeks-desa",
 				},
+				...(hasFigures
+					? [
+							{
+								label: "Data Penduduk",
+								hint: "Jumlah warga dan keluarga",
+								to: "/penduduk",
+							},
+						]
+					: []),
 				...under("village_data"),
 			],
 		},

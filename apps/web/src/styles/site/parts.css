@@ -502,4 +502,61 @@
 		min-height: 26rem;
 	}
 }
+
+/* population figures (D-89): the totals, then figures beside each other */
+.site-totals {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 1.25rem 1.5rem;
+}
+.site-totals div {
+	display: grid;
+	align-content: start;
+	gap: 0.25rem;
+	padding-top: 0.875rem;
+	border-top: 1px solid var(--border);
+	overflow-wrap: break-word;
+}
+.site-totals dt {
+	color: var(--muted-foreground);
+}
+.site-totals dd {
+	font-size: clamp(1.25rem, 1rem + 1.1vw, 1.75rem);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	letter-spacing: -0.02em;
+	line-height: 1.3;
+}
+.site-figure-bars {
+	display: grid;
+	gap: 1.125rem 3rem;
+}
+.site-figure-bars li {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-content: end;
+	gap: 0.375rem 1rem;
+	line-height: 1.4;
+	overflow-wrap: break-word;
+}
+.site-figure-bars b {
+	align-self: end;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+.site-figure-bars i {
+	grid-column: 1 / -1;
+	height: 0.5rem;
+	border-radius: 0.25rem;
+	background: linear-gradient(to right, var(--primary) 0 100%) no-repeat
+		var(--border);
+}
+@media (min-width: 48rem) {
+	.site-totals {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+	.site-figure-bars {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
 /* biome-ignore-end lint/style/noDescendingSpecificity: end of the shared parts. */
