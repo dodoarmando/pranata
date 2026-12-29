@@ -41,7 +41,7 @@ const isLost = (error: unknown) =>
 	error instanceof TypeError || error instanceof DOMException;
 
 // Nobody may confirm figures they did not see, so the month is read once more
-// before it is closed or sent. It names no version of them (D-82).
+// before it is closed: that names no version of them. Sending does (D-82).
 const sameFigures = (a: MonthDetail, b: MonthDetail) =>
 	JSON.stringify([a.rows, a.total]) === JSON.stringify([b.rows, b.total]);
 
@@ -73,24 +73,21 @@ const trimmed = (note: string | null | undefined) => note?.trim() ?? "";
 
 /**
  * "already" when it was sent with another date or note, so by somebody else.
- * "changed" when it is no longer the closed month that `shown` was: it was
- * reopened, and maybe closed again with other figures.
+ * "changed" when it is no longer the month that was closed at
+ * `input.closed_at`: it was reopened, and maybe closed again.
  */
-export async function sent(
-	attempt: Attempt,
-	input: SendInput,
-	shown: MonthDetail,
-) {
-	const judge = ({ line, sent_note }: MonthDetail) => {
-		if (line.state !== "sent") return null;
-		return line.sent_on === input.sent_on &&
-			trimmed(sent_note) === trimmed(input.note)
-			? "done"
-			: "already";
-	};
-	const now = await attempt.read();
-	const earlier = judge(now);
-	if (earlier) return earlier;
-	if (now.line.state !== "closed" || !sameFigures(shown, now)) return "changed";
-	return settle(attempt, ["month_sent"], judge);
-}
+export const sent = (attempt: Attempt, input: SendInput) =>
+	settle(
+		attempt,
+		["month_sent", "month_changed", "month_not_closed"],
+		({ line, closed_at, sent_note }, refusal) => {
+			if (line.state === "sent") {
+				return closed_at === input.closed_at &&
+					line.sent_on === input.sent_on &&
+					trimmed(sent_note) === trimmed(input.note)
+					? "done"
+					: "already";
+			}
+			return refusal === null ? null : "changed";
+		},
+	);
