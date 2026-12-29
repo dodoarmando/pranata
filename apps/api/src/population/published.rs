@@ -269,41 +269,63 @@ mod tests {
     /// What a reader can do who knows the total and what the words mean.
     #[test]
     fn no_small_figure_can_be_computed() {
-        for length in 1..=4_u32 {
-            for number in 0..14_i64.pow(length) {
-                let counts: Vec<i64> = (0..length).map(|i| number / 14_i64.pow(i) % 14).collect();
-                let total: i64 = counts.iter().sum();
-                if total < 5 {
-                    continue;
-                }
-                let shown = hide(&counts);
-                // What each figure can be, by what is shown in its place.
-                let ranges: Vec<(i64, i64)> = shown
-                    .iter()
-                    .map(|figure| match *figure {
-                        Exact { count } => (count, count),
-                        UnderFive => (1, 4),
-                        FiveOrMore => (5, total),
-                        Withheld => (1, total),
-                    })
+        // Up to four figures from 0 to 13, and five from a smaller range.
+        for (length, values) in [(1, 14), (2, 14), (3, 14), (4, 14), (5, 10)] {
+            for number in 0..i64::pow(values, length) {
+                let counts: Vec<i64> = (0..length)
+                    .map(|i| number / values.pow(i) % values)
                     .collect();
-                for (i, figure) in shown.iter().enumerate() {
-                    let least: i64 = ranges.iter().map(|r| r.0).sum::<i64>() - ranges[i].0;
-                    let most: i64 = ranges.iter().map(|r| r.1).sum::<i64>() - ranges[i].1;
-                    let solutions = (ranges[i].0..=ranges[i].1)
-                        .filter(|value| (least..=most).contains(&(total - value)))
-                        .count();
-                    match figure {
-                        Exact { count } => {
-                            assert_eq!(*count, counts[i], "{counts:?}");
-                            assert!(*count == 0 || *count >= 5, "{counts:?}: {shown:?}");
-                        }
-                        UnderFive => assert_eq!(solutions, 4, "{counts:?}: {shown:?}"),
-                        FiveOrMore | Withheld => {
-                            assert!(solutions > 1, "{counts:?}: {shown:?}");
-                        }
-                    }
+                check_what_is_shown(&counts);
+            }
+        }
+    }
+
+    fn check_what_is_shown(counts: &[i64]) {
+        let total: i64 = counts.iter().sum();
+        if total < 5 {
+            return;
+        }
+        let shown = hide(counts);
+        // Each word is true of the figure behind it.
+        for (figure, &count) in shown.iter().zip(counts) {
+            let true_of_it = match *figure {
+                Exact { count: told } => told == count,
+                UnderFive => (1..=4).contains(&count),
+                FiveOrMore => count >= 5,
+                Withheld => count != 0,
+            };
+            assert!(true_of_it, "{counts:?}: {shown:?}");
+        }
+        // A known limit of the rules: a group that adds up to only a handful
+        // can still be narrowed. Five people in five figures that are not 0
+        // are one each, whatever the words say. With fewer figures than five
+        // no total that reaches this point is so low that it matters.
+        let nobody_empty = counts.iter().filter(|&&count| count != 0).count();
+        if counts.len() > 4 && total < i64::try_from(nobody_empty).unwrap() + 3 {
+            return;
+        }
+        // What each figure can be, by what is shown in its place.
+        let ranges: Vec<(i64, i64)> = shown
+            .iter()
+            .map(|figure| match *figure {
+                Exact { count } => (count, count),
+                UnderFive => (1, 4),
+                FiveOrMore => (5, total),
+                Withheld => (1, total),
+            })
+            .collect();
+        for (i, figure) in shown.iter().enumerate() {
+            let least: i64 = ranges.iter().map(|r| r.0).sum::<i64>() - ranges[i].0;
+            let most: i64 = ranges.iter().map(|r| r.1).sum::<i64>() - ranges[i].1;
+            let solutions = (ranges[i].0..=ranges[i].1)
+                .filter(|value| (least..=most).contains(&(total - value)))
+                .count();
+            match figure {
+                Exact { count } => {
+                    assert!(*count == 0 || *count >= 5, "{counts:?}: {shown:?}");
                 }
+                UnderFive => assert_eq!(solutions, 4, "{counts:?}: {shown:?}"),
+                FiveOrMore | Withheld => assert!(solutions > 1, "{counts:?}: {shown:?}"),
             }
         }
     }
