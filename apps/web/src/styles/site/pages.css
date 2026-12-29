@@ -719,6 +719,43 @@
 	}
 }
 
+/* the population: its parts, and the Hamlets' table */
+.site-figures {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 3rem;
+}
+.site-figures section {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	align-content: start;
+	gap: 1.25rem;
+}
+.site-figures .site-version {
+	max-width: 46rem;
+}
+.site-figure-table {
+	max-width: 46rem;
+}
+/* Words in place of a number may take two lines: on a phone there is no room
+   for one. No word of a figure or of a Hamlet's name is cut in two. */
+.site-figure-table tbody th {
+	overflow-wrap: break-word;
+}
+.site-figure-table td {
+	white-space: normal;
+}
+.site-figure-table :is(td, thead th + th) {
+	width: 30%;
+	padding-left: 0.75rem;
+	padding-right: 0;
+	text-align: right;
+}
+.site-figure-table thead th {
+	border-top: 0;
+	font-weight: 600;
+}
+
 /* contacts */
 .site-groups {
 	display: grid;

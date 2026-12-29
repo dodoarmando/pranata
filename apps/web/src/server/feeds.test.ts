@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "@rstest/core";
 import { Route as robotsRoute } from "@/routes/robots[.]txt";
 import { Route as rssRoute } from "@/routes/rss[.]xml";
+import { Route as sitemapRoute } from "@/routes/sitemap[.]xml";
 
 const ORIGIN = "https://desa.example";
 
@@ -38,6 +39,37 @@ describe("rss", () => {
 		expect(xml).toContain(
 			`<channel>\n<title>Berita Desa Contoh</title>\n<link>${ORIGIN}</link>\n<atom:link href="${ORIGIN}/rss.xml" rel="self" type="application/rss+xml"/>`,
 		);
+	});
+});
+
+describe("sitemap", () => {
+	// The API with no entries of its own, and the figures answering `status`.
+	function figuresAnswer(status: number) {
+		globalThis.fetch = async (input) => {
+			if (!String(input).includes("/population")) {
+				return Response.json({ entries: [] });
+			}
+			if (status === 200) return Response.json({});
+			return Response.json({ code: "x", title: "x", status }, { status });
+		};
+	}
+	const address = `<loc>${ORIGIN}/penduduk</loc>`;
+
+	it("names /penduduk when there are figures", async () => {
+		figuresAnswer(200);
+		expect(await (await get(sitemapRoute)).text()).toContain(address);
+	});
+
+	it("leaves /penduduk out when there are none", async () => {
+		figuresAnswer(404);
+		const response = await get(sitemapRoute);
+		expect(response.status).toBe(200);
+		expect(await response.text()).not.toContain(address);
+	});
+
+	it("fails instead of leaving it out on another error", async () => {
+		figuresAnswer(500);
+		await expect(get(sitemapRoute)).rejects.toThrow();
 	});
 });
 

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getPublicSitemap } from "@/api/public/client";
+import { getPublicPopulation, getPublicSitemap } from "@/api/public/client";
+import { optional } from "@/lib/site/optional";
 import { siteOrigin } from "@/lib/site/origin";
 import { ifPrepared, unprepared } from "@/lib/site/unprepared";
 import { xmlEscape } from "@/lib/site/xml";
@@ -33,9 +34,12 @@ export const Route = createFileRoute("/sitemap.xml")({
 			GET: async () => {
 				const sitemap = await ifPrepared(getPublicSitemap);
 				if (!sitemap) return unprepared();
+				// The population page exists only while there are figures (D-89).
+				const figures = await optional(getPublicPopulation());
+				const paths = figures ? [...FIXED, "/penduduk"] : FIXED;
 				const origin = siteOrigin();
 				const urls = [
-					...FIXED.map(
+					...paths.map(
 						(path) => `<url><loc>${xmlEscape(`${origin}${path}`)}</loc></url>`,
 					),
 					...sitemap.entries.flatMap((entry) => {

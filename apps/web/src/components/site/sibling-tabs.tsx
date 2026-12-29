@@ -10,9 +10,13 @@ export function SiblingTabs({ current }: Readonly<{ current: string }>) {
 		from: "/_site",
 		select: (data) => data.menuPages,
 	});
+	const hasFigures = useLoaderData({
+		from: "/_site",
+		select: (data) => data.hasFigures,
+	});
 	const group = useMemo(
-		() => groupOf(buildMenu(menuPages), current),
-		[menuPages, current],
+		() => groupOf(buildMenu(menuPages, hasFigures), current),
+		[menuPages, hasFigures, current],
 	);
 	const row = useCurrentInView<HTMLUListElement>();
 	if (!group) return null;
