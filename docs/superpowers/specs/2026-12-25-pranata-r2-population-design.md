@@ -1,7 +1,7 @@
 # Pranata R2 (Population) — Design
 
 - Date: 2026-12-25
-- Status: Approved on 2026-12-25. Amended the same day in plan R2-B, once Prodeskel's export had been looked at: import moves forward (sections 1, 2, 4.4 and 5, D-74, D-75, D-79, sections 7, 8, 10 and 11, Appendix B). Amended on 2026-12-29 at the end of plan R2-C, where building it settled what was open or decided otherwise (sections 5 and 9, D-73, D-78, D-80 to D-82, D-86, D-88, D-90, D-92, D-94, Appendix A). Amended on 2026-12-29 in plan R2-D, which settled how small figures are hidden (D-89).
+- Status: Approved on 2026-12-25. Amended the same day in plan R2-B, once Prodeskel's export had been looked at: import moves forward (sections 1, 2, 4.4 and 5, D-74, D-75, D-79, sections 7, 8, 10 and 11, Appendix B). Amended on 2026-12-29 at the end of plan R2-C, where building it settled what was open or decided otherwise (sections 5 and 9, D-73, D-78, D-80 to D-82, D-86, D-88, D-90, D-92, D-94, Appendix A). Amended on 2026-12-29 in plan R2-D, which settled how small figures are hidden (D-89) and what the public figures answer while the switch is `off` (D-65).
 - Scope: R2: residents and families, population events, the monthly recap, printed books and lists, public figures, and what protects all of it. Letters (R3) come after and read from these records.
 - Inputs: section 7 of `2026-11-24-pranata-r1-cms-design.md`, ADR 0005, the archived attempt (`pranata-archive`: `CONTEXT.md`, ADRs 0003 and 0004, `docs/research/`), and the brainstorming conversation of 2026-12-25.
 - Amends in `2026-11-24-pranata-r1-cms-design.md`: D-04, D-21, D-30, D-33, D-35, D-53, D-56, D-58 and the R2 row of section 7. Each is edited there by the PR that makes the change. Every other R1 decision (UI components, audit, tests, CI, budgets) applies to R2 as it stands.
@@ -181,7 +181,7 @@ Not collected: blood type, disability, health, phone number, insurance, income, 
 
 | Value | Meaning | Provisioning stops unless |
 |---|---|---|
-| `off` (default) | Website only. Every population endpoint answers 403 `resident_data_disabled`; the menu group, the public page and the home page section do not exist | — |
+| `off` (default) | Website only. Every population endpoint answers 403 `resident_data_disabled`, except the public figures, which answer 404 `population_not_published` (D-89; amended 2026-12-29 in plan R2-D); the menu group, the public page and the home page section do not exist | — |
 | `demo` | Staging and demos, with invented residents only. The population screens are labelled "Data contoh" | the home is on the encrypted volume and swap is as D-64 asks |
 | `real` | A village's own residents | the same, and the inventory declares that the VPS and the backup bucket are in Indonesia |
 
@@ -386,7 +386,11 @@ The PDFs are stored in the database, so a backup never has the figures without t
   4. When rule 3 runs out of figures, every figure of the group that is not 0 reads "tidak ditampilkan".
 - A 0 is shown as 0. A Hamlet where nobody lives is not listed.
 - Education and occupation need not add up to the total of people, since some have none recorded. The occupation "Lainnya" (number 99) is part of the line "Lainnya", and so is a stored word that the release does not know. When all that is folded stays under 5 and nothing is left to add, the line reads "Lainnya: kurang dari 5".
-- Accepted limits, since none matters in a village of ordinary size (amended 2026-12-29 in plan R2-D). A group that adds up to only a handful of people can be narrowed or read: five age bands with one person each, or five or more Hamlets with one Family each. Someone who also knows that the smallest of the other figures is the one hidden can narrow a small figure in rare ties. Each group is hidden on its own, so what one says about another, such as that the Families of a Hamlet are at most its people, is not considered.
+- Accepted limits, since none matters in a village of ordinary size (amended 2026-12-29 in plan R2-D). A group that adds up to only a handful of people can be narrowed or read: five age bands with one person each, or five or more Hamlets with one Family each. The rule is public, because this repository is. Someone who uses it, knowing that the smallest of the other figures is the one hidden, can narrow a small figure and, in rare exact ties, read it: [4, 39, 39] shows "kurang dari 5", "5 atau lebih" and 39 with a total of 82, and only 4 fits. The number of people with no education or occupation recorded is the total less the lines, when both are numbers. It may be 1 to 4, but identifies nobody by itself. Each group is hidden on its own, so what one says about another, such as that the Families of a Hamlet are at most its people, is not considered.
+- Another accepted limit does matter in a village of ordinary size: "no figure crosses two properties" holds within one month, not between two (amended 2026-12-29 in plan R2-D). Someone who compares two published months can work out a small figure, and what one person is:
+  - January shows 5, 212, 430 and 556 people per Hamlet. In February one person has left the first Hamlet, and the page shows "kurang dari 5", "5 atau lebih", 430 and 556, with a total one lower. If nothing else changed, the first Hamlet has 4.
+  - In a month whose only change is one departure or death, the groups that counted the person drop by one: Hamlet, sex, age band, education, occupation and, when the Family goes too, Families. Whoever knows who left can read that person's education and occupation where those figures are shown as numbers.
+  - Showing no history does not prevent this: visitors can note the figures, and web archives keep copies.
 - The home page section shows the four totals and the age bands. The figures per Hamlet, education and occupation are on `/penduduk` only (amended 2026-12-29 in plan R2-D).
 - Religion, marital status and citizenship are not published.
 - Before the lock the section and the page do not exist.
