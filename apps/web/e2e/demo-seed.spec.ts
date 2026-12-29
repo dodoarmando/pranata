@@ -11,24 +11,34 @@ import {
 import {
 	apbdes,
 	DEMO_FAMILIES,
+	dayFrom,
 	HERO,
 	QUICK_LINKS,
-	REGION,
 	VILLAGE_HEADS,
 } from "../seed/demo/content";
 import { demoFamilies } from "../seed/residents";
 import { getListAuditEntriesUrl } from "../src/api/generated/audit/audit";
 import {
 	getConfirmSudoUrl,
+	getGetMeUrl,
 	getLoginUrl,
 	getSetPasswordWithAccessLinkUrl,
 } from "../src/api/generated/auth/auth";
 import type {
 	AuditPage,
 	AuditRow,
+	ChangePage,
 	CreatedUser,
+	MonthDetail,
+	PopulationStatus,
 	RoleDetail,
+	SessionInfo,
 } from "../src/api/generated/model";
+import {
+	getGetMonthUrl,
+	getGetPopulationStatusUrl,
+	getListChangesUrl,
+} from "../src/api/generated/population/population";
 import { getListRolesUrl } from "../src/api/generated/roles/roles";
 import { getCreateUserUrl } from "../src/api/generated/users/users";
 import {
@@ -119,14 +129,21 @@ test("apbdes shows the amended version", async ({ page }) => {
 });
 
 // The demo seed adds invented residents where the Installation may hold them,
-// as this pod may (`just seed-check`). Who lives where does not change how many
-// there are.
-test("Data awal holds the invented residents", async ({ page }) => {
-	const residents = demoFamilies(["rt"], DEMO_FAMILIES).flatMap(
+// as this pod may (`just seed-check`), locks them and records a first month
+// (D-90). Who lives where does not change how many there are.
+test("the demo residents are locked, and their first month has every kind of change", async ({
+	page,
+}) => {
+	const before = demoFamilies(["rt"], DEMO_FAMILIES).flatMap(
 		(family) => family.members,
 	).length;
-	const rts = REGION.flatMap(({ rws }) => rws.flatMap((rw) => rw.rts)).length;
+	// Three came, one was born, one died and two left; one came by mistake.
+	const people = before + 1;
+	// One came, one split off, and nobody is left in another.
+	const families = DEMO_FAMILIES + 1;
 
+	// The admin's tables, not the cards of a phone.
+	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto("/masuk");
 	await page.getByLabel("Nama pengguna").fill(SETUP_ADMIN_USERNAME);
 	await page
@@ -135,15 +152,90 @@ test("Data awal holds the invented residents", async ({ page }) => {
 	await page.getByRole("button", { name: "Masuk", exact: true }).click();
 	await expect(page).toHaveURL(/\/admin$/);
 
-	await page.goto("/admin/kependudukan/data-awal");
+	// Locked, with this month as the first.
+	const get = async <T>(path: string): Promise<T> => {
+		const answer = await page.request.get(path);
+		expect(answer.ok(), path).toBe(true);
+		return (await answer.json()) as T;
+	};
+	const status = await get<PopulationStatus>(getGetPopulationStatusUrl());
+	expect(status.locked).toBe(true);
+	const month = `${dayFrom(new Date(), 0).slice(0, 8)}01`;
+	expect(status.first_month).toBe(month);
+
+	// The open month adds up.
+	const name = new Date(month).toLocaleDateString("id-ID", {
+		month: "long",
+		year: "numeric",
+		timeZone: "UTC",
+	});
+	await page.goto("/admin/kependudukan/rekap");
 	await expect(page.getByRole("heading", { level: 1 })).toContainText(
 		"Data contoh",
 	);
+	const row = page.getByRole("row").filter({ hasText: name });
+	await expect(row).toContainText(`${people} orang, ${families} KK`);
+	await row.getByRole("link", { name }).click();
 	await expect(
-		page.getByText(
-			`Seluruh desa: ${DEMO_FAMILIES} KK, ${residents} jiwa. 1 dari ${rts} RT yang berisi sudah diperiksa.`,
-		),
+		page.getByRole("table", { name: `Jumlah penduduk ${name}` }),
 	).toBeVisible();
+	await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+	const { difference } = await get<MonthDetail>(
+		getGetMonthUrl(month.slice(0, 7)),
+	);
+	expect(difference).toBeNull();
+
+	// Each kind of change, and one that was voided.
+	await page.goto("/admin/kependudukan/peristiwa");
+	const kinds = [
+		"Kelahiran",
+		"Kematian",
+		"Kedatangan",
+		"Kedatangan",
+		"Kepindahan",
+		"Pindah RT",
+		"Pindah keluarga",
+		"Pindah keluarga",
+	];
+	const changes = page.getByRole("row").filter({ has: page.getByRole("link") });
+	await expect(changes).toHaveCount(kinds.length);
+	for (const kind of new Set(kinds)) {
+		await expect(
+			changes.filter({ has: page.getByRole("cell", { name: kind }) }),
+			kind,
+		).toHaveCount(kinds.filter((one) => one === kind).length);
+	}
+	const voided = changes.filter({ hasText: "Dibatalkan" });
+	await expect(voided).toHaveCount(1);
+	await expect(voided).toContainText("Kedatangan");
+
+	// A split makes its mover a head, and a join does not.
+	const { changes: listed } = (await (
+		await page.request.post(getListChangesUrl(), {
+			headers: {
+				"x-csrf-token": (await get<SessionInfo>(getGetMeUrl())).csrf_token,
+			},
+			data: { filter: { kind: "regroup" } },
+		})
+	).json()) as ChangePage;
+	const [join, split] = listed;
+	for (const [change, became] of [
+		[split, "Anak, menjadi Kepala Keluarga"],
+		[join, "Anak, menjadi Famili Lain"],
+	] as const) {
+		await page.goto(`/admin/kependudukan/peristiwa/${change?.id}`);
+		await expect(
+			page.getByRole("region", { name: "Orang" }).getByText(became),
+		).toBeVisible();
+	}
+	expect(split?.families.some(({ created }) => created)).toBe(true);
+	expect(join?.families.some(({ created }) => created)).toBe(false);
+
+	// One who left again and one who is still here.
+	await page.goto("/admin/kependudukan/sementara");
+	const stays = page.getByRole("row").filter({ has: page.getByRole("link") });
+	await expect(stays).toHaveCount(2);
+	await expect(stays.filter({ hasText: "Masih di sini" })).toHaveCount(1);
 });
 
 async function auditLog(api: APIRequestContext): Promise<AuditRow[]> {
