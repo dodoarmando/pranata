@@ -22,6 +22,8 @@ import { NOINIT_ORIGIN, ORIGIN } from "./e2e/stack";
 // whose assertions the admin specs have since changed:
 //   bunx playwright test --project setup
 //   bunx playwright test --project admin --no-deps village.spec.ts
+// That does not work for the population specs once population-locked has run:
+// it records a death, so the Baseline stays locked. They need a new seed.
 //
 // compat.spec.ts runs only with `--project compat`, against the pod
 // `just compat` rolled back to N-1, and demo-seed.spec.ts only with

@@ -329,8 +329,7 @@ function MonthPrint({
 					>
 						{months.map((line) => (
 							<option key={line.month} value={line.month}>
-								{monthName(line.month)} ({monthStatus(line).label.toLowerCase()}
-								)
+								{monthName(line.month)} ({monthStatus(line).short})
 							</option>
 						))}
 					</NativeSelect>
