@@ -31,10 +31,7 @@ describe("NAV", () => {
 		const planned = NAV.filter((group) =>
 			group.items.some((item) => item.to === null),
 		);
-		expect(planned.map((group) => group.label)).toEqual([
-			"Kependudukan",
-			"Surat",
-		]);
+		expect(planned.map((group) => group.label)).toEqual(["Surat"]);
 	});
 
 	// Minimised, the menu shows nothing but the groups' icons.
@@ -85,7 +82,13 @@ describe("visibleNav", () => {
 			],
 			[
 				"Kependudukan",
-				["Data awal", "Penduduk", "Keluarga", "Cetak buku dan daftar"],
+				[
+					"Data awal",
+					"Penduduk",
+					"Keluarga",
+					"Penduduk sementara",
+					"Cetak buku dan daftar",
+				],
 			],
 			["Sistem", ["Pengguna", "Peran", "Log audit"]],
 		]);
@@ -106,7 +109,13 @@ describe("visibleNav", () => {
 		expect(population(false)).toEqual([
 			[
 				"Kependudukan",
-				["Data awal", "Penduduk", "Keluarga", "Cetak buku dan daftar"],
+				[
+					"Data awal",
+					"Penduduk",
+					"Keluarga",
+					"Penduduk sementara",
+					"Cetak buku dan daftar",
+				],
 			],
 		]);
 		expect(population(true)).toEqual([
@@ -116,6 +125,7 @@ describe("visibleNav", () => {
 					"Penduduk",
 					"Keluarga",
 					"Peristiwa",
+					"Penduduk sementara",
 					"Rekap bulanan",
 					"Cetak buku dan daftar",
 				],
